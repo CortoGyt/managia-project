@@ -1,7 +1,7 @@
 from typing import List, Annotated
 import base64
 
-from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form
+from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query
 
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.prompt_crud import PromptCRUD
@@ -50,6 +50,8 @@ class PromptServices:
             return self.prompt_crud.create_prompt_gemini(prompt_data, current_user.email, page)
         elif model_type == "mistral":
             return self.prompt_crud.create_prompt_mistralai(prompt_data, current_user.email, page)
+        elif model_type == "llama":
+            return self.prompt_crud.create_prompt_llama(prompt_data, current_user.email, page)
 
 
 prompt_services = PromptServices()
@@ -58,9 +60,9 @@ prompt_services = PromptServices()
 @router.post("/create_prompt/{model_type}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)
 async def create_prompt(
         model_type: str,
-        page: str,
-        user_prompt: Annotated[str, Form()],
-        file: Annotated[UploadFile, None] = None,
+        page: str = Query(...),
+        user_prompt: str = Form(...),
+        file: UploadFile = None,
         current_user=Security(get_current_user)
 ):
     """

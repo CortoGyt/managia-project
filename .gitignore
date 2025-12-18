@@ -10,9 +10,10 @@ node_modules/
 .venv/
 session/
 .env
-reactapp/.env
+reactapp/.env.local
 fastApiProject/.env
 /nginx/
 /certificates/
 credentials.json
 .vscode/
+fastApiProject/test_init_collection.py

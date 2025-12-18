@@ -48,3 +48,6 @@ httpx
 asgi-lifespan
 pillow
 
+#runLocal
+langchain_community
+llama-cpp-python

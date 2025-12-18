@@ -23,6 +23,8 @@ services:
     volumes:
       - ./fastApiProject:/fastApiProject
       - images:/images
+      #pour le model local (test)
+      - /home/managia/llamatest/llama.cpp/models:/models
     depends_on:
       - mongodb
     networks:
@@ -52,3 +54,4 @@ networks:
 volumes:
   mongodb-data:
   images:
+  

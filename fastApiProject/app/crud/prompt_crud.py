@@ -16,6 +16,9 @@ from PIL import Image
 from app.models.prompt_model import PromptUpdate
 from app.connector.connectorBDD import MongoAccess
 
+#used for localmodel
+from app.connector.local_llm import LocalLLM
+
 load_dotenv()
 
 api_key = os.environ["GOOGLE_API_KEY"]
@@ -299,6 +302,49 @@ class PromptCRUD:
             "image": document.get("image"),
             "image_name": document.get("image_name")
         }
+
+    def create_prompt_llama(self, prompt_data, user_email: str, page: str) -> dict:
+        llm = LocalLLM()
+        user_prompt = prompt_data["user_prompt"]
+
+        # Historique uniquement pour stockage / contexte, mais NON pour le prompt direct
+        historique = list(self.db.find(
+            {"user_email": user_email, "modelused": "llama", "page": page},
+            {"user_prompt": 1, "_id": 0}
+        ))
+        history_questions = [doc["user_prompt"] for doc in historique]  # juste pour info si besoin
+
+        # Génération de la réponse uniquement avec la dernière question
+        response_text = llm.chat(question=user_prompt)
+
+        # Préparer le document MongoDB
+        document = {
+            "user_email": user_email,
+            "user_prompt": user_prompt,
+            "generated_response": response_text,
+            "modelused": "llama",
+            "page": page,
+            "image": prompt_data.get("image"),
+            "image_name": prompt_data.get("image_name")
+        }
+
+        result = self.db.insert_one(document)
+        prompt_id = result.inserted_id
+
+        print("LLAMA GENERATED >>>", response_text)
+
+        return {
+            "prompt_id": str(prompt_id),
+            "message": "Prompt created successfully",
+            "user_prompt": user_prompt,
+            "generated_response": response_text,
+            "user_email": user_email,
+            "modelused": "llama",
+            "page": page,
+            "image": document.get("image"),
+            "image_name": document.get("image_name")
+        }
+
 
     def get_list_prompts(self) -> list:
         """

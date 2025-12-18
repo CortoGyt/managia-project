@@ -77,7 +77,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   
       if (data && data.generated_response) {
         const apiResponseMessage: Message = {
-          role: 'api',
+          role: 'assistant',
           content: data.generated_response,
         };
   
@@ -174,6 +174,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
                 <SelectItem value="gpt">gpt</SelectItem>
                 <SelectItem value="gemini">Gemini</SelectItem>
                 <SelectItem value="mistral">Mistral</SelectItem>
+                <SelectItem value="llama">LLaMA (local)</SelectItem>
               </SelectContent>
             </Select>
           </FormItem>

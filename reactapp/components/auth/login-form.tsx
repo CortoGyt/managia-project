@@ -31,7 +31,7 @@ import { useRouter } from "next/navigation";
   params.append("password", password);
 
   try {
-
+    console.log("API BASE URL =", process.env.NEXT_PUBLIC_API_BASE_URL);
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
