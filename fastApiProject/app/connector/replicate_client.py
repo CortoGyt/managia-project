@@ -1,48 +1,37 @@
 import os
-
-import replicate
 from dotenv import load_dotenv
-
+import replicate
+from fastapi.concurrency import run_in_threadpool
 
 load_dotenv()
 
-
 class ReplicateClient:
+    MODEL_FLUX = "black-forest-labs/flux-schnell"
+
     def __init__(self):
         self.api_token = os.getenv("REPLICATE_API_TOKEN")
         if not self.api_token:
-            raise ValueError("API token is missing. Check your environment variables.")
-
-        replicate.Client(api_token=self.api_token)
+            raise ValueError("REPLICATE_API_TOKEN is missing")
+        self.client = replicate.Client(api_token=self.api_token)
 
     async def generate_image(self, prompt: str) -> str:
-        """
-        Génère une image à partir d'un texte donné en utilisant l'API Replicate.
-
-        Args:
-            prompt (str): Le texte descriptif pour générer l'image.
-
-        Returns:
-            str: L'URL de l'image générée.
-
-        Raises:
-            ValueError: Si le prompt est vide.
-            Exception: Si aucune sortie n'est reçue du modèle ou en cas d'erreur lors de la génération de l'image.
-        """
         if not prompt:
             raise ValueError("Prompt must not be empty.")
 
         try:
-            # Appel à l'API Replicate pour générer l'image
-            output = await replicate.async_run(
-                "black-forest-labs/flux-schnell",
+            # exécution bloquante dans un thread pour ne pas bloquer l'event loop
+            output = await run_in_threadpool(
+                self.client.run,
+                self.MODEL_FLUX,
                 input={"prompt": prompt}
             )
 
-            if output:
-                return output[0]
-            else:
+            if not output:
                 raise Exception("No output received from the model.")
+
+            # flux-schnell retourne une liste d’objets fichiers → récupérer l'URL
+            return output[0].url
+
         except Exception as e:
             raise Exception(f"Failed to generate image: {e}")
 

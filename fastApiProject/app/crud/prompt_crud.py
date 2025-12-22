@@ -29,7 +29,7 @@ client_mistral = Mistral(api_key=os.environ['MISTRAL_API_KEY'])
 
 
 client = OpenAI(
-    api_key=os.environ['OPENAI_KEY'],
+    api_key=os.environ['OPENAI_API_KEY'],
     organization=os.environ['OPENAI_ORG']
 )
 openai.base_url = "https://api.openai.com/v1"

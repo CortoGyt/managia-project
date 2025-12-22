@@ -32,7 +32,7 @@ jobs:
       run: |
         cd fastApiProject
         touch .env
-        echo "OPENAI_KEY=${{ secrets.OPENAI_KEY }}" >> .env
+        echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" >> .env
         echo "REPLICATE_API_TOKEN=${{ secrets.REPLICATE_API_TOKEN }}" >> .env
         echo "GOOGLE_API_KEY=${{ secrets.GOOGLE_API_KEY }}" >> .env
         echo "SECRET_KEY=${{ secrets.SECRET_KEY }}" >> .env

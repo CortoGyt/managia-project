@@ -5,11 +5,10 @@ class LocalLLM:
     def __init__(self):
         self.llm = LlamaCpp(
             model_path="/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-            n_ctx=1024,
+            n_ctx=4096,
             n_threads=4,
-            temperature=0.7,
-            max_tokens=120, #limite de tokens, pour éviter que le modèle n'hallucine.
-            stop=["Question", "Utilisateur", "Historique", "Dernière question"], #sécurité pour éviter les hallucinations.
+            temperature=0.3,
+            max_tokens=150, #limite de tokens, pour éviter que le modèle n'hallucine.
             verbose=False,
         )
         
@@ -19,6 +18,11 @@ class LocalLLM:
 Ne répète jamais les questions précédentes.
 Garde ta réponse courte, un paragraphe maximum.
 Réponds uniquement à la question suivante, de manière concise et directe.
+N'invente rien et reste factuel, si tu as répondu à la réponse qui t'es posée, n'ajoute aucun texte supplémentaire.
+Ton nombre de token est 150. Fait en sorte de finir tes phrases avant ton max token.
+Termine toujours ta réponse par un point final.
+Ne dépasse pas 90 tokens.
+Si tu manques de tokens, termine la phrase en cours.
 
 Question:
 {question}

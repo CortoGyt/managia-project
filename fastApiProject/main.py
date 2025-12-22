@@ -12,7 +12,7 @@ from app.api.endpoints import users, sessions, prompts, login, documentation, pd
 load_dotenv()
 
 client = OpenAI(
-  api_key=os.environ['OPENAI_KEY'],  # c'est la clé par défaut, elle peut être omise
+  api_key=os.environ['OPENAI_API_KEY'],  # c'est la clé par défaut, elle peut être omise
 )
 openai.base_url = "https://api.openai.com/v1"
 openai.default_headers = {"x-foo": "true"}
