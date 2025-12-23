@@ -40,11 +40,13 @@ async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(ge
     pdf.cell(200, 10, txt="Ceci est le document résumé de la séssion", ln=True, align='C')
     for dialogue in dialogues:
         pdf.set_font("Arial", size=12)
+        model_text = f"Modèle IA: {dialogue.get('modelused', 'Inconnu')}"
         prompt_text = f"Prompt: {dialogue['user_prompt']}"
         response_text = f"Réponse: {dialogue['generated_response']}"
+        pdf.multi_cell(200, 10, txt=model_text, align='L')
         pdf.multi_cell(200, 10, txt=prompt_text, align='L')
         pdf.multi_cell(200, 10, txt=response_text, align='L')
-    
+        
     # Chemin temporaire pour enregistrer le fichier PDF
     file_path = f"{email}_résumé.pdf"
     pdf.output(file_path)

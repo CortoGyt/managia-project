@@ -33,8 +33,9 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
   const downloadPdf = () => {
     const docDefinition = {
       content: messages.map((message) => ({
-        text: `${message.role === 'user' ? 'User' : 'Bot'}: ${message.content}`,
-        margin: [0, 10],
+        text: message.role === 'user'
+          ? `User: ${message.content}`
+          : `Bot (${message.modelused ?? 'inconnu'}): ${message.content}`,
       })),
       defaultStyle: {
         fontSize: 12,

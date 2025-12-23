@@ -23,6 +23,7 @@ export interface WithAuthProps {
 export interface Message {
   role: string; // Rôle de l'expéditeur du message (ex: 'user' ou 'bot')
   content: string; // Contenu du message
+  modelused?: string; // Modèle utilisé
   image?: string; // image en base64
 }
 

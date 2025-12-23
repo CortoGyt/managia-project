@@ -19,13 +19,18 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
                 throw new Error('Failed to fetch prompts');
             }
             const data = await response.json();
-            
-            const transformedMessages = data.flatMap((prompt: any) => [
-                { role: 'user', content: prompt.user_prompt, image: prompt.image },
-                { role: 'api', content: prompt.generated_response },
-            ]);
-            
-            console.log('Transformed messages:', transformedMessages); // Add a log to inspect the transformed messages
+                const transformedMessages = data.flatMap((prompt: any) => [
+                {
+                    role: 'user',
+                    content: prompt.user_prompt,
+                    image: prompt.image,
+                },
+                {
+                    role: 'assistant',                 
+                    content: prompt.generated_response,
+                    modelused: prompt.modelused,       
+                },
+                ]);
             
             setMessages(transformedMessages);
         } catch (error: unknown) {
@@ -44,6 +49,7 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
     }, [FetchAll]);
 
     return { messages, loading, error };
+    
 };
 
 export default useFetchAll;
