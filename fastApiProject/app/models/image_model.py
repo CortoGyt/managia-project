@@ -22,6 +22,8 @@ class ImageResponse(BaseModel):
     id: str = Field(default="", alias="_id")
     prompt: str
     image_url: str
+    user_email: str
+    cost: float
     created_at: Optional[datetime]
 
     @validator('id', pre=True, always=True)

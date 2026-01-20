@@ -76,10 +76,21 @@ class MongoAccess:
     def data_cleaning_db(self) -> Collection:
         return self.db["data_cleaning_db"]
 
-
     @property
-    def cost_db(self) -> Collection:
-        return self.db["cost_db"]
+    def organism_collection(self) -> Collection :
+        return self.db["organism_db"]
+    
+    @property
+    def origin_collection(self) -> Collection :
+        return self.db["origin_db"]
+    
+    @property
+    def facture_collection(self) -> Collection :
+        return self.db["facture_db"]
+    
+    @property
+    def factory_collection(self) -> Collection :
+        return self.db["factory_db"]
     
     def initialize_db(self):
         """
@@ -91,7 +102,7 @@ class MongoAccess:
         sont créés après la création de la collection.
         """
         required_collections = ['users_db', 'sessions_db', 'prompt_db',
-                                "documentation_db", "commentaire_db", "image_db", "video_db", "data_cleaning_db", "cost_db"]
+                                "documentation_db", "commentaire_db", "image_db", "video_db", "data_cleaning_db"]
         existing_collections = self.db.list_collection_names()
 
         for collection_name in required_collections:

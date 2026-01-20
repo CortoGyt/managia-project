@@ -44,6 +44,7 @@ class PromptDisplay(PromptBase):
     page: str
     image: Optional[str] = None
     image_name: Optional[str] = None
+    cost: Optional[float] = 0.0
 
     @validator('prompt_id', pre=True, always=True)
     def validate_id(cls, v):
@@ -73,7 +74,8 @@ class PromptDisplay(PromptBase):
                 "modelused": "gpt",
                 "page": "conversation",
                 "image": "aukgouaphqkgycouagfdluqgifuyakgkqd",
-                "image_name": "image.jpg"
+                "image_name": "image.jpg",
+                "cost": 0.001
             }
         }
 

@@ -16,6 +16,8 @@ from PIL import Image
 from app.models.prompt_model import PromptUpdate
 from app.connector.connectorBDD import MongoAccess
 
+from datetime import datetime
+
 #used for localmodel
 from app.connector.local_llm import LocalLLM
 
@@ -116,7 +118,7 @@ class PromptCRUD:
         Returns:
             dict: Un dictionnaire contenant l'ID du prompt créé, un message de succès, 
               le prompt de l'utilisateur, la réponse générée, l'email de l'utilisateur, 
-              le modèle utilisé, la page, l'image (le cas échéant) et le nom de l'image (le cas échéant).
+              le modèle utilisé, la page, l'image (le cas échéant), le nom de l'image (le cas échéant) et la date et heure.
         """
         generated_content = self.generate_prompt(
             prompt_data, user_email=user_email, page=page)
@@ -128,7 +130,8 @@ class PromptCRUD:
                 "modelused": "gpt",
                 "page": page,
                 "image": prompt_data["image"],
-                "image_name": prompt_data["image_name"]
+                "image_name": prompt_data["image_name"],
+                "created_at": datetime.now().isoformat()
             }
         else :
             document = {
@@ -138,7 +141,8 @@ class PromptCRUD:
                 "modelused": "gpt",
                 "page": page,
                 "image": None,
-                "image_name": None    
+                "image_name": None,
+                "created_at": datetime.now().isoformat()
             }
         result = self.db.insert_one(document)
         prompt_id = result.inserted_id
@@ -152,7 +156,8 @@ class PromptCRUD:
             "modelused": "gpt",
             "page": page,
             "image": document["image"],
-            "image_name": document["image_name"]
+            "image_name": document["image_name"],
+            "created_at": document["created_at"]
         }
 
     def create_prompt_gemini(self, prompt_data, user_email: str, page: str) -> dict:
@@ -165,7 +170,7 @@ class PromptCRUD:
         Returns:
             dict: Un dictionnaire contenant l'ID du prompt créé, un message de succès, le prompt de l'utilisateur,
               la réponse générée, l'email de l'utilisateur, le modèle utilisé, la page, l'image (si présente),
-              et le nom de l'image (si présent).
+              ,le nom de l'image (si présent) et la date et heure de creation.
         """
         model = genai.GenerativeModel('gemini-1.5-pro')
 
@@ -198,7 +203,8 @@ class PromptCRUD:
                 "modelused": "gemini",
                 "page": page,
                 "image":prompt_data["image"],
-                "image_name": prompt_data["image_name"]
+                "image_name": prompt_data["image_name"],
+                "created_at": datetime.now().isoformat()
             }
         else:
             document = {
@@ -208,7 +214,8 @@ class PromptCRUD:
                 "modelused": "gemini",
                 "page": page,
                 "image": None,
-                "image_name": None
+                "image_name": None,
+                "created_at": datetime.now().isoformat()
             }
         new_prompt = self.db.insert_one(document)
         prompt_id = new_prompt.inserted_id
@@ -221,7 +228,8 @@ class PromptCRUD:
             "modelused": "gemini",
             "page": page,
             "image":document["image"],
-            "image_name": document["image_name"]
+            "image_name": document["image_name"],
+            "created_at": document["created_at"]
         }
     
     def create_prompt_mistralai(self, prompt_data, user_email: str, page: str) -> dict:
@@ -230,7 +238,7 @@ class PromptCRUD:
 
         # Récupérer l'historique des messages
         history_documents = list(self.db.find(
-            {"user_email": user_email, "model_used": "Mistral", "page": page},
+            {"user_email": user_email, "modelused": "Mistral", "page": page},
             {"generated_response": 1, "user_prompt": 1,  "_id": 0}))
 
         # Construire la liste des messages en simplifiant le champ content
@@ -283,7 +291,8 @@ class PromptCRUD:
             "modelused": "mistral",
             "page": page,
             "image": prompt_data.get("image"),
-            "image_name": prompt_data.get("image_name")
+            "image_name": prompt_data.get("image_name"),
+            "created_at": datetime.now().isoformat()
         }
 
         # Insérer dans la base de données et récupérer l'ID du nouveau prompt
@@ -300,7 +309,8 @@ class PromptCRUD:
             "modelused": "mistral",
             "page": page,
             "image": document.get("image"),
-            "image_name": document.get("image_name")
+            "image_name": document.get("image_name"),
+            "created_at": document["created_at"]
         }
 
     def create_prompt_llama(self, prompt_data, user_email: str, page: str) -> dict:
@@ -325,13 +335,12 @@ class PromptCRUD:
             "modelused": "llama",
             "page": page,
             "image": prompt_data.get("image"),
-            "image_name": prompt_data.get("image_name")
+            "image_name": prompt_data.get("image_name"),
+            "created_at": datetime.now().isoformat()
         }
 
         result = self.db.insert_one(document)
         prompt_id = result.inserted_id
-
-        print("LLAMA GENERATED >>>", response_text)
 
         return {
             "prompt_id": str(prompt_id),
@@ -342,7 +351,48 @@ class PromptCRUD:
             "modelused": "llama",
             "page": page,
             "image": document.get("image"),
-            "image_name": document.get("image_name")
+            "image_name": document.get("image_name"),
+            "created_at": document["created_at"]
+        }
+
+
+    def create_prompt_from_external(
+        self,
+        prompt_data: dict,
+        generated_response: str,
+        user_email: str,
+        page: str,
+        modelused: str,
+        cost: float = 0.0
+    ) -> dict:
+
+        document = {
+            "user_email": user_email,
+            "user_prompt": prompt_data["user_prompt"],
+            "generated_response": generated_response,
+            "modelused": modelused,
+            "page": page,
+            "image": prompt_data.get("image"),
+            "image_name": prompt_data.get("image_name"),
+            "cost": cost,
+            "created_at": datetime.now().isoformat()
+        }
+
+        result = self.db.insert_one(document)
+        prompt_id = result.inserted_id
+
+        return {
+            "prompt_id": str(prompt_id),
+            "message": "Prompt created successfully",
+            "user_prompt": document["user_prompt"],
+            "generated_response": document["generated_response"],
+            "user_email": user_email,
+            "modelused": modelused,
+            "page": page,
+            "image": document["image"],
+            "image_name": document["image_name"],
+            "created_at": document["created_at"],
+            "cost": cost
         }
 
 

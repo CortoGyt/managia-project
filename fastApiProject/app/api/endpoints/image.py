@@ -5,17 +5,18 @@ from fastapi import APIRouter, HTTPException
 from fastapi.params import Security
 from dotenv import load_dotenv
 
-from app.connector.replicate_client import ReplicateClient
 from app.api.dependencies import get_current_user, check_user_role
 from app.models.image_model import ImageRequest, ImageResponse
 from app.crud.image_crud import ImageCRUD
+#eden_client
+from app.connector.eden_client import EdenAIClient
 
 load_dotenv()
 
 router = APIRouter()
 
-replicate_client = ReplicateClient()
-image_crud = ImageCRUD(replicate_client)
+eden_client = EdenAIClient()
+image_crud = ImageCRUD(eden_client)
 
 
 @router.post("/generate-image/", response_model=ImageResponse)
@@ -47,6 +48,8 @@ async def generate_image_endpoint(
             id=image_url["_id"],
             prompt=request.prompt,
             image_url=image_url["image_url"],
+            user_email=image_record["user_email"],
+            cost=image_record["cost"],
             created_at=created_at
         )
     except Exception as e:
@@ -92,7 +95,7 @@ async def delete_image(image_id: str):
         HTTPException: Si une erreur se produit lors de la suppression de l'image.
     """
     try:
-        result = await ImageCRUD(replicate_client).delete_image_by_id(image_id)
+        result = image_crud.delete_image_by_id(image_id)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

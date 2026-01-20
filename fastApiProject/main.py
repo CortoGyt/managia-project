@@ -7,7 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
 from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation
-
+#test eden
+from app.connector.eden_client import EdenAIClient
 
 load_dotenv()
 
@@ -62,6 +63,12 @@ try:
     print(openapi_schema)
 except Exception as e:
     print("Erreur lors de la génération du schéma OpenAPI:", e)
+
+#temporaire pour test edenai
+@app.get("/test/eden", tags=["test"])
+async def test_eden():
+    result = await eden_test_call()
+    return result
 
 if __name__ == "__main__":
     import uvicorn

@@ -6,7 +6,12 @@ from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.prompt_crud import PromptCRUD
 from app.models.prompt_model import PromptDisplay, PromptUpdate
+from app.connector.eden_client import EdenAIClient
 
+
+from datetime import datetime
+
+eden_client = EdenAIClient()
 router = APIRouter()
 
 
@@ -31,7 +36,8 @@ class PromptServices:
             "modelused": prompt["modelused"],
             "page": prompt["page"],
             "image": prompt["image"],
-            "image_name": prompt["image_name"]
+            "image_name": prompt["image_name"],
+            "created_at": prompt.get("created_at") or datetime.now().isoformat()
         }
         return transformed_prompt
 
@@ -52,7 +58,21 @@ class PromptServices:
             return self.prompt_crud.create_prompt_mistralai(prompt_data, current_user.email, page)
         elif model_type == "llama":
             return self.prompt_crud.create_prompt_llama(prompt_data, current_user.email, page)
+        elif model_type == "eden_text":
+            eden_response = await eden_client.call_text_generation(user_prompt)
 
+            # eden_response is already a dict
+            generated_text = eden_response.get("generated_text", "")
+            cost = eden_response.get("cost", 0)
+
+            return self.prompt_crud.create_prompt_from_external(
+                prompt_data=prompt_data,
+                generated_response=generated_text,
+                user_email=current_user.email,
+                page=page,
+                modelused="eden_text",
+                cost=cost
+            )
 
 prompt_services = PromptServices()
 

@@ -1,14 +1,14 @@
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any
 import bson
-from app.connector.replicate_client import ReplicateClient
+from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
 
 
 class ImageCRUD:
-    def __init__(self, replicate_client: ReplicateClient):
+    def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().image_collection
-        self.replicate_client = replicate_client
+        self.eden_client = eden_client
 
     @staticmethod
     def is_image_valid(created_at) -> bool:
@@ -41,7 +41,7 @@ class ImageCRUD:
 
         return (now - created_at_datetime) <= timedelta(hours=1)
 
-    async def create_image(self, prompt: str, user_email: str, created_at: datetime.now(timezone.utc)) -> Dict[str, Any]:
+    async def create_image(self, prompt: str, user_email: str, created_at: datetime) -> Dict[str, Any]:
         """
         Crée une image basée sur un prompt donné et enregistre les informations dans la base de données.
 
@@ -54,11 +54,16 @@ class ImageCRUD:
             Dict[str, Any]: Un dictionnaire contenant l'ID de l'image créée, un message de succès, 
                             et les données de l'image (prompt, URL de l'image, e-mail de l'utilisateur, date de création).
         """
-        image_url = await self.replicate_client.generate_image(prompt)
+        # nouveau avec eden_client
+        result = await self.eden_client.generate_image(prompt)
+        image_url = result["image_url"]
+        cost = result["cost"]
+
         image_data = {
             "prompt": prompt,
             "image_url": image_url,
             "user_email": user_email,
+            "cost": cost,
             "created_at": created_at
         }
         result = self.db.insert_one(image_data)
