@@ -1,25 +1,29 @@
 from .base import AIModel
+from typing import Dict, Any, List
 
 class TextModel(AIModel):
     """
-    Implémentation concrète d'un modèle textuel.
+    Modèle textuel pour EdenAI.
 
-    Cette classe transforme du texte brut en payload formaté pour les modèles
-    textuels, en incluant le type, le nom du modèle et les options spécifiques.
+    Transforme un texte brut en payload pour l'API de génération de texte.
+    Permet de définir dynamiquement le provider (ex: "openai").
     """
-    def build_payload(self, text: str) -> dict:
+
+    def build_payload(self, text: str) -> Dict[str, Any]:
         """
-        Crée le payload pour un modèle de type texte.
+        Crée le payload pour un modèle textuel.
 
         Args:
-            text (str): Texte brut à traiter par le modèle.
+            text (str): Texte à traiter.
 
         Returns:
-            dict: Payload formaté contenant le type, le modèle, le texte et les options.
+            Dict[str, Any]: Payload avec :
+                - "text" : texte d'entrée
+                - "max_tokens" : nombre de tokens max (optionnel)
+                - "providers" : liste de providers à utiliser
         """
         return {
-            "type": "text",
-            "model": self.model,
             "text": text,
-            "options": self.options
+            "max_tokens": self.options.get("max_tokens", 100),
+            "providers": self.options.get("providers", ["openai"]),
         }

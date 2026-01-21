@@ -17,12 +17,14 @@ const useFetchModels = (
     setLoading(true);
     setMessages([]); // Réinitialiser les messages quand on change de modèle
 
-    let apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_model?model=${selectedModel}`;
+    let apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_model?model_id=${selectedModel}`;
     if (page === 'conversation') {
-      apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model=${selectedModel}&page=conversation`;
+      apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=conversation`;
     } else if (page === 'codegenerator') {
-      apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model=${selectedModel}&page=codegenerator`;
+      apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=codegenerator`;
     }
+
+    console.log("Token sent:", localStorage.getItem('token'));
 
     try {
       const response = await fetch(apiurl, {

@@ -166,15 +166,17 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         </div>
         <div className="col-span-2 flex items-center space-x-2">
           <FormItem>
-            <Select onValueChange={onModelChange} value={selectedModel ?? undefined} disabled={isLoading}>
+            <Select
+              onValueChange={onModelChange}
+              value={selectedModel ?? undefined}
+              disabled={isLoading}
+            >
               <SelectTrigger className="w-full dark:bg-[#111827]">
-                <SelectValue placeholder="model"/>
+                <SelectValue placeholder="Choisir le modèle" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="gpt">gpt</SelectItem>
-                <SelectItem value="gemini">Gemini</SelectItem>
-                <SelectItem value="mistral">Mistral</SelectItem>
-                <SelectItem value="llama">LLaMA (local)</SelectItem>
+                {/* Seul EdenAI disponible */}
+                <SelectItem value="gpt">EdenAI GPT</SelectItem>
               </SelectContent>
             </Select>
           </FormItem>

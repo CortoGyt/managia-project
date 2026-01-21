@@ -92,6 +92,10 @@ class MongoAccess:
     def factory_collection(self) -> Collection :
         return self.db["factory_db"]
     
+    @property
+    def ai_models_collection(self) -> Collection :
+        return self.db["ai_models_db"]
+    
     def initialize_db(self):
         """
         Initialise la base de données en créant les collections nécessaires si elles n'existent pas.

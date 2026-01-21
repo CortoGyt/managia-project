@@ -2,15 +2,23 @@ from domain.ai.models.text import TextModel
 from domain.ai.models.image import ImageModel
 from domain.ai.models.video import VideoModel
 from domain.ai.exception import ModelNotFoundError, UnsupportedModelTypeError
+from domain.ai.ports.model_config_repository import ModelConfigRepository
 
 class AIModelFactory:
     """
     Factory pour créer des instances de modèles d'IA à partir d'une configuration.
 
-    Cette factory utilise un repository de configuration pour récupérer les 
-    paramètres nécessaires et instancie le modèle correspondant au type.
+    La factory récupère la configuration depuis un repository et instancie
+    le modèle correspondant au type (texte, image, vidéo).
     """
-    def __init__(self, config_repo):
+
+    MODEL_MAP = {
+        "text": TextModel,
+        "image": ImageModel,
+        "video": VideoModel
+    }
+
+    def __init__(self, config_repo: ModelConfigRepository):
         """
         Initialise la factory avec un repository de configuration.
 
@@ -40,12 +48,9 @@ class AIModelFactory:
             raise ModelNotFoundError(f"Model config not found for id: {model_id}")
 
         model_type = config["type"]
+        ModelClass = self.MODEL_MAP.get(model_type)
 
-        if model_type == "text":
-            return TextModel(config)
-        elif model_type == "image":
-            return ImageModel(config)
-        elif model_type == "video":
-            return VideoModel(config)
+        if not ModelClass:
+            raise UnsupportedModelTypeError(f"Unsupported model type: {model_type}")
 
-        raise UnsupportedModelTypeError(f"Unsupported model type: {model_type}")
+        return ModelClass(config)
