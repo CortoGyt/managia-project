@@ -1,8 +1,11 @@
 import requests
+import os
 
 response = requests.get(
-    "https://api.edenai.run/v3/info"
+    "https://api.edenai.run/v3/info",
+    headers={
+        "Authorization": f"Bearer {os.getenv('EDEN_API_KEY')}"
+    }
 )
 
-feature = response.json()
-print(feature)
+print(response.json())

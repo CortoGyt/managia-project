@@ -81,20 +81,20 @@ class MongoAccess:
         return self.db["organism_db"]
     
     @property
-    def origin_collection(self) -> Collection :
-        return self.db["origin_db"]
+    def group_collection(self) -> Collection :
+        return self.db["group_db"]
     
     @property
     def facture_collection(self) -> Collection :
         return self.db["facture_db"]
     
     @property
-    def factory_collection(self) -> Collection :
-        return self.db["factory_db"]
-    
-    @property
     def ai_models_collection(self) -> Collection :
         return self.db["ai_models_db"]
+        
+    @property
+    def preference_collection(self) -> Collection :
+        return self.db["preference_db"]
     
     def initialize_db(self):
         """
@@ -106,12 +106,15 @@ class MongoAccess:
         sont créés après la création de la collection.
         """
         required_collections = ['users_db', 'sessions_db', 'prompt_db',
-                                "documentation_db", "commentaire_db", "image_db", "video_db", "data_cleaning_db"]
+                                "documentation_db", "commentaire_db", "image_db", "video_db", 
+                                "data_cleaning_db","organism_db", "group_db", "facture_db", 
+                                "ai_models_db", "preference_db"]
         existing_collections = self.db.list_collection_names()
 
         for collection_name in required_collections:
             if collection_name not in existing_collections:
                 self.db.create_collection(collection_name)
+                self.db[collection_name].insert_one({"_init": True})
                 print(f"Collection '{collection_name}' créée.")
                 if collection_name == "documentation_db":
                     self.populate_documentation_collection()
