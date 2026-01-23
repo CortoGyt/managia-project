@@ -6,14 +6,14 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
-from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation
+from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker
 #test eden
 from app.connector.eden_client import EdenAIClient
 
 load_dotenv()
 
 client = OpenAI(
-  api_key=os.environ['OPENAI_API_KEY'],  # c'est la clé par défaut, elle peut être omise
+  api_key=os.environ['OPENAI_API_KEY'],
 )
 openai.base_url = "https://api.openai.com/v1"
 openai.default_headers = {"x-foo": "true"}
@@ -46,6 +46,7 @@ app.include_router(mails.router, prefix="/mails", tags=["mails"])
 app.include_router(image.router, prefix="/image", tags=["image"])
 app.include_router(video.router, prefix="/video", tags=["video"])
 app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])
+app.include_router(facture_pdf_maker.router, prefix="/facture_pdf_maker", tags=["facture_pdf_maker"])
 
 
 @app.get("/")
