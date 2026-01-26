@@ -1,63 +1,64 @@
 import os
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
+from datetime import datetime
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.facture_crud import FactureCRUD
+from app.models.facture_model import FactureCreate
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
 
 router = APIRouter()
 facture_crud = FactureCRUD()
 
-# 1. On définit la fonction de nettoyage EN PREMIER
 def cleanup_file(file_path: str):
-    """Supprime le fichier temporaire après l'envoi."""
+    """Supprime le PDF après l'envoi."""
     if os.path.exists(file_path):
         os.remove(file_path)
 
-# 2. On définit la classe PDF (Carrée, sans coins arrondis)
 class FactureStyledPDF(FPDF_UTF8):
     def draw_frame(self):
-        # Rectangle principal (Carré)
-        self.rect(15, 95, 180, 100) 
+        self.rect(15, 95, 180, 100)
 
-@router.get("/factures/{facture_id}/pdf", status_code=status.HTTP_201_CREATED)
+@router.post("/factures/pdf", status_code=201)
 async def create_facture_pdf(
-    facture_id: str,
     background_tasks: BackgroundTasks,
-    current_user=Security(get_current_user)
+    current_user=Security(get_current_user),
+    facture_data: FactureCreate = None
 ):
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
-    
-    # Récupération des données
-    facture = facture_crud.get_facture_by_id(facture_id)
 
+    # Crée la facture
+    facture = facture_crud.create_facture(
+        emetteur_id=current_user.organism_id,
+        client_slug=facture_data.client_slug,
+        lignes=[l.dict() for l in facture_data.lignes]
+    )
+    # Génération PDF identique à ton code existant
     pdf = FactureStyledPDF()
     pdf.add_page()
     pdf.set_margins(15, 15, 15)
-    
-    # --- HEADER ---
-    pdf.rect(15, 15, 25, 25) # Logo
+
+    # HEADER
+    pdf.rect(15, 15, 25, 25)
     pdf.set_xy(15, 25)
     pdf.set_font("Arial", "B", 10)
     pdf.cell(25, 5, "LOGO", align="C")
-
     pdf.set_xy(100, 15)
     pdf.set_font("Arial", "B", 40)
     pdf.cell(95, 30, "Facture", align="R", ln=True)
 
-    # Date et Numéro
+    # Date et numéro
     pdf.set_font("Arial", "", 11)
     pdf.set_xy(15, 50)
-    pdf.cell(0, 10, f"Date : 23/01/2026")
+    pdf.cell(0, 10, f"Date : {datetime.now().strftime('%d/%m/%Y')}")
     pdf.set_x(120)
     pdf.cell(40, 10, "facture numero :")
     pdf.line(155, 58, 195, 58)
     pdf.set_xy(155, 50)
-    pdf.cell(40, 10, f"{facture['numero']}", align="C")
-    
+    pdf.cell(40, 10, facture["numero"], align="C")
     pdf.line(15, 65, 195, 65)
 
-    # --- ADRESSES ---
+    # Adresses
     pdf.ln(20)
     y_addr = pdf.get_y()
     pdf.set_font("Arial", "B", 12)
@@ -68,14 +69,23 @@ async def create_facture_pdf(
 
     pdf.set_font("Arial", "", 10)
     pdf.set_x(15)
-    pdf.multi_cell(80, 5, f"{facture['emetteur']['nom']}\nMail\n{facture['emetteur']['adresse']}")
+    pdf.multi_cell(80, 5,
+        f"{facture['emetteur']['nom']}\n"
+        f"{facture['emetteur']['contact']}\n"
+        f"{facture['emetteur']['adresse']}\n"
+        f"{facture['emetteur']['code_postal']} {facture['emetteur']['ville']}"
+    )
     pdf.set_xy(120, y_addr + 8)
-    pdf.multi_cell(80, 5, f"{facture['client']['nom']}\nMail\n{facture['client']['adresse']}")
+    pdf.multi_cell(80, 5,
+        f"{facture['client']['nom']}\n"
+        f"{facture['client']['contact']}\n"
+        f"{facture['client']['adresse']}\n"
+        f"{facture['client']['code_postal']} {facture['client']['ville']}"
+    )
 
-    # --- TABLEAU ---
+    # Tableau lignes
     pdf.set_y(y_addr + 35)
-    pdf.draw_frame() # Dessine le rectangle de 180x100
-    
+    pdf.draw_frame()
     pdf.set_font("Arial", "I", 10)
     pdf.set_x(20)
     pdf.cell(85, 8, "Description")
@@ -92,19 +102,9 @@ async def create_facture_pdf(
         pdf.cell(25, 8, str(ligne["quantite"]), align="C")
         pdf.cell(35, 8, f"{(ligne['prix']*ligne['quantite']):.2f}$", align="R", ln=True)
 
-    # --- FOOTER ---
+    # Totaux
     pdf.set_y(200)
     f_y = pdf.get_y()
-    pdf.set_font("Arial", "B", 11)
-    pdf.set_x(15)
-    pdf.cell(0, 8, "Règlement :", ln=True)
-    pdf.set_font("Arial", "", 10)
-    for label in ["par :", "banque :", "compte :"]:
-        pdf.set_x(15)
-        pdf.cell(20, 7, label)
-        pdf.line(35, pdf.get_y() + 5, 80, pdf.get_y() + 5)
-        pdf.ln(7)
-
     pdf.set_xy(120, f_y)
     totaux = [
         ("Total HT :", f"{facture['total_ht']:.2f}$"),
@@ -120,10 +120,9 @@ async def create_facture_pdf(
         pdf.line(160, pdf.get_y() + 6, 190, pdf.get_y() + 6)
         pdf.ln(8)
 
-    # Sauvegarde
+    # Sauvegarde PDF
     file_path = f"facture_{facture['numero']}.pdf"
     pdf.output(file_path)
-    
     background_tasks.add_task(cleanup_file, file_path)
 
     return FileResponse(file_path, filename=file_path, media_type="application/pdf")

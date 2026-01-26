@@ -1,5 +1,6 @@
 import os
 from typing import List, Optional
+from app.core.config import settings
 import httpx
 from dotenv import load_dotenv
 
@@ -17,11 +18,21 @@ class EdenAIClient:
     mais le provider ou le modèle utilisé peut être choisi dynamiquement.
     """
 
+    @property
+    def _headers(self):
+        return {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+            }
     # URL statique pour génération universelle (images, vidéos)
     UNIVERSAL_BASE_URL = "https://api.edenai.run/v3/universal-ai"
 
     # URL statique pour génération de texte
     TEXT_BASE_URL = "https://api.edenai.run/v2/text/generation"
+    
+    TEXT_PROVIDERS = {
+    "openai", "mistral", "google"
+    }
 
     def __init__(self, api_key: Optional[str] = None):
         """
@@ -40,82 +51,62 @@ class EdenAIClient:
         max_tokens: int = 100,
         providers: Optional[List[str]] = None
     ) -> dict:
-        """
-        Génère du texte via EdenAI.
 
-        Args:
-            prompt (str): Texte à compléter ou transformer.
-            max_tokens (int, optional): Nombre maximal de tokens à générer. Defaults to 100.
-            providers (List[str], optional): Liste des providers à utiliser (ex: ["openai"]).
-
-        Returns:
-            dict: Résultat avec texte généré, coût et tokens utilisés.
-
-        Raises:
-            ValueError: Si le prompt est vide.
-            Exception: Si EdenAI renvoie une erreur.
-        """
-        if not prompt:
+        if not prompt or not prompt.strip():
             raise ValueError("Prompt must not be empty.")
+
+        providers = providers or ["openai"]
+
+        for provider in providers:
+            if provider not in self.TEXT_PROVIDERS:
+                raise ValueError(f"Invalid EdenAI text provider: {provider}")
 
         payload = {
             "text": prompt,
             "max_tokens": max_tokens,
-            "providers": providers or ["openai"]
+            "providers": providers
         }
 
         async with httpx.AsyncClient(timeout=60) as client:
             response = await client.post(
                 self.TEXT_BASE_URL,
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
-                },
+                headers=self._headers,
                 json=payload
             )
 
         if response.status_code != 200:
-            raise Exception(f"Eden AI API error: {response.text}")
+            raise Exception(f"Eden AI API error ({response.status_code}): {response.text}")
 
         data = response.json()
-        result = next(iter(data.values()))
+        provider = providers[0]
 
-        usage = result.get("usage") or {}
+        if provider not in data:
+            raise Exception(f"Provider '{provider}' not found in EdenAI response")
+
+        result = data[provider]
+
         return {
+            "provider": provider,
             "generated_text": result.get("generated_text", ""),
-            "cost": result.get("cost", 0),
-            "tokens": {
-                "prompt_tokens": usage.get("prompt_tokens"),
-                "completion_tokens": usage.get("completion_tokens"),
-                "total_tokens": usage.get("total_tokens"),
-            },
+            "cost": float(result.get("cost", 0)),
         }
-
     async def generate_image(
         self,
         prompt: str,
         model_path: str,
-        resolution: str = "1024x1024",
+        resolution: str,
         num_images: int = 1
     ) -> dict:
         """
-        Génère des images via EdenAI.
-
-        Args:
-            prompt (str): Texte décrivant l'image à générer.
-            model_path (str): Chemin complet du modèle (ex: "image/generation/openai/dall-e-2").
-            resolution (str, optional): Résolution de l'image. Defaults to "1024x1024".
-            num_images (int, optional): Nombre d'images à générer. Defaults to 1.
-
-        Returns:
-            dict: Résultat avec URL(s) des images et coût.
-
-        Raises:
-            ValueError: Si le prompt est vide.
-            Exception: Si EdenAI renvoie une erreur ou aucune image générée.
+        Génère des images via EdenAI, compatible avec OpenAI (DALL·E 2).
         """
-        if not prompt:
+        model_path = settings.EDEN_IMAGE_MODEL_DEFAULT
+        resolution = settings.EDEN_IMAGE_RESOLUTION_DEFAULT 
+        if not prompt or not prompt.strip():
             raise ValueError("Prompt must not be empty.")
+
+        if num_images < 1:
+            raise ValueError("num_images must be >= 1")
 
         payload = {
             "model": model_path,
@@ -126,10 +117,7 @@ class EdenAIClient:
         async with httpx.AsyncClient(timeout=120) as client:
             response = await client.post(
                 self.UNIVERSAL_BASE_URL,
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
-                },
+                headers=self._headers,
                 json=payload
             )
 
@@ -137,59 +125,55 @@ class EdenAIClient:
             raise Exception(f"Eden AI API error: {response.text}")
 
         data = response.json()
-        result = next(iter(data.values()))
-        images = result.get("generated_images", [])
 
+        # ✅ Pour OpenAI via EdenAI
+        output_items = data.get("output", {}).get("items", [])
+        if not output_items:
+            raise Exception(f"No images generated. Response: {data}")
+
+        # extraire les URLs ou base64
+        images = [item.get("image") for item in output_items if item.get("image")]
         if not images:
-            raise Exception("No image generated by Eden AI.")
+            raise Exception(f"No images found in output items. Response: {data}")
 
-        return {
-            "image_urls": images,
-            "cost": result.get("cost", 0)
-        }
+        cost = float(data.get("cost", 0))
+
+        return {"image_urls": images, "cost": cost}
+
 
     async def generate_video(
         self,
         prompt: str,
         model_path: str
     ) -> dict:
-        """
-        Génère une vidéo via EdenAI.
 
-        Args:
-            prompt (str): Texte décrivant la vidéo à générer.
-            model_path (str): Chemin complet du modèle (ex: "video/generation/openai/sora").
-
-        Returns:
-            dict: Résultat avec URL(s) des vidéos et coût.
-
-        Raises:
-            ValueError: Si le prompt est vide.
-            Exception: Si EdenAI renvoie une erreur ou aucune vidéo générée.
-        """
-        if not prompt:
+        if not prompt or not prompt.strip():
             raise ValueError("Prompt must not be empty.")
 
         payload = {
-            "providers": [model_path],
-            "input": {"text": prompt}
+            "model": model_path,
+            "input": {
+                "text": prompt.strip()
+            }
         }
 
         async with httpx.AsyncClient(timeout=300) as client:
             response = await client.post(
                 self.UNIVERSAL_BASE_URL,
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
-                },
+                headers=self._headers,
                 json=payload
             )
 
         if response.status_code != 200:
-            raise Exception(f"Eden AI API error: {response.text}")
+            raise Exception(f"Eden AI API error ({response.status_code}): {response.text}")
 
         data = response.json()
-        result = next(iter(data.values()))
+
+        result = next(
+            (v for v in data.values()
+            if isinstance(v, dict) and "generated_videos" in v), None
+        )
+
         videos = result.get("generated_videos", [])
 
         if not videos:
@@ -197,5 +181,5 @@ class EdenAIClient:
 
         return {
             "video_urls": videos,
-            "cost": result.get("cost", 0)
+            "cost": float(result.get("cost", 0))
         }

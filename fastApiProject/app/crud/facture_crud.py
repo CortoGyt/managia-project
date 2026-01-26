@@ -1,15 +1,62 @@
+import bson
+from datetime import datetime
+from app.connector.connectorBDD import MongoAccess
+from app.crud.organismes_crud import OrganismeCRUD
+
 class FactureCRUD:
-    def get_facture_by_id(self, facture_id: str):
-        # Ici tu brancheras MongoDB, pour l'instant mock
-        return {
-            "numero": "F-2024-001",
-            "emetteur": {"nom": "Ma Société", "adresse": "1 rue de Paris"},
-            "client": {"nom": "Client Test", "adresse": "10 avenue Lyon"},
-            "lignes": [
-                {"description": "Prestation A", "quantite": 2, "prix": 100},
-                {"description": "Prestation B", "quantite": 1, "prix": 50},
-            ],
-            "total_ht": 250,
-            "tva": 50,
-            "total_ttc": 300
+
+    def __init__(self):
+        self.db = MongoAccess().facture_collection
+        self.organisme_crud = OrganismeCRUD()
+
+    def generate_facture_numero(self) -> str:
+        """Génère un numéro unique : F-2026-001"""
+        year = datetime.now().year
+        last_facture = self.db.find_one(
+            {"numero": {"$regex": f"^F-{year}-"}},
+            sort=[("created_at", -1)]
+        )
+        if not last_facture:
+            seq = 1
+        else:
+            seq = int(last_facture["numero"].split("-")[-1]) + 1
+        return f"F-{year}-{seq:03d}"
+
+    def create_facture(self, emetteur_id: str, client_slug: str, lignes: list) -> dict:
+        """
+        Crée une facture et l'enregistre dans MongoDB.
+        """
+        from datetime import datetime
+        from app.crud.organismes_crud import OrganismeCRUD
+
+        organisme_crud = OrganismeCRUD()
+
+        # Récupère l'ID réel du client à partir du slug
+        client = organisme_crud.get_organisme_by_slug(client_slug)
+        if not client:
+            raise ValueError(f"Client '{client_slug}' introuvable")
+
+        numero = self.generate_facture_numero()
+        total_ht = sum(l.get("quantite", 0) * l.get("prix", 0) for l in lignes)
+        tva = total_ht * 0.2  # TVA 20%
+        total_ttc = total_ht + tva
+
+        facture_doc = {
+            "numero": numero,
+            "emetteur_id": emetteur_id,
+            "client_id": str(client["_id"]),
+            "lignes": lignes,
+            "total_ht": total_ht,
+            "tva": tva,
+            "total_ttc": total_ttc,
+            "created_at": datetime.now().isoformat()
         }
+
+        result = self.db.insert_one(facture_doc)
+        facture_doc["_id"] = result.inserted_id
+
+        # Injecte les organismes complets
+        facture_doc["emetteur"] = organisme_crud.get_organisme_for_facture(emetteur_id)
+        facture_doc["client"] = client
+
+        return facture_doc

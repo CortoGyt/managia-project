@@ -43,9 +43,14 @@ class Settings(BaseSettings):
 
     MAILGUN_API_KEY: Optional[str] = os.getenv("MAILGUN_API_KEY")
 
+    # Modèles EdenAI
+    EDEN_IMAGE_MODEL_DEFAULT: str = "image/generation/openai/dall-e-2"
+    EDEN_IMAGE_RESOLUTION_DEFAULT: str = "1024x1024"
+
+    EDEN_VIDEO_MODEL_DEFAULT: str = "video/generation/openai/sora"
+
     class Config:
         extra = "allow"
         env_file = ".env"
-
-
+    
 settings = Settings()

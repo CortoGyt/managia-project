@@ -6,7 +6,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
-from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker
+from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker, organismes
 #test eden
 from app.connector.eden_client import EdenAIClient
 
@@ -38,7 +38,7 @@ app.add_middleware(
 app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
 app.include_router(prompts.router, prefix="/prompts", tags=["prompts"])
-app.include_router(login.router, prefix="/login", tags=["login"])
+app.include_router(login.router, prefix="/login", tags=["login"]) 
 app.include_router(documentation.router, prefix="/documentation", tags=["documentation"])
 app.include_router(comments.router, prefix="/commentaire", tags=["commentaire"])
 app.include_router(pdf_maker.router, prefix="/pdf_maker", tags=["pdf_maker"])
@@ -47,6 +47,7 @@ app.include_router(image.router, prefix="/image", tags=["image"])
 app.include_router(video.router, prefix="/video", tags=["video"])
 app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])
 app.include_router(facture_pdf_maker.router, prefix="/facture_pdf_maker", tags=["facture_pdf_maker"])
+app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
 
 
 @app.get("/")

@@ -22,6 +22,7 @@ class UserBase(BaseModel):
     email: str
     is_active: Optional[bool] = False
     roles: List[str] = Field(default_factory=lambda: [DEFAULT_ROLE])
+    organism_id: str = Field(alias="organism")
 
     @validator('email')
     def validate_email(cls, value):
@@ -63,6 +64,9 @@ class UserBase(BaseModel):
             raise ValueError(f"{value} n'est pas un rôle valide")
         return value
 
+    class Config:
+        populate_by_name = True
+
 
 # Modèle pour la création d'un utilisateur, inclut le mot de passe
 class UserCreate(UserBase):
@@ -95,7 +99,7 @@ class UserDisplay(UserBase):
     """
     Modèle pour l'affichage des informations d'un utilisateur. Inclut l'ID de l'utilisateur.
     """
-    id: str = Field(default="", alias="_id")
+    id: Optional[str] = Field(default=None, alias="_id")
 
     # Utiliser un validateur pour convertir l'ObjectId en str si nécessaire
     @validator('id', pre=True, allow_reuse=True)
@@ -109,11 +113,14 @@ class UserDisplay(UserBase):
         Returns:
             str: L'ID de l'utilisateur sous forme de chaîne de caractères.
         """
+        if value is None:
+            return None
         if isinstance(value, ObjectId):
             return str(value)
         return value
 
     class Config:
+        populate_by_name = True
         json_schema_extra = {
             "example": {
                 "email": "johndoe@example.com",
@@ -132,13 +139,15 @@ class UserInDB(UserBase):
     hashed_password: SecretStr
 
     class Config:
+        populate_by_name = True
         json_schema_extra = {
             "example": {
                 "email": " email@mail.fr",
                 "is_active": False,
                 "id": "507f1f77bcf86cd799439011",
                 "roles": ["SuperAdmin"],
-                "hashed_password": "hashed_password_here"
+                "hashed_password": "hashed_password_here",
+                "organisme_id" : "Isen Ouest"
             }
             , "title": "UserInDB"
         }

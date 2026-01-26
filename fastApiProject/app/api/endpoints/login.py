@@ -56,4 +56,4 @@ async def protected_route(user: UserDisplay = Depends(get_current_user)):
     Returns:
         dict: Un dictionnaire contenant un message de salutation à l'utilisateur authentifié.
     """
-    return {"message": "Hello, " + user["email"]}
+    return {"message": "Hello, " + user.email}

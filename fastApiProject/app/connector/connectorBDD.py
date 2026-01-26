@@ -77,8 +77,8 @@ class MongoAccess:
         return self.db["data_cleaning_db"]
 
     @property
-    def organism_collection(self) -> Collection :
-        return self.db["organism_db"]
+    def organismes_collection(self) -> Collection :
+        return self.db["organismes_db"]
     
     @property
     def group_collection(self) -> Collection :
@@ -107,7 +107,7 @@ class MongoAccess:
         """
         required_collections = ['users_db', 'sessions_db', 'prompt_db',
                                 "documentation_db", "commentaire_db", "image_db", "video_db", 
-                                "data_cleaning_db","organism_db", "group_db", "facture_db", 
+                                "data_cleaning_db","organismes_db", "group_db", "facture_db", 
                                 "ai_models_db", "preference_db"]
         existing_collections = self.db.list_collection_names()
 

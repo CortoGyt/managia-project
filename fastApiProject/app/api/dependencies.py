@@ -44,7 +44,12 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]):
     user = user_crud.get_user_by_email(email=token_data.email)
     if user is None:
         raise credentials_exception
-    return UserDisplay(**user)
+    try:
+        return UserDisplay(**user)
+    except Exception as e:
+        print(f"Erreur lors de la création de UserDisplay: {e}")
+        print(f"Données utilisateur: {user}")
+        raise credentials_exception
 
 
 def check_user_role(current_user: UserDisplay, required_roles: List[str]):
@@ -60,3 +65,10 @@ def check_user_role(current_user: UserDisplay, required_roles: List[str]):
     """
     if not any(role in current_user.roles for role in required_roles):
         raise HTTPException(status_code=403, detail="Access Denied: Insufficient permissions")
+
+def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)):
+    """
+    Vérifie que l'utilisateur est superadmin.
+    """
+    check_user_role(current_user, required_roles=["SuperAdmin"])
+    return current_user
