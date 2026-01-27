@@ -6,7 +6,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
-from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker, organismes
+from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker, organismes, models
 #test eden
 from app.connector.eden_client import EdenAIClient
 
@@ -48,6 +48,7 @@ app.include_router(video.router, prefix="/video", tags=["video"])
 app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])
 app.include_router(facture_pdf_maker.router, prefix="/facture_pdf_maker", tags=["facture_pdf_maker"])
 app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
+app.include_router(models.router, prefix="/models", tags=["Models"])
 
 
 @app.get("/")
@@ -65,12 +66,6 @@ try:
     print(openapi_schema)
 except Exception as e:
     print("Erreur lors de la génération du schéma OpenAPI:", e)
-
-#temporaire pour test edenai
-@app.get("/test/eden", tags=["test"])
-async def test_eden():
-    result = await eden_test_call()
-    return result
 
 if __name__ == "__main__":
     import uvicorn

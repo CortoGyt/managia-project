@@ -6,8 +6,11 @@ from datetime import datetime
 
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.prompt_crud import PromptCRUD
+from app.crud.model_crud import ModelCRUD
 from app.models.prompt_model import PromptDisplay, PromptUpdate
 from app.connector.eden_client import EdenAIClient
+
+from app.utilitaires.token_counter import TokenCounter
 
 router = APIRouter()
 eden_client = EdenAIClient()
@@ -20,6 +23,7 @@ class PromptServices:
 
     def __init__(self):
         self.prompt_crud = PromptCRUD()
+        self.model_crud = ModelCRUD()
 
     async def files(self, file: UploadFile) -> dict:
         """Encode un fichier uploadé en base64."""
@@ -41,6 +45,11 @@ class PromptServices:
             "page": prompt["page"],
             "image": prompt.get("image"),
             "image_name": prompt.get("image_name"),
+            "created_at": prompt.get("created_at") or datetime.now().isoformat(),
+            "tokens_in": prompt.get("tokens_in", 0),
+            "tokens_out": prompt.get("tokens_out", 0),
+            "total_tokens": prompt.get("total_tokens", 0),
+            "cost": prompt.get("cost", 0),
             "created_at": prompt.get("created_at") or datetime.now().isoformat()
         }
 
@@ -68,30 +77,55 @@ class PromptServices:
         prompt_data = {"user_email": current_user.email, "user_prompt": user_prompt}
         file_data = await self.files(file)
         prompt_data.update(file_data)
+        
+        model_config = await self.model_crud.get_model_config(provider=model_id, model_type="text")
+        
+        if not model_config:
+            raise HTTPException(status_code=404, detail=f"Modèle {model_id} non configuré en base.")
 
-        # Appel à EdenAI
+        precise_model_name = model_config["model_id"]
+
+        # Calcul Input tokens
+        input_tokens = TokenCounter.get_tokens(
+            text=user_prompt, 
+            provider=model_id, 
+            model_id=precise_model_name
+        )
+
+        # Appeler EdenAI avec le nom précis trouvé en base
         eden_response = await eden_client.call_text_generation(
             prompt=user_prompt,
-            max_tokens=100,
-            providers=[model_id]
+            provider=model_id,
+            selected_model=precise_model_name,
+            max_tokens=200,
         )
+    
         generated_result = eden_response.get("generated_text", "")
         cost = eden_response.get("cost", 0)
+        # On récupère le nom précis ici !
+        precise_model = eden_response.get("model_used", model_id) 
+        
+        # Calcul Output tokens
+        output_tokens = TokenCounter.get_tokens(
+            text=generated_result, 
+            provider=model_id, 
+            model_id=precise_model_name
+        )
 
-        # Sauvegarde dans MongoDB
+        # Sauvegarde dans MongoDB avec le modèle précis
         return self.prompt_crud.create_prompt_from_external(
             prompt_data=prompt_data,
             generated_response=generated_result,
             user_email=current_user.email,
             page=page,
-            modelused=model_id,
-            cost=cost
-        )
+            modelused=precise_model, # On remplace model_id par precise_model
+            cost=cost,
+            tokens_in=input_tokens,  
+            tokens_out=output_tokens,  
+            total_tokens=input_tokens + output_tokens #
+            )
 
-
-prompt_services = PromptServices()
-
-
+prompt_services=PromptServices()
 # -------------------- Endpoints --------------------
 
 @router.post("/create_prompt/{model_id}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)

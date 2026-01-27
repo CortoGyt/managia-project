@@ -26,7 +26,10 @@ class PromptCRUD:
         user_email: str,
         page: str,
         modelused: str,
-        cost: float = 0.0
+        cost: float = 0.0,
+        tokens_in: int = 0,
+        tokens_out: int = 0,
+        total_tokens: int = 0
     ) -> dict:
         """
         Crée un prompt en base de données à partir d'une réponse externe (ici EdenAI).
@@ -51,6 +54,9 @@ class PromptCRUD:
             "image": prompt_data.get("image"),
             "image_name": prompt_data.get("image_name"),
             "cost": cost,
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "total_tokens": total_tokens,
             "created_at": datetime.now().isoformat()
         }
 
@@ -68,6 +74,9 @@ class PromptCRUD:
             "image": document["image"],
             "image_name": document["image_name"],
             "created_at": document["created_at"],
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "total_tokens": total_tokens,
             "cost": cost
         }
 

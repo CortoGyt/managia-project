@@ -1,54 +1,50 @@
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, HTTPException
-from fastapi.params import Security
+from fastapi import APIRouter, HTTPException, Security
 from dotenv import load_dotenv
 
-from app.api.dependencies import get_current_user, check_user_role
-from app.models.image_model import ImageRequest, ImageResponse
+from app.api.dependencies import get_current_user
+# Ajoute ImageRequest ici !
+from app.models.image_model import ImageResponse, ImageRequest 
+from app.crud.model_crud import ModelCRUD
 from app.crud.image_crud import ImageCRUD
 from app.connector.eden_client import EdenAIClient
-from app.core.config import settings
 
 load_dotenv()
 
 router = APIRouter()
 eden_client = EdenAIClient()
 image_crud = ImageCRUD(eden_client)
+model_crud = ModelCRUD()
 
-@router.post("/generate-image/", response_model=ImageResponse)
+@router.post("/generate-image/")
 async def generate_image_endpoint(
     request: ImageRequest,
+    provider: str = "openai",
     current_user=Security(get_current_user)
 ):
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
-    model_path = settings.EDEN_IMAGE_MODEL_DEFAULT
-    resolution = settings.EDEN_IMAGE_RESOLUTION_DEFAULT 
-    try:
-        created_at = datetime.now(timezone.utc)
+    # 1. On récupère la config dynamique pour avoir le bon model_id (dall-e-3, etc.)
+    model_config = await model_crud.get_model_config(provider=provider, model_type="image")
+    
+    if not model_config:
+        raise HTTPException(status_code=404, detail="Configuration image introuvable.")
 
-        # Utilisation de SDXL pour l'image
-        image_record = await image_crud.create_image(
+    try:
+        # 2. ON APPELLE LA MÉTHODE DU CRUD
+        # Cette méthode fait TOUT : EdenAI + ImgBB + MongoDB
+        result = await image_crud.create_image(
             prompt=request.prompt,
             user_email=current_user.email,
-            created_at=created_at,
-            model_path=model_path
+            created_at=datetime.now(timezone.utc),
+            model_path=model_config["model_id"] # On passe l'ID de la DB
         )
-
-        return ImageResponse(
-            id=image_record["image_id"],
-            prompt=image_record["prompt"],
-            image_url=image_record["image_url"],
-            user_email=image_record["user_email"],
-            cost=image_record["cost"],
-            created_at=image_record["created_at"]
-        )
+        
+        return result
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
-
+    
 @router.get("/user-images/", response_model=List[ImageResponse])
 async def get_user_images(current_user=Security(get_current_user)):
     try:

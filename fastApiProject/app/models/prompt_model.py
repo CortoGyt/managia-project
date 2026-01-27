@@ -45,6 +45,9 @@ class PromptDisplay(PromptBase):
     image: Optional[str] = None
     image_name: Optional[str] = None
     cost: Optional[float] = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    total_tokens: int = 0
 
     @validator('prompt_id', pre=True, always=True)
     def validate_id(cls, v):
