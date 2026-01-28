@@ -2,6 +2,7 @@ import os
 from typing import List, Optional
 from app.core.config import settings
 import httpx
+import asyncio
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -20,15 +21,20 @@ class EdenAIClient:
 
     @property
     def _headers(self):
+        # Utilisation du format qui a fonctionné dans ton script de test
         return {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
-            }
-    # URL statique pour génération universelle (images, vidéos)
-    UNIVERSAL_BASE_URL = "https://api.edenai.run/v3/universal-ai"
+            }     
+    # URL statique pour génération images
+    IMAGE_BASE_URL = "https://api.edenai.run/v3/universal-ai"
 
     # URL statique pour génération de texte
     TEXT_BASE_URL = "https://api.edenai.run/v2/text/generation"
+    
+    # URL statique pour génération de vidéos
+    VIDEO_BASE_URL = "https://api.edenai.run/v2/video/generation_async"
+    
 
     def __init__(self, api_key: Optional[str] = None):
         """
@@ -84,89 +90,60 @@ class EdenAIClient:
             "cost": float(result.get("cost", 0)),
         }
         
-    async def generate_image(
-        self,
-        prompt: str,
-        model_path: str, # Reçu depuis le CRUD
-        resolution: str, # Reçu depuis l'endpoint
-        num_images: int = 1
-    ) -> dict:
-
-        if not prompt or not prompt.strip():
-            raise ValueError("Prompt must not be empty.")
-
+    async def generate_video_start(self, prompt: str, provider: str, model_id: str) -> str:
+        """ÉTAPE 1 : Lance la génération et récupère l'ID (Le moment où on paie)"""
         payload = {
-            "model": model_path, # Sera "dalle3"
-            "input": {"text": prompt, "resolution": resolution},
-            "num_images": num_images
+            "providers": [provider],
+            "text": prompt,
+            "settings": {provider: model_id}
         }
+        
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(self.VIDEO_BASE_URL, headers=self._headers, json=payload)
+            data = response.json()
+            
+            # CORRECTION : Le public_id est à la racine de la réponse
+            public_id = data.get("public_id")
+            if not public_id:
+                raise Exception(f"Erreur EdenAI (Job non créé) : {data}")
+            
+            print(f"--- JOB VIDÉO PAYÉ : {public_id} ---")
+            return public_id
 
-        async with httpx.AsyncClient(timeout=120) as client:
-            response = await client.post(
-                self.UNIVERSAL_BASE_URL,
-                headers=self._headers,
-                json=payload
-            )
+    async def wait_for_video(self, public_id: str, provider: str) -> str:
+        """ÉTAPE 2 : Attend le résultat (Polling gratuit)"""
+        async with httpx.AsyncClient(timeout=None) as client: # timeout=None est vital ici
+            for i in range(80): # Max 20 minutes
+                await asyncio.sleep(15)
+                
+                try:
+                    res = await client.get(f"{self.VIDEO_BASE_URL}/{public_id}", headers=self._headers)
+                    status_data = res.json()
+                except Exception as e:
+                    print(f"Erreur réseau (essai {i}), on continue...")
+                    continue
 
-        if response.status_code != 200:
-            raise Exception(f"Eden AI API error: {response.text}")
+                status = status_data.get("status")
+                
+                if status == "finished":
+                    results = status_data.get("results", {})
+                    
+                    # On cherche dynamiquement la clé (ex: 'amazon' ou 'amazon/amazon.nova...')
+                    provider_key = next((k for k in results.keys() if provider in k), None)
+                    
+                    if provider_key:
+                        p_data = results[provider_key]
+                        # On essaie de trouver l'URL là où elle se cache
+                        video_url = p_data.get("video_resource_url") or \
+                                    (p_data.get("generated_videos", [{}])[0].get("video_resource_url"))
+                        
+                        if video_url:
+                            return video_url
+                            
+                    # Si on arrive ici, on log la structure pour comprendre
+                    print(f"DEBUG: Structure reçue inattendue: {status_data}")
+                    raise Exception("Lien vidéo non trouvé dans la réponse finale.")
+                if status == "failed":
+                    raise Exception(f"La génération a échoué côté Eden AI : {status_data}")
 
-        data = response.json()
-
-        # Pour OpenAI via EdenAI
-        output_items = data.get("output", {}).get("items", [])
-        if not output_items:
-            raise Exception(f"No images generated. Response: {data}")
-
-        # extraire les URLs ou base64
-        images = [item.get("image") for item in output_items if item.get("image")]
-        if not images:
-            raise Exception(f"No images found in output items. Response: {data}")
-
-        cost = float(data.get("cost", 0))
-
-        return {"image_urls": images, "cost": cost}
-
-
-    async def generate_video(
-        self,
-        prompt: str,
-        model_path: str
-    ) -> dict:
-
-        if not prompt or not prompt.strip():
-            raise ValueError("Prompt must not be empty.")
-
-        payload = {
-            "model": model_path,
-            "input": {
-                "text": prompt.strip()
-            }
-        }
-
-        async with httpx.AsyncClient(timeout=300) as client:
-            response = await client.post(
-                self.UNIVERSAL_BASE_URL,
-                headers=self._headers,
-                json=payload
-            )
-
-        if response.status_code != 200:
-            raise Exception(f"Eden AI API error ({response.status_code}): {response.text}")
-
-        data = response.json()
-
-        result = next(
-            (v for v in data.values()
-            if isinstance(v, dict) and "generated_videos" in v), None
-        )
-
-        videos = result.get("generated_videos", [])
-
-        if not videos:
-            raise Exception("No video generated by Eden AI.")
-
-        return {
-            "video_urls": videos,
-            "cost": float(result.get("cost", 0))
-        }
+            raise Exception(f"Timeout : Vidéo non prête après 20min. ID de secours : {public_id}")

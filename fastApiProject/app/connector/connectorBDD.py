@@ -89,8 +89,8 @@ class MongoAccess:
         return self.db["facture_db"]
     
     @property
-    def ai_models_collection(self) -> Collection :
-        return self.db["ai_models_db"]
+    def models_config_collection(self) -> Collection :
+        return self.db["models_config_db"]
         
     @property
     def preference_collection(self) -> Collection :
@@ -108,7 +108,7 @@ class MongoAccess:
         required_collections = ['users_db', 'sessions_db', 'prompt_db',
                                 "documentation_db", "commentaire_db", "image_db", "video_db", 
                                 "data_cleaning_db","organismes_db", "group_db", "facture_db", 
-                                "ai_models_db", "preference_db"]
+                                "models_config_db", "preference_db"]
         existing_collections = self.db.list_collection_names()
 
         for collection_name in required_collections:

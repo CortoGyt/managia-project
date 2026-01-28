@@ -1,7 +1,7 @@
 from domain.ai.models.text import TextModel
 from domain.ai.models.image import ImageModel
 from domain.ai.models.video import VideoModel
-from domain.ai.exception import ModelNotFoundError, UnsupportedModelTypeError
+from domain.ai.exceptions import ModelNotFoundError, UnsupportedModelTypeError
 from domain.ai.ports.model_config_repository import ModelConfigRepository
 
 class AIModelFactory:
