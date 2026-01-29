@@ -34,9 +34,14 @@ class ImageCRUD:
         url = "https://api.imgbb.com/1/upload"
         
         # Nettoyage de la string Base64
-        if "," in base64_image:
-            base64_image = base64_image.split(",")[1]
+        # On s'assure juste de ne pas envoyer de métadonnées inutiles.
+        if "base64," in base64_image:
+            base64_image = base64_image.split("base64,")[1]
 
+            payload = {
+                "key": self.imgbb_api_key,
+                "image": base64_image,
+            }
         payload = {
             "key": self.imgbb_api_key,
             "image": base64_image,
@@ -103,18 +108,21 @@ class ImageCRUD:
             "created_at": image_data["created_at"]
         }
         
-    async def get_image(self, image_id: str) -> Dict[str, Any]:
-        return await self.db.find_one({"_id": bson.ObjectId(image_id)})
+    def get_image(self, image_id: str) -> Dict[str, Any]:
+        return self.db.find_one({"_id": bson.ObjectId(image_id)})
 
-    async def get_images_by_user(self, user_email: str) -> List[Dict[str, Any]]:
+    def get_images_by_user(self, user_email: str) -> List[Dict[str, Any]]:
         images_cursor = self.db.find({"user_email": user_email})
         valid_images = []
         for image in images_cursor:
+            if "_id" in image:
+                image["_id"] = str(image["_id"])
+                
             if 'created_at' in image and self.is_image_valid(image['created_at']):
                 valid_images.append(image)
         return valid_images
 
-    async def delete_image_by_id(self, image_id: str):
+    def delete_image_by_id(self, image_id: str):
         try:
             delete_result = self.db.delete_one({"_id": bson.ObjectId(image_id)})
             if delete_result.deleted_count == 1:

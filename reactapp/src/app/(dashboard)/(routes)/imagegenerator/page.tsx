@@ -68,8 +68,8 @@ const ImageGeneratorPage = () => {
                 description={
                 <>
                     Générer des images à partir de texte (lien disponible 1h) ! image produite par le model{" "}
-                    <a href="https://replicate.com/black-forest-labs/flux-schnell" target="_blank" rel="noopener noreferrer" className="text-blue-500 underline">
-                        Flux1
+                    <a href="https://openai.com/fr-FR/index/dall-e-3/" target="_blank" rel="noopener noreferrer" className="text-blue-500 underline">
+                        Dall-E-3
                     </a>
                 </>
                   }
@@ -98,7 +98,10 @@ const ImageGeneratorPage = () => {
                                                 disabled={isLoading}
                                                 placeholder={"insérer ici le prompt de l'image que vous souhaitez générer ?"}
                                                 {...field}
-                                                onChange={(e) => setUserInput(e.target.value)}
+                                                onChange={(e) => {
+                                                    field.onChange(e);
+                                                    setUserInput(e.target.value);
+                                                }}
                                             />
                                         </FormControl>
                                     </FormItem>

@@ -32,7 +32,22 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
             <>
               <BotAvatar />
               <div className="text-sm dark:bg-[#111827] dark:text-white bg-transparent text-black font-semibold p-4 rounded-lg w-9/12 relative">
-                <ReactMarkdown
+                
+                {/* AJOUT DE LA SECURITE message.content && */}
+                {message.content && typeof message.content === 'string' && message.content.startsWith('http') && (message.content.includes('edenai') || message.content.includes('storage')) ? (
+                  <div className="rounded-lg overflow-hidden border bg-white p-2">
+                    {message.content.endsWith('.mp4') ? (
+                      <video src={message.content} controls className="w-full max-h-[400px] rounded-lg" />
+                    ) : (
+                      /* Utilisation de img standard pour éviter les problèmes de domaines Next/Image sur des URLs externes dynamiques */
+                      <img src={message.content} alt="Génération IA" className="w-full h-auto rounded-lg shadow-sm" />
+                    )}
+                    <a href={message.content} target="_blank" rel="noreferrer" className="text-xs text-blue-500 mt-2 block hover:underline">
+                      Ouvrir le lien original
+                    </a>
+                  </div>
+                ) : (
+                  <ReactMarkdown
                   components={{
                     pre: ({ node, ...props }) => (
                       <div className="overflow-auto w-full bg-gray-800 text-white rounded-lg ">
@@ -75,9 +90,10 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
                   }}
                   className="leading-7 text-sm overflow-hidden"
                   remarkPlugins={[remarkGfm]}
-                >
-                  {message.content}
-                </ReactMarkdown>
+                  >
+                    {message.content}
+                  </ReactMarkdown>
+                )}
               </div>
             </>
           )}
@@ -86,5 +102,4 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
     </>
   );
 };
-
 export default FormatedPrompts;

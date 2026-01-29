@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useEffect ,useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,6 +42,30 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [availableModels, setAvailableModels] = useState<any[]>([]);
+
+  useEffect(() => {
+    const loadModels = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setAvailableModels(data);
+          
+          if (data.length > 0 && !selectedModel) {
+            onModelChange(data[0].provider);
+          }
+        }
+      } catch (err) {
+        console.error("Erreur chargement modèles:", err);
+      }
+    };
+    loadModels();
+  }, [onModelChange, selectedModel]); // Dépendances pour éviter les warnings
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {
@@ -175,8 +199,9 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
                 <SelectValue placeholder="Choisir le modèle" />
               </SelectTrigger>
               <SelectContent>
-                {/* Seul EdenAI disponible */}
-                <SelectItem value="gpt">EdenAI GPT</SelectItem>
+                {availableModels.map((m) => (
+                  <SelectItem key={m.id} value={m.provider}>{m.name}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </FormItem>

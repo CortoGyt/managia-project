@@ -23,9 +23,7 @@ const useFetchModels = (
     } else if (page === 'codegenerator') {
       apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=codegenerator`;
     }
-
-    console.log("Token sent:", localStorage.getItem('token'));
-
+    
     try {
       const response = await fetch(apiurl, {
         headers: {

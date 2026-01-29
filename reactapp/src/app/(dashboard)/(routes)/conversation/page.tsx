@@ -48,22 +48,23 @@ const ConversationPage = () => {
   }, [messages]);
   
   useEffect(() => {
-    if (shouldFetch && selectedModel) {
-      // Effectue la requête pour récupérer les messages pour le modèle sélectionné
-      setShouldFetch(true)
-      setShouldFetch(false);  // On arrête de déclencher le fetch après la récupération
+    if (shouldFetch && selectedModel && user) {
+      // Le hook useFetchModels fera le travail car ses dépendances changent
+      // On remet shouldFetch à false après un court délai ou via le hook lui-même
+      const timer = setTimeout(() => setShouldFetch(false), 100);
+      return () => clearTimeout(timer);
     }
-  }, [shouldFetch, selectedModel]);
+  }, [shouldFetch, selectedModel, user]);
 
   const handleMessagesReceived = (userMessage: Message, apiResponseMessage: Message) => {
-    setShouldFetch(true); // Ceci relancera le fetch des messages depuis l'API
+    // On ajoute immédiatement les deux messages à la liste affichée
+    setMessages((prev) => [...prev, userMessage, apiResponseMessage]);
   };
-  
 
   const handleModelChange = (model: string | null) => {
     setSelectedModel(model);
-    setMessages([]); 
-    setShouldFetch(true);
+    setMessages([]); // On vide l'écran pour le nouveau modèle
+    setShouldFetch(true); // On déclenche le fetch de l'historique spécifique à ce modèle
   };
 
   if (loading) return null;

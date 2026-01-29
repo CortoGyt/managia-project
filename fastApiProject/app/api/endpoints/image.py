@@ -24,11 +24,15 @@ async def generate_image_endpoint(
     provider: str = "openai",
     current_user=Security(get_current_user)
 ):
-    # 1. On récupère la config dynamique pour avoir le bon model_id (dall-e-3, etc.)
-    model_config = await model_crud.get_model_config(provider=provider, model_type="image")
+    
+    # Synchrone -> pas await
+    model_config = model_crud.get_model_config(provider=provider, model_type="image")
     
     if not model_config:
-        raise HTTPException(status_code=404, detail="Configuration image introuvable.")
+        # Fallback pour éviter l'erreur si la DB n'est pas encore prête
+        model_id = "dall-e-3" 
+    else:
+        model_id = model_config["model_id"]
 
     try:
         # 2. ON APPELLE LA MÉTHODE DU CRUD
@@ -43,12 +47,13 @@ async def generate_image_endpoint(
         return result
 
     except Exception as e:
+        print(f"DEBUG ERROR IMAGE: {e}") 
         raise HTTPException(status_code=500, detail=str(e))
     
 @router.get("/user-images/", response_model=List[ImageResponse])
 async def get_user_images(current_user=Security(get_current_user)):
     try:
-        images = await image_crud.get_images_by_user(current_user.email)
+        images = image_crud.get_images_by_user(current_user.email)
         return [ImageResponse(**image) for image in images]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

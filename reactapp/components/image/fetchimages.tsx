@@ -11,8 +11,14 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
   const [images, setImages] = useState<ImageResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
+      setHasMounted(true); // <--- On confirme qu'on est côté client
+    }, []);
+
+  useEffect(() => {
+    if (!hasMounted) return
     let isMounted = true; // Track whether component is mounted
     const fetchImages = async () => {
       try {
@@ -45,8 +51,10 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
   return () => {
     isMounted = false; // Cleanup when component unmounts
   };
-}, [refreshKey]);
+}, [refreshKey, hasMounted]);
 
+  if (!hasMounted) return null;
+  
   if (isLoading) {
     return <p>Loading...</p>;
   }

@@ -54,8 +54,10 @@ async def get_all_models(current_user=Security(get_current_user)):
 
 @router.get("/active/{model_type}")
 async def get_active_models(model_type: str):
-    """Route pour remplir les menus déroulants du Front-end."""
-    # On filtre les modèles actifs par type
-    cursor = model_services.model_crud.collection.find({"type": model_type, "is_active": True})
-    models = cursor.to_list(length=100)
-    return [model_services.transform_model(m) for m in models]
+    try:
+        #CRUD
+        models = model_services.model_crud.get_active_models_by_type(model_type)
+        return [model_services.transform_model(m) for m in models]
+    except Exception as e:
+        print(f"Erreur Backend: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

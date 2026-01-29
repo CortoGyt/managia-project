@@ -78,7 +78,7 @@ class PromptServices:
         file_data = await self.files(file)
         prompt_data.update(file_data)
         
-        model_config = await self.model_crud.get_model_config(provider=model_id, model_type="text")
+        model_config = self.model_crud.get_model_config(provider=model_id, model_type="text")
         
         if not model_config:
             raise HTTPException(status_code=404, detail=f"Modèle {model_id} non configuré en base.")

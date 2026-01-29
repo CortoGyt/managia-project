@@ -90,6 +90,60 @@ class EdenAIClient:
             "cost": float(result.get("cost", 0)),
         }
         
+    async def generate_image(
+        self, 
+        prompt: str, 
+        model_path: str, 
+        resolution: str = "1024x1024"
+    ) -> dict:
+        """
+        Génère une image via l'endpoint Universal AI d'Eden AI (v3).
+        """
+        # Eden AI Universal attend le provider séparément ou inclus dans le model
+        # Exemple attendu : provider="replicate", model="replicate/flux-1-schnell"
+        provider = model_path.split('/')[0]
+
+        universal_payload = {
+            "providers": provider,          
+            "model": model_path,        
+            "input": {
+                "text": prompt,     
+                "resolution": resolution
+                }
+        }
+
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.post(
+                self.IMAGE_BASE_URL, 
+                headers=self._headers, 
+                json=universal_payload
+            )
+            
+        if response.status_code != 200:
+            # On affiche le payload en cas d'erreur pour debugger dans les logs
+            print(f"DEBUG PAYLOAD SENT: {universal_payload}")
+            raise Exception(f"Eden AI Image Error ({response.status_code}): {response.text}")
+
+        data = response.json()
+        
+        # On vérifie si le statut est bien success
+        if data.get("status") != "success":
+            raise Exception(f"EdenAI Error: {data.get('error') or 'Unknown error'}")
+
+        output = data.get("output", {})
+        items = output.get("items", [])
+        
+        if not items:
+            raise Exception(f"Aucune image trouvée dans la réponse. Data: {data}")
+
+        # On récupère soit l'URL, soit le contenu Base64 (champ 'image')
+        # Ton ImageCRUD s'occupera de l'envoyer sur ImgBB
+        image_content = items[0].get("image") or items[0].get("image_resource_url")
+
+        return {
+            "image_urls": [image_content], 
+            "cost": float(data.get("cost", 0))
+        }
     async def generate_video_start(self, prompt: str, provider: str, model_id: str) -> str:
         """ÉTAPE 1 : Lance la génération et récupère l'ID (Le moment où on paie)"""
         payload = {
