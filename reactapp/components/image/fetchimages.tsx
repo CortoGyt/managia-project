@@ -85,11 +85,11 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
                 loading="lazy"
               />
             </CardContent>
-            <CardFooter className={'flex flex-col items-center'}>
-              <Button className={'w-full dark:bg-[#111827] dark:text-white'}>
-                <ImageDownloader imageUrl={image.image_url} />
-              </Button>
-            </CardFooter>
+              <CardFooter className={'flex flex-col items-center'}>
+                <div className={'w-full py-2 px-4 rounded-md bg-[#111827] text-white hover:bg-slate-800 transition-colors'}>
+                  <ImageDownloader imageUrl={image.image_url} />
+                </div>
+              </CardFooter>
           </Card>
         ))}
       </div>

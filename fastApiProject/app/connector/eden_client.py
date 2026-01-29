@@ -47,6 +47,32 @@ class EdenAIClient:
         if not self.api_key:
             raise ValueError("EdenAI API key is required.")
 
+    async def call_factory_model(self, ai_model_instance, prompt: str):
+        """
+        Méthode universelle qui utilise les payloads générés par la Factory.
+        """
+        # 1. On génère le payload spécifique (Image, Video ou Texte)
+        payload = ai_model_instance.build_payload(prompt)
+        
+        # 2. On détermine l'URL (soit celle de la config, soit la constante)
+        # On peut rajouter une logique simple pour l'URL si elle n'est pas dans config
+        url = ai_model_instance.endpoint
+        if not url:
+            # Fallback simple selon le type d'instance
+            class_name = ai_model_instance.__class__.__name__.lower()
+            if "image" in class_name:
+                url = "https://api.edenai.run/v3/universal-ai"
+            elif "video" in class_name:
+                url = "https://api.edenai.run/v2/video/generation_async"
+            else:
+                url = "https://api.edenai.run/v2/text/generation"
+
+        async with httpx.AsyncClient(timeout=120) as client:
+            response = await client.post(url, headers=self._headers, json=payload)
+            if response.status_code >= 400:
+                raise Exception(f"EdenAI Factory Error: {response.text}")
+            return response.json()
+        
     async def call_text_generation(
         self,
         prompt: str,

@@ -1,48 +1,71 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import { Download, Loader2 } from "lucide-react";
 
 interface ImageDownloaderProps {
-    imageUrl: string; // L'URL de l'image webp à convertir
+    imageUrl: string;
 }
 
 const ImageDownloader: React.FC<ImageDownloaderProps> = ({ imageUrl }) => {
-    const [pngUrl, setPngUrl] = useState<string>("");
+    const [isConverting, setIsConverting] = useState(false);
 
-    useEffect(() => {
-        // Créer un nouvel élément Image
+    const handleDownload = () => {
+        setIsConverting(true);
+
         const img = new Image();
-        img.crossOrigin = "anonymous"; // Nécessaire pour éviter les problèmes CORS
+        img.crossOrigin = "anonymous"; // Très important pour ImgBB
         img.src = imageUrl;
 
         img.onload = () => {
-            // Créer un canvas
             const canvas = document.createElement("canvas");
             canvas.width = img.width;
             canvas.height = img.height;
 
-            // Dessiner l'image webp sur le canvas
             const ctx = canvas.getContext("2d");
             if (ctx) {
                 ctx.drawImage(img, 0, 0);
-
-                // Convertir le canvas en PNG
+                
+                // Conversion en PNG
                 const pngUrl = canvas.toDataURL("image/png");
 
-                // Mettre à jour l'URL pour téléchargement
-                setPngUrl(pngUrl);
+                // Création du lien de téléchargement temporaire
+                const downloadLink = document.createElement("a");
+                downloadLink.href = pngUrl;
+                downloadLink.download = `managia-${Date.now()}.png`;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
             }
+            setIsConverting(false);
         };
-    }, [imageUrl]);
+
+        img.onerror = () => {
+            console.error("Erreur de chargement de l'image pour conversion");
+            setIsConverting(false);
+            // Fallback : ouvrir dans un nouvel onglet si le canvas échoue
+            window.open(imageUrl, '_blank');
+        };
+    };
 
     return (
-        <div>
-            {pngUrl && (
-                <a href={pngUrl} download="image.png">
-                    Télécharger en PNG
-                </a>
+        <button 
+            onClick={handleDownload}
+            disabled={isConverting}
+            className="flex items-center justify-center gap-2 w-full h-full bg-transparent border-none text-current"
+        >
+            {isConverting ? (
+                <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Conversion...</span>
+                </>
+            ) : (
+                <>
+                    <Download className="h-4 w-4" />
+                    <span>Télécharger PNG</span>
+                </>
             )}
-        </div>
+        </button>
     );
 };
 

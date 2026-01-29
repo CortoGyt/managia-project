@@ -52,15 +52,17 @@ async def generate_video_endpoint(
 
 @router.get("/user-videos/", response_model=List[VideoResponse])
 async def get_user_videos(current_user=Security(get_current_user)):
-    """
-    Récupère la liste des vidéos valides de l'utilisateur.
-    """
     try:
         videos = await video_crud.get_videos_by_user(current_user.email)
-        return [VideoResponse(**video) for video in videos]
+        # On transforme le dictionnaire pour que Pydantic trouve 'id' au lieu de '_id'
+        formatted_videos = []
+        for v in videos:
+            v["id"] = v.get("_id")
+            formatted_videos.append(VideoResponse(**v))
+        return formatted_videos
     except Exception as e:
+        print(f"Erreur Fetch Vidéos: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
 
 @router.delete("/delete-video/{video_id}")
 async def delete_video(video_id: str, current_user=Security(get_current_user)):

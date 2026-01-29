@@ -95,3 +95,36 @@ class VideoCRUD:
             # On log l'erreur mais on ne supprime pas le document !
             print(f"Le polling a échoué mais le job {public_id} est enregistré.")
             raise e
+        
+    async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
+        """
+        Récupère toutes les vidéos d'un utilisateur et les formate pour l'API.
+        """
+        # On récupère les vidéos triées par date (plus récentes en premier)
+        videos_cursor = self.db.find({"user_email": user_email}).sort("created_at", -1)
+        valid_videos = []
+        
+        for video in videos_cursor:
+            # 1. Conversion de l'ObjectId MongoDB en string
+            video["_id"] = str(video["_id"])
+            
+            # 2. Conversion de la date en ISO format (string)
+            if isinstance(video.get("created_at"), datetime):
+                video["created_at"] = video["created_at"].isoformat()
+
+            # 3. Filtrage : On n'affiche que les vidéos qui ont fini de générer
+            # et qui ne sont pas périmées (optionnel selon ton besoin)
+            if video.get("video_url") != "PENDING":
+                valid_videos.append(video)
+                
+        return valid_videos
+
+    async def delete_video_by_id(self, video_id: str) -> Dict[str, str]:
+        """Supprime une vidéo de la base."""
+        try:
+            result = self.db.delete_one({"_id": bson.ObjectId(video_id)})
+            if result.deleted_count == 1:
+                return {"message": "Video deleted successfully"}
+            return {"message": "Video not found"}
+        except Exception as e:
+            raise Exception(f"Failed to delete video: {e}")
