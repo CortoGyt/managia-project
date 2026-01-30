@@ -1,7 +1,6 @@
-import os
 import bson
 import httpx
-import base64
+import tiktoken
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any
 
@@ -13,121 +12,108 @@ class ImageCRUD:
     def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().image_collection
         self.eden_client = eden_client
-        # Assure-toi que IMGBB_API_KEY est défini dans ton .env et ton settings.py
         self.imgbb_api_key = settings.IMGBB_API_KEY 
 
     @staticmethod
-    def is_image_valid(created_at) -> bool:
+    def is_image_valid(created_at: datetime) -> bool:
+        """Vérifie si l'image a été créée il y a moins d'une heure."""
         now = datetime.now(timezone.utc)
         if isinstance(created_at, str):
-            created_at_datetime = datetime.fromisoformat(created_at)
-        else:
-            created_at_datetime = created_at
+            created_at = datetime.fromisoformat(created_at)
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        return (now - created_at) <= timedelta(hours=1)
 
-        if created_at_datetime.tzinfo is None:
-            created_at_datetime = created_at_datetime.replace(tzinfo=timezone.utc)
-
-        return (now - created_at_datetime) <= timedelta(hours=1)
+    def _count_tokens(self, text: str) -> int:
+        """Calcul précis des tokens du prompt."""
+        try:
+            encoding = tiktoken.get_encoding("cl100k_base")
+            return len(encoding.encode(text))
+        except:
+            return len(text.split())
 
     async def _upload_to_imgbb(self, base64_image: str) -> str:
-        """Envoie le base64 à ImgBB et récupère l'URL HTTPS"""
-        url = "https://api.imgbb.com/1/upload"
-        
-        # Nettoyage de la string Base64
-        # On s'assure juste de ne pas envoyer de métadonnées inutiles.
+        """Héberge l'image sur ImgBB avec gestion d'erreur détaillée."""
+        # Si c'est déjà une URL (Eden AI renvoie parfois l'un ou l'autre), on ne fait rien
+        if base64_image.startswith("http"):
+            print(f"L'image est déjà une URL, on ignore l'upload ImgBB.")
+            return base64_image
+
+        # Nettoyage du préfixe Base64 si présent
         if "base64," in base64_image:
             base64_image = base64_image.split("base64,")[1]
 
-            payload = {
-                "key": self.imgbb_api_key,
-                "image": base64_image,
-            }
-        payload = {
-            "key": self.imgbb_api_key,
-            "image": base64_image,
-        }
-
         async with httpx.AsyncClient() as client:
-            response = await client.post(url, data=payload, timeout=30.0)
-            if response.status_code == 200:
-                return response.json()["data"]["url"]
-            else:
-                # Log l'erreur pour débugger
-                print(f"Erreur ImgBB detail: {response.text}")
-                raise Exception(f"Erreur ImgBB: {response.status_code}")
+            try:
+                # Utilisation de 'files' pour forcer le multipart/form-data (plus robuste pour les gros Base64)
+                payload = {
+                    "key": (None, self.imgbb_api_key),
+                    "image": (None, base64_image)
+                }
+                
+                response = await client.post(
+                    "https://api.imgbb.com/1/upload",
+                    files=payload, # Changement ici : 'files' au lieu de 'data'
+                    timeout=60.0   # Augmentation du timeout à 60s
+                )
+
+                if response.status_code == 200:
+                    return response.json()["data"]["url"]
+                else:
+                    print(f"ERREUR IMGBB ({response.status_code}): {response.text}")
+                    return "https://via.placeholder.com/512?text=ImgBB+Error+Status"
+
+            except Exception as e:
+                print(f"EXCEPTION LORS DE L'UPLOAD IMGBB : {str(e)}")
+                return "https://via.placeholder.com/512?text=Upload+Exception"
 
     async def create_image(
         self, 
+        model_instance, 
         prompt: str, 
         user_email: str, 
-        created_at: datetime, 
-        model_path: str = None
+        created_at: datetime
     ) -> Dict[str, Any]:
+        """Gère le cycle complet : EdenAI -> ImgBB -> MongoDB."""
         
-        model_path = model_path or settings.EDEN_IMAGE_MODEL_DEFAULT
-        resolution = settings.EDEN_IMAGE_RESOLUTION_DEFAULT
-
-        # 1. Génération via EdenAI
-        result = await self.eden_client.generate_image(
-            prompt=prompt,
-            model_path=model_path,
-            resolution=resolution
-        )
-        
-        raw_base64 = result["image_urls"][0] 
+        # 1. Appel EdenAI via la méthode universelle de la Factory
+        result = await self.eden_client.call_factory_model(model_instance, prompt)
         
         # 2. Upload vers ImgBB
-        try:
-            secure_url = await self._upload_to_imgbb(raw_base64)
-        except Exception as e:
-            print(f"Échec upload ImgBB: {e}")
-            # Fallback sur une image par défaut ou tu peux raise l'erreur
-            secure_url = "https://via.placeholder.com/512?text=Error+Upload"
+        secure_url = await self._upload_to_imgbb(result["image_url"])
 
+        # 3. Préparation du document pour MongoDB (Dashboard Ready)
         image_data = {
             "prompt": prompt,
             "image_url": secure_url, 
             "user_email": user_email,
             "cost": result["cost"],
-            "created_at": created_at
+            "tokens_in": self._count_tokens(prompt),      
+            "modelused": model_instance.model_path,
+            "created_at": created_at,
+            "type": "image"
         }
 
-        # 3. Insertion MongoDB
+        # 4. Insertion
         db_result = self.db.insert_one(image_data)
+        image_data["_id"] = str(db_result.inserted_id)
         
-        # On transforme l'objet MongoDB en dictionnaire JSON-compatible
-        image_data["_id"] = str(db_result.inserted_id) # Convertit l'ObjectId en String
+        return image_data
         
-        return {
-            "image_id": image_data["_id"],
-            "message": "Image created and hosted successfully",
-            "prompt": image_data["prompt"],
-            "image_url": image_data["image_url"],
-            "user_email": image_data["user_email"],
-            "cost": image_data["cost"],
-            "created_at": image_data["created_at"]
-        }
-        
-    def get_image(self, image_id: str) -> Dict[str, Any]:
-        return self.db.find_one({"_id": bson.ObjectId(image_id)})
-
     def get_images_by_user(self, user_email: str) -> List[Dict[str, Any]]:
-        images_cursor = self.db.find({"user_email": user_email})
+        """Récupère les images valides d'un utilisateur."""
+        cursor = self.db.find({"user_email": user_email})
         valid_images = []
-        for image in images_cursor:
-            if "_id" in image:
-                image["_id"] = str(image["_id"])
-                
-            if 'created_at' in image and self.is_image_valid(image['created_at']):
-                valid_images.append(image)
+        for img in cursor:
+            img["_id"] = str(img["_id"])
+            if self.is_image_valid(img.get('created_at')):
+                valid_images.append(img)
         return valid_images
 
-    def delete_image_by_id(self, image_id: str):
+    async def delete_image_by_id(self, image_id: str) -> Dict[str, str]:
+        """Supprime une image par son ID."""
         try:
-            delete_result = self.db.delete_one({"_id": bson.ObjectId(image_id)})
-            if delete_result.deleted_count == 1:
-                return {"message": "Image deleted successfully"}
-            else:
-                return {"message": "Image not found"}
+            res = self.db.delete_one({"_id": bson.ObjectId(image_id)})
+            return {"message": "Image deleted successfully"} if res.deleted_count > 0 else {"message": "Image not found"}
         except Exception as e:
             raise Exception(f"Failed to delete image: {e}")

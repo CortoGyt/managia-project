@@ -1,117 +1,110 @@
-from typing import List
-from datetime import datetime
-from pymongo.results import DeleteResult
 import bson
+import base64
+import tiktoken
+from datetime import datetime, timezone
+from typing import List, Dict, Any, Optional
+from fastapi import UploadFile
 
-from app.models.prompt_model import PromptUpdate
+from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
-
+from app.models.prompt_model import PromptUpdate
 
 class PromptCRUD:
-    """
-    Classe pour gérer les opérations CRUD (Create, Read, Update, Delete)
-    sur les prompts stockés dans MongoDB pour EdenAI uniquement.
-    """
-
-    def __init__(self):
-        """
-        Initialise une instance de PromptCRUD et la connexion à la collection Mongo.
-        """
+    def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().prompt_collection
+        self.eden_client = eden_client
 
-    def create_prompt_from_external(
+    def _count_tokens(self, text: str) -> int:
+        """Calcul simple des tokens."""
+        try:
+            encoding = tiktoken.get_encoding("cl100k_base")
+            return len(encoding.encode(text))
+        except:
+            return len(text.split())
+
+    async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:
+        """Encode le fichier en base64 pour les modèles Vision."""
+        if file:
+            content = await file.read()
+            return {
+                "image_base64": base64.b64encode(content).decode("utf-8"),
+                "image_name": file.filename
+            }
+        return {"image_base64": None, "image_name": None}
+
+    async def create_prompt(
         self,
-        prompt_data: dict,
-        generated_response: str,
+        model_instance,
+        user_prompt: str,
         user_email: str,
         page: str,
-        modelused: str,
-        cost: float = 0.0,
-        tokens_in: int = 0,
-        tokens_out: int = 0,
-        total_tokens: int = 0
-    ) -> dict:
-        """
-        Crée un prompt en base de données à partir d'une réponse externe (ici EdenAI).
+        file: Optional[UploadFile] = None
+    ) -> Dict[str, Any]:
+        """Cycle complet : Fichier -> EdenAI -> Tokens -> MongoDB."""
+        
+        # 1. Préparation des données (Image si présente)
+        file_data = await self._process_file(file)
+        tokens_in = self._count_tokens(user_prompt)
 
-        Args:
-            prompt_data (dict): Contient 'user_prompt', éventuellement 'image' et 'image_name'.
-            generated_response (str): Texte ou URL généré par EdenAI.
-            user_email (str): Email de l'utilisateur.
-            page (str): Page associée au prompt.
-            modelused (str): Nom ou ID du modèle utilisé.
-            cost (float, optional): Coût de la génération.
+        # 2. Appel EdenAI via la Factory
+        # On peut passer file_data["image_base64"] si le modèle supporte le multimédia
+        eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
+        
+        print(f"DEBUG CRUD RECEIVE: {eden_res}")
+        
+        generated_text = eden_res.get("generated_text", "")
+        tokens_out = self._count_tokens(generated_text)
 
-        Returns:
-            dict: Détails du prompt créé.
-        """
+        # 3. Structure normalisée pour le Dashboard
         document = {
             "user_email": user_email,
-            "user_prompt": prompt_data["user_prompt"],
-            "generated_response": generated_response,
-            "modelused": modelused,
+            "user_prompt": user_prompt,
+            "generated_response": generated_text,
+            "modelused": model_instance.model_path,
             "page": page,
-            "image": prompt_data.get("image"),
-            "image_name": prompt_data.get("image_name"),
-            "cost": cost,
+            "image_name": file_data["image_name"],
+            "cost": eden_res.get("cost", 0.0),
             "tokens_in": tokens_in,
             "tokens_out": tokens_out,
-            "total_tokens": total_tokens,
-            "created_at": datetime.now().isoformat()
+            "total_tokens": tokens_in + tokens_out,
+            "type": "text",
+            "created_at": datetime.now(timezone.utc)
         }
 
         result = self.db.insert_one(document)
-        prompt_id = result.inserted_id
+        document["_id"] = str(result.inserted_id)
+        return document
 
-        return {
-            "prompt_id": str(prompt_id),
-            "message": "Prompt created successfully",
-            "user_prompt": document["user_prompt"],
-            "generated_response": document["generated_response"],
-            "user_email": user_email,
-            "modelused": modelused,
-            "page": page,
-            "image": document["image"],
-            "image_name": document["image_name"],
-            "created_at": document["created_at"],
-            "tokens_in": tokens_in,
-            "tokens_out": tokens_out,
-            "total_tokens": total_tokens,
-            "cost": cost
-        }
+    def get_prompts_by_user(self, user_email: str) -> List[Dict[str, Any]]:
+        cursor = self.db.find({"user_email": user_email}).sort("created_at", -1)
+        return [{**p, "_id": str(p["_id"])} for p in cursor]
 
-    def get_prompts_by_user(self, user_email: str) -> List[dict]:
-        """Récupère tous les prompts d'un utilisateur."""
-        return list(self.db.find({"user_email": user_email}))
+    def get_prompt_by_id(self, prompt_id: str) -> Optional[Dict[str, Any]]:
+        prompt = self.db.find_one({"_id": bson.ObjectId(prompt_id)})
+        if prompt:
+            prompt["_id"] = str(prompt["_id"])
+        return prompt
 
-    def get_prompts_by_user_model_page(self, user_email: str, model: str, page: str) -> List[dict]:
-        """Récupère les prompts d'un utilisateur pour un modèle et une page spécifique."""
-        return list(self.db.find({"user_email": user_email, "modelused": model, "page": page}))
+    def update_prompt_by_id(self, prompt_id: str, update_data: PromptUpdate) -> Optional[Dict[str, Any]]:
+        data = {k: v for k, v in update_data.model_dump().items() if v is not None}
+        if data:
+            self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": data})
+        return self.get_prompt_by_id(prompt_id)
 
-    def get_prompts_by_user_model(self, user_email: str, model: str) -> List[dict]:
-        """Récupère les prompts d'un utilisateur pour un modèle spécifique."""
-        return list(self.db.find({"user_email": user_email, "modelused": model}))
-
-    def get_prompt(self, prompt_id: str) -> dict:
-        """Récupère un prompt par son ID."""
-        return self.db.find_one({"_id": bson.ObjectId(prompt_id)})
-
-    def update_prompt_by_id(self, prompt_id: str, update_data: PromptUpdate) -> dict:
-        """
-        Met à jour un prompt existant.
-
-        Args:
-            prompt_id (str): ID du prompt.
-            update_data (PromptUpdate): Champs à mettre à jour.
-
-        Returns:
-            dict: Prompt mis à jour.
-        """
-        updated_data = {k: v for k, v in update_data.dict().items() if v is not None}
-        if updated_data:
-            self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": updated_data})
-        return self.get_prompt(prompt_id)
-
-    def delete_prompt_by_id(self, prompt_id: str) -> DeleteResult:
-        """Supprime un prompt par son ID."""
+    def delete_prompt_by_id(self, prompt_id: str):
         return self.db.delete_one({"_id": bson.ObjectId(prompt_id)})
+    
+    def get_prompts_by_user_model_page(self, email: str, model_id: str, page: str):
+        """Filtre précis pour la fenêtre de conversation."""
+        return list(self.db.find({
+            "user_email": email,
+            "modelused": model_id,
+            "page": page
+        }).sort("created_at", -1))
+
+    def get_prompts_by_user_model(self, email: str, model_id: str):
+        """Filtre par modèle uniquement."""
+        return list(self.db.find({
+            "user_email": email,
+            "modelused": model_id
+        }).sort("created_at", -1))

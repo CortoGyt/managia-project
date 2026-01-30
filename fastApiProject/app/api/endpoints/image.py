@@ -5,73 +5,70 @@ from fastapi import APIRouter, HTTPException, Security
 from dotenv import load_dotenv
 
 from app.api.dependencies import get_current_user
-
 from app.models.image_model import ImageResponse, ImageRequest 
-from app.crud.model_crud import ModelCRUD
 from app.crud.image_crud import ImageCRUD
 from app.connector.eden_client import EdenAIClient
 
-# factory
+# Imports Factory
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 load_dotenv()
 
 router = APIRouter()
+
+# Initialisation des composants
 eden_client = EdenAIClient()
 image_crud = ImageCRUD(eden_client)
-model_crud = ModelCRUD()
 
+# Initialisation Factory
 config_repo = MongoModelConfigRepository()
 factory = AIModelFactory(config_repo)
 
-@router.post("/generate-image/")
-async def generate_image_endpoint(request: ImageRequest, current_user=Security(get_current_user)):
-    # 1. On récupère le modèle dynamiquement
-    # Admettons que tu passes "openai/dall-e-3" ou un ID personnalisé
-    model_instance = await factory.create(request.model_id) 
-
-    # 2. On appelle EdenAI via la nouvelle méthode
-    eden_data = await eden_client.call_factory_model(model_instance, request.prompt)
-    
-    # Synchrone -> pas await
-    model_config = model_crud.get_model_config(provider=provider, model_type="image")
-    
-    if not model_config:
-        # Fallback pour éviter l'erreur si la DB n'est pas encore prête
-        model_id = "dall-e-3" 
-    else:
-        model_id = model_config["model_id"]
-
+@router.post("/generate-image/", response_model=ImageResponse)
+async def generate_image_endpoint(
+    request: ImageRequest, 
+    current_user = Security(get_current_user)
+):
+    """
+    Génère une image en utilisant la Factory pour configurer le modèle 
+    et le CRUD pour la persistance et l'hébergement.
+    """
     try:
-        # 2. ON APPELLE LA MÉTHODE DU CRUD
-        # Cette méthode fait TOUT : EdenAI + ImgBB + MongoDB
+        # 1. La Factory crée l'instance du modèle à partir de l'ID (ex: "openai/dall-e-3")
+        model_instance = await factory.create(request.model_id) 
+
+        # 2. Le CRUD gère l'appel EdenAI, l'upload ImgBB et l'enregistrement Mongo
         result = await image_crud.create_image(
+            model_instance=model_instance,
             prompt=request.prompt,
             user_email=current_user.email,
-            created_at=datetime.now(timezone.utc),
-            model_path=model_config["model_id"] # On passe l'ID de la DB
+            created_at=datetime.now(timezone.utc)
         )
         
+        # 3. Mapping de l'identifiant pour la réponse Pydantic
+        result["id"] = result["_id"]
         return result
 
     except Exception as e:
-        print(f"DEBUG ERROR IMAGE: {e}") 
         raise HTTPException(status_code=500, detail=str(e))
     
 @router.get("/user-images/", response_model=List[ImageResponse])
-async def get_user_images(current_user=Security(get_current_user)):
+async def get_user_images(current_user = Security(get_current_user)):
+    """Récupère l'historique des images de l'utilisateur."""
     try:
         images = image_crud.get_images_by_user(current_user.email)
         return [ImageResponse(**image) for image in images]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-
 @router.delete("/delete-image/{image_id}")
-async def delete_image(image_id: str):
+async def delete_image(image_id: str, current_user = Security(get_current_user)):
+    """Supprime une image de la base de données."""
     try:
         result = await image_crud.delete_image_by_id(image_id)
+        if result.get("message") == "Image not found":
+            raise HTTPException(status_code=404, detail="Image non trouvée")
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

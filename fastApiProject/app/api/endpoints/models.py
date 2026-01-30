@@ -1,6 +1,6 @@
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 # Imports de ton projet
@@ -11,11 +11,15 @@ router = APIRouter()
 
 # --- Schémas Pydantic ---
 class ModelConfigCreate(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
     name: str          # Nom affiché (ex: "Mistral Small")
     provider: str      # Clé technique (ex: "mistral")
-    model_id: str      # ID technique EdenAI (ex: "small")
+    model_id: str      # ID envoyé par le front (ex: "google")
+    model_path: str    # ID technique EdenAI (ex: "google/gemini-1.5-flash")
+    endpoint: str      # L'URL EdenAI (ex: "https://api.edenai.run/v2/text/generation")
     type: str          # "text", "image", "video"
     is_active: bool = True
+    options: Optional[dict] = {}
 
 class ModelServices:
     """

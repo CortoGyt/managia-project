@@ -1,56 +1,49 @@
+from typing import Dict, Type
 from app.factory.domain.models.text import TextModel
 from app.factory.domain.models.image import ImageModel
 from app.factory.domain.models.video import VideoModel
 from app.factory.domain.exceptions import ModelNotFoundError, UnsupportedModelTypeError
 from app.factory.domain.ports.model_config_repository import ModelConfigRepository
+from app.factory.domain.models.base import AIModel
 
 class AIModelFactory:
     """
-    Factory pour créer des instances de modèles d'IA à partir d'une configuration.
-
-    La factory récupère la configuration depuis un repository et instancie
-    le modèle correspondant au type (texte, image, vidéo).
+    Factory pour instancier dynamiquement les modèles d'IA (Texte, Image, Vidéo).
     """
 
-    MODEL_MAP = {
+    # Mapping des types de modèles vers leurs classes respectives
+    MODEL_MAP: Dict[str, Type[AIModel]] = {
         "text": TextModel,
         "image": ImageModel,
-        "video": VideoModel
+        "video": VideoModel,
+        # Alias pour la flexibilité des données en base
+        "text_generation": TextModel,
+        "image_generation": ImageModel,
+        "video_generation": VideoModel
     }
 
     def __init__(self, config_repo: ModelConfigRepository):
-        """
-        Initialise la factory avec un repository de configuration.
-
-        Args:
-            config_repo (ModelConfigRepository): Repository pour récupérer
-                                                 les configurations des modèles.
-        """
         self.config_repo = config_repo
 
-    async def create(self, model_id: str):
+    async def create(self, model_id: str) -> AIModel:
         """
-        Crée et retourne une instance de modèle d'IA basée sur l'ID.
-
-        Args:
-            model_id (str): Identifiant unique du modèle à créer.
-
-        Returns:
-            AIModel: Instance concrète du modèle correspondant.
-
-        Raises:
-            ModelNotFoundError: Si aucune configuration n'est trouvée pour l'ID donné.
-            UnsupportedModelTypeError: Si le type de modèle n'est pas supporté.
+        Récupère la config en base et retourne l'objet modèle prêt à l'emploi.
         """
+        # 1. Récupération de la configuration
         config = await self.config_repo.get_by_id(model_id)
 
         if not config:
-            raise ModelNotFoundError(f"Model config not found for id: {model_id}")
+            # Optionnel : Tentative de récupération par path si l'ID échoue
+            config = await self.config_repo.get_by_path(model_id)
+            
+        if not config:
+            raise ModelNotFoundError(f"Configuration introuvable pour le modèle : {model_id}")
 
-        model_type = config["type"]
-        ModelClass = self.MODEL_MAP.get(model_type)
+        # 2. Détermination du type et instanciation
+        raw_type = config.get("type", "").lower()
+        ModelClass = self.MODEL_MAP.get(raw_type)
 
         if not ModelClass:
-            raise UnsupportedModelTypeError(f"Unsupported model type: {model_type}")
+            raise UnsupportedModelTypeError(f"Le type de modèle '{raw_type}' n'est pas supporté.")
 
         return ModelClass(config)

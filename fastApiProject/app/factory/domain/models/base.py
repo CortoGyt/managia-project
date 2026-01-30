@@ -28,11 +28,28 @@ class AIModel(ABC):
                 - "endpoint" (str, optional) : URL API
                 - "model_path" (str, optional) : chemin pour image/video
         """
-        self.model = config["model"]
-        self.options = config.get("options", {})
-        self.endpoint: Optional[str] = config.get("endpoint")
-        self.model_path: Optional[str] = config.get("model_path")
-
+        try:
+            self.model = config["model_id"]
+            self.endpoint = config["endpoint"]
+            self.model_path = config["model_path"]
+            self._db_provider = config.get("provider")
+        except KeyError as e:
+            raise ValueError(f"Champ manquant : {e}")
+            
+        self.options = config.get("options") if isinstance(config.get("options"), dict) else {}
+    
+    @property
+    def provider(self) -> str:
+        """Priorité au champ 'provider' de la base de données."""
+        if hasattr(self, '_db_provider') and self._db_provider:
+            return self._db_provider
+        
+        # Secours : l'ancien système de split au cas où
+        if self.model_path and '/' in self.model_path:
+            return self.model_path.split('/')[0]
+            
+        return "openai"
+        
     @abstractmethod
     def build_payload(self, input_data: Any) -> Dict[str, Any]:
         """

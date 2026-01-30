@@ -70,7 +70,7 @@ try:
         description="Description de votre API",
         routes=app.routes,
     )
-    print(openapi_schema)
+    # print(openapi_schema)
 except Exception as e:
     print("Erreur lors de la génération du schéma OpenAPI:", e)
 

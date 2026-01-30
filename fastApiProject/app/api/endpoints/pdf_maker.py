@@ -1,83 +1,76 @@
 import os
-
+from datetime import datetime
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
 
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.prompt_crud import PromptCRUD
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
-
-from datetime import datetime
-
+from app.connector.eden_client import EdenAIClient  
 
 router = APIRouter()
-prompt_crud = PromptCRUD()
 
+# 1. On instancie le client
+eden_client = EdenAIClient()
+# 2. On l'injecte impérativement dans le CRUD
+prompt_crud = PromptCRUD(eden_client) 
 
 def cleanup_file(file_path: str):
     """Supprime le fichier temporaire."""
     if os.path.exists(file_path):
         os.remove(file_path)
 
-
 @router.get("/create_pdf", status_code=status.HTTP_201_CREATED)
 async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(get_current_user)):
-    """
-    Crée un nouveau pdf et renvoie les détails du pdf créé.
-
-    Args:
-        current_user: L'utilisateur actuellement authentifié (utilisé pour obtenir l'email).
-
-    Returns:
-        FileResponse: Le fichier PDF à télécharger.
-    """
-
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    
     email = current_user.email
+    # On récupère les données (le CRUD gère la conversion de l'_id en id automatiquement si besoin)
     dialogues = prompt_crud.get_prompts_by_user(email)
 
-    print([d.get("created_at") for d in dialogues])
-    
     pdf = FPDF_UTF8(format='letter')
     pdf.add_page()
     pdf.set_font("Arial", size=12)
-    pdf.cell(200, 10, txt="Ceci est le document résumé de la séssion", ln=True, align='C')
+    pdf.cell(200, 10, txt="Résumé de votre session Manag'IA", ln=True, align='C')
+    pdf.ln(10) # Un peu d'espace
+
     for dialogue in dialogues:
+        pdf.set_font("Arial", size=10)
         
-        pdf.set_font("Arial", size=12)
-        #date
+        # --- Gestion de la Date ---
         created_at = dialogue.get("created_at")
-
         if isinstance(created_at, datetime):
-            # Cas MongoDB : déjà un datetime
             formatted_date = created_at.strftime("%d/%m/%Y %H:%M:%S")
-
         elif isinstance(created_at, str):
-            # Cas string ISO
             try:
-                dt = datetime.fromisoformat(created_at)
+                dt = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
                 formatted_date = dt.strftime("%d/%m/%Y %H:%M:%S")
             except ValueError:
                 formatted_date = created_at
-
         else:
             formatted_date = "Inconnue" 
 
-        print("Dialogue:", dialogue)
-        print("Created at:", created_at)
+        # --- Écriture dans le PDF ---
+        pdf.set_text_color(100, 100, 100)
+        pdf.multi_cell(200, 8, txt=f"Date: {formatted_date} | Modèle: {dialogue.get('modelused', 'Inconnu')}", align='L')
         
-        pdf.multi_cell(200, 10, txt=f"Date/Heure: {formatted_date}", align='L')
+        pdf.set_text_color(0, 0, 0)
+        pdf.set_font("Arial", "B", 11)
+        pdf.multi_cell(200, 8, txt=f"Prompt: {dialogue.get('user_prompt', 'N/A')}", align='L')
+        
+        pdf.set_font("Arial", size=11)
+        # On utilise .get() pour éviter les erreurs si une clé manque
+        pdf.multi_cell(200, 8, txt=f"Réponse: {dialogue.get('generated_response', 'N/A')}", align='L')
+        
+        pdf.ln(5)
+        pdf.line(15, pdf.get_y(), 195, pdf.get_y()) # Ligne de séparation
+        pdf.ln(5)
 
-        pdf.multi_cell(200, 10, txt=f"Modèle IA: {dialogue.get('modelused', 'Inconnu')}", align='L')
-        pdf.multi_cell(200, 10, txt=f"Prompt: {dialogue['user_prompt']}", align='L')
-        pdf.multi_cell(200, 10, txt=f"Réponse: {dialogue['generated_response']}", align='L')
-        
-        pdf.multi_cell(200, 5, txt="", align='L')
-    # Chemin temporaire pour enregistrer le fichier PDF
-    file_path = f"{email}_résumé.pdf"
-    pdf.output(file_path)
+    # Nom du fichier sécurisé
+    safe_email = email.replace("@", "_").replace(".", "_")
+    file_path = f"{safe_email}_resume.pdf"
     
-    # Ajoute la tâche en arrière-plan pour supprimer le fichier après l'envoi
+    pdf.output(file_path)
     background_tasks.add_task(cleanup_file, file_path)
     
-    return FileResponse(file_path, filename=file_path, media_type='application/pdf')
+    return FileResponse(file_path, filename=f"ManagIA_Resume_{datetime.now().strftime('%Y%m%d')}.pdf", media_type='application/pdf')

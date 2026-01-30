@@ -1,48 +1,34 @@
 from typing import Optional
 from datetime import datetime, timezone
-
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bson import ObjectId
 
-
 class ImageRequest(BaseModel):
-    """
-    Classe représentant une requête d'image.
-
-    Attributs:
-        prompt (str): Une description textuelle de l'image souhaitée. Exemple: "Une ligne d'horizon de ville futuriste au coucher du soleil".
-        created_at (datetime): La date et l'heure de création de la requête. Par défaut, il s'agit de la date et l'heure actuelles en UTC.
-    """
+    """Schéma pour la création d'une image."""
+    model_config = ConfigDict(protected_namespaces=())
     prompt: str = Field(..., example="A futuristic city skyline at sunset")
-    created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc))
-
+    model_id: str = Field(..., example="dall-e-3")  # Nécessaire pour factory.create()
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ImageResponse(BaseModel):
-    id: str = Field(default="", alias="_id")
+    """Schéma pour la réponse envoyée au frontend."""
+    id: str = Field(alias="_id")
     prompt: str
     image_url: str
     user_email: str
     cost: float
+    tokens_in: int = 0
+    modelused: str = ""
     created_at: Optional[datetime]
 
-    @validator('id', pre=True, always=True)
+    @field_validator('id', mode='before')
+    @classmethod
     def validate_id(cls, value):
-        """
-        Valide et transforme l'identifiant de la session.
-
-        Si l'identifiant est une instance de ObjectId (identifiant unique de MongoDB),
-        il le convertit en chaîne. Sinon, il retourne la valeur inchangée.
-
-        Paramètres :
-            value : La valeur du champ id à valider.
-
-        Retourne :
-            La valeur de l'identifiant validé et éventuellement transformé.
-        """
+        """Convertit l'ObjectId de MongoDB en string."""
         if isinstance(value, ObjectId):
             return str(value)
         return value
 
     class Config:
-        orm_mode = True
+        populate_by_name = True  # Remplace orm_mode et permet l'usage des alias (_id)
+        from_attributes = True

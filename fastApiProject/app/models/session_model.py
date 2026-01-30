@@ -110,7 +110,7 @@ class SessionUpdate(BaseModel):
     class Config:
         arbitrary_types_allowed = True
         json_encoders = {}
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "emails": ["johndoe@example.com", "janesmith@example.com"],
                 "description": "A beginner's session on the basics of AI and machine learning.",

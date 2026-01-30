@@ -2,12 +2,17 @@ from typing import Dict, Any
 from .base import AIModel
 
 class VideoModel(AIModel):
+
     def build_payload(self, prompt: str) -> Dict[str, Any]:
-        # Le provider est le premier segment du path (ex: "amazon/nova-reel")
-        provider = self.model_path.split('/')[0] if self.model_path else "amazon"
-        
+        """
+        Construit le payload pour l'endpoint asynchrone d'Eden AI.
+        Note: Le provider est passé dans une liste et les settings utilisent le model_path.
+        """
         return {
-            "providers": [provider],
-            "text": prompt,
-            "settings": {provider: self.model} # Ici self.model est l'ID technique (ex: amazon.nova-reel-v1:0)
-        }
+                "providers": [self.provider],
+                "text": prompt,
+                "settings": {self.provider: self.model_path}, # Ex: {"amazon": "nova-reel-v1:0"}
+                "resolution": self.options.get("resolution", "1280x720"),
+                "duration_sec": self.options.get("duration_sec", 5),
+                "fps": self.options.get("fps", 24)
+            }

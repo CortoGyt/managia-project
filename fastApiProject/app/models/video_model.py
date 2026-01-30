@@ -1,28 +1,34 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
-from pydantic import BaseModel, Field
-
-
-class VideoModelConfig(BaseModel):
-    id: str
-    resolution: Optional[str] = None
-    duration_sec: Optional[int] = None
-
-
-class VideoProviderConfig(BaseModel):
-    name: str
-    type: str
-    provider: str
-    model: VideoModelConfig
-
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from bson import ObjectId
 
 class VideoRequest(BaseModel):
+    """Schéma pour la création d'une vidéo."""
+    model_config = ConfigDict(protected_namespaces=())
     prompt: str = Field(..., example="A futuristic city skyline at sunset")
-
+    model_id: str = Field(..., example="amazon/nova-reel")  # Requis pour la Factory
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class VideoResponse(BaseModel):
-    id: str
+    """Schéma pour la réponse envoyée au frontend."""
+    id: str = Field(alias="_id")
     prompt: str
-    video_url: str
+    video_url: Optional[str] = None
+    user_email: str
+    cost: float = 0.0
+    tokens_in: int = 0
+    modelused: str = ""  # Remplace la structure complexe VideoProviderConfig
     created_at: datetime
-    generation_model: VideoProviderConfig
+
+    @field_validator('id', mode='before')
+    @classmethod
+    def validate_id(cls, value):
+        """Convertit l'ObjectId de MongoDB en string."""
+        if isinstance(value, ObjectId):
+            return str(value)
+        return value
+
+    class Config:
+        populate_by_name = True
+        from_attributes = True
