@@ -30,24 +30,19 @@ async def generate_image_endpoint(
     request: ImageRequest, 
     current_user = Security(get_current_user)
 ):
-    """
-    Génère une image en utilisant la Factory pour configurer le modèle 
-    et le CRUD pour la persistance et l'hébergement.
-    """
     try:
-        # 1. La Factory crée l'instance du modèle à partir de l'ID (ex: "openai/dall-e-3")
+        # 1. La Factory crée l'instance du modèle
         model_instance = await factory.create(request.model_id) 
 
-        # 2. Le CRUD gère l'appel EdenAI, l'upload ImgBB et l'enregistrement Mongo
+        # 2. Le CRUD gère l'appel et la persistance
         result = await image_crud.create_image(
             model_instance=model_instance,
             prompt=request.prompt,
-            user_email=current_user.email,
-            created_at=datetime.now(timezone.utc)
+            user_email=current_user.email
         )
         
-        # 3. Mapping de l'identifiant pour la réponse Pydantic
-        result["id"] = result["_id"]
+        # 3. Mapping de l'identifiant pour la réponse
+        result["id"] = str(result["_id"])
         return result
 
     except Exception as e:

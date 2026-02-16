@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, HTTPException, Security
+from fastapi import APIRouter, HTTPException, Security, BackgroundTasks
 from dotenv import load_dotenv
 
 from app.api.dependencies import get_current_user, check_user_role
@@ -28,7 +28,8 @@ factory = AIModelFactory(config_repo)
 @router.post("/generate-video/", response_model=VideoResponse)
 async def generate_video_endpoint(
     request: VideoRequest,
-    current_user = Security(get_current_user)
+    background_tasks: BackgroundTasks,
+    current_user = Security(get_current_user),
 ):
     """
     Génère une vidéo de manière asynchrone via la Factory et EdenAI.
@@ -37,24 +38,34 @@ async def generate_video_endpoint(
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
 
     try:
-        # 1. Création de l'instance via la Factory (ex: "amazon/nova-reel")
+        # 1. Préparation du modèle via la Factory
         model_instance = await factory.create(request.model_id)
             
-        # 2. Le CRUD gère le lancement du job, le polling et l'enregistrement
-        video_doc = await video_crud.create_video(
+        # 2. Création de la vidéo en base (Statut PENDING)
+        # Cette étape est très rapide (quelques millisecondes)
+        video_doc = await video_crud.create_pending_video(
             model_instance=model_instance,
             prompt=request.prompt,
-            user_email=current_user.email,
-            created_at=datetime.now(timezone.utc)
+            user_email=current_user.email
         )
         
-        # Mapping pour Pydantic
-        video_doc["id"] = video_doc["_id"]
+        # 3. ON LANCE LA TÂCHE DE FOND
+        # FastAPI va répondre "OK" à l'utilisateur et CONTINUER d'exécuter cette fonction
+        background_tasks.add_task(
+            video_crud.update_video_after_polling,
+            video_doc["_id"],
+            video_doc["public_id"],
+            model_instance.provider
+        )
+        
+        # 4. Mapping pour le retour immédiat (Pydantic attend 'id')
+        video_doc["id"] = str(video_doc["_id"])
         return video_doc
             
     except Exception as e:
+        print(f"Erreur lors du lancement de la vidéo : {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
+    
 @router.get("/user-videos/", response_model=List[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):
     """Récupère l'historique des vidéos de l'utilisateur."""

@@ -1,47 +1,10 @@
 import os
 import asyncio
 import httpx
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from dotenv import load_dotenv
 
 load_dotenv()
-
-# --- FONCTIONS UTILITAIRES (Accessibles partout) ---
-
-def find_media_url(d):
-    """Bulldozer : Cherche récursivement toute URL de média (image_resource_url ou video_resource_url)."""
-    if isinstance(d, dict):
-        # On check les clés standards de média chez Eden AI
-        keys = ["video_resource_url", "image_resource_url", "resource_url", "image", "video"]
-        for k in keys:
-            if d.get(k) and isinstance(d[k], str) and d[k].startswith("http"):
-                return d[k]
-        # On creuse
-        for v in d.values():
-            res = find_media_url(v)
-            if res: return res
-    elif isinstance(d, list):
-        for item in d:
-            res = find_media_url(item)
-            if res: return res
-    return None
-
-def find_cost(d):
-    """Cherche récursivement n'importe quelle valeur numérique liée à un coût."""
-    if isinstance(d, dict):
-        for k, v in d.items():
-            if "cost" in k.lower() and isinstance(v, (int, float)) and v > 0:
-                return v
-        for v in d.values():
-            res = find_cost(v)
-            if res: return res
-    elif isinstance(d, list):
-        for item in d:
-            res = find_cost(item)
-            if res: return res
-    return None
-
-# --- CLIENT PRINCIPAL ---
 
 class EdenAIClient:
     def __init__(self, api_key: Optional[str] = None):
@@ -56,67 +19,132 @@ class EdenAIClient:
             "Content-Type": "application/json"
         }
 
+    # --- MÉTHODES D'EXTRACTION ROBUSTES ---
+
+    def _recursive_find_cost(self, data: Any) -> float:
+        """Parcourt récursivement le JSON pour trouver la première valeur de 'cost' > 0."""
+        if isinstance(data, dict):
+            # Si on trouve la clé cost et qu'elle a une valeur
+            if "cost" in data and data["cost"] is not None:
+                try:
+                    val = float(data["cost"])
+                    if val > 0: return val
+                except (ValueError, TypeError):
+                    pass
+            # Sinon on cherche dans les sous-objets
+            for v in data.values():
+                res = self._recursive_find_cost(v)
+                if res > 0: return res
+        elif isinstance(data, list):
+            for item in data:
+                res = self._recursive_find_cost(item)
+                if res > 0: return res
+        return 0.0
+
+    def _extract_video_url(self, data: Dict, provider: str) -> Optional[str]:
+        """Cherche récursivement n'importe quelle clé contenant une URL vidéo."""
+        def find_vid(d):
+            if isinstance(d, dict):
+                # Clés classiques Eden AI pour la vidéo
+                for k in ["video_resource_url", "video_url", "resource_url"]:
+                    if d.get(k): return d[k]
+                for v in d.values():
+                    res = find_vid(v)
+                    if res: return res
+            elif isinstance(d, list):
+                for i in d:
+                    res = find_vid(i)
+                    if res: return res
+            return None
+
+        return find_vid(data)
+
+    # --- CŒUR DU CLIENT ---
+
     async def call_factory_model(self, ai_model_instance, prompt: str) -> Dict[str, Any]:
         payload = ai_model_instance.build_payload(prompt)
         url = ai_model_instance.endpoint
+        provider = ai_model_instance.provider
         
         async with httpx.AsyncClient(timeout=120) as client:
             response = await client.post(url, headers=self._headers, json=payload)
             if response.status_code >= 400:
-                raise Exception(f"EdenAI API Error ({response.status_code}): {response.text}")
+                raise Exception(f"EdenAI Error: {response.text}")
             
             data = response.json()
             class_name = ai_model_instance.__class__.__name__.lower()
-            extracted_cost = float(find_cost(data) or 0.0)
 
-            if "text" in class_name:
-                provider = ai_model_instance.provider
-                result = data.get(provider, {})
-                return {"generated_text": result.get("generated_text", ""), "cost": extracted_cost}
+            # Extraction du coût via la nouvelle méthode récursive
+            extracted_cost = self._recursive_find_cost(data)
 
-            elif "image" in class_name:
-                image_url = find_media_url(data)
-                if not image_url:
-                    raise Exception(f"EdenAI n'a renvoyé aucune image. Réponse: {str(data)[:200]}")
-                return {"image_url": image_url, "cost": extracted_cost}
+            # --- LOGIQUE IMAGE ---
+            if "image" in class_name:
+                def find_items(d):
+                    if isinstance(d, dict):
+                        if "items" in d: return d["items"]
+                        for v in d.values():
+                            res = find_items(v)
+                            if res: return res
+                    return []
                 
+                items = find_items(data)
+                img_url = items[0].get("image_resource_url") if items else None
+                return {"image_url": img_url, "cost": extracted_cost}
+
+            # --- LOGIQUE TEXTE ---
+            elif "text" in class_name:
+                # On tente de trouver generated_text dans la réponse du provider
+                result = data.get(provider, {})
+                if not result: # fallback bulldozer pour le texte
+                    for v in data.values():
+                        if isinstance(v, dict) and "generated_text" in v:
+                            result = v
+                            break
+                            
+                return {
+                    "generated_text": result.get("generated_text", ""), 
+                    "cost": extracted_cost
+                }
+
+            # --- LOGIQUE VIDÉO (ASYNC) ---
             elif "video" in class_name:
-                return {"public_id": data.get("public_id"), "cost": extracted_cost}
+                return {
+                    "public_id": data.get("public_id"),
+                    "cost": extracted_cost # Souvent 0 au début
+                }
 
-            return data
+            return {**data, "cost": extracted_cost}
 
-    async def wait_for_video(self, public_id: str, provider: str) -> str:
-        """Polling asynchrone sécurisé avec bulldozer."""
+    async def wait_for_video(self, public_id: str, provider: str) -> tuple[Optional[str], float]:
+        """Effectue le polling et récupère l'URL ainsi que le coût final."""
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
         
         async with httpx.AsyncClient(timeout=None) as client:
-            for i in range(120): # Augmenté à 30min pour Nova Reel
-                # --- FIX : On dort AU DÉBUT pour garantir l'intervalle même en cas d'erreur ---
-                await asyncio.sleep(20) 
+            for i in range(90): # Max 30 minutes (90 * 20s)
+                await asyncio.sleep(20)
+                res = await client.get(url, headers=self._headers)
+                status_data = res.json() 
                 
-                try:
-                    res = await client.get(url, headers=self._headers)
-                    status_data = res.json()
-                    status = status_data.get("status")
-                    
-                    print(f"Tentative {i+1}: Status={status} (ID: {public_id})")
-                    
-                    if status == "finished":
-                        # Utilisation du bulldozer sur TOUT le JSON
-                        video_url = find_media_url(status_data)
-                        if video_url: 
-                            print(f"Succès ! URL trouvée : {video_url}")
-                            return video_url
-                        
-                        # Si status fini mais pas d'URL (latence S3), on ne raise pas d'erreur, on continue juste
-                        print("Status 'finished' mais l'URL n'est pas encore là. Prochain tour...")
-                    
-                    elif status == "failed":
-                        raise Exception(f"Génération vidéo échouée: {status_data}")
-                        
-                except Exception as e:
-                    if "failed" in str(e).lower(): raise e
-                    print(f"Erreur pendant le polling (tour {i+1}): {e}")
-                    # Ici, le "continue" est implicite, et on attendra bien les 20s du prochain tour.
+                status = status_data.get("status")
+                print(f"[Polling] Tentative {i+1} - Status: {status}", flush=True)
 
-            raise Exception(f"Timeout : Vidéo non prête après 30min. ID: {public_id}")
+                if status == "finished":
+                    video_url = self._extract_video_url(status_data, provider)
+                    
+                    # Correction majeure : on cherche le coût final de manière récursive
+                    final_cost = self._recursive_find_cost(status_data)
+                    
+                    if video_url == "FAILED_INTERNAL":
+                        return None, final_cost
+                    
+                    if video_url:
+                        print(f"✅ Vidéo terminée. Coût final : {final_cost}")
+                        return video_url, final_cost
+                    
+                    print("-> Status fini mais URL non encore disponible (latence S3).", flush=True)
+                
+                elif status == "failed":
+                    final_cost = self._recursive_find_cost(status_data)
+                    return None, final_cost
+                    
+            return None, 0.0

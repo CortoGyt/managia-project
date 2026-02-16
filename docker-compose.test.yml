@@ -32,6 +32,7 @@ services:
       - frontend-network
     environment:
       - ENV=production
+      - PYTHONUNBUFFERED=1
 
   reactapp:
     build:

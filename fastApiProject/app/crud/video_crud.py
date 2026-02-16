@@ -2,7 +2,7 @@ import bson
 import tiktoken
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any
-
+from bson import ObjectId
 from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
 
@@ -29,17 +29,14 @@ class VideoCRUD:
         except:
             return len(text.split())
 
-    async def create_video(self, model_instance, prompt: str, user_email: str, created_at: datetime) -> Dict[str, Any]:
-        """Gère le cycle complet : Lancement EdenAI -> MongoDB (Pending) -> Polling -> MongoDB (Final)."""
-        
-        # 1. Lancement du job via la Factory
+    async def create_pending_video(self, model_instance, prompt: str, user_email: str) -> Dict[str, Any]:
+        """Étape 1 : Lance le job et enregistre le document en 'PENDING'."""
         eden_res = await self.edenai_client.call_factory_model(model_instance, prompt)
         public_id = eden_res.get("public_id")
         
         if not public_id:
-            raise Exception("Erreur EdenAI : Job ID non reçu.")
+            raise Exception("Erreur EdenAI : Aucun public_id reçu.")
 
-        # 2. Préparation du document initial (Statut en attente)
         video_data = {
             "prompt": prompt,
             "video_url": "PENDING",
@@ -49,34 +46,36 @@ class VideoCRUD:
             "tokens_in": self._count_tokens(prompt),
             "modelused": model_instance.model_path,
             "type": "video",
-            "created_at": created_at
+            "created_at": datetime.now(timezone.utc)
         }
         
         db_result = self.db.insert_one(video_data)
-        video_id = db_result.inserted_id
+        video_data["_id"] = db_result.inserted_id
+        return video_data
 
-        # 3. Polling (Attente du résultat)
+    async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str):
+        print(f"!!! CRITICAL: Tâche de fond démarrée pour ID {public_id} !!!", flush=True)
+    
         try:
-            final_url = await self.edenai_client.wait_for_video(public_id, model_instance.provider)
+            target_id = ObjectId(db_id) if isinstance(db_id, str) else db_id
             
-            if not final_url:
-                final_url = "ERROR_URL_NOT_FOUND" # Évite le crash Pydantic
-
-            # 4. Mise à jour finale en base
-            self.db.update_one({"_id": video_id}, {"$set": {"video_url": final_url}})
+            # On récupère l'URL ET le coût (enfin !)
+            final_url, final_cost = await self.edenai_client.wait_for_video(public_id, provider)
             
-            # MISE À JOUR DE L'OBJET DE RETOUR
-            video_data["video_url"] = final_url
-            video_data["_id"] = str(video_id)
-            
-            return video_data
-            
+            if final_url:
+                self.db.update_one(
+                    {"_id": target_id}, 
+                    {"$set": {
+                        "video_url": final_url,
+                        "cost": final_cost, # On met à jour le vrai coût consommé
+                        "status": "COMPLETED"
+                    }}
+                )
+                print(f"BDD MISE À JOUR : Vidéo prête pour {public_id}", flush=True)
+            else:
+                self.db.update_one({"_id": target_id}, {"$set": {"video_url": "FAILED"}})
         except Exception as e:
-            print(f"POLLING FAILED: {e}")
-            self.db.update_one({"_id": video_id}, {"$set": {"video_url": "FAILED"}})
-            video_data["video_url"] = "FAILED"
-            video_data["_id"] = str(video_id)
-            return video_data
+            print(f"ERREUR CRITIQUE FOND : {e}")
 
     async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
         """Récupère les vidéos valides pour un utilisateur."""

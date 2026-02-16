@@ -3,26 +3,25 @@ from .base import AIModel
 
 class ImageModel(AIModel):
     def build_payload(self, prompt: str) -> Dict[str, Any]:
-            """
-            Construit le payload plat requis par Eden AI pour la génération d'image.
-            """
-            # 1. Champs de base obligatoires
-            payload = {
-                "providers": self.provider,
-                "text": prompt,  # Eden AI attend 'text' pour l'image
-                "resolution": self.options.get("resolution", "1024x1024"),
+        # Configuration de base
+        payload = {
+            "providers": self.provider,
+            "text": prompt,
+            "resolution": self.options.get("resolution", "1024x1024"),
+        }
+
+        # Paramètres spécifiques au modèle technique
+        if self.model_path:
+            payload["settings"] = {
+                self.provider: {
+                    "model": self.model_path
+                }
             }
 
-            # 2. Ajout du model technique si présent
-            if self.model_path:
-                payload["settings"] = {
-                    self.provider: {
-                        "model": self.model_path
-                    }
-                }
+        # Fusion des options supplémentaires stockées en base
+        if self.options:
+            for key, value in self.options.items():
+                if key != "resolution":
+                    payload[key] = value
 
-            # 3. Injection de toutes les autres options présentes dans MongoDB (ex: quality, style)
-            if self.options:
-                payload.update(self.options)
-
-            return payload
+        return payload
