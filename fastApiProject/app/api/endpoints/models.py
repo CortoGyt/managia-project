@@ -61,6 +61,7 @@ async def get_active_models(model_type: str):
     try:
         #CRUD
         models = model_services.model_crud.get_active_models_by_type(model_type)
+        print(f"DEBUG API MODELS: {models[0]}")
         return [model_services.transform_model(m) for m in models]
     except Exception as e:
         print(f"Erreur Backend: {e}")

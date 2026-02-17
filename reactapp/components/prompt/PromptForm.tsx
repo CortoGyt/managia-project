@@ -57,7 +57,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
           setAvailableModels(data);
           
           if (data.length > 0 && !selectedModel) {
-            onModelChange(data[0].provider);
+            onModelChange(data[0].model_id);
           }
         }
       } catch (err) {
@@ -79,6 +79,9 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/create_prompt/${selectedModel}?page=${pageName}`;
   
+      console.log("DEBUG selectedModel actuel :", selectedModel);
+      console.log("DEBUG URL envoyée :", apiUrl);
+
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
       if (values.file && values.file.length > 0) {
@@ -137,6 +140,12 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
     }
   };
 
+  console.log("Modèles disponibles dans le Front:", availableModels);
+  console.log("STRUCTURE DES MODELES:", availableModels.map(m => ({
+    nom_affiche: m.name,
+    id_envoye: m.model_id,
+    marque: m.provider
+  })));
   return (
     <Form {...form}>
       <form
@@ -200,7 +209,9 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
               </SelectTrigger>
               <SelectContent>
                 {availableModels.map((m) => (
-                  <SelectItem key={m.id} value={m.provider}>{m.name}</SelectItem>
+                  <SelectItem key={m._id || m.model_id} value={String(m.model_id)}>
+                    {m.name}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>

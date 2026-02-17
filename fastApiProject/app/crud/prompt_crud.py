@@ -52,14 +52,14 @@ class PromptCRUD:
         
         print(f"DEBUG CRUD RECEIVE: {eden_res}")
         
-        generated_text = eden_res.get("generated_text", "")
-        tokens_out = self._count_tokens(generated_text)
+        generated_response = eden_res.get("generated_response", "")
+        tokens_out = self._count_tokens(generated_response)
 
         # 3. Structure normalisée pour le Dashboard
         document = {
             "user_email": user_email,
             "user_prompt": user_prompt,
-            "generated_response": generated_text,
+            "generated_response": generated_response,
             "modelused": model_instance.model_path,
             "page": page,
             "image_name": file_data["image_name"],

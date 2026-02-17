@@ -102,7 +102,7 @@ class EdenAIClient:
                             break
                             
                 return {
-                    "generated_text": result.get("generated_text", ""), 
+                    "generated_response": result.get("generated_text", ""), 
                     "cost": extracted_cost
                 }
 

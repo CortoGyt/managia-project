@@ -6,11 +6,18 @@ import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import FetchImages from "@/components/image/fetchimages";
 import { Card } from "@/components/ui/Card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const ImageGeneratorPage = () => {
     const [userInput, setUserInput] = useState("");
@@ -18,7 +25,41 @@ const ImageGeneratorPage = () => {
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
 
-    const form = useForm();
+    // États pour la gestion dynamique des modèles
+    const [availableModels, setAvailableModels] = useState<any[]>([]);
+    const [selectedModel, setSelectedModel] = useState<string>("");
+
+    const form = useForm({
+        defaultValues: {
+            prompt: ""
+        }
+    });
+
+    // 1. Charger les modèles de type "image" au montage du composant
+    useEffect(() => {
+        const fetchModels = async () => {
+            try {
+                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`, {
+                    headers: { 
+                        'Authorization': `Bearer ${localStorage.getItem('token')}` 
+                    }
+                });
+                if (!response.ok) throw new Error("Erreur lors de la récupération des modèles");
+                
+                const data = await response.json();
+                setAvailableModels(data);
+                
+                // On sélectionne le premier modèle par défaut s'il y en a
+                if (data.length > 0) {
+                    setSelectedModel(data[0].model_id);
+                }
+            } catch (error) {
+                console.error("Erreur chargement modèles image:", error);
+                setStatus("Impossible de charger les modèles de génération");
+            }
+        };
+        fetchModels();
+    }, []);
 
     const generateImage = async (prompt: string) => {
         try {
@@ -28,11 +69,17 @@ const ImageGeneratorPage = () => {
                     "Content-Type": "application/json",
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
                 },
-                body: JSON.stringify({ prompt }),
+                // Envoi dynamique du model_id sélectionné
+                body: JSON.stringify({ 
+                    prompt, 
+                    model_id: selectedModel 
+                }),
                 credentials: "include"
             });
 
             if (!response.ok) {
+                const errorDetail = await response.json();
+                console.error("Détails erreur backend:", errorDetail);
                 throw new Error("Failed to generate image");
             }
 
@@ -40,21 +87,28 @@ const ImageGeneratorPage = () => {
             return data.image_url;
         } catch (error) {
             console.error("Error generating image:", error);
-            setStatus("Failed to generate image");
+            return null;
         }
     };
 
-    const handleSubmit = async () => {
-        setIsLoading(true);
-        setStatus("Generating image...");
+    const handleSubmit = async (values: any) => {
+        if (!selectedModel) {
+            setStatus("Veuillez sélectionner un modèle");
+            return;
+        }
 
-        const generatedImageUrl = await generateImage(userInput);
+        setIsLoading(true);
+        setStatus("Génération de l'image en cours...");
+
+        const generatedImageUrl = await generateImage(values.prompt);
 
         if (generatedImageUrl) {
             setStatus("");
-            setRefreshKey(prevKey => prevKey + 1);  // Update refreshKey to trigger FetchImages re-fetch
+            form.reset({ prompt: "" }); // Vide le champ après succès
+            setUserInput("");
+            setRefreshKey(prevKey => prevKey + 1); // Déclenche le rafraîchissement de la liste
         } else {
-            setStatus("Failed to generate image");
+            setStatus("Échec de la génération. Vérifiez vos crédits ou votre configuration.");
         }
 
         setIsLoading(false);
@@ -64,15 +118,13 @@ const ImageGeneratorPage = () => {
         <div className="flex flex-col h-screen">
             <Navbar />
             <Heading
-                title={"Image Generator"}
+                title={"Générateur d'Images"}
                 description={
-                <>
-                    Générer des images à partir de texte (lien disponible 1h) ! image produite par le model{" "}
-                    <a href="https://openai.com/fr-FR/index/dall-e-3/" target="_blank" rel="noopener noreferrer" className="text-blue-500 underline">
-                        Dall-E-3
-                    </a>
-                </>
-                  }
+                    <>
+                        Créez des visuels uniques avec nos modèles IA.
+                        {selectedModel && <span className="ml-2 font-bold text-blue-600">Modèle actif: {selectedModel}</span>}
+                    </>
+                }
                 icon={Camera}
                 iconColor={"text-blue-500"}
                 bgColor={"bg-blue-500/10"}
@@ -80,35 +132,58 @@ const ImageGeneratorPage = () => {
 
             <div className="flex flex-col flex-grow p-4 border-0 lg:p-8 ">
                 <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4">
-                    <FetchImages refreshKey={refreshKey} />  {/* Pass refreshKey to FetchImages */}
+                    <FetchImages refreshKey={refreshKey} />
                 </Card>
-                <div className=" pt-2 mt-2">
+                
+                {status && <p className="text-sm text-center mb-2 font-medium text-blue-500">{status}</p>}
+
+                <div className="pt-2 mt-2">
                     <Form {...form}>
                         <form
                             onSubmit={form.handleSubmit(handleSubmit)}
-                            className={"rounded-lg w-full p-2 m-2 grid grid-cols-12 gap-2 bg-gray-300 dark:bg-gray-300"}
+                            className={"rounded-lg w-full p-2 m-2 grid grid-cols-12 gap-2 bg-gray-300 dark:bg-gray-300 shadow-sm"}
                         >
+                            {/* Sélecteur de modèle dynamique */}
+                            <div className="col-span-12 lg:col-span-3">
+                                <Select 
+                                    value={selectedModel} 
+                                    onValueChange={setSelectedModel}
+                                    disabled={isLoading || availableModels.length === 0}
+                                >
+                                    <SelectTrigger className="bg-white text-black border-0">
+                                        <SelectValue placeholder="Choisir un modèle" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {availableModels.map((m) => (
+                                            <SelectItem key={m.model_id} value={m.model_id}>
+                                                {m.name} ({m.provider})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
                             <FormField
                                 name={"prompt"}
                                 render={({ field }) => (
-                                    <FormItem className={"col-span-12 lg:col-span-10"}>
+                                    <FormItem className={"col-span-12 lg:col-span-7"}>
                                         <FormControl className={"m-0 p-0"}>
                                             <Input
-                                                className="text-sm text-black p-2 border-0 bg-gray-300 dark:bg-gray-300 dark:border font-semibold rounded-lg w-full relative"
+                                                className="text-sm text-black p-2 border-0 bg-gray-300 dark:bg-gray-300 font-semibold rounded-lg w-full focus-visible:ring-0 focus-visible:ring-offset-0"
                                                 disabled={isLoading}
-                                                placeholder={"insérer ici le prompt de l'image que vous souhaitez générer ?"}
+                                                placeholder={"Décrivez l'image que vous souhaitez générer..."}
                                                 {...field}
-                                                onChange={(e) => {
-                                                    field.onChange(e);
-                                                    setUserInput(e.target.value);
-                                                }}
                                             />
                                         </FormControl>
                                     </FormItem>
                                 )}
                             />
-                            <Button type="submit" className="col-span-12 dark:bg-black lg:col-span-2 w-full" disabled={isLoading}>
-                                Generate
+                            <Button 
+                                type="submit" 
+                                className="col-span-12 dark:bg-black lg:col-span-2 w-full" 
+                                disabled={isLoading || !selectedModel || !form.getValues("prompt")}
+                            >
+                                {isLoading ? "Génération..." : "Générer"}
                             </Button>
                         </form>
                     </Form>

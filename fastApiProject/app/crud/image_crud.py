@@ -36,3 +36,13 @@ class ImageCRUD:
         image_document["_id"] = res.inserted_id
         
         return image_document
+    
+    async def get_images_by_user(self, email: str):
+        try:
+            # On cherche les images par email, triées par date décroissante
+            # .find() renvoie un curseur, list() le convertit en liste Python
+            cursor = self.db.find({"user_email": email}).sort("created_at", -1)
+            return list(cursor)
+        except Exception as e:
+            print(f"Erreur lors de la récupération des images: {e}")
+            return []

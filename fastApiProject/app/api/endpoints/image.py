@@ -52,8 +52,15 @@ async def generate_image_endpoint(
 async def get_user_images(current_user = Security(get_current_user)):
     """Récupère l'historique des images de l'utilisateur."""
     try:
-        images = image_crud.get_images_by_user(current_user.email)
-        return [ImageResponse(**image) for image in images]
+        images = await image_crud.get_images_by_user(current_user.email)
+        cleaned_images = []
+        for img in images:
+            # Transformation cruciale : Mongo _id -> string id
+            if "_id" in img:
+                img["_id"] = str(img["_id"])
+            cleaned_images.append(img)
+            
+        return cleaned_images # FastAPI s'occupera de valider via ImageResponse
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

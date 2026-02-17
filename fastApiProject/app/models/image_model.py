@@ -12,6 +12,10 @@ class ImageRequest(BaseModel):
 
 class ImageResponse(BaseModel):
     """Schéma pour la réponse envoyée au frontend."""
+    model_config = ConfigDict(
+        populate_by_name=True,  # Permet de créer l'objet avec 'id' OU '_id'
+        from_attributes=True    # Permet de lire les données même si c'est un objet (ORM)
+    )
     id: str = Field(alias="_id")
     prompt: str
     image_url: str
@@ -28,7 +32,3 @@ class ImageResponse(BaseModel):
         if isinstance(value, ObjectId):
             return str(value)
         return value
-
-    class Config:
-        populate_by_name = True  # Remplace orm_mode et permet l'usage des alias (_id)
-        from_attributes = True
