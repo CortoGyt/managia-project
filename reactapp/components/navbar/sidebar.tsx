@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { ServerCog, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
+import { ServerCog, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -40,6 +40,12 @@ const routes = [
         href: "/videogenerator",
         icon: Clapperboard,
         color: "text-orange-500",
+    },
+    {
+        label: "Usage",
+        href: "/usage",
+        icon: Zap,
+        color: "text-yellow-500",
     },
     {
         label: "Docs",

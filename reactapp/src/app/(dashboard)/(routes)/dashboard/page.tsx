@@ -1,7 +1,7 @@
 "use client";
 
 
-import { ArrowRight, Code, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
+import { ArrowRight, Code, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,13 @@ const tools = [
         icon: Clapperboard,
         color: "text-orange-500",
         bgColor: "bg-orange-500/10",
+    },
+    {
+        label: "Usage",
+        href: "/usage",
+        icon: Zap,
+        color: "text-yellow-500",
+        bgColor: "bg-yellow-500/10",
     },
     {
         label: "Docs",
