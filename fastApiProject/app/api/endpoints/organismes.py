@@ -5,13 +5,9 @@ from app.models.organismes_model import Organisme, OrganismeUpdate
 from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
 
-router = APIRouter(prefix="/organismes", tags=["Organismes"])
+router = APIRouter()
 
-# Initialiser le CRUD
 crud = OrganismeCRUD()
-
-
-from app.api.dependencies import get_current_superadmin
 
 @router.post("/", response_model=dict)
 async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_current_superadmin)):

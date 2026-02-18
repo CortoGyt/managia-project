@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { Heading } from "@/components/format/heading";
-import { Zap, Coins, LayoutList, History } from "lucide-react";
+import { Zap, Coins, LayoutList, History, BarChart3 } from "lucide-react";
 import Navbar from "@/components/navbar/navbar";
 import withAuth from "@/src/hocs/withauth";
 import { Card } from "@/components/ui/Card";
@@ -38,6 +38,32 @@ const BillingPage = () => {
         fetchUsage();
     }, []);
 
+    // LOGIQUE : Calcul du résumé par modèle (Sécurisé)
+    const modelSummary = useMemo(() => {
+        if (!usageData?.details) return [];
+        
+        const summary = usageData.details.reduce((acc: any, curr: any) => {
+            const model = curr.modelused;
+            if (!acc[model]) {
+                acc[model] = { 
+                    name: model, 
+                    type: curr.type || "text", // "text" par défaut si vide
+                    tokensIn: 0, 
+                    tokensOut: 0, 
+                    totalTokens: 0, 
+                    cost: 0 
+                };
+            }
+            acc[model].tokensIn += (curr.tokens_in || 0);
+            acc[model].tokensOut += (curr.tokens_out || 0);
+            acc[model].totalTokens += (curr.total_tokens || 0);
+            acc[model].cost += (curr.cost || 0);
+            return acc;
+        }, {});
+
+        return Object.values(summary).sort((a: any, b: any) => b.cost - a.cost);
+    }, [usageData]);
+
     return (
         <div className="flex flex-col h-screen bg-white dark:bg-[#111827]">
             <Navbar />
@@ -50,86 +76,113 @@ const BillingPage = () => {
             />
 
             <div className="p-4 lg:p-8 space-y-6 overflow-y-auto">
-                {/* 1. Résumé statistique */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Card className="p-6 flex items-center space-x-4 border-black/10 dark:border-white/10">
-                        <div className="p-3 bg-green-500/10 rounded-full">
-                            <Coins className="w-6 h-6 text-green-600" />
+                
+                {/* 1. RÉSUMÉ PAR MODÈLE AVEC TOTAL MASSIVE */}
+                <Card className="border-black/10 dark:border-white/10 overflow-hidden shadow-md">
+                    <div className="p-0 border-b flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x border-black/10 dark:border-white/10">
+                        
+                        {/* Titre de la section */}
+                        <div className="p-6 flex items-center gap-3 bg-gray-50/50 dark:bg-gray-800/30 min-w-[250px]">
+                            <div className="p-2 bg-blue-500/10 rounded-lg text-blue-600">
+                                <BarChart3 className="w-5 h-5" />
+                            </div>
+                            <div>
+                                <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Synthèse</h2>
+                                <p className="text-lg font-bold">Par modèle</p>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-sm text-muted-foreground italic font-medium">Coût total cumulé</p>
-                            <h3 className="text-2xl font-bold">
-                                {loading ? "..." : `${usageData?.total_cost.toFixed(4)} $`}
-                            </h3>
-                        </div>
-                    </Card>
 
-                    <Card className="p-6 flex items-center space-x-4 border-black/10 dark:border-white/10">
-                        <div className="p-3 bg-blue-500/10 rounded-full">
-                            <LayoutList className="w-6 h-6 text-blue-600" />
+                        {/* LE TOTAL (Hautement visible) */}
+                        <div className="flex-1 p-6 bg-white dark:bg-[#111827] flex flex-col justify-center items-end">
+                            <span className="text-[11px] font-black uppercase text-green-600 mb-1 tracking-[0.2em]">
+                                Coût Total Cumulé
+                            </span>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tabular-nums tracking-tighter">
+                                    {loading ? "0.0000" : (usageData?.total_cost || 0).toFixed(4)}
+                                </span>
+                                <span className="text-2xl font-bold text-green-500">$</span>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-sm text-muted-foreground italic font-medium">Nombre de requêtes</p>
-                            <h3 className="text-2xl font-bold">
-                                {loading ? "..." : usageData?.total_requests}
-                            </h3>
-                        </div>
-                    </Card>
-                </div>
-
-                {/* 2. Tableau détaillé */}
-                <Card className="border-black/10 dark:border-white/10 overflow-hidden">
-                    <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-b flex items-center gap-2">
-                        <History className="w-4 h-4" />
-                        <span className="font-semibold">Historique détaillé</span>
                     </div>
                     
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-transparent hover:bg-transparent">
+                                <TableRow className="bg-gray-50/30 dark:bg-white/5 hover:bg-transparent">
+                                    <TableHead className="font-bold h-12 uppercase text-[10px]">Type</TableHead>
+                                    <TableHead className="font-bold h-12 uppercase text-[10px]">Modèle</TableHead>
+                                    <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens In</TableHead>
+                                    <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens Out</TableHead>
+                                    <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Total Tokens</TableHead>
+                                    <TableHead className="text-right font-bold h-12 uppercase text-[10px] text-green-600">Coût ($)</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {loading ? (
+                                    <TableRow><TableCell colSpan={6} className="text-center py-6 italic text-muted-foreground">Calcul des statistiques...</TableCell></TableRow>
+                                ) : modelSummary.map((m: any) => (
+                                    <TableRow key={m.name} className="hover:bg-gray-50/30 dark:hover:bg-white/5 border-b last:border-0">
+                                        <TableCell>
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                                                m.type === 'video' ? 'bg-purple-500/10 text-purple-600 border-purple-500/20' :
+                                                m.type === 'image' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
+                                                'bg-gray-500/10 text-gray-600 border-gray-500/20'
+                                            }`}>
+                                                {m.type}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="font-bold text-blue-600 dark:text-blue-400">{m.name}</TableCell>
+                                        <TableCell className="text-right font-mono text-xs text-muted-foreground">{m.tokensIn.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right font-mono text-xs text-muted-foreground">{m.tokensOut.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right font-mono text-sm font-semibold">{m.totalTokens.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right font-bold text-green-600">{m.cost.toFixed(5)} $</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </Card>
+
+                {/* 2. TABLEAU DÉTAILLÉ */}
+                <Card className="border-black/10 dark:border-white/10 overflow-hidden">
+                    <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-b flex items-center gap-2">
+                        <History className="w-4 h-4" />
+                        <span className="font-semibold text-sm text-muted-foreground">Historique des prompts</span>
+                    </div>
+                    
+                    <div className="overflow-x-auto opacity-80">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="bg-transparent hover:bg-transparent text-[11px]">
                                     <TableHead className="w-[120px]">Date</TableHead>
-                                    <TableHead>Type</TableHead>
                                     <TableHead>Modèle</TableHead>
                                     <TableHead className="hidden md:table-cell">Prompt</TableHead>
                                     <TableHead className="text-right">Tokens (In/Out)</TableHead>
-                                    <TableHead className="text-right">Total Tokens</TableHead>
                                     <TableHead className="text-right">Coût</TableHead>
                                 </TableRow>
                             </TableHeader>
-                                <TableBody>
-                                    {loading ? (
-                                        <TableRow><TableCell colSpan={7} className="text-center py-10">Chargement...</TableCell></TableRow>
-                                    ) : usageData?.details.map((item: any) => (
-                                        <TableRow key={item.id} className="hover:bg-gray-50/50 dark:hover:bg-white/5">
-                                            <TableCell className="text-xs text-muted-foreground">
-                                                {new Date(item.created_at).toLocaleDateString()}
-                                            </TableCell>
-                                            
-                                            <TableCell className="text-xs font-medium capitalize">
-                                                {item.type}
-                                            </TableCell>
-
-                                            <TableCell className="text-xs font-semibold">{item.modelused}</TableCell>
-                                            
-                                            <TableCell className="hidden md:table-cell text-xs italic text-muted-foreground max-w-[200px] truncate">
-                                                {item.prompt || "(Chat/System)"}
-                                            </TableCell>
-                                            
-                                            <TableCell className="text-right text-xs font-mono">
-                                                {item.tokens_in} / {item.tokens_out}
-                                            </TableCell>
-                                            
-                                            <TableCell className="text-right text-xs font-bold">
-                                                {item.total_tokens}
-                                            </TableCell>
-
-                                            <TableCell className="text-right text-xs font-bold text-green-600">
-                                                {item.cost > 0 ? `${item.cost.toFixed(5)} $` : "Gratuit"}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
+                            <TableBody>
+                                {loading ? (
+                                    <TableRow><TableCell colSpan={5} className="text-center py-10">Chargement...</TableCell></TableRow>
+                                ) : usageData?.details?.map((item: any) => (
+                                    <TableRow key={item.id} className="hover:bg-gray-50/50 dark:hover:bg-white/5">
+                                        <TableCell className="text-[10px] text-muted-foreground">
+                                            {new Date(item.created_at).toLocaleDateString()}
+                                        </TableCell>
+                                        <TableCell className="text-xs">{item.modelused}</TableCell>
+                                        <TableCell className="hidden md:table-cell text-xs italic text-muted-foreground max-w-[200px] truncate">
+                                            {item.prompt || "(Chat)"}
+                                        </TableCell>
+                                        <TableCell className="text-right text-[10px] font-mono">
+                                            {item.tokens_in} / {item.tokens_out}
+                                        </TableCell>
+                                        <TableCell className="text-right text-xs font-medium">
+                                            {item.cost.toFixed(5)} $
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
                         </Table>
                     </div>
                 </Card>
