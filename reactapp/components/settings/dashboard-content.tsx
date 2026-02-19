@@ -11,6 +11,7 @@ import ActiveSessions from '@/components/settings/dashboard/fetchSessions';
 import Organizations from '@/components/settings/dashboard/organisations';
 import Advanced from '@/components/settings/dashboard/advanced';
 import { useUser } from '@/components/user/UserContext';
+import UserImportCSV from '@/components/settings/dashboard/user_import_csv';
 
 const Dashboard: React.FC = () => {
   const { user, fetchUserData } = useUser();
@@ -40,6 +41,8 @@ const Dashboard: React.FC = () => {
         return <Organizations />;
       case 'advanced':
         return <Advanced />;
+      case 'import-csv':
+        return <UserImportCSV />;
       case 'general':
       default:
         return <General />;
@@ -58,6 +61,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users-admin" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
+            <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
           </>
         )}
         {user.roles.includes('Formateur-int') && (
@@ -68,6 +72,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
+            <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
           </>
         )}
         {user.roles.includes('Formateur-ext') && (
@@ -78,6 +83,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
+            <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
           </>
         )}
         {user.roles.includes('Formé') && (
