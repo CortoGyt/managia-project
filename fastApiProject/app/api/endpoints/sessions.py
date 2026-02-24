@@ -1,9 +1,9 @@
 import io
 from datetime import datetime, timedelta
 
-from email_validator import EmailNotValidError
 from fastapi import APIRouter, HTTPException, Security, Form, UploadFile, File
 from pydantic.v1 import validate_email
+from pydantic.v1.errors import EmailError
 import pandas as pd
 
 from app.api.dependencies import get_current_user, check_user_role
@@ -46,10 +46,10 @@ async def create_session(
         HTTPException: Si start_time n'est pas au format ISO valide.
         HTTPException: Si une adresse e-mail dans le fichier téléchargé n'est pas valide.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    
     try:
-        start_time = datetime.fromisoformat(start_time)
+        start_time_dt = datetime.fromisoformat(start_time)
     except ValueError:
         raise HTTPException(
             status_code=400, detail="Invalid datetime format. Use ISO format (YYYY-MM-DDTHH:MM:SS)")
@@ -66,21 +66,32 @@ async def create_session(
 
     valid_emails = []
     for email in emails_list:
+        # Nettoyage pour éviter les espaces ou les valeurs NaN d'Excel
+        email = email.strip() if isinstance(email, str) else str(email).strip()
+        
+        if not email or email.lower() == 'nan':
+            continue
+
         try:
-            valid = validate_email(email)
-            valid_emails.append(valid[1])
-        except EmailNotValidError:
+            # validate_email de pydantic.v1 renvoie un tuple (name, email)
+            name, valid_addr = validate_email(email)
+            valid_emails.append(valid_addr)
+        except (EmailError, ValueError, AssertionError):
+            # Capture de l'erreur Pydantic pour renvoyer une 400 propre au lieu d'une 500
             raise HTTPException(
-                status_code=400, detail=f"Invalid email format: {email}")
+                status_code=400, 
+                detail=f"Invalid email format: {email}"
+            )
 
     session_data = SessionBase(
         session_name=session_name,
         description=description,
         formateur_name=formateur_name,
-        start_time=start_time,
-        end_time=start_time + timedelta(hours=24),
+        start_time=start_time_dt,
+        end_time=start_time_dt + timedelta(hours=24),
         emails=valid_emails
     )
+    
     new_session = session_crud.create_session(session_data)
     return SessionDisplay(**new_session)
 
@@ -96,8 +107,7 @@ async def read_all_session(current_user=Security(get_current_user)):
     Returns:
         list[session_display] : Une liste d'objets session_display représentant toutes les sessions.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     sessions = session_crud.get_all_sessions()
     return [SessionDisplay(**session) for session in sessions]
 
@@ -114,8 +124,7 @@ async def get_session(session_id: str, current_user=Security(get_current_user)):
     Returns:
         session_display : Les données de la session correspondant à l'identifiant fourni.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
     session = session_crud.get_session(session_id)
     return session
 
@@ -132,8 +141,7 @@ async def delete_session(session_id: str, current_user=Security(get_current_user
     Returns:
         dict : Confirmation de la suppression.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     delete = session_crud.delete_session(session_id)
     return delete
 
@@ -154,8 +162,7 @@ async def update_session(session_id: str, session_update_data: SessionUpdate, cu
     Raise:
         HTTPException : Si la session ne peut pas être trouvée pour la mise à jour.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     updated_session = session_crud.update_session(
         session_id, session_update_data)
     if updated_session:
