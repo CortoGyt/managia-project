@@ -139,13 +139,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       form.setValue('file', e.target.files);
     }
   };
-
-  console.log("Modèles disponibles dans le Front:", availableModels);
-  console.log("STRUCTURE DES MODELES:", availableModels.map(m => ({
-    nom_affiche: m.name,
-    id_envoye: m.model_id,
-    marque: m.provider
-  })));
+  
   return (
     <Form {...form}>
       <form

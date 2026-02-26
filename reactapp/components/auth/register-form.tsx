@@ -18,6 +18,7 @@ import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { z } from "zod";
 
+// --- FONCTION DE SOUMISSION ---
 async function handleSubmit(
   data: z.infer<typeof RegisterSchema>,
   setError: (arg0: string) => void,
@@ -27,44 +28,57 @@ async function handleSubmit(
   setLoading(true);
   setError("");
 
-  const { email, password, confirmPassword } = data;
+  const { password, confirmPassword } = data;
+  const sessionToken = localStorage.getItem("session_token");
+
+  // Vérification de sécurité locale
+  if (!sessionToken) {
+    setError("Session manquante ou expirée. Veuillez cliquer à nouveau sur le lien reçu par mail.");
+    setLoading(false);
+    return;
+  }
 
   if (password !== confirmPassword) {
-    setError("Passwords do not match.");
+    setError("Les mots de passe ne correspondent pas.");
     setLoading(false);
     return;
   }
 
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/register`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/finalize-signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ 
+        token: sessionToken, 
+        password: password 
+      }),
     });
 
+    const result = await response.json();
+
     if (response.ok) {
+      // Nettoyage et redirection
+      localStorage.removeItem("session_token");
       router.push("/sign-in");
     } else {
-      const result = await response.json();
-      setError(result.message || "An error occurred. Please try again.");
+      setError(result.detail || "Une erreur est survenue lors de l'activation.");
     }
   } catch (err) {
-    setError("An error occurred. Please try again.");
+    setError("Impossible de contacter le serveur d'authentification.");
   } finally {
     setLoading(false);
   }
 }
 
+// --- COMPOSANT PRINCIPAL ---
 const RegisterForm = () => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const [error, setError] = useState("");
 
-  // Vérification du token de session avant d'afficher le formulaire
   useEffect(() => {
     const sessionToken = localStorage.getItem("session_token");
     if (!sessionToken) {
-      // Rediriger l'utilisateur si le token de session est absent
       router.push("/sign-in");
     }
   }, [router]);
@@ -72,7 +86,7 @@ const RegisterForm = () => {
   const form = useForm({
     resolver: zodResolver(RegisterSchema),
     defaultValues: {
-      email: "",
+      email: "invited-user@auto.com", // Valeur fictive car le champ est masqué
       password: "",
       confirmPassword: "",
     },
@@ -80,64 +94,60 @@ const RegisterForm = () => {
 
   return (
     <CardWrapper
-      label="Crée ton compte et commence à utiliser l'application"
-      title="Inscription"
+      label="Définissez votre mot de passe pour activer votre compte."
+      title="Activation du compte"
       backButtonHref="sign-in"
-      backButtonLabel="Already have an account? Login here."
+      backButtonLabel="Retour à la connexion"
     >
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit((data) => handleSubmit(data, setError, router, setLoading))}
           className="space-y-6"
         >
-          {error && <p className="text-red-500">{error}</p>}
+          {error && (
+            <div className="p-3 rounded bg-red-100 text-red-600 text-sm font-medium">
+              {error}
+            </div>
+          )}
+
           <div className="space-y-4">
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className={"text-black"}>Email</FormLabel>
-                  <FormControl>
-                    <Input {...field} type="email" placeholder="johndoe@gmail.com" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Note: Le champ Email est supprimé car identifié via le Token */}
+            
             <FormField
               control={form.control}
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={"text-black"}>Password</FormLabel>
+                  <FormLabel className="text-black">Nouveau mot de passe</FormLabel>
                   <FormControl>
-                    <Input {...field} type="password" placeholder="******" />
+                    <Input {...field} type="password" placeholder="******" disabled={loading} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={"text-black"}>Confirm Password</FormLabel>
+                  <FormLabel className="text-black">Confirmez le mot de passe</FormLabel>
                   <FormControl>
-                    <Input {...field} type="password" placeholder="******" />
+                    <Input {...field} type="password" placeholder="******" disabled={loading} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
           </div>
+
           <Button
             type="submit"
-            className="w-full font-semibold bg-black hover:bg-gradient-to-r from-emerald-600 to-blue-500 text-slate-300 hover:text-black"
+            className="w-full font-semibold bg-black hover:bg-slate-800 text-white"
             disabled={loading}
           >
-            {loading ? "Loading..." : "Register"}
+            {loading ? "Chargement..." : "Activer mon compte"}
           </Button>
         </form>
       </Form>

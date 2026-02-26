@@ -15,6 +15,20 @@ EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
 # --- ÉTAPE 1 : L'ANALYSE (Preview) ---
 @router.post("/process")
 async def process_csv_for_preview(file: UploadFile = File(...)):
+    """
+    Analyse un fichier CSV, nettoie les données et prépare un aperçu avant l'importation.
+
+    Args:
+        file (UploadFile): Le fichier CSV téléchargé contenant les colonnes obligatoires (Organisme, Groupe, Formateur, Eleve).
+
+    Raises:
+        HTTPException: Si l'extension du fichier n'est pas .csv.
+        HTTPException: Si des colonnes obligatoires sont manquantes dans le fichier.
+        HTTPException: En cas d'erreur lors de la lecture ou du nettoyage des données avec Pandas.
+
+    Returns:
+        dict: Un résumé de l'analyse incluant le nombre de lignes, le nombre d'emails invalides et les données nettoyées pour l'aperçu.
+    """
     if not file.filename.endswith('.csv'):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -23,7 +37,7 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
 
     try:
         content = await file.read()
-        # utf-8-sig gère le marqueur BOM généré par ton front
+        # utf-8-sig gère le marqueur BOM généré par le front
         df = pd.read_csv(io.BytesIO(content), encoding='utf-8-sig')
 
         # Validation des colonnes
@@ -66,6 +80,22 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
 
 @router.post("/confirm")
 async def confirm_csv_import(data: List[dict] = Body(...)):
+    """
+    Valide et enregistre définitivement les données du CSV dans la base de données MongoDB.
+
+    Cette fonction effectue un "upsert" (création ou mise à jour) pour les organismes, 
+    les utilisateurs (formateurs et élèves) et les groupes. Elle gère également 
+    l'assignation des membres aux groupes sans doublons.
+
+    Args:
+        data (List[dict]): Liste d'objets (lignes du CSV) pré-nettoyés à insérer en base.
+
+    Raises:
+        HTTPException: Si une erreur survient lors des opérations d'écriture dans MongoDB.
+
+    Returns:
+        dict: Un résumé de la synchronisation indiquant le nombre d'utilisateurs, d'organismes et de groupes créés.
+    """
     try:
         db = mongo_access.db
         users_col = db.users_db
@@ -103,7 +133,9 @@ async def confirm_csv_import(data: List[dict] = Body(...)):
                         "organism_id": str(org_id),
                         "roles": [info["role"]],
                         "is_active": True,
-                        "hashed_password": "PENDING"
+                        "is_configured": False,
+                        "hashed_password": "PENDING",
+                        "created_at": datetime.utcnow(),
                     }
                     res_u = users_col.insert_one(new_u)
                     u_id = res_u.inserted_id

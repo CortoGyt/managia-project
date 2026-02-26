@@ -25,26 +25,26 @@ async def create_session(
         current_user=Security(get_current_user)
 ):
     """
-    Créer une nouvelle session.
+    Crée une nouvelle session de formation avec importation optionnelle de participants.
 
-    Ce point de terminaison permet la création d'une nouvelle session avec les détails fournis.
-    Il valide les données d'entrée, traite le fichier téléchargé pour les adresses e-mail,
-    et crée une nouvelle session dans la base de données.
+    Cette route valide le format de la date de début, extrait les emails depuis un fichier 
+    téléchargé (CSV, TXT ou Excel), et initialise une session d'une durée par défaut de 24h.
 
     Args:
         session_name (str): Le nom de la session.
-        description (str, optionnel): Une description de la session. Par défaut à None.
-        formateur_name (str): Le nom du formateur.
-        start_time (str): L'heure de début de la session au format ISO (YYYY-MM-DDTHH:MM:SS).
-        file (UploadFile, optionnel): Un fichier optionnel contenant une liste d'adresses e-mail. Par défaut à None.
-        current_user: L'utilisateur actuellement authentifié.
+        description (str, optional): Description détaillée des objectifs de la session.
+        formateur_name (str): Nom du formateur responsable.
+        start_time (str): Heure de début au format ISO (YYYY-MM-DDTHH:MM:SS).
+        file (UploadFile, optional): Fichier contenant la liste des emails des participants.
+        current_user (User): L'utilisateur authentifié (SuperAdmin ou Formateur).
+
+    Raises:
+        HTTPException: Si le format de la date est invalide (400).
+        HTTPException: Si une adresse email extraite est malformée (400).
+        HTTPException: Si l'utilisateur n'a pas les droits requis.
 
     Returns:
-        SessionDisplay: Les détails de la session créée.
-
-    Raise:
-        HTTPException: Si start_time n'est pas au format ISO valide.
-        HTTPException: Si une adresse e-mail dans le fichier téléchargé n'est pas valide.
+        SessionDisplay: Les détails de la session créée et stockée en base.
     """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     
@@ -77,7 +77,6 @@ async def create_session(
             name, valid_addr = validate_email(email)
             valid_emails.append(valid_addr)
         except (EmailError, ValueError, AssertionError):
-            # Capture de l'erreur Pydantic pour renvoyer une 400 propre au lieu d'une 500
             raise HTTPException(
                 status_code=400, 
                 detail=f"Invalid email format: {email}"
@@ -99,13 +98,13 @@ async def create_session(
 @router.get("/all_session/", response_model=list[SessionDisplay])
 async def read_all_session(current_user=Security(get_current_user)):
     """
-    Récupère toutes les sessions de la base de données.
+    Récupère la liste complète de toutes les sessions de formation.
 
     Args:
-        current_user: L'utilisateur actuellement authentifié (non utilisé directement ici, mais nécessaire pour la sécurité).
+        current_user (User): L'utilisateur authentifié (SuperAdmin ou Formateur).
 
     Returns:
-        list[session_display] : Une liste d'objets session_display représentant toutes les sessions.
+        list[SessionDisplay]: Une liste d'objets représentant l'ensemble des sessions.
     """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     sessions = session_crud.get_all_sessions()
@@ -115,14 +114,17 @@ async def read_all_session(current_user=Security(get_current_user)):
 @router.get("/get/{session_id}", response_model=SessionDisplay)
 async def get_session(session_id: str, current_user=Security(get_current_user)):
     """
-    Récupère une session par son identifiant.
+    Récupère les détails d'une session spécifique par son identifiant.
 
     Args:
-        session_id (str) : L'identifiant unique de la session.
-        current_user: L'utilisateur actuellement authentifié (non utilisé directement ici, mais nécessaire pour la sécurité).
+        session_id (str): L'identifiant unique (ObjectId) de la session.
+        current_user (User): L'utilisateur authentifié.
+
+    Raises:
+        HTTPException: Si la session est introuvable.
 
     Returns:
-        session_display : Les données de la session correspondant à l'identifiant fourni.
+        SessionDisplay: Les données de la session correspondante.
     """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
     session = session_crud.get_session(session_id)
@@ -132,14 +134,14 @@ async def get_session(session_id: str, current_user=Security(get_current_user)):
 @router.delete("/delete/{session_id}")
 async def delete_session(session_id: str, current_user=Security(get_current_user)):
     """
-    Supprime une session en fonction de son identifiant.
+    Supprime une session de formation de la base de données.
 
     Args:
-        session_id (str) : L'identifiant unique de la session à supprimer.
-        current_user: L'utilisateur actuellement authentifié (non utilisé directement ici, mais nécessaire pour la sécurité).
+        session_id (str): L'identifiant unique de la session à supprimer.
+        current_user (User): L'utilisateur authentifié (SuperAdmin ou Formateur).
 
     Returns:
-        dict : Confirmation de la suppression.
+        dict: Un message de confirmation de la suppression.
     """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     delete = session_crud.delete_session(session_id)
@@ -149,18 +151,18 @@ async def delete_session(session_id: str, current_user=Security(get_current_user
 @router.put("/update/{session_id}", response_model=SessionDisplay)
 async def update_session(session_id: str, session_update_data: SessionUpdate, current_user=Security(get_current_user)):
     """
-    Met à jour une session en fonction de son identifiant.
+    Met à jour les informations d'une session existante.
 
     Args:
-        session_id (str) : L'identifiant unique de la session à mettre à jour.
-        session_update_data (session_update) : Données pour la mise à jour de la session.
-        current_user: L'utilisateur actuellement authentifié (non utilisé directement ici, mais nécessaire pour la sécurité).
+        session_id (str): L'identifiant unique de la session.
+        session_update_data (SessionUpdate): Les nouvelles données pour la mise à jour.
+        current_user (User): L'utilisateur authentifié (SuperAdmin ou Formateur).
+
+    Raises:
+        HTTPException: Si la session n'est pas trouvée (404).
 
     Returns:
-        session_display : Les données de la session mise à jour.
-
-    Raise:
-        HTTPException : Si la session ne peut pas être trouvée pour la mise à jour.
+        SessionDisplay: Les données de la session après modification.
     """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
     updated_session = session_crud.update_session(

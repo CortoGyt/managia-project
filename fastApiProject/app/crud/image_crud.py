@@ -1,12 +1,28 @@
 import tiktoken
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
+from typing import List, Dict, Any
 
 class ImageCRUD:
     def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().image_collection
         self.eden_client = eden_client
+        
+    @staticmethod
+    def is_image_valid(created_at: datetime) -> bool:
+        """Vérifie si l'image a été créée il y a moins d'une heure."""
+        now = datetime.now(timezone.utc)
+        
+        # Sécurité si la date arrive sous forme de string
+        if isinstance(created_at, str):
+            created_at = datetime.fromisoformat(created_at)
+            
+        # S'assurer que la date est en UTC pour la comparaison
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+            
+        return (now - created_at) <= timedelta(hours=1)
 
     def _count_tokens(self, text: str) -> int:
         try:
@@ -37,12 +53,21 @@ class ImageCRUD:
         
         return image_document
     
-    async def get_images_by_user(self, email: str):
+    async def get_images_by_user(self, email: str) -> List[Dict[str, Any]]:
         try:
-            # On cherche les images par email, triées par date décroissante
-            # .find() renvoie un curseur, list() le convertit en liste Python
+            # On trie par date décroissante (plus récent en premier)
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
-            return list(cursor)
+            
+            valid_images = []
+            for img in cursor:
+                # On transforme l'ObjectId en string pour le frontend
+                img["_id"] = str(img["_id"])
+                
+                # On n'ajoute l'image que si elle est encore "valide"
+                if self.is_image_valid(img.get('created_at')):
+                    valid_images.append(img)
+                    
+            return valid_images
         except Exception as e:
             print(f"Erreur lors de la récupération des images: {e}")
             return []

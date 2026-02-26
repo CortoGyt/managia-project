@@ -20,7 +20,9 @@ class UserBase(BaseModel):
     Classe de base pour les modèles d'utilisateur. Contient les champs communs à tous les modèles d'utilisateur.
     """
     email: str
-    is_active: Optional[bool] = False
+    hashed_password: str
+    is_active: bool = True
+    is_configured: bool = False
     roles: List[str] = Field(default_factory=lambda: [DEFAULT_ROLE])
     organism_id: str = Field(alias="organism")
 

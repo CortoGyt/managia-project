@@ -1,5 +1,4 @@
 from datetime import timedelta
-
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, UploadFile, File, Security
 
@@ -15,6 +14,25 @@ data_cleaning_crud = DataCleaningCRUD()
 
 @router.post("/data-cleaning", response_model=dict)
 async def data_cleaning(file: UploadFile, current_user=Security(get_current_user)):
+    """
+    Initialise une tâche de nettoyage de données à partir d'un fichier téléchargé.
+
+    Cette route réserve un identifiant de tâche, télécharge le contenu du fichier 
+    vers MongoDB et prépare le processus de traitement. L'accès est restreint 
+    aux rôles "SuperAdmin" et "DataCleaner".
+
+    Args:
+        file (UploadFile): Le fichier source à nettoyer.
+        current_user (User): L'utilisateur authentifié (injecté par Security).
+
+    Raises:
+        HTTPException: Si l'utilisateur n'a pas les permissions requises.
+        HTTPException: Si le format du fichier est invalide (ValueError).
+        HTTPException: En cas d'erreur lors de l'upload ou de l'initialisation en base.
+
+    Returns:
+        dict: Un dictionnaire contenant l'identifiant unique de la tâche (_id).
+    """
     check_user_role(current_user, ["SuperAdmin", "DataCleaner"])
 
     try:
@@ -32,6 +50,24 @@ async def data_cleaning(file: UploadFile, current_user=Security(get_current_user
 
 @router.get("/data-cleaning/{task_id}/status", response_model=DataCleaningResponse)
 async def get_data_cleaning_status(task_id: str, current_user=Security(get_current_user)):
+    """
+    Récupère l'état d'avancement et les résultats d'une tâche de nettoyage spécifique.
+
+    Permet de vérifier si le traitement est en cours, terminé ou en échec, 
+    et fournit le lien vers le fichier de sortie si disponible. Accessible par 
+    les rôles "DataOperator", "SuperAdmin" et "Viewer".
+
+    Args:
+        task_id (str): L'identifiant unique MongoDB de la tâche.
+        current_user (User): L'utilisateur authentifié (injecté par Security).
+
+    Raises:
+        HTTPException: Si l'utilisateur n'a pas les droits de consultation.
+        HTTPException: Si l'identifiant fourni ne correspond à aucune tâche existante.
+
+    Returns:
+        DataCleaningResponse: Un objet contenant le statut actuel et le chemin du fichier généré.
+    """
     check_user_role(current_user, ["DataOperator", "SuperAdmin", "Viewer"])
 
     # Recherche la tâche avec l’ID MongoDB

@@ -16,16 +16,42 @@ eden_client = EdenAIClient()
 prompt_crud = PromptCRUD(eden_client) 
 
 def cleanup_file(file_path: str):
-    """Supprime le fichier temporaire."""
+    """
+    Supprime un fichier temporaire du serveur après son utilisation.
+
+    Généralement appelé comme tâche de fond par FastAPI pour s'assurer que les PDF
+    générés ne saturent pas le stockage local après avoir été servis à l'utilisateur.
+
+    Args:
+        file_path (str): Le chemin relatif ou absolu du fichier à supprimer.
+    """
     if os.path.exists(file_path):
         os.remove(file_path)
 
 @router.get("/create_pdf", status_code=status.HTTP_201_CREATED)
 async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(get_current_user)):
+    """
+    Génère un document PDF récapitulant l'historique des échanges IA de l'utilisateur.
+
+    La fonction récupère tous les prompts et réponses associés à l'email de l'utilisateur,
+    formate les dates (gestion des objets datetime et des strings ISO), et construit 
+    un PDF structuré avec une ligne de séparation entre chaque dialogue.
+
+    Args:
+        background_tasks (BackgroundTasks): Service FastAPI pour exécuter le nettoyage du fichier après l'envoi.
+        current_user (User): L'utilisateur authentifié (tous rôles autorisés).
+
+    Raises:
+        HTTPException: Si l'utilisateur n'a pas les droits d'accès nécessaires.
+        HTTPException: En cas d'erreur lors de la récupération des données ou de la génération du fichier.
+
+    Returns:
+        FileResponse: Le fichier PDF généré avec un nom de téléchargement daté.
+    """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
     
     email = current_user.email
-    # On récupère les données (le CRUD gère la conversion de l'_id en id automatiquement si besoin)
+    # On récupère les données
     dialogues = prompt_crud.get_prompts_by_user(email)
 
     pdf = FPDF_UTF8(format='letter')

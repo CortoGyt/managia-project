@@ -32,7 +32,26 @@ async def generate_video_endpoint(
     current_user = Security(get_current_user),
 ):
     """
-    Génère une vidéo de manière asynchrone via la Factory et EdenAI.
+    Lance la génération d'une vidéo de manière asynchrone.
+
+    Cette route initialise une tâche de génération vidéo. Comme la création de vidéo
+    est un processus long (souvent plusieurs minutes), elle utilise un système de 
+    tâches de fond (BackgroundTasks) pour effectuer le 'polling' (vérification d'état)
+    pendant que l'utilisateur reçoit une réponse immédiate avec un statut 'PENDING'.
+
+    
+
+    Args:
+        request (VideoRequest): Contient le prompt et l'ID du modèle de génération vidéo.
+        background_tasks (BackgroundTasks): Gestionnaire FastAPI pour lancer la tâche de polling.
+        current_user (User): L'utilisateur authentifié (SuperAdmin, Formateur ou Formé).
+
+    Raises:
+        HTTPException: Si le rôle utilisateur est insuffisant (403).
+        HTTPException: En cas d'erreur lors de l'initialisation de la tâche ou de l'appel API (500).
+
+    Returns:
+        VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
     # Vérification des permissions
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
@@ -42,7 +61,6 @@ async def generate_video_endpoint(
         model_instance = await factory.create(request.model_id)
             
         # 2. Création de la vidéo en base (Statut PENDING)
-        # Cette étape est très rapide (quelques millisecondes)
         video_doc = await video_crud.create_pending_video(
             model_instance=model_instance,
             prompt=request.prompt,
@@ -50,7 +68,7 @@ async def generate_video_endpoint(
         )
         
         # 3. ON LANCE LA TÂCHE DE FOND
-        # FastAPI va répondre "OK" à l'utilisateur et CONTINUER d'exécuter cette fonction
+        # FastAPI va répondre "OK" à l'utilisateur et CONTINUER d'exécuter cette fonction en parallèle
         background_tasks.add_task(
             video_crud.update_video_after_polling,
             video_doc["_id"],
@@ -68,7 +86,15 @@ async def generate_video_endpoint(
     
 @router.get("/user-videos/", response_model=List[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):
-    """Récupère l'historique des vidéos de l'utilisateur."""
+    """
+    Récupère l'historique des vidéos générées par l'utilisateur connecté.
+
+    Args:
+        current_user (User): L'utilisateur authentifié.
+
+    Returns:
+        List[VideoResponse]: Liste des documents vidéo incluant les URLs et les statuts (PENDING, SUCCEEDED, FAILED).
+    """
     try:
         videos = await video_crud.get_videos_by_user(current_user.email)
         # Transformation simplifiée : mapping de _id vers id
@@ -80,7 +106,19 @@ async def get_user_videos(current_user = Security(get_current_user)):
 
 @router.delete("/delete-video/{video_id}")
 async def delete_video(video_id: str, current_user = Security(get_current_user)):
-    """Supprime une vidéo de la base de données."""
+    """
+    Supprime une vidéo de la base de données.
+
+    Args:
+        video_id (str): L'identifiant unique de la vidéo à supprimer.
+        current_user (User): L'utilisateur authentifié.
+
+    Raises:
+        HTTPException: Si la vidéo n'est pas trouvée (404).
+
+    Returns:
+        dict: Confirmation du succès de la suppression.
+    """
     try:
         result = await video_crud.delete_video_by_id(video_id)
         if result.get("message") == "Video not found":

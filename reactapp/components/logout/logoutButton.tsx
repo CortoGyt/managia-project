@@ -17,24 +17,12 @@ const LogoutButton = () => {
   const { messages } = useFetchAll(user, shouldFetch);
   const router = useRouter();
 
-  const logout = async () => {
-    if (user) {
-      try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/set_inactive/${user.email}`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
-        });
-        if (!response.ok) {
-          throw new Error('Failed to set user inactive');
-        }
-      } catch (error) {
-        console.error('Error setting user inactive:', error);
-      }
-    }
+  const logout = () => {
+    // Vide le localStorage
     localStorage.removeItem('token');
-    router.push('/sign-in'); // Rediriger vers la page de login
+    
+    // 2. On redirige vers le login
+    router.push('/sign-in');
   };
 
   const handleLogoutClick = () => {

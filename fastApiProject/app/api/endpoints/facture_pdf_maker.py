@@ -11,12 +11,29 @@ router = APIRouter()
 facture_crud = FactureCRUD()
 
 def cleanup_file(file_path: str):
-    """Supprime le PDF après l'envoi."""
+    """
+    Supprime un fichier du système de fichiers local. 
+    
+    Utilisé principalement comme tâche de fond (BackgroundTasks) pour nettoyer 
+    les PDFs après qu'ils ont été envoyés au client.
+
+    Args:
+        file_path (str): Le chemin complet vers le fichier à supprimer.
+    """
     if os.path.exists(file_path):
         os.remove(file_path)
 
 class FactureStyledPDF(FPDF_UTF8):
+    """
+    Classe personnalisée héritant de FPDF_UTF8 pour la mise en forme des factures.
+    
+    Permet de définir des éléments graphiques réutilisables comme des cadres 
+    ou des en-têtes spécifiques.
+    """
     def draw_frame(self):
+        """
+        Dessine un cadre rectangulaire prédéfini pour délimiter la zone des articles.
+        """
         self.rect(15, 95, 180, 100)
 
 @router.post("/factures/pdf", status_code=201)
@@ -25,6 +42,26 @@ async def create_facture_pdf(
     current_user=Security(get_current_user),
     facture_data: FactureCreate = None
 ):
+    """
+    Génère une facture au format PDF, l'enregistre en base de données et la retourne en téléchargement.
+
+    Le processus inclut la création d'un enregistrement comptable via FactureCRUD, 
+    la génération graphique du document (Header, Adresses, Tableau des prix) 
+    et la planification de la suppression du fichier temporaire.
+
+    Args:
+        background_tasks (BackgroundTasks): Gestionnaire FastAPI pour les tâches post-réponse.
+        current_user (User): L'utilisateur authentifié (SuperAdmin ou Formateur).
+        facture_data (FactureCreate): Les informations de la facture (lignes, client).
+
+    Raises:
+        HTTPException: Si l'utilisateur n'a pas les permissions requises.
+        HTTPException: Si les données du client ou de l'émetteur sont incomplètes en base.
+        OSError: En cas d'impossibilité d'écrire le fichier PDF sur le disque.
+
+    Returns:
+        FileResponse: Le fichier PDF généré avec un type média "application/pdf".
+    """
     check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
 
     # Crée la facture
@@ -33,7 +70,8 @@ async def create_facture_pdf(
         client_slug=facture_data.client_slug,
         lignes=[l.dict() for l in facture_data.lignes]
     )
-    # Génération PDF identique à ton code existant
+    
+    # Génération PDF
     pdf = FactureStyledPDF()
     pdf.add_page()
     pdf.set_margins(15, 15, 15)
@@ -123,6 +161,8 @@ async def create_facture_pdf(
     # Sauvegarde PDF
     file_path = f"facture_{facture['numero']}.pdf"
     pdf.output(file_path)
+    
+    # Nettoyage en arrière-plan
     background_tasks.add_task(cleanup_file, file_path)
 
     return FileResponse(file_path, filename=file_path, media_type="application/pdf")

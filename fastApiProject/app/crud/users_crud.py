@@ -4,6 +4,7 @@ from bson import ObjectId
 from app.connector.connectorBDD import MongoAccess
 from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
 from app.core.security import verify_password
+import datetime
 
 
 class UserCRUD:
@@ -36,6 +37,8 @@ class UserCRUD:
         user_data_dict = user_data.dict()
         user_data_dict["hashed_password"] = user_data_dict["password"]
         del user_data_dict['password']
+        user_data_dict["is_active"] = False 
+        user_data_dict["created_at"] = datetime.utcnow()
 
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
             user_data_dict["roles"] = [DEFAULT_ROLE]
@@ -58,6 +61,9 @@ class UserCRUD:
         user = self.db.find_one({"email": username})
 
         if not user:
+            return None
+        # Si le mot de passe n'est pas encore haché, on refuse l'auth direct
+        if user.get('hashed_password') == "PENDING":
             return None
         if not verify_password(password, user['hashed_password']):
             return None

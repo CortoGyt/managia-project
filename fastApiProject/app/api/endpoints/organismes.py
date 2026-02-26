@@ -12,7 +12,20 @@ crud = OrganismeCRUD()
 @router.post("/", response_model=dict)
 async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Créer un organisme, disponible uniquement aux superadmins.
+    Crée un nouvel organisme dans la base de données.
+
+    Cette opération est strictement réservée aux administrateurs possédant 
+    le rôle SuperAdmin.
+
+    Args:
+        org (Organisme): Les données de l'organisme à créer (nom, adresse, etc.).
+        user (UserDisplay): L'utilisateur injecté par la dépendance de sécurité.
+
+    Raises:
+        HTTPException: Si l'utilisateur n'est pas autorisé ou si l'insertion échoue.
+
+    Returns:
+        dict: Un dictionnaire contenant les informations de l'organisme créé, incluant son identifiant unique.
     """
     result = crud.create_organisme(org.dict())
     return result
@@ -21,7 +34,16 @@ async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_curre
 @router.get("/", response_model=List[dict])
 async def list_organismes(user=Depends(get_current_superadmin)):
     """
-    Retourne tous les organismes.
+    Récupère la liste exhaustive de tous les organismes enregistrés.
+
+    Args:
+        user (UserDisplay): L'utilisateur injecté par la dépendance de sécurité (SuperAdmin requis).
+
+    Raises:
+        HTTPException: En cas d'erreur lors de la récupération des données en base.
+
+    Returns:
+        List[dict]: Une liste de dictionnaires représentant chaque organisme.
     """
     try:
         return crud.list_organismes()
@@ -32,7 +54,18 @@ async def list_organismes(user=Depends(get_current_superadmin)):
 @router.get("/{org_id}", response_model=dict)
 async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
     """
-    Retourne un organisme par ID.
+    Récupère les informations détaillées d'un organisme spécifique par son ID.
+
+    Args:
+        org_id (str): L'identifiant unique de l'organisme.
+        user (UserDisplay): L'utilisateur injecté par la dépendance de sécurité.
+
+    Raises:
+        HTTPException: Si l'identifiant fourni ne correspond à aucun organisme (404).
+        HTTPException: En cas d'erreur de requête ou de format d'ID.
+
+    Returns:
+        dict: Les données de l'organisme trouvé.
     """
     try:
         org = crud.get_organisme(org_id)
@@ -46,7 +79,18 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
 @router.put("/{org_id}", response_model=dict)
 async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depends(get_current_superadmin)):
     """
-    Met à jour un organisme.
+    Met à jour partiellement ou totalement les informations d'un organisme.
+
+    Args:
+        org_id (str): L'identifiant unique de l'organisme à modifier.
+        update_data (OrganismeUpdate): Les champs à mettre à jour.
+        user (UserDisplay): L'utilisateur injecté par la dépendance de sécurité.
+
+    Raises:
+        HTTPException: Si l'organisme n'existe pas ou si la validation des données échoue.
+
+    Returns:
+        dict: Les données de l'organisme après mise à jour.
     """
     try:
         updated = crud.update_organisme(org_id, update_data)
@@ -58,7 +102,18 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
 @router.delete("/{org_id}", response_model=dict)
 async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     """
-    Supprime un organisme.
+    Supprime définitivement un organisme de la base de données.
+
+    Args:
+        org_id (str): L'identifiant unique de l'organisme à supprimer.
+        user (UserDisplay): L'utilisateur injecté par la dépendance de sécurité.
+
+    Raises:
+        HTTPException: Si aucun organisme n'est trouvé avec cet identifiant (404).
+        HTTPException: En cas d'erreur lors de la suppression en base.
+
+    Returns:
+        dict: Un message confirmant la suppression de l'organisme.
     """
     try:
         result = crud.delete_organisme(org_id)

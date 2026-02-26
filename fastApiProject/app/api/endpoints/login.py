@@ -29,21 +29,35 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
         HTTPException: Si le nom d'utilisateur ou le mot de passe est incorrect, une erreur 401 Unauthorized est levée.
     """
     user_crud = UserCRUD()
-
     user = user_crud.authenticate_user(form_data.username, form_data.password)
+    
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
+            detail="Email ou mot de passe incorrect",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    user_crud.set_user_active(user.email)
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
 
+    # 2. Vérification du flux d'inscription (Lien Mailgun)
+    # Si is_configured est False, l'utilisateur a un compte mais n'a pas de MDP
+    if not getattr(user, "is_configured", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Votre compte n'est pas encore configuré. Veuillez utiliser le lien reçu par email pour définir votre mot de passe."
+        )
+
+    # 3. Vérification du statut administratif
+    # Si un admin décide de bloquer l'accès, il passe is_active à False
+    if not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Votre compte a été désactivé par un administrateur."
+        )
+        
+    # GENERATION DU TOKEN
+    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(data={"sub": user.email}, expires_delta=access_token_expires)
+    return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/protected-route")
 async def protected_route(user: UserDisplay = Depends(get_current_user)):

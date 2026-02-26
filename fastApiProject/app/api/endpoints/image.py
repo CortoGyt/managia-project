@@ -30,6 +30,24 @@ async def generate_image_endpoint(
     request: ImageRequest, 
     current_user = Security(get_current_user)
 ):
+    """
+    Génère une nouvelle image via une IA spécifiée et enregistre le résultat.
+
+    Cette route utilise une Factory pour instancier dynamiquement le modèle 
+    correspondant au 'model_id' fourni, puis délègue la génération à EdenAI 
+    tout en sauvegardant les métadonnées en base.
+
+    Args:
+        request (ImageRequest): Objet contenant le prompt et l'identifiant du modèle d'IA.
+        current_user (User): L'utilisateur authentifié récupéré via le jeton de sécurité.
+
+    Raises:
+        HTTPException: Si le modèle spécifié est introuvable ou si l'appel à l'API de génération échoue.
+        HTTPException: En cas d'erreur de communication avec la base de données.
+
+    Returns:
+        ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
+    """
     try:
         # 1. La Factory crée l'instance du modèle
         model_instance = await factory.create(request.model_id) 
@@ -50,7 +68,18 @@ async def generate_image_endpoint(
     
 @router.get("/user-images/", response_model=List[ImageResponse])
 async def get_user_images(current_user = Security(get_current_user)):
-    """Récupère l'historique des images de l'utilisateur."""
+    """
+    Récupère l'historique complet des images générées par l'utilisateur connecté.
+
+    Args:
+        current_user (User): L'utilisateur authentifié (injecté par Security).
+
+    Raises:
+        HTTPException: Si une erreur survient lors de la récupération des documents MongoDB.
+
+    Returns:
+        List[ImageResponse]: Une liste d'objets représentant chaque image (URL, date, paramètres).
+    """
     try:
         images = await image_crud.get_images_by_user(current_user.email)
         cleaned_images = []
@@ -66,7 +95,20 @@ async def get_user_images(current_user = Security(get_current_user)):
 
 @router.delete("/delete-image/{image_id}")
 async def delete_image(image_id: str, current_user = Security(get_current_user)):
-    """Supprime une image de la base de données."""
+    """
+    Supprime une image spécifique de la base de données.
+
+    Args:
+        image_id (str): L'identifiant MongoDB de l'image à supprimer.
+        current_user (User): L'utilisateur authentifié demandant la suppression.
+
+    Raises:
+        HTTPException: Si l'image n'est pas trouvée (404).
+        HTTPException: Si une erreur survient lors de la suppression en base de données.
+
+    Returns:
+        dict: Un message confirmant le succès de l'opération ou le nombre de documents supprimés.
+    """
     try:
         result = await image_crud.delete_image_by_id(image_id)
         if result.get("message") == "Image not found":

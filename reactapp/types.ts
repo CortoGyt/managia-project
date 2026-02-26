@@ -164,8 +164,10 @@ export interface ImageResponse {
 export interface VideoResponse {
     video_url: string;
     prompt: string;
-    created_at?: string;
-    _id: string;
+    created_at?: any;
+    _id: any;
+    status?: string;
+    user_email?: string;
 }
 
 export interface HeadingProps {

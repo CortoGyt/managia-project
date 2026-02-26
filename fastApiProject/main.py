@@ -6,7 +6,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
-from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker, organismes, models, usage, csv_import
+from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker, organismes, models, usage, csv_import, finalize_auth
 #test eden
 from app.connector.eden_client import EdenAIClient
 
@@ -58,6 +58,7 @@ app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
 app.include_router(models.router, prefix="/models", tags=["models"])
 app.include_router(usage.router, prefix="/usage", tags=["usage"])
 app.include_router(csv_import.router, prefix="/import_user", tags=["import_user"])
+app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
 
 @app.get("/")
 async def root():

@@ -19,19 +19,28 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
                 throw new Error('Failed to fetch prompts');
             }
             const data = await response.json();
-                const transformedMessages = data.flatMap((prompt: any) => [
-                {
-                    role: 'user',
-                    content: prompt.user_prompt,
-                    image: prompt.image,
-                },
-                {
-                    role: 'assistant',                 
-                    content: prompt.generated_response,
-                    modelused: prompt.modelused,       
-                },
-                ]);
-            
+
+            // 1. On trie les données par date de façon sécurisée (du plus vieux au plus récent)
+            const sortedData = [...data].sort((a, b) => {
+            const dateA = new Date(a.created_at.$date || a.created_at).getTime();
+            const dateB = new Date(b.created_at.$date || b.created_at).getTime();
+            return dateA - dateB; // Ordre chronologique : le plus vieux en premier
+            });
+
+            // 2. On transforme les données triées
+            const transformedMessages = sortedData.flatMap((prompt: any) => [
+            { 
+                role: 'user', 
+                content: prompt.user_prompt, 
+                image: prompt.image 
+            },
+            { 
+                role: 'assistant', 
+                content: prompt.generated_response, 
+                modelused: prompt.modelused 
+            }
+            ]);
+
             setMessages(transformedMessages);
         } catch (error: unknown) {
             if (error instanceof Error) {
@@ -48,7 +57,8 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
         FetchAll().then(r => r);
     }, [FetchAll]);
 
-    return { messages, loading, error };
+    // On ajoute FetchAll ici pour qu'il soit accessible de l'extérieur
+    return { messages, loading, error, FetchAll };      
     
 };
 
