@@ -6,36 +6,28 @@ import withAuth from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';
 import SettingsPage from '@/components/settings/setting-content';
 import { useUser } from '@/components/user/UserContext';
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 const SettingsPageContent = () => {
   const router = useRouter();
   const { setUser } = useUser();
   const [loading, setLoading] = useState(true);
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     const fetchUserData = async () => {
       try {
-        const token = localStorage.getItem('token'); // Suppose that you store the token in localStorage
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`,
+          { method: 'GET' }
+        );
 
-        if (!token) {
-          router.push('/settings ');
-          return;
+        if (!result.success || !result.data) {
+          throw new Error(`Erreur HTTP`);
         }
 
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Erreur HTTP: ${response.status}`);
-        }
-
-        const user = await response.json();
-        setUser(user);
+        setUser(result.data);
         setLoading(false);
       } catch (error) {
         console.error('Erreur lors de la récupération des données utilisateur', error);
@@ -43,8 +35,8 @@ const SettingsPageContent = () => {
       }
     };
 
-    fetchUserData().then(r => r);
-  }, [setUser, router]);
+    fetchUserData();
+  }, [authFetch, setUser, router]);
 
   if (loading) {
     return <div>Loading...</div>;

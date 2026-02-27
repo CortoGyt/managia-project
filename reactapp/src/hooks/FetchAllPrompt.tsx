@@ -1,27 +1,28 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Message } from '@/types';
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null) => {
     const [messages, setMessages] = useState<Message[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const authFetch = useAuthFetch();
     
     const FetchAll = useCallback(async () => {
         if (!user || !shouldFetch) return;
         
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`, {
-                headers: {
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                },
-            });
-            if (!response.ok) {
+            const response = await authFetch<any[]>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`,
+                { method: 'GET' }
+            );
+            
+            if (!response.success || !response.data) {
                 throw new Error('Failed to fetch prompts');
             }
-            const data = await response.json();
 
             // 1. On trie les données par date de façon sécurisée (du plus vieux au plus récent)
-            const sortedData = [...data].sort((a, b) => {
+            const sortedData = [...response.data].sort((a, b) => {
             const dateA = new Date(a.created_at.$date || a.created_at).getTime();
             const dateB = new Date(b.created_at.$date || b.created_at).getTime();
             return dateA - dateB; // Ordre chronologique : le plus vieux en premier
@@ -51,7 +52,7 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
         } finally {
             setLoading(false);
         }
-    }, [user, shouldFetch]);
+    }, [user, shouldFetch, authFetch]);
 
     useEffect(() => {
         FetchAll().then(r => r);

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import React, { useState, useEffect } from "react";
 import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 import FetchVideos from "@/components/video/fetchvideo";
 import { Card } from "@/components/ui/Card";
 import {
@@ -24,6 +25,7 @@ const VideoGeneratorPage = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const authFetch = useAuthFetch();
 
     // États pour les modèles vidéo dynamiques
     const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -39,47 +41,54 @@ const VideoGeneratorPage = () => {
     useEffect(() => {
         const fetchModels = async () => {
             try {
-                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`, {
-                    headers: { 
-                        'Authorization': `Bearer ${localStorage.getItem('token')}` 
+                // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+                const result = await authFetch<any[]>(
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
+                    { method: 'GET' }
+                );
+                if (result.success && result.data) {
+                    const data = result.data;
+                    setAvailableModels(data);
+                    if (data.length > 0) {
+                        setSelectedModel(data[0].model_id);
                     }
-                });
-                const data = await response.json();
-                setAvailableModels(data);
-                if (data.length > 0) {
-                    setSelectedModel(data[0].model_id);
+                } else {
+                    throw new Error('Failed to fetch models');
                 }
             } catch (error) {
                 console.error("Erreur modèles vidéo:", error);
             }
         };
         fetchModels();
-    }, []);
+    }, [authFetch]);
 
     const generateVideo = async (prompt: string) => {
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/video/generate-video/`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                // On ajoute le model_id ici !
-                body: JSON.stringify({ 
-                    prompt, 
-                    model_id: selectedModel 
-                }),
-                credentials: "include"
-            });
+            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            const result = await authFetch<any>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/generate-video/`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({ 
+                        prompt, 
+                        model_id: selectedModel 
+                    }),
+                    timeout: 120000  // 120 secondes pour la génération vidéo
+                }
+            );
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                console.error("Erreur 422 détails:", errorData);
+            console.log("Full video response:", JSON.stringify(result, null, 2));
+            console.log("result.success:", result.success);
+            console.log("result.data:", result.data);
+
+            if (!result.success) {
+                console.error("Erreur génération vidéo:", result.error);
                 throw new Error("Failed to generate video");
             }
 
-            const data = await response.json();
-            return data.video_url || data.image_url; // Adapte selon ce que renvoie ton backend
+            const data = result.data;
+            console.log("Video URL extracted:", data.video_url || data.public_id);
+            return data.video_url || data.public_id; // Adapte selon ce que renvoie ton backend
         } catch (error) {
             console.error("Error generating video:", error);
             setStatus("Erreur lors de la génération");
@@ -96,8 +105,13 @@ const VideoGeneratorPage = () => {
 
         if (result) {
             setStatus("Vidéo générée avec succès !");
-            setRefreshKey(prevKey => prevKey + 1);
             form.reset();
+            
+            // Attendre 1 seconde avant de rafraîchir pour que la vidéo soit bien sauvegardée
+            setTimeout(() => {
+                console.log("Triggering video list refresh...");
+                setRefreshKey(prevKey => prevKey + 1);
+            }, 1000);
         } else {
             setStatus("Échec de la génération");
         }

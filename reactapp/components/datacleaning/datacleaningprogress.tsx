@@ -1,13 +1,17 @@
+"use client";
+
 import { SetStateAction, useState} from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 const DataCleaningProgress = () => {
     const [file, setFile] = useState<File | null>(null);
     const [progress, setProgress] = useState(0);
     const [message, setMessage] = useState('Upload your file to start');
     const [error, setError] = useState<string | null>(null);
+    const authFetch = useAuthFetch();
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) {
@@ -23,15 +27,20 @@ const DataCleaningProgress = () => {
 
         setMessage('Uploading file...');
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/data_operation/data-cleaning`, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    Authorization: `Bearer ${localStorage.getItem('token')}`
+            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            const result = await authFetch<any>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/data_operation/data-cleaning`,
+                {
+                    method: 'POST',
+                    body: formData,
                 }
-            });
-            const data = await response.json(); // Parsez la réponse JSON
-            const { id } = data; // Ajustez selon la réponse de votre backend
+            );
+            
+            if (!result.success || !result.data) {
+                throw new Error('Upload failed');
+            }
+            
+            const { id } = result.data;
 
             setMessage('File uploaded. Cleaning started...');
             await checkProgress(id);
@@ -44,19 +53,25 @@ const DataCleaningProgress = () => {
     const checkProgress = async (taskId: any) => {
         try {
             const intervalId = setInterval(async () => {
-                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/data_operation/data-cleaning/${taskId}/status`, {
-                    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-                });
-                const data = await response.json(); // Parsez la réponse JSON
-                const { message, output_file } = data;
+                // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+                const result = await authFetch<any>(
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/data_operation/data-cleaning/${taskId}/status`,
+                    { method: 'GET' }
+                );
+                
+                if (result.success && result.data) {
+                    const { message, output_file } = result.data;
 
-                if (message.includes('completed')) {
-                    setProgress(100);
-                    setMessage('Cleaning completed successfully!');
-                    clearInterval(intervalId);
+                    if (message.includes('completed')) {
+                        setProgress(100);
+                        setMessage('Cleaning completed successfully!');
+                        clearInterval(intervalId);
+                    } else {
+                        setProgress((prev) => Math.min(prev + 20, 90));
+                        setMessage(message);
+                    }
                 } else {
-                    setProgress((prev) => Math.min(prev + 20, 90));
-                    setMessage(message);
+                    throw new Error('Progress check failed');
                 }
             }, 2000);
         } catch (error) {

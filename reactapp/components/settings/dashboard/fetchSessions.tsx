@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
@@ -5,6 +7,7 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/
 import { Button } from "@/components/ui/button";
 import { Send, UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const formatDateTime = (dateTimeString: string | number | Date) => {
   const options = {
@@ -22,26 +25,25 @@ const ActiveSessions: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [filteredSessions, setFilteredSessions] = useState<Session[]>([]);
   const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
-  const [users, setUsers] = useState<{ email: string }[]>([]); // Pour stocker les utilisateurs
+  const [users, setUsers] = useState<{ email: string }[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
   const router = useRouter();
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
           method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
         });
-        if (!response.ok) {
+        if (result.success && result.data) {
+          setCurrentUserEmail(result.data.email);
+        } else {
           throw new Error('Failed to fetch current user');
         }
-        const userData = await response.json();
-        setCurrentUserEmail(userData.email);
       } catch (err) {
         setError('Failed to fetch current user details');
       }
@@ -49,17 +51,16 @@ const ActiveSessions: React.FC = () => {
 
     const fetchSessions = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
-        });
-        if (!response.ok) {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<Session[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data) {
+          setSessions(result.data);
+        } else {
           throw new Error('Network response was not ok');
         }
-        const data = await response.json();
-        setSessions(data);
       } catch (err) {
         setError('Failed to fetch active sessions');
       } finally {
@@ -68,7 +69,7 @@ const ActiveSessions: React.FC = () => {
     };
 
     fetchCurrentUser().then(() => fetchSessions());
-  }, []);
+  }, [authFetch]);
 
   useEffect(() => {
     if (currentUserEmail) {
@@ -79,23 +80,22 @@ const ActiveSessions: React.FC = () => {
 
   const handleResendEmail = async (email: string, sessionName: string) => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/mails/send_invite/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-        body: JSON.stringify({
-          email: email,
-          session_name: sessionName
-        }),
-      });
+      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      const result = await authFetch<any>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/mails/send_invite/`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: email,
+            session_name: sessionName
+          }),
+        }
+      );
 
-      if (response.ok) {
+      if (result.success) {
         alert(`Invitation resend to: ${email}`);
       } else {
-        const result = await response.json();
-        alert(`Failed to resend invitation: ${result.detail}`);
+        alert(`Failed to resend invitation: ${result.error}`);
       }
     } catch (error) {
       console.error("Error resending invitation:", error);
@@ -105,16 +105,14 @@ const ActiveSessions: React.FC = () => {
   const handleDeleteSession = async (sessionId: string) => {
     if (confirm("Êtes-vous sûr de vouloir supprimer cette session ?")) {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/delete/${sessionId}`, {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
-        });
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/delete/${sessionId}`,
+          { method: 'DELETE' }
+        );
 
-        if (!response.ok) {
-          const result = await response.json();
-          alert(`Échec de la suppression de la session : ${result.detail}`);
+        if (!result.success) {
+          alert(`Échec de la suppression de la session : ${result.error}`);
           return;
         }
 

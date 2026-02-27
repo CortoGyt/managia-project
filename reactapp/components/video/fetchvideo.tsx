@@ -1,51 +1,48 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Empty } from "@/components/format/empty";
 import { VideoResponse } from "@/types";
 import { FetchVideosProps } from "@/types";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { Loader } from "lucide-react";
 
 const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
   const [videos, setVideos] = useState<VideoResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const authFetch = useAuthFetch();
+  const [hasPending, setHasPending] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
 
     const fetchVideos = async () => {
-      const token = localStorage.getItem('token');
-      
-      if (!token) {
-        setError("Session expirée. Veuillez vous reconnecter.");
-        setIsLoading(false);
-        return;
-      }
-
       try {
         setIsLoading(true);
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/video/user-videos/`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            'Authorization': `Bearer ${token}`
-          },
-          credentials: "same-origin"
-        });
+        console.log("Fetching videos... refreshKey:", refreshKey, "hasPending:", hasPending);
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<VideoResponse[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/user-videos/`,
+          { method: "GET" }
+        );
 
-        if (!response.ok) {
-          throw new Error(`Erreur serveur (${response.status})`);
+        if (!result.success) {
+          throw new Error(result.error || "Erreur serveur");
         }
 
-        const data = await response.json();
-        
-        // --- LOG DE DEBUG ---
-        // Regarde dans la console F12 ce qui s'affiche ici :
-        console.log("Données reçues de l'API :", data);
-
         if (isMounted) {
-          // Sécurité : Si l'API renvoie { videos: [...] } au lieu de [...]
-          const finalData = Array.isArray(data) ? data : (data.videos || []);
+          // result.data is already an array of VideoResponse
+          const finalData = Array.isArray(result.data) ? result.data : [];
+          console.log("Setting videos:", finalData.length, "videos");
           setVideos(finalData);
+          
+          // Vérifier s'il y a des vidéos en PENDING
+          const pendingExists = finalData.some(video => video.video_url === "PENDING");
+          setHasPending(pendingExists);
+          console.log("Has pending videos:", pendingExists);
+          
           setError(null);
         }
       } catch (e: any) {
@@ -64,7 +61,42 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
     return () => {
       isMounted = false;
     };
-  }, [refreshKey]); // Se recharge automatiquement quand refreshKey change
+  }, [refreshKey, authFetch]);
+
+  // Auto-refresh quand il y a des vidéos PENDING
+  useEffect(() => {
+    if (!hasPending) return;
+    
+    console.log("Starting polling interval for PENDING videos...");
+    const interval = setInterval(async () => {
+      try {
+        console.log("Polling for updated videos (PENDING)...");
+        const result = await authFetch<VideoResponse[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/user-videos/`,
+          { method: "GET" }
+        );
+
+        if (result.success && Array.isArray(result.data)) {
+          setVideos(result.data);
+          
+          const pendingExists = result.data.some(video => video.video_url === "PENDING");
+          console.log("Polling result - Has pending:", pendingExists);
+          
+          if (!pendingExists) {
+            setHasPending(false);
+            console.log("No more PENDING videos, stopping polling");
+          }
+        }
+      } catch (error) {
+        console.error("Error polling videos:", error);
+      }
+    }, 2000); // Poll toutes les 2 secondes
+
+    return () => {
+      clearInterval(interval);
+      console.log("Cleared polling interval");
+    };
+  }, [hasPending, authFetch]);
 
   if (isLoading) {
     return (
@@ -97,12 +129,26 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
               </CardTitle>
             </CardHeader>
             <CardContent className="flex justify-center p-2">
-              <video
-                src={video.video_url}
-                controls
-                className="rounded-md w-full aspect-video bg-black"
-                preload="metadata"
-              />
+              {video.video_url && video.video_url !== "PENDING" ? (
+                <video
+                  src={video.video_url}
+                  controls
+                  className="rounded-md w-full aspect-video bg-black"
+                  preload="metadata"
+                />
+              ) : (
+                <div className="rounded-md w-full aspect-video bg-gray-200 dark:bg-gray-700 flex flex-col items-center justify-center gap-3">
+                  <Loader className="animate-spin text-orange-500" size={32} />
+                  <p className="text-sm text-gray-600 dark:text-gray-300">
+                    Génération en cours...
+                  </p>
+                  {video.status && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Statut: {video.status}
+                    </p>
+                  )}
+                </div>
+              )}
             </CardContent>
             <CardFooter className="flex justify-between p-2 text-xs text-gray-500">
                {/* Tu pourras ajouter ici la date ou le statut si besoin */}

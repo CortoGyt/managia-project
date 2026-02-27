@@ -36,12 +36,12 @@ import { useRouter } from "next/navigation";
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: params,
+      credentials: 'include', // ✅ Send/receive HttpOnly cookie
     });
 
     if (response.ok) {
-      const result = await response.json();
-      localStorage.setItem('token', result.access_token);
-      localStorage.setItem('token_type', result.token_type);
+      // ✅ Token is now in HttpOnly cookie - no need to store in localStorage
+      // The cookie will be automatically sent with subsequent requests via credentials: 'include'
       router.push("/dashboard");
     } else {
       const result = await response.json();

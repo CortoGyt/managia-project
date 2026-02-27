@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Message } from '@/types';
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 const useFetchModels = (
   user: { email: string } | null, 
@@ -11,6 +12,7 @@ const useFetchModels = (
   // On commence à "false" car on ne charge rien tant qu'on n'a pas de modèle
   const [loading, setLoading] = useState(false); 
   const [error, setError] = useState<string | null>(null);
+  const authFetch = useAuthFetch();
 
   const fetchModels = useCallback(async () => {
     // Si on n'a pas les conditions, on s'assure que loading est bien à false
@@ -31,17 +33,13 @@ const useFetchModels = (
     }
     
     try {
-      const response = await fetch(apiurl, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-      if (!response.ok) {
+      const response = await authFetch<any[]>(apiurl, { method: 'GET' });
+      
+      if (!response.success || !response.data) {
         throw new Error('Failed to fetch prompts');
       }
-      const data = await response.json();
 
-      const transformedMessages = data.flatMap((prompt: any) => [
+      const transformedMessages = response.data.flatMap((prompt: any) => [
         { role: 'user', content: prompt.user_prompt, image: prompt.image },
         { role: 'api', content: prompt.generated_response },
       ]);
@@ -56,7 +54,7 @@ const useFetchModels = (
     } finally {
       setLoading(false);
     }
-  }, [user, selectedModel, shouldFetch, page]);
+  }, [user, selectedModel, shouldFetch, page, authFetch]);
 
   useEffect(() => {
     fetchModels();

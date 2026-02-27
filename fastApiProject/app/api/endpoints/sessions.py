@@ -59,7 +59,7 @@ async def create_session(
         content = await file.read()
         file_type = file.filename.split('.')[-1]
         if file_type in ['csv', 'txt']:
-            emails_list = content.decode().splitlines()
+            emails_list = content.decode('utf-8-sig').splitlines()
         elif file_type in ['xls', 'xlsx']:
             df = pd.read_excel(io.BytesIO(content))
             emails_list = df.iloc[:, 0].tolist()

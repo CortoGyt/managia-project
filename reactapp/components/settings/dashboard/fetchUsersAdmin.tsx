@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { Card } from '@/components/ui/Card';
@@ -19,6 +21,7 @@ import {
 import { Button } from '@/components/ui/button';
 import InviteModal from '@/components/settings/dashboard/invitemodal';
 import UserUpdateForm from "@/components/settings/dashboard/userupdateform";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const ActiveUsersAdmin: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -27,23 +30,22 @@ const ActiveUsersAdmin: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false); // State for Invite Modal
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<User[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
           method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
         });
-        if (!response.ok) {
+        
+        if (result.success && result.data) {
+          setUsers(result.data);
+        } else {
           throw new Error('Network response was not ok');
         }
-
-        const data = await response.json();
-        setUsers(data);
       } catch (err) {
         setError('Failed to fetch active users');
       } finally {
@@ -51,8 +53,8 @@ const ActiveUsersAdmin: React.FC = () => {
       }
     };
 
-    fetchUsers().then(r => r);
-  }, []);
+    fetchUsers();
+  }, [authFetch]);
 
   const handleRoleFilterChange = (value: string | null) => {
     setRoleFilter(value);
@@ -71,24 +73,22 @@ const ActiveUsersAdmin: React.FC = () => {
     // Fetch users again after update
     const fetchUsers = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<User[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
           method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
         });
-        if (!response.ok) {
+        
+        if (result.success && result.data) {
+          setUsers(result.data);
+        } else {
           throw new Error('Network response was not ok');
         }
-
-        const data = await response.json();
-        setUsers(data);
       } catch (err) {
         setError('Failed to fetch active users');
       }
     };
 
-    fetchUsers().then(r => r);
+    fetchUsers();
   };
 
   if (loading) {
@@ -98,25 +98,22 @@ const ActiveUsersAdmin: React.FC = () => {
   if (error) {
     return <p>{error}</p>;
   }
-    const handleSendInvite = async (email: string) => {
+  const handleSendInvite = async (email: string) => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/mails/send_invite/`, {
+      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/mails/send_invite/`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
         body: JSON.stringify({
           email: email,
           session_name: 'Default Session',
         }),
       });
-      if (response.ok) {
+      
+      if (result.success) {
         alert(`Invitation sent to: ${email}`);
         setIsInviteModalOpen(false);
       } else {
-        const result = await response.json();
-        alert(`Failed to send invitation: ${result.detail}`);
+        alert(`Failed to send invitation: ${result.error}`);
       }
     } catch (error) {
       console.error('Error sending invitation:', error);
@@ -124,23 +121,20 @@ const ActiveUsersAdmin: React.FC = () => {
     }
   };
   const handleDeleteUser = async (userId: string, role: string) => {
-  // Empêche la suppression d'un SuperAdmin
+    // Empêche la suppression d'un SuperAdmin
     if (role === 'SuperAdmin') {
       alert("Impossible de supprimer un SuperAdmin.");
       return;
     }
     if (confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/delete/${userId}`, {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/delete/${userId}`, {
           method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
         });
 
-        if (!response.ok) {
-          const result = await response.json();
-          alert(`Échec de la suppression de l'utilisateur : ${result.detail}`);
+        if (!result.success) {
+          alert(`Échec de la suppression de l'utilisateur : ${result.error}`);
           return;
         }
 

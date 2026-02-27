@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useEffect, useState } from 'react';
 import { CommentModelDisplay } from '@/types';
 import {
@@ -8,20 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-
-const fetchComments = async (): Promise<CommentModelDisplay[]> => {
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/commentaire/comments/read_all`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${localStorage.getItem('token')}`,
-    },
-  });
-  if (!response.ok) {
-    throw new Error('Failed to fetch comments');
-  }
-  const data = await response.json();
-  return data;
-};
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const FetchComments: React.FC = () => {
   const [comments, setComments] = useState<CommentModelDisplay[]>([]);
@@ -31,12 +20,22 @@ const FetchComments: React.FC = () => {
   const [total, setTotal] = useState<number>(0);
   const [filter, setFilter] = useState<{ rating?: number; user_email?: string }>({});
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     const loadComments = async () => {
       try {
-        const fetchedComments = await fetchComments();
-        setComments(fetchedComments);
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<CommentModelDisplay[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/commentaire/comments/read_all`,
+          { method: 'POST' }
+        );
+        
+        if (result.success && result.data) {
+          setComments(result.data);
+        } else {
+          throw new Error('Failed to fetch comments');
+        }
       } catch (err) {
         setError('Failed to fetch comments');
       } finally {
@@ -45,7 +44,7 @@ const FetchComments: React.FC = () => {
     };
 
     loadComments();
-  }, [page, filter]);
+  }, [page, filter, authFetch]);
 
   const handleRatingFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFilter({

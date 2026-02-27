@@ -1,29 +1,24 @@
 import { useRouter } from 'next/navigation';
 import React, { useEffect, ComponentType } from 'react';
 import { WithAuthProps } from '@/types';
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 export default function withAuth<P extends WithAuthProps>(WrappedComponent: ComponentType<P>) {
   const WithAuthComponent = (props: P) => {
     const Router = useRouter();
+    const authFetch = useAuthFetch();
 
     useEffect(() => {
-      const token = localStorage.getItem('token');
-
       const checkTokenValidity = async () => {
-        if (!token) {
-          Router.replace('/sign-in');
-          return;
-        }
-
         try {
-          const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
-            method: 'GET',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-            },
-          });
+          // Try to fetch user info to validate the session
+          const result = await authFetch(
+            `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`,
+            { method: 'GET' }
+          );
 
-          if (response.status === 401) {
+          // If result is null, it means authFetch handled a 401 and redirected
+          if (result === null) {
             Router.replace('/sign-in');
           }
         } catch (error) {
@@ -32,8 +27,8 @@ export default function withAuth<P extends WithAuthProps>(WrappedComponent: Comp
         }
       };
 
-      checkTokenValidity().then(r => r);
-    }, [Router]);
+      checkTokenValidity();
+    }, [Router, authFetch]);
 
     return <WrappedComponent {...props} />;
   };

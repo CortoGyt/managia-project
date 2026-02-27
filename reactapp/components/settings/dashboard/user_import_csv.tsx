@@ -4,12 +4,14 @@ import React, { useState } from 'react';
 import { Upload, FileText, CheckCircle2, AlertCircle, X, Loader2, Download, Table as TableIcon, Send } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const UserImportCSV = () => {
     const [file, setFile] = useState<File | null>(null);
     const [status, setStatus] = useState<'idle' | 'uploading' | 'preview' | 'confirming' | 'success' | 'error'>('idle');
     const [message, setMessage] = useState("");
     const [previewData, setPreviewData] = useState<any[]>([]);
+    const authFetch = useAuthFetch();
 
     const downloadTemplate = () => {
         const headers = "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail";
@@ -41,16 +43,17 @@ const UserImportCSV = () => {
         formData.append('file', file);
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/import_user/process`, {
+            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/import_user/process`, {
                 method: 'POST',
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
                 body: formData,
             });
 
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.detail || "Erreur d'analyse");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Erreur d'analyse");
+            }
 
-            setPreviewData(result.preview);
+            setPreviewData(result.data.preview);
             setStatus('preview');
         } catch (error: any) {
             setStatus('error');
@@ -61,16 +64,15 @@ const UserImportCSV = () => {
     const handleConfirmImport = async () => {
         setStatus('confirming');
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/import_user/confirm`, {
+            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/import_user/confirm`, {
                 method: 'POST',
-                headers: { 
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                    'Content-Type': 'application/json'
-                },
                 body: JSON.stringify(previewData),
             });
 
-            if (!response.ok) throw new Error("Erreur lors de l'enregistrement final");
+            if (!result.success) {
+                throw new Error(result.error || "Erreur lors de l'enregistrement final");
+            }
 
             setStatus('success');
             setMessage("Données enregistrées, organismes liés et groupes mis à jour.");

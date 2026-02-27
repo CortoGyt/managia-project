@@ -1,7 +1,10 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { Card, CardTitle, CardHeader, CardContent, CardFooter } from "@/components/ui/Card";
 import { Button } from '../../ui/button';
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const CreateSessionForm = () => {
   const [sessionName, setSessionName] = useState('');
@@ -10,6 +13,7 @@ const CreateSessionForm = () => {
   const [startTime, setStartTime] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const authFetch = useAuthFetch();
 
   const onDrop = (acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
@@ -22,18 +26,16 @@ const CreateSessionForm = () => {
   useEffect(() => {
     const fetchUserDetails = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
           method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
         });
 
-        if (!response.ok) {
+        if (!result.success || !result.data) {
           throw new Error('Failed to fetch user details');
         }
 
-        const data = await response.json();
+        const data = result.data;
         const roles = data.roles;
 
         // Assurez-vous que l'utilisateur est formateur-int, formateur-ext ou superadmin
@@ -48,8 +50,8 @@ const CreateSessionForm = () => {
       }
     };
 
-    fetchUserDetails().then(r => r);
-  }, []);
+    fetchUserDetails();
+  }, [authFetch]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -63,16 +65,16 @@ const CreateSessionForm = () => {
     }
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/create_session`, {
+      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/create_session`, {
         method: 'POST',
         body: formData,
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
       });
-      if (!response.ok) {
+      
+      if (!result.success) {
         throw new Error('Failed to create session');
       }
+      
       alert('Session créée avec succès !');
 
       // Réinitialiser les champs du formulaire

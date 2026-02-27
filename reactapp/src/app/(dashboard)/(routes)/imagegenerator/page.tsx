@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import React, { useState, useEffect } from "react";
 import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 import FetchImages from "@/components/image/fetchimages";
 import { Card } from "@/components/ui/Card";
 import {
@@ -24,6 +25,7 @@ const ImageGeneratorPage = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const authFetch = useAuthFetch();
 
     // États pour la gestion dynamique des modèles
     const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -37,54 +39,53 @@ const ImageGeneratorPage = () => {
 
     // 1. Charger les modèles de type "image" au montage du composant
     useEffect(() => {
-        const fetchModels = async () => {
+        const loadModels = async () => {
             try {
-                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`, {
-                    headers: { 
-                        'Authorization': `Bearer ${localStorage.getItem('token')}` 
+                const result = await authFetch<any[]>(
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`,
+                    { method: 'GET' }
+                );
+                if (result && result.data) {
+                    setAvailableModels(result.data);
+                    // On sélectionne le premier modèle par défaut s'il y en a
+                    if (result.data.length > 0) {
+                        setSelectedModel(result.data[0].model_id);
                     }
-                });
-                if (!response.ok) throw new Error("Erreur lors de la récupération des modèles");
-                
-                const data = await response.json();
-                setAvailableModels(data);
-                
-                // On sélectionne le premier modèle par défaut s'il y en a
-                if (data.length > 0) {
-                    setSelectedModel(data[0].model_id);
                 }
             } catch (error) {
                 console.error("Erreur chargement modèles image:", error);
                 setStatus("Impossible de charger les modèles de génération");
             }
         };
-        fetchModels();
-    }, []);
+        loadModels();
+    }, [authFetch]);
 
     const generateImage = async (prompt: string) => {
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/image/generate-image/`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                // Envoi dynamique du model_id sélectionné
-                body: JSON.stringify({ 
-                    prompt, 
-                    model_id: selectedModel 
-                }),
-                credentials: "include"
-            });
+            const result = await authFetch<any>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/image/generate-image/`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({ 
+                        prompt, 
+                        model_id: selectedModel 
+                    }),
+                    timeout: 60000  // 60 secondes pour la génération d'image
+                }
+            );
 
-            if (!response.ok) {
-                const errorDetail = await response.json();
-                console.error("Détails erreur backend:", errorDetail);
-                throw new Error("Failed to generate image");
+            console.log("Full response:", JSON.stringify(result, null, 2));
+            console.log("result.success:", result.success);
+            console.log("result.data:", result.data);
+            console.log("result.data?.image_url:", result.data?.image_url);
+
+            if (result.success && result.data?.image_url) {
+                return result.data.image_url;
+            } else {
+                console.error("Détails erreur backend - complet:", result);
+                console.error("Vérifier si image_url existe:", result.data?.image_url);
+                throw new Error(`Failed to generate image. Response: ${JSON.stringify(result)}`);
             }
-
-            const data = await response.json();
-            return data.image_url;
         } catch (error) {
             console.error("Error generating image:", error);
             return null;
@@ -106,7 +107,12 @@ const ImageGeneratorPage = () => {
             setStatus("");
             form.reset({ prompt: "" }); // Vide le champ après succès
             setUserInput("");
-            setRefreshKey(prevKey => prevKey + 1); // Déclenche le rafraîchissement de la liste
+            
+            // Attendre 1 seconde antes de rafraîchir pour que l'image soit bien sauvegardée
+            setTimeout(() => {
+                console.log("Triggering image list refresh...");
+                setRefreshKey(prevKey => prevKey + 1);
+            }, 1000);
         } else {
             setStatus("Échec de la génération. Vérifiez vos crédits ou votre configuration.");
         }

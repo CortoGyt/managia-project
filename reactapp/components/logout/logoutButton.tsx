@@ -17,12 +17,23 @@ const LogoutButton = () => {
   const { messages } = useFetchAll(user, shouldFetch);
   const router = useRouter();
 
-  const logout = () => {
-    // Vide le localStorage
-    localStorage.removeItem('token');
-    
-    // 2. On redirige vers le login
-    router.push('/sign-in');
+  const logout = async () => {
+    try {
+      // ✅ Call logout endpoint to clear HttpOnly cookie
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login/logout`, {
+        method: 'GET',
+        credentials: 'include', // Send HttpOnly cookie
+      });
+      
+      if (!response.ok) {
+        console.error('Logout failed:', response.status);
+      }
+    } catch (error) {
+      console.error('Error during logout:', error);
+    } finally {
+      // Redirect to login regardless of API response
+      router.push('/sign-in');
+    }
   };
 
   const handleLogoutClick = () => {

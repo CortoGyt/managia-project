@@ -24,6 +24,8 @@ services:
     networks:
       - backend-network
       - frontend-network
+    env_file:
+      - ./fastApiProject/.env
     environment:
       - ENV=production
 
@@ -37,23 +39,23 @@ services:
     networks:
       - frontend-network
 
-  nginx:
-    image: nginx:latest
-    container_name: nginx
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf
-      - ./certificates/fullchain.pem:/etc/nginx/certificates/fullchain.pem
-      - ./certificates/privkey.pem:/etc/nginx/certificates/privkey.pem
-    ports:
-      - "80:80"
-      - "443:443"
-    depends_on:
-      - reactapp
-      - fastapi
-    networks:
-      - frontend-network
-      - backend-network
+  # nginx:
+  #   image: nginx:latest
+  #   container_name: nginx
+  #   volumes:
+  #     - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+  #     - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf
+  #     - ./certificates/fullchain.pem:/etc/nginx/certificates/fullchain.pem
+  #     - ./certificates/privkey.pem:/etc/nginx/certificates/privkey.pem
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   depends_on:
+  #     - reactapp
+  #     - fastapi
+  #   networks:
+  #     - frontend-network
+  #     - backend-network
 
 networks:
   backend-network:

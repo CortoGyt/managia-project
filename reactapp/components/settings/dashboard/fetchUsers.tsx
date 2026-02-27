@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { Card } from '@/components/ui/Card';
@@ -15,29 +17,30 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'; // Assurez-vous que ce chemin est correct
+} from '@/components/ui/select';
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const ActiveUsers: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          },
-        });
-        if (!response.ok) {
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<User[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`,
+          { method: 'GET' }
+        );
+        
+        if (result.success && result.data) {
+          setUsers(result.data);
+        } else {
           throw new Error('Network response was not ok');
         }
-
-        const data = await response.json();
-        setUsers(data);
       } catch (err) {
         setError('Failed to fetch active users');
       } finally {
@@ -45,8 +48,8 @@ const ActiveUsers: React.FC = () => {
       }
     };
 
-    fetchUsers().then(r => r);
-  }, []);
+    fetchUsers();
+  }, [authFetch]);
 
   const handleRoleFilterChange = (value: string | null) => {
     setRoleFilter(value);

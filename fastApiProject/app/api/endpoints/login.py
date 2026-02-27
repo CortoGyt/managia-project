@@ -1,25 +1,32 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.auth.oauth2 import create_access_token
 from app.api.dependencies import get_current_user
 from app.core.config import settings
+from app.core.logger import get_logger
 from app.crud.users_crud import UserCRUD
 from app.models.token import Token
 from app.models.users_model import UserDisplay
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 
 @router.post("/token", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends()):
+async def login(response: Response, form_data: OAuth2PasswordRequestForm = Depends()):
 
     """
     Authentification de l'utilisateur et génération d'un token.
+    
+    ✓ NOTE: Token is returned BOTH in response body (for backward compatibility)
+    AND in HttpOnly cookie (for security).
+    Clients should preferably use the cookie via credentials: 'include'.
 
     Args:
+        response (Response): FastAPI Response object to set cookies
         form_data (OAuth2PasswordRequestForm): Le formulaire de demande de mot de passe OAuth2 contenant le nom d'utilisateur et le mot de passe.
 
     Returns:
@@ -32,6 +39,7 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     user = user_crud.authenticate_user(form_data.username, form_data.password)
     
     if not user:
+        logger.warning(f"Failed login attempt for username: {form_data.username}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email ou mot de passe incorrect",
@@ -44,12 +52,14 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
     if not is_conf:
+        logger.info(f"Login blocked: user {user_email} not configured")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Votre compte n'est pas encore configuré."
         )
 
     if not is_act:
+        logger.info(f"Login blocked: user {user_email} is disabled")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Votre compte a été désactivé."
@@ -61,7 +71,52 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     # Utilisation de user_email qu'on a extrait proprement plus haut
     access_token = create_access_token(data={"sub": user_email}, expires_delta=access_token_expires)
     
+    # ✓ SET HTTPONLY COOKIE (secure, tamper-proof)
+    # This should be used by frontend with credentials: 'include'
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert minutes to seconds
+        expires=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+        domain=None,  # Can be restricted to specific domain in production
+        secure=True,  # Only send over HTTPS (should be True in production)
+        httponly=True,  # Prevent JavaScript access (XSS protection)
+        samesite="lax",  # CSRF protection
+    )
+    
+    logger.info(f"User {user_email} logged in successfully")
+    
+    # Return token in body for backward compatibility
+    # (but frontend should use the cookie instead)
     return {"access_token": access_token, "token_type": "bearer"}
+
+@router.get("/logout")
+async def logout(response: Response, user: UserDisplay = Depends(get_current_user)):
+    """
+    Logout endpoint - clears the HttpOnly authentication cookie.
+    
+    Args:
+        response (Response): FastAPI Response object to clear cookies
+        user (UserDisplay): Current authenticated user (for verification)
+    
+    Returns:
+        dict: Confirmation message
+    """
+    logger.info(f"User {user.email} logged out")
+    
+    # ✓ DELETE HTTPONLY COOKIE
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        domain=None,
+        secure=True,
+        httponly=True,
+        samesite="lax"
+    )
+    
+    return {"message": "Logged out successfully", "status": "success"}
+
 
 @router.get("/protected-route")
 async def protected_route(user: UserDisplay = Depends(get_current_user)):

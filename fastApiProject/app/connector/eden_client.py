@@ -72,7 +72,11 @@ class EdenAIClient:
                 raise Exception(f"EdenAI Error: {response.text}")
             
             data = response.json()
+            
+            # DEBUG: Log la réponse complète
             class_name = ai_model_instance.__class__.__name__.lower()
+            print(f"[EdenAI Response] Class: {class_name}, Provider: {provider}", flush=True)
+            print(f"[EdenAI Response] Full data: {data}", flush=True)
 
             # Extraction du coût via la nouvelle méthode récursive
             extracted_cost = self._recursive_find_cost(data)
@@ -88,7 +92,40 @@ class EdenAIClient:
                     return []
                 
                 items = find_items(data)
-                img_url = items[0].get("image_resource_url") if items else None
+                print(f"[Image Generation] Found items: {items}", flush=True)
+                
+                # Essayer d'extraire l'URL de plusieurs façons possibles
+                img_url = None
+                if items and len(items) > 0:
+                    # Essayer plusieurs clés possibles
+                    img_url = items[0].get("image_resource_url") or items[0].get("image_url") or items[0].get("url")
+                    print(f"[Image Generation] URL from items: {img_url}", flush=True)
+                
+                # Alternative: chercher directement "image_resource_url" ou "image_url" à la racine
+                if not img_url:
+                    img_url = data.get("image_resource_url") or data.get("image_url")
+                    print(f"[Image Generation] URL from root: {img_url}", flush=True)
+                
+                # Dernière tentative: chercher récursivement
+                if not img_url:
+                    def find_image_url(d):
+                        if isinstance(d, dict):
+                            for k in ["image_resource_url", "image_url", "url"]:
+                                if k in d and d[k]:
+                                    return d[k]
+                            for v in d.values():
+                                res = find_image_url(v)
+                                if res: return res
+                        elif isinstance(d, list):
+                            for item in d:
+                                res = find_image_url(item)
+                                if res: return res
+                        return None
+                    
+                    img_url = find_image_url(data)
+                    print(f"[Image Generation] URL from recursive search: {img_url}", flush=True)
+                
+                print(f"[Image Generation] Final result: image_url={img_url}, cost={extracted_cost}", flush=True)
                 return {"image_url": img_url, "cost": extracted_cost}
 
             # --- LOGIQUE TEXTE ---

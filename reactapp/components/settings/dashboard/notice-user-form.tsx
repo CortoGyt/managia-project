@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from 'react';
 import {useForm, Controller, FormProvider} from 'react-hook-form';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
@@ -7,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AiOutlineRobot } from 'react-icons/ai';
 import {CommentFormData, FormProps} from "@/types";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 
 const NoticeUserForm: React.FC = () => {
@@ -19,23 +22,25 @@ const NoticeUserForm: React.FC = () => {
   });
 
   const { control, handleSubmit, reset } = methods;
+  const authFetch = useAuthFetch();
 
- const onSubmit = async (data: CommentFormData) => {
+  const onSubmit = async (data: CommentFormData) => {
     const formData = new FormData();
     formData.append('titre', data.titre);
     formData.append('rating', data.rating.toString());
     formData.append('contenu', data.contenu);
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/commentaire/comments/create_comments`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-        body: formData,
-      });
+      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      const result = await authFetch<any>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/commentaire/comments/create_comments`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
 
-      if (!response.ok) {
+      if (!result.success) {
         throw new Error('Failed to submit comment');
       }
 

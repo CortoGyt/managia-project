@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import CardWrapper from "./card-wrapper";
 import {
   Form,
@@ -23,13 +23,13 @@ async function handleSubmit(
   data: z.infer<typeof RegisterSchema>,
   setError: (arg0: string) => void,
   router: any,
-  setLoading: (arg0: boolean) => void
+  setLoading: (arg0: boolean) => void,
+  sessionToken: string | null
 ) {
   setLoading(true);
   setError("");
 
   const { password, confirmPassword } = data;
-  const sessionToken = localStorage.getItem("session_token");
 
   // Vérification de sécurité locale
   if (!sessionToken) {
@@ -57,8 +57,7 @@ async function handleSubmit(
     const result = await response.json();
 
     if (response.ok) {
-      // Nettoyage et redirection
-      localStorage.removeItem("session_token");
+      // Redirection après succès
       router.push("/sign-in");
     } else {
       setError(result.detail || "Une erreur est survenue lors de l'activation.");
@@ -74,14 +73,18 @@ async function handleSubmit(
 const RegisterForm = () => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [error, setError] = useState("");
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
 
   useEffect(() => {
-    const sessionToken = localStorage.getItem("session_token");
-    if (!sessionToken) {
+    const token = searchParams.get("session_token");
+    if (!token) {
       router.push("/sign-in");
+    } else {
+      setSessionToken(token);
     }
-  }, [router]);
+  }, [searchParams, router]);
 
   const form = useForm({
     resolver: zodResolver(RegisterSchema),
@@ -101,7 +104,7 @@ const RegisterForm = () => {
     >
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit((data) => handleSubmit(data, setError, router, setLoading))}
+          onSubmit={form.handleSubmit((data) => handleSubmit(data, setError, router, setLoading, sessionToken))}
           className="space-y-6"
         >
           {error && (

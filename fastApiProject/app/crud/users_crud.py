@@ -3,8 +3,11 @@ from bson import ObjectId
 
 from app.connector.connectorBDD import MongoAccess
 from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
-from app.core.security import verify_password
+from app.core.security import verify_password, hash_password
+from app.core.logger import get_logger
 import datetime
+
+logger = get_logger(__name__)
 
 
 class UserCRUD:
@@ -32,19 +35,29 @@ class UserCRUD:
             dict: Les données de l'utilisateur créé, avec le mot de passe haché et les rôles par défaut si non spécifiés.
         """
         if self.db.find_one({"email": user_data.email}):
-
+            logger.warning(f"Tentative de duplication d'email : {user_data.email}")
             raise HTTPException(status_code=400, detail="Email already registered")
+        
         user_data_dict = user_data.dict()
-        user_data_dict["hashed_password"] = user_data_dict["password"]
-        del user_data_dict['password']
+        
+        # ✓ HASH THE PASSWORD HERE, NOT IN VALIDATOR
+        plain_password = user_data_dict.pop('password')
+        user_data_dict["hashed_password"] = hash_password(plain_password)
+        
         user_data_dict["is_active"] = False 
-        user_data_dict["created_at"] = datetime.utcnow()
+        user_data_dict["created_at"] = datetime.datetime.utcnow()
 
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
             user_data_dict["roles"] = [DEFAULT_ROLE]
 
-        self.db.insert_one(user_data_dict)
-        return user_data_dict
+        try:
+            result = self.db.insert_one(user_data_dict)
+            user_data_dict["_id"] = result.inserted_id
+            logger.info(f"User created successfully: {user_data.email}")
+            return user_data_dict
+        except Exception as e:
+            logger.error(f"Error creating user {user_data.email}: {e}")
+            raise HTTPException(status_code=500, detail="Error creating user")
 
     def authenticate_user(self, username: str, password: str):
         """
@@ -61,12 +74,19 @@ class UserCRUD:
         user = self.db.find_one({"email": username})
 
         if not user:
+            logger.warning(f"Failed login attempt: user {username} not found")
             return None
+        
         # Si le mot de passe n'est pas encore haché, on refuse l'auth direct
         if user.get('hashed_password') == "PENDING":
+            logger.warning(f"Failed login attempt: user {username} password PENDING")
             return None
+        
         if not verify_password(password, user['hashed_password']):
+            logger.warning(f"Failed login attempt: invalid password for user {username}")
             return None
+        
+        logger.info(f"User {username} authenticated successfully")
         return UserInDB(**user)
 
     def get_user(self, user_id: str) -> dict:

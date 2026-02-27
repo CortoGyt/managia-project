@@ -11,9 +11,8 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const token = searchParams.get("session_token");
 
-    // On ne redirige QUE si searchParams est stable ET que le token est vraiment absent
+    // Vérifier si le token est présent dans l'URL
     if (token) {
-      localStorage.setItem("session_token", token);
       setIsReady(true);
     } else {
       router.push("/sign-in");

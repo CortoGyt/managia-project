@@ -3,11 +3,10 @@ import re
 from bson import ObjectId
 from pydantic import BaseModel, Field, validator, SecretStr
 from typing import Optional, List
-from passlib.context import CryptContext
 
 from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+from app.core.validators import validate_password
+from app.core.constants import EMAIL_REGEX
 
 # Charger les rôles et le rôle par défaut depuis le fichier JSON
 ROLES = load_roles(ROLES_FILEPATH)
@@ -27,7 +26,7 @@ class UserBase(BaseModel):
     organism_id: str = Field(alias="organism")
 
     @validator('email')
-    def validate_email(cls, value):
+    def validate_email_field(cls, value):
         """
         Valide que l'adresse email est dans un format correct.
 
@@ -38,14 +37,11 @@ class UserBase(BaseModel):
             ValueError: Si l'adresse email n'est pas valide.
 
         Returns:
-            str: L'adresse email validée.
+            str: L'adresse email validée (minuscule).
         """
-        email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-
-        if not re.match(email_regex, value):
+        if not re.match(EMAIL_REGEX, value.lower()):
             raise ValueError(f"{value} n'est pas une adresse email valide")
-
-        return value
+        return value.lower()
 
     @validator('roles', each_item=True)
     def validate_role(cls, value):
@@ -74,26 +70,29 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     """
     Modèle pour la création d'un utilisateur. Inclut un champ pour le mot de passe.
+    ✓ NOTE: Le password n'est PAS haché ici, seulement validé.
+    Le hashing se fera dans le CRUD pour éviter les erreurs de validation.
     """
     password: str
 
     @validator('password')
-    def hash_password(cls, value: str) -> str:
+    def validate_password_field(cls, value: str) -> str:
         """
-        Valide que le mot de passe a une longueur minimale.
+        Valide que le mot de passe respecte les critères de sécurité.
 
         Args:
             value (str): Le mot de passe à valider.
 
         Raises:
-            ValueError: Si le mot de passe est trop court.
+            ValueError: Si le mot de passe ne respecte pas les critères.
 
         Returns:
-            str: Le mot de passe validé.
+            str: Le mot de passe validé (non haché, le hashing se fera dans le CRUD).
         """
-        if len(value) < 6:
-            raise ValueError("Le mot de passe doit comporter au moins 6 caractères.")
-        return pwd_context.hash(value)  # Retourne le mot de passe déjà haché
+        is_valid, error_message = validate_password(value)
+        if not is_valid:
+            raise ValueError(error_message)
+        return value
 
 
 # Modèle pour l'affichage d'un utilisateur, inclut l'ID

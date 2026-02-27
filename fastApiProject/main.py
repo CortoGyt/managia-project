@@ -6,42 +6,62 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
-from app.api.endpoints import users, sessions, prompts, login, documentation, pdf_maker, mails, comments, image, video, data_operation, facture_pdf_maker, organismes, models, usage, csv_import, finalize_auth
-#test eden
-from app.connector.eden_client import EdenAIClient
+from app.core.logger import get_logger
+from app.api.endpoints import (
+    users, sessions, prompts, login, documentation, pdf_maker, mails, comments, 
+    image, video, data_operation, facture_pdf_maker, organismes, models, usage, 
+    csv_import, finalize_auth
+)
 
+# Initialize logger
+logger = get_logger(__name__)
+
+# Load environment variables
 load_dotenv()
 
-client = OpenAI(
-  api_key=os.environ['OPENAI_API_KEY'],
-)
-openai.base_url = "https://api.openai.com/v1"
-openai.default_headers = {"x-foo": "true"}
+# Initialize OpenAI client
+try:
+    client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+    openai.base_url = "https://api.openai.com/v1"
+    openai.default_headers = {"x-foo": "true"}
+    logger.info("OpenAI client initialized successfully")
+except Exception as e:
+    logger.warning(f"OpenAI client initialization issue: {e}")
 
-
+# Get security settings
 SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = os.getenv("ALGORITHM")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES"))
+ALGORITHM = os.getenv("ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 1440))
 
-app = FastAPI()
+# Initialize FastAPI app
+app = FastAPI(
+    title="Manag'IA API",
+    version="1.0.0",
+    description="API for AI Education Suite"
+)
+
+# Initialize MongoDB
 mongo_access = MongoAccess()
 mongo_access.initialize_db()
 
-origins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:8002",
-    "http://127.0.0.1:8002"
-]
+# --- CORS Configuration (supports HttpOnly cookies) ---
+# ✓ allow_credentials=True is REQUIRED for HttpOnly cookies to work across origins
+allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+allowed_origins = [origin.strip() for origin in allowed_origins]
+
+logger.info(f"CORS allowed origins: {allowed_origins}")
+logger.info("✓ HttpOnly cookie support enabled (allow_credentials=True)")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["authorization", "content-type"],
+    max_age=3600,
 )
 
+# --- Register routers ---
 app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
 app.include_router(prompts.router, prefix="/prompts", tags=["prompts"])
@@ -62,20 +82,42 @@ app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
 
 @app.get("/")
 async def root():
-    return {"message": "Welcome to Manag'IA API service"}
+    """Health check endpoint."""
+    return {"message": "Welcome to Manag'IA API service", "status": "operational"}
 
+@app.get("/health")
+async def health():
+    """Detailed health check."""
+    try:
+        # Try to ping MongoDB
+        mongo_access.client.admin.command('ping')
+        return {
+            "status": "healthy",
+            "services": {
+                "mongodb": "connected"
+            }
+        }
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        return {
+            "status": "unhealthy",
+            "error": str(e)
+        }
 
+# --- OpenAPI Schema Generation ---
 try:
     openapi_schema = get_openapi(
-        title="Votre API",
+        title="Manag'IA API",
         version="1.0.0",
-        description="Description de votre API",
+        description="API for AI Education Suite",
         routes=app.routes,
     )
-    # print(openapi_schema)
+    app.openapi_schema = openapi_schema
+    logger.info("OpenAPI schema generated successfully")
 except Exception as e:
-    print("Erreur lors de la génération du schéma OpenAPI:", e)
+    logger.error(f"Error generating OpenAPI schema: {e}")
 
 if __name__ == "__main__":
     import uvicorn
+    logger.info("Starting FastAPI server on 0.0.0.0:8002")
     uvicorn.run(app, host="0.0.0.0", port=8002)

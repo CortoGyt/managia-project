@@ -7,8 +7,10 @@ from pymongo.errors import OperationFailure
 from passlib.context import CryptContext
 
 from app.core.config import settings
+from app.core.logger import get_logger
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+logger = get_logger(__name__)
 
 
 class MongoAccess:
@@ -27,21 +29,22 @@ class MongoAccess:
             pw = settings.MONGO_DB_PASSWORD
             db_name = settings.MONGO_DB_NAME
             try:
-                print(
-                    f"Connexion à la base de données '{db_name}' en cours...")
-                print(
-                    f"URL de connexion : mongodb://{user}:{pw}@mongodb:27017")
+                logger.info(f"Connecting to MongoDB database '{db_name}'...")
+                # Don't expose password in logs
+                connection_string = f"mongodb://{user}:***@mongodb:27017"
+                logger.debug(f"Connection string (masked): {connection_string}")
                 cls._instance.client = MongoClient(
                     f"mongodb://{user}:{pw}@mongodb:27017")
                 cls._instance.db = cls._instance.client[db_name]
                 # Test de connexion
                 cls._instance.client.admin.command('ping')
-                print("Connexion à MongoDB réussie.")
+                logger.info(f"Successfully connected to MongoDB")
             except OperationFailure as e:
-                print(
-                    f"Erreur d'authentification à MongoDB : {e.details['errmsg']}")
+                logger.error(f"MongoDB authentication failed: {e.details.get('errmsg', 'Unknown error')}")
+                raise
             except Exception as e:
-                print(f"Erreur lors de la connexion à MongoDB : {str(e)}")
+                logger.exception(f"Unexpected error connecting to MongoDB")
+                raise
         return cls._instance
 
     @property

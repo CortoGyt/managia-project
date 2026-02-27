@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { User } from '@/types';
@@ -13,10 +15,12 @@ import {
 } from '@/components/ui/select';
 import {UserUpdateFormProps} from "@/types";
 import {FormValues} from "@/types";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 
 
 const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, onUpdate }) => {
+  const authFetch = useAuthFetch();
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     defaultValues: {
       email: user.email,
@@ -27,16 +31,16 @@ const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, 
 
   const onSubmit: SubmitHandler<FormValues> = async (data) => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/update/${user.email}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-        body: JSON.stringify(data),
-      });
+      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      const result = await authFetch<any>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/update/${user.email}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        }
+      );
 
-      if (!response.ok) {
+      if (!result.success) {
         throw new Error('Network response was not ok');
       }
 

@@ -11,6 +11,7 @@ import { Loader } from '@/components/format/loader';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const formSchema = z.object({
   user_prompt: z.string().min(1, 'Le prompt ne peut pas être vide'),
@@ -44,27 +45,29 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const isLoading = form.formState.isSubmitting;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const authFetch = useAuthFetch();
 
   // 1. Chargement des modèles sans sélection automatique forcée
   useEffect(() => {
     const loadModels = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+          method: 'GET',
         });
         
-        if (res.ok) {
-          const data = await res.json();
-          setAvailableModels(data);
+        if (result.success && result.data) {
+          setAvailableModels(result.data);
           // Note: On ne force plus onModelChange ici pour laisser le placeholder visible
+        } else {
+          console.error("Erreur chargement modèles:", result.error);
         }
       } catch (err) {
         console.error("Erreur chargement modèles:", err);
       }
     };
     loadModels();
-  }, []);
+  }, [authFetch]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {
@@ -82,15 +85,17 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         formData.append('file', values.file[0]);
       }
   
-      const response = await fetch(apiUrl, {
+      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      const result = await authFetch<any>(apiUrl, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
         body: formData,
       });
+
+      if (!result.success || !result.data) {
+        throw new Error(result.error || `Erreur HTTP`);
+      }
   
-      if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
-  
-      const data = await response.json();
+      const data = result.data;
   
       if (data && data.generated_response) {
         const apiResponseMessage: Message = {

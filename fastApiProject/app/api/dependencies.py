@@ -1,25 +1,76 @@
-from typing import Annotated, List
+from typing import Annotated, List, Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from app.core.config import settings
 from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
 from app.models.users_model import UserDisplay
+from app.core.logger import get_logger
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login/token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login/token", auto_error=False)
 
 user_crud = UserCRUD()
+logger = get_logger(__name__)
 
 
-async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]):
+def extract_token_from_request(
+    request: Request, 
+    token_from_header: Optional[str] = Depends(oauth2_scheme)
+) -> str:
+    """
+    Extract JWT token from either:
+    1. Authorization header (Bearer token) - for backward compatibility
+    2. HttpOnly cookie (access_token) - recommended method
+    
+    Priority: Cookie > Header
+    
+    Args:
+        request: FastAPI request object
+        token_from_header: Token from Authorization header (if present)
+    
+    Returns:
+        str: The JWT token
+        
+    Raises:
+        HTTPException: If no token found in either location
+    """
+    # ✓ Priority 1: Check HttpOnly cookie (most secure)
+    token_from_cookie = request.cookies.get("access_token")
+    if token_from_cookie:
+        logger.debug("Token extracted from HttpOnly cookie")
+        return token_from_cookie
+    
+    # ✓ Priority 2: Check Authorization header (for backward compatibility)
+    if token_from_header:
+        logger.debug("Token extracted from Authorization header")
+        return token_from_header
+    
+    # No token found
+    logger.warning("No authentication token found in cookie or header")
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No authentication credentials provided",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+async def get_current_user(
+    request: Request,
+    token_from_header: Optional[str] = Depends(oauth2_scheme)
+):
     """
     Récupère l'utilisateur actuel à partir du token JWT.
+    
+    Supports both:
+    - HttpOnly cookie (access_token) - recommended
+    - Authorization header (Bearer token) - backward compatibility
 
     Args:
-        token (Annotated[str, Depends(oauth2_scheme)]): Le token JWT.
+        request (Request): FastAPI request object (for cookie access)
+        token_from_header (Optional[str]): Token from header (if present)
 
     Returns:
         UserDisplay: L'utilisateur actuel.
@@ -33,22 +84,34 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]):
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    
+    try:
+        # Extract token from cookie or header
+        token = extract_token_from_request(request, token_from_header)
+    except HTTPException:
+        raise credentials_exception
+    
     try:
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=settings.ALGORITHM)
         username: str = payload.get("sub")
         if username is None:
+            logger.warning("Token missing 'sub' claim")
             raise credentials_exception
         token_data = TokenData(email=username)
-    except JWTError:
+    except JWTError as e:
+        logger.warning(f"Invalid JWT token: {str(e)[:50]}")  # Truncate for logging
         raise credentials_exception
+    
     user = user_crud.get_user_by_email(email=token_data.email)
     if user is None:
+        logger.warning(f"User not found for token: {token_data.email}")
         raise credentials_exception
+    
     try:
         return UserDisplay(**user)
     except Exception as e:
-        print(f"Erreur lors de la création de UserDisplay: {e}")
-        print(f"Données utilisateur: {user}")
+        logger.error(f"Error creating UserDisplay from database user: {e}")
+        logger.debug(f"User data: {user}")
         raise credentials_exception
 
 

@@ -30,6 +30,8 @@ services:
     networks:
       - backend-network
       - frontend-network
+    env_file:
+      - ./fastApiProject/.env
     environment:
       - ENV=production
       - PYTHONUNBUFFERED=1

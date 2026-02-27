@@ -34,11 +34,21 @@ class ImageCRUD:
     async def create_image(self, model_instance, prompt: str, user_email: str):
         # 1. Appel Eden AI via le client qui extrait le coût récursivement
         result = await self.eden_client.call_factory_model(model_instance, prompt)
+        print(f"[ImageCRUD] Eden AI result: {result}", flush=True)
+        
+        # Vérifier que la génération a réussi
+        image_url = result.get("image_url")
+        if not image_url:
+            error_msg = f"Failed to generate image: No image_url in response. Response: {result}"
+            print(f"[ImageCRUD] ERROR: {error_msg}", flush=True)
+            raise Exception(error_msg)
+        
+        print(f"[ImageCRUD] Image URL extracted: {image_url}", flush=True)
         
         # 2. Préparation du document pour MongoDB
         image_document = {
             "prompt": prompt,
-            "image_url": result.get("image_url"),
+            "image_url": image_url,
             "user_email": user_email,
             "cost": result.get("cost", 0.0),
             "tokens_in": self._count_tokens(prompt),
@@ -51,6 +61,7 @@ class ImageCRUD:
         res = self.db.insert_one(image_document)
         image_document["_id"] = res.inserted_id
         
+        print(f"[ImageCRUD] Image saved to DB with ID: {res.inserted_id}", flush=True)
         return image_document
     
     async def get_images_by_user(self, email: str) -> List[Dict[str, Any]]:

@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { Heading } from "@/components/format/heading";
-import { Zap, Coins, LayoutList, History, BarChart3, MessageSquare } from "lucide-react"; // Ajout de MessageSquare
+import { Zap, Coins, LayoutList, History, BarChart3, MessageSquare } from "lucide-react";
 import Navbar from "@/components/navbar/navbar";
 import withAuth from "@/src/hocs/withauth";
 import { Card } from "@/components/ui/Card";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 import {
     Table,
     TableBody,
@@ -18,17 +19,19 @@ import {
 const BillingPage = () => {
     const [usageData, setUsageData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const authFetch = useAuthFetch();
 
     useEffect(() => {
         const fetchUsage = async () => {
             try {
-                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/my-usage`, {
-                    headers: { 
-                        'Authorization': `Bearer ${localStorage.getItem('token')}` 
-                    }
-                });
-                const data = await response.json();
-                setUsageData(data);
+                // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+                const result = await authFetch<any>(
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/my-usage`,
+                    { method: 'GET' }
+                );
+                if (result && result.data) {
+                    setUsageData(result.data);
+                }
             } catch (error) {
                 console.error("Erreur récupération usage:", error);
             } finally {
@@ -36,7 +39,7 @@ const BillingPage = () => {
             }
         };
         fetchUsage();
-    }, []);
+    }, [authFetch]);
 
     // LOGIQUE : Calcul du résumé par modèle (Inclus maintenant le compte de requêtes)
     const modelSummary = useMemo(() => {

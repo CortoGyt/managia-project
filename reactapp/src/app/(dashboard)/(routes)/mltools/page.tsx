@@ -12,36 +12,28 @@ import DataCleaningProgress from '@/components/datacleaning/datacleaningprogress
 import { useUser } from '@/components/user/UserContext';
 import {ServerCog} from "lucide-react";
 import NotebookComponent from '@/components/datacleaning/notebookcomponent'; // Adjust path as necessary
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 const MLToolsPageContent = () => {
   const router = useRouter();
   const { user, setUser } = useUser();
   const [loading, setLoading] = useState(true);
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     const fetchUserData = async () => {
       try {
-        const token = localStorage.getItem('token');
+        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`,
+          { method: 'GET' }
+        );
 
-        if (!token) {
-          router.push('/settings');
-          return;
+        if (!result.success || !result.data) {
+          throw new Error(`HTTP Error`);
         }
 
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP Error: ${response.status}`);
-        }
-
-        const userData = await response.json();
-        setUser(userData);
+        setUser(result.data);
         setLoading(false);
       } catch (error) {
         console.error('Error fetching user data', error);
@@ -50,7 +42,7 @@ const MLToolsPageContent = () => {
     };
 
     fetchUserData();
-  }, [setUser, router]);
+  }, [authFetch, setUser, router]);
 
   if (loading) {
     return <div>Loading...</div>;
