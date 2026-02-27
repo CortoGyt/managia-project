@@ -136,7 +136,7 @@ const VideoGeneratorPage = () => {
                                     disabled={isLoading}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder="Modèle Vidéo" />
+                                        <SelectValue placeholder="Choisir un modèle" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availableModels.map((m) => (
@@ -163,7 +163,11 @@ const VideoGeneratorPage = () => {
                                     </FormItem>
                                 )}
                             />
-                            <Button type="submit" className="col-span-12 dark:bg-black lg:col-span-2 w-full" disabled={isLoading || !selectedModel}>
+                            <Button 
+                                type="submit" 
+                                disabled={isLoading || !selectedModel || !form.getValues("prompt")}
+                                className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out col-span-12 lg:col-span-2"
+                                >
                                 {isLoading ? "Patientez..." : "Generate"}
                             </Button>
                         </form>

@@ -8,14 +8,20 @@ const useFetchModels = (
   page: string
 ) => {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
+  // On commence à "false" car on ne charge rien tant qu'on n'a pas de modèle
+  const [loading, setLoading] = useState(false); 
   const [error, setError] = useState<string | null>(null);
 
   const fetchModels = useCallback(async () => {
-    if (!user || !selectedModel || !shouldFetch) return;
+    // Si on n'a pas les conditions, on s'assure que loading est bien à false
+    if (!user || !selectedModel || !shouldFetch) {
+      setLoading(false); 
+      return;
+    }
     
     setLoading(true);
-    setMessages([]); // Réinitialiser les messages quand on change de modèle
+    setError(null); // Reset l'erreur au début d'une nouvelle tentative
+    setMessages([]); 
 
     let apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_model?model_id=${selectedModel}`;
     if (page === 'conversation') {
@@ -53,7 +59,7 @@ const useFetchModels = (
   }, [user, selectedModel, shouldFetch, page]);
 
   useEffect(() => {
-    fetchModels().then(r => r); // Appelle la fonction de fetch lors de chaque changement
+    fetchModels();
   }, [fetchModels]);
 
   return { messages, loading, error };

@@ -11,64 +11,54 @@ import withAuth from 'src/hocs/withauth';
 import { Message } from '@/types';
 import FormatedPrompts from "@/components/prompt/FormatedPrompts";
 import useFetchModels from '@/src/hooks/fetchModels';
+import { Loader } from '@/components/format/loader';
 
 const ConversationPage = () => {
   const { user, fetchUserData } = useUser();
   const [hasFetched, setHasFetched] = useState(false);
   const [shouldFetch, setShouldFetch] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<string | null>("gpt");
+  
+  // 1. Initialisation à null pour voir "Choisir un modèle"
+  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+
+  // Le hook est appelé ici
   const { messages: fetchedMessages, loading, error } = useFetchModels(user, shouldFetch, selectedModel, 'conversation');
+  
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!user) {
-      fetchUserData();
-    }
+    if (!user) fetchUserData();
   }, [user, fetchUserData]);
 
   useEffect(() => {
-    if (user && !hasFetched) {
+    // On ne déclenche le fetch que si on a un utilisateur ET un modèle
+    if (user && selectedModel && !hasFetched) {
       setShouldFetch(true);
       setHasFetched(true);
     }
-  }, [user, hasFetched]);
+  }, [user, selectedModel, hasFetched]);
 
   useEffect(() => {
-    if (fetchedMessages.length >= 1) {
+    if (fetchedMessages && fetchedMessages.length > 0) {
       setMessages(fetchedMessages);
       setShouldFetch(false);
     }
   }, [fetchedMessages]);
 
-  useEffect(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: "instant" });
-    }
-  }, [messages]);
-  
-  useEffect(() => {
-    if (shouldFetch && selectedModel && user) {
-      // Le hook useFetchModels fera le travail car ses dépendances changent
-      // On remet shouldFetch à false après un court délai ou via le hook lui-même
-      const timer = setTimeout(() => setShouldFetch(false), 100);
-      return () => clearTimeout(timer);
-    }
-  }, [shouldFetch, selectedModel, user]);
-
   const handleMessagesReceived = (userMessage: Message, apiResponseMessage: Message) => {
-    // On ajoute immédiatement les deux messages à la liste affichée
     setMessages((prev) => [...prev, userMessage, apiResponseMessage]);
   };
 
   const handleModelChange = (model: string | null) => {
     setSelectedModel(model);
-    setMessages([]); // On vide l'écran pour le nouveau modèle
-    setShouldFetch(true); // On déclenche le fetch de l'historique spécifique à ce modèle
+    setMessages([]); 
+    setHasFetched(false); // Réinitialise pour forcer un nouveau fetch
+    setShouldFetch(true); 
   };
 
-  if (loading) return null;
-  if (error) return <div>Error: {error}</div>;
+  // On ne montre l'erreur que si elle est critique
+  if (error) return <div className="p-4 text-red-500">Erreur : {error}</div>;
 
   return (
     <div className="flex flex-col h-screen">
@@ -81,14 +71,22 @@ const ConversationPage = () => {
           iconColor="text-violet-500"
           bgColor="bg-violet-500/10"
         />
-        <div>
-          {messages.length === 0 && (
-            <Empty label="no conversation started" />
+        
+        <div className="pb-20"> {/* Padding pour ne pas cacher les messages derrière le form */}
+          {/* Si on charge et qu'on a un modèle, on montre le loader */}
+          {loading && selectedModel && messages.length === 0 ? (
+             <div className="flex items-center justify-center p-20">
+                <Loader />
+             </div>
+          ) : messages.length === 0 ? (
+            <Empty label={selectedModel ? "Aucune conversation" : "Veuillez sélectionner un modèle pour commencer"} />
+          ) : (
+            <FormatedPrompts messages={messages}/>
           )}
-          <FormatedPrompts messages={messages}/>
           <div ref={messagesEndRef} />
         </div>
       </div>
+
       <div className="p-4 lg:p-8 bg-transparent">
         <PromptForm
           onMessageReceived={handleMessagesReceived}

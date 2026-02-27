@@ -38,25 +38,29 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 2. Vérification du flux d'inscription (Lien Mailgun)
-    # Si is_configured est False, l'utilisateur a un compte mais n'a pas de MDP
-    if not getattr(user, "is_configured", False):
+    # 2. Vérification sécurisée (marche pour Dict et Objet)
+    is_conf = user.is_configured if hasattr(user, "is_configured") else user.get("is_configured", False)
+    is_act = user.is_active if hasattr(user, "is_active") else user.get("is_active", True)
+    user_email = user.email if hasattr(user, "email") else user.get("email")
+
+    if not is_conf:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Votre compte n'est pas encore configuré. Veuillez utiliser le lien reçu par email pour définir votre mot de passe."
+            detail="Votre compte n'est pas encore configuré."
         )
 
-    # 3. Vérification du statut administratif
-    # Si un admin décide de bloquer l'accès, il passe is_active à False
-    if not getattr(user, "is_active", True):
+    if not is_act:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Votre compte a été désactivé par un administrateur."
+            detail="Votre compte a été désactivé."
         )
         
     # GENERATION DU TOKEN
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={"sub": user.email}, expires_delta=access_token_expires)
+    
+    # Utilisation de user_email qu'on a extrait proprement plus haut
+    access_token = create_access_token(data={"sub": user_email}, expires_delta=access_token_expires)
+    
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/protected-route")

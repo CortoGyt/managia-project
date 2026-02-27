@@ -1,4 +1,6 @@
-import React, { useRef, useEffect ,useState } from 'react';
+"use client";
+
+import React, { useRef, useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,26 +10,25 @@ import { Button } from '@/components/ui/button';
 import { Loader } from '@/components/format/loader';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Paperclip } from 'lucide-react';
-import { Label } from "@/components/ui/label";
 import Image from 'next/image';
 
 const formSchema = z.object({
-  user_prompt: z.string().nonempty('Le prompt ne peut pas être vide'),
+  user_prompt: z.string().min(1, 'Le prompt ne peut pas être vide'),
   file: z.any().optional(),
 });
 
 type FormSchemaType = z.infer<typeof formSchema>;
+
+interface Message {
+  role: string;
+  content: string;
+}
 
 interface PromptFormProps {
   onMessageReceived: (userMessage: Message, apiResponseMessage: Message) => void;
   selectedModel: string | null;
   onModelChange: (model: string | null) => void;
   pageName: string;
-}
-
-interface Message {
-  role: string;
-  content: string;
 }
 
 const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedModel, onModelChange, pageName }) => {
@@ -44,6 +45,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
 
+  // 1. Chargement des modèles sans sélection automatique forcée
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -55,32 +57,24 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         if (res.ok) {
           const data = await res.json();
           setAvailableModels(data);
-          
-          if (data.length > 0 && !selectedModel) {
-            onModelChange(data[0].model_id);
-          }
+          // Note: On ne force plus onModelChange ici pour laisser le placeholder visible
         }
       } catch (err) {
         console.error("Erreur chargement modèles:", err);
       }
     };
     loadModels();
-  }, [onModelChange, selectedModel]); // Dépendances pour éviter les warnings
+  }, []);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {
-      const userMessage: Message = {
-        role: 'user',
-        content: values.user_prompt,
-      };
-  
       if (!selectedModel) {
-        throw new Error('Veuillez sélectionner un modèle.');
+        alert('Veuillez sélectionner un modèle avant de générer.');
+        return;
       }
+
+      const userMessage: Message = { role: 'user', content: values.user_prompt };
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/create_prompt/${selectedModel}?page=${pageName}`;
-  
-      console.log("DEBUG selectedModel actuel :", selectedModel);
-      console.log("DEBUG URL envoyée :", apiUrl);
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
@@ -90,15 +84,11 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   
       const response = await fetch(apiUrl, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
         body: formData,
       });
   
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP: ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
   
       const data = await response.json();
   
@@ -107,28 +97,13 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
           role: 'assistant',
           content: data.generated_response,
         };
-  
-        // Notifie le parent pour gérer le message utilisateur et la réponse API
         onMessageReceived(userMessage, apiResponseMessage);
-      } else {
-        console.error('generate_content absent dans la réponse', data);
       }
   
-      // Réinitialisation du formulaire après l'envoi
-      form.reset({
-        user_prompt: '',
-        file: undefined,
-      });
+      form.reset();
       setSelectedImage(null);
     } catch (error) {
       console.error('Erreur lors de la requête', error);
-    }
-  };
-  
-
-  const handleFileButtonClick = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
     }
   };
 
@@ -144,46 +119,42 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="rounded-lg border w-full p-2 px-2 md:px-2 bg-gray-300 focus-within:shadow-sm grid grid-cols-3 md:grid-cols-12 gap-2"
+        className="rounded-lg border w-full p-3 px-4 bg-gray-300 focus-within:shadow-sm flex flex-row items-center gap-3"
       >
-        <div className="lg:col-span-10 flex items-center space-x-2 md:col-span-8">
-          <FormField
-            name="file"
-            render={({ field }) => (
-              <FormItem className="flex items-center">
-                <div className="text-black">
-                  <Input
-                    id="picture"
-                    type="file"
-                    ref={fileInputRef}
-                    style={{ display: 'none' }}
-                    onChange={handleFileChange}
-                  />
-                  <Button
-                    type="button"
-                    onClick={handleFileButtonClick}
-                    disabled={isLoading}
-                    className="p-2 bg-transparent hover:bg-transparent"
-                  >
-                    {selectedImage ? (
-                      <Image src={selectedImage} alt="Selected file" width={25} height={25} className="rounded" />
-                    ) : (
-                      <Paperclip className="w-5 h-5" />
-                    )}
-                  </Button>
-                </div>
-              </FormItem>
-            )}
-          />
+        {/* SÉLECTION DU MODÈLE */}
+        <div className="flex-shrink-0">
+          <FormItem>
+            <Select
+              onValueChange={onModelChange}
+              // TRÈS IMPORTANT : utiliser undefined si null ou vide pour afficher le placeholder
+              value={selectedModel || undefined}
+              disabled={isLoading}
+            >
+              <SelectTrigger className="bg-white text-black border-0 w-[200px]">
+                <SelectValue placeholder="Choisir un modèle" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableModels.map((m) => (
+                  <SelectItem key={m.model_id} value={String(m.model_id)}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormItem>
+        </div>
+
+        {/* CHAMP DE SAISIE */}
+        <div className="flex-grow">
           <FormField
             name="user_prompt"
             render={({ field }) => (
-              <FormItem className="flex-1">
+              <FormItem>
                 <FormControl className="m-0 p-0 text-black font-bold">
                   <Input
-                    className="border-0 outline-none p-2 w-full transition-colors duration-200 ease-in-out"
+                    className="border-0 bg-transparent outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full"
                     disabled={isLoading}
-                    placeholder="ex : je voudrais connaitre la circonference du soleil ?"
+                    placeholder="ex : je voudrais connaître la circonférence du soleil ?"
                     {...field}
                   />
                 </FormControl>
@@ -191,28 +162,42 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
             )}
           />
         </div>
-        <div className="col-span-2 flex items-center space-x-2">
-          <FormItem>
-            <Select
-              onValueChange={onModelChange}
-              value={selectedModel ?? undefined}
-              disabled={isLoading}
-            >
-              <SelectTrigger className="w-full dark:bg-[#111827]">
-                <SelectValue placeholder="Choisir le modèle" />
-              </SelectTrigger>
-              <SelectContent>
-                {availableModels.map((m) => (
-                  <SelectItem key={m._id || m.model_id} value={String(m.model_id)}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormItem>
-          <Button type="submit" className="w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out" disabled={isLoading}>
+
+        {/* ACTIONS (FILE + GENERATE) */}
+        <div className="flex items-center gap-2 flex-shrink-0 h-10">
+          <FormField
+            name="file"
+            render={() => (
+              <FormItem className="flex items-center h-full">
+                <Input
+                  type="file"
+                  ref={fileInputRef}
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <Button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isLoading}
+                  className="p-2 bg-transparent hover:bg-gray-400/20 text-black transition-colors"
+                >
+                  {selectedImage ? (
+                    <Image src={selectedImage} alt="Selected" width={24} height={24} className="rounded" />
+                  ) : (
+                    <Paperclip className="w-5 h-5" />
+                  )}
+                </Button>
+              </FormItem>
+            )}
+          />
+
+          <button 
+            type="submit" 
+            disabled={isLoading || !selectedModel}
+            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out"
+          >
             {isLoading ? <Loader /> : "Generate"}
-          </Button>
+          </button>
         </div>
       </form>
     </Form>
