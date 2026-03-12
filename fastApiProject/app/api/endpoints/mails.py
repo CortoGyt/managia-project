@@ -38,7 +38,7 @@ def send_invite(request: InviteRequest, current_user=Security(get_current_user))
     Retourne:
         dict: Un message indiquant le succès ou l'échec de l'envoi de l'email d'invitation.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     try:
         email = request.email
         session_name = request.session_name

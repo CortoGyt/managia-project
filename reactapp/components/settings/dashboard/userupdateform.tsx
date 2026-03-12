@@ -88,8 +88,8 @@ const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, 
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
-                <SelectItem value="Formateur-int">Formateur Int</SelectItem>
-                <SelectItem value="Formateur-ext">Formateur Ext</SelectItem>
+                <SelectItem value="Formateur">Admin</SelectItem>
+                <SelectItem value="Formateur">Formateur</SelectItem>
                 <SelectItem value="Formé">Formé</SelectItem>
                 <SelectItem value="Banni">Banni</SelectItem>
               </SelectContent>

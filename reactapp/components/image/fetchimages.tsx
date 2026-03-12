@@ -87,6 +87,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
               <CardTitle className={'flex flex-col items-center'}>{image.prompt}</CardTitle>
             </CardHeader>
             <CardContent>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={image.image_url}
                 alt={image.prompt}

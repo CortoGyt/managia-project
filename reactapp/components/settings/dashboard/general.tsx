@@ -30,14 +30,13 @@ const General: React.FC = ({role}: GeneralProps) => {
                         </ul>
                     </>
                 );
-            case 'Formateur-int':
+            case 'Formateur':
                 return (
                     <>
                         <h2>Bienvenue Formateur Interne!</h2>
                         <p>Voici vos ressources de formation interne.</p>
                     </>
                 );
-            case 'Formateur-ext':
                 return (
                     <>
                         <h2>Bienvenue Formateur Externe!</h2>

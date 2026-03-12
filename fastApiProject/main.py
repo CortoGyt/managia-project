@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 from app.api.endpoints import (
-    users, sessions, prompts, login, documentation, pdf_maker, mails, comments, 
+    users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments, 
     image, video, data_operation, facture_pdf_maker, organismes, models, usage, 
     csv_import, finalize_auth
 )
@@ -63,6 +63,7 @@ app.add_middleware(
 
 # --- Register routers ---
 app.include_router(users.router, prefix="/users", tags=["users"])
+app.include_router(users_management.router, prefix="/users", tags=["users_management"])
 app.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
 app.include_router(prompts.router, prefix="/prompts", tags=["prompts"])
 app.include_router(login.router, prefix="/login", tags=["login"]) 

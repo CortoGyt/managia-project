@@ -61,7 +61,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
     return () => {
       isMounted = false;
     };
-  }, [refreshKey, authFetch]);
+  }, [refreshKey, authFetch, hasPending]);
 
   // Auto-refresh quand il y a des vidéos PENDING
   useEffect(() => {

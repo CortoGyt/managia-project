@@ -1,8 +1,8 @@
 {
   "roles": [
     "SuperAdmin",
-    "Formateur-int",
-    "Formateur-ext",
+    "Admin",
+    "Formateur",
     "Formé",
     "Banni"
     ]

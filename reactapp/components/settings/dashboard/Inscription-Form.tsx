@@ -38,8 +38,8 @@ const CreateSessionForm = () => {
         const data = result.data;
         const roles = data.roles;
 
-        // Assurez-vous que l'utilisateur est formateur-int, formateur-ext ou superadmin
-        if (roles.includes('Formateur-int') || roles.includes('Formateur-ext') || roles.includes('SuperAdmin')) {
+        // Make sure user is formateur, admin or superadmin
+        if (roles.includes('Formateur') || roles.includes('Admin') || roles.includes('SuperAdmin')) {
           setInstructorName(data.email); // Remplit automatiquement l'email du formateur
         } else {
           setError("Vous n'avez pas les permissions nécessaires pour créer une session.");

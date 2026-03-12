@@ -162,6 +162,7 @@ export const LandingContent = () => {
               <div className="flex items-center gap-x-4">
                 <div className="flex items-center justify-center h-40 w-40 rounded-full bg-[#111827]">
                   {item.avatar.includes(".jpg") || item.avatar.includes(".png") ? (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                           src={item.avatar}
                           alt={`${item.name}'s avatar`}

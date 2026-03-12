@@ -58,8 +58,7 @@ async def read_all_users(current_user=Security(get_current_user)):
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin"])
 
     try:
         users = user_crud.get_all_users()
@@ -84,8 +83,7 @@ async def read_user_by_email(email: str, current_user=Security(get_current_user)
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
 
     user = user_crud.get_user_by_email(email)
     return user
@@ -132,8 +130,7 @@ async def update_user(email: str, user_data: UserUpdate, current_user=Security(g
 
     """
 
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     updated_user = user_crud.update_user(email, user_data)
     return updated_user
 
@@ -168,8 +165,7 @@ async def set_user_inactive(email: str, current_user=Security(get_current_user))
     Returns:
         dict: Un message indiquant que l'utilisateur a été défini comme inactif.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                    "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     try:
         user_crud.set_user_inactive(email)
     except Exception as e:

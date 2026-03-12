@@ -4,13 +4,22 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { ServerCog, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap } from "lucide-react";
+import { ServerCog, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useUser } from "@/components/user/UserContext";
 
 const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
-const routes = [
+interface Route {
+    label: string;
+    href: string;
+    icon: any;
+    color: string;
+    adminOnly?: boolean;
+}
+
+const routes: Route[] = [
     {
         label: "Dashboard",
         href: "/dashboard",
@@ -54,6 +63,13 @@ const routes = [
         color: "text-pink-500",
     },
     {
+        label: "Users Management",
+        href: "/users-management",
+        icon: Users,
+        color: "text-blue-500",
+        adminOnly: true,
+    },
+    {
         label: "Settings",
         href: "/settings",
         icon: Settings,
@@ -64,12 +80,23 @@ const routes = [
 const Sidebar = () => {
     const pathname = usePathname();
     const [mounted, setMounted] = useState(false);
+    const { user } = useUser();
 
     useEffect(() => {
         setMounted(true);
     }, []);
 
     if (!mounted) return null;
+
+    // Filter routes based on user role
+    const visibleRoutes = routes.filter(route => {
+        if (route.adminOnly) {
+            return user?.roles?.some(role => 
+                ["SuperAdmin", "Admin"].includes(role)
+            );
+        }
+        return true;
+    });
 
     return (
         <div className="space-y-4 py-4 flex flex-col h-full" style={{ backgroundColor: 'var(--sidebar-background)', color: 'var(--foreground)' }}>
@@ -97,7 +124,7 @@ const Sidebar = () => {
                     </div>
                 </Link>
                 <div className="space-y-1 mt-[30%]">
-                    {routes.map((route) => (
+                    {visibleRoutes.map((route) => (
                         <Link
                         href={route.href}
                         key={route.href}

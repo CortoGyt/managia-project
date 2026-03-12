@@ -39,7 +39,7 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
                     {message.content.endsWith('.mp4') ? (
                       <video src={message.content} controls className="w-full max-h-[400px] rounded-lg" />
                     ) : (
-                      /* Utilisation de img standard pour éviter les problèmes de domaines Next/Image sur des URLs externes dynamiques */
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={message.content} alt="Génération IA" className="w-full h-auto rounded-lg shadow-sm" />
                     )}
                     <a href={message.content} target="_blank" rel="noreferrer" className="text-xs text-blue-500 mt-2 block hover:underline">

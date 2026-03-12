@@ -34,7 +34,7 @@ async def create_commentaire(
         HTTPException: Une http exception si l'utilisateur n'as pas les accès.
     """
     check_user_role(current_user, ["SuperAdmin",
-                                   "Formateur-int", "Formateur-ext", "Formé"])
+                                   "Admin", "Formateur", "Formé"])
     user_email = current_user.email
     user_id = str(uuid.uuid4())
     commentaire = CommentModelDisplay(

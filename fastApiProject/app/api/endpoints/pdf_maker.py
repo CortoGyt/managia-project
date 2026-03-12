@@ -48,7 +48,7 @@ async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(ge
     Returns:
         FileResponse: Le fichier PDF généré avec un nom de téléchargement daté.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     email = current_user.email
     # On récupère les données

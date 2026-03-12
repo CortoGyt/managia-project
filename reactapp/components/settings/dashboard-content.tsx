@@ -64,7 +64,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
           </>
         )}
-        {user.roles.includes('Formateur-int') && (
+        {user.roles.includes('Formateur') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
@@ -75,7 +75,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
           </>
         )}
-        {user.roles.includes('Formateur-ext') && (
+        {user.roles.includes('Formateur') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>

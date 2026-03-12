@@ -47,7 +47,7 @@ async def create_prompt_endpoint(
     Returns:
         PromptDisplay: L'objet complet incluant la question, la réponse générée et les métadonnées.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     try:
         # 1. Factory : On récupère l'instance du modèle (ex: "openai/gpt-4o")
@@ -78,7 +78,7 @@ async def list_prompts_user(current_user = Security(get_current_user)):
     Returns:
         List[PromptDisplay]: Historique global des échanges de l'utilisateur.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     prompts = prompt_crud.get_prompts_by_user(current_user.email)
     
     # Tri spécifique pour le format MongoDB {"$date": "..."}
@@ -100,7 +100,7 @@ async def get_prompt(prompt_id: str, current_user = Security(get_current_user)):
     Returns:
         PromptDisplay: Les détails du prompt demandé.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     prompt = prompt_crud.get_prompt_by_id(prompt_id)
     if not prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
@@ -126,7 +126,7 @@ async def update_prompt(
     Returns:
         PromptDisplay: Le prompt mis à jour.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     updated_prompt = prompt_crud.update_prompt_by_id(prompt_id, prompt_update)
     if not updated_prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
@@ -149,7 +149,7 @@ async def list_prompts_page(
     Returns:
         List[PromptDisplay]: Liste des échanges filtrés (Ancien -> Récent).
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     prompts = prompt_crud.get_prompts_by_user_model_page(
         current_user.email, model_id, page
@@ -174,7 +174,7 @@ async def list_prompts_by_model(
     Returns:
         List[PromptDisplay]: Liste des échanges associés à ce modèle (Ancien -> Récent).
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     prompts = prompt_crud.get_prompts_by_user_model(
         current_user.email, model_id

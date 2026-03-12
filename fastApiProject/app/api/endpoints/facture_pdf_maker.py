@@ -62,7 +62,7 @@ async def create_facture_pdf(
     Returns:
         FileResponse: Le fichier PDF généré avec un type média "application/pdf".
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
 
     # Crée la facture
     facture = facture_crud.create_facture(

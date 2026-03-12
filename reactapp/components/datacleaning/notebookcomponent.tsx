@@ -56,6 +56,7 @@ const NotebookComponent: React.FC<NotebookComponentProps> = ({ notebookUrl }) =>
       {outputs.map((output, index) => {
         if (output.data && output.data['image/png']) {
           const base64Image = `data:image/png;base64,${output.data['image/png']}`;
+          // eslint-disable-next-line @next/next/no-img-element
           return <img key={index} src={base64Image} alt="Output Image" className="my-2 max-w-full h-auto" />;
         }
         if (output.text) {
@@ -96,9 +97,10 @@ const NotebookComponent: React.FC<NotebookComponentProps> = ({ notebookUrl }) =>
                       <code className={`${className} overflow-container`}>{children}</code>
                     );
                   },
-                  img: ({ src, alt }) => (
-                    <img src={src} alt={alt} className="my-4 max-w-full h-auto" />
-                  ),
+                  img: ({ src, alt }) => {
+                    // eslint-disable-next-line @next/next/no-img-element
+                    return <img src={src} alt={alt} className="my-4 max-w-full h-auto" />
+                  },
                 }}
               >
                 {DOMPurify.sanitize(cell.source.join(''))}

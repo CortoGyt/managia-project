@@ -175,7 +175,7 @@ async def confirm_csv_import(data: List[dict] = Body(...)):
                     {
                         "email": row.get('Formateur_mail', '').strip().lower(), 
                         "nom": row.get('Formateur_NOM', '').strip(), 
-                        "role": "Formateur-int"
+                        "role": "Formateur"
                     },
                     {
                         "email": row.get('Eleve_Mail', '').strip().lower(), 

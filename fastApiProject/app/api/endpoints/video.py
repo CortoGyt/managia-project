@@ -54,7 +54,7 @@ async def generate_video_endpoint(
         VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
     # Vérification des permissions
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
 
     try:
         # 1. Préparation du modèle via la Factory

@@ -36,7 +36,10 @@ def get_logger(name: str) -> logging.Logger:
     """Get configured logger instance."""
     logger = logging.getLogger(name)
     
-    # Avoid duplicate handlers
+    # Prevent duplicate handlers and propagation
+    logger.propagate = False
+    
+    # Avoid duplicate handlers - clear if reloading
     if logger.handlers:
         return logger
     

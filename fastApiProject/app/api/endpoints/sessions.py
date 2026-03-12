@@ -46,7 +46,7 @@ async def create_session(
     Returns:
         SessionDisplay: Les détails de la session créée et stockée en base.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     
     try:
         start_time_dt = datetime.fromisoformat(start_time)
@@ -106,7 +106,7 @@ async def read_all_session(current_user=Security(get_current_user)):
     Returns:
         list[SessionDisplay]: Une liste d'objets représentant l'ensemble des sessions.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     sessions = session_crud.get_all_sessions()
     return [SessionDisplay(**session) for session in sessions]
 
@@ -126,7 +126,7 @@ async def get_session(session_id: str, current_user=Security(get_current_user)):
     Returns:
         SessionDisplay: Les données de la session correspondante.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext", "Formé"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     session = session_crud.get_session(session_id)
     return session
 
@@ -143,7 +143,7 @@ async def delete_session(session_id: str, current_user=Security(get_current_user
     Returns:
         dict: Un message de confirmation de la suppression.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     delete = session_crud.delete_session(session_id)
     return delete
 
@@ -164,7 +164,7 @@ async def update_session(session_id: str, session_update_data: SessionUpdate, cu
     Returns:
         SessionDisplay: Les données de la session après modification.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int", "Formateur-ext"])
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     updated_session = session_crud.update_session(
         session_id, session_update_data)
     if updated_session:

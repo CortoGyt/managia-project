@@ -97,7 +97,7 @@ async def get_all_models(current_user=Security(get_current_user)):
     Accessible par les administrateurs et les formateurs internes pour la gestion du catalogue.
 
     Args:
-        current_user (User): L'utilisateur authentifié (SuperAdmin ou Formateur-int).
+        current_user (User): L'utilisateur authentifié (SuperAdmin or Admin).
 
     Raises:
         HTTPException: Si l'utilisateur n'a pas les droits de lecture.
@@ -105,7 +105,7 @@ async def get_all_models(current_user=Security(get_current_user)):
     Returns:
         list[dict]: La liste des configurations de modèles transformées.
     """
-    check_user_role(current_user, ["SuperAdmin", "Formateur-int"])
+    check_user_role(current_user, ["SuperAdmin", "Admin"])
     # AJOUT DU await ICI
     models = await model_services.model_crud.list_models()
     return [model_services.transform_model(m) for m in models]

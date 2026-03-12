@@ -1,7 +1,7 @@
 import re
 
 from bson import ObjectId
-from pydantic import BaseModel, Field, validator, SecretStr
+from pydantic import BaseModel, Field, validator, SecretStr, ConfigDict
 from typing import Optional, List
 
 from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
@@ -64,6 +64,9 @@ class UserBase(BaseModel):
 
     class Config:
         populate_by_name = True
+        json_encoders = {
+            ObjectId: str
+        }
 
 
 # Modèle pour la création d'un utilisateur, inclut le mot de passe
@@ -100,7 +103,7 @@ class UserDisplay(UserBase):
     """
     Modèle pour l'affichage des informations d'un utilisateur. Inclut l'ID de l'utilisateur.
     """
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: Optional[str] = Field(default=None)
 
     # Utiliser un validateur pour convertir l'ObjectId en str si nécessaire
     @validator('id', pre=True, allow_reuse=True)
@@ -122,6 +125,9 @@ class UserDisplay(UserBase):
 
     class Config:
         populate_by_name = True
+        json_encoders = {
+            ObjectId: str
+        }
         json_schema_extra = {
             "example": {
                 "email": "johndoe@example.com",
@@ -141,6 +147,9 @@ class UserInDB(UserBase):
 
     class Config:
         populate_by_name = True
+        json_encoders = {
+            ObjectId: str
+        }
         json_schema_extra = {
             "example": {
                 "email": " email@mail.fr",

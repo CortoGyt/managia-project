@@ -1,15 +1,25 @@
 "use client";
 
 
-import { ArrowRight, Code, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap } from "lucide-react";
+import { ArrowRight, Code, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap, Users } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/navbar/navbar";
 import withAuth from 'src/hocs/withauth';
+import { useUser } from '@/components/user/UserContext';
 
-const tools = [
+interface Tool {
+    label: string;
+    href: string;
+    icon: any;
+    color: string;
+    bgColor: string;
+    adminOnly?: boolean;
+}
+
+const tools: Tool[] = [
     {
         label: "Conversation",
         href: "/conversation",
@@ -53,6 +63,14 @@ const tools = [
         bgColor: "bg-pink-500/10",
     },
     {
+        label: "Users Management",
+        href: "/users-management",
+        icon: Users,
+        color: "text-blue-500",
+        bgColor: "bg-blue-500/10",
+        adminOnly: true,
+    },
+    {
         label: "Settings",
         href: "/settings",
         icon: Settings,
@@ -63,6 +81,18 @@ const tools = [
 
 const DashboardPage = () => {
     const router = useRouter();
+    const { user } = useUser();
+
+    // Filter tools based on user role
+    const visibleTools = tools.filter(tool => {
+        if (tool.adminOnly) {
+            return user?.roles?.some(role => 
+                ["SuperAdmin", "Admin"].includes(role)
+            );
+        }
+        return true;
+    });
+
     return (
         <div className="bg-white dark:bg-[#111827] min-h-screen">
             <Navbar />
@@ -72,7 +102,7 @@ const DashboardPage = () => {
                 <p className={"text-muted-foreground font-light text-sm md:text-lg text-center"}>Bienvenue sur AI Explorer !</p>
             </div>
             <div className={"px-4 md:px-20 lg:px-32 space-y-4"}>
-                {tools.map((tool, index) => (
+                {visibleTools.map((tool, index) => (
                     <Card
                         onClick={() => router.push(tool.href)}
                         key={tool.href}
