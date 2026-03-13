@@ -17,9 +17,11 @@ import {UserUpdateFormProps} from "@/types";
 import {FormValues} from "@/types";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
+interface UserUpdateFormExtendedProps extends UserUpdateFormProps {
+  currentUserRole?: string[];
+}
 
-
-const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, onUpdate }) => {
+const UserUpdateForm: React.FC<UserUpdateFormExtendedProps> = ({ isOpen, onClose, user, onUpdate, currentUserRole }) => {
   const authFetch = useAuthFetch();
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     defaultValues: {
@@ -31,6 +33,16 @@ const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, 
 
   const onSubmit: SubmitHandler<FormValues> = async (data) => {
     try {
+      // Prevent non-SuperAdmin from modifying SuperAdmin users
+      if (user.roles?.includes('SuperAdmin') && !currentUserRole?.includes('SuperAdmin')) {
+        throw new Error('Not authorized to modify SuperAdmin users');
+      }
+
+      // Prevent non-SuperAdmin from assigning SuperAdmin role
+      if (data.roles?.[0] === 'SuperAdmin' && !currentUserRole?.includes('SuperAdmin')) {
+        throw new Error('Not authorized to assign SuperAdmin role');
+      }
+
       // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/update/${user.email}`,
@@ -48,6 +60,7 @@ const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, 
       onClose();
     } catch (err) {
       console.error('Failed to update user', err);
+      alert(err instanceof Error ? err.message : 'Failed to update user');
     }
   };
 
@@ -82,18 +95,27 @@ const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, 
           </div>
           <div className="mb-4">
             <label htmlFor="roles" className="block text-sm font-medium text-gray-700">Roles</label>
-            <Select onValueChange={(value) => setValue('roles', [value])} defaultValue={user.roles?.[0] || ''}>
+            <Select onValueChange={(value) => setValue('roles', [value])} defaultValue={user.roles?.[0] || ''} disabled={user.roles?.includes('SuperAdmin') && !currentUserRole?.includes('SuperAdmin')}>
               <SelectTrigger>
                 <SelectValue placeholder="Sélectionner un rôle" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
-                <SelectItem value="Admin">Admin</SelectItem>
-                <SelectItem value="Formateur">Formateur</SelectItem>
+                {currentUserRole?.includes('SuperAdmin') && (
+                  <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
+                )}
+                {currentUserRole?.includes('SuperAdmin') && (
+                  <SelectItem value="Admin">Admin</SelectItem>
+                )}
+                {(currentUserRole?.includes('SuperAdmin') || currentUserRole?.includes('Admin')) && (
+                  <SelectItem value="Formateur">Formateur</SelectItem>
+                )}
                 <SelectItem value="Formé">Formé</SelectItem>
                 <SelectItem value="Banni">Banni</SelectItem>
               </SelectContent>
             </Select>
+            {user.roles?.includes('SuperAdmin') && !currentUserRole?.includes('SuperAdmin') && (
+              <p className="text-red-500 text-sm mt-2">Cannot modify SuperAdmin users</p>
+            )}
             {errors.roles && <span className="text-red-500 text-sm">{errors.roles.message}</span>}
           </div>
           <DialogFooter>

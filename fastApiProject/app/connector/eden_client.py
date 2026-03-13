@@ -66,6 +66,11 @@ class EdenAIClient:
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
         
+        # DEBUG: Log request details
+        print(f"[DEBUG] Sending request to: {url}", flush=True)
+        print(f"[DEBUG] Provider: {provider}", flush=True)
+        print(f"[DEBUG] Payload: {payload}", flush=True)
+        
         async with httpx.AsyncClient(timeout=120) as client:
             response = await client.post(url, headers=self._headers, json=payload)
             if response.status_code >= 400:
@@ -164,6 +169,26 @@ class EdenAIClient:
                 
                 status = status_data.get("status")
                 print(f"[Polling] Tentative {i+1} - Status: {status}", flush=True)
+                print(f"[EdenAI Response] Full data: {status_data}", flush=True)
+
+                # Check for errors in the results (even when status == "finished")
+                results = status_data.get("results", {})
+                if results and isinstance(results, dict):
+                    for provider_key, provider_result in results.items():
+                        if isinstance(provider_result, dict):
+                            # Check for error in the result
+                            if provider_result.get("error"):
+                                error_msg = provider_result.get("error", "Unknown error")
+                                print(f"❌ Error found in results: {error_msg}")
+                                final_cost = self._recursive_find_cost(status_data)
+                                # Update with error status
+                                return None, final_cost
+                            # Check for final_status == failed
+                            if provider_result.get("final_status") == "failed":
+                                error_msg = provider_result.get("error", "Generation failed")
+                                print(f"❌ Provider returned failed status: {error_msg}")
+                                final_cost = self._recursive_find_cost(status_data)
+                                return None, final_cost
 
                 if status == "finished":
                     video_url = self._extract_video_url(status_data, provider)

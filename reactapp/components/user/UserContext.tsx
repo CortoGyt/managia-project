@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import {User, UserContextType } from "@/types";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
@@ -10,6 +11,7 @@ const UserContext = createContext<UserContextType | undefined>(undefined);
 export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const authFetch = useAuthFetch();
+  const pathname = usePathname();
 
   const fetchUserData = useCallback(async () => {
     try {
@@ -31,8 +33,17 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [authFetch]);
 
   useEffect(() => {
-    fetchUserData().then(r => r);
-  }, [fetchUserData]);
+    // Skip fetching user data on auth pages (login, signup, password reset, etc.)
+    // These pages don't require user context and would cause 401 errors
+    const isAuthPage = pathname?.includes('/sign-in') || 
+                       pathname?.includes('/sign-up') || 
+                       pathname?.includes('/auth/') ||
+                       pathname?.includes('/landing');
+    
+    if (!isAuthPage) {
+      fetchUserData().then(r => r);
+    }
+  }, [fetchUserData, pathname]);
 
   return (
     <UserContext.Provider value={{user, setUser, fetchUserData}}>

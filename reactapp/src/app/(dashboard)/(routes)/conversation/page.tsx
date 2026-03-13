@@ -10,7 +10,7 @@ import { useUser } from '@/components/user/UserContext';
 import withAuth from 'src/hocs/withauth';
 import { Message } from '@/types';
 import FormatedPrompts from "@/components/prompt/FormatedPrompts";
-import useFetchModels from '@/src/hooks/fetchModels';
+import useFetchModelHistory from '@/src/hooks/fetchModelHistory';
 import { Loader } from '@/components/format/loader';
 
 const ConversationPage = () => {
@@ -21,8 +21,8 @@ const ConversationPage = () => {
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
 
-  // Le hook est appelé ici
-  const { messages: fetchedMessages, loading, error } = useFetchModels(user, shouldFetch, selectedModel, 'conversation');
+  // Le hook est appelé ici - now fetches from all collections based on model type
+  const { messages: fetchedMessages, loading, error } = useFetchModelHistory(user, shouldFetch, selectedModel, 'conversation');
   
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);

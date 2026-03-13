@@ -51,6 +51,9 @@ def check_role_hierarchy(current_user_roles: List[str], target_user_roles: List[
 
 def prepare_user_response(users_data):
     """Convert user data and build UserDisplay models - converts _id to id"""
+    from app.core.logger import get_logger
+    logger = get_logger(__name__)
+    
     if isinstance(users_data, dict):
         users_data = [users_data]
     
@@ -58,10 +61,22 @@ def prepare_user_response(users_data):
     for user in users_data:
         # Make a copy to avoid modifying original
         user_copy = user.copy() if isinstance(user, dict) else dict(user)
+        
+        # Skip incomplete user documents that don't have required fields
+        if not user_copy.get('email') or not user_copy.get('hashed_password'):
+            logger.warning(f"[USER MGMT] Skipping incomplete user document: {user_copy.get('_id', 'unknown')}")
+            continue
+        
         # Rename _id to id for response
         if '_id' in user_copy:
             user_copy['id'] = str(user_copy.pop('_id'))
-        results.append(UserDisplay(**user_copy))
+        
+        try:
+            results.append(UserDisplay(**user_copy))
+        except Exception as e:
+            logger.warning(f"[USER MGMT] Failed to convert user document: {e}")
+            continue
+    
     return results[0] if len(results) == 1 else results
 
 
@@ -130,7 +145,7 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
             logger.info(f"[USER MGMT] Returning {len(result) if isinstance(result, list) else 1} users to client")
             return result
         
-        # Admin: returns users in same organism
+        # Admin: returns users in same organism (excluding SuperAdmin users)
         elif "Admin" in user_roles:
             current_organism = current_user_obj.get("organism_id")
             logger.info(f"[USER MGMT] Admin - Org: {current_organism}")
@@ -142,11 +157,12 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
             filtered_users = [
                 user for user in users 
                 if user.get("organism_id") == current_organism
+                and "SuperAdmin" not in user.get("roles", [])
             ]
-            logger.info(f"[USER MGMT] Admin - Filtered to {len(filtered_users)} users in organism")
+            logger.info(f"[USER MGMT] Admin - Filtered to {len(filtered_users)} users in organization (excluding SuperAdmin)")
             return prepare_user_response(filtered_users)
         
-        # Formateur: returns users in same group
+        # Formateur: returns users in same group (excluding SuperAdmin and Admin users)
         elif "Formateur" in user_roles:
             current_group = current_user_obj.get("group_id")
             logger.info(f"[USER MGMT] Formateur - Group: {current_group}")
@@ -158,8 +174,10 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
             filtered_users = [
                 user for user in users 
                 if user.get("group_id") == current_group
+                and "SuperAdmin" not in user.get("roles", [])
+                and "Admin" not in user.get("roles", [])
             ]
-            logger.info(f"[USER MGMT] Formateur - Filtered to {len(filtered_users)} users in group")
+            logger.info(f"[USER MGMT] Formateur - Filtered to {len(filtered_users)} users in group (excluding SuperAdmin and Admin)")
             return prepare_user_response(filtered_users)
         
         # Formé: can only see themselves

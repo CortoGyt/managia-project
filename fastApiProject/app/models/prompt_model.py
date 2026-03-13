@@ -16,7 +16,7 @@ class PromptBase(BaseModel):
 
 class PromptDisplay(PromptBase):
     """Modèle de sortie pour le Dashboard (synchro avec Image/Video)."""
-    id: str = Field(alias="_id")
+    id: str = Field(alias="_id", serialization_alias="id")
     user_email: str
     user_prompt: str
     generated_response: str
@@ -37,9 +37,10 @@ class PromptDisplay(PromptBase):
             return str(v)
         return v
 
-    class Config:
-        populate_by_name = True
-        from_attributes = True
+    model_config = ConfigDict(
+        populate_by_name=True,
+        from_attributes=True,
+    )
 
 class PromptUpdate(BaseModel):
     """Modèle pour les mises à jour partielles."""

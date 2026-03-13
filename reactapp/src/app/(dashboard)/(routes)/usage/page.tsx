@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { Heading } from "@/components/format/heading";
-import { Zap, Coins, LayoutList, History, BarChart3, MessageSquare } from "lucide-react";
+import { Zap, Coins, LayoutList, History, BarChart3, MessageSquare, Users, Building2, Users2 } from "lucide-react";
 import Navbar from "@/components/navbar/navbar";
 import withAuth from "@/src/hocs/withauth";
 import { Card } from "@/components/ui/Card";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 import {
     Table,
     TableBody,
@@ -20,13 +21,14 @@ const BillingPage = () => {
     const [usageData, setUsageData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const authFetch = useAuthFetch();
+    const { user } = useUser();
 
     useEffect(() => {
         const fetchUsage = async () => {
             try {
-                // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+                // ✅ Use the new hierarchy endpoint that respects role-based access control
                 const result = await authFetch<any>(
-                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/my-usage`,
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy`,
                     { method: 'GET' }
                 );
                 if (result && result.data) {
@@ -69,6 +71,27 @@ const BillingPage = () => {
         return Object.values(summary).sort((a: any, b: any) => b.cost - a.cost);
     }, [usageData]);
 
+    // Get access level detail
+    const getAccessLevelInfo = () => {
+        const level = usageData?.access_level;
+        
+        switch(level) {
+            case 'all_users':
+                return { label: 'All Users', icon: Users, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20', desc: 'Viewing all system usage' };
+            case 'organization':
+                return { label: 'Organization', icon: Building2, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20', desc: 'Viewing organization usage' };
+            case 'group':
+                return { label: 'Group', icon: Users2, color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20', desc: 'Viewing group usage' };
+            case 'personal':
+                return { label: 'Personal', icon: MessageSquare, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20', desc: 'Personal usage only' };
+            default:
+                return { label: 'Unknown', icon: BarChart3, color: 'text-gray-600', bg: 'bg-gray-50', desc: 'Usage data' };
+        }
+    };
+
+    const accessInfo = getAccessLevelInfo();
+    const AccessIcon = accessInfo.icon;
+
     return (
         <div className="flex flex-col h-screen bg-white dark:bg-[#111827]">
             <Navbar />
@@ -81,6 +104,15 @@ const BillingPage = () => {
             />
 
             <div className="p-4 lg:p-8 space-y-6 overflow-y-auto">
+
+                {/* ACCESS LEVEL INDICATOR */}
+                <div className={`p-4 rounded-lg border-2 border-dashed ${accessInfo.bg}`}>
+                    <div className="flex items-center gap-3 mb-2">
+                        <AccessIcon className={`w-5 h-5 ${accessInfo.color}`} />
+                        <span className={`font-bold text-sm ${accessInfo.color}`}>{accessInfo.label} Access</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{accessInfo.desc}</p>
+                </div>
                 
                 {/* 1. RÉSUMÉ PAR MODÈLE */}
                 <Card className="border-black/10 dark:border-white/10 overflow-hidden shadow-md">
@@ -124,6 +156,8 @@ const BillingPage = () => {
                             <TableBody>
                                 {loading ? (
                                     <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Calcul des statistiques...</TableCell></TableRow>
+                                ) : modelSummary.length === 0 ? (
+                                    <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Aucune données d&apos;utilisation</TableCell></TableRow>
                                 ) : modelSummary.map((m: any) => (
                                     <TableRow key={m.name} className="hover:bg-gray-50/30 dark:hover:bg-white/5 border-b last:border-0">
                                         <TableCell>
@@ -154,15 +188,24 @@ const BillingPage = () => {
 
                 {/* 2. TABLEAU DÉTAILLÉ */}
                 <Card className="border-black/10 dark:border-white/10 overflow-hidden">
-                    <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-b flex items-center gap-2">
-                        <History className="w-4 h-4" />
-                        <span className="font-semibold text-sm text-muted-foreground">Historique des prompts</span>
+                    <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-b flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <History className="w-4 h-4" />
+                            <span className="font-semibold text-sm text-muted-foreground">Historique des prompts</span>
+                        </div>
+                        {!loading && usageData?.details && (
+                            <span className="text-xs text-muted-foreground font-mono">{usageData.details.length} entrées</span>
+                        )}
                     </div>
                     
                     <div className="overflow-x-auto opacity-80">
                         <Table>
                             <TableHeader>
                                 <TableRow className="bg-transparent hover:bg-transparent text-[11px]">
+                                    {/* Show user email column for non-personal access levels */}
+                                    {usageData?.access_level !== 'personal' && (
+                                        <TableHead className="w-[150px]">Utilisateur</TableHead>
+                                    )}
                                     <TableHead className="w-[120px]">Date</TableHead>
                                     <TableHead>Modèle</TableHead>
                                     <TableHead className="hidden md:table-cell">Prompt</TableHead>
@@ -172,9 +215,15 @@ const BillingPage = () => {
                             </TableHeader>
                             <TableBody>
                                 {loading ? (
-                                    <TableRow><TableCell colSpan={5} className="text-center py-10">Chargement...</TableCell></TableRow>
-                                ) : usageData?.details?.map((item: any) => (
+                                    <TableRow><TableCell colSpan={6} className="text-center py-10">Chargement...</TableCell></TableRow>
+                                ) : !usageData?.details || usageData.details.length === 0 ? (
+                                    <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground">Aucun historique disponible</TableCell></TableRow>
+                                ) : usageData.details.map((item: any) => (
                                     <TableRow key={item.id} className="hover:bg-gray-50/50 dark:hover:bg-white/5">
+                                        {/* Show user email for non-personal access */}
+                                        {usageData.access_level !== 'personal' && (
+                                            <TableCell className="text-xs text-blue-600 font-mono">{item.user_email || 'N/A'}</TableCell>
+                                        )}
                                         <TableCell className="text-[10px] text-muted-foreground">
                                             {new Date(item.created_at).toLocaleDateString()}
                                         </TableCell>

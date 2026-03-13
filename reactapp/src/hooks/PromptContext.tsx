@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { Message, PromptContextType } from '@/types';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 
@@ -19,6 +20,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [activeTextModels, setActiveTextModels] = useState<any[]>([]);
   const [activeVideoModels, setActiveVideoModels] = useState<any[]>([]);
   const authFetch = useAuthFetch();
+  const pathname = usePathname();
 
   // Fonction pour charger les modèles dynamiquement ---
   const fetchActiveModels = useCallback(async (type: 'image' | 'text') => {
@@ -60,11 +62,20 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [authFetch]);
 
   useEffect(() => {
-    // On charge tout au démarrage
-    fetchPrompts(true);
-    fetchActiveModels('image');
-    fetchActiveModels('text');
-  }, [fetchPrompts, fetchActiveModels]);
+    // Skip loading data on auth pages (login, signup, password reset, etc.)
+    // These pages don't require user prompts or models and would cause 401 errors
+    const isAuthPage = pathname?.includes('/sign-in') || 
+                       pathname?.includes('/sign-up') || 
+                       pathname?.includes('/auth/') ||
+                       pathname?.includes('/landing');
+    
+    if (!isAuthPage) {
+      // On charge tout au démarrage
+      fetchPrompts(true);
+      fetchActiveModels('image');
+      fetchActiveModels('text');
+    }
+  }, [fetchPrompts, fetchActiveModels, pathname]);
 
   return (
     <PromptContext.Provider value={{ 

@@ -52,7 +52,7 @@ class ImageCRUD:
             "user_email": user_email,
             "cost": result.get("cost", 0.0),
             "tokens_in": self._count_tokens(prompt),
-            "modelused": model_instance.model_path or model_instance.provider,
+            "modelused": model_instance.model,
             "type": "image",
             "created_at": datetime.now(timezone.utc)
         }
@@ -69,16 +69,13 @@ class ImageCRUD:
             # On trie par date décroissante (plus récent en premier)
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
             
-            valid_images = []
+            images = []
             for img in cursor:
                 # On transforme l'ObjectId en string pour le frontend
                 img["_id"] = str(img["_id"])
-                
-                # On n'ajoute l'image que si elle est encore "valide"
-                if self.is_image_valid(img.get('created_at')):
-                    valid_images.append(img)
+                images.append(img)
                     
-            return valid_images
+            return images
         except Exception as e:
             print(f"Erreur lors de la récupération des images: {e}")
             return []

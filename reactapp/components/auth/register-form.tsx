@@ -78,10 +78,19 @@ const RegisterForm = () => {
   const [sessionToken, setSessionToken] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = searchParams.get("session_token");
+    let token = searchParams.get("session_token");
+    
+    // Fallback: if searchParams doesn't have it, try window.location.search
+    if (!token && typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      token = params.get("session_token");
+    }
+    
     if (!token) {
+      console.log("RegisterForm - No token found, redirecting to /sign-in");
       router.push("/sign-in");
     } else {
+      console.log("RegisterForm - Token found, setting session token");
       setSessionToken(token);
     }
   }, [searchParams, router]);

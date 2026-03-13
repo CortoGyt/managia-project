@@ -1,0 +1,10 @@
+[
+    {
+        "nom": "test",
+        "adresse": "123 Test Street",
+        "ville": "Test City",
+        "code_postal": "12345",
+        "contact": "contact@test.org",
+        "created_at": "2026-03-13T00:00:00Z"
+    }
+]

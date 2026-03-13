@@ -52,10 +52,14 @@ class ModelServices:
             model (dict): Le document dictionnaire provenant de MongoDB.
 
         Returns:
-            dict: Le dictionnaire transformé avec un champ 'id' (string) à la place de '_id'.
+            dict: Le dictionnaire transformé avec les champs 'id' et 'name'.
         """
         model_copy = model.copy()
+        # Convert _id to id
         model_copy["id"] = str(model_copy.pop("_id"))
+        # Map display_name to name for frontend compatibility
+        if "display_name" in model_copy:
+            model_copy["name"] = model_copy.pop("display_name")
         return model_copy
 
 # Instance globale des services
@@ -109,6 +113,25 @@ async def get_all_models(current_user=Security(get_current_user)):
     # AJOUT DU await ICI
     models = await model_services.model_crud.list_models()
     return [model_services.transform_model(m) for m in models]
+
+@router.get("/active")
+async def get_all_active_models():
+    """
+    Récupère tous les modèles actuellement activés (public).
+
+    Cette route permet au front-end de récupérer tous les modèles disponibles
+    pour déterminer le type d'un modèle sélectionné.
+
+    Returns:
+        list[dict]: La liste de tous les modèles actifs.
+    """
+    try:
+        models = model_services.model_crud.list_models()
+        active_models = [m for m in models if m.get("is_active", False)]
+        return [model_services.transform_model(m) for m in active_models]
+    except Exception as e:
+        print(f"Erreur Backend: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/active/{model_type}")
 async def get_active_models(model_type: str):

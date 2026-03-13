@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { Message } from '@/types';
 
 const formSchema = z.object({
   user_prompt: z.string().min(1, 'Le prompt ne peut pas être vide'),
@@ -19,11 +20,6 @@ const formSchema = z.object({
 });
 
 type FormSchemaType = z.infer<typeof formSchema>;
-
-interface Message {
-  role: string;
-  content: string;
-}
 
 interface PromptFormProps {
   onMessageReceived: (userMessage: Message, apiResponseMessage: Message) => void;
@@ -96,19 +92,25 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
   
       const data = result.data;
+      console.log('📨 API Response received:', data);
+      console.log('Generated response field:', data?.generated_response);
   
       if (data && data.generated_response) {
         const apiResponseMessage: Message = {
           role: 'assistant',
           content: data.generated_response,
+          modelused: data.modelused,
         };
+        console.log('✅ Calling onMessageReceived with:', { userMessage, apiResponseMessage });
         onMessageReceived(userMessage, apiResponseMessage);
+      } else {
+        console.warn('⚠️ No generated_response in data:', data);
       }
   
       form.reset();
       setSelectedImage(null);
     } catch (error) {
-      console.error('Erreur lors de la requête', error);
+      console.error('❌ Erreur lors de la requête', error);
     }
   };
 

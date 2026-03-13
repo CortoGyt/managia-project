@@ -9,6 +9,11 @@ from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
 from app.models.prompt_model import PromptUpdate
 
+# Mapping for backward compatibility with old model_path values
+MODEL_ID_MAPPING = {
+    "mistral-small": ["mistral-small", "small"],
+}
+
 class PromptCRUD:
     def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().prompt_collection
@@ -60,7 +65,7 @@ class PromptCRUD:
             "user_email": user_email,
             "user_prompt": user_prompt,
             "generated_response": generated_response,
-            "modelused": model_instance.model_path,
+            "modelused": model_instance.model,
             "page": page,
             "image_name": file_data["image_name"],
             "cost": eden_res.get("cost", 0.0),
@@ -96,15 +101,19 @@ class PromptCRUD:
     
     def get_prompts_by_user_model_page(self, email: str, model_id: str, page: str):
         """Filtre précis pour la fenêtre de conversation."""
+        # Support both new model_id and old model_path values for backward compatibility
+        model_variants = MODEL_ID_MAPPING.get(model_id, [model_id])
         return list(self.db.find({
             "user_email": email,
-            "modelused": model_id,
+            "modelused": {"$in": model_variants},
             "page": page
         }).sort("created_at", -1))
 
     def get_prompts_by_user_model(self, email: str, model_id: str):
         """Filtre par modèle uniquement."""
+        # Support both new model_id and old model_path values for backward compatibility
+        model_variants = MODEL_ID_MAPPING.get(model_id, [model_id])
         return list(self.db.find({
             "user_email": email,
-            "modelused": model_id
+            "modelused": {"$in": model_variants}
         }).sort("created_at", -1))

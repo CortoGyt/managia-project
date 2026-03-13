@@ -22,8 +22,10 @@ import { Button } from '@/components/ui/button';
 import InviteModal from '@/components/settings/dashboard/invitemodal';
 import UserUpdateForm from "@/components/settings/dashboard/userupdateform";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from '@/components/user/UserContext';
 
 const ActiveUsersAdmin: React.FC = () => {
+  const { user: currentUser } = useUser();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +102,18 @@ const ActiveUsersAdmin: React.FC = () => {
   if (error) {
     return <p>{error}</p>;
   }
+  const canManageUser = (user: User): boolean => {
+    // SuperAdmin can manage anyone
+    if (currentUser?.roles?.includes('SuperAdmin')) {
+      return true;
+    }
+    // Non-SuperAdmin cannot manage SuperAdmin users
+    if (user.roles?.includes('SuperAdmin')) {
+      return false;
+    }
+    return true;
+  };
+
   const handleSendInvite = async (email: string) => {
     try {
       // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
@@ -202,12 +216,18 @@ const ActiveUsersAdmin: React.FC = () => {
                 </TableCell>
                 <TableCell>{user.is_active ? 'En ligne' : 'Hors ligne'}</TableCell>
                 <TableCell>
-                  <Button onClick={() => handleUpdateClick(user)}>
-                    Modifier
-                  </Button>
-                  <Button onClick={() => handleDeleteUser(user._id, user.email, user.roles[0])} className="bg-red-500 text-white p-2 m-2">
-                    Supprimer
-                  </Button>
+                  {canManageUser(user) ? (
+                    <>
+                      <Button onClick={() => handleUpdateClick(user)}>
+                        Modifier
+                      </Button>
+                      <Button onClick={() => handleDeleteUser(user._id, user.email, user.roles[0])} className="bg-red-500 text-white p-2 m-2">
+                        Supprimer
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="text-gray-500 text-sm">Cannot manage SuperAdmin</span>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -220,6 +240,7 @@ const ActiveUsersAdmin: React.FC = () => {
           onClose={() => setIsModalOpen(false)}
           user={selectedUser}
           onUpdate={handleUpdate}
+          currentUserRole={currentUser?.roles}
         />
       )}
     </Card>

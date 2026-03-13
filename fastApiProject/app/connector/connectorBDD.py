@@ -107,6 +107,8 @@ class MongoAccess:
         Si une collection n'existe pas, elle est créée. Pour la collection 'documentation_db',
         les documents sont insérés après la création. Pour la collection 'users_db', les superadmins
         sont créés après la création de la collection.
+        
+        NOTE: No placeholder documents are used. Collections are created on first insert.
         """
         required_collections = ['users_db', 'sessions_db', 'prompt_db',
                                 "documentation_db", "commentaire_db", "image_db", "video_db", 
@@ -116,9 +118,7 @@ class MongoAccess:
 
         for collection_name in required_collections:
             if collection_name not in existing_collections:
-                self.db.create_collection(collection_name)
-                self.db[collection_name].insert_one({"_init": True})
-                print(f"Collection '{collection_name}' créée.")
+                print(f"Collection '{collection_name}' en cours de création...")
                 if collection_name == "documentation_db":
                     self.populate_documentation_collection()
                     print(
@@ -127,6 +127,17 @@ class MongoAccess:
                     self.create_superadmin()
                     print(
                         f"Collection '{collection_name}' créée et superadmins créés avec succès.")
+                elif collection_name == "models_config_db":
+                    self.populate_models_config_collection()
+                    print(
+                        f"Collection '{collection_name}' créée et modèles insérés avec succès.")
+                elif collection_name == "organismes_db":
+                    self.populate_organismes_collection()
+                    print(
+                        f"Collection '{collection_name}' créée et organismes insérés avec succès.")
+                else:
+                    self.db.create_collection(collection_name)
+                    print(f"Collection '{collection_name}' créée.")
             else:
                 print(f"Collection '{collection_name}' existe déjà.")
 
@@ -139,6 +150,26 @@ class MongoAccess:
             documentation_links = json.load(file)
         self.documentation_collection.insert_many(documentation_links)
         print("Documents insérés dans 'documentation_db' avec succès.")
+
+    def populate_models_config_collection(self):
+        """
+        Insère les configurations des modèles dans la collection 'models_config_db'.
+        """
+        json_path = os.path.join(os.path.dirname(__file__), 'models_config.json')
+        with open(json_path) as file:
+            models_config = json.load(file)
+        self.models_config_collection.insert_many(models_config)
+        print("Modèles insérés dans 'models_config_db' avec succès.")
+
+    def populate_organismes_collection(self):
+        """
+        Insère les organismes dans la collection 'organismes_db'.
+        """
+        json_path = os.path.join(os.path.dirname(__file__), 'organismes_seed.json')
+        with open(json_path) as file:
+            organismes = json.load(file)
+        self.organismes_collection.insert_many(organismes)
+        print("Organismes insérés dans 'organismes_db' avec succès.")
 
     def create_superadmin(self):
         """

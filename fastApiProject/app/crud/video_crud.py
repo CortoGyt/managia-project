@@ -44,7 +44,7 @@ class VideoCRUD:
             "user_email": user_email,
             "cost": eden_res.get("cost", 0.0),
             "tokens_in": self._count_tokens(prompt),
-            "modelused": model_instance.model_path,
+            "modelused": model_instance.model,
             "type": "video",
             "created_at": datetime.now(timezone.utc)
         }
@@ -73,19 +73,40 @@ class VideoCRUD:
                 )
                 print(f"BDD MISE À JOUR : Vidéo prête pour {public_id}", flush=True)
             else:
-                self.db.update_one({"_id": target_id}, {"$set": {"video_url": "FAILED"}})
+                # URL is None, so there was an error
+                self.db.update_one(
+                    {"_id": target_id},
+                    {"$set": {
+                        "video_url": "FAILED",
+                        "cost": final_cost,
+                        "status": "FAILED"
+                    }}
+                )
+                print(f"BDD MISE À JOUR : Vidéo échouée pour {public_id}", flush=True)
         except Exception as e:
             print(f"ERREUR CRITIQUE FOND : {e}")
+            # Update with error status
+            try:
+                target_id = ObjectId(db_id) if isinstance(db_id, str) else db_id
+                self.db.update_one(
+                    {"_id": target_id},
+                    {"$set": {
+                        "video_url": "FAILED",
+                        "status": "FAILED",
+                        "error": str(e)
+                    }}
+                )
+            except Exception as inner_e:
+                print(f"Impossible de mettre à jour l'erreur: {inner_e}")
 
     async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
-        """Récupère les vidéos valides pour un utilisateur."""
-        cursor = self.db.find({"user_email": user_email})
-        valid_videos = []
+        """Récupère les vidéos pour un utilisateur."""
+        cursor = self.db.find({"user_email": user_email}).sort("created_at", -1)
+        videos = []
         for v in cursor:
             v["_id"] = str(v["_id"])
-            if self.is_video_valid(v.get('created_at')):
-                valid_videos.append(v)
-        return valid_videos
+            videos.append(v)
+        return videos
 
     async def delete_video_by_id(self, video_id: str) -> Dict[str, str]:
         """Supprime une vidéo par son ID."""
