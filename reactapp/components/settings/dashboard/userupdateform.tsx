@@ -82,13 +82,13 @@ const UserUpdateForm: React.FC<UserUpdateFormProps> = ({ isOpen, onClose, user, 
           </div>
           <div className="mb-4">
             <label htmlFor="roles" className="block text-sm font-medium text-gray-700">Roles</label>
-            <Select onValueChange={(value) => setValue('roles', [value])}>
+            <Select onValueChange={(value) => setValue('roles', [value])} defaultValue={user.roles?.[0] || ''}>
               <SelectTrigger>
                 <SelectValue placeholder="Sélectionner un rôle" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
-                <SelectItem value="Formateur">Admin</SelectItem>
+                <SelectItem value="Admin">Admin</SelectItem>
                 <SelectItem value="Formateur">Formateur</SelectItem>
                 <SelectItem value="Formé">Formé</SelectItem>
                 <SelectItem value="Banni">Banni</SelectItem>

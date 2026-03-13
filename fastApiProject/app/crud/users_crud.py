@@ -32,7 +32,7 @@ class UserCRUD:
             HTTPException: Si l'email est déjà enregistré dans la base de données.
 
         Returns:
-            dict: Les données de l'utilisateur créé, avec le mot de passe haché et les rôles par défaut si non spécifiés.
+            dict: Les données de l'utilisateur créé avec hashed_password set to PENDING.
         """
         if self.db.find_one({"email": user_data.email}):
             logger.warning(f"Tentative de duplication d'email : {user_data.email}")
@@ -40,9 +40,11 @@ class UserCRUD:
         
         user_data_dict = user_data.dict()
         
-        # ✓ HASH THE PASSWORD HERE, NOT IN VALIDATOR
-        plain_password = user_data_dict.pop('password')
-        user_data_dict["hashed_password"] = hash_password(plain_password)
+        # Remove password field (not stored) - hashed_password is already forced to "PENDING" by model validator
+        user_data_dict.pop('password', None)
+        
+        # Ensure hashed_password is set to PENDING (should already be set by model validator)
+        user_data_dict["hashed_password"] = "PENDING"
         
         user_data_dict["is_active"] = False 
         user_data_dict["created_at"] = datetime.datetime.utcnow()

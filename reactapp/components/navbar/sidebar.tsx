@@ -92,7 +92,7 @@ const Sidebar = () => {
     const visibleRoutes = routes.filter(route => {
         if (route.adminOnly) {
             return user?.roles?.some(role => 
-                ["SuperAdmin", "Admin"].includes(role)
+                ["SuperAdmin", "Admin", "Formateur"].includes(role)
             );
         }
         return true;

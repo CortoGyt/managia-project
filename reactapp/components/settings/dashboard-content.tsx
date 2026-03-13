@@ -22,6 +22,13 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     if (!user) {
       fetchUserData();
+    } else {
+      console.log('[Dashboard] User loaded:', {
+        email: user.email,
+        roles: user.roles,
+        rolesType: typeof user.roles,
+        rolesIsArray: Array.isArray(user.roles)
+      });
     }
   }, [user, fetchUserData]);
 
@@ -64,12 +71,12 @@ const Dashboard: React.FC = () => {
             <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
           </>
         )}
-        {user.roles.includes('Formateur') && (
+        {user.roles.includes('Admin') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
-            <Link href="?section=users" className="hover:font-semibold">Liste Utilisateurs</Link>
+            <Link href="?section=users-admin" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
             <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>

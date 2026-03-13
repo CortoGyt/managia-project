@@ -25,7 +25,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(null);
       }
     } catch (error) {
-      console.error('Erreur lors de la récupération des données utilisateur', error);
+      console.error('Error fetching user data', error);
       setUser(null); // Optionally reset user to null on error
     }
   }, [authFetch]);

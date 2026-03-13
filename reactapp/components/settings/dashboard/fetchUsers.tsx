@@ -31,8 +31,9 @@ const ActiveUsers: React.FC = () => {
     const fetchUsers = async () => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        // Call management endpoint with proper role-based filtering
         const result = await authFetch<User[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/accessible`,
           { method: 'GET' }
         );
         
@@ -77,7 +78,7 @@ const ActiveUsers: React.FC = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
-            <SelectItem value="Formateur">Admin</SelectItem>
+            <SelectItem value="Admin">Admin</SelectItem>
             <SelectItem value="Formateur">Formateur</SelectItem>
             <SelectItem value="Formé">Formé</SelectItem>
             <SelectItem value="Banni">Banni</SelectItem>

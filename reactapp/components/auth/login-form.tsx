@@ -18,46 +18,14 @@ import { Button } from "../ui/button";
 import { z } from "zod";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUser } from "@/components/user/UserContext";
 
-
- async function handleSubmit(data: z.infer<typeof LoginSchema>, setError: (arg0: string) => void, router: any, setLoading: (arg0: boolean) => void) {
-  setLoading(true);
-  setError("");
-
-  const { email, password } = data;
-
-  const params = new URLSearchParams();
-  params.append("username", email);
-  params.append("password", password);
-
-  try {
-    console.log("API BASE URL =", process.env.NEXT_PUBLIC_API_BASE_URL);
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login/token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: params,
-      credentials: 'include', // ✅ Send/receive HttpOnly cookie
-    });
-
-    if (response.ok) {
-      // ✅ Token is now in HttpOnly cookie - no need to store in localStorage
-      // The cookie will be automatically sent with subsequent requests via credentials: 'include'
-      router.push("/dashboard");
-    } else {
-      const result = await response.json();
-      setError(result.message || "An error occurred. Please try again.");
-    }
-  } catch (err) {
-    setError("An error occurred. Please try again.");
-  } finally {
-    setLoading(false);
-  }
-}
 
 const LoginForm = () => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const [error, setError] = useState("");
+  const { fetchUserData } = useUser();
 
   const form = useForm({
     resolver: zodResolver(LoginSchema),
@@ -66,6 +34,45 @@ const LoginForm = () => {
       password: "",
     },
   });
+
+  const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
+    setLoading(true);
+    setError("");
+
+    const { email, password } = data;
+
+    const params = new URLSearchParams();
+    params.append("username", email);
+    params.append("password", password);
+
+    try {
+      console.log("API BASE URL =", process.env.NEXT_PUBLIC_API_BASE_URL);
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: params,
+        credentials: 'include', // ✅ Send/receive HttpOnly cookie
+      });
+
+      if (response.ok) {
+        // ✅ Token is now in HttpOnly cookie - no need to store in localStorage
+        // The cookie will be automatically sent with subsequent requests via credentials: 'include'
+        
+        // ✅ IMPORTANT: Fetch user data immediately after login so UserContext is updated with new user's roles
+        await fetchUserData();
+        
+        router.push("/dashboard");
+      } else {
+        const result = await response.json();
+        setError(result.message || "An error occurred. Please try again.");
+      }
+    } catch (err) {
+      setError("An error occurred. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   return (
     <CardWrapper
@@ -76,7 +83,7 @@ const LoginForm = () => {
     >
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit((data) => handleSubmit(data, setError, router, setLoading))}
+          onSubmit={form.handleSubmit(handleSubmit)}
           className="space-y-6"
         >
           <div className="space-y-4">

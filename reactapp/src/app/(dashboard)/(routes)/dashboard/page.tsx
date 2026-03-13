@@ -87,7 +87,7 @@ const DashboardPage = () => {
     const visibleTools = tools.filter(tool => {
         if (tool.adminOnly) {
             return user?.roles?.some(role => 
-                ["SuperAdmin", "Admin"].includes(role)
+                ["SuperAdmin", "Admin", "Formateur"].includes(role)
             );
         }
         return true;

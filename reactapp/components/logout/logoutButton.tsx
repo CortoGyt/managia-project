@@ -10,7 +10,7 @@ import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 
 const LogoutButton = () => {
-  const { user } = useUser();
+  const { user, setUser } = useUser();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLogout, setIsLogout] = useState(false);
   const [shouldFetch, setShouldFetch] = useState(false);
@@ -31,6 +31,8 @@ const LogoutButton = () => {
     } catch (error) {
       console.error('Error during logout:', error);
     } finally {
+      // Clear user context before redirecting
+      setUser(null);
       // Redirect to login regardless of API response
       router.push('/sign-in');
     }

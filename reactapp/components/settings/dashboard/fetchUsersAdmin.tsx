@@ -37,7 +37,8 @@ const ActiveUsersAdmin: React.FC = () => {
     const fetchUsers = async () => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-        const result = await authFetch<User[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
+        // Call management endpoint with proper role-based filtering
+        const result = await authFetch<User[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/accessible`, {
           method: 'GET',
         });
         
@@ -74,7 +75,8 @@ const ActiveUsersAdmin: React.FC = () => {
     const fetchUsers = async () => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-        const result = await authFetch<User[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/`, {
+        // Call management endpoint with proper role-based filtering
+        const result = await authFetch<User[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/accessible`, {
           method: 'GET',
         });
         
@@ -120,8 +122,8 @@ const ActiveUsersAdmin: React.FC = () => {
       alert('Failed to send invitation. Please try again.');
     }
   };
-  const handleDeleteUser = async (userId: string, role: string) => {
-    // Empêche la suppression d'un SuperAdmin
+  const handleDeleteUser = async (userId: string, userEmail: string, role: string) => {
+    // Frontend check: prevent deletion of SuperAdmin
     if (role === 'SuperAdmin') {
       alert("Impossible de supprimer un SuperAdmin.");
       return;
@@ -129,7 +131,8 @@ const ActiveUsersAdmin: React.FC = () => {
     if (confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/delete/${userId}`, {
+        // Call the management endpoint with proper role-based logic
+        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/delete/${userEmail}`, {
           method: 'DELETE',
         });
 
@@ -171,7 +174,7 @@ const ActiveUsersAdmin: React.FC = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
-            <SelectItem value="Formateur">Admin</SelectItem>
+            <SelectItem value="Admin">Admin</SelectItem>
             <SelectItem value="Formateur">Formateur</SelectItem>
             <SelectItem value="Formé">Formé</SelectItem>
             <SelectItem value="Banni">Banni</SelectItem>
@@ -202,7 +205,7 @@ const ActiveUsersAdmin: React.FC = () => {
                   <Button onClick={() => handleUpdateClick(user)}>
                     Modifier
                   </Button>
-                  <Button onClick={() => handleDeleteUser(user._id, user.roles[0])} className="bg-red-500 text-white p-2 m-2">
+                  <Button onClick={() => handleDeleteUser(user._id, user.email, user.roles[0])} className="bg-red-500 text-white p-2 m-2">
                     Supprimer
                   </Button>
                 </TableCell>

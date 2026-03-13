@@ -1,7 +1,7 @@
 import re
 
 from bson import ObjectId
-from pydantic import BaseModel, Field, validator, SecretStr, ConfigDict
+from pydantic import BaseModel, Field, validator, SecretStr, ConfigDict, model_validator, field_validator
 from typing import Optional, List
 
 from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
@@ -18,12 +18,15 @@ class UserBase(BaseModel):
     """
     Classe de base pour les modèles d'utilisateur. Contient les champs communs à tous les modèles d'utilisateur.
     """
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+    
     email: str
     hashed_password: str
     is_active: bool = True
     is_configured: bool = False
     roles: List[str] = Field(default_factory=lambda: [DEFAULT_ROLE])
-    organism_id: str = Field(alias="organism")
+    organism_id: Optional[str] = Field(default=None, alias="organism")
+    group_id: Optional[str] = None  # Group is a subdivision of organism, used for Formateur access control
 
     @validator('email')
     def validate_email_field(cls, value):
@@ -62,21 +65,19 @@ class UserBase(BaseModel):
             raise ValueError(f"{value} n'est pas un rôle valide")
         return value
 
-    class Config:
-        populate_by_name = True
-        json_encoders = {
-            ObjectId: str
-        }
-
 
 # Modèle pour la création d'un utilisateur, inclut le mot de passe
 class UserCreate(UserBase):
     """
-    Modèle pour la création d'un utilisateur. Inclut un champ pour le mot de passe.
-    ✓ NOTE: Le password n'est PAS haché ici, seulement validé.
+    Modèle pour la création d'un utilisateur. Inclut un champ optionnel pour le mot de passe.
+    ✓ NOTE: Le password est optionnel. Lorsqu'il n'est pas fourni, l'utilisateur est créé avec le statut "PENDING".
+    Cela signifie que l'utilisateur doit définir son mot de passe via le lien de réinitialisation envoyé par email.
     Le hashing se fera dans le CRUD pour éviter les erreurs de validation.
+    ✓ hashed_password défaut à 'PENDING' pour tous les nouveaux utilisateurs
+    ✓ organisation_id est optionnel - sera validé au niveau du endpoint
     """
-    password: str
+    hashed_password: str = "PENDING"  # Default to PENDING - will be set for all new users
+    password: Optional[str] = None
 
     @validator('password')
     def validate_password_field(cls, value: str) -> str:
@@ -92,6 +93,8 @@ class UserCreate(UserBase):
         Returns:
             str: Le mot de passe validé (non haché, le hashing se fera dans le CRUD).
         """
+        if value is None:
+            return value
         is_valid, error_message = validate_password(value)
         if not is_valid:
             raise ValueError(error_message)
@@ -103,7 +106,21 @@ class UserDisplay(UserBase):
     """
     Modèle pour l'affichage des informations d'un utilisateur. Inclut l'ID de l'utilisateur.
     """
-    id: Optional[str] = Field(default=None)
+    model_config = ConfigDict(
+        populate_by_name=True,
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "email": "johndoe@example.com",
+                "is_active": False,
+                "id": "507f1f77bcf86cd799439011",
+                "roles": ["SuperAdmin"],
+                "hashed_password": "hashed_password_here"
+            }
+        }
+    )
+    
+    id: Optional[str] = Field(default=None, alias="_id")
 
     # Utiliser un validateur pour convertir l'ObjectId en str si nécessaire
     @validator('id', pre=True, allow_reuse=True)
@@ -123,34 +140,15 @@ class UserDisplay(UserBase):
             return str(value)
         return value
 
-    class Config:
-        populate_by_name = True
-        json_encoders = {
-            ObjectId: str
-        }
-        json_schema_extra = {
-            "example": {
-                "email": "johndoe@example.com",
-                "is_active": False,
-                "id": "507f1f77bcf86cd799439011",
-                "roles": ["SuperAdmin"],
-                "hashed_password": "hashed_password_here"
-            }
-        }
-
 
 class UserInDB(UserBase):
     """
     Modèle pour les utilisateurs stockés dans la base de données. Inclut le mot de passe haché.
     """
-    hashed_password: SecretStr
-
-    class Config:
-        populate_by_name = True
-        json_encoders = {
-            ObjectId: str
-        }
-        json_schema_extra = {
+    model_config = ConfigDict(
+        populate_by_name=True,
+        from_attributes=True,
+        json_schema_extra={
             "example": {
                 "email": " email@mail.fr",
                 "is_active": False,
@@ -158,9 +156,12 @@ class UserInDB(UserBase):
                 "roles": ["SuperAdmin"],
                 "hashed_password": "hashed_password_here",
                 "organisme_id" : "Isen Ouest"
-            }
-            , "title": "UserInDB"
+            },
+            "title": "UserInDB"
         }
+    )
+    
+    hashed_password: SecretStr
 
 
 # Modèle pour les opérations de mise à jour
@@ -168,13 +169,12 @@ class UserUpdate(BaseModel):
     """
     Modèle pour la mise à jour des informations d'un utilisateur. Permet de modifier le nom d'utilisateur, l'email et l'état actif.
     """
+    model_config = ConfigDict(arbitrary_types_allowed=False)
+    
     email: Optional[str] = None
     is_active: Optional[bool] = None
     roles: Optional[list] = None
-
-    class Config:
-        arbitrary_types_allowed = False
-        json_encoders = {ObjectId: str}
+    group_id: Optional[str] = None
 
 
 # Modèle pour le changement de mot de passe

@@ -38,11 +38,12 @@ const UsersManagementPage = () => {
     roles: ["Formé"],
     is_active: true,
     organism_id: "",
+    group_id: "",
   });
 
   // Check authorization
   useEffect(() => {
-    if (currentUser && !["SuperAdmin", "Admin"].includes(currentUser.roles?.[0])) {
+    if (currentUser && !currentUser.roles?.some(role => ["SuperAdmin", "Admin", "Formateur"].includes(role))) {
       router.push("/dashboard");
     }
   }, [currentUser, router]);
@@ -75,8 +76,15 @@ const UsersManagementPage = () => {
 
   // Handle creating new user
   const handleCreateUser = async () => {
+    // Validate required fields
     if (!formData.email || !formData.organism_id) {
       alert("Email and Organization are required");
+      return;
+    }
+
+    // Group is required for Formateur and Formé roles
+    if (["Formateur", "Formé"].includes(formData.roles[0]) && !formData.group_id) {
+      alert(`Group is required for ${formData.roles[0]} role`);
       return;
     }
 
@@ -90,8 +98,8 @@ const UsersManagementPage = () => {
             roles: formData.roles,
             is_active: formData.is_active,
             organism_id: formData.organism_id,
-            hashed_password: "PENDING",
-            password: "TempPassword123!",
+            group_id: formData.group_id || null,
+            // No password sent - backend will set to PENDING and send password reset email
           }),
         }
       );
@@ -112,6 +120,12 @@ const UsersManagementPage = () => {
     const user = users.find((u) => u.email === email);
     if (!user) return;
 
+    // Group is required for Formateur and Formé roles
+    if (["Formateur", "Formé"].includes(formData.roles[0]) && !formData.group_id) {
+      alert(`Group is required for ${formData.roles[0]} role`);
+      return;
+    }
+
     try {
       const result = await authFetch<User>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/update/${email}`,
@@ -120,6 +134,7 @@ const UsersManagementPage = () => {
           body: JSON.stringify({
             roles: formData.roles,
             is_active: formData.is_active,
+            group_id: formData.group_id || null,
           }),
         }
       );
@@ -163,6 +178,7 @@ const UsersManagementPage = () => {
       roles: ["Formé"],
       is_active: true,
       organism_id: "",
+      group_id: "",
     });
     setEditingId(null);
     setIsCreating(false);
@@ -174,7 +190,8 @@ const UsersManagementPage = () => {
       email: user.email,
       roles: user.roles || ["Formé"],
       is_active: user.is_active,
-      organism_id: "",
+      organism_id: user.organism_id || "",
+      group_id: user.group_id || "",
     });
   };
 
@@ -183,7 +200,7 @@ const UsersManagementPage = () => {
     setIsCreating(true);
   };
 
-  if (!currentUser || !["SuperAdmin", "Admin"].includes(currentUser.roles?.[0])) {
+  if (!currentUser || !["SuperAdmin", "Admin", "Formateur"].includes(currentUser.roles?.[0])) {
     return null;
   }
 
@@ -227,18 +244,6 @@ const UsersManagementPage = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">Organization</label>
-                <Input
-                  placeholder="Organization ID"
-                  value={formData.organism_id}
-                  onChange={(e) =>
-                    setFormData({ ...formData, organism_id: e.target.value })
-                  }
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                />
-              </div>
-
-              <div>
                 <label className="block text-sm font-medium mb-2">Role</label>
                 <Select
                   value={formData.roles[0]}
@@ -261,6 +266,32 @@ const UsersManagementPage = () => {
                   </SelectContent>
                 </Select>
               </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Organization</label>
+                <Input
+                  placeholder="Organization ID"
+                  value={formData.organism_id}
+                  onChange={(e) =>
+                    setFormData({ ...formData, organism_id: e.target.value })
+                  }
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                />
+              </div>
+
+              {["Formateur", "Formé"].includes(formData.roles[0]) && (
+                <div>
+                  <label className="block text-sm font-medium mb-2">Group</label>
+                  <Input
+                    placeholder="Group ID"
+                    value={formData.group_id}
+                    onChange={(e) =>
+                      setFormData({ ...formData, group_id: e.target.value })
+                    }
+                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                  />
+                </div>
+              )}
 
               <div className="flex items-center gap-2 mt-6">
                 <input

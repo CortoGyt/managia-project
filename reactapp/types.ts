@@ -80,9 +80,12 @@ export interface CardWrapperProps {
 // Interface pour les propriétés du composant User
 export interface User {
   _id: string; // Identifiant unique de l'utilisateur
+  id?: string; // Identifiant unique de l'utilisateur (alternative)
   email: string; // Adresse e-mail de l'utilisateur
   is_active: boolean; // Statut d'activation de l'utilisateur
   roles: string[]; // Rôle de l'utilisateur
+  organism_id?: string; // Identifiant de l'organisation
+  group_id?: string; // Identifiant du groupe (subdivision de l'organisation)
 }
 
 // Interface pour les propriétés du composant Session
