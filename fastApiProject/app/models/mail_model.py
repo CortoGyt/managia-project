@@ -1,12 +1,12 @@
 import re
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, field_validator
 
 
 class InviteRequest(BaseModel):
     email: str  # Utilise le type EmailStr de Pydantic pour validation
     session_name: str
 
-    @validator('email')
+    @field_validator('email')
     def validate_email(cls, value):
         """
         Valide que l'adresse email est dans un format correct.

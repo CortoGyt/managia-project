@@ -1,7 +1,7 @@
 import re
 
 from bson import ObjectId
-from pydantic import BaseModel, Field, validator, SecretStr, ConfigDict, model_validator, field_validator
+from pydantic import BaseModel, Field, SecretStr, ConfigDict, model_validator, field_validator
 from typing import Optional, List
 
 from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
@@ -28,7 +28,7 @@ class UserBase(BaseModel):
     organism_id: Optional[str] = Field(default=None, alias="organism")
     group_id: Optional[str] = None  # Group is a subdivision of organism, used for Formateur access control
 
-    @validator('email')
+    @field_validator('email')
     def validate_email_field(cls, value):
         """
         Valide que l'adresse email est dans un format correct.
@@ -46,7 +46,7 @@ class UserBase(BaseModel):
             raise ValueError(f"{value} n'est pas une adresse email valide")
         return value.lower()
 
-    @validator('roles', each_item=True)
+    @field_validator('roles')
     def validate_role(cls, value):
         """
         Valide que le rôle est un rôle valide.
@@ -61,8 +61,13 @@ class UserBase(BaseModel):
             str: Le rôle validé.
 
         """
-        if value not in ROLES:
-            raise ValueError(f"{value} n'est pas un rôle valide")
+        if isinstance(value, list):
+            for role in value:
+                if role not in ROLES:
+                    raise ValueError(f"{role} n'est pas un rôle valide")
+        else:
+            if value not in ROLES:
+                raise ValueError(f"{value} n'est pas un rôle valide")
         return value
 
 
@@ -79,7 +84,7 @@ class UserCreate(UserBase):
     hashed_password: str = "PENDING"  # Default to PENDING - will be set for all new users
     password: Optional[str] = None
 
-    @validator('password')
+    @field_validator('password')
     def validate_password_field(cls, value: str) -> str:
         """
         Valide que le mot de passe respecte les critères de sécurité.
@@ -123,7 +128,7 @@ class UserDisplay(UserBase):
     id: Optional[str] = Field(default=None, alias="_id")
 
     # Utiliser un validateur pour convertir l'ObjectId en str si nécessaire
-    @validator('id', pre=True, allow_reuse=True)
+    @field_validator('id', mode='before')
     def validate_id(cls, value):
         """
         Convertit un ObjectId MongoDB en string pour l'affichage.
@@ -183,9 +188,9 @@ class PasswordChange(BaseModel):
     new_password: str
     confirm_new_password: str
 
-    @validator('new_password')
-    def validate_new_password(cls, value, values, **kwargs):
-        if value != values.get('confirm_new_password'):
+    @field_validator('new_password')
+    def validate_new_password(cls, value, info):
+        if value != info.data.get('confirm_new_password'):
             raise ValueError('Passwords do not match')
         return value
 

@@ -140,6 +140,10 @@ class MongoAccess:
                     print(f"Collection '{collection_name}' créée.")
             else:
                 print(f"Collection '{collection_name}' existe déjà.")
+        
+        # Create indexes after all collections are initialized
+        self.create_indexes()
+        print("Database indexes created successfully.")
 
     def populate_documentation_collection(self):
         """
@@ -184,6 +188,67 @@ class MongoAccess:
             del superadmin['password']
             self.users_collection.insert_one(superadmin)
         print("Superadmins créés avec succès.")
+
+    def create_indexes(self):
+        """
+        Crée les index sur les collections MongoDB pour optimiser les performances.
+        
+        Les index sont créés sur les champs les plus fréquemment queryés:
+        - users_db: email (unique - pour authentification), is_active
+        - sessions_db: formateur_id, organization_id
+        - prompt_db: user_email + created_at (composé pour tri)
+        - video_db: user_email + created_at (composé pour tri)
+        - image_db: user_email + created_at (composé pour tri)
+        - documentation_db: categorie
+        - data_cleaning_db: status
+        - organismes_db: name (unique)
+        - models_config_db: name (unique)
+        """
+        try:
+            # users_db indexes
+            self.users_collection.create_index("email", unique=True, sparse=True)
+            self.users_collection.create_index("is_active")
+            self.users_collection.create_index("organism_id")
+            logger.info("Indexes créés pour users_db")
+            
+            # sessions_db indexes
+            self.sessions_collection.create_index("formateur_id")
+            self.sessions_collection.create_index("organization_id")
+            self.sessions_collection.create_index("start_time")
+            logger.info("Indexes créés pour sessions_db")
+            
+            # prompt_db indexes - composite index for user_email + created_at
+            self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
+            self.prompt_collection.create_index("is_active")
+            logger.info("Indexes créés pour prompt_db")
+            
+            # video_db indexes
+            self.video_collection.create_index([("user_email", 1), ("created_at", -1)])
+            logger.info("Indexes créés pour video_db")
+            
+            # image_db indexes
+            self.image_collection.create_index([("user_email", 1), ("created_at", -1)])
+            logger.info("Indexes créés pour image_db")
+            
+            # documentation_db indexes
+            self.documentation_collection.create_index("categorie")
+            logger.info("Indexes créés pour documentation_db")
+            
+            # data_cleaning_db indexes
+            self.data_cleaning_db.create_index("status")
+            logger.info("Indexes créés pour data_cleaning_db")
+            
+            # organismes_db indexes
+            self.organismes_collection.create_index("name", unique=True, sparse=True)
+            logger.info("Indexes créés pour organismes_db")
+            
+            # models_config_db indexes
+            self.models_config_collection.create_index("name", unique=True, sparse=True)
+            logger.info("Indexes créés pour models_config_db")
+            
+        except Exception as e:
+            logger.error(f"Erreur lors de la création des index: {e}")
+            raise
 
     def get_db_access(self):
         """

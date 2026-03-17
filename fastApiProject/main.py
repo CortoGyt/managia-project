@@ -4,9 +4,16 @@ from openai import OpenAI
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from dotenv import load_dotenv
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from fastapi.responses import JSONResponse
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
+from app.core.exceptions import AppException
+from app.core.error_handler import app_exception_handler, validation_exception_handler
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments, 
     image, video, data_operation, facture_pdf_maker, organismes, models, usage, 
@@ -15,6 +22,9 @@ from app.api.endpoints import (
 
 # Initialize logger
 logger = get_logger(__name__)
+
+# --- Rate Limiter Setup ---
+limiter = Limiter(key_func=get_remote_address)
 
 # Load environment variables
 load_dotenv()
@@ -39,6 +49,17 @@ app = FastAPI(
     version="1.0.0",
     description="API for AI Education Suite"
 )
+
+# Attach rate limiter to app
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, lambda request, exc: JSONResponse(
+    status_code=429,
+    content={"detail": f"Rate limit exceeded: {exc.detail}"}
+))
+
+# --- Global exception handlers for consistent error handling ---
+app.add_exception_handler(AppException, app_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
 # Initialize MongoDB
 mongo_access = MongoAccess()
@@ -82,12 +103,14 @@ app.include_router(csv_import.router, prefix="/import_user", tags=["import_user"
 app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
 
 @app.get("/")
-async def root():
+@limiter.limit("100/minute")
+async def root(request):
     """Health check endpoint."""
     return {"message": "Welcome to Manag'IA API service", "status": "operational"}
 
 @app.get("/health")
-async def health():
+@limiter.limit("100/minute")
+async def health(request):
     """Detailed health check."""
     try:
         # Try to ping MongoDB

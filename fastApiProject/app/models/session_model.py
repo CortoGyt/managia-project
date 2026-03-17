@@ -2,7 +2,7 @@ from typing import List, Optional
 from datetime import datetime, timedelta
 import re
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bson import ObjectId
 from email_validator import validate_email, EmailNotValidError
 
@@ -35,27 +35,31 @@ class SessionBase(BaseModel):
     organization_id: Optional[str] = None
     group_id: Optional[str] = None
 
-    @validator('end_time', pre=True, always=True)
-    def set_default_end_time(cls, v, values):
-        return v or (values['start_time'] + timedelta(hours=2) if 'start_time' in values else None)
+    @field_validator('end_time', mode='before')
+    def set_default_end_time(cls, v, info):
+        return v or (info.data.get('start_time') + timedelta(hours=2) if info.data.get('start_time') else None)
 
-    @validator('participants', each_item=True, pre=True)
+    @field_validator('participants', mode='before')
     def validate_participant_id(cls, value):
         """
         Valide que l'identifiant du participant est un ObjectId valide (en tant que string).
         """
-        if not value or not isinstance(value, str):
-            raise ValueError(f"{value} doit être un string (ObjectId)")
+        if isinstance(value, list):
+            for v in value:
+                if not v or not isinstance(v, str):
+                    raise ValueError(f"{v} doit être un string (ObjectId)")
         return value
 
-    @validator('emails', each_item=True, pre=True)
+    @field_validator('emails', mode='before')
     def validate_email(cls, value):
         """
         Valide que l'adresse email est dans un format correct.
         """
         email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-        if not re.match(email_regex, value):
-            raise ValueError(f"{value} n'est pas une adresse email valide")
+        if isinstance(value, list):
+            for v in value:
+                if not re.match(email_regex, v):
+                    raise ValueError(f"{v} n'est pas une adresse email valide")
         return value
 
 
@@ -72,7 +76,7 @@ class SessionDisplay(SessionBase):
     """
     id: str = Field(default="", alias="_id")
 
-    @validator('id', pre=True, always=True)
+    @field_validator('id', mode='before')
     def validate_id(cls, value):
         """
         Valide et transforme l'identifiant de la session.
@@ -122,29 +126,32 @@ class SessionUpdate(BaseModel):
     organization_id: Optional[str] = None
     group_id: Optional[str] = None
 
-    @validator('participants', each_item=True, pre=True)
+    @field_validator('participants', mode='before')
     def validate_participant_id(cls, value):
         """
         Valide que l'identifiant du participant est un ObjectId valide (en tant que string).
         """
-        if not value or not isinstance(value, str):
-            raise ValueError(f"{value} doit être un string (ObjectId)")
+        if isinstance(value, list):
+            for v in value:
+                if not v or not isinstance(v, str):
+                    raise ValueError(f"{v} doit être un string (ObjectId)")
         return value
 
-    @validator('emails', each_item=True, pre=True)
+    @field_validator('emails', mode='before')
     def validate_email_in_update(cls, value):
         """
         Valide que l'adresse email est dans un format correct.
         """
         email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-        if not re.match(email_regex, value):
-            raise ValueError(f"{value} n'est pas une adresse email valide")
+        if isinstance(value, list):
+            for v in value:
+                if not re.match(email_regex, v):
+                    raise ValueError(f"{v} n'est pas une adresse email valide")
         return value
 
-    class Config:
-        arbitrary_types_allowed = True
-        json_encoders = {}
-        json_schema_extra = {
+    model_config = ConfigDict(
+        arbitrary_types_allowed=True,
+        json_schema_extra={
             "example": {
                 "participants": ["507f1f77bcf86cd799439011", "507f1f77bcf86cd799439012"],
                 "description": "A beginner's session on the basics of AI and machine learning.",
@@ -154,3 +161,4 @@ class SessionUpdate(BaseModel):
                 "formateur_id": "507f1f77bcf86cd799439010"
             }
         }
+    )

@@ -6,8 +6,8 @@ from bson import ObjectId
 class ImageRequest(BaseModel):
     """Schéma pour la création d'une image."""
     model_config = ConfigDict(protected_namespaces=())
-    prompt: str = Field(..., example="A futuristic city skyline at sunset")
-    model_id: str = Field(..., example="dall-e-3")  # Nécessaire pour factory.create()
+    prompt: str = Field(..., json_schema_extra={"example": "A futuristic city skyline at sunset"})
+    model_id: str = Field(..., json_schema_extra={"example": "dall-e-3"})  # Nécessaire pour factory.create()
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ImageResponse(BaseModel):

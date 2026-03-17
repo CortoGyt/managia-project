@@ -6,7 +6,11 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
-const UserImportCSV = () => {
+interface UserImportCSVProps {
+    onImportComplete?: () => void;
+}
+
+const UserImportCSV = ({ onImportComplete }: UserImportCSVProps) => {
     const [file, setFile] = useState<File | null>(null);
     const [status, setStatus] = useState<'idle' | 'uploading' | 'preview' | 'confirming' | 'success' | 'error'>('idle');
     const [message, setMessage] = useState("");
@@ -76,6 +80,11 @@ const UserImportCSV = () => {
 
             setStatus('success');
             setMessage("Données enregistrées, organismes liés et groupes mis à jour.");
+            
+            // Call the callback after import succeeds
+            if (onImportComplete) {
+                setTimeout(() => onImportComplete(), 1500);
+            }
         } catch (error: any) {
             setStatus('error');
             setMessage(error.message);

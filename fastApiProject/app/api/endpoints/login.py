@@ -1,22 +1,29 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app.auth.oauth2 import create_access_token
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.logger import get_logger
+from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
+from app.core.exceptions import AuthenticationException, AuthorizationException
+from app.core.error_handler import log_security_event
 from app.crud.users_crud import UserCRUD
 from app.models.token import Token
 from app.models.users_model import UserDisplay
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 logger = get_logger(__name__)
 
 
 @router.post("/token", response_model=Token)
-async def login(response: Response, form_data: OAuth2PasswordRequestForm = Depends()):
+@limiter.limit(RATE_LIMIT_AUTH)
+async def login(request: Request, response: Response, form_data: OAuth2PasswordRequestForm = Depends()):
 
     """
     Authentification de l'utilisateur et génération d'un token.
@@ -39,11 +46,10 @@ async def login(response: Response, form_data: OAuth2PasswordRequestForm = Depen
     user = user_crud.authenticate_user(form_data.username, form_data.password)
     
     if not user:
-        logger.warning(f"Failed login attempt for username: {form_data.username}")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email ou mot de passe incorrect",
-            headers={"WWW-Authenticate": "Bearer"},
+        log_security_event("failed_login", form_data.username, reason="invalid_credentials")
+        raise AuthenticationException(
+            message="Invalid email or password",
+            log_details=f"Failed login for user: {form_data.username}"
         )
 
     # 2. Vérification sécurisée (marche pour Dict et Objet)
@@ -52,17 +58,17 @@ async def login(response: Response, form_data: OAuth2PasswordRequestForm = Depen
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
     if not is_conf:
-        logger.info(f"Login blocked: user {user_email} not configured")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Votre compte n'est pas encore configuré."
+        log_security_event("login_blocked", user_email, reason="account_not_configured")
+        raise AuthenticationException(
+            message="Your account setup is not complete. Please check your email.",
+            log_details=f"Login blocked for unconfigured account: {user_email}"
         )
 
     if not is_act:
-        logger.info(f"Login blocked: user {user_email} is disabled")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Votre compte a été désactivé."
+        log_security_event("login_blocked", user_email, reason="account_disabled")
+        raise AuthorizationException(
+            message="Your account has been disabled.",
+            log_details=f"Login blocked for disabled account: {user_email}"
         )
         
     # GENERATION DU TOKEN
@@ -92,7 +98,8 @@ async def login(response: Response, form_data: OAuth2PasswordRequestForm = Depen
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/logout")
-async def logout(response: Response, user: UserDisplay = Depends(get_current_user)):
+@limiter.limit(RATE_LIMIT_STANDARD)
+async def logout(request: Request, response: Response, user: UserDisplay = Depends(get_current_user)):
     """
     Logout endpoint - clears the HttpOnly authentication cookie.
     
@@ -119,7 +126,8 @@ async def logout(response: Response, user: UserDisplay = Depends(get_current_use
 
 
 @router.get("/protected-route")
-async def protected_route(user: UserDisplay = Depends(get_current_user)):
+@limiter.limit(RATE_LIMIT_STANDARD)
+async def protected_route(request: Request, user: UserDisplay = Depends(get_current_user)):
     """
     Une route protégée qui renvoie un message de salutation à l'utilisateur authentifié.
 

@@ -6,8 +6,8 @@ from bson import ObjectId
 class VideoRequest(BaseModel):
     """Schéma pour la création d'une vidéo."""
     model_config = ConfigDict(protected_namespaces=())
-    prompt: str = Field(..., example="A futuristic city skyline at sunset")
-    model_id: str = Field(..., example="amazon/nova-reel")  # Requis pour la Factory
+    prompt: str = Field(..., json_schema_extra={"example": "A futuristic city skyline at sunset"})
+    model_id: str = Field(..., json_schema_extra={"example": "amazon/nova-reel"})  # Requis pour la Factory
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class VideoResponse(BaseModel):
@@ -29,6 +29,4 @@ class VideoResponse(BaseModel):
             return str(value)
         return value
 
-    class Config:
-        populate_by_name = True
-        from_attributes = True
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)

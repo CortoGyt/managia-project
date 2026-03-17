@@ -107,6 +107,14 @@ async def get_current_user(
         logger.warning(f"User not found for token: {token_data.email}")
         raise credentials_exception
     
+    # Convert ObjectId fields to strings for Pydantic validation
+    if "_id" in user:
+        user["_id"] = str(user["_id"])
+    if "organism_id" in user and user["organism_id"]:
+        user["organism_id"] = str(user["organism_id"])
+    if "group_id" in user and user["group_id"]:
+        user["group_id"] = str(user["group_id"])
+    
     try:
         return UserDisplay(**user)
     except Exception as e:

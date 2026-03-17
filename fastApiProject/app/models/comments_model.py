@@ -1,8 +1,6 @@
 from bson import ObjectId
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
-
-from pydantic.v1 import validator
 
 
 class CommentModel(BaseModel):
@@ -17,7 +15,7 @@ class CommentModelDisplay(CommentModel):
 
     id: str
 
-    @validator('id', pre=True, always=True)
+    @field_validator('id', mode='before')
     def validate_id(cls, value):
         """
         Valide et transforme l'identifiant de la session.

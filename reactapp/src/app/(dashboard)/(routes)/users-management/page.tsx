@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { User } from "@/types";
+import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
 
 const UsersManagementPage = () => {
   const router = useRouter();
@@ -31,6 +32,7 @@ const UsersManagementPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [showImportCSV, setShowImportCSV] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -215,9 +217,45 @@ const UsersManagementPage = () => {
         bgColor="bg-blue-500/10"
       />
 
-      <div className="px-4 md:px-20 lg:px-32 py-8">
-        {/* Create User Section */}
-        {isCreating && (
+      
+            <div className="px-4 md:px-20 lg:px-32 py-8">
+        {/* Import CSV Section Toggle */}
+        <div className="mb-6 flex gap-3 flex-wrap">
+          {!showImportCSV && (
+            <Button
+              onClick={() => {
+                setShowImportCSV(true);
+                resetForm();
+              }}
+              className="bg-green-500 hover:bg-green-600 text-white"
+            >
+              Import CSV
+            </Button>
+          )}
+          {showImportCSV && (
+            <Button
+              onClick={() => setShowImportCSV(false)}
+              variant="outline"
+              className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+            >
+              Back to User Management
+            </Button>
+          )}
+        </div>
+
+        {/* CSV Import Section - Displayed at top when active */}
+        {showImportCSV && (
+          <Card className="p-6 mb-8 bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 border-green-200 dark:border-green-700">
+            <h2 className="text-2xl font-bold mb-4">Import Users from CSV</h2>
+            <UserImportCSV onImportComplete={() => {
+              fetchUsers();
+              setShowImportCSV(false);
+            }} />
+          </Card>
+        )}
+
+        {/* Create User Section - Hidden when showing CSV */}
+        {!showImportCSV && isCreating && (
           <Card className="p-6 mb-8 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Create New User</h3>
@@ -326,7 +364,7 @@ const UsersManagementPage = () => {
         )}
 
         {/* Create Button */}
-        {!isCreating && (
+        {!showImportCSV && !isCreating && (
           <div className="mb-6">
             <Button
               onClick={startCreate}
@@ -339,21 +377,21 @@ const UsersManagementPage = () => {
         )}
 
         {/* Loading State */}
-        {isLoading && (
+        {!showImportCSV && isLoading && (
           <Card className="p-8 text-center">
             <p className="text-gray-500">Loading users...</p>
           </Card>
         )}
 
         {/* Error State */}
-        {error && (
+        {!showImportCSV && error && (
           <Card className="p-4 bg-red-50 dark:bg-red-900/20 border-red-200">
             <p className="text-red-600 dark:text-red-400">{error}</p>
           </Card>
         )}
 
         {/* Users Table */}
-        {!isLoading && users.length > 0 && (
+        {!showImportCSV && !isLoading && users.length > 0 && (
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -494,7 +532,7 @@ const UsersManagementPage = () => {
         )}
 
         {/* Empty State */}
-        {!isLoading && users.length === 0 && (
+        {!showImportCSV && !isLoading && users.length === 0 && (
           <Card className="p-8 text-center">
             <Users className="w-12 h-12 mx-auto text-gray-300 mb-4" />
             <p className="text-gray-500 mb-4">No users found</p>

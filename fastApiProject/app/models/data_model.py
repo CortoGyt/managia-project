@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional
 from bson import ObjectId
 from datetime import datetime
@@ -11,7 +11,7 @@ class DataCleaningRequest(BaseModel):
     """
     file: UploadFile
 
-    @validator("file")
+    @field_validator("file")
     def validate_file_extension(cls, file: UploadFile):
         """
         Valide que le fichier a une extension .csv ou .xlsx.
@@ -21,31 +21,25 @@ class DataCleaningRequest(BaseModel):
         return file
 
 class DataCleaningResponse(BaseModel):
-    message: str
-    output_file: Optional[str] = None
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "message": "Nettoyage des données terminé avec succès.",
                 "output_file": "cleaned_data.xlsx"
             }
         }
+    )
+    message: str
+    output_file: Optional[str] = None
 
 # Modèle pour représenter les données de nettoyage stockées en base de données
 class DataCleaningInDB(BaseModel):
     """
     Modèle pour les entrées de nettoyage stockées en base de données.
     """
-    id: str = Field(default_factory=lambda: str(ObjectId()), alias="_id")
-    output_file: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    status: str = "pending"  # Statut par défaut
-
-    class Config:
-        arbitrary_types_allowed = True
-        json_encoders = {ObjectId: str}
-        json_schema_extra = {
+    model_config = ConfigDict(
+        arbitrary_types_allowed=True,
+        json_schema_extra={
             "example": {
                 "id": "507f1f77bcf86cd799439011",
                 "output_file": "/uploads/cleaned_data.csv",
@@ -53,6 +47,11 @@ class DataCleaningInDB(BaseModel):
                 "status": "completed"
             }
         }
+    )
+    id: str = Field(default_factory=lambda: str(ObjectId()), alias="_id")
+    output_file: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    status: str = "pending"  # Statut par défaut
 
 # Modèle pour les mises à jour du statut de la tâche de nettoyage
 class DataCleaningUpdate(BaseModel):
@@ -62,7 +61,7 @@ class DataCleaningUpdate(BaseModel):
     status: Optional[str] = None
     output_file: Optional[str] = None
 
-    @validator("status")
+    @field_validator("status")
     def validate_status(cls, value):
         valid_statuses = ["pending", "in_progress", "completed", "failed"]
         if value not in valid_statuses:

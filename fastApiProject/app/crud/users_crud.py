@@ -5,6 +5,8 @@ from app.connector.connectorBDD import MongoAccess
 from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
 from app.core.security import verify_password, hash_password
 from app.core.logger import get_logger
+from app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
+from app.core.error_handler import log_security_event, log_database_error
 import datetime
 
 logger = get_logger(__name__)
@@ -29,14 +31,17 @@ class UserCRUD:
             user_data (UserCreate): Les données de l'utilisateur à créer.
 
         Raises:
-            HTTPException: Si l'email est déjà enregistré dans la base de données.
+            DuplicateResourceException: Si l'email est déjà enregistré dans la base de données.
 
         Returns:
             dict: Les données de l'utilisateur créé avec hashed_password set to PENDING.
         """
         if self.db.find_one({"email": user_data.email}):
-            logger.warning(f"Tentative de duplication d'email : {user_data.email}")
-            raise HTTPException(status_code=400, detail="Email already registered")
+            log_database_error("insert", "users_db", error="duplicate_email")
+            raise DuplicateResourceException(
+                "Email",
+                log_details=f"Attempted to create user with existing email: {user_data.email}"
+            )
         
         user_data_dict = user_data.dict()
         
@@ -55,11 +60,14 @@ class UserCRUD:
         try:
             result = self.db.insert_one(user_data_dict)
             user_data_dict["_id"] = result.inserted_id
-            logger.info(f"User created successfully: {user_data.email}")
+            logger.info(f"User created successfully with email hash: {hash(user_data.email) % 10000}")
             return user_data_dict
         except Exception as e:
-            logger.error(f"Error creating user {user_data.email}: {e}")
-            raise HTTPException(status_code=500, detail="Error creating user")
+            log_database_error("insert", "users_db", error=str(type(e).__name__))
+            raise DatabaseException(
+                "User creation failed",
+                log_details=f"Error creating user: {str(e)}"
+            )
 
     def authenticate_user(self, username: str, password: str):
         """
@@ -89,6 +97,13 @@ class UserCRUD:
             return None
         
         logger.info(f"User {username} authenticated successfully")
+        # Convert ObjectId fields to strings for Pydantic validation
+        if "_id" in user:
+            user["_id"] = str(user["_id"])
+        if "organism_id" in user and user["organism_id"]:
+            user["organism_id"] = str(user["organism_id"])
+        if "group_id" in user and user["group_id"]:
+            user["group_id"] = str(user["group_id"])
         return UserInDB(**user)
 
     def get_user(self, user_id: str) -> dict:
@@ -124,11 +139,14 @@ class UserCRUD:
             dict: Un dictionnaire contenant les informations de l'utilisateur.
 
         Raises:
-            HTTPException: Si aucun utilisateur n'est trouvé avec l'adresse e-mail fournie.
+            ResourceNotFoundException: Si aucun utilisateur n'est trouvé avec l'adresse e-mail fournie.
         """
         user = self.db.find_one({'email': email})
         if user is None:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise ResourceNotFoundException(
+                "User",
+                log_details=f"User not found by email: {email}"
+            )
         return user
 
     def update_user(self, email: str, user: UserUpdate) -> dict:

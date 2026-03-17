@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 from typing import Optional
 
 
@@ -12,12 +12,9 @@ class Organisme(BaseModel):
     created_at: Optional[str] = None  # optionnel à la création
 
 class OrganismeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     nom: Optional[str] = None
     adresse: Optional[str] = None
     ville: Optional[str] = None
     code_postal: Optional[str] = None
     contact: Optional[EmailStr] = None
-
-    class Config:
-        # pour que FastAPI accepte les mises à jour partielles
-        extra = "forbid"

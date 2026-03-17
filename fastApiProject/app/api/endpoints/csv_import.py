@@ -1,20 +1,27 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException, status, Body
+from fastapi import APIRouter, UploadFile, File, HTTPException, status, Body, Request
 from typing import List
 import pandas as pd
 import io
 from datetime import datetime
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from app.connector.connectorBDD import MongoAccess
 from app.core.constants import EMAIL_REGEX, CSV_REQUIRED_COLUMNS, MAX_FILE_SIZE_BYTES
 from app.core.logger import get_logger
 from app.core.validators import validate_email
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.core.exceptions import InvalidFileException, ValidationException
+from app.core.error_handler import log_file_operation
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 mongo_access = MongoAccess()
 logger = get_logger(__name__)
 
 # --- ÉTAPE 1 : L'ANALYSE (Preview) ---
 @router.post("/process")
-async def process_csv_for_preview(file: UploadFile = File(...)):
+@limiter.limit(RATE_LIMIT_DATA_OPS)
+async def process_csv_for_preview(request: Request, file: UploadFile = File(...)):
     """
     Analyse un fichier CSV, nettoie les données et prépare un aperçu avant l'importation.
 
@@ -31,19 +38,19 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
     """
     # --- STEP 1: Validate file format ---
     if not file.filename or not file.filename.endswith('.csv'):
-        logger.warning(f"Invalid file format: {file.filename}")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Le fichier doit être au format .csv"
+        log_file_operation("upload", file.filename, error="invalid_format")
+        raise InvalidFileException(
+            "File must be in CSV format",
+            log_details=f"Invalid file format: {file.filename}"
         )
 
     # --- STEP 2: Validate file size ---
     content = await file.read()
     if len(content) > MAX_FILE_SIZE_BYTES:
-        logger.warning(f"File too large: {len(content)} bytes")
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Fichier trop volumineux (max {MAX_FILE_SIZE_BYTES / 1024 / 1024}MB)"
+        log_file_operation("upload", file.filename, size=len(content), error="file_too_large")
+        raise InvalidFileException(
+            f"File size exceeds maximum allowed ({MAX_FILE_SIZE_BYTES / 1024 / 1024:.1f}MB)",
+            log_details=f"File too large: {len(content)} bytes"
         )
 
     try:
@@ -51,31 +58,31 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
         try:
             df = pd.read_csv(io.BytesIO(content), encoding='utf-8-sig')
         except UnicodeDecodeError:
-            logger.error("CSV encoding error - UTF-8 expected")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Encodage non supporté. UTF-8 requis (avec ou sans BOM)"
+            log_file_operation("parse", file.filename, error="encoding_error")
+            raise InvalidFileException(
+                "UTF-8 encoding required",
+                log_details=f"CSV encoding error - UTF-8 expected: {file.filename}"
             )
         except pd.errors.EmptyDataError:
-            logger.error("CSV is empty")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Le fichier CSV est vide"
+            log_file_operation("parse", file.filename, error="empty_file")
+            raise InvalidFileException(
+                "CSV file is empty",
+                log_details=f"CSV is empty: {file.filename}"
             )
         except pd.errors.ParserError as e:
-            logger.error(f"CSV parsing error: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Erreur de format CSV: {str(e)[:100]}"
+            log_file_operation("parse", file.filename, error="parser_error")
+            raise InvalidFileException(
+                "Invalid CSV format",
+                log_details=f"CSV parsing error: {str(e)[:200]}"
             )
 
         # --- STEP 4: Validate required columns ---
         missing = [c for c in CSV_REQUIRED_COLUMNS if c not in df.columns]
         if missing:
-            logger.warning(f"Missing columns in CSV: {missing}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Colonnes manquantes : {', '.join(missing)}"
+            log_file_operation("validate", file.filename, error="missing_columns")
+            raise ValidationException(
+                f"Required columns missing: {', '.join(missing)}",
+                log_details=f"Missing columns in CSV: {missing}"
             )
 
         # --- STEP 5: Clean data ---
@@ -84,7 +91,7 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
         df = df.apply(lambda x: x.str.strip() if x.dtype == "object" else x)  # Trim whitespace
 
         # --- Forward fill Groupe (fill empty cells with previous group) ---
-        df['Groupe'] = df['Groupe'].replace('', float('nan')).fillna(method='ffill').fillna('')
+        df['Groupe'] = df['Groupe'].replace('', float('nan')).ffill().fillna('')
 
         # Normalize case
         df['Formateur_NOM'] = df['Formateur_NOM'].str.upper()
@@ -108,6 +115,7 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
         seen_groups = set()
         
         for _, row in df.iterrows():
+            groupe = row.get('Groupe', '').strip()
             
             # Skip if no group name
             if not groupe:
@@ -154,17 +162,18 @@ async def process_csv_for_preview(file: UploadFile = File(...)):
             "preview": grouped_data
         }
 
-    except HTTPException:
+    except (InvalidFileException, ValidationException):
         raise
     except Exception as e:
-        logger.exception(f"Unexpected error processing CSV")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail="Erreur serveur lors du traitement du fichier"
+        logger.exception(f"Unexpected error processing CSV: {file.filename}")
+        raise InvalidFileException(
+            "An error occurred while processing the file",
+            log_details=f"Unexpected error: {str(e)[:200]}"
         )
 
 @router.post("/confirm")
-async def confirm_csv_import(data: List[dict] = Body(...)):
+@limiter.limit(RATE_LIMIT_DATA_OPS)
+async def confirm_csv_import(request: Request, data: List[dict] = Body(...)):
     """
     Valide et enregistre définitivement les données du CSV dans la base de données MongoDB.
     
@@ -182,10 +191,10 @@ async def confirm_csv_import(data: List[dict] = Body(...)):
     """
     # --- STEP 1: Validate input ---
     if not data:
-        logger.warning("Empty data provided for import")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Les données d'import ne peuvent pas être vides"
+        log_file_operation("import", error="empty_data")
+        raise ValidationException(
+            "Import data cannot be empty",
+            log_details="Empty data provided for import"
         )
 
     try:

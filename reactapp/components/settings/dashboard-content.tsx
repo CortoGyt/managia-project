@@ -68,7 +68,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users-admin" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
-            <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
+            {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
           </>
         )}
         {user.roles.includes('Admin') && (
@@ -79,7 +79,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users-admin" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
-            <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
+            {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
           </>
         )}
         {user.roles.includes('Formateur') && (
@@ -90,7 +90,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users" className="hover:font-semibold">Liste Utilisateurs</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
-            <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link>
+            {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
           </>
         )}
         {user.roles.includes('Formé') && (
