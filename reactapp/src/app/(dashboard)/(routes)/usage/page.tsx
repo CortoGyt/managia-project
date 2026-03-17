@@ -16,21 +16,55 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 const BillingPage = () => {
     const [usageData, setUsageData] = useState<any>(null);
+    const [filterOptions, setFilterOptions] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
     const authFetch = useAuthFetch();
     const { user } = useUser();
 
+    // Fetch available filter options
+    useEffect(() => {
+        const fetchOptions = async () => {
+            try {
+                const result = await authFetch<any>(
+                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-options`,
+                    { method: 'GET' }
+                );
+                if (result && result.data) {
+                    setFilterOptions(result.data);
+                }
+            } catch (error) {
+                console.error("Error fetching hierarchy options:", error);
+            }
+        };
+        fetchOptions();
+    }, [authFetch]);
+
+    // Fetch usage data
     useEffect(() => {
         const fetchUsage = async () => {
             try {
-                // ✅ Use the new hierarchy endpoint that respects role-based access control
-                const result = await authFetch<any>(
-                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy`,
-                    { method: 'GET' }
-                );
+                setLoading(true);
+                
+                // Parse selected filter
+                let url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy`;
+                
+                if (selectedFilter) {
+                    const [filterType, filterId] = selectedFilter.split(":");
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=${filterType}&filter_id=${encodeURIComponent(filterId)}`;
+                }
+                
+                const result = await authFetch<any>(url, { method: 'GET' });
                 if (result && result.data) {
                     setUsageData(result.data);
                 }
@@ -41,7 +75,7 @@ const BillingPage = () => {
             }
         };
         fetchUsage();
-    }, [authFetch]);
+    }, [authFetch, selectedFilter]);
 
     // LOGIQUE : Calcul du résumé par modèle (Inclus maintenant le compte de requêtes)
     const modelSummary = useMemo(() => {
@@ -105,13 +139,88 @@ const BillingPage = () => {
 
             <div className="p-4 lg:p-8 space-y-6 overflow-y-auto">
 
-                {/* ACCESS LEVEL INDICATOR */}
+                {/* ACCESS LEVEL & FILTER SELECTOR */}
                 <div className={`p-4 rounded-lg border-2 border-dashed ${accessInfo.bg}`}>
-                    <div className="flex items-center gap-3 mb-2">
-                        <AccessIcon className={`w-5 h-5 ${accessInfo.color}`} />
-                        <span className={`font-bold text-sm ${accessInfo.color}`}>{accessInfo.label} Access</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                                <AccessIcon className={`w-5 h-5 ${accessInfo.color}`} />
+                                <span className={`font-bold text-sm ${accessInfo.color}`}>{accessInfo.label} Access</span>
+                            </div>
+                            <p className="text-sm text-muted-foreground">{accessInfo.desc}</p>
+                        </div>
+                        
+                        {/* DEBUG: Show filter options status */}
+                        <div className="text-xs text-muted-foreground min-w-[150px] text-right">
+                            {!filterOptions ? "⏳ Loading options..." : 
+                             filterOptions.available_filters?.length === 0 ? "ℹ️ No filters available" : 
+                             `✓ ${filterOptions.available_filters?.length || 0} filters`}
+                        </div>
+                        
+                        {/* Dropdown Filter Selector */}
+                        {filterOptions && filterOptions.available_filters && filterOptions.available_filters.length > 0 && (
+                            <div className="min-w-[250px] flex gap-2 items-end">
+                                <div className="flex-1">
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        View Usage For:
+                                    </label>
+                                    <Select value={selectedFilter || ""} onValueChange={(v) => setSelectedFilter(v || null)}>
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                                            <SelectValue placeholder="Select entity..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {/* Organizations */}
+                                            {filterOptions.available_filters.some((f: any) => f.type === "organization") && (
+                                                <>
+                                                    {filterOptions.available_filters
+                                                        .filter((f: any) => f.type === "organization")
+                                                        .map((org: any) => (
+                                                            <SelectItem key={`org-${org.id}`} value={`organization:${org.id}`}>
+                                                                🏢 {org.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                </>
+                                            )}
+                                            
+                                            {/* Groups */}
+                                            {filterOptions.available_filters.some((f: any) => f.type === "group") && (
+                                                <>
+                                                    {filterOptions.available_filters
+                                                        .filter((f: any) => f.type === "group")
+                                                        .map((group: any) => (
+                                                            <SelectItem key={`group-${group.id}`} value={`group:${group.id}`}>
+                                                                👥 {group.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                </>
+                                            )}
+                                            
+                                            {/* Users */}
+                                            {filterOptions.available_filters.some((f: any) => f.type === "user") && (
+                                                <>
+                                                    {filterOptions.available_filters
+                                                        .filter((f: any) => f.type === "user")
+                                                        .map((user: any) => (
+                                                            <SelectItem key={`user-${user.id}`} value={`user:${user.id}`}>
+                                                                👤 {user.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                </>
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                {selectedFilter && (
+                                    <button
+                                        onClick={() => setSelectedFilter(null)}
+                                        className="px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
+                                    >
+                                        Reset
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
-                    <p className="text-sm text-muted-foreground">{accessInfo.desc}</p>
                 </div>
                 
                 {/* 1. RÉSUMÉ PAR MODÈLE */}

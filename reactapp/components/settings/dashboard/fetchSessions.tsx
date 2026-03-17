@@ -166,7 +166,7 @@ const ActiveSessions: React.FC = () => {
               </div>
 
               <ul className="grid-cols-1 mt-4">
-              {session.emails.map((email, index) => (
+              {(session.emails || []).map((email, index) => (
                     <li key={index} className="flex py-1 justify-between">
                       <div className="flex items-center">
                         {getStatusIndicator(email)}

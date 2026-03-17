@@ -14,7 +14,7 @@ ALLOWED_CSV_TYPES = ['text/csv', 'application/vnd.ms-excel', 'application/vnd.op
 
 # CSV Import
 CSV_REQUIRED_COLUMNS = [
-    'Organisme', 'Groupe', 'Formateur_NOM', 'Formateur_Prénom', 
+    'Groupe', 'Formateur_NOM', 'Formateur_Prénom', 
     'Formateur_mail', 'Eleve_NOM', 'Eleve_Prenom', 'Eleve_Mail'
 ]
 

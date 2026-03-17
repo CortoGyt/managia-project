@@ -12,11 +12,16 @@ class SessionBase(BaseModel):
     Modèle de base pour les informations de session.
 
     Attributs :
-        emails (List[str]) : Une liste d'adresses e-mail des participants.
+        session_name (str) : Nom de la session.
         description (Optional[str]) : Une description optionnelle de la session. Par défaut à None.
         start_time (datetime) : L'heure de début de la session.
         end_time (datetime) : L'heure de fin de la session.
-        formateur_name (str) : nom du formateur qui a créé la liste.
+        formateur_name (str) : Nom du formateur (pour affichage).
+        formateur_id (Optional[str]) : ObjectId du formateur (lien vers users_db). Par défaut à None.
+        participants (Optional[List[str]]) : Liste des ObjectIds des participants (lien vers users_db). Par défaut à None.
+        emails (Optional[List[str]]) : Liste des emails des participants (pour affichage/rétrocompatibilité). Par défaut à None.
+        organization_id (Optional[str]) : L'ID de l'organisme (organisation) associé à la session. Par défaut à None.
+        group_id (Optional[str]) : L'ID du groupe associé à la session. Par défaut à None.
     """
 
     session_name: str
@@ -24,11 +29,24 @@ class SessionBase(BaseModel):
     start_time: datetime
     end_time: datetime = None
     formateur_name: str
-    emails: List[str]
+    formateur_id: Optional[str] = None
+    participants: Optional[List[str]] = None
+    emails: Optional[List[str]] = None
+    organization_id: Optional[str] = None
+    group_id: Optional[str] = None
 
     @validator('end_time', pre=True, always=True)
     def set_default_end_time(cls, v, values):
         return v or (values['start_time'] + timedelta(hours=2) if 'start_time' in values else None)
+
+    @validator('participants', each_item=True, pre=True)
+    def validate_participant_id(cls, value):
+        """
+        Valide que l'identifiant du participant est un ObjectId valide (en tant que string).
+        """
+        if not value or not isinstance(value, str):
+            raise ValueError(f"{value} doit être un string (ObjectId)")
+        return value
 
     @validator('emails', each_item=True, pre=True)
     def validate_email(cls, value):
@@ -80,25 +98,41 @@ class SessionUpdate(BaseModel):
     Tous les champs sont optionnels, permettant des mises à jour partielles des données de la session.
 
     Attributs :
-        emails (Optional[List[str]]) : Une liste d'adresses e-mail des participants. Par défaut à None.
         description (Optional[str]) : La description de la session. Par défaut à None.
         start_time (Optional[datetime]) : L'heure de début de la session. Par défaut à None.
         end_time (Optional[datetime]) : L'heure de fin de la session. Par défaut à None.
-        formateur_name (Optional[str]) : nom du formateur qui a créé la liste. Par défaut à None.
+        formateur_name (Optional[str]) : Nom du formateur (pour affichage). Par défaut à None.
+        formateur_id (Optional[str]) : ObjectId du formateur. Par défaut à None.
+        participants (Optional[List[str]]) : Liste des ObjectIds des participants. Par défaut à None.
+        organization_id (Optional[str]) : L'ID de l'organisme associé à la session. Par défaut à None.
+        group_id (Optional[str]) : L'ID du groupe associé à la session. Par défaut à None.
 
     La classe interne Config comprend des paramètres pour autoriser les types arbitraires
     et pour personnaliser les encodeurs JSON.
     Elle fournit également un exemple de charge utile dans 'schema_extra' pour illustrer
     un usage typique.
     """
-    emails: Optional[List[str]] = None
     description: Optional[str] = None
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     formateur_name: Optional[str] = None
+    formateur_id: Optional[str] = None
+    participants: Optional[List[str]] = None
+    emails: Optional[List[str]] = None
+    organization_id: Optional[str] = None
+    group_id: Optional[str] = None
+
+    @validator('participants', each_item=True, pre=True)
+    def validate_participant_id(cls, value):
+        """
+        Valide que l'identifiant du participant est un ObjectId valide (en tant que string).
+        """
+        if not value or not isinstance(value, str):
+            raise ValueError(f"{value} doit être un string (ObjectId)")
+        return value
 
     @validator('emails', each_item=True, pre=True)
-    def validate_email(cls, value):
+    def validate_email_in_update(cls, value):
         """
         Valide que l'adresse email est dans un format correct.
         """
@@ -112,10 +146,11 @@ class SessionUpdate(BaseModel):
         json_encoders = {}
         json_schema_extra = {
             "example": {
-                "emails": ["johndoe@example.com", "janesmith@example.com"],
+                "participants": ["507f1f77bcf86cd799439011", "507f1f77bcf86cd799439012"],
                 "description": "A beginner's session on the basics of AI and machine learning.",
                 "start_time": datetime.now(),
                 "end_time": datetime.now() + timedelta(hours=24),
-                "formateur_name": "John Doe"
+                "formateur_name": "John Doe",
+                "formateur_id": "507f1f77bcf86cd799439010"
             }
         }

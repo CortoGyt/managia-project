@@ -5,10 +5,12 @@ from fastapi import APIRouter, HTTPException, Security, Form, UploadFile, File
 from pydantic.v1 import validate_email
 from pydantic.v1.errors import EmailError
 import pandas as pd
+from bson import ObjectId
 
 from app.api.dependencies import get_current_user, check_user_role
 from app.models.session_model import SessionBase, SessionDisplay, SessionUpdate
 from app.crud.sessions_crud import SessionCRUD
+from app.connector.connectorBDD import MongoAccess
 
 
 router = APIRouter()
@@ -82,13 +84,24 @@ async def create_session(
                 detail=f"Invalid email format: {email}"
             )
 
+    # Convertir les emails en participant IDs (ObjectIds depuis users_db)
+    participant_ids = []
+    if valid_emails:
+        mongo = MongoAccess()
+        users = mongo.db["users_db"].find({"email": {"$in": valid_emails}})
+        participant_ids = [str(user["_id"]) for user in users]
+
     session_data = SessionBase(
         session_name=session_name,
         description=description,
         formateur_name=formateur_name,
+        formateur_id=str(current_user.id),
         start_time=start_time_dt,
         end_time=start_time_dt + timedelta(hours=24),
-        emails=valid_emails
+        participants=participant_ids if participant_ids else None,
+        emails=valid_emails if valid_emails else None,
+        organization_id=current_user.organism_id,
+        group_id=current_user.group_id
     )
     
     new_session = session_crud.create_session(session_data)

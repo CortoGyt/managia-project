@@ -14,8 +14,8 @@ const UserImportCSV = () => {
     const authFetch = useAuthFetch();
 
     const downloadTemplate = () => {
-        const headers = "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail";
-        const example = "ISEN Ouest Brest,ISEN-M1-02/2024,MARTIN,Alice,alice.martin@ecole.fr,DUPONT,Jean,jean.dupont@eleve.fr";
+        const headers = "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail";
+        const example = "ISEN-M1-02/2024,MARTIN,Alice,alice.martin@ecole.fr,DUPONT,Jean,jean.dupont@eleve.fr";
         const csvContent = headers + "\n" + example;
         const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -138,7 +138,7 @@ const UserImportCSV = () => {
                     <div className="flex justify-between items-center bg-blue-500/10 p-4 rounded-lg border border-blue-500/20">
                         <p className="text-sm text-blue-600 dark:text-blue-400 font-medium">
                             <CheckCircle2 className="inline w-4 h-4 mr-2" />
-                            {`Analyse terminée : ${previewData.length * 2} utilisateurs vont être importés.`}
+                            {`Analyse terminée : ${previewData.length} utilisateurs vont être importés.`}
                         </p>
                         <div className="flex gap-3">
                             <Button variant="ghost" size="sm" onClick={reset}>Annuler</Button>
@@ -149,7 +149,7 @@ const UserImportCSV = () => {
                         </div>
                     </div>
 
-                    <div className="border rounded-xl overflow-hidden bg-card text-card-foreground shadow-sm overflow-y-auto max-h-[500px]">
+                    <div className="border rounded-xl bg-card text-card-foreground shadow-sm overflow-y-auto max-h-[700px]">
                         <table className="w-full text-[12px] text-left border-collapse">
                             <thead className="bg-muted sticky top-0 z-10 border-b">
                                 <tr>
@@ -159,41 +159,46 @@ const UserImportCSV = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
-                                {Array.from(new Set(previewData.map(d => d.Organisme))).map((orgName) => (
-                                    <React.Fragment key={orgName}>
-                                        <tr className="bg-muted/50">
-                                            <td colSpan={3} className="p-3 font-bold text-blue-600 dark:text-blue-400">
-                                                Organisme : {orgName}
-                                            </td>
-                                        </tr>
-                                        {previewData
-                                            .filter(row => row.Organisme === orgName)
-                                            .map((row, idx) => (
-                                                <React.Fragment key={`${orgName}-${idx}`}>
-                                                    <tr className="hover:bg-muted/30 transition-colors">
-                                                        <td className="p-3 pl-8 text-foreground">
-                                                            <span className="text-muted-foreground mr-2">┗</span>
-                                                            <span className="font-semibold">{row.Formateur_NOM}</span> {row.Formateur_Prénom} 
-                                                            <span className="ml-2 text-[10px] px-1.5 py-0.5 bg-secondary text-secondary-foreground rounded">{row.Groupe}</span>
-                                                        </td>
-                                                        <td className="p-3"><span className="text-orange-600 dark:text-orange-400 font-medium">Formateur</span></td>
-                                                        <td className="p-3 text-muted-foreground font-mono">{row.Formateur_mail}</td>
-                                                    </tr>
-                                                    <tr className="hover:bg-muted/30 transition-colors border-b border-border/50">
-                                                        <td className="p-3 pl-8 text-foreground">
-                                                            <span className="text-muted-foreground mr-2">┗</span>
-                                                            <span className="font-semibold">{row.Eleve_NOM}</span> {row.Eleve_Prenom}
-                                                        </td>
-                                                        <td className="p-3"><span className="text-green-600 dark:text-green-400 font-medium">Élève</span></td>
-                                                        <td className={`p-3 font-mono ${row.email_error ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
-                                                            {row.Eleve_Mail}
-                                                            {row.email_error && " ⚠️ format invalide"}
-                                                        </td>
-                                                    </tr>
-                                                </React.Fragment>
+                                {Array.from(new Set(previewData.map(d => d.Groupe))).map((groupName) => {
+                                    const formateur = previewData.find(d => d.Groupe === groupName && d.type === 'formateur');
+                                    const eleves = previewData.filter(d => d.Groupe === groupName && d.type === 'eleve');
+                                    
+                                    return (
+                                        <React.Fragment key={groupName}>
+                                            <tr className="bg-muted/50">
+                                                <td colSpan={3} className="p-3 font-bold text-blue-600 dark:text-blue-400">
+                                                    Groupe : {groupName}
+                                                </td>
+                                            </tr>
+                                            {formateur && (
+                                                <tr className="hover:bg-muted/30 transition-colors">
+                                                    <td className="p-3 pl-8 text-foreground">
+                                                        <span className="text-muted-foreground mr-2">┗</span>
+                                                        <span className="font-semibold">{formateur.Formateur_NOM}</span> {formateur.Formateur_Prénom}
+                                                    </td>
+                                                    <td className="p-3"><span className="text-orange-600 dark:text-orange-400 font-medium">Formateur</span></td>
+                                                    <td className={`p-3 font-mono ${formateur.formateur_email_error ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+                                                        {formateur.Formateur_mail}
+                                                        {formateur.formateur_email_error && " ⚠️ format invalide"}
+                                                    </td>
+                                                </tr>
+                                            )}
+                                            {eleves.map((eleve, idx) => (
+                                                <tr key={`${groupName}-eleve-${idx}`} className="hover:bg-muted/30 transition-colors border-b border-border/50">
+                                                    <td className="p-3 pl-8 text-foreground">
+                                                        <span className="text-muted-foreground mr-2">┗</span>
+                                                        <span className="font-semibold">{eleve.Eleve_NOM}</span> {eleve.Eleve_Prenom}
+                                                    </td>
+                                                    <td className="p-3"><span className="text-green-600 dark:text-green-400 font-medium">Élève</span></td>
+                                                    <td className={`p-3 font-mono ${eleve.email_error ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+                                                        {eleve.Eleve_Mail}
+                                                        {eleve.email_error && " ⚠️ format invalide"}
+                                                    </td>
+                                                </tr>
                                             ))}
-                                    </React.Fragment>
-                                ))}
+                                        </React.Fragment>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
