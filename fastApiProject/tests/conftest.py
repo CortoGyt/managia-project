@@ -6,7 +6,12 @@ This module provides:
 - Database fixtures
 - User authentication fixtures
 - Sample data factories
+- Document tracking for safe cleanup
 - Mock setup
+
+⚠️ CRITICAL: Document Tracking
+All test documents are tracked using DocumentTracker to prevent deleting existing data.
+Tests can only delete documents they created - never full collections.
 """
 
 import pytest
@@ -15,6 +20,7 @@ from datetime import datetime, timedelta
 from fastapi.testclient import TestClient
 from bson import ObjectId
 import sys
+from typing import Dict, List, Tuple
 
 # Add parent directory to path to import app modules
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
@@ -22,6 +28,61 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from main import app
 from app.connector.connectorBDD import MongoAccess
 from app.core.security import hash_password
+
+
+# ============================================================================
+# DOCUMENT TRACKER - CRITICAL FOR DATABASE SAFETY
+# ============================================================================
+
+class DocumentTracker:
+    """
+    Tracks all documents created during a test to ensure safe cleanup.
+    
+    This prevents accidental deletion of existing production/test data by
+    ensuring we only delete documents that were created during this specific test.
+    
+    CRITICAL RULE: Never use deleteMany({}) - only delete tracked documents by ID.
+    """
+    def __init__(self):
+        self.tracked_docs: Dict[str, List[ObjectId]] = {}
+    
+    def track(self, collection_name: str, doc_id: ObjectId) -> None:
+        """Track a document created during the test."""
+        if collection_name not in self.tracked_docs:
+            self.tracked_docs[collection_name] = []
+        if doc_id not in self.tracked_docs[collection_name]:
+            self.tracked_docs[collection_name].append(doc_id)
+    
+    def track_many(self, collection_name: str, doc_ids: List[ObjectId]) -> None:
+        """Track multiple documents created during the test."""
+        for doc_id in doc_ids:
+            self.track(collection_name, doc_id)
+    
+    def cleanup(self, mongo_access: MongoAccess) -> None:
+        """
+        Delete ONLY the tracked documents. Never delete entire collections.
+        This is the only safe way to clean up test data.
+        """
+        for collection_name, doc_ids in self.tracked_docs.items():
+            if not doc_ids:
+                continue
+            
+            # Get the collection using mongo_access
+            collection = getattr(mongo_access, f"{collection_name}_collection", None)
+            if collection is None:
+                # Try alternative naming patterns
+                collection = getattr(mongo_access, f"{collection_name}_db", None)
+            
+            if collection is None:
+                print(f"⚠️  Warning: Collection '{collection_name}' not found. Skipping cleanup.")
+                continue
+            
+            # Delete only the tracked documents by ID
+            try:
+                result = collection.delete_many({"_id": {"$in": doc_ids}})
+                print(f"✓ Cleaned up {result.deleted_count} test documents from {collection_name}")
+            except Exception as e:
+                print(f"⚠️  Error cleaning up {collection_name}: {e}")
 
 
 @pytest.fixture(scope="session")
@@ -42,12 +103,35 @@ def db(mongo_access):
     return mongo_access.get_db_access()
 
 
+@pytest.fixture(scope="function")
+def doc_tracker():
+    """
+    Create a document tracker for this test.
+    Use this to track any documents created during the test.
+    
+    Example:
+        result = mongo_access.users_collection.insert_one(user_data)
+        doc_tracker.track("users", result.inserted_id)
+    """
+    return DocumentTracker()
+
+
 @pytest.fixture(autouse=True)
-def cleanup_after_test(db):
-    """Clean up test data after each test."""
+def cleanup_after_test(mongo_access, doc_tracker):
+    """
+    Clean up ONLY test data after each test.
+    
+    This fixture is automatically used by all tests.
+    It cleans up only the documents that were tracked during the test,
+    preserving all existing data.
+    
+    ✓ SAFE: Only deletes documents tracked with doc_tracker
+    ✗ UNSAFE: Never uses deleteMany({}) or deletes entire collections
+    """
     yield
-    # Optional: Clean up specific test collections
-    # You can add cleanup logic here if needed
+    
+    # Clean up tracking should happen after the test completes
+    doc_tracker.cleanup(mongo_access)
 
 
 # ============================================================================
@@ -55,7 +139,7 @@ def cleanup_after_test(db):
 # ============================================================================
 
 @pytest.fixture
-def test_superadmin_user(mongo_access):
+def test_superadmin_user(mongo_access, doc_tracker):
     """Create a test superadmin user."""
     user_data = {
         "email": "test.superadmin@test.com",
@@ -68,15 +152,13 @@ def test_superadmin_user(mongo_access):
     }
     result = mongo_access.users_collection.insert_one(user_data)
     user_data["_id"] = result.inserted_id
+    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
     
     yield user_data
-    
-    # Cleanup
-    mongo_access.users_collection.delete_one({"_id": result.inserted_id})
 
 
 @pytest.fixture
-def test_admin_user(mongo_access):
+def test_admin_user(mongo_access, doc_tracker):
     """Create a test admin user."""
     user_data = {
         "email": "test.admin@test.com",
@@ -89,15 +171,13 @@ def test_admin_user(mongo_access):
     }
     result = mongo_access.users_collection.insert_one(user_data)
     user_data["_id"] = result.inserted_id
+    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
     
     yield user_data
-    
-    # Cleanup
-    mongo_access.users_collection.delete_one({"_id": result.inserted_id})
 
 
 @pytest.fixture
-def test_formateur_user(mongo_access):
+def test_formateur_user(mongo_access, doc_tracker):
     """Create a test formateur (trainer) user."""
     user_data = {
         "email": "test.formateur@test.com",
@@ -111,15 +191,13 @@ def test_formateur_user(mongo_access):
     }
     result = mongo_access.users_collection.insert_one(user_data)
     user_data["_id"] = result.inserted_id
+    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
     
     yield user_data
-    
-    # Cleanup
-    mongo_access.users_collection.delete_one({"_id": result.inserted_id})
 
 
 @pytest.fixture
-def test_student_user(mongo_access):
+def test_student_user(mongo_access, doc_tracker):
     """Create a test student (formé) user."""
     user_data = {
         "email": "test.student@test.com",
@@ -133,11 +211,9 @@ def test_student_user(mongo_access):
     }
     result = mongo_access.users_collection.insert_one(user_data)
     user_data["_id"] = result.inserted_id
+    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
     
     yield user_data
-    
-    # Cleanup
-    mongo_access.users_collection.delete_one({"_id": result.inserted_id})
 
 
 @pytest.fixture

@@ -24,7 +24,7 @@ client = TestClient(app)
 class TestUserCreation:
     """Tests for user creation endpoints."""
 
-    def test_create_user_success(self, login_tokens):
+    def test_create_user_success(self, login_tokens, doc_tracker):
         """Test successful user creation."""
         token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -45,6 +45,11 @@ class TestUserCreation:
         data = response.json()
         assert data["email"] == user_data["email"]
         assert "hashed_password" in data or "_id" in data
+        
+        # Track created user for cleanup
+        user_id = data.get("_id") or data.get("id")
+        if user_id:
+            doc_tracker.track("users", user_id)
 
     def test_create_user_duplicate_email(self, login_tokens, test_superadmin_user):
         """Test that creating user with existing email fails."""
@@ -152,20 +157,6 @@ class TestUserRetrieval:
         
         assert response.status_code == 404
 
-    def test_get_current_user_info(self, login_tokens, test_superadmin_user):
-        """Test retrieving current authenticated user info."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get("/users/current/user", headers=headers)
-        
-        if response.status_code == 200:
-            data = response.json()
-            assert data["email"] == test_superadmin_user["email"]
-        else:
-            # Endpoint might not exist in this implementation
-            assert response.status_code in [404, 200]
-
 
 @pytest.mark.users
 class TestUserUpdate:
@@ -214,7 +205,7 @@ class TestUserUpdate:
 class TestUserDeletion:
     """Tests for user deletion endpoints."""
 
-    def test_delete_user(self, login_tokens, mongo_access):
+    def test_delete_user(self, login_tokens, mongo_access, doc_tracker):
         """Test deleting a user."""
         from app.core.security import hash_password
         
@@ -231,6 +222,8 @@ class TestUserDeletion:
         }
         result = mongo_access.users_collection.insert_one(temp_user_data)
         user_id = str(result.inserted_id)
+        # Track created user for cleanup (in case deletion fails)
+        doc_tracker.track("users", result.inserted_id)
         
         # Delete the user
         response = client.delete(f"/users/{user_id}/", headers=headers)

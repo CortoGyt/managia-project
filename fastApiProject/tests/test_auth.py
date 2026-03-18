@@ -58,7 +58,7 @@ class TestLoginEndpoints:
         )
         assert response.status_code == 401
 
-    def test_login_fails_with_unconfigured_account(self, mongo_access):
+    def test_login_fails_with_unconfigured_account(self, mongo_access, doc_tracker):
         """Test login fails for unconfigured user account."""
         from app.core.security import hash_password
         from datetime import datetime
@@ -71,21 +71,19 @@ class TestLoginEndpoints:
             "is_configured": False,  # NOT configured
             "roles": ["Admin"]
         }
-        mongo_access.users_collection.insert_one(user_data)
+        result = mongo_access.users_collection.insert_one(user_data)
+        doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
         
-        try:
-            response = client.post(
-                "/login/token",
-                data={
-                    "username": "unconfigured@test.com",
-                    "password": "TestPassword123!"
-                }
-            )
-            assert response.status_code == 401
-        finally:
-            mongo_access.users_collection.delete_one({"email": "unconfigured@test.com"})
+        response = client.post(
+            "/login/token",
+            data={
+                "username": "unconfigured@test.com",
+                "password": "TestPassword123!"
+            }
+        )
+        assert response.status_code == 401
 
-    def test_login_fails_with_disabled_account(self, mongo_access):
+    def test_login_fails_with_disabled_account(self, mongo_access, doc_tracker):
         """Test login fails for disabled user account."""
         from app.core.security import hash_password
         
@@ -97,21 +95,19 @@ class TestLoginEndpoints:
             "is_configured": True,
             "roles": ["Admin"]
         }
-        mongo_access.users_collection.insert_one(user_data)
+        result = mongo_access.users_collection.insert_one(user_data)
+        doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
         
-        try:
-            response = client.post(
-                "/login/token",
-                data={
-                    "username": "disabled@test.com",
-                    "password": "TestPassword123!"
-                }
-            )
-            assert response.status_code == 403
-        finally:
-            mongo_access.users_collection.delete_one({"email": "disabled@test.com"})
+        response = client.post(
+            "/login/token",
+            data={
+                "username": "disabled@test.com",
+                "password": "TestPassword123!"
+            }
+        )
+        assert response.status_code == 403
 
-    def test_login_with_pending_password(self, mongo_access):
+    def test_login_with_pending_password(self, mongo_access, doc_tracker):
         """Test login fails when password is still PENDING."""
         # Create user with PENDING password
         user_data = {
@@ -121,19 +117,17 @@ class TestLoginEndpoints:
             "is_configured": True,
             "roles": ["Admin"]
         }
-        mongo_access.users_collection.insert_one(user_data)
+        result = mongo_access.users_collection.insert_one(user_data)
+        doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
         
-        try:
-            response = client.post(
-                "/login/token",
-                data={
-                    "username": "pending@test.com",
-                    "password": "TestPassword123!"
-                }
-            )
-            assert response.status_code == 401
-        finally:
-            mongo_access.users_collection.delete_one({"email": "pending@test.com"})
+        response = client.post(
+            "/login/token",
+            data={
+                "username": "pending@test.com",
+                "password": "TestPassword123!"
+            }
+        )
+        assert response.status_code == 401
 
     def test_logout_clears_cookie(self, login_tokens, test_superadmin_user):
         """Test that logout endpoint clears the authentication cookie."""
@@ -210,7 +204,7 @@ class TestLoginEndpoints:
         # Token should be a valid JWT
         assert token.count('.') == 2  # JWT has 3 parts separated by dots
 
-    def test_login_case_insensitive_email(self, mongo_access):
+    def test_login_case_insensitive_email(self, mongo_access, doc_tracker):
         """Test that email login is case-insensitive."""
         from app.core.security import hash_password
         from pymongo.errors import DuplicateKeyError
@@ -225,23 +219,21 @@ class TestLoginEndpoints:
             "organism_id": "test-org-id"
         }
         try:
-            mongo_access.users_collection.insert_one(user_data)
+            result = mongo_access.users_collection.insert_one(user_data)
+            doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
         except DuplicateKeyError:
             # If user already exists, that's fine
             pass
         
-        try:
-            # Try login with uppercase email
-            response = client.post(
-                "/login/token",
-                data={
-                    "username": "CASETEST@TEST.COM",
-                    "password": "TestPassword123!"
-                }
-            )
-            # Email should be normalized to lowercase by validator
-            # If database only has lowercase, this test depends on the implementation
-            # For now just test that the system handles both cases (200/401/429)
-            assert response.status_code in [200, 401, 429]
-        finally:
-            mongo_access.users_collection.delete_one({"email": "casetest@test.com"})
+        # Try login with uppercase email
+        response = client.post(
+            "/login/token",
+            data={
+                "username": "CASETEST@TEST.COM",
+                "password": "TestPassword123!"
+            }
+        )
+        # Email should be normalized to lowercase by validator
+        # If database only has lowercase, this test depends on the implementation
+        # For now just test that the system handles both cases (200/401/429)
+        assert response.status_code in [200, 401, 429]

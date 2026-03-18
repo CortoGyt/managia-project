@@ -23,7 +23,7 @@ client = TestClient(app)
 class TestPromptCreation:
     """Tests for prompt creation endpoint."""
 
-    def test_create_prompt_success(self, login_tokens, sample_prompt_data):
+    def test_create_prompt_success(self, login_tokens, sample_prompt_data, doc_tracker):
         """Test successful prompt creation."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -38,6 +38,11 @@ class TestPromptCreation:
         data = response.json()
         assert "id" in data or "_id" in data
         assert data.get("user_email")
+        
+        # Track created prompt for cleanup
+        prompt_id = data.get("_id") or data.get("id")
+        if prompt_id:
+            doc_tracker.track("prompts", prompt_id)
 
     def test_create_prompt_requires_authentication(self, sample_prompt_data):
         """Test prompt creation requires authentication."""
@@ -48,7 +53,7 @@ class TestPromptCreation:
         
         assert response.status_code == 403
 
-    def test_create_prompt_invalid_model(self, login_tokens):
+    def test_create_prompt_invalid_model(self, login_tokens, doc_tracker):
         """Test prompt creation with invalid model fails."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -66,6 +71,11 @@ class TestPromptCreation:
         
         # Should either create with default or fail with 400
         assert response.status_code in [201, 400]
+        if response.status_code == 201:
+            data = response.json()
+            prompt_id = data.get("_id") or data.get("id")
+            if prompt_id:
+                doc_tracker.track("prompts", prompt_id)
 
     def test_create_prompt_empty_content(self, login_tokens):
         """Test prompt creation with empty content fails."""
@@ -103,7 +113,7 @@ class TestPromptCreation:
         
         assert response.status_code == 422
 
-    def test_create_prompt_sets_user_email(self, login_tokens, test_formateur_user):
+    def test_create_prompt_sets_user_email(self, login_tokens, test_formateur_user, doc_tracker):
         """Test prompt creation automatically sets user email."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -122,8 +132,12 @@ class TestPromptCreation:
         if response.status_code in [200, 201]:
             data = response.json()
             assert data.get("user_email") == test_formateur_user["email"].lower()
+            # Track created prompt for cleanup
+            prompt_id = data.get("_id") or data.get("id")
+            if prompt_id:
+                doc_tracker.track("prompts", prompt_id)
 
-    def test_create_prompt_sets_timestamp(self, login_tokens, sample_prompt_data):
+    def test_create_prompt_sets_timestamp(self, login_tokens, sample_prompt_data, doc_tracker):
         """Test prompt creation sets created_at timestamp."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -137,6 +151,10 @@ class TestPromptCreation:
         if response.status_code in [200, 201]:
             data = response.json()
             assert "created_at" in data or "timestamp" in data
+            # Track created prompt for cleanup
+            prompt_id = data.get("_id") or data.get("id")
+            if prompt_id:
+                doc_tracker.track("prompts", prompt_id)
 
 
 @pytest.mark.prompts
@@ -188,7 +206,7 @@ class TestPromptRetrieval:
         data = response.json()
         assert isinstance(data, list)
 
-    def test_get_prompt_by_id(self, login_tokens, sample_prompt_data):
+    def test_get_prompt_by_id(self, login_tokens, sample_prompt_data, doc_tracker):
         """Test retrieving specific prompt by ID."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -202,6 +220,9 @@ class TestPromptRetrieval:
         
         if create_response.status_code in [200, 201]:
             prompt_id = create_response.json().get("id") or create_response.json().get("_id")
+            # Track created prompt for cleanup
+            if prompt_id:
+                doc_tracker.track("prompts", prompt_id)
             
             # Then retrieve it
             response = client.get(
@@ -235,7 +256,7 @@ class TestPromptRetrieval:
 class TestPromptUpdate:
     """Tests for prompt update endpoint."""
 
-    def test_update_prompt_content(self, login_tokens, sample_prompt_data):
+    def test_update_prompt_content(self, login_tokens, sample_prompt_data, doc_tracker):
         """Test updating prompt content."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -249,6 +270,9 @@ class TestPromptUpdate:
         
         if create_response.status_code in [200, 201]:
             prompt_id = create_response.json().get("id") or create_response.json().get("_id")
+            # Track created prompt for cleanup
+            if prompt_id:
+                doc_tracker.track("prompts", prompt_id)
             
             # Update it
             update_data = {
@@ -290,7 +314,7 @@ class TestPromptUpdate:
 class TestPromptDeletion:
     """Tests for prompt deletion endpoint."""
 
-    def test_delete_prompt(self, login_tokens, sample_prompt_data):
+    def test_delete_prompt(self, login_tokens, sample_prompt_data, doc_tracker):
         """Test successful prompt deletion."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -304,6 +328,9 @@ class TestPromptDeletion:
         
         if create_response.status_code in [200, 201]:
             prompt_id = create_response.json().get("id") or create_response.json().get("_id")
+            # Track created prompt for cleanup (in case deletion fails)
+            if prompt_id:
+                doc_tracker.track("prompts", prompt_id)
             
             # Delete it
             response = client.delete(
