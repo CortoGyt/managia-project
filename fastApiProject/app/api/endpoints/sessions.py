@@ -141,6 +141,8 @@ async def get_session(session_id: str, current_user=Security(get_current_user)):
     """
     check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     session = session_crud.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
     return session
 
 

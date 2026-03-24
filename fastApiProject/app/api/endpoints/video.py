@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Security, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query
 from dotenv import load_dotenv
 
 from app.api.dependencies import get_current_user, check_user_role
@@ -24,6 +24,35 @@ video_crud = VideoCRUD(edenai_client)
 # Initialisation Factory
 config_repo = MongoModelConfigRepository()
 factory = AIModelFactory(config_repo)
+
+@router.get("/", response_model=List[VideoResponse])
+async def get_videos(
+    user_email: Optional[str] = Query(None),
+    sort: Optional[str] = Query("created_at"),
+    current_user = Security(get_current_user)
+):
+    """
+    Récupère la liste des vidéos avec filtrage optionnel.
+    
+    Args:
+        user_email (str, optional): Filtrer les vidéos par email utilisateur.
+        sort (str, optional): Champ pour trier les résultats (par défaut "created_at").
+        current_user: L'utilisateur authentifié.
+    
+    Returns:
+        List[VideoResponse]: Liste des vidéos correspondant aux critères.
+    """
+    try:
+        videos = await video_crud.get_all_videos(
+            user_email=user_email,
+            sort_by=sort
+        )
+        # Transformation: mapping de _id vers id
+        for v in videos:
+            v["id"] = str(v.get("_id"))
+        return videos
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/generate-video/", response_model=VideoResponse)
 async def generate_video_endpoint(

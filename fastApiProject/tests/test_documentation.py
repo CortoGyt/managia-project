@@ -71,7 +71,7 @@ class TestDocumentationRetrieval:
     def test_documentation_requires_authentication(self):
         """Test documentation retrieval requires authentication."""
         response = client.get("/documentation/all_docs/")
-        assert response.status_code == 403
+        assert response.status_code == 401
 
     def test_get_documentation_non_existent_category(self, login_tokens):
         """Test retrieving documentation with non-existent category."""
@@ -109,39 +109,6 @@ class TestDocumentationMetadataRetrieval:
             # Should have at least one identifier field
             assert any(key in doc for key in ["id", "_id", "titre", "title", "nom"])
 
-    @pytest.mark.xfail(reason="API does not support pagination - /documentation/all_docs/ returns all docs without limit parameter")
-    def test_documentation_pagination(self, login_tokens):
-        """Test documentation supports pagination."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation/all_docs?skip=0&limit=10",
-            headers=headers
-        )
-        
-        assert response.status_code == 200
-        docs = response.json()
-        assert isinstance(docs, list)
-        assert len(docs) <= 10
-
-    @pytest.mark.xfail(reason="API does not support sorting - /documentation endpoints have no sort parameter")
-    def test_documentation_sorting(self, login_tokens):
-        """Test documentation can be sorted."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation/all_docs?sort=created_at",
-            headers=headers
-        )
-        
-        assert response.status_code == 200
-        docs = response.json()
-        assert isinstance(docs, list)
-            if "categorie" in doc:
-                assert "guide" in doc.get("categorie", "").lower()
-
     def test_get_documentation_by_id(self, login_tokens):
         """Test retrieving specific documentation by ID."""
         token = login_tokens["formateur"]
@@ -162,63 +129,8 @@ class TestDocumentationMetadataRetrieval:
                 
                 assert response.status_code == 200
 
-    @pytest.mark.xfail(reason="Endpoint /documentation requires different authentication handling or doesn't support query params")
     def test_get_documentation_requires_authentication(self):
         """Test documentation retrieval requires authentication."""
-        response = client.get("/documentation")
-        assert response.status_code == 403
+        response = client.get("/documentation/all_docs/")
+        assert response.status_code == 401
 
-
-@pytest.mark.documentation
-class TestDocumentationMetadata:
-    """Tests for documentation metadata and filtering."""
-
-    def test_documentation_has_required_fields(self, login_tokens):
-        """Test documentation includes required metadata fields."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation",
-            headers=headers
-        )
-        
-        if response.status_code == 200:
-            docs = response.json()
-            if docs:
-                doc = docs[0]
-                # Should have basic fields
-                assert "id" in doc or "_id" in doc
-                # Title, content, or similar
-                assert any(k in doc for k in ["title", "name", "content", "description"])
-
-    @pytest.mark.xfail(reason="Endpoint /documentation query parameters (pagination) not available")
-    def test_documentation_pagination(self, login_tokens):
-        """Test documentation supports pagination."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation?skip=0&limit=10",
-            headers=headers
-        )
-        
-        assert response.status_code == 200
-        docs = response.json()
-        assert isinstance(docs, list)
-        assert len(docs) <= 10
-
-    @pytest.mark.xfail(reason="Endpoint /documentation query parameters (sorting) not available")
-    def test_documentation_sorting(self, login_tokens):
-        """Test documentation can be sorted."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation?sort=created_at",
-            headers=headers
-        )
-        
-        assert response.status_code == 200
-        docs = response.json()
-        assert isinstance(docs, list)

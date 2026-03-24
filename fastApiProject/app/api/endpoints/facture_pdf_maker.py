@@ -68,7 +68,7 @@ async def create_facture_pdf(
     facture = facture_crud.create_facture(
         emetteur_id=current_user.organism_id,
         client_slug=facture_data.client_slug,
-        lignes=[l.dict() for l in facture_data.lignes]
+        lignes=[l.model_dump() for l in facture_data.lignes]
     )
     
     # Génération PDF

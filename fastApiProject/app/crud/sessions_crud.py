@@ -36,7 +36,7 @@ class SessionCRUD:
         Returns:
             dict: La nouvelle session créée avec son identifiant unique.
         """
-        session_data_dict = session_data.dict()
+        session_data_dict = session_data.model_dump(by_alias=False)
         result = self.db.insert_one(session_data_dict)
         new_session = self.db.find_one({"_id": result.inserted_id})
         return new_session
@@ -91,7 +91,7 @@ class SessionCRUD:
         Returns:
             dict : Le document de session mis à jour.
         """
-        updated_data = {k: v for k, v in session_data.dict().items() if v is not None}
+        updated_data = {k: v for k, v in session_data.model_dump().items() if v is not None}
         if updated_data:
             self.db.update_one({"_id": ObjectId(session_id)}, {"$set": updated_data})
         return self.get_session(session_id)

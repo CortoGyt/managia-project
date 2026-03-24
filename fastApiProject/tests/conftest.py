@@ -16,8 +16,9 @@ Tests can only delete documents they created - never full collections.
 
 import pytest
 import os
+import time
 from datetime import datetime, timedelta
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 from bson import ObjectId
 import sys
 from typing import Dict, List, Tuple
@@ -78,11 +79,90 @@ class DocumentTracker:
                 continue
             
             # Delete only the tracked documents by ID
+            # Handle both ObjectId and string representations (for API responses)
             try:
-                result = collection.delete_many({"_id": {"$in": doc_ids}})
+                # Convert string IDs back to ObjectId if needed
+                mongo_ids = []
+                for doc_id in doc_ids:
+                    if isinstance(doc_id, str):
+                        try:
+                            mongo_ids.append(ObjectId(doc_id))
+                        except:
+                            # If it's not a valid ObjectId string, use as-is
+                            mongo_ids.append(doc_id)
+                    else:
+                        mongo_ids.append(doc_id)
+                
+                result = collection.delete_many({"_id": {"$in": mongo_ids}})
                 print(f"✓ Cleaned up {result.deleted_count} test documents from {collection_name}")
             except Exception as e:
                 print(f"⚠️  Error cleaning up {collection_name}: {e}")
+
+
+# Shared test organization ID for all test users
+TEST_ORG_ID = ObjectId()
+TEST_GROUP_ID = ObjectId()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_users():
+    """
+    Session-scoped fixture that creates all 4 test users ONCE at the start.
+    
+    This ensures all test users exist in the database before any tests run,
+    so they're available for all tests to use.
+    
+    autouse=True means this fixture runs automatically without needing to be requested.
+    """
+    mongo = MongoAccess()
+    
+    test_users = [
+        {
+            "email": "test.superadmin@test.com",
+            "hashed_password": hash_password("testtest"),
+            "is_active": True,
+            "is_configured": True,
+            "roles": ["SuperAdmin"],
+            "organism_id": TEST_ORG_ID,
+            "created_at": datetime.utcnow()
+        },
+        {
+            "email": "test.admin@test.com",
+            "hashed_password": hash_password("testtest"),
+            "is_active": True,
+            "is_configured": True,
+            "roles": ["Admin"],
+            "organism_id": TEST_ORG_ID,
+            "created_at": datetime.utcnow()
+        },
+        {
+            "email": "test.formateur@test.com",
+            "hashed_password": hash_password("testtest"),
+            "is_active": True,
+            "is_configured": True,
+            "roles": ["Formateur"],
+            "organism_id": TEST_ORG_ID,
+            "group_id": TEST_GROUP_ID,
+            "created_at": datetime.utcnow()
+        },
+        {
+            "email": "test.forme@test.com",
+            "hashed_password": hash_password("testtest"),
+            "is_active": True,
+            "is_configured": True,
+            "roles": ["Formé"],
+            "organism_id": TEST_ORG_ID,
+            "group_id": TEST_GROUP_ID,
+            "created_at": datetime.utcnow()
+        }
+    ]
+    
+    for user_data in test_users:
+        mongo.users_collection.replace_one(
+            {"email": user_data["email"]},
+            user_data,
+            upsert=True
+        )
 
 
 @pytest.fixture(scope="session")
@@ -143,16 +223,27 @@ def test_superadmin_user(mongo_access, doc_tracker):
     """Create a test superadmin user."""
     user_data = {
         "email": "test.superadmin@test.com",
-        "hashed_password": hash_password("TestPassword123!"),
+        "hashed_password": hash_password("testtest"),
         "is_active": True,
         "is_configured": True,
         "roles": ["SuperAdmin"],
-        "organism_id": ObjectId(),
+        "organism_id": TEST_ORG_ID,
         "created_at": datetime.utcnow()
     }
-    result = mongo_access.users_collection.insert_one(user_data)
-    user_data["_id"] = result.inserted_id
-    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+    # Use replace_one with upsert to handle existing test data
+    result = mongo_access.users_collection.replace_one(
+        {"email": "test.superadmin@test.com"},
+        user_data,
+        upsert=True
+    )
+    # Ensure _id is in user_data
+    if result.upserted_id:
+        user_data["_id"] = result.upserted_id
+    else:
+        # Get the existing document's ID if it was a replacement
+        existing = mongo_access.users_collection.find_one({"email": "test.superadmin@test.com"})
+        if existing:
+            user_data["_id"] = existing["_id"]
     
     yield user_data
 
@@ -162,16 +253,27 @@ def test_admin_user(mongo_access, doc_tracker):
     """Create a test admin user."""
     user_data = {
         "email": "test.admin@test.com",
-        "hashed_password": hash_password("TestPassword123!"),
+        "hashed_password": hash_password("testtest"),
         "is_active": True,
         "is_configured": True,
         "roles": ["Admin"],
-        "organism_id": ObjectId(),
+        "organism_id": TEST_ORG_ID,
         "created_at": datetime.utcnow()
     }
-    result = mongo_access.users_collection.insert_one(user_data)
-    user_data["_id"] = result.inserted_id
-    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+    # Use replace_one with upsert to handle existing test data
+    result = mongo_access.users_collection.replace_one(
+        {"email": "test.admin@test.com"},
+        user_data,
+        upsert=True
+    )
+    # Ensure _id is in user_data (do not track fixture users for cleanup)
+    if result.upserted_id:
+        user_data["_id"] = result.upserted_id
+    else:
+        # Get the existing document's ID if it was a replacement
+        existing = mongo_access.users_collection.find_one({"email": "test.admin@test.com"})
+        if existing:
+            user_data["_id"] = existing["_id"]
     
     yield user_data
 
@@ -181,17 +283,28 @@ def test_formateur_user(mongo_access, doc_tracker):
     """Create a test formateur (trainer) user."""
     user_data = {
         "email": "test.formateur@test.com",
-        "hashed_password": hash_password("TestPassword123!"),
+        "hashed_password": hash_password("testtest"),
         "is_active": True,
         "is_configured": True,
         "roles": ["Formateur"],
-        "organism_id": ObjectId(),
-        "group_id": ObjectId(),
+        "organism_id": TEST_ORG_ID,
+        "group_id": TEST_GROUP_ID,
         "created_at": datetime.utcnow()
     }
-    result = mongo_access.users_collection.insert_one(user_data)
-    user_data["_id"] = result.inserted_id
-    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+    # Use replace_one with upsert to handle existing test data
+    result = mongo_access.users_collection.replace_one(
+        {"email": "test.formateur@test.com"},
+        user_data,
+        upsert=True
+    )
+    # Ensure _id is in user_data (do not track fixture users for cleanup)
+    if result.upserted_id:
+        user_data["_id"] = result.upserted_id
+    else:
+        # Get the existing document's ID if it was a replacement
+        existing = mongo_access.users_collection.find_one({"email": "test.formateur@test.com"})
+        if existing:
+            user_data["_id"] = existing["_id"]
     
     yield user_data
 
@@ -200,18 +313,29 @@ def test_formateur_user(mongo_access, doc_tracker):
 def test_student_user(mongo_access, doc_tracker):
     """Create a test student (formé) user."""
     user_data = {
-        "email": "test.student@test.com",
-        "hashed_password": hash_password("TestPassword123!"),
+        "email": "test.forme@test.com",
+        "hashed_password": hash_password("testtest"),
         "is_active": True,
         "is_configured": True,
         "roles": ["Formé"],
-        "organism_id": ObjectId(),
-        "group_id": ObjectId(),
+        "organism_id": TEST_ORG_ID,
+        "group_id": TEST_GROUP_ID,
         "created_at": datetime.utcnow()
     }
-    result = mongo_access.users_collection.insert_one(user_data)
-    user_data["_id"] = result.inserted_id
-    doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+    # Use replace_one with upsert to handle existing test data
+    result = mongo_access.users_collection.replace_one(
+        {"email": "test.forme@test.com"},
+        user_data,
+        upsert=True
+    )
+    # Ensure _id is in user_data (do not track fixture users for cleanup)
+    if result.upserted_id:
+        user_data["_id"] = result.upserted_id
+    else:
+        # Get the existing document's ID if it was a replacement
+        existing = mongo_access.users_collection.find_one({"email": "test.forme@test.com"})
+        if existing:
+            user_data["_id"] = existing["_id"]
     
     yield user_data
 
@@ -222,8 +346,8 @@ def login_tokens(client, test_superadmin_user, test_admin_user, test_formateur_u
     Generate login tokens for all test users.
     
     Returns a dictionary with tokens for each user role.
+    Waits between login attempts to avoid rate limiting (20 per minute limit).
     """
-    import time
     tokens = {}
     users = {
         "superadmin": test_superadmin_user,
@@ -232,16 +356,19 @@ def login_tokens(client, test_superadmin_user, test_admin_user, test_formateur_u
         "student": test_student_user
     }
     
-    for role, user in users.items():
-        max_retries = 3
+    for idx, (role, user) in enumerate(users.items()):
+        max_retries = 5
         retry_count = 0
+        
+        # Wait before each login attempt to avoid rate limiting (20 per minute = 3s per request)
+        time.sleep(3.5 * idx)
         
         while retry_count < max_retries:
             response = client.post(
                 "/login/token",
                 data={
                     "username": user["email"],
-                    "password": "TestPassword123!"
+                    "password": "testtest"
                 }
             )
             
@@ -249,10 +376,11 @@ def login_tokens(client, test_superadmin_user, test_admin_user, test_formateur_u
                 tokens[role] = response.json()["access_token"]
                 break
             elif response.status_code == 429:
-                # Rate limited, wait and retry
+                # Rate limited, wait longer and retry
                 retry_count += 1
                 if retry_count < max_retries:
-                    time.sleep(2)  # Wait 2 seconds before retrying
+                    wait_time = 5 + (retry_count * 2)  # 5s, 7s, 9s, 11s, 13s
+                    time.sleep(wait_time)
                 else:
                     tokens[role] = None
             else:
@@ -308,7 +436,7 @@ def sample_comment_data():
         "titre": "Great Session",
         "rating": 5,
         "contenu": "This was a great learning session!",
-        "user_email": "student@test.com"
+        "user_email": "test.forme@test.com"
     }
 
 

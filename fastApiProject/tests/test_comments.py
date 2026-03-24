@@ -116,7 +116,7 @@ class TestCommentCreation:
             }
         )
         
-        assert response.status_code == 403
+        assert response.status_code == 401
 
     def test_create_comment_missing_required_fields(self, login_tokens):
         """Test comment creation with missing required fields fails."""
@@ -190,6 +190,9 @@ class TestCommentRetrieval:
         
         if create_response.status_code in [200, 201]:
             comment_data = create_response.json()
+            # Track for cleanup
+            if "_id" in comment_data:
+                doc_tracker.track("commentaire", comment_data["_id"])
             # Get ID from response
             comment_id = comment_data.get("id")
             if comment_id and comment_id.isdigit():
@@ -217,110 +220,7 @@ class TestCommentRetrieval:
     def test_get_comments_requires_authentication(self):
         """Test comment retrieval requires authentication."""
         response = client.get("/commentaire/comments/read_all")
-        assert response.status_code == 403
-
-
-@pytest.mark.comments
-@pytest.mark.xfail(reason="API does not expose PUT endpoint for comments - only supports POST create, GET read, DELETE delete")
-class TestCommentUpdate:
-    """Tests for comment update endpoint."""
-
-    def test_update_comment_text(self, login_tokens, sample_comment_data):
-        """Test updating comment text."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Create comment
-        create_response = client.post(
-            "/commentaire/comments/create_comments",
-            data={
-                "titre": sample_comment_data["titre"],
-                "rating": sample_comment_data["rating"],
-                "contenu": sample_comment_data["contenu"]
-            },
-            headers=headers
-        )
-        
-        if create_response.status_code in [200, 201]:
-            comment_id = create_response.json().get("id")
-            
-            # Try to update (API may not support this)
-            response = client.put(
-                f"/commentaire/comments/{comment_id}",
-                json={"contenu": "Updated comment text"},
-                headers=headers
-            )
-            
-            assert response.status_code in [200, 204, 405]
-
-    def test_update_comment_rating(self, login_tokens, sample_comment_data):
-        """Test updating comment rating."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Create comment
-        create_response = client.post(
-            "/commentaire/comments/create_comments",
-            data={
-                "titre": sample_comment_data["titre"],
-                "rating": sample_comment_data["rating"],
-                "contenu": sample_comment_data["contenu"]
-            },
-            headers=headers
-        )
-        
-        if create_response.status_code in [200, 201]:
-            comment_id = create_response.json().get("id")
-            
-            # Try to update (API may not support this)
-            response = client.put(
-                f"/commentaire/comments/{comment_id}",
-                json={"rating": new_rating},
-                headers=headers
-            )
-            
-            assert response.status_code in [200, 204, 405]
-
-    def test_update_comment_with_invalid_rating(self, login_tokens, sample_comment_data):
-        """Test updating comment with invalid rating fails."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Create comment
-        create_response = client.post(
-            "/commentaire/comments/create_comments",
-            data={
-                "titre": sample_comment_data["titre"],
-                "rating": sample_comment_data["rating"],
-                "contenu": sample_comment_data["contenu"]
-            },
-            headers=headers
-        )
-        
-        if create_response.status_code in [200, 201]:
-            comment_id = create_response.json().get("id")
-            
-            # Try invalid rating
-            response = client.put(
-                f"/commentaire/comments/{comment_id}",
-                json={"rating": 10},
-                headers=headers
-            )
-            
-            assert response.status_code in [422, 405]
-
-    def test_update_nonexistent_comment(self, login_tokens):
-        """Test updating non-existent comment returns 404."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.put(
-            "/commentaire/comments/99999",
-            json={"contenu": "new text"},
-            headers=headers
-        )
-        
-        assert response.status_code in [404, 405]
+        assert response.status_code == 401
 
 
 @pytest.mark.comments
@@ -346,6 +246,9 @@ class TestCommentDeletion:
         if create_response.status_code in [200, 201]:
             comment_data = create_response.json()
             comment_id = comment_data.get("id")
+            # Track for cleanup
+            if "_id" in comment_data:
+                doc_tracker.track("commentaire", comment_data["_id"])
             
             # Delete it
             response = client.delete(
@@ -371,45 +274,5 @@ class TestCommentDeletion:
     def test_delete_comment_requires_authentication(self):
         """Test comment deletion requires authentication."""
         response = client.delete("/commentaire/comments/any-id")
-        assert response.status_code == 403
+        assert response.status_code == 401
 
-
-@pytest.mark.comments
-@pytest.mark.xfail(reason="Statistics endpoints may not be implemented in API")
-class TestRatingCalculations:
-    """Tests for rating statistics and calculations."""
-
-    def test_average_rating_calculation(self, login_tokens):
-        """Test average rating statistics."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Get all comments to check average
-        response = client.get(
-            "/commentaire/comments/read_all",
-            headers=headers
-        )
-        
-        if response.status_code == 200:
-            comments = response.json()
-            if comments and len(comments) > 0:
-                # Calculate average rating if field exists
-                ratings = [c.get("rating") for c in comments if "rating" in c]
-                if ratings:
-                    avg = sum(ratings) / len(ratings)
-                    assert 1 <= avg <= 5
-
-    def test_comment_count(self, login_tokens):
-        """Test getting comment count."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Get all comments
-        response = client.get(
-            "/commentaire/comments/read_all",
-            headers=headers
-        )
-        
-        if response.status_code == 200:
-            comments = response.json()
-            assert isinstance(comments, list)

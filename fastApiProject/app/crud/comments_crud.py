@@ -1,5 +1,6 @@
 from typing import List
 
+from fastapi import HTTPException
 from app.connector.connectorBDD import MongoAccess
 from app.models.comments_model import CommentModel, CommentModelDisplay
 
@@ -25,7 +26,7 @@ class CommentaireCRUD:
 
 
 
-    def get_comment_by_id(self, id: int) -> CommentModel:
+    def get_comment_by_id(self, id: str) -> CommentModel:
         """
         Récupère un commentaire par son identifiant.
 
@@ -34,8 +35,13 @@ class CommentaireCRUD:
 
         Returns:
             CommentModel: Le modèle de commentaire correspondant à l'identifiant fourni.
+            
+        Raises:
+            HTTPException: Si le commentaire n'est pas trouvé.
         """
         comment = self.db.find_one({"id": id})
+        if comment is None:
+            raise HTTPException(status_code=404, detail="Comment not found")
         return CommentModel(**comment)
 
     def add_comment(self, comment: CommentModelDisplay):
@@ -46,12 +52,14 @@ class CommentaireCRUD:
             comment (CommentModelDisplay): Le modèle de commentaire à ajouter.
 
         Returns:
-            CommentModelDisplay: Le commentaire ajouté.
+            dict: Le commentaire ajouté avec l'_id MongoDB.
         """
-        self.db.insert_one(comment.dict())
-        return comment
+        result = self.db.insert_one(comment.model_dump())
+        # Return the comment with the MongoDB _id for tracking
+        inserted_comment = self.db.find_one({"_id": result.inserted_id})
+        return inserted_comment
 
-    def delete_comment(self, id: int) -> CommentModel:
+    def delete_comment(self, id: str) -> CommentModel:
         """
         Supprime un commentaire en fonction de son identifiant.
 

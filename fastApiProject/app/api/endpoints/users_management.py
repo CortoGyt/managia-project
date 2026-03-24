@@ -54,6 +54,9 @@ def prepare_user_response(users_data):
     from app.core.logger import get_logger
     logger = get_logger(__name__)
     
+    if users_data is None:
+        return None
+    
     if isinstance(users_data, dict):
         users_data = [users_data]
     
@@ -70,6 +73,16 @@ def prepare_user_response(users_data):
         # Rename _id to id for response
         if '_id' in user_copy:
             user_copy['id'] = str(user_copy.pop('_id'))
+        
+        # Convert ObjectId fields to strings for Pydantic validation
+        if "organism_id" in user_copy and user_copy["organism_id"]:
+            from bson import ObjectId
+            if isinstance(user_copy["organism_id"], ObjectId):
+                user_copy["organism_id"] = str(user_copy["organism_id"])
+        if "group_id" in user_copy and user_copy["group_id"]:
+            from bson import ObjectId
+            if isinstance(user_copy["group_id"], ObjectId):
+                user_copy["group_id"] = str(user_copy["group_id"])
         
         try:
             results.append(UserDisplay(**user_copy))

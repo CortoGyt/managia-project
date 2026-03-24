@@ -1,7 +1,18 @@
+# Ensure python-multipart is loaded FIRST before any FastAPI/Starlette initialization
+# This prevents deprecation warnings about missing multipart
+try:
+    import multipart
+except ImportError:
+    try:
+        from multipart import parse
+    except ImportError:
+        pass
+
 import os
 import openai
 from openai import OpenAI
-from fastapi import FastAPI
+
+from fastapi import FastAPI, Request, Depends
 from fastapi.openapi.utils import get_openapi
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -16,8 +27,9 @@ from app.core.exceptions import AppException
 from app.core.error_handler import app_exception_handler, validation_exception_handler
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments, 
-    image, video, data_operation, facture_pdf_maker, organismes, models, usage, 
+    image, video,  facture_pdf_maker, organismes, models, usage, 
     csv_import, finalize_auth
+    # data_operation,  # DISABLED: Data cleaning pipeline - kept for reference
 )
 
 # Initialize logger
@@ -94,7 +106,7 @@ app.include_router(pdf_maker.router, prefix="/pdf_maker", tags=["pdf_maker"])
 app.include_router(mails.router, prefix="/mails", tags=["mails"])
 app.include_router(image.router, prefix="/image", tags=["image"])
 app.include_router(video.router, prefix="/video", tags=["video"])
-app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])
+# app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])  # ❌ DISABLED: Data cleaning pipeline
 app.include_router(facture_pdf_maker.router, prefix="/facture_pdf_maker", tags=["facture_pdf_maker"])
 app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
 app.include_router(models.router, prefix="/models", tags=["models"])
@@ -103,14 +115,12 @@ app.include_router(csv_import.router, prefix="/import_user", tags=["import_user"
 app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
 
 @app.get("/")
-@limiter.limit("100/minute")
-async def root(request):
+async def root():
     """Health check endpoint."""
     return {"message": "Welcome to Manag'IA API service", "status": "operational"}
 
 @app.get("/health")
-@limiter.limit("100/minute")
-async def health(request):
+async def health():
     """Detailed health check."""
     try:
         # Try to ping MongoDB

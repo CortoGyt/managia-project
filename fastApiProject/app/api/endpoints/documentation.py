@@ -6,7 +6,7 @@ from app.crud.documentation_crud import DocCRUD
 router = APIRouter()
 
 
-@router.get("/all_docs/", response_model=list[DocDisplay], status_code=201)
+@router.get("/all_docs/", response_model=list[DocDisplay], status_code=200)
 async def read_all_docs(current_user=Security(get_current_user)):
     """    
     Récupère tous les documents de la collection 'documentation_db'.
@@ -20,13 +20,11 @@ async def read_all_docs(current_user=Security(get_current_user)):
     Raises:
         HTTPException: Si l'accès est refusé (utilisateur non authentifié).
     """
-    if not current_user:
-        raise HTTPException(status_code=403, detail="Access denied")
     doc_crud = DocCRUD()
     docs = doc_crud.get_all_docs()
     return docs
 
-@router.get("/docs/", response_model=list[DocDisplay], status_code=201)
+@router.get("/docs/", response_model=list[DocDisplay], status_code=200)
 async def read_docs_by_categorie(categorie: str, current_user=Security(get_current_user)):
     """
     Récupère les documents de la collection 'documentation_db' par catégorie.
@@ -41,8 +39,6 @@ async def read_docs_by_categorie(categorie: str, current_user=Security(get_curre
     Raises:
         HTTPException: Si l'accès est refusé (utilisateur non authentifié).
     """
-    if not current_user:
-        raise HTTPException(status_code=403, detail="Access denied")
     doc_crud = DocCRUD()
     docs = doc_crud.get_doc_by_categorie(categorie)
     return docs

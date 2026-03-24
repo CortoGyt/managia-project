@@ -64,7 +64,41 @@ async def read_all_users(current_user=Security(get_current_user)):
         users = user_crud.get_all_users()
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    return [UserDisplay(**user) for user in users]
+    
+    # Mapping for case-insensitive role normalization
+    role_mapping = {
+        "superadmin": "SuperAdmin",
+        "admin": "Admin",
+        "formateur": "Formateur",
+        "formé": "Formé",
+        "banni": "Banni"
+    }
+    
+    # Convert ObjectId fields to strings for Pydantic validation
+    result = []
+    for user in users:
+        user_copy = user.copy() if isinstance(user, dict) else dict(user)
+        if "_id" in user_copy and user_copy["_id"]:
+            user_copy["_id"] = str(user_copy["_id"])
+        if "organism_id" in user_copy and user_copy["organism_id"]:
+            user_copy["organism_id"] = str(user_copy["organism_id"])
+        if "group_id" in user_copy and user_copy["group_id"]:
+            user_copy["group_id"] = str(user_copy["group_id"])
+        
+        # Normalize roles to match the valid roles
+        if "roles" in user_copy and user_copy["roles"]:
+            normalized_roles = []
+            for role in user_copy["roles"]:
+                if isinstance(role, str):
+                    # Use mapping to normalize, fallback to original if not in mapping
+                    normalized_role = role_mapping.get(role.lower(), role)
+                    normalized_roles.append(normalized_role)
+                else:
+                    normalized_roles.append(role)
+            user_copy["roles"] = normalized_roles
+        
+        result.append(UserDisplay(**user_copy))
+    return result
 
 
 @router.get("/by-email/{email}", response_model=UserDisplay)

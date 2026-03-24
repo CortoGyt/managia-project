@@ -108,6 +108,28 @@ class VideoCRUD:
             videos.append(v)
         return videos
 
+    async def get_all_videos(self, user_email: str = None, sort_by: str = "created_at") -> List[Dict[str, Any]]:
+        """
+        Récupère les vidéos avec filtrage optionnel par email utilisateur.
+        
+        Args:
+            user_email (str, optional): Email de l'utilisateur pour filtrer les vidéos.
+            sort_by (str): Champ pour trier les vidéos (par défaut "created_at").
+        
+        Returns:
+            List[Dict[str, Any]]: Liste des vidéos
+        """
+        filter_query = {}
+        if user_email:
+            filter_query["user_email"] = user_email
+        
+        cursor = self.db.find(filter_query).sort(sort_by, -1)
+        videos = []
+        for v in cursor:
+            v["_id"] = str(v["_id"])
+            videos.append(v)
+        return videos
+
     async def delete_video_by_id(self, video_id: str) -> Dict[str, str]:
         """Supprime une vidéo par son ID."""
         try:

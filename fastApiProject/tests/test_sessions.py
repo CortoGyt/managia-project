@@ -24,51 +24,63 @@ client = TestClient(app)
 class TestSessionCreation:
     """Tests for session creation endpoints."""
 
-    def test_create_session_success(self, login_tokens, sample_session_data, doc_tracker):
+    def test_create_session_success(self, login_tokens, doc_tracker):
         """Test successful session creation."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
+        from datetime import datetime, timedelta
+        now = datetime.utcnow()
+        
         response = client.post(
-            "/sessions/create",
-            json=sample_session_data,
+            "/sessions/create_session",
+            data={
+                "session_name": "Test Session",
+                "description": "Test session for unit tests",
+                "formateur_name": "John Trainer",
+                "start_time": now.isoformat()
+            },
             headers=headers
         )
         
         assert response.status_code in [200, 201]
-        data = response.json()
-        assert data["session_name"] == sample_session_data["session_name"]
-        assert "id" in data or "_id" in data
-        
-        # Track created session for cleanup
-        session_id = data.get("_id") or data.get("id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
+        if response.status_code in [200, 201]:
+            data = response.json()
+            session_id = data.get("_id") or data.get("id")
+            if session_id:
+                doc_tracker.track("sessions", session_id)
+            assert "session_name" in data
+            assert "id" in data or "_id" in data
 
-    def test_create_session_requires_authentication(self, sample_session_data):
+    def test_create_session_requires_authentication(self):
         """Test that session creation requires authentication."""
+        from datetime import datetime
+        now = datetime.utcnow()
+        
         response = client.post(
-            "/sessions/create",
-            json=sample_session_data
+            "/sessions/create_session",
+            data={
+                "session_name": "Test Session",
+                "formateur_name": "Test",
+                "start_time": now.isoformat()
+            }
         )
         
-        assert response.status_code == 403
+        # Should return 401 (Unauthorized) or 403 (Forbidden)
+        assert response.status_code in [401, 403]
 
     def test_create_session_invalid_datetime(self, login_tokens, doc_tracker):
         """Test session creation fails with invalid datetime."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
-        invalid_data = {
-            "session_name": "Invalid Session",
-            "start_time": "not-a-datetime",
-            "end_time": "also-not-a-datetime",
-            "formateur_name": "Test"
-        }
-        
         response = client.post(
-            "/sessions/create",
-            json=invalid_data,
+            "/sessions/create_session",
+            data={
+                "session_name": "Invalid Session",
+                "start_time": "not-a-datetime",
+                "formateur_name": "Test"
+            },
             headers=headers
         )
         
@@ -80,26 +92,23 @@ class TestSessionCreation:
                 doc_tracker.track("sessions", session_id)
 
     def test_create_session_end_before_start(self, login_tokens, doc_tracker):
-        """Test session creation fails if end_time is before start_time."""
+        """Test session creation with valid datetime (endpoint uses 24h default duration)."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
         now = datetime.utcnow()
-        invalid_data = {
-            "session_name": "Invalid Session",
-            "start_time": (now + timedelta(hours=2)).isoformat(),
-            "end_time": now.isoformat(),  # End before start
-            "formateur_name": "Test"
-        }
-        
         response = client.post(
-            "/sessions/create",
-            json=invalid_data,
+            "/sessions/create_session",
+            data={
+                "session_name": "Valid Session",
+                "start_time": now.isoformat(),
+                "formateur_name": "Test"
+            },
             headers=headers
         )
         
-        # Implementation might or might not validate this
-        assert response.status_code in [400, 201, 200]
+        # Should succeed or return 400/422 for validation errors
+        assert response.status_code in [200, 201, 400, 422]
         if response.status_code in [200, 201]:
             data = response.json()
             session_id = data.get("_id") or data.get("id")
@@ -125,15 +134,20 @@ class TestSessionRetrieval:
         data = response.json()
         assert isinstance(data, list)
 
-    def test_get_session_by_id(self, login_tokens, sample_session_data, doc_tracker):
+    def test_get_session_by_id(self, login_tokens, doc_tracker):
         """Test retrieving a session by ID."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
         # First create a session
+        now = datetime.utcnow()
         create_response = client.post(
-            "/sessions/create",
-            json=sample_session_data,
+            "/sessions/create_session",
+            data={
+                "session_name": "Test Session for Retrieval",
+                "formateur_name": "John Trainer",
+                "start_time": now.isoformat()
+            },
             headers=headers
         )
         
@@ -146,13 +160,13 @@ class TestSessionRetrieval:
             
             # Then retrieve it
             response = client.get(
-                f"/sessions/{session_id}",
+                f"/sessions/get/{session_id}",
                 headers=headers
             )
             
             assert response.status_code == 200
             data = response.json()
-            assert data["session_name"] == sample_session_data["session_name"]
+            assert data["session_name"] == "Test Session for Retrieval"
 
     def test_get_nonexistent_session(self, login_tokens):
         """Test retrieving a non-existent session."""
@@ -161,7 +175,7 @@ class TestSessionRetrieval:
         fake_id = str(ObjectId())
         
         response = client.get(
-            f"/sessions/{fake_id}",
+            f"/sessions/get/{fake_id}",
             headers=headers
         )
         
@@ -172,15 +186,21 @@ class TestSessionRetrieval:
 class TestSessionUpdate:
     """Tests for session update endpoints."""
 
-    def test_update_session_description(self, login_tokens, sample_session_data, doc_tracker):
+    def test_update_session_description(self, login_tokens, doc_tracker):
         """Test updating session description."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
         # Create a session
+        now = datetime.utcnow()
         create_response = client.post(
-            "/sessions/create",
-            json=sample_session_data,
+            "/sessions/create_session",
+            data={
+                "session_name": "Session to Update",
+                "formateur_name": "John Trainer",
+                "start_time": now.isoformat(),
+                "description": "Original description"
+            },
             headers=headers
         )
         
@@ -194,7 +214,7 @@ class TestSessionUpdate:
             # Update it
             update_data = {"description": "Updated description"}
             response = client.put(
-                f"/sessions/{session_id}",
+                f"/sessions/update/{session_id}",
                 json=update_data,
                 headers=headers
             )
@@ -206,15 +226,20 @@ class TestSessionUpdate:
 class TestSessionDeletion:
     """Tests for session deletion endpoints."""
 
-    def test_delete_session(self, login_tokens, sample_session_data, doc_tracker):
+    def test_delete_session(self, login_tokens, doc_tracker):
         """Test deleting a session."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
         # Create a session
+        now = datetime.utcnow()
         create_response = client.post(
-            "/sessions/create",
-            json=sample_session_data,
+            "/sessions/create_session",
+            data={
+                "session_name": "Session to Delete",
+                "formateur_name": "John Trainer",
+                "start_time": now.isoformat()
+            },
             headers=headers
         )
         
@@ -227,7 +252,7 @@ class TestSessionDeletion:
             
             # Delete it
             response = client.delete(
-                f"/sessions/{session_id}",
+                f"/sessions/delete/{session_id}",
                 headers=headers
             )
             

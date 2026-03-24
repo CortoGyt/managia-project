@@ -42,7 +42,7 @@ async def create_commentaire(
     return crud.add_comment(commentaire)
 
 
-@router.post("/comments/read_all", response_model=List[CommentModel])
+@router.get("/comments/read_all", response_model=List[CommentModel])
 async def read_commentaires(current_user=Security(get_current_user)):
     """
     Autorise les superadmins a lire tout les commentaires.
@@ -61,7 +61,7 @@ async def read_commentaires(current_user=Security(get_current_user)):
 
 
 @router.get("/comments/{comments_id}", response_model=CommentModel)
-async def read_commentaire(commentaire_id: int, current_user=Security(get_current_user)):
+async def read_commentaire(comments_id: str, current_user=Security(get_current_user)):
     """
     Permet aux superadmins de retrouver un commentaire spécific grace a son id.
 
@@ -76,15 +76,15 @@ async def read_commentaire(commentaire_id: int, current_user=Security(get_curren
         HTTPException: Si l'utilisateur n'est pas un superadmin ou si le commentaire n'est pas trouvé.
     """
     check_user_role(current_user, ["SuperAdmin"])
-    return crud.get_comment_by_id(commentaire_id)
+    return crud.get_comment_by_id(comments_id)
 
 
 @router.delete("/comments/{comments_id}", response_model=CommentModel)
-async def delete_commentaire(commentaire_id: int, current_user=Security(get_current_user)):
+async def delete_commentaire(comments_id: str, current_user=Security(get_current_user)):
     """
     Permet aux superadmins de supprimer un commentaire spécific grace a son id.
     Args:
-        commentaire_id (int): L'id du commentaire a supprimer.
+        comments_id (int): L'id du commentaire a supprimer.
         current_user: L'utilisateur actuel.
 
     Returns:
@@ -94,4 +94,4 @@ async def delete_commentaire(commentaire_id: int, current_user=Security(get_curr
         HTTPException: Si l'utilisateur n'est pas un superadmin.
     """
     check_user_role(current_user, ["SuperAdmin"])
-    return crud.delete_comment(commentaire_id)
+    return crud.delete_comment(comments_id)

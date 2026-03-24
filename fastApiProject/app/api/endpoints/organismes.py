@@ -27,7 +27,7 @@ async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_curre
     Returns:
         dict: Un dictionnaire contenant les informations de l'organisme créé, incluant son identifiant unique.
     """
-    result = crud.create_organisme(org.dict())
+    result = crud.create_organisme(org.model_dump())
     return result
 
 
@@ -94,6 +94,8 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     """
     try:
         updated = crud.update_organisme(org_id, update_data)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return updated
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

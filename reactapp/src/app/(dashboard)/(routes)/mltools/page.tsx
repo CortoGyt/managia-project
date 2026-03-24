@@ -8,7 +8,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { AvatarFallback } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/Card';
 import { Heading } from '@/components/format/heading';
-import DataCleaningProgress from '@/components/datacleaning/datacleaningprogress'; // Adjust path as necessary
+// import DataCleaningProgress from '@/components/datacleaning/datacleaningprogress'; // ❌ DISABLED: Data cleaning pipeline
 import { useUser } from '@/components/user/UserContext';
 import {ServerCog} from "lucide-react";
 import NotebookComponent from '@/components/datacleaning/notebookcomponent'; // Adjust path as necessary
@@ -63,13 +63,16 @@ const MLToolsPageContent = () => {
 
       <h1 className="text-4xl font-semibold border-b-2 p-2 border-black dark:border-white">ML Tools</h1>
 
+      {/* ❌ DISABLED: Data cleaning pipeline - kept for reference
       <Card className="text-2xl font-semibold border-b-2 p-2 border-black dark:border-white">Data Cleaning Tool</Card>
 
         <Card className="text-2xl font-semibold border-b-2 p-4 border-black dark:border-white">
           <div className="mb-4">Data Cleaning Tool</div>
           <DataCleaningProgress />
         </Card>
-        <Card className="p-4 border border-black dark:border-white mt-6">
+      */}
+
+      <Card className="p-4 border border-black dark:border-white mt-6">
             <h2 className="text-xl font-semibold mb-4">Interactive Notebook</h2>
             <NotebookComponent notebookUrl="/path/to/your/notebook.ipynb" />
         </Card>

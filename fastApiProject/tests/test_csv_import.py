@@ -152,7 +152,7 @@ Test Org,Group A,DUPONT,Jean,not-an-email,MARTIN,Marie,marie@test.com""".encode(
             files=files
         )
         
-        assert response.status_code == 403
+        assert response.status_code == 401
 
 
 @pytest.mark.csv
@@ -194,7 +194,7 @@ class TestCSVImportConfirmation:
             json=sample_csv_data
         )
         
-        assert response.status_code == 403
+        assert response.status_code == 401
 
 
 @pytest.mark.csv

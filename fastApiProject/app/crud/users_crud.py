@@ -43,7 +43,7 @@ class UserCRUD:
                 log_details=f"Attempted to create user with existing email: {user_data.email}"
             )
         
-        user_data_dict = user_data.dict()
+        user_data_dict = user_data.model_dump()
         
         # Remove password field (not stored) - hashed_password is already forced to "PENDING" by model validator
         user_data_dict.pop('password', None)
@@ -163,7 +163,7 @@ class UserCRUD:
         Raises:
             HTTPException: Si l'email est vide ou si aucun champ valide n'est fourni pour la mise à jour.
         """
-        original_data = user.dict(exclude_unset=True)
+        original_data = user.model_dump(exclude_unset=True)
         update_data = {}
 
         if "email" in original_data:
@@ -185,7 +185,9 @@ class UserCRUD:
             raise HTTPException(status_code=400, detail="No valid fields provided for update")
 
         # Retourner l'utilisateur mis à jour
-        return self.db.find_one({"email": email})
+        # If email was updated, search by the new email; otherwise search by old email
+        search_email = update_data.get("email", email)
+        return self.db.find_one({"email": search_email})
 
     def delete_user(self, user_id: str) -> bool:
         """

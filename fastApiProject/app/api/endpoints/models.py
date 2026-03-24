@@ -90,7 +90,7 @@ async def add_new_model(
     """
     check_user_role(current_user, ["SuperAdmin"])
     # AJOUT DU await ICI
-    inserted_id = await model_services.model_crud.create_model_config(config.dict())
+    inserted_id = await model_services.model_crud.create_model_config(config.model_dump())
     return {"message": "Modèle configuré avec succès", "id": inserted_id}
 
 @router.get("/")

@@ -20,7 +20,7 @@ class DataCleaningCRUD:
         Crée une tâche de nettoyage de données avec le statut 'pending' et l'enregistre dans MongoDB.
         """
         task = DataCleaningInDB(status="pending", created_at=datetime.utcnow())
-        result = self.db.insert_one(task.dict(by_alias=True))
+        result = self.db.insert_one(task.model_dump(by_alias=True))
         return str(result.inserted_id)  # Retourne _id de MongoDB directement
 
     def upload_data_to_mongo(self, task_id: str, file: UploadFile) -> DataCleaningResponse:
@@ -54,4 +54,4 @@ class DataCleaningCRUD:
         """
         Met à jour le statut ou les informations de la tâche de nettoyage.
         """
-        self.db.update_one({"_id": ObjectId(task_id)}, {"$set": update_data.dict(exclude_unset=True)})
+        self.db.update_one({"_id": ObjectId(task_id)}, {"$set": update_data.model_dump(exclude_unset=True)})

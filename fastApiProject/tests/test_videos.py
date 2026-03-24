@@ -73,4 +73,4 @@ class TestVideoRetrieval:
     def test_get_videos_requires_authentication(self):
         """Test video retrieval requires authentication."""
         response = client.get("/video")
-        assert response.status_code == 403
+        assert response.status_code in [401, 403]

@@ -99,19 +99,32 @@ async def validation_exception_handler(
     request_id = request.headers.get("X-Request-ID", "unknown")
     
     # Log detailed validation errors
-    logger.warning(
-        f"Validation error [request_id={request_id}]: {len(exc.errors())} error(s) in request"
-    )
-    for error in exc.errors():
-        logger.debug(f"  - {error['loc']}: {error['msg']}")
+    logger.error(f"🔴 VALIDATION ERROR on {request.url.path}")
+    logger.error(f"Validation error [request_id={request_id}]: {len(exc.errors())} error(s) in request")
     
-    # Return safe response with basic info about validation failure
+    # Extract field errors for client response
+    field_errors = []
+    for error in exc.errors():
+        logger.error(f"  ❌ Location: {error['loc']}")
+        logger.error(f"     Message: {error['msg']}")
+        logger.error(f"     Type: {error['type']}")
+        logger.error(f"     Full: {error}")
+        
+        # Build user-friendly field error
+        field_path = " → ".join(str(loc) for loc in error['loc'])
+        field_errors.append({
+            "field": field_path,
+            "message": error['msg'],
+            "type": error['type']
+        })
+    
+    # Return response with field-level details
     error_response = ErrorResponse.format(
         error_type="validation_error",
-        message="Invalid request parameters. Please check your input.",
+        message=f"Invalid request: {len(exc.errors())} validation error(s)",
         status_code=422,
         request_id=request_id,
-        additional_info={"field_count": len(exc.errors())}
+        additional_info={"errors": field_errors}
     )
     
     return JSONResponse(

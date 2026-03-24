@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException, status, Body, Request
+from fastapi import APIRouter, UploadFile, File, HTTPException, status, Body, Request, Security
 from typing import List
 import pandas as pd
 import io
@@ -12,6 +12,7 @@ from app.core.validators import validate_email
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.core.exceptions import InvalidFileException, ValidationException
 from app.core.error_handler import log_file_operation
+from app.api.dependencies import get_current_user, check_user_role
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
@@ -21,7 +22,7 @@ logger = get_logger(__name__)
 # --- ÉTAPE 1 : L'ANALYSE (Preview) ---
 @router.post("/process")
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def process_csv_for_preview(request: Request, file: UploadFile = File(...)):
+async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(get_current_user)):
     """
     Analyse un fichier CSV, nettoie les données et prépare un aperçu avant l'importation.
 
@@ -173,7 +174,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
 
 @router.post("/confirm")
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def confirm_csv_import(request: Request, data: List[dict] = Body(...)):
+async def confirm_csv_import(request: Request, data: List[dict] = Body(...), current_user=Security(get_current_user)):
     """
     Valide et enregistre définitivement les données du CSV dans la base de données MongoDB.
     

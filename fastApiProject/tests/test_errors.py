@@ -35,7 +35,7 @@ class TestValidationErrors:
         }
         
         response = client.post(
-            "/users",
+            "/users/register",
             json=invalid_user,
             headers=headers
         )
@@ -57,7 +57,7 @@ class TestValidationErrors:
         }
         
         response = client.post(
-            "/users",
+            "/users/register",
             json=weak_password_user,
             headers=headers
         )
@@ -72,11 +72,11 @@ class TestValidationErrors:
         invalid_role_user = {
             "email": "test@example.com",
             "password": "TestPassword123!",
-            "role": "invalid_role"
+            "roles": ["invalid_role"]
         }
         
         response = client.post(
-            "/users",
+            "/users/register",
             json=invalid_role_user,
             headers=headers
         )
@@ -94,7 +94,7 @@ class TestValidationErrors:
         }
         
         response = client.post(
-            "/users",
+            "/users/register",
             json=invalid_data,
             headers=headers
         )
@@ -230,9 +230,9 @@ class TestAuthenticationErrors:
     """Tests for authentication error handling."""
 
     def test_missing_token_returns_403(self):
-        """Test request without token returns 403."""
+        """Test request without token returns 401."""
         response = client.get("/users")
-        assert response.status_code == 403
+        assert response.status_code == 401
 
     def test_invalid_token_returns_401(self):
         """Test request with invalid token returns 401."""
@@ -313,7 +313,7 @@ class TestConflictErrors:
         }
         
         response = client.post(
-            "/users",
+            "/users/register",
             json=duplicate_user,
             headers=headers
         )

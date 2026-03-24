@@ -2,7 +2,7 @@ import os
 from typing import Optional
 
 from dotenv import load_dotenv
-from pydantic import SecretStr
+from pydantic import SecretStr, ConfigDict
 from pydantic_settings import BaseSettings
 
 
@@ -52,9 +52,6 @@ class Settings(BaseSettings):
     #Hebegerement des images : 
     IMGBB_API_KEY: str = os.getenv("IMGBB_API_KEY")
     
-    
-    class Config:
-        extra = "allow"
-        env_file = ".env"
+    model_config = ConfigDict(extra="allow", env_file=".env")
     
 settings = Settings()

@@ -26,7 +26,7 @@ class TestLoginEndpoints:
             "/login/token",
             data={
                 "username": test_superadmin_user["email"],
-                "password": "TestPassword123!"
+                "password": "testtest"
             }
         )
         assert response.status_code == 200
@@ -53,7 +53,7 @@ class TestLoginEndpoints:
             "/login/token",
             data={
                 "username": "nonexistent@test.com",
-                "password": "TestPassword123!"
+                "password": "testtest"
             }
         )
         assert response.status_code == 401
@@ -66,19 +66,29 @@ class TestLoginEndpoints:
         # Create unconfigured user
         user_data = {
             "email": "unconfigured@test.com",
-            "hashed_password": hash_password("TestPassword123!"),
+            "hashed_password": hash_password("testtest"),
             "is_active": True,
             "is_configured": False,  # NOT configured
             "roles": ["Admin"]
         }
-        result = mongo_access.users_collection.insert_one(user_data)
-        doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+        result = mongo_access.users_collection.replace_one(
+            {"email": "unconfigured@test.com"},
+            user_data,
+            upsert=True
+        )
+        # Track for cleanup
+        if result.upserted_id:
+            doc_tracker.track("users", result.upserted_id)
+        else:
+            existing = mongo_access.users_collection.find_one({"email": "unconfigured@test.com"})
+            if existing:
+                doc_tracker.track("users", existing["_id"])
         
         response = client.post(
             "/login/token",
             data={
                 "username": "unconfigured@test.com",
-                "password": "TestPassword123!"
+                "password": "testtest"
             }
         )
         assert response.status_code == 401
@@ -90,19 +100,29 @@ class TestLoginEndpoints:
         # Create disabled user
         user_data = {
             "email": "disabled@test.com",
-            "hashed_password": hash_password("TestPassword123!"),
+            "hashed_password": hash_password("testtest"),
             "is_active": False,  # Disabled
             "is_configured": True,
             "roles": ["Admin"]
         }
-        result = mongo_access.users_collection.insert_one(user_data)
-        doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+        result = mongo_access.users_collection.replace_one(
+            {"email": "disabled@test.com"},
+            user_data,
+            upsert=True
+        )
+        # Track for cleanup
+        if result.upserted_id:
+            doc_tracker.track("users", result.upserted_id)
+        else:
+            existing = mongo_access.users_collection.find_one({"email": "disabled@test.com"})
+            if existing:
+                doc_tracker.track("users", existing["_id"])
         
         response = client.post(
             "/login/token",
             data={
                 "username": "disabled@test.com",
-                "password": "TestPassword123!"
+                "password": "testtest"
             }
         )
         assert response.status_code == 403
@@ -117,14 +137,24 @@ class TestLoginEndpoints:
             "is_configured": True,
             "roles": ["Admin"]
         }
-        result = mongo_access.users_collection.insert_one(user_data)
-        doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
+        result = mongo_access.users_collection.replace_one(
+            {"email": "pending@test.com"},
+            user_data,
+            upsert=True
+        )
+        # Track for cleanup
+        if result.upserted_id:
+            doc_tracker.track("users", result.upserted_id)
+        else:
+            existing = mongo_access.users_collection.find_one({"email": "pending@test.com"})
+            if existing:
+                doc_tracker.track("users", existing["_id"])
         
         response = client.post(
             "/login/token",
             data={
                 "username": "pending@test.com",
-                "password": "TestPassword123!"
+                "password": "testtest!"
             }
         )
         assert response.status_code == 401
@@ -207,30 +237,36 @@ class TestLoginEndpoints:
     def test_login_case_insensitive_email(self, mongo_access, doc_tracker):
         """Test that email login is case-insensitive."""
         from app.core.security import hash_password
-        from pymongo.errors import DuplicateKeyError
         
         # Create user with lowercase email
         user_data = {
             "email": "casetest@test.com",
-            "hashed_password": hash_password("TestPassword123!"),
+            "hashed_password": hash_password("testtest"),
             "is_active": True,
             "is_configured": True,
             "roles": ["Admin"],
             "organism_id": "test-org-id"
         }
-        try:
-            result = mongo_access.users_collection.insert_one(user_data)
-            doc_tracker.track("users", result.inserted_id)  # ✓ Track for safe cleanup
-        except DuplicateKeyError:
-            # If user already exists, that's fine
-            pass
+        # Use replace_one to handle duplicate test data
+        result = mongo_access.users_collection.replace_one(
+            {"email": "casetest@test.com"},
+            user_data,
+            upsert=True
+        )
+        # Track for cleanup
+        if result.upserted_id:
+            doc_tracker.track("users", result.upserted_id)
+        else:
+            existing = mongo_access.users_collection.find_one({"email": "casetest@test.com"})
+            if existing:
+                doc_tracker.track("users", existing["_id"])
         
         # Try login with uppercase email
         response = client.post(
             "/login/token",
             data={
                 "username": "CASETEST@TEST.COM",
-                "password": "TestPassword123!"
+                "password": "testtest"
             }
         )
         # Email should be normalized to lowercase by validator

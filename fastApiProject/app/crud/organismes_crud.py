@@ -95,7 +95,7 @@ class OrganismeCRUD:
         Returns:
             dict: Organisme mis à jour.
         """
-        updated_data = {k: v for k, v in update_data.dict().items() if v is not None}
+        updated_data = {k: v for k, v in update_data.model_dump().items() if v is not None}
         if updated_data:
             self.db.update_one({"_id": bson.ObjectId(org_id)}, {"$set": updated_data})
         return self.get_organisme(org_id)
