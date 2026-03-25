@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Heading } from '@/components/format/heading';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Columns2 } from 'lucide-react';
 import Navbar from '@/components/navbar/navbar';
 import PromptForm from '@/components/prompt/PromptForm';
+import ComparisonForm from '@/components/prompt/ComparisonForm';
+import ComparisonDisplay, { ComparisonEntry } from '@/components/prompt/ComparisonDisplay';
 import { Empty } from '@/components/format/empty';
 import { useUser } from '@/components/user/UserContext';
 import withAuth from 'src/hocs/withauth';
@@ -12,11 +14,17 @@ import { Message } from '@/types';
 import FormatedPrompts from "@/components/prompt/FormatedPrompts";
 import useFetchModelHistory from '@/src/hooks/fetchModelHistory';
 import { Loader } from '@/components/format/loader';
+import { useAuthFetch } from '@/hooks/useAuthFetch';
 
 const ConversationPage = () => {
   const { user, fetchUserData } = useUser();
+  const authFetch = useAuthFetch();
   const [hasFetched, setHasFetched] = useState(false);
   const [shouldFetch, setShouldFetch] = useState(false);
+  const [isComparisonMode, setIsComparisonMode] = useState(false);
+  const [comparisonMessages, setComparisonMessages] = useState<ComparisonEntry[]>([]);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [hasFetchedComparisons, setHasFetchedComparisons] = useState(false);
   
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
@@ -30,6 +38,34 @@ const ConversationPage = () => {
   useEffect(() => {
     if (!user) fetchUserData();
   }, [user, fetchUserData]);
+
+  useEffect(() => {
+    if (!user || !isComparisonMode || hasFetchedComparisons) return;
+
+    const fetchComparisonHistory = async () => {
+      setComparisonLoading(true);
+      try {
+        const result = await authFetch<Array<{
+          user_prompt: string;
+          responses: Array<{ model_id: string; generated_response: string }>;
+        }>>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_comparisons_page?page=conversation`, {
+          method: 'GET',
+        });
+
+        if (result.success && result.data && Array.isArray(result.data)) {
+          setComparisonMessages(result.data.map(item => ({
+            userPrompt: item.user_prompt,
+            responses: item.responses,
+          })));
+        }
+      } finally {
+        setHasFetchedComparisons(true);
+        setComparisonLoading(false);
+      }
+    };
+
+    fetchComparisonHistory();
+  }, [user, isComparisonMode, hasFetchedComparisons, authFetch]);
 
   useEffect(() => {
     // On ne déclenche le fetch que si on a un utilisateur ET un modèle
@@ -50,6 +86,17 @@ const ConversationPage = () => {
     setMessages((prev) => [...prev, userMessage, apiResponseMessage]);
   };
 
+  const handleComparisonReceived = (userMessage: Message, data: any) => {
+    setComparisonMessages((prev) => [...prev, {
+      userPrompt: userMessage.content,
+      responses: data.responses,
+    }]);
+  };
+
+  const handleToggleMode = () => {
+    setIsComparisonMode((prev) => !prev);
+  };
+
   const handleModelChange = (model: string | null) => {
     setSelectedModel(model);
     setMessages([]); 
@@ -64,36 +111,71 @@ const ConversationPage = () => {
     <div className="flex flex-col h-screen">
       <Navbar />
       <div className="flex-grow h-full overflow-auto">
-        <Heading
-          title="Conversation"
-          description="Assistant conversationnel pour la formation à l'IA !"
-          icon={MessageSquare}
-          iconColor="text-violet-500"
-          bgColor="bg-violet-500/10"
-        />
+        <div className="flex items-center justify-between pr-8">
+          <Heading
+            title="Conversation"
+            description="Assistant conversationnel pour la formation à l'IA !"
+            icon={MessageSquare}
+            iconColor="text-violet-500"
+            bgColor="bg-violet-500/10"
+          />
+          <button
+            onClick={handleToggleMode}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+              isComparisonMode
+                ? 'bg-violet-500 text-white'
+                : 'bg-violet-500/10 text-violet-500 hover:bg-violet-500/20'
+            }`}
+          >
+            <Columns2 className="w-4 h-4" />
+            {isComparisonMode ? 'Mode normal' : 'Comparer les modèles'}
+          </button>
+        </div>
         
         <div className="pb-20"> {/* Padding pour ne pas cacher les messages derrière le form */}
-          {/* Si on charge et qu'on a un modèle, on montre le loader */}
-          {loading && selectedModel && messages.length === 0 ? (
-             <div className="flex items-center justify-center p-20">
+          {isComparisonMode ? (
+            comparisonLoading ? (
+              <div className="flex items-center justify-center p-20">
                 <Loader />
-             </div>
-          ) : messages.length === 0 ? (
-            <Empty label={selectedModel ? "Aucune conversation" : "Veuillez sélectionner un modèle pour commencer"} />
+              </div>
+            ) : comparisonMessages.length === 0 ? (
+              <Empty label="Sélectionnez deux modèles et posez votre question pour comparer" />
+            ) : (
+              <div>
+                {comparisonMessages.map((entry, i) => (
+                  <ComparisonDisplay key={i} entry={entry} />
+                ))}
+              </div>
+            )
           ) : (
-            <FormatedPrompts messages={messages}/>
+            loading && selectedModel && messages.length === 0 ? (
+              <div className="flex items-center justify-center p-20">
+                <Loader />
+              </div>
+            ) : messages.length === 0 ? (
+              <Empty label={selectedModel ? "Aucune conversation" : "Veuillez sélectionner un modèle pour commencer"} />
+            ) : (
+              <FormatedPrompts messages={messages}/>
+            )
           )}
           <div ref={messagesEndRef} />
         </div>
       </div>
 
       <div className="p-4 lg:p-8 bg-transparent">
-        <PromptForm
-          onMessageReceived={handleMessagesReceived}
-          selectedModel={selectedModel}
-          onModelChange={handleModelChange}
-          pageName="conversation"
-        />
+        {isComparisonMode ? (
+          <ComparisonForm
+            onComparisonReceived={handleComparisonReceived}
+            pageName="conversation"
+          />
+        ) : (
+          <PromptForm
+            onMessageReceived={handleMessagesReceived}
+            selectedModel={selectedModel}
+            onModelChange={handleModelChange}
+            pageName="conversation"
+          />
+        )}
       </div>
     </div>
   );

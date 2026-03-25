@@ -53,3 +53,38 @@ class PromptRequest(BaseModel):
     user_prompt: str
     model_id: str
     page: str
+
+class ComparisonResponse(BaseModel):
+    """Réponse d'un modèle dans une comparaison."""
+    model_id: str
+    generated_response: str
+    cost: float = 0.0
+    tokens_out: int = 0
+
+    model_config = ConfigDict(protected_namespaces=())
+
+class ComparisonDisplay(BaseModel):
+    """Modèle de sortie pour une comparaison de deux modèles."""
+    id: str = Field(alias="_id", serialization_alias="id")
+    comparison_id: str
+    user_email: str
+    user_prompt: str
+    responses: list[ComparisonResponse]
+    page: str
+    type: str = "comparison"
+    image_name: Optional[str] = None
+    tokens_in: int = 0
+    total_cost: float = 0.0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @field_validator('id', mode='before')
+    @classmethod
+    def validate_id(cls, v):
+        if isinstance(v, ObjectId):
+            return str(v)
+        return v
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        from_attributes=True,
+    )

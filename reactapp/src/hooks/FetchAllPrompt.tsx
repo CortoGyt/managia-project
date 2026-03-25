@@ -12,35 +12,35 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
         if (!user || !shouldFetch) return;
         
         try {
-            const response = await authFetch<any[]>(
-                `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`,
-                { method: 'GET' }
-            );
-            
-            if (!response.success || !response.data) {
-                throw new Error('Failed to fetch prompts');
-            }
-
-            // 1. On trie les données par date de façon sécurisée (du plus vieux au plus récent)
-            const sortedData = [...response.data].sort((a, b) => {
-            const dateA = new Date(a.created_at.$date || a.created_at).getTime();
-            const dateB = new Date(b.created_at.$date || b.created_at).getTime();
-            return dateA - dateB; // Ordre chronologique : le plus vieux en premier
-            });
-
-            // 2. On transforme les données triées
-            const transformedMessages = sortedData.flatMap((prompt: any) => [
-            { 
-                role: 'user', 
-                content: prompt.user_prompt, 
-                image: prompt.image 
-            },
-            { 
-                role: 'assistant', 
-                content: prompt.generated_response, 
-                modelused: prompt.modelused 
-            }
+            const [promptsRes, comparisonsRes] = await Promise.all([
+                authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`, { method: 'GET' }),
+                authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_comparisons_user`, { method: 'GET' }),
             ]);
+
+            const prompts = promptsRes.success && promptsRes.data ? promptsRes.data : [];
+            const comparisons = comparisonsRes.success && comparisonsRes.data ? comparisonsRes.data : [];
+
+            const getDate = (item: any) =>
+                new Date(item.created_at?.$date || item.created_at || 0).getTime();
+
+            const allItems = [...prompts, ...comparisons].sort((a, b) => getDate(a) - getDate(b));
+
+            const transformedMessages = allItems.flatMap((item: any) => {
+                if (item.type === 'comparison') {
+                    return [
+                        { role: 'user', content: item.user_prompt },
+                        ...(item.responses ?? []).map((r: any) => ({
+                            role: 'assistant',
+                            content: r.generated_response,
+                            modelused: r.model_id,
+                        })),
+                    ];
+                }
+                return [
+                    { role: 'user', content: item.user_prompt, image: item.image },
+                    { role: 'assistant', content: item.generated_response, modelused: item.modelused },
+                ];
+            });
 
             setMessages(transformedMessages);
         } catch (error: unknown) {

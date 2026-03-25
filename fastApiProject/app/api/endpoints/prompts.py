@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.prompt_crud import PromptCRUD
-from app.models.prompt_model import PromptDisplay, PromptUpdate
+from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
 from app.connector.eden_client import EdenAIClient
 
 # Factory
@@ -183,3 +183,118 @@ async def list_prompts_by_model(
     # Tri robuste
     prompts.sort(key=lambda x: x.get("created_at", {}).get("$date", "") if isinstance(x.get("created_at"), dict) else str(x.get("created_at", "")))
     return prompts
+
+@router.post("/compare", response_model=ComparisonDisplay, status_code=status.HTTP_201_CREATED)
+async def compare_models(
+    model_id_1: str = Query(...),
+    model_id_2: str = Query(...),
+    page: str = Query(...),
+    user_prompt: str = Form(...),
+    file: Optional[UploadFile] = None,
+    current_user = Security(get_current_user)
+):
+    """
+    Crée une comparaison entre deux modèles d'IA.
+
+    Appelle deux modèles en parallèle avec le même prompt utilisateur et enregistre
+    les réponses des deux modèles dans un seul document de comparaison.
+
+    Args:
+        model_id_1 (str): Identifiant du premier modèle.
+        model_id_2 (str): Identifiant du deuxième modèle.
+        page (str): Identifiant de la page ou du contexte d'origine.
+        user_prompt (str): Le prompt utilisateur à comparer.
+        file (Optional[UploadFile]): Fichier optionnel joint au prompt.
+        current_user (User): L'utilisateur authentifié.
+
+    Raises:
+        HTTPException: Si les modèles ne peuvent pas être instanciés ou si l'appel échoue (500).
+
+    Returns:
+        ComparisonDisplay: Objet contenant les réponses des deux modèles.
+    """
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
+    
+    try:
+        # Instancier les deux modèles via la Factory
+        model_instance_1 = await factory.create(model_id_1)
+        model_instance_2 = await factory.create(model_id_2)
+        
+        # Créer la comparaison
+        comparison = await prompt_crud.create_comparison(
+            model_instance_1=model_instance_1,
+            model_instance_2=model_instance_2,
+            user_prompt=user_prompt,
+            user_email=current_user.email,
+            page=page,
+            file=file
+        )
+        
+        return comparison
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/comparisons/{comparison_id}", response_model=ComparisonDisplay)
+async def get_comparison(
+    comparison_id: str,
+    current_user = Security(get_current_user)
+):
+    """
+    Récupère une comparaison spécifique par son ID unique.
+
+    Args:
+        comparison_id (str): Identifiant unique de la comparaison (UUID).
+        current_user (User): L'utilisateur authentifié.
+
+    Raises:
+        HTTPException: Si la comparaison n'existe pas (404).
+
+    Returns:
+        ComparisonDisplay: Les détails complets de la comparaison.
+    """
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
+    comparison = prompt_crud.get_comparison_by_id(comparison_id)
+    if not comparison:
+        raise HTTPException(status_code=404, detail="Comparaison non trouvée")
+    return comparison
+
+@router.get("/list_comparisons_user", response_model=List[ComparisonDisplay])
+async def list_comparisons_user(current_user = Security(get_current_user)):
+    """
+    Récupère toutes les comparaisons associées à l'utilisateur connecté.
+
+    Args:
+        current_user (User): L'utilisateur authentifié.
+
+    Returns:
+        List[ComparisonDisplay]: Historique complet des comparaisons de l'utilisateur.
+    """
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
+    comparisons = prompt_crud.get_comparisons_by_user(current_user.email)
+    
+    # Tri robuste pour le format MongoDB
+    comparisons.sort(key=lambda x: x.get("created_at", {}).get("$date", "") if isinstance(x.get("created_at"), dict) else str(x.get("created_at", "")))
+    return comparisons
+
+@router.get("/list_comparisons_page", response_model=List[ComparisonDisplay])
+async def list_comparisons_page(
+    page: str = Query(...),
+    current_user = Security(get_current_user)
+):
+    """
+    Récupère les comparaisons associées à une page spécifique.
+
+    Args:
+        page (str): Identifiant de la page.
+        current_user (User): L'utilisateur authentifié.
+
+    Returns:
+        List[ComparisonDisplay]: Liste des comparaisons filtrées par page.
+    """
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
+    comparisons = prompt_crud.get_comparisons_by_user_page(current_user.email, page)
+    
+    # Tri robuste
+    comparisons.sort(key=lambda x: x.get("created_at", {}).get("$date", "") if isinstance(x.get("created_at"), dict) else str(x.get("created_at", "")))
+    return comparisons
