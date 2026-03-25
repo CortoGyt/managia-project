@@ -1,10 +1,10 @@
 # Ensure python-multipart is loaded FIRST before any FastAPI/Starlette initialization
 # This prevents deprecation warnings about missing multipart
 try:
-    import multipart
+    import python_multipart
 except ImportError:
     try:
-        from multipart import parse
+        from python_multipart import parse
     except ImportError:
         pass
 
