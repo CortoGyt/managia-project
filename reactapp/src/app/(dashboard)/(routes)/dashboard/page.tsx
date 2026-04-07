@@ -50,7 +50,7 @@ const tools: Tool[] = [
     },
     {
         label: "Usage",
-        href: "/usage",
+        href: "/settings?section=usage",
         icon: Zap,
         color: "text-yellow-500",
         bgColor: "bg-yellow-500/10",
@@ -64,7 +64,7 @@ const tools: Tool[] = [
     },
     {
         label: "Users Management",
-        href: "/users-management",
+        href: "/settings?section=users-management",
         icon: Users,
         color: "text-blue-500",
         bgColor: "bg-blue-500/10",
