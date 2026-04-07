@@ -33,7 +33,8 @@ jobs:
           MONGO_USERNAME: testuser
           MONGO_PASSWORD: testpass
           MONGO_DB: testdb
+          MONGO_HOST: localhost
           SECRET_KEY: ci-secret-key
           EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
         run: pytest tests/
-        
+

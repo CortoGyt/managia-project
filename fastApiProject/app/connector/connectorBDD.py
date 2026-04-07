@@ -28,13 +28,15 @@ class MongoAccess:
             user = settings.MONGO_DB_USERNAME
             pw = settings.MONGO_DB_PASSWORD
             db_name = settings.MONGO_DB_NAME
+            host = os.getenv("MONGO_HOST", "mongodb")
+            port = os.getenv("MONGO_PORT", "27017")
             try:
                 logger.info(f"Connecting to MongoDB database '{db_name}'...")
                 # Don't expose password in logs
-                connection_string = f"mongodb://{user}:***@mongodb:27017"
+                connection_string = f"mongodb://{user}:***@{host}:{port}"
                 logger.debug(f"Connection string (masked): {connection_string}")
                 cls._instance.client = MongoClient(
-                    f"mongodb://{user}:{pw}@mongodb:27017")
+                    f"mongodb://{user}:{pw}@{host}:{port}")
                 cls._instance.db = cls._instance.client[db_name]
                 # Test de connexion
                 cls._instance.client.admin.command('ping')
