@@ -11,15 +11,14 @@ from app.models.mail_model import InviteRequest
 router = APIRouter()
 
 
-mailgun_key = os.environ.get('MAILGUN_API_KEY')  # Assurez-vous que la clé est correcte
+mailgun_key = os.environ.get('MAILGUN_API_KEY')
 domain_name = "mail.ai-explorer.tech"
-
-if not mailgun_key:
-    raise HTTPException(status_code=500, detail="MAILGUN_API_KEY environment variable not set")
 
 
 @router.post("/send_invite/")
 def send_invite(request: InviteRequest, current_user=Security(get_current_user)):
+    if not mailgun_key:
+        raise HTTPException(status_code=500, detail="MAILGUN_API_KEY environment variable not set")
     """
     Point de terminaison pour envoyer un email d'invitation à un utilisateur.
 
