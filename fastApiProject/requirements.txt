@@ -6,7 +6,6 @@ anyio==4.11.0
 asgi-lifespan==2.1.0
 async-timeout==4.0.3
 attrs==25.4.0
-backports.asyncio.runner==1.2.0
 bcrypt==3.2.2
 brotli==1.2.0
 cachetools==6.2.2
