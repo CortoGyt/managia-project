@@ -27,6 +27,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r fastApiProject/requirements.txt
 
+      - name: Setup credentials for tests
+        run: cp fastApiProject/app/connector/credentials.exemple.json fastApiProject/app/connector/credentials.json
+
       - name: Run tests
         working-directory: fastApiProject
         env:
