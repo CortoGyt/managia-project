@@ -36,12 +36,12 @@ class Settings(BaseSettings):
     MONGO_DB_PASSWORD: str = os.getenv("MONGO_PASSWORD")
     MONGO_DB_NAME: str = os.getenv("MONGO_DB")
 
-    OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
-    OPENAI_ORG: Optional[str] = os.getenv("OPENAI_ORG")
+    # OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
+    # OPENAI_ORG: Optional[str] = os.getenv("OPENAI_ORG")
 
-    REPLICATE_API_KEY: Optional[str] = os.getenv("REPLICATE_KEY")
+    # REPLICATE_API_KEY: Optional[str] = os.getenv("REPLICATE_KEY")
 
-    MAILGUN_API_KEY: Optional[str] = os.getenv("MAILGUN_API_KEY")
+    # MAILGUN_API_KEY: Optional[str] = os.getenv("MAILGUN_API_KEY")
 
     # Modèles EdenAI
     # image

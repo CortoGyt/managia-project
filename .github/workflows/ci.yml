@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:latest
+        ports:
+          - 27017:27017
+        env:
+          MONGO_INITDB_ROOT_USERNAME: testuser
+          MONGO_INITDB_ROOT_PASSWORD: testpass
+          MONGO_INITDB_DATABASE: testdb
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r fastApiProject/requirements.txt
+
+      - name: Run tests
+        working-directory: fastApiProject
+        env:
+          MONGO_USERNAME: testuser
+          MONGO_PASSWORD: testpass
+          MONGO_DB: testdb
+          SECRET_KEY: ci-secret-key
+          EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
+        run: pytest tests/
+        
