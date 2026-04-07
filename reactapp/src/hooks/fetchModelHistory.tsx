@@ -88,8 +88,6 @@ const useFetchModelHistory = (
         let apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_model?model_id=${selectedModel}`;
         if (page === 'conversation') {
           apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=conversation`;
-        } else if (page === 'codegenerator') {
-          apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=codegenerator`;
         }
 
         response = await authFetch<any[]>(apiurl, { method: 'GET' });

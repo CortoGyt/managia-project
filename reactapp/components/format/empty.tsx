@@ -7,7 +7,7 @@ export const Empty = ({ label }: Emptyprops) => {
     const currentPage = usePathname();
 
     let imageSrc;
-    if (currentPage === "/conversation" || currentPage === "/codegenerator") {
+    if (currentPage === "/conversation") {
         imageSrc = "/waiting.png";
     } else if (currentPage === "/imagegenerator" || currentPage === "/videogenerator") {
         imageSrc = "/WorkInProgress.png";

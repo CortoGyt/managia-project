@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { ServerCog, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
+import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -31,12 +31,6 @@ const routes: Route[] = [
         href: "/conversation",
         icon: MessageSquare,
         color: "text-violet-500",
-    },
-    {
-        label: "ML Tools",
-        href: "/mltools",
-        icon: ServerCog,
-        color: "text-green-500",
     },
     {
         label: "Image Generator",

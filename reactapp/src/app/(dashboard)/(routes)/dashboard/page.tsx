@@ -1,7 +1,7 @@
 "use client";
 
 
-import { ArrowRight, Code, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap, Users } from "lucide-react";
+import { ArrowRight, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap, Users } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -27,13 +27,6 @@ const tools: Tool[] = [
         color: "text-violet-500",
         bgColor: "bg-violet-500/10",
     },
-    // {
-    //     label: "Code Generator",
-    //     href: "/codegenerator",
-    //     icon: Code,
-    //     color: "text-green-500",
-    //     bgColor: "bg-green-500/10",
-    // },
     {
         label: "Image Generator",
         href: "/imagegenerator", 
