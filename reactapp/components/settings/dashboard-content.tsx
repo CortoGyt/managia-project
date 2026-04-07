@@ -12,6 +12,8 @@ import Organizations from '@/components/settings/dashboard/organisations';
 import Advanced from '@/components/settings/dashboard/advanced';
 import { useUser } from '@/components/user/UserContext';
 import UserImportCSV from '@/components/settings/dashboard/user_import_csv';
+import UsageContent from '@/components/settings/dashboard/usage';
+import UsersManagementContent from '@/components/settings/dashboard/users-management';
 
 const Dashboard: React.FC = () => {
   const { user, fetchUserData } = useUser();
@@ -50,6 +52,10 @@ const Dashboard: React.FC = () => {
         return <Advanced />;
       case 'import-csv':
         return <UserImportCSV />;
+      case 'usage':
+        return <UsageContent />;
+      case 'users-management':
+        return <UsersManagementContent />;
       case 'general':
       default:
         return <General />;
@@ -66,6 +72,8 @@ const Dashboard: React.FC = () => {
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users-admin" className="hover:font-semibold">Liste Utilisateurs</Link>
+            <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
             {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
@@ -77,6 +85,8 @@ const Dashboard: React.FC = () => {
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users-admin" className="hover:font-semibold">Liste Utilisateurs</Link>
+            <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
             {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
@@ -88,6 +98,8 @@ const Dashboard: React.FC = () => {
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users" className="hover:font-semibold">Liste Utilisateurs</Link>
+            <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
             {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
@@ -96,6 +108,7 @@ const Dashboard: React.FC = () => {
         {user.roles.includes('Formé') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
+            <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Advanced</Link>
           </>
