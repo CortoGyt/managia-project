@@ -1,8 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'export',
   reactStrictMode: true,
   images: {
     domains: ['replicate.delivery', 'ai-explorer.tech'],  // Ajouter les domaines des images externes ici
+    unoptimized: true,
   },
   async headers() {
     return [
