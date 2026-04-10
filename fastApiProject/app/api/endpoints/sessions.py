@@ -120,7 +120,10 @@ async def read_all_session(current_user=Security(get_current_user)):
         list[SessionDisplay]: Une liste d'objets représentant l'ensemble des sessions.
     """
     check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
-    sessions = session_crud.get_all_sessions()
+    sessions = session_crud.get_all_sessions(
+        roles=current_user.roles,
+        formateur_id=str(current_user.id)
+    )
     return [SessionDisplay(**session) for session in sessions]
 
 

@@ -222,6 +222,10 @@ class MongoAccess:
             # prompt_db indexes - composite index for user_email + created_at
             self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.prompt_collection.create_index("is_active")
+            # Covers get_prompts_by_user_model_page() and get_prompts_by_user_model()
+            self.prompt_collection.create_index([("user_email", 1), ("modelused", 1), ("page", 1), ("created_at", -1)])
+            # Covers get_comparison_by_id() — avoids full collection scan
+            self.prompt_collection.create_index("comparison_id", sparse=True)
             logger.info("Indexes créés pour prompt_db")
             
             # video_db indexes

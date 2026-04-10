@@ -41,19 +41,24 @@ class SessionCRUD:
         new_session = self.db.find_one({"_id": result.inserted_id})
         return new_session
 
-    def get_all_sessions(self, skip: int = 0, limit: int = 10) -> List[dict]:
+    def get_all_sessions(self, roles: List[str], formateur_id: str = None) -> List[dict]:
         """
-        Récupère tous les documents de session de la base de données.
+        Récupère les sessions selon le rôle de l'utilisateur.
+        - SuperAdmin / Admin : toutes les sessions.
+        - Formateur : uniquement ses propres sessions (filtrées par formateur_id).
 
         Args:
-            skip (int) : Le nombre de documents à ignorer. Par défaut à 0.
-            limit (int) : Le nombre maximum de documents à retourner. Par défaut à 10.
+            roles (List[str]) : Les rôles de l'utilisateur courant.
+            formateur_id (str) : L'ID du formateur (requis pour le rôle Formateur).
 
         Returns:
             List[dict] : Une liste de documents de session.
         """
-        sessions = self.db.find()
-        return list(sessions)
+        if any(r in roles for r in ("SuperAdmin", "Admin")):
+            query = {}
+        else:
+            query = {"formateur_id": formateur_id}
+        return list(self.db.find(query).sort("start_time", -1))
 
     def get_session(self, session_id: str) -> dict:
         """

@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "es5", // Use a more modern target
+    "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
@@ -13,7 +13,6 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "incremental": true,
-    "baseUrl": ".",
     "plugins": [
       {
         "name": "next"
@@ -21,7 +20,7 @@
     ],
     "paths": {
       "@/*": ["./*"],
-      "@/lib/*": ["lib/*"]
+      "@/lib/*": ["./lib/*"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
