@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/navbar/navbar";
-import withAuth from 'src/hocs/withauth';
+import withAuth from '@/src/hocs/withauth';
 import { useUser } from '@/components/user/UserContext';
 
 interface Tool {

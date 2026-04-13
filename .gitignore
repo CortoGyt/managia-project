@@ -17,3 +17,4 @@ fastApiProject/.env
 credentials.json
 .vscode/
 fastApiProject/test_init_collection.py
+mongo-backup/

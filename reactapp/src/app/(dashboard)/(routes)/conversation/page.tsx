@@ -9,7 +9,7 @@ import ComparisonForm from '@/components/prompt/ComparisonForm';
 import ComparisonDisplay, { ComparisonEntry } from '@/components/prompt/ComparisonDisplay';
 import { Empty } from '@/components/format/empty';
 import { useUser } from '@/components/user/UserContext';
-import withAuth from 'src/hocs/withauth';
+import withAuth from '@/src/hocs/withauth';
 import { Message } from '@/types';
 import FormatedPrompts from "@/components/prompt/FormatedPrompts";
 import useFetchModelHistory from '@/src/hooks/fetchModelHistory';
