@@ -50,11 +50,6 @@ try:
 except Exception as e:
     logger.warning(f"OpenAI client initialization issue: {e}")
 
-# Get security settings
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = os.getenv("ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 1440))
-
 # Initialize FastAPI app
 app = FastAPI(
     title="Manag'IA API",

@@ -87,7 +87,7 @@ class DocumentTracker:
                     if isinstance(doc_id, str):
                         try:
                             mongo_ids.append(ObjectId(doc_id))
-                        except:
+                        except Exception:
                             # If it's not a valid ObjectId string, use as-is
                             mongo_ids.append(doc_id)
                     else:

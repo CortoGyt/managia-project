@@ -24,7 +24,7 @@ class PromptCRUD:
         try:
             encoding = tiktoken.get_encoding("cl100k_base")
             return len(encoding.encode(text))
-        except:
+        except Exception:
             return len(text.split())
 
     async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:
@@ -54,9 +54,6 @@ class PromptCRUD:
         # 2. Appel EdenAI via la Factory
         # On peut passer file_data["image_base64"] si le modèle supporte le multimédia
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
-        
-        print(f"DEBUG CRUD RECEIVE: {eden_res}")
-        
         generated_response = eden_res.get("generated_response", "")
         tokens_out = self._count_tokens(generated_response)
 
@@ -148,7 +145,7 @@ class PromptCRUD:
                 self.eden_client.call_factory_model(model_instance_2, user_prompt)
             )
         except Exception as e:
-            raise Exception(f"Erreur lors de l'appel aux modèles: {str(e)}")
+            raise RuntimeError(f"Erreur lors de l'appel aux modèles: {str(e)}") from e
         
         # Préparation des réponses
         responses = [

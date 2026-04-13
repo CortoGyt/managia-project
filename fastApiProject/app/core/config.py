@@ -53,5 +53,12 @@ class Settings(BaseSettings):
     IMGBB_API_KEY: Optional[str] = os.getenv("IMGBB_API_KEY")
     
     model_config = ConfigDict(extra="allow", env_file=".env")
-    
+
 settings = Settings()
+
+_secret = settings.SECRET_KEY.get_secret_value()
+if not _secret or _secret == "change_this_in_production":
+    raise RuntimeError("SECRET_KEY env var is not set or left as default. Set a strong secret in .env.")
+
+if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not settings.MONGO_DB_NAME:
+    raise RuntimeError("MONGO_USERNAME, MONGO_PASSWORD, and MONGO_DB must be set in environment variables.")

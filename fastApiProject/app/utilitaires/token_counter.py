@@ -17,13 +17,12 @@ class TokenCounter:
             tokenizer = MistralTokenizer.v3() # Version standard pour les modèles récents
             tokenized = tokenizer.encode_chat_completion_request(text) # Simplifié pour l'exemple
             return len(tokenized.tokens)
-        except:
+        except Exception:
             # Fallback sur tiktoken (très proche pour Mistral)
             return len(tiktoken.get_encoding("cl100k_base").encode(text))
 
     @classmethod
     def get_tokens(cls, text: str, provider: str, model_id: str) -> int:
-        print(f"DEBUG: Calcul tokens pour {provider} - {model_id}")
         if not text:
             return 0
             

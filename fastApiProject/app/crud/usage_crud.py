@@ -17,7 +17,7 @@ class UsageCRUD:
         # Try to convert to ObjectId in case it's stored that way
         try:
             org_query_id = ObjectId(organism_id)
-        except:
+        except Exception:
             org_query_id = organism_id
         
         users = self.db.users_db.find(
@@ -44,7 +44,7 @@ class UsageCRUD:
         for mid in member_ids:
             try:
                 query_ids.append(ObjectId(mid))
-            except:
+            except Exception:
                 query_ids.append(mid)
         
         # Get users by their IDs
@@ -252,7 +252,7 @@ class UsageCRUD:
             from bson import ObjectId
             try:
                 org_id = ObjectId(current_user_organism_id)
-            except:
+            except Exception:
                 org_id = current_user_organism_id
                 
             org = self.db["organismes_db"].find_one({"_id": org_id})
@@ -364,7 +364,7 @@ class UsageCRUD:
                     from bson import ObjectId
                     try:
                         admin_org_id = ObjectId(current_user_organism_id)
-                    except:
+                    except Exception:
                         admin_org_id = current_user_organism_id
                     
                     if group and str(group.get("organism_id")) == str(admin_org_id):
@@ -383,7 +383,7 @@ class UsageCRUD:
                     from bson import ObjectId
                     try:
                         admin_org_id = ObjectId(current_user_organism_id)
-                    except:
+                    except Exception:
                         admin_org_id = current_user_organism_id
                     
                     if user and str(user.get("organism_id")) == str(admin_org_id):

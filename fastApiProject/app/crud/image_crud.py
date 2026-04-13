@@ -2,7 +2,10 @@ import tiktoken
 from datetime import datetime, timezone, timedelta
 from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
 from typing import List, Dict, Any
+
+logger = get_logger(__name__)
 
 class ImageCRUD:
     def __init__(self, eden_client: EdenAIClient):
@@ -28,22 +31,18 @@ class ImageCRUD:
         try:
             encoding = tiktoken.get_encoding("cl100k_base")
             return len(encoding.encode(text))
-        except:
+        except Exception:
             return len(text.split())
 
     async def create_image(self, model_instance, prompt: str, user_email: str):
         # 1. Appel Eden AI via le client qui extrait le coût récursivement
         result = await self.eden_client.call_factory_model(model_instance, prompt)
-        print(f"[ImageCRUD] Eden AI result: {result}", flush=True)
-        
         # Vérifier que la génération a réussi
         image_url = result.get("image_url")
         if not image_url:
             error_msg = f"Failed to generate image: No image_url in response. Response: {result}"
-            print(f"[ImageCRUD] ERROR: {error_msg}", flush=True)
-            raise Exception(error_msg)
-        
-        print(f"[ImageCRUD] Image URL extracted: {image_url}", flush=True)
+            logger.error(error_msg)
+            raise RuntimeError(error_msg)
         
         # 2. Préparation du document pour MongoDB
         image_document = {
@@ -60,8 +59,6 @@ class ImageCRUD:
         # 3. Insertion en base
         res = self.db.insert_one(image_document)
         image_document["_id"] = res.inserted_id
-        
-        print(f"[ImageCRUD] Image saved to DB with ID: {res.inserted_id}", flush=True)
         return image_document
     
     async def get_images_by_user(self, email: str) -> List[Dict[str, Any]]:
@@ -77,5 +74,5 @@ class ImageCRUD:
                     
             return images
         except Exception as e:
-            print(f"Erreur lors de la récupération des images: {e}")
+            logger.error(f"Erreur lors de la récupération des images: {e}")
             return []

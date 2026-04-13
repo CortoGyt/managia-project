@@ -8,6 +8,7 @@ from app.api.dependencies import get_current_user, check_user_role
 from app.models.video_model import VideoRequest, VideoResponse
 from app.crud.video_crud import VideoCRUD
 from app.connector.eden_client import EdenAIClient
+from app.core.logger import get_logger
 
 # Imports Factory
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
@@ -15,6 +16,7 @@ from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 load_dotenv()
 
+logger = get_logger(__name__)
 router = APIRouter()
 
 # Initialisation des composants
@@ -110,7 +112,7 @@ async def generate_video_endpoint(
         return video_doc
             
     except Exception as e:
-        print(f"Erreur lors du lancement de la vidéo : {e}")
+        logger.error(f"Erreur lors du lancement de la vidéo : {e}")
         raise HTTPException(status_code=500, detail=str(e))
     
 @router.get("/user-videos/", response_model=List[VideoResponse])

@@ -94,19 +94,17 @@ def prepare_user_response(users_data):
 
 
 @router.get("/management/debug/count")
-async def debug_user_count():
-    """Debug endpoint to check user count and sample data"""
+async def debug_user_count(current_user: UserDisplay = Security(get_current_user)):
+    """Debug endpoint to check user count — SuperAdmin only"""
     from app.core.logger import get_logger
     logger = get_logger(__name__)
-    
+
+    if "SuperAdmin" not in (current_user.roles or []):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="SuperAdmin only")
+
     all_users = user_crud.get_all_users()
     logger.info(f"[DEBUG] Total users in DB: {len(all_users)}")
-    
-    if all_users:
-        sample = all_users[0].copy()
-        sample['_id'] = str(sample.get('_id'))
-        logger.info(f"[DEBUG] First user: {sample}")
-    
+
     return {
         "total_users": len(all_users),
         "message": "Check logs for sample user data"

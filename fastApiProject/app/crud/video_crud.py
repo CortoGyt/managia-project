@@ -5,6 +5,9 @@ from typing import List, Dict, Any
 from bson import ObjectId
 from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 class VideoCRUD:
     def __init__(self, edenai_client: EdenAIClient):
@@ -26,7 +29,7 @@ class VideoCRUD:
         try:
             encoding = tiktoken.get_encoding("cl100k_base")
             return len(encoding.encode(text))
-        except:
+        except Exception:
             return len(text.split())
 
     async def create_pending_video(self, model_instance, prompt: str, user_email: str) -> Dict[str, Any]:
@@ -35,7 +38,7 @@ class VideoCRUD:
         public_id = eden_res.get("public_id")
         
         if not public_id:
-            raise Exception("Erreur EdenAI : Aucun public_id reçu.")
+            raise RuntimeError("Erreur EdenAI : Aucun public_id reçu.")
 
         video_data = {
             "prompt": prompt,
@@ -54,7 +57,7 @@ class VideoCRUD:
         return video_data
 
     async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str):
-        print(f"!!! CRITICAL: Tâche de fond démarrée pour ID {public_id} !!!", flush=True)
+        logger.info(f"!!! Background task started for public_id {public_id} !!!")
     
         try:
             target_id = ObjectId(db_id) if isinstance(db_id, str) else db_id
@@ -71,7 +74,7 @@ class VideoCRUD:
                         "status": "COMPLETED"
                     }}
                 )
-                print(f"BDD MISE À JOUR : Vidéo prête pour {public_id}", flush=True)
+                logger.info(f"DB updated: video ready for {public_id}")
             else:
                 # URL is None, so there was an error
                 self.db.update_one(
@@ -82,9 +85,9 @@ class VideoCRUD:
                         "status": "FAILED"
                     }}
                 )
-                print(f"BDD MISE À JOUR : Vidéo échouée pour {public_id}", flush=True)
+                logger.warning(f"DB updated: video failed for {public_id}")
         except Exception as e:
-            print(f"ERREUR CRITIQUE FOND : {e}")
+            logger.error(f"Critical background task error: {e}")
             # Update with error status
             try:
                 target_id = ObjectId(db_id) if isinstance(db_id, str) else db_id
@@ -97,7 +100,7 @@ class VideoCRUD:
                     }}
                 )
             except Exception as inner_e:
-                print(f"Impossible de mettre à jour l'erreur: {inner_e}")
+                logger.error(f"Could not update error status in DB: {inner_e}")
 
     async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
         """Récupère les vidéos pour un utilisateur."""
@@ -138,4 +141,4 @@ class VideoCRUD:
                 return {"message": "Video deleted successfully"}
             return {"message": "Video not found"}
         except Exception as e:
-            raise Exception(f"Failed to delete video: {e}")
+            raise RuntimeError(f"Failed to delete video: {e}") from e

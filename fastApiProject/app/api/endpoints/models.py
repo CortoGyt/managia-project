@@ -6,7 +6,9 @@ from datetime import datetime
 # Imports de ton projet
 from app.api.dependencies import get_current_user, check_user_role
 from app.crud.model_crud import ModelCRUD
+from app.core.logger import get_logger
 
+logger = get_logger(__name__)
 router = APIRouter()
 
 # --- Schémas Pydantic ---
@@ -130,7 +132,7 @@ async def get_all_active_models():
         active_models = [m for m in models if m.get("is_active", False)]
         return [model_services.transform_model(m) for m in active_models]
     except Exception as e:
-        print(f"Erreur Backend: {e}")
+        logger.error(f"Error fetching active models: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/active/{model_type}")
@@ -153,8 +155,7 @@ async def get_active_models(model_type: str):
     try:
         # CRUD
         models = model_services.model_crud.get_active_models_by_type(model_type)
-        print(f"DEBUG API MODELS: {models[0]}")
         return [model_services.transform_model(m) for m in models]
     except Exception as e:
-        print(f"Erreur Backend: {e}")
+        logger.error(f"Error fetching active models by type: {e}")
         raise HTTPException(status_code=500, detail=str(e))

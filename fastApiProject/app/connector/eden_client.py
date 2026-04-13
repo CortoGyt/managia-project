@@ -3,8 +3,11 @@ import asyncio
 import httpx
 from typing import Optional, Dict, Any, List
 from dotenv import load_dotenv
+from app.core.logger import get_logger
 
 load_dotenv()
+
+logger = get_logger(__name__)
 
 class EdenAIClient:
     def __init__(self, api_key: Optional[str] = None):
@@ -66,22 +69,17 @@ class EdenAIClient:
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
         
-        # DEBUG: Log request details
-        print(f"[DEBUG] Sending request to: {url}", flush=True)
-        print(f"[DEBUG] Provider: {provider}", flush=True)
-        print(f"[DEBUG] Payload: {payload}", flush=True)
+        logger.debug(f"Sending request to: {url} (provider: {provider})")
         
         async with httpx.AsyncClient(timeout=120) as client:
             response = await client.post(url, headers=self._headers, json=payload)
             if response.status_code >= 400:
-                raise Exception(f"EdenAI Error: {response.text}")
+                raise RuntimeError(f"EdenAI Error {response.status_code}: {response.text}")
             
             data = response.json()
             
-            # DEBUG: Log la réponse complète
             class_name = ai_model_instance.__class__.__name__.lower()
-            print(f"[EdenAI Response] Class: {class_name}, Provider: {provider}", flush=True)
-            print(f"[EdenAI Response] Full data: {data}", flush=True)
+            logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
 
             # Extraction du coût via la nouvelle méthode récursive
             extracted_cost = self._recursive_find_cost(data)
@@ -97,21 +95,14 @@ class EdenAIClient:
                     return []
                 
                 items = find_items(data)
-                print(f"[Image Generation] Found items: {items}", flush=True)
                 
-                # Essayer d'extraire l'URL de plusieurs façons possibles
                 img_url = None
                 if items and len(items) > 0:
-                    # Essayer plusieurs clés possibles
                     img_url = items[0].get("image_resource_url") or items[0].get("image_url") or items[0].get("url")
-                    print(f"[Image Generation] URL from items: {img_url}", flush=True)
                 
-                # Alternative: chercher directement "image_resource_url" ou "image_url" à la racine
                 if not img_url:
                     img_url = data.get("image_resource_url") or data.get("image_url")
-                    print(f"[Image Generation] URL from root: {img_url}", flush=True)
                 
-                # Dernière tentative: chercher récursivement
                 if not img_url:
                     def find_image_url(d):
                         if isinstance(d, dict):
@@ -128,9 +119,8 @@ class EdenAIClient:
                         return None
                     
                     img_url = find_image_url(data)
-                    print(f"[Image Generation] URL from recursive search: {img_url}", flush=True)
                 
-                print(f"[Image Generation] Final result: image_url={img_url}, cost={extracted_cost}", flush=True)
+                logger.debug(f"Image generation result: image_url={img_url}, cost={extracted_cost}")
                 return {"image_url": img_url, "cost": extracted_cost}
 
             # --- LOGIQUE TEXTE ---
@@ -168,8 +158,7 @@ class EdenAIClient:
                 status_data = res.json() 
                 
                 status = status_data.get("status")
-                print(f"[Polling] Tentative {i+1} - Status: {status}", flush=True)
-                print(f"[EdenAI Response] Full data: {status_data}", flush=True)
+                logger.debug(f"Polling attempt {i+1} - Status: {status}")
 
                 # Check for errors in the results (even when status == "finished")
                 results = status_data.get("results", {})
@@ -179,14 +168,12 @@ class EdenAIClient:
                             # Check for error in the result
                             if provider_result.get("error"):
                                 error_msg = provider_result.get("error", "Unknown error")
-                                print(f"❌ Error found in results: {error_msg}")
+                                logger.error(f"Error in EdenAI results: {error_msg}")
                                 final_cost = self._recursive_find_cost(status_data)
-                                # Update with error status
                                 return None, final_cost
-                            # Check for final_status == failed
                             if provider_result.get("final_status") == "failed":
                                 error_msg = provider_result.get("error", "Generation failed")
-                                print(f"❌ Provider returned failed status: {error_msg}")
+                                logger.error(f"Provider returned failed status: {error_msg}")
                                 final_cost = self._recursive_find_cost(status_data)
                                 return None, final_cost
 
@@ -200,10 +187,10 @@ class EdenAIClient:
                         return None, final_cost
                     
                     if video_url:
-                        print(f"✅ Vidéo terminée. Coût final : {final_cost}")
+                        logger.info(f"Video generation complete. Final cost: {final_cost}")
                         return video_url, final_cost
                     
-                    print("-> Status fini mais URL non encore disponible (latence S3).", flush=True)
+                    logger.debug("Status finished but URL not yet available (S3 latency).")
                 
                 elif status == "failed":
                     final_cost = self._recursive_find_cost(status_data)

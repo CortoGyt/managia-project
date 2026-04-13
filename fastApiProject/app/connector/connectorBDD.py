@@ -120,32 +120,28 @@ class MongoAccess:
 
         for collection_name in required_collections:
             if collection_name not in existing_collections:
-                print(f"Collection '{collection_name}' en cours de création...")
+                logger.info(f"Collection '{collection_name}' en cours de création...")
                 if collection_name == "documentation_db":
                     self.populate_documentation_collection()
-                    print(
-                        f"Collection '{collection_name}' créée et documents insérés avec succès.")
+                    logger.info(f"Collection '{collection_name}' créée et documents insérés avec succès.")
                 elif collection_name == "users_db":
                     self.create_superadmin()
-                    print(
-                        f"Collection '{collection_name}' créée et superadmins créés avec succès.")
+                    logger.info(f"Collection '{collection_name}' créée et superadmins créés avec succès.")
                 elif collection_name == "models_config_db":
                     self.populate_models_config_collection()
-                    print(
-                        f"Collection '{collection_name}' créée et modèles insérés avec succès.")
+                    logger.info(f"Collection '{collection_name}' créée et modèles insérés avec succès.")
                 elif collection_name == "organismes_db":
                     self.populate_organismes_collection()
-                    print(
-                        f"Collection '{collection_name}' créée et organismes insérés avec succès.")
+                    logger.info(f"Collection '{collection_name}' créée et organismes insérés avec succès.")
                 else:
                     self.db.create_collection(collection_name)
-                    print(f"Collection '{collection_name}' créée.")
+                    logger.info(f"Collection '{collection_name}' créée.")
             else:
-                print(f"Collection '{collection_name}' existe déjà.")
+                logger.debug(f"Collection '{collection_name}' existe déjà.")
         
         # Create indexes after all collections are initialized
         self.create_indexes()
-        print("Database indexes created successfully.")
+        logger.info("Database indexes created successfully.")
 
     def populate_documentation_collection(self):
         """
@@ -155,7 +151,7 @@ class MongoAccess:
         with open(json_path) as file:
             documentation_links = json.load(file)
         self.documentation_collection.insert_many(documentation_links)
-        print("Documents insérés dans 'documentation_db' avec succès.")
+        logger.info("Documents insérés dans 'documentation_db' avec succès.")
 
     def populate_models_config_collection(self):
         """
@@ -165,7 +161,7 @@ class MongoAccess:
         with open(json_path) as file:
             models_config = json.load(file)
         self.models_config_collection.insert_many(models_config)
-        print("Modèles insérés dans 'models_config_db' avec succès.")
+        logger.info("Modèles insérés dans 'models_config_db' avec succès.")
 
     def populate_organismes_collection(self):
         """
@@ -175,21 +171,25 @@ class MongoAccess:
         with open(json_path) as file:
             organismes = json.load(file)
         self.organismes_collection.insert_many(organismes)
-        print("Organismes insérés dans 'organismes_db' avec succès.")
+        logger.info("Organismes insérés dans 'organismes_db' avec succès.")
 
     def create_superadmin(self):
         """
         Crée les superadmins dans la base de données.
+        Credentials are read from SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD env vars.
         """
-        json_path = os.path.join(os.path.dirname(__file__), 'credentials.json')
-        with open(json_path) as file:
-            superadmins = json.load(file)
-        for superadmin in superadmins:
-            hashed_password = pwd_context.hash(superadmin['password'])
-            superadmin['hashed_password'] = hashed_password
-            del superadmin['password']
-            self.users_collection.insert_one(superadmin)
-        print("Superadmins créés avec succès.")
+        email = os.getenv("SUPERADMIN_EMAIL")
+        password = os.getenv("SUPERADMIN_PASSWORD")
+        if not email or not password:
+            raise ValueError("SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD must be set in environment variables.")
+        superadmin = {
+            "email": email,
+            "is_active": False,
+            "roles": ["admin"],
+            "hashed_password": pwd_context.hash(password),
+        }
+        self.users_collection.insert_one(superadmin)
+        logger.info("Superadmin créé avec succès.")
 
     def create_indexes(self):
         """
