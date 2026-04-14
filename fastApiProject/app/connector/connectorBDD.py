@@ -191,7 +191,7 @@ class MongoAccess:
         superadmin = {
             "email": email,
             "is_active": False,
-            "roles": ["admin"],
+            "roles": ["SuperAdmin"],
             "hashed_password": pwd_context.hash(password),
         }
         self.users_collection.insert_one(superadmin)
