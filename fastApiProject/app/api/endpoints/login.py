@@ -88,7 +88,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
         domain=None,  # Can be restricted to specific domain in production
         secure=True,  # Only send over HTTPS (should be True in production)
         httponly=True,  # Prevent JavaScript access (XSS protection)
-        samesite="lax",  # CSRF protection
+        samesite="none",  # Required for cross-origin cookie (frontend/backend on different domains)
     )
     
     logger.info(f"User {user_email} logged in successfully")
