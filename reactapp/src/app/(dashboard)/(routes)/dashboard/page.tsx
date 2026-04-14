@@ -1,14 +1,13 @@
 "use client";
 
 
-import { ArrowRight, Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Zap, Users } from "lucide-react";
+import { ArrowRight, Files, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/navbar/navbar";
 import withAuth from '@/src/hocs/withauth';
-import { useUser } from '@/components/user/UserContext';
 
 interface Tool {
     label: string;
@@ -16,7 +15,6 @@ interface Tool {
     icon: any;
     color: string;
     bgColor: string;
-    adminOnly?: boolean;
 }
 
 const tools: Tool[] = [
@@ -42,26 +40,11 @@ const tools: Tool[] = [
         bgColor: "bg-orange-500/10",
     },
     {
-        label: "Usage",
-        href: "/settings?section=usage",
-        icon: Zap,
-        color: "text-yellow-500",
-        bgColor: "bg-yellow-500/10",
-    },
-    {
         label: "Docs",
         href: "/documentations",
         icon: Files,
         color: "text-pink-500",
         bgColor: "bg-pink-500/10",
-    },
-    {
-        label: "Users Management",
-        href: "/settings?section=users-management",
-        icon: Users,
-        color: "text-blue-500",
-        bgColor: "bg-blue-500/10",
-        adminOnly: true,
     },
     {
         label: "Settings",
@@ -74,17 +57,9 @@ const tools: Tool[] = [
 
 const DashboardPage = () => {
     const router = useRouter();
-    const { user } = useUser();
 
     // Filter tools based on user role
-    const visibleTools = tools.filter(tool => {
-        if (tool.adminOnly) {
-            return user?.roles?.some(role => 
-                ["SuperAdmin", "Admin", "Formateur"].includes(role)
-            );
-        }
-        return true;
-    });
+    const visibleTools = tools;
 
     return (
         <div className="bg-white dark:bg-[#111827] min-h-screen">
