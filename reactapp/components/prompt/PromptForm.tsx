@@ -85,6 +85,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
         body: formData,
+        timeout: 120000,
       });
 
       if (!result.success || !result.data) {

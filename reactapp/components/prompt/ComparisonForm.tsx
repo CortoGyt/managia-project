@@ -82,6 +82,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
         body: formData,
+        timeout: 120000,
       });
 
       if (!result.success || !result.data) {
