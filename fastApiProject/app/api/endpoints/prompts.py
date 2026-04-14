@@ -65,7 +65,8 @@ async def create_prompt_endpoint(
         return new_prompt
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error creating prompt: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while creating the prompt")
 
 @router.get("/list_prompt_user", response_model=List[PromptDisplay])
 async def list_prompts_user(current_user = Security(get_current_user)):
@@ -233,7 +234,8 @@ async def compare_models(
         return comparison
     
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error creating comparison: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while creating the comparison")
 
 @router.get("/comparisons/{comparison_id}", response_model=ComparisonDisplay)
 async def get_comparison(

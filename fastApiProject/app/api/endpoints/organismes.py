@@ -4,10 +4,12 @@ from app.crud.organismes_crud import OrganismeCRUD
 from app.models.organismes_model import Organisme, OrganismeUpdate
 from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
+from app.core.logger import get_logger
 
 router = APIRouter()
 
 crud = OrganismeCRUD()
+logger = get_logger(__name__)
 
 @router.post("/", response_model=dict)
 async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_current_superadmin)):
@@ -48,7 +50,8 @@ async def list_organismes(user=Depends(get_current_superadmin)):
     try:
         return crud.list_organismes()
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f"Error listing organismes: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching organismes")
 
 
 @router.get("/{org_id}", response_model=dict)
@@ -72,8 +75,11 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
         if not org:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return org
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f"Error fetching organisme {org_id}: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching the organisme")
 
 
 @router.put("/{org_id}", response_model=dict)
@@ -97,8 +103,11 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
         if not updated:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return updated
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f"Error updating organisme {org_id}: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while updating the organisme")
 
 
 @router.delete("/{org_id}", response_model=dict)
@@ -122,5 +131,8 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return {"message": "Organisme supprimé"}
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f"Error deleting organisme {org_id}: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")

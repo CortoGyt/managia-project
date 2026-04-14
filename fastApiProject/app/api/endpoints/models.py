@@ -133,7 +133,7 @@ async def get_all_active_models():
         return [model_services.transform_model(m) for m in active_models]
     except Exception as e:
         logger.error(f"Error fetching active models: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="An error occurred while fetching models")
 
 @router.get("/active/{model_type}")
 async def get_active_models(model_type: str):
@@ -158,4 +158,4 @@ async def get_active_models(model_type: str):
         return [model_services.transform_model(m) for m in models]
     except Exception as e:
         logger.error(f"Error fetching active models by type: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="An error occurred while fetching models")

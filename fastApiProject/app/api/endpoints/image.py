@@ -64,7 +64,8 @@ async def generate_image_endpoint(
         return result
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error generating image: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while generating the image")
     
 @router.get("/user-images/", response_model=List[ImageResponse])
 async def get_user_images(current_user = Security(get_current_user)):
@@ -91,7 +92,8 @@ async def get_user_images(current_user = Security(get_current_user)):
             
         return cleaned_images # FastAPI s'occupera de valider via ImageResponse
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching user images: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching images")
 
 @router.delete("/delete-image/{image_id}")
 async def delete_image(image_id: str, current_user = Security(get_current_user)):
@@ -114,5 +116,8 @@ async def delete_image(image_id: str, current_user = Security(get_current_user))
         if result.get("message") == "Image not found":
             raise HTTPException(status_code=404, detail="Image non trouvée")
         return result
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error deleting image: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while deleting the image")

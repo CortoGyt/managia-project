@@ -3,10 +3,12 @@ from app.api.dependencies import get_current_user, check_user_role
 from app.core.security import verify_sessions_token
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
+from app.core.logger import get_logger
 from typing import List
 
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 user_crud = UserCRUD()
 
@@ -63,7 +65,8 @@ async def read_all_users(current_user=Security(get_current_user)):
     try:
         users = user_crud.get_all_users()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching all users: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching users")
     
     # Mapping for case-insensitive role normalization
     role_mapping = {
@@ -101,7 +104,7 @@ async def read_all_users(current_user=Security(get_current_user)):
     return result
 
 
-@router.get("/by-email/{email}", response_model=UserDisplay)
+@router.get("/by-email", response_model=UserDisplay)
 async def read_user_by_email(email: str, current_user=Security(get_current_user)):
     """
     Récupère un utilisateur par son adresse email.
@@ -203,5 +206,6 @@ async def set_user_inactive(email: str, current_user=Security(get_current_user))
     try:
         user_crud.set_user_inactive(email)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error setting user inactive: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while updating user status")
     return {"message": "User set as inactive"}

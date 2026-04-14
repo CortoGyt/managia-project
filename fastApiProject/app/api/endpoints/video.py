@@ -54,7 +54,8 @@ async def get_videos(
             v["id"] = str(v.get("_id"))
         return videos
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching videos: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching videos")
 
 @router.post("/generate-video/", response_model=VideoResponse)
 async def generate_video_endpoint(
@@ -113,7 +114,7 @@ async def generate_video_endpoint(
             
     except Exception as e:
         logger.error(f"Erreur lors du lancement de la vidéo : {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="An error occurred while generating the video")
     
 @router.get("/user-videos/", response_model=List[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):
@@ -133,7 +134,8 @@ async def get_user_videos(current_user = Security(get_current_user)):
             v["id"] = v.get("_id")
         return videos
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching user videos: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching videos")
 
 @router.delete("/delete-video/{video_id}")
 async def delete_video(video_id: str, current_user = Security(get_current_user)):
@@ -155,5 +157,8 @@ async def delete_video(video_id: str, current_user = Security(get_current_user))
         if result.get("message") == "Video not found":
             raise HTTPException(status_code=404, detail="Vidéo non trouvée")
         return result
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error deleting video: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while deleting the video")

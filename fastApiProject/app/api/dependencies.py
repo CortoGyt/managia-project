@@ -92,7 +92,7 @@ async def get_current_user(
         raise credentials_exception
     
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=settings.ALGORITHM)
+        payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
         username: str = payload.get("sub")
         if username is None:
             logger.warning("Token missing 'sub' claim")
