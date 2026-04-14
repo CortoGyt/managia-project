@@ -1,5 +1,6 @@
 import json
 import os
+from urllib.parse import quote_plus
 
 from pymongo import MongoClient
 from pymongo.collection import Collection
@@ -32,14 +33,15 @@ class MongoAccess:
             port = os.getenv("MONGO_PORT", "27017")
             try:
                 logger.info(f"Connecting to MongoDB database '{db_name}'...")
+                encoded_user = quote_plus(user)
+                encoded_pw = quote_plus(pw)
                 # Use SRV connection string for Atlas (host contains .mongodb.net), plain otherwise
                 if "mongodb.net" in host:
-                    connection_string = f"mongodb+srv://{user}:***@{host}/{db_name}?retryWrites=true&w=majority"
-                    actual_connection_string = f"mongodb+srv://{user}:{pw}@{host}/{db_name}?retryWrites=true&w=majority"
+                    actual_connection_string = f"mongodb+srv://{encoded_user}:{encoded_pw}@{host}/{db_name}?retryWrites=true&w=majority"
+                    logger.debug(f"Connection string (masked): mongodb+srv://{encoded_user}:***@{host}/{db_name}")
                 else:
-                    connection_string = f"mongodb://{user}:***@{host}:{port}"
-                    actual_connection_string = f"mongodb://{user}:{pw}@{host}:{port}"
-                logger.debug(f"Connection string (masked): {connection_string}")
+                    actual_connection_string = f"mongodb://{encoded_user}:{encoded_pw}@{host}:{port}"
+                    logger.debug(f"Connection string (masked): mongodb://{encoded_user}:***@{host}:{port}")
                 cls._instance.client = MongoClient(actual_connection_string)
                 cls._instance.db = cls._instance.client[db_name]
                 # Test de connexion
