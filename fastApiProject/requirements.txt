@@ -60,7 +60,6 @@ kiwisolver==1.4.9
 # llama_cpp_python==0.3.16
 MarkupSafe==3.0.3
 marshmallow==3.26.1
-matplotlib==3.4.3
 mistral_common
 mistralai==1.1.0
 multidict==6.7.0

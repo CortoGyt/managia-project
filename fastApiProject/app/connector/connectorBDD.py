@@ -32,11 +32,15 @@ class MongoAccess:
             port = os.getenv("MONGO_PORT", "27017")
             try:
                 logger.info(f"Connecting to MongoDB database '{db_name}'...")
-                # Don't expose password in logs
-                connection_string = f"mongodb://{user}:***@{host}:{port}"
+                # Use SRV connection string for Atlas (host contains .mongodb.net), plain otherwise
+                if "mongodb.net" in host:
+                    connection_string = f"mongodb+srv://{user}:***@{host}/{db_name}?retryWrites=true&w=majority"
+                    actual_connection_string = f"mongodb+srv://{user}:{pw}@{host}/{db_name}?retryWrites=true&w=majority"
+                else:
+                    connection_string = f"mongodb://{user}:***@{host}:{port}"
+                    actual_connection_string = f"mongodb://{user}:{pw}@{host}:{port}"
                 logger.debug(f"Connection string (masked): {connection_string}")
-                cls._instance.client = MongoClient(
-                    f"mongodb://{user}:{pw}@{host}:{port}")
+                cls._instance.client = MongoClient(actual_connection_string)
                 cls._instance.db = cls._instance.client[db_name]
                 # Test de connexion
                 cls._instance.client.admin.command('ping')
