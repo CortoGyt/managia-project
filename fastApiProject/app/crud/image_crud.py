@@ -31,7 +31,8 @@ class ImageCRUD:
         try:
             encoding = tiktoken.get_encoding("cl100k_base")
             return len(encoding.encode(text))
-        except Exception:
+        except Exception as e:
+            logger.warning(f"tiktoken failed, falling back to word count: {e}")
             return len(text.split())
 
     async def create_image(self, model_instance, prompt: str, user_email: str):

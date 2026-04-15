@@ -8,6 +8,9 @@ from fastapi import UploadFile
 from app.connector.eden_client import EdenAIClient
 from app.connector.connectorBDD import MongoAccess
 from app.models.prompt_model import PromptUpdate
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 # Mapping for backward compatibility with old model_path values
 MODEL_ID_MAPPING = {
@@ -24,7 +27,8 @@ class PromptCRUD:
         """Calcul simple des tokens."""
         try:
             return len(self._encoding.encode(text))
-        except Exception:
+        except Exception as e:
+            logger.warning(f"tiktoken failed, falling back to word count: {e}")
             return len(text.split())
 
     async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:

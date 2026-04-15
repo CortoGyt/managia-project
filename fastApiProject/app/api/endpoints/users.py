@@ -29,7 +29,7 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
 
 
 @router.post("/register", response_model=UserDisplay, status_code=status.HTTP_201_CREATED)
-async def register(user_data: UserCreate):
+async def register(user_data: UserCreate, current_user: UserDisplay = Security(get_current_user)):
     """
     Enregistre un nouvel utilisateur et renvoie les détails de l'utilisateur créé.
 
@@ -40,6 +40,7 @@ async def register(user_data: UserCreate):
     Returns:
         UserDisplay: Les données de l'utilisateur créé.
     """
+    check_user_role(current_user, ["SuperAdmin", "Admin"])
 
     new_user = user_crud.create_user(user_data)
     return new_user
