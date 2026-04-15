@@ -1,13 +1,17 @@
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, HTTPException, Security
+from fastapi import APIRouter, HTTPException, Security, Request
 from dotenv import load_dotenv
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, check_user_role
 from app.models.image_model import ImageResponse, ImageRequest 
 from app.crud.image_crud import ImageCRUD
 from app.connector.eden_client import EdenAIClient
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.core.logger import get_logger
 
 # Imports Factory
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
@@ -16,6 +20,8 @@ from app.factory.domain.factory.ai_model_factory import AIModelFactory
 load_dotenv()
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
+logger = get_logger(__name__)
 
 # Initialisation des composants
 eden_client = EdenAIClient()
@@ -26,8 +32,10 @@ config_repo = MongoModelConfigRepository()
 factory = AIModelFactory(config_repo)
 
 @router.post("/generate-image/", response_model=ImageResponse)
+@limiter.limit(RATE_LIMIT_DATA_OPS)
 async def generate_image_endpoint(
-    request: ImageRequest, 
+    request: ImageRequest,
+    req: Request,
     current_user = Security(get_current_user)
 ):
     """
@@ -48,6 +56,7 @@ async def generate_image_endpoint(
     Returns:
         ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
     """
+    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     try:
         # 1. La Factory crée l'instance du modèle
         model_instance = await factory.create(request.model_id) 

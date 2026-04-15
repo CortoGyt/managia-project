@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query
+from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request
 from dotenv import load_dotenv
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app.api.dependencies import get_current_user, check_user_role
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.models.video_model import VideoRequest, VideoResponse
 from app.crud.video_crud import VideoCRUD
 from app.connector.eden_client import EdenAIClient
@@ -18,6 +21,7 @@ load_dotenv()
 
 logger = get_logger(__name__)
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 
 # Initialisation des composants
 edenai_client = EdenAIClient()
@@ -58,9 +62,11 @@ async def get_videos(
         raise HTTPException(status_code=500, detail="An error occurred while fetching videos")
 
 @router.post("/generate-video/", response_model=VideoResponse)
+@limiter.limit(RATE_LIMIT_DATA_OPS)
 async def generate_video_endpoint(
     request: VideoRequest,
     background_tasks: BackgroundTasks,
+    req: Request,
     current_user = Security(get_current_user),
 ):
     """
