@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form
 from datetime import datetime, timezone
 
 from app.api.dependencies import get_current_user, check_user_role
-from app.core.logger import logger
+from app.core.logger import get_logger
 from app.crud.prompt_crud import PromptCRUD
 from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
 from app.connector.eden_client import EdenAIClient
@@ -13,6 +13,7 @@ from app.factory.infrastructure.mongo_config_repository import MongoModelConfigR
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 # Initialisation
 eden_client = EdenAIClient()
