@@ -18,12 +18,12 @@ class PromptCRUD:
     def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().prompt_collection
         self.eden_client = eden_client
+        self._encoding = tiktoken.get_encoding("cl100k_base")
 
     def _count_tokens(self, text: str) -> int:
         """Calcul simple des tokens."""
         try:
-            encoding = tiktoken.get_encoding("cl100k_base")
-            return len(encoding.encode(text))
+            return len(self._encoding.encode(text))
         except Exception:
             return len(text.split())
 

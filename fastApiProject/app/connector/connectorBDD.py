@@ -5,12 +5,11 @@ from urllib.parse import quote_plus
 from pymongo import MongoClient
 from pymongo.collection import Collection
 from pymongo.errors import OperationFailure
-from passlib.context import CryptContext
 
 from app.core.config import settings
 from app.core.logger import get_logger
+from app.core.security import hash_password
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 logger = get_logger(__name__)
 
 
@@ -192,7 +191,7 @@ class MongoAccess:
             "email": email,
             "is_active": False,
             "roles": ["SuperAdmin"],
-            "hashed_password": pwd_context.hash(password),
+            "hashed_password": hash_password(password),
         }
         self.users_collection.insert_one(superadmin)
         logger.info("Superadmin créé avec succès.")
