@@ -137,8 +137,7 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
         logger.info(f"[USER MGMT] Fetching users for: {current_user.email}")
         
         current_user_obj = user_crud.get_user_by_email(current_user.email)
-        logger.info(f"[USER MGMT] Current user object: {current_user_obj}")
-        
+
         if not current_user_obj:
             logger.error(f"[USER MGMT] User not found in DB: {current_user.email}")
             raise HTTPException(status_code=404, detail="Current user not found in database")
@@ -150,8 +149,6 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
         if "SuperAdmin" in user_roles:
             users = user_crud.get_all_users()
             logger.info(f"[USER MGMT] SuperAdmin - Total users in DB: {len(users)}")
-            if users:
-                logger.info(f"[USER MGMT] First user sample: {users[0]}")
             result = prepare_user_response(users)
             logger.info(f"[USER MGMT] Returning {len(result) if isinstance(result, list) else 1} users to client")
             return result

@@ -119,12 +119,14 @@ class UserDisplay(UserBase):
                 "email": "johndoe@example.com",
                 "is_active": False,
                 "id": "507f1f77bcf86cd799439011",
-                "roles": ["SuperAdmin"],
-                "hashed_password": "hashed_password_here"
+                "roles": ["SuperAdmin"]
             }
         }
     )
     
+    # exclude=True = hashed_password never serialized in API responses
+    hashed_password: str = Field(default="", exclude=True)
+
     id: Optional[str] = Field(default=None, alias="_id")
 
     # Utiliser un validateur pour convertir l'ObjectId en str si nécessaire
