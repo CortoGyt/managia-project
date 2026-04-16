@@ -410,7 +410,9 @@ async def delete_managed_user(
     - Formateur: Can only delete users in their group (NOT SuperAdmin)
     - Others: Forbidden
     """
-    
+    from app.core.logger import get_logger
+    logger = get_logger(__name__)
+
     current_user_obj = user_crud.get_user_by_email(current_user.email)
     target_user = user_crud.get_user_by_email(user_email)
     
