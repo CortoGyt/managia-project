@@ -1,10 +1,8 @@
+import bcrypt
 from fastapi import HTTPException
-from passlib.context import CryptContext
 from jose import jwt, JWTError
 from starlette import status
 from app.core.config import settings
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 credentials = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -22,7 +20,7 @@ def hash_password(password):
     Returns:
         str: Le mot de passe hashé.
     """
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(password, hashed_password):
@@ -36,7 +34,7 @@ def verify_password(password, hashed_password):
     Returns:
         bool: True si le mot de passe correspond, False sinon.
     """
-    return pwd_context.verify(password, hashed_password)
+    return bcrypt.checkpw(password.encode("utf-8"), hashed_password.encode("utf-8"))
 
 
 def verify_access_token(token: str) -> str:
