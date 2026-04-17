@@ -209,8 +209,7 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
 @router.post("/management/create", response_model=UserDisplay, status_code=status.HTTP_201_CREATED)
 async def create_managed_user(
     user_data: UserCreate,
-    current_user: UserDisplay = Security(get_current_user),
-    send_password_reset: bool = True
+    current_user: UserDisplay = Security(get_current_user)
 ):
     """
     Create a new user with role-based permission validation.
@@ -221,7 +220,7 @@ async def create_managed_user(
     - Others: Forbidden
     
     If no password is provided, user is created with PENDING status and a password reset
-    email is sent automatically (unless send_password_reset=False).
+    email is sent automatically.
     """
     from app.core.logger import get_logger
     logger = get_logger(__name__)
@@ -288,7 +287,7 @@ async def create_managed_user(
         logger.info(f"[USER MGMT CREATE] User created successfully: {new_user.get('email')}")
         
         # If no password was provided, send password reset email
-        if not user_data.password and send_password_reset:
+        if not user_data.password:
             logger.info(f"[USER MGMT CREATE] Sending password reset email to: {user_data.email}")
             try:
                 import json
