@@ -71,6 +71,8 @@ def send_invite(request: InviteRequest, current_user=Security(get_current_user))
             raise HTTPException(status_code=response.status_code, detail=f"Mailgun error: {response.text}")
 
     except requests.exceptions.RequestException as e:
+        # TODO: replace str(e) with generic message before prod
         raise HTTPException(status_code=500, detail=f"Error communicating with Mailgun: {str(e)}")
     except Exception as e:
+        # TODO: replace str(e) with generic message before prod
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")

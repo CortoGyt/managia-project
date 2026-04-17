@@ -202,6 +202,7 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
         raise
     except Exception as e:
         logger.error(f"[USER MGMT] Unexpected error: {str(e)}", exc_info=True)
+        # TODO: replace str(e) with generic message before prod
         raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
@@ -342,6 +343,7 @@ async def create_managed_user(
         raise
     except Exception as e:
         logger.error(f"[USER MGMT CREATE] Error: {str(e)}", exc_info=True)
+        # TODO: replace str(e) with generic message before prod
         raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
@@ -597,6 +599,7 @@ async def send_password_reset_email(
                 
         except requests.exceptions.RequestException as e:
             logger.error(f"[USER MGMT] Request error: {str(e)}")
+            # TODO: replace str(e) with generic message before prod
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Error communicating with email service: {str(e)}"
@@ -606,4 +609,5 @@ async def send_password_reset_email(
         raise
     except Exception as e:
         logger.error(f"[USER MGMT] Unexpected error: {str(e)}", exc_info=True)
+        # TODO: replace str(e) with generic message before prod
         raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")

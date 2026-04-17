@@ -1,4 +1,5 @@
 import os
+import re
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
 from datetime import datetime
@@ -159,7 +160,8 @@ async def create_facture_pdf(
         pdf.ln(8)
 
     # Sauvegarde PDF
-    file_path = f"facture_{facture['numero']}.pdf"
+    safe_numero = re.sub(r'[^a-zA-Z0-9_-]', '_', str(facture['numero']))
+    file_path = f"/tmp/facture_{safe_numero}.pdf"
     pdf.output(file_path)
     
     # Nettoyage en arrière-plan
