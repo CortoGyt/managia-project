@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query
 from datetime import datetime, timezone
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.core.logger import get_logger
 from app.crud.prompt_crud import PromptCRUD
 from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
@@ -26,7 +26,7 @@ async def create_prompt_endpoint(
     page: str = Query(...),
     user_prompt: str = Form(...),
     file: Optional[UploadFile] = None,
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Crée un prompt textuel, génère une réponse via l'IA et enregistre l'échange.
@@ -49,7 +49,6 @@ async def create_prompt_endpoint(
     Returns:
         PromptDisplay: L'objet complet incluant la question, la réponse générée et les métadonnées.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     try:
         # 1. Factory : On récupère l'instance du modèle (ex: "openai/gpt-4o")
@@ -71,7 +70,7 @@ async def create_prompt_endpoint(
         raise HTTPException(status_code=500, detail="An error occurred while creating the prompt")
 
 @router.get("/list_prompt_user", response_model=List[PromptDisplay])
-async def list_prompts_user(current_user = Security(get_current_user)):
+async def list_prompts_user(current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Récupère la liste complète des prompts associés à l'utilisateur connecté.
 
@@ -81,7 +80,6 @@ async def list_prompts_user(current_user = Security(get_current_user)):
     Returns:
         List[PromptDisplay]: Historique global des échanges de l'utilisateur.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     prompts = prompt_crud.get_prompts_by_user(current_user.email)
     
     # Tri spécifique pour le format MongoDB {"$date": "..."}
@@ -89,7 +87,7 @@ async def list_prompts_user(current_user = Security(get_current_user)):
     return prompts
 
 @router.get("/prompts/{prompt_id}", response_model=PromptDisplay)
-async def get_prompt(prompt_id: str, current_user = Security(get_current_user)):
+async def get_prompt(prompt_id: str, current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Récupère un prompt spécifique par son identifiant unique.
 
@@ -103,7 +101,6 @@ async def get_prompt(prompt_id: str, current_user = Security(get_current_user)):
     Returns:
         PromptDisplay: Les détails du prompt demandé.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     prompt = prompt_crud.get_prompt_by_id(prompt_id)
     if not prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
@@ -113,7 +110,7 @@ async def get_prompt(prompt_id: str, current_user = Security(get_current_user)):
 async def update_prompt(
     prompt_id: str,
     prompt_update: PromptUpdate,
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Met à jour les informations d'un prompt existant (ex: notation, feedback).
@@ -129,7 +126,6 @@ async def update_prompt(
     Returns:
         PromptDisplay: Le prompt mis à jour.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     updated_prompt = prompt_crud.update_prompt_by_id(prompt_id, prompt_update)
     if not updated_prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
@@ -139,7 +135,7 @@ async def update_prompt(
 async def list_prompts_page(
     model_id: str = Query(...),
     page: str = Query(...),
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère l'historique des échanges filtré par modèle et par contexte de page.
@@ -152,7 +148,6 @@ async def list_prompts_page(
     Returns:
         List[PromptDisplay]: Liste des échanges filtrés (Ancien -> Récent).
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     prompts = prompt_crud.get_prompts_by_user_model_page(
         current_user.email, model_id, page
@@ -165,7 +160,7 @@ async def list_prompts_page(
 @router.get("/list_prompt_model", response_model=List[PromptDisplay])
 async def list_prompts_by_model(
     model_id: str = Query(...),
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère l'historique des échanges filtré exclusivement par modèle d'IA.
@@ -177,7 +172,6 @@ async def list_prompts_by_model(
     Returns:
         List[PromptDisplay]: Liste des échanges associés à ce modèle (Ancien -> Récent).
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     prompts = prompt_crud.get_prompts_by_user_model(
         current_user.email, model_id
@@ -194,7 +188,7 @@ async def compare_models(
     page: str = Query(...),
     user_prompt: str = Form(...),
     file: Optional[UploadFile] = None,
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Crée une comparaison entre deux modèles d'IA.
@@ -216,7 +210,6 @@ async def compare_models(
     Returns:
         ComparisonDisplay: Objet contenant les réponses des deux modèles.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     
     try:
         # Instancier les deux modèles via la Factory
@@ -242,7 +235,7 @@ async def compare_models(
 @router.get("/comparisons/{comparison_id}", response_model=ComparisonDisplay)
 async def get_comparison(
     comparison_id: str,
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère une comparaison spécifique par son ID unique.
@@ -257,14 +250,13 @@ async def get_comparison(
     Returns:
         ComparisonDisplay: Les détails complets de la comparaison.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     comparison = prompt_crud.get_comparison_by_id(comparison_id)
     if not comparison:
         raise HTTPException(status_code=404, detail="Comparaison non trouvée")
     return comparison
 
 @router.get("/list_comparisons_user", response_model=List[ComparisonDisplay])
-async def list_comparisons_user(current_user = Security(get_current_user)):
+async def list_comparisons_user(current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Récupère toutes les comparaisons associées à l'utilisateur connecté.
 
@@ -274,7 +266,6 @@ async def list_comparisons_user(current_user = Security(get_current_user)):
     Returns:
         List[ComparisonDisplay]: Historique complet des comparaisons de l'utilisateur.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     comparisons = prompt_crud.get_comparisons_by_user(current_user.email)
     
     # Tri robuste pour le format MongoDB
@@ -284,7 +275,7 @@ async def list_comparisons_user(current_user = Security(get_current_user)):
 @router.get("/list_comparisons_page", response_model=List[ComparisonDisplay])
 async def list_comparisons_page(
     page: str = Query(...),
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère les comparaisons associées à une page spécifique.
@@ -296,7 +287,6 @@ async def list_comparisons_page(
     Returns:
         List[ComparisonDisplay]: Liste des comparaisons filtrées par page.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     comparisons = prompt_crud.get_comparisons_by_user_page(current_user.email, page)
     
     # Tri robuste

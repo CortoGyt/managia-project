@@ -3,7 +3,7 @@ import re
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
 from datetime import datetime
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.crud.facture_crud import FactureCRUD
 from app.models.facture_model import FactureCreate
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
@@ -40,7 +40,7 @@ class FactureStyledPDF(FPDF_UTF8):
 @router.post("/factures/pdf", status_code=201)
 async def create_facture_pdf(
     background_tasks: BackgroundTasks,
-    current_user=Security(get_current_user),
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
     facture_data: FactureCreate = None
 ):
     """
@@ -63,8 +63,6 @@ async def create_facture_pdf(
     Returns:
         FileResponse: Le fichier PDF généré avec un type média "application/pdf".
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
-
     # Crée la facture
     facture = facture_crud.create_facture(
         emetteur_id=current_user.organism_id,

@@ -143,3 +143,30 @@ def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)
     """
     check_user_role(current_user, required_roles=["SuperAdmin"])
     return current_user
+
+
+def require_roles(*roles: str):
+    """
+    Factory that returns a FastAPI dependency enforcing role-based access.
+
+    Usage:
+        current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin"))
+
+    Args:
+        *roles: One or more role names. The authenticated user must have at least one.
+
+    Returns:
+        A callable dependency that resolves to the authenticated UserDisplay or raises 403.
+    """
+    async def role_checker(current_user: UserDisplay = Depends(get_current_user)) -> UserDisplay:
+        if not any(role in current_user.roles for role in roles):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access Denied: Insufficient permissions",
+            )
+        return current_user
+
+    # Give each closure a unique __name__ so FastAPI's dependency cache
+    # treats require_roles("Admin") and require_roles("SuperAdmin") as distinct.
+    role_checker.__name__ = f"require_roles_{'_'.join(roles)}"
+    return role_checker

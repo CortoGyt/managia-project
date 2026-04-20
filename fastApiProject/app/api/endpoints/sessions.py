@@ -7,7 +7,7 @@ from pydantic.v1.errors import EmailError
 import pandas as pd
 from bson import ObjectId
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.models.session_model import SessionBase, SessionDisplay, SessionUpdate
 from app.crud.sessions_crud import SessionCRUD
 from app.connector.connectorBDD import MongoAccess
@@ -24,7 +24,7 @@ async def create_session(
         formateur_name: str = Form(...),
         start_time: str = Form(...),
         file: UploadFile = File(None),
-        current_user=Security(get_current_user)
+        current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Crée une nouvelle session de formation avec importation optionnelle de participants.
@@ -48,8 +48,6 @@ async def create_session(
     Returns:
         SessionDisplay: Les détails de la session créée et stockée en base.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
-    
     try:
         start_time_dt = datetime.fromisoformat(start_time)
     except ValueError:
@@ -109,7 +107,7 @@ async def create_session(
 
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
-async def read_all_session(current_user=Security(get_current_user)):
+async def read_all_session(current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
     """
     Récupère la liste complète de toutes les sessions de formation.
 
@@ -119,7 +117,6 @@ async def read_all_session(current_user=Security(get_current_user)):
     Returns:
         list[SessionDisplay]: Une liste d'objets représentant l'ensemble des sessions.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     sessions = session_crud.get_all_sessions(
         roles=current_user.roles,
         formateur_id=str(current_user.id)
@@ -128,7 +125,7 @@ async def read_all_session(current_user=Security(get_current_user)):
 
 
 @router.get("/get/{session_id}", response_model=SessionDisplay)
-async def get_session(session_id: str, current_user=Security(get_current_user)):
+async def get_session(session_id: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Récupère les détails d'une session spécifique par son identifiant.
 
@@ -142,7 +139,6 @@ async def get_session(session_id: str, current_user=Security(get_current_user)):
     Returns:
         SessionDisplay: Les données de la session correspondante.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     session = session_crud.get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -150,7 +146,7 @@ async def get_session(session_id: str, current_user=Security(get_current_user)):
 
 
 @router.delete("/delete/{session_id}")
-async def delete_session(session_id: str, current_user=Security(get_current_user)):
+async def delete_session(session_id: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
     """
     Supprime une session de formation de la base de données.
 
@@ -161,13 +157,12 @@ async def delete_session(session_id: str, current_user=Security(get_current_user
     Returns:
         dict: Un message de confirmation de la suppression.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     delete = session_crud.delete_session(session_id)
     return delete
 
 
 @router.put("/update/{session_id}", response_model=SessionDisplay)
-async def update_session(session_id: str, session_update_data: SessionUpdate, current_user=Security(get_current_user)):
+async def update_session(session_id: str, session_update_data: SessionUpdate, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
     """
     Met à jour les informations d'une session existante.
 
@@ -182,7 +177,7 @@ async def update_session(session_id: str, session_update_data: SessionUpdate, cu
     Returns:
         SessionDisplay: Les données de la session après modification.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
+
     updated_session = session_crud.update_session(
         session_id, session_update_data)
     if updated_session:

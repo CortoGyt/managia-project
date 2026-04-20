@@ -3,7 +3,7 @@ from typing import List
 
 from fastapi import APIRouter, Security, Form
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.models.comments_model import CommentModelDisplay, CommentModel
 from app.crud.comments_crud import CommentaireCRUD
 
@@ -17,7 +17,7 @@ async def create_commentaire(
         titre: str = Form(...),
         rating: int = Form(...),
         contenu: str = Form(...),
-        current_user=Security(get_current_user)):
+        current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Création d'un nouveau commentaire.
 
@@ -33,8 +33,6 @@ async def create_commentaire(
     Raises:
         HTTPException: Une http exception si l'utilisateur n'as pas les accès.
     """
-    check_user_role(current_user, ["SuperAdmin",
-                                   "Admin", "Formateur", "Formé"])
     user_email = current_user.email
     user_id = str(uuid.uuid4())
     commentaire = CommentModelDisplay(
@@ -43,7 +41,7 @@ async def create_commentaire(
 
 
 @router.get("/comments/read_all", response_model=List[CommentModel])
-async def read_commentaires(current_user=Security(get_current_user)):
+async def read_commentaires(current_user=Security(require_roles("SuperAdmin"))):
     """
     Autorise les superadmins a lire tout les commentaires.
 
@@ -56,12 +54,11 @@ async def read_commentaires(current_user=Security(get_current_user)):
     Raises:
         HTTPException: Si l'utilisateur n'est pas un SuperAdmin.
     """
-    check_user_role(current_user, ["SuperAdmin"])
     return crud.get_all_comments()
 
 
 @router.get("/comments/{comments_id}", response_model=CommentModel)
-async def read_commentaire(comments_id: str, current_user=Security(get_current_user)):
+async def read_commentaire(comments_id: str, current_user=Security(require_roles("SuperAdmin"))):
     """
     Permet aux superadmins de retrouver un commentaire spécific grace a son id.
 
@@ -75,12 +72,11 @@ async def read_commentaire(comments_id: str, current_user=Security(get_current_u
     Raises:
         HTTPException: Si l'utilisateur n'est pas un superadmin ou si le commentaire n'est pas trouvé.
     """
-    check_user_role(current_user, ["SuperAdmin"])
     return crud.get_comment_by_id(comments_id)
 
 
 @router.delete("/comments/{comments_id}", response_model=CommentModel)
-async def delete_commentaire(comments_id: str, current_user=Security(get_current_user)):
+async def delete_commentaire(comments_id: str, current_user=Security(require_roles("SuperAdmin"))):
     """
     Permet aux superadmins de supprimer un commentaire spécific grace a son id.
     Args:
@@ -93,5 +89,4 @@ async def delete_commentaire(comments_id: str, current_user=Security(get_current
     Raises:
         HTTPException: Si l'utilisateur n'est pas un superadmin.
     """
-    check_user_role(current_user, ["SuperAdmin"])
     return crud.delete_comment(comments_id)

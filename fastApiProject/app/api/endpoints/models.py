@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 # Imports de ton projet
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.crud.model_crud import ModelCRUD
 from app.core.logger import get_logger
 
@@ -72,7 +72,7 @@ model_services = ModelServices()
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def add_new_model(
     config: ModelConfigCreate, 
-    current_user=Security(get_current_user)
+    current_user=Security(require_roles("SuperAdmin"))
 ):
     """
     Ajoute une nouvelle configuration de modèle d'IA dans le catalogue.
@@ -90,13 +90,12 @@ async def add_new_model(
     Returns:
         dict: Un message de succès et l'identifiant unique du modèle créé.
     """
-    check_user_role(current_user, ["SuperAdmin"])
     # AJOUT DU await ICI
     inserted_id = await model_services.model_crud.create_model_config(config.model_dump())
     return {"message": "Modèle configuré avec succès", "id": inserted_id}
 
 @router.get("/")
-async def get_all_models(current_user=Security(get_current_user)):
+async def get_all_models(current_user=Security(require_roles("SuperAdmin", "Admin"))):
     """
     Récupère la liste exhaustive de tous les modèles configurés (actifs et inactifs).
 
@@ -111,7 +110,6 @@ async def get_all_models(current_user=Security(get_current_user)):
     Returns:
         list[dict]: La liste des configurations de modèles transformées.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin"])
     # AJOUT DU await ICI
     models = await model_services.model_crud.list_models()
     return [model_services.transform_model(m) for m in models]

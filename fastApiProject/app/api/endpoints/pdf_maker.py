@@ -3,7 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.crud.prompt_crud import PromptCRUD
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
 from app.connector.eden_client import EdenAIClient  
@@ -29,7 +29,7 @@ def cleanup_file(file_path: str):
         os.remove(file_path)
 
 @router.get("/create_pdf", status_code=status.HTTP_201_CREATED)
-async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(get_current_user)):
+async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Génère un document PDF récapitulant l'historique des échanges IA de l'utilisateur.
 
@@ -48,10 +48,6 @@ async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(ge
     Returns:
         FileResponse: Le fichier PDF généré avec un nom de téléchargement daté.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
-    
-    email = current_user.email
-    # On récupère les données
     dialogues = prompt_crud.get_prompts_by_user(email)
 
     pdf = FPDF_UTF8(format='letter')

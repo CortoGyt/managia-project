@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.models.image_model import ImageResponse, ImageRequest 
 from app.crud.image_crud import ImageCRUD
 from app.connector.eden_client import EdenAIClient
@@ -36,7 +36,7 @@ factory = AIModelFactory(config_repo)
 async def generate_image_endpoint(
     request: ImageRequest,
     req: Request,
-    current_user = Security(get_current_user)
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Génère une nouvelle image via une IA spécifiée et enregistre le résultat.
@@ -56,7 +56,6 @@ async def generate_image_endpoint(
     Returns:
         ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
     try:
         # 1. La Factory crée l'instance du modèle
         model_instance = await factory.create(request.model_id) 

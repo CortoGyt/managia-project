@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.models.video_model import VideoRequest, VideoResponse
 from app.crud.video_crud import VideoCRUD
@@ -67,7 +67,7 @@ async def generate_video_endpoint(
     request: VideoRequest,
     background_tasks: BackgroundTasks,
     req: Request,
-    current_user = Security(get_current_user),
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
 ):
     """
     Lance la génération d'une vidéo de manière asynchrone.
@@ -91,9 +91,6 @@ async def generate_video_endpoint(
     Returns:
         VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
-    # Vérification des permissions
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
-
     try:
         # 1. Préparation du modèle via la Factory
         model_instance = await factory.create(request.model_id)

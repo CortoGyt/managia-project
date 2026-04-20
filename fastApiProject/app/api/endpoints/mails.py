@@ -4,7 +4,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Security
 import os
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.auth.oauth2 import create_session_token
 from app.models.mail_model import InviteRequest
 
@@ -16,7 +16,7 @@ domain_name = "mail.ai-explorer.tech"
 
 
 @router.post("/send_invite/")
-def send_invite(request: InviteRequest, current_user=Security(get_current_user)):
+def send_invite(request: InviteRequest, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
     if not mailgun_key:
         raise HTTPException(status_code=500, detail="MAILGUN_API_KEY environment variable not set")
     """
@@ -37,7 +37,6 @@ def send_invite(request: InviteRequest, current_user=Security(get_current_user))
     Retourne:
         dict: Un message indiquant le succès ou l'échec de l'envoi de l'email d'invitation.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
     try:
         email = request.email
         session_name = request.session_name

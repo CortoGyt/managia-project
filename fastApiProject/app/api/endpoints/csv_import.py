@@ -12,7 +12,7 @@ from app.core.validators import validate_email
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.core.exceptions import InvalidFileException, ValidationException
 from app.core.error_handler import log_file_operation
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)

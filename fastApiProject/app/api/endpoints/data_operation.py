@@ -2,7 +2,7 @@ from datetime import timedelta
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, UploadFile, File, Security
 
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.crud.data_crud import (DataCleaningCRUD)
 from app.models.data_model import DataCleaningResponse
 
@@ -13,7 +13,7 @@ data_cleaning_crud = DataCleaningCRUD()
 
 
 @router.post("/data-cleaning", response_model=dict)
-async def data_cleaning(file: UploadFile, current_user=Security(get_current_user)):
+async def data_cleaning(file: UploadFile, current_user=Security(require_roles("SuperAdmin", "DataCleaner"))):
     """
     Initialise une tâche de nettoyage de données à partir d'un fichier téléchargé.
 
@@ -33,8 +33,6 @@ async def data_cleaning(file: UploadFile, current_user=Security(get_current_user
     Returns:
         dict: Un dictionnaire contenant l'identifiant unique de la tâche (_id).
     """
-    check_user_role(current_user, ["SuperAdmin", "DataCleaner"])
-
     try:
         # Créer la tâche et récupérer son _id
         task_id = data_cleaning_crud.create_data_cleaning_task()
@@ -50,7 +48,7 @@ async def data_cleaning(file: UploadFile, current_user=Security(get_current_user
 
 
 @router.get("/data-cleaning/{task_id}/status", response_model=DataCleaningResponse)
-async def get_data_cleaning_status(task_id: str, current_user=Security(get_current_user)):
+async def get_data_cleaning_status(task_id: str, current_user=Security(require_roles("DataOperator", "SuperAdmin", "Viewer"))):
     """
     Récupère l'état d'avancement et les résultats d'une tâche de nettoyage spécifique.
 
@@ -69,7 +67,6 @@ async def get_data_cleaning_status(task_id: str, current_user=Security(get_curre
     Returns:
         DataCleaningResponse: Un objet contenant le statut actuel et le chemin du fichier généré.
     """
-    check_user_role(current_user, ["DataOperator", "SuperAdmin", "Viewer"])
 
     # Recherche la tâche avec l’ID MongoDB
     task = data_cleaning_crud.db.find_one({"_id": ObjectId(task_id)})

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, status, Security
-from app.api.dependencies import get_current_user, check_user_role
+from app.api.dependencies import get_current_user, require_roles
 from app.services.user_service import UserService
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
@@ -28,7 +28,7 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
 
 
 @router.post("/register", response_model=UserDisplay, status_code=status.HTTP_201_CREATED)
-async def register(user_data: UserCreate, current_user: UserDisplay = Security(get_current_user)):
+async def register(user_data: UserCreate, current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin"))):
     """
     Enregistre un nouvel utilisateur et renvoie les détails de l'utilisateur créé.
 
@@ -39,13 +39,11 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(g
     Returns:
         UserDisplay: Les données de l'utilisateur créé.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin"])
-
     return user_service.create_user(user_data)
 
 
 @router.get("/", response_model=List[UserDisplay])
-async def read_all_users(current_user=Security(get_current_user)):
+async def read_all_users(current_user=Security(require_roles("SuperAdmin", "Admin"))):
     """
     Récupère tous les utilisateurs de la base de données.
 
@@ -59,13 +57,11 @@ async def read_all_users(current_user=Security(get_current_user)):
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin"])
-
     return user_service.get_all_users()
 
 
 @router.get("/by-email", response_model=UserDisplay)
-async def read_user_by_email(email: str, current_user=Security(get_current_user)):
+async def read_user_by_email(email: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Récupère un utilisateur par son adresse email.
 
@@ -80,13 +76,11 @@ async def read_user_by_email(email: str, current_user=Security(get_current_user)
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
-
     return user_service.get_user_by_email(email)
 
 
 @router.delete("/delete/{user_id}", response_model=bool)
-async def delete_user_by_id(user_id: str, current_user=Security(get_current_user)):
+async def delete_user_by_id(user_id: str, current_user=Security(require_roles("SuperAdmin"))):
     """
     Supprime un utilisateur de la base de données.
 
@@ -101,13 +95,11 @@ async def delete_user_by_id(user_id: str, current_user=Security(get_current_user
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    check_user_role(current_user, ["SuperAdmin"])
-
     return user_service.delete_user(user_id)
 
 
 @router.put("/update/{email}", response_model=UserDisplay)
-async def update_user(email: str, user_data: UserUpdate, current_user=Security(get_current_user)):
+async def update_user(email: str, user_data: UserUpdate, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
     """
     Met à jour les données d'un utilisateur.
     @param email:
@@ -124,9 +116,6 @@ async def update_user(email: str, user_data: UserUpdate, current_user=Security(g
         UserDisplay: Les données de l'utilisateur mis à jour.
 
     """
-
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
-
     return user_service.update_user(email, user_data)
 
 
@@ -147,7 +136,7 @@ async def login_user(current_user: UserDisplay = Security(get_current_user)):
 
 
 @router.post("/set_inactive/{email}")
-async def set_user_inactive(email: str, current_user=Security(get_current_user)):
+async def set_user_inactive(email: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Définit l'utilisateur comme inactif.
 
@@ -158,7 +147,5 @@ async def set_user_inactive(email: str, current_user=Security(get_current_user))
     Returns:
         dict: Un message indiquant que l'utilisateur a été défini comme inactif.
     """
-    check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
-
     user_service.set_user_inactive(email)
     return {"message": "User set as inactive"}
