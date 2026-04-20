@@ -7,90 +7,14 @@ Formateur: Can CRUD users from the same group (group is subdivision of organism)
 Formé: No access
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, Security
-from app.api.dependencies import get_current_user, check_user_role
-from app.crud.users_crud import UserCRUD
+from fastapi import APIRouter, HTTPException, status, Security
+from app.api.dependencies import get_current_user
+from app.services.user_service import UserService
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from typing import List
 
 router = APIRouter()
-user_crud = UserCRUD()
-
-# Define role hierarchy: higher index = higher priority
-ROLE_HIERARCHY = {
-    "Formé": 0,
-    "Formateur": 1,
-    "Admin": 2,
-    "SuperAdmin": 3
-}
-
-def check_role_hierarchy(current_user_roles: List[str], target_user_roles: List[str]):
-    """
-    Verify that the current user's role hierarchy allows managing the target user.
-    
-    - SuperAdmin (3): Can manage any role
-    - Admin (2): Can manage Admin (2), Formateur (1), Formé (0) - NOT SuperAdmin (3)
-    - Formateur (1): Can manage Formateur (1), Formé (0) - NOT Admin (2), NOT SuperAdmin (3)
-    - Formé (0): Cannot manage any role
-    
-    Raises HTTPException if not authorized.
-    """
-    # Get max role hierarchy level for current user
-    current_max = max([ROLE_HIERARCHY.get(role, -1) for role in current_user_roles], default=-1)
-    
-    # Get max role hierarchy level for target user
-    target_max = max([ROLE_HIERARCHY.get(role, -1) for role in target_user_roles], default=-1)
-    
-    # Current user must have equal or higher priority than target user
-    if current_max < target_max:
-        raise HTTPException(
-            status_code=403, 
-            detail=f"Not authorized to manage users with role(s): {target_user_roles}"
-        )
-
-
-def prepare_user_response(users_data):
-    """Convert user data and build UserDisplay models - converts _id to id"""
-    from app.core.logger import get_logger
-    logger = get_logger(__name__)
-    
-    if users_data is None:
-        return None
-    
-    if isinstance(users_data, dict):
-        users_data = [users_data]
-    
-    results = []
-    for user in users_data:
-        # Make a copy to avoid modifying original
-        user_copy = user.copy() if isinstance(user, dict) else dict(user)
-        
-        # Skip incomplete user documents that don't have required fields
-        if not user_copy.get('email') or not user_copy.get('hashed_password'):
-            logger.warning(f"[USER MGMT] Skipping incomplete user document: {user_copy.get('_id', 'unknown')}")
-            continue
-        
-        # Rename _id to id for response
-        if '_id' in user_copy:
-            user_copy['id'] = str(user_copy.pop('_id'))
-        
-        # Convert ObjectId fields to strings for Pydantic validation
-        if "organism_id" in user_copy and user_copy["organism_id"]:
-            from bson import ObjectId
-            if isinstance(user_copy["organism_id"], ObjectId):
-                user_copy["organism_id"] = str(user_copy["organism_id"])
-        if "group_id" in user_copy and user_copy["group_id"]:
-            from bson import ObjectId
-            if isinstance(user_copy["group_id"], ObjectId):
-                user_copy["group_id"] = str(user_copy["group_id"])
-        
-        try:
-            results.append(UserDisplay(**user_copy))
-        except Exception as e:
-            logger.warning(f"[USER MGMT] Failed to convert user document: {e}")
-            continue
-    
-    return results[0] if len(results) == 1 else results
+user_service = UserService()
 
 
 @router.get("/management/debug/count")
@@ -102,7 +26,7 @@ async def debug_user_count(current_user: UserDisplay = Security(get_current_user
     if "SuperAdmin" not in (current_user.roles or []):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="SuperAdmin only")
 
-    all_users = user_crud.get_all_users()
+    all_users = user_service.get_all_users()
     logger.info(f"[DEBUG] Total users in DB: {len(all_users)}")
 
     return {
@@ -128,82 +52,7 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
     from app.core.logger import get_logger
     logger = get_logger(__name__)
     
-    try:
-        # Get current user with full details including organism_id
-        if not current_user:
-            logger.error("[USER MGMT] Current user is None")
-            raise HTTPException(status_code=401, detail="Not authenticated")
-        
-        logger.info(f"[USER MGMT] Fetching users for: {current_user.email}")
-        
-        current_user_obj = user_crud.get_user_by_email(current_user.email)
-
-        if not current_user_obj:
-            logger.error(f"[USER MGMT] User not found in DB: {current_user.email}")
-            raise HTTPException(status_code=404, detail="Current user not found in database")
-        
-        user_roles = current_user_obj.get("roles", [])
-        logger.info(f"[USER MGMT] User roles: {user_roles}, Type: {type(user_roles)}")
-        
-        # SuperAdmin: returns all users
-        if "SuperAdmin" in user_roles:
-            users = user_crud.get_all_users()
-            logger.info(f"[USER MGMT] SuperAdmin - Total users in DB: {len(users)}")
-            result = prepare_user_response(users)
-            logger.info(f"[USER MGMT] Returning {len(result) if isinstance(result, list) else 1} users to client")
-            return result
-        
-        # Admin: returns users in same organism (excluding SuperAdmin users)
-        elif "Admin" in user_roles:
-            current_organism = current_user_obj.get("organism_id")
-            logger.info(f"[USER MGMT] Admin - Org: {current_organism}")
-            
-            if not current_organism:
-                raise HTTPException(status_code=400, detail="Current user has no organization")
-            
-            users = user_crud.get_all_users()
-            filtered_users = [
-                user for user in users 
-                if user.get("organism_id") == current_organism
-                and "SuperAdmin" not in user.get("roles", [])
-            ]
-            logger.info(f"[USER MGMT] Admin - Filtered to {len(filtered_users)} users in organization (excluding SuperAdmin)")
-            return prepare_user_response(filtered_users)
-        
-        # Formateur: returns users in same group (excluding SuperAdmin and Admin users)
-        elif "Formateur" in user_roles:
-            current_group = current_user_obj.get("group_id")
-            logger.info(f"[USER MGMT] Formateur - Group: {current_group}")
-            
-            if not current_group:
-                raise HTTPException(status_code=400, detail="Current user has no group assigned")
-            
-            users = user_crud.get_all_users()
-            filtered_users = [
-                user for user in users 
-                if user.get("group_id") == current_group
-                and "SuperAdmin" not in user.get("roles", [])
-                and "Admin" not in user.get("roles", [])
-            ]
-            logger.info(f"[USER MGMT] Formateur - Filtered to {len(filtered_users)} users in group (excluding SuperAdmin and Admin)")
-            return prepare_user_response(filtered_users)
-        
-        # Formé: can only see themselves
-        elif "Formé" in user_roles:
-            logger.info(f"[USER MGMT] Formé - Returning only self")
-            users_result = prepare_user_response([current_user_obj])
-            return users_result if isinstance(users_result, list) else [users_result]
-        
-        else:
-            logger.error(f"[USER MGMT] No matching role for: {user_roles}")
-            raise HTTPException(status_code=403, detail="Not authorized to view users")
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"[USER MGMT] Unexpected error: {str(e)}", exc_info=True)
-        # TODO: replace str(e) with generic message before prod
-        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
+    return user_service.get_accessible_users(current_user.email)
 
 
 @router.post("/management/create", response_model=UserDisplay, status_code=status.HTTP_201_CREATED)
@@ -228,7 +77,7 @@ async def create_managed_user(
     try:
         logger.info(f"[USER MGMT CREATE] Starting user creation for: {user_data.email}")
         
-        current_user_obj = user_crud.get_user_by_email(current_user.email)
+        current_user_obj = user_service.crud.get_user_by_email(current_user.email)
         logger.info(f"[USER MGMT CREATE] Current user found: {current_user_obj is not None}")
         
         if not current_user_obj:
@@ -264,7 +113,7 @@ async def create_managed_user(
         
         # Check role hierarchy: user can only create users at same level or below
         target_roles = user_data.roles if user_data.roles else ["Formé"]
-        check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
+        user_service.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
         logger.info(f"[USER MGMT CREATE] Role hierarchy check passed")
         
         # Extra security: Explicitly prevent non-SuperAdmin from creating SuperAdmin users
@@ -283,8 +132,8 @@ async def create_managed_user(
             raise HTTPException(status_code=400, detail="User already exists")
         
         logger.info(f"[USER MGMT CREATE] Creating user: {user_data.email}")
-        new_user = user_crud.create_user(user_data)
-        logger.info(f"[USER MGMT CREATE] User created successfully: {new_user.get('email')}")
+        new_user = user_service.crud.create_user(user_data)
+        logger.info(f"[USER MGMT CREATE] User created successfully: {new_user.get('email') if isinstance(new_user, dict) else new_user.email}")
         
         # If no password was provided, send password reset email
         if not user_data.password:
@@ -334,7 +183,7 @@ async def create_managed_user(
                 logger.error(f"[USER MGMT CREATE] Error sending password reset email: {str(e)}", exc_info=True)
                 # Don't fail the user creation if email sending fails
         
-        result = prepare_user_response(new_user)
+        result = user_service._format_user(new_user) if isinstance(new_user, dict) else new_user
         logger.info(f"[USER MGMT CREATE] Prepared response: {type(result).__name__}")
         return result
     
@@ -361,8 +210,8 @@ async def update_managed_user(
     - Others: Forbidden
     """
     
-    current_user_obj = user_crud.get_user_by_email(current_user.email)
-    target_user = user_crud.get_user_by_email(user_email)
+    current_user_obj = user_service.crud.get_user_by_email(current_user.email)
+    target_user = user_service.crud.get_user_by_email(user_email)
     
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -392,10 +241,9 @@ async def update_managed_user(
     
     # Check role hierarchy: user can only update users at same level or below
     target_roles = target_user.get("roles", ["Formé"])
-    check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
+    user_service.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
     
-    updated_user = user_crud.update_user(user_email, user_data)
-    return prepare_user_response(updated_user)
+    return user_service.update_user(user_email, user_data)
 
 
 @router.delete("/management/delete/{user_email}", response_model=dict)
@@ -414,8 +262,8 @@ async def delete_managed_user(
     from app.core.logger import get_logger
     logger = get_logger(__name__)
 
-    current_user_obj = user_crud.get_user_by_email(current_user.email)
-    target_user = user_crud.get_user_by_email(user_email)
+    current_user_obj = user_service.crud.get_user_by_email(current_user.email)
+    target_user = user_service.crud.get_user_by_email(user_email)
     
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -427,7 +275,7 @@ async def delete_managed_user(
     
     # Check role hierarchy: user can only delete users at same level or below
     target_roles = target_user.get("roles", ["Formé"])
-    check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
+    user_service.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
     
     # SuperAdmin: no restrictions
     if "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -453,7 +301,7 @@ async def delete_managed_user(
         raise HTTPException(status_code=400, detail="Cannot delete your own account")
     
     # Use the ObjectId from the target user instead of email
-    success = user_crud.delete_user(str(target_user.get("_id")))
+    success = user_service.delete_user(str(target_user.get("_id")))
     if not success:
         raise HTTPException(status_code=400, detail="Failed to delete user")
     
@@ -474,8 +322,8 @@ async def get_managed_user(
     - Others: Can only get themselves
     """
     
-    current_user_obj = user_crud.get_user_by_email(current_user.email)
-    target_user_obj = user_crud.get_user_by_email(user_email)
+    current_user_obj = user_service.crud.get_user_by_email(current_user.email)
+    target_user_obj = user_service.crud.get_user_by_email(user_email)
     
     if not target_user_obj:
         raise HTTPException(status_code=404, detail="User not found")
@@ -494,7 +342,7 @@ async def get_managed_user(
         elif user_email != current_user.email:
             raise HTTPException(status_code=403, detail="Access denied")
     
-    return prepare_user_response(target_user_obj)
+    return user_service._format_user(target_user_obj)
 
 
 @router.post("/management/send-password-reset/{user_email}", response_model=dict)
@@ -518,8 +366,8 @@ async def send_password_reset_email(
     try:
         logger.info(f"[USER MGMT] Attempting to send password reset to: {user_email}")
         
-        current_user_obj = user_crud.get_user_by_email(current_user.email)
-        target_user = user_crud.get_user_by_email(user_email)
+        current_user_obj = user_service.crud.get_user_by_email(current_user.email)
+        target_user = user_service.crud.get_user_by_email(user_email)
         
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")

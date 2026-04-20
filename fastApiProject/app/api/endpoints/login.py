@@ -10,15 +10,14 @@ from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
-from app.core.exceptions import AuthenticationException, AuthorizationException
-from app.core.error_handler import log_security_event
-from app.crud.users_crud import UserCRUD
 from app.models.token import Token
 from app.models.users_model import UserDisplay
+from app.services.auth_service import AuthService
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 logger = get_logger(__name__)
+auth_service = AuthService()
 
 
 @router.post("/token", response_model=Token)
@@ -42,42 +41,14 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     Raises:
         HTTPException: Si le nom d'utilisateur ou le mot de passe est incorrect, une erreur 401 Unauthorized est levée.
     """
-    user_crud = UserCRUD()
-    user = user_crud.authenticate_user(form_data.username, form_data.password)
-    
-    if not user:
-        log_security_event("failed_login", form_data.username, reason="invalid_credentials")
-        raise AuthenticationException(
-            message="Invalid email or password",
-            log_details=f"Failed login for user: {form_data.username}"
-        )
-
-    # 2. Vérification sécurisée (marche pour Dict et Objet)
-    is_conf = user.is_configured if hasattr(user, "is_configured") else user.get("is_configured", False)
-    is_act = user.is_active if hasattr(user, "is_active") else user.get("is_active", True)
+    user = auth_service.authenticate(form_data.username, form_data.password)
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
-    if not is_conf:
-        log_security_event("login_blocked", user_email, reason="account_not_configured")
-        raise AuthenticationException(
-            message="Your account setup is not complete. Please check your email.",
-            log_details=f"Login blocked for unconfigured account: {user_email}"
-        )
-
-    if not is_act:
-        log_security_event("login_blocked", user_email, reason="account_disabled")
-        raise AuthorizationException(
-            message="Your account has been disabled.",
-            log_details=f"Login blocked for disabled account: {user_email}"
-        )
-        
     # GENERATION DU TOKEN
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    
-    # Utilisation de user_email qu'on a extrait proprement plus haut
     access_token = create_access_token(data={"sub": user_email}, expires_delta=access_token_expires)
     
-    # ✓ SET HTTPONLY COOKIE (secure, tamper-proof)
+    # SET HTTPONLY COOKIE (secure, tamper-proof)
     # This should be used by frontend with credentials: 'include'
     response.set_cookie(
         key="access_token",

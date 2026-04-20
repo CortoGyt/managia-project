@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Security
+from fastapi import APIRouter, HTTPException, status, Security
 from app.api.dependencies import get_current_user, check_user_role
-from app.core.security import verify_sessions_token
-from app.crud.users_crud import UserCRUD
+from app.services.user_service import UserService
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
 from typing import List
@@ -10,7 +9,7 @@ from typing import List
 router = APIRouter()
 logger = get_logger(__name__)
 
-user_crud = UserCRUD()
+user_service = UserService()
 
 
 @router.get("/users/me", response_model=UserDisplay)
@@ -42,8 +41,7 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(g
     """
     check_user_role(current_user, ["SuperAdmin", "Admin"])
 
-    new_user = user_crud.create_user(user_data)
-    return new_user
+    return user_service.create_user(user_data)
 
 
 @router.get("/", response_model=List[UserDisplay])
@@ -63,46 +61,7 @@ async def read_all_users(current_user=Security(get_current_user)):
     """
     check_user_role(current_user, ["SuperAdmin", "Admin"])
 
-    try:
-        users = user_crud.get_all_users()
-    except Exception as e:
-        logger.error(f"Error fetching all users: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching users")
-    
-    # Mapping for case-insensitive role normalization
-    role_mapping = {
-        "superadmin": "SuperAdmin",
-        "admin": "Admin",
-        "formateur": "Formateur",
-        "formé": "Formé",
-        "banni": "Banni"
-    }
-    
-    # Convert ObjectId fields to strings for Pydantic validation
-    result = []
-    for user in users:
-        user_copy = user.copy() if isinstance(user, dict) else dict(user)
-        if "_id" in user_copy and user_copy["_id"]:
-            user_copy["_id"] = str(user_copy["_id"])
-        if "organism_id" in user_copy and user_copy["organism_id"]:
-            user_copy["organism_id"] = str(user_copy["organism_id"])
-        if "group_id" in user_copy and user_copy["group_id"]:
-            user_copy["group_id"] = str(user_copy["group_id"])
-        
-        # Normalize roles to match the valid roles
-        if "roles" in user_copy and user_copy["roles"]:
-            normalized_roles = []
-            for role in user_copy["roles"]:
-                if isinstance(role, str):
-                    # Use mapping to normalize, fallback to original if not in mapping
-                    normalized_role = role_mapping.get(role.lower(), role)
-                    normalized_roles.append(normalized_role)
-                else:
-                    normalized_roles.append(role)
-            user_copy["roles"] = normalized_roles
-        
-        result.append(UserDisplay(**user_copy))
-    return result
+    return user_service.get_all_users()
 
 
 @router.get("/by-email", response_model=UserDisplay)
@@ -123,8 +82,7 @@ async def read_user_by_email(email: str, current_user=Security(get_current_user)
     """
     check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
 
-    user = user_crud.get_user_by_email(email)
-    return user
+    return user_service.get_user_by_email(email)
 
 
 @router.delete("/delete/{user_id}", response_model=bool)
@@ -145,8 +103,7 @@ async def delete_user_by_id(user_id: str, current_user=Security(get_current_user
     """
     check_user_role(current_user, ["SuperAdmin"])
 
-    success = user_crud.delete_user(user_id)
-    return success
+    return user_service.delete_user(user_id)
 
 
 @router.put("/update/{email}", response_model=UserDisplay)
@@ -169,8 +126,8 @@ async def update_user(email: str, user_data: UserUpdate, current_user=Security(g
     """
 
     check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur"])
-    updated_user = user_crud.update_user(email, user_data)
-    return updated_user
+
+    return user_service.update_user(email, user_data)
 
 
 @router.post("/login", response_model=UserDisplay)
@@ -185,10 +142,8 @@ async def login_user(current_user: UserDisplay = Security(get_current_user)):
         UserDisplay: Les détails de l'utilisateur actuellement authentifié.
 
     """
-    user = user_crud.get_user_by_email(current_user.email)
-    if user:
-        user_crud.set_user_active(user['email'])
-    return user
+    user_service.set_user_active(current_user.email)
+    return user_service.get_user_by_email(current_user.email)
 
 
 @router.post("/set_inactive/{email}")
@@ -204,9 +159,6 @@ async def set_user_inactive(email: str, current_user=Security(get_current_user))
         dict: Un message indiquant que l'utilisateur a été défini comme inactif.
     """
     check_user_role(current_user, ["SuperAdmin", "Admin", "Formateur", "Formé"])
-    try:
-        user_crud.set_user_inactive(email)
-    except Exception as e:
-        logger.error(f"Error setting user inactive: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while updating user status")
+
+    user_service.set_user_inactive(email)
     return {"message": "User set as inactive"}
