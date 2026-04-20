@@ -3,9 +3,10 @@ from typing import List
 from fastapi import HTTPException
 from app.connector.connectorBDD import MongoAccess
 from app.models.comments_model import CommentModel, CommentModelDisplay
+from app.crud.base_crud import BaseCRUD
 
 
-class CommentaireCRUD:
+class CommentaireCRUD(BaseCRUD):
 
     def __init__(self):
         """
@@ -45,19 +46,8 @@ class CommentaireCRUD:
         return CommentModel(**comment)
 
     def add_comment(self, comment: CommentModelDisplay):
-        """
-        Ajoute un commentaire à la base de données.
-
-        Args:
-            comment (CommentModelDisplay): Le modèle de commentaire à ajouter.
-
-        Returns:
-            dict: Le commentaire ajouté avec l'_id MongoDB.
-        """
-        result = self.db.insert_one(comment.model_dump())
-        # Return the comment with the MongoDB _id for tracking
-        inserted_comment = self.db.find_one({"_id": result.inserted_id})
-        return inserted_comment
+        doc = comment.model_dump()
+        return self._insert(doc)
 
     def delete_comment(self, id: str) -> CommentModel:
         """
