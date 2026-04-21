@@ -2,6 +2,17 @@ import os
 import asyncio
 import httpx
 from typing import Optional, Dict, Any, List
+async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2):
+    for attempt in range(max_retries):
+        try:
+            async with httpx.AsyncClient(timeout=120) as client:
+                resp = await client.post(url, headers=headers, json=payload)
+                if resp.status_code < 400:
+                    return resp
+        except httpx.RequestError:
+            pass
+        await asyncio.sleep(backoff ** attempt)
+    raise RuntimeError("EdenAI unreachable after retries")
 from dotenv import load_dotenv
 from app.core.logger import get_logger
 
@@ -68,84 +79,80 @@ class EdenAIClient:
         payload = ai_model_instance.build_payload(prompt)
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
-        
+
         logger.debug(f"Sending request to: {url} (provider: {provider})")
-        
-        async with httpx.AsyncClient(timeout=120) as client:
-            response = await client.post(url, headers=self._headers, json=payload)
-            if response.status_code >= 400:
-                raise RuntimeError(f"EdenAI Error {response.status_code}: {response.text}")
-            
-            data = response.json()
-            
-            class_name = ai_model_instance.__class__.__name__.lower()
-            logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
 
-            # Extraction du coût via la nouvelle méthode récursive
-            extracted_cost = self._recursive_find_cost(data)
+        response = await edenai_post_with_retry(url, self._headers, payload)
+        data = response.json()
 
-            # --- LOGIQUE IMAGE ---
-            if "image" in class_name:
-                def find_items(d):
+        class_name = ai_model_instance.__class__.__name__.lower()
+        logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
+
+        # Extraction du coût via la nouvelle méthode récursive
+        extracted_cost = self._recursive_find_cost(data)
+
+        # --- LOGIQUE IMAGE ---
+        if "image" in class_name:
+            def find_items(d):
+                if isinstance(d, dict):
+                    if "items" in d: return d["items"]
+                    for v in d.values():
+                        res = find_items(v)
+                        if res: return res
+                return []
+
+            items = find_items(data)
+
+            img_url = None
+            if items and len(items) > 0:
+                img_url = items[0].get("image_resource_url") or items[0].get("image_url") or items[0].get("url")
+
+            if not img_url:
+                img_url = data.get("image_resource_url") or data.get("image_url")
+
+            if not img_url:
+                def find_image_url(d):
                     if isinstance(d, dict):
-                        if "items" in d: return d["items"]
+                        for k in ["image_resource_url", "image_url", "url"]:
+                            if k in d and d[k]:
+                                return d[k]
                         for v in d.values():
-                            res = find_items(v)
+                            res = find_image_url(v)
                             if res: return res
-                    return []
-                
-                items = find_items(data)
-                
-                img_url = None
-                if items and len(items) > 0:
-                    img_url = items[0].get("image_resource_url") or items[0].get("image_url") or items[0].get("url")
-                
-                if not img_url:
-                    img_url = data.get("image_resource_url") or data.get("image_url")
-                
-                if not img_url:
-                    def find_image_url(d):
-                        if isinstance(d, dict):
-                            for k in ["image_resource_url", "image_url", "url"]:
-                                if k in d and d[k]:
-                                    return d[k]
-                            for v in d.values():
-                                res = find_image_url(v)
-                                if res: return res
-                        elif isinstance(d, list):
-                            for item in d:
-                                res = find_image_url(item)
-                                if res: return res
-                        return None
-                    
-                    img_url = find_image_url(data)
-                
-                logger.debug(f"Image generation result: image_url={img_url}, cost={extracted_cost}")
-                return {"image_url": img_url, "cost": extracted_cost}
+                    elif isinstance(d, list):
+                        for item in d:
+                            res = find_image_url(item)
+                            if res: return res
+                    return None
 
-            # --- LOGIQUE TEXTE ---
-            elif "text" in class_name:
-                # On tente de trouver generated_text dans la réponse du provider
-                result = data.get(provider, {})
-                if not result: # fallback bulldozer pour le texte
-                    for v in data.values():
-                        if isinstance(v, dict) and "generated_text" in v:
-                            result = v
-                            break
-                            
-                return {
-                    "generated_response": result.get("generated_text", ""), 
-                    "cost": extracted_cost
-                }
+                img_url = find_image_url(data)
 
-            # --- LOGIQUE VIDÉO (ASYNC) ---
-            elif "video" in class_name:
-                return {
-                    "public_id": data.get("public_id"),
-                    "cost": extracted_cost # Souvent 0 au début
-                }
+            logger.debug(f"Image generation result: image_url={img_url}, cost={extracted_cost}")
+            return {"image_url": img_url, "cost": extracted_cost}
 
-            return {**data, "cost": extracted_cost}
+        # --- LOGIQUE TEXTE ---
+        elif "text" in class_name:
+            # On tente de trouver generated_text dans la réponse du provider
+            result = data.get(provider, {})
+            if not result: # fallback bulldozer pour le texte
+                for v in data.values():
+                    if isinstance(v, dict) and "generated_text" in v:
+                        result = v
+                        break
+
+            return {
+                "generated_response": result.get("generated_text", ""), 
+                "cost": extracted_cost
+            }
+
+        # --- LOGIQUE VIDÉO (ASYNC) ---
+        elif "video" in class_name:
+            return {
+                "public_id": data.get("public_id"),
+                "cost": extracted_cost # Souvent 0 au début
+            }
+
+        return {**data, "cost": extracted_cost}
 
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[Optional[str], float]:
         """Effectue le polling et récupère l'URL ainsi que le coût final."""
