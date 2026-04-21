@@ -86,7 +86,14 @@ class PromptCRUD:
         return [{**p, "_id": str(p["_id"])} for p in cursor]
 
     def get_prompt_by_id(self, prompt_id: str) -> Optional[Dict[str, Any]]:
-        prompt = self.db.find_one({"_id": bson.ObjectId(prompt_id)})
+        # Try ObjectId lookup, fallback to string
+        prompt = None
+        try:
+            prompt = self.db.find_one({"_id": bson.ObjectId(prompt_id)})
+        except Exception:
+            pass
+        if not prompt:
+            prompt = self.db.find_one({"_id": prompt_id})
         if prompt:
             prompt["_id"] = str(prompt["_id"])
         return prompt
@@ -98,7 +105,16 @@ class PromptCRUD:
         return self.get_prompt_by_id(prompt_id)
 
     def delete_prompt_by_id(self, prompt_id: str):
-        return self.db.delete_one({"_id": bson.ObjectId(prompt_id)})
+        # Try ObjectId deletion first
+        deleted = None
+        try:
+            deleted = self.db.delete_one({"_id": bson.ObjectId(prompt_id)})
+        except Exception:
+            deleted = None
+        if deleted and deleted.deleted_count > 0:
+            return deleted
+        # Fallback to string _id
+        return self.db.delete_one({"_id": prompt_id})
     
     def get_prompts_by_user_model_page(self, email: str, model_id: str, page: str):
         """Filtre précis pour la fenêtre de conversation."""
