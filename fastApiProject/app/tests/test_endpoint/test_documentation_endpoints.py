@@ -1,135 +1,79 @@
-"""
-Documentation endpoint tests.
-
-Tests cover:
-- Documentation retrieval (all docs and by category)
-- Documentation metadata
-
-API endpoints:
-- GET /documentation/all_docs/ - Get all documentation
-- GET /documentation/docs/ - Get documentation by category (requires 'categorie' query param)
-"""
-
 import pytest
-from fastapi.testclient import TestClient
-
-from main import app
-
-client = TestClient(app)
-
 
 @pytest.mark.documentation
 class TestDocumentationRetrieval:
-    """Tests for documentation retrieval endpoints."""
+    """Tests for documentation retrieval with fallback for empty databases."""
 
-    def test_get_all_documentation(self, login_tokens):
+    @pytest.fixture(autouse=True)
+    def ensure_test_doc(self, mongo_access, doc_tracker):
+        """Ensures at least one documentation entry exists for the tests."""
+        doc_data = {
+            "titre": "Test Doc",
+            "categorie": "general",
+            "contenu": "Lorum Ipsum",
+            "is_active": True
+        }
+        # Using update_one with upsert to prevent duplicates but ensure existence
+        result = mongo_access.documentation_collection.update_one(
+            {"titre": "Test Doc"}, 
+            {"$set": doc_data}, 
+            upsert=True
+        )
+        
+        # Track for cleanup if it's a new insertion
+        if result.upserted_id:
+            doc_tracker.track("documentation", result.upserted_id)
+
+    def test_get_all_documentation(self, client, login_tokens):
         """Test retrieving all documentation."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation/all_docs/",
-            headers=headers
-        )
-        
-        assert response.status_code == 200
-        docs = response.json()
-        assert isinstance(docs, list)
-        
-        # Each doc should have some basic fields
-        if docs:
-            doc = docs[0]
-            assert "title" in doc or "titre" in doc or "nom" in doc
-
-    def test_get_documentation_by_category(self, login_tokens):
-        """Test retrieving documentation by category."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # First get all to see what categories exist
-        all_docs_response = client.get(
-            "/documentation/all_docs/",
-            headers=headers
-        )
-        
-        if all_docs_response.status_code == 200:
-            all_docs = all_docs_response.json()
-            if all_docs:
-                # Get first doc's category if it exists
-                first_doc = all_docs[0]
-                category = first_doc.get("categorie") or first_doc.get("category") or "general"
-                
-                response = client.get(
-                    f"/documentation/docs/?categorie={category}",
-                    headers=headers
-                )
-                
-                assert response.status_code == 200
-                docs = response.json()
-                assert isinstance(docs, list)
-
-    def test_documentation_requires_authentication(self):
-        """Test documentation retrieval requires authentication."""
-        response = client.get("/documentation/all_docs/")
-        assert response.status_code == 401
-
-    def test_get_documentation_non_existent_category(self, login_tokens):
-        """Test retrieving documentation with non-existent category."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/documentation/docs/?categorie=nonexistent-category-xyz",
-            headers=headers
-        )
-        
-        # Should return empty list or 404
-        assert response.status_code in [200, 404]
-        if response.status_code == 200:
-            assert response.json() == []
-
-
-@pytest.mark.documentation
-class TestDocumentationMetadataRetrieval:
-    """Tests for documentation metadata and filtering."""
-
-    def test_documentation_has_required_fields(self, login_tokens):
-        """Test documentation includes required metadata fields."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         
         response = client.get("/documentation/all_docs/", headers=headers)
         
         assert response.status_code == 200
         docs = response.json()
-        
-        if docs:
-            # Check first doc has expected fields
-            doc = docs[0]
-            # Should have at least one identifier field
-            assert any(key in doc for key in ["id", "_id", "titre", "title", "nom"])
+        assert isinstance(docs, list)
+        assert len(docs) >= 1  # Should be at least our 'Test Doc'
+        assert any("titre" in d and d["titre"] == "Test Doc" for d in docs)
 
-    def test_get_documentation_by_id(self, login_tokens):
-        """Test retrieving specific documentation by ID."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
+    def test_get_documentation_by_category(self, client, login_tokens):
+        """Test retrieving documentation by category."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         
-        # Get list first
-        list_response = client.get("/documentation", headers=headers)
-        
-        if list_response.status_code == 200:
-            docs = list_response.json()
-            if docs:
-                doc_id = docs[0].get("id") or docs[0].get("_id")
-                
-                response = client.get(
-                    f"/documentation/{doc_id}",
-                    headers=headers
-                )
-                
-                assert response.status_code == 200
+        # Test existing category
+        response = client.get("/documentation/docs/?categorie=general", headers=headers)
+        assert response.status_code == 200
+        docs = response.json()
+        assert isinstance(docs, list)
+        assert all(d.get("categorie") == "general" for d in docs)
 
-    def test_get_documentation_requires_authentication(self):
-        """Test documentation retrieval requires authentication."""
+    def test_get_documentation_non_existent_category(self, client, login_tokens):
+        """Test retrieving documentation with non-existent category returns empty list."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        
+        response = client.get("/documentation/docs/?categorie=void-category", headers=headers)
+        
+        assert response.status_code == 200
+        assert response.json() == []
+
+    def test_documentation_requires_authentication(self, client):
+        """Verify 401 Unauthorized for guests."""
         response = client.get("/documentation/all_docs/")
         assert response.status_code == 401
+
+@pytest.mark.documentation
+class TestDocumentationMetadata:
+    """Tests for specific document metadata structure."""
+
+    def test_documentation_has_required_fields(self, client, login_tokens):
+        """Check the schema of the returned documentation objects."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        
+        response = client.get("/documentation/all_docs/", headers=headers)
+        docs = response.json()
+        
+        # Test the structure of our 'Test Doc'
+        target_doc = next((d for d in docs if d.get("titre") == "Test Doc"), None)
+        assert target_doc is not None
+        assert "categorie" in target_doc
+        assert "is_active" in target_doc

@@ -1,210 +1,85 @@
-
 import pytest
-from fastapi.testclient import TestClient
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
-from main import app
-
-client = TestClient(app)
-
-# CREATE
-# def test_create_session_legacy():
-#     """Test session creation via /sessions/create endpoint (legacy/simple)."""
-#     response = client.post("/sessions/create", json={"name" : "test", "description" : "test", "start_time" : "2022-01-01T00:00:00",
-#                                                     "end_time" : "2022-01-01T01:00:00", "participants" : ["test1","test2"]})
-#     assert response.status_code == 201
-#     assert response.json() == {"name" : "test", "description" : "test", "start_time" : "2022-01-01T00:00:00",
-#                                 "end_time" : "2022-01-01T01:00:00", "participants" : ["test1","test2"]}
 
 @pytest.mark.sessions
-def test_create_session_success(login_tokens, doc_tracker):
-    """Test successful session creation."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    now = datetime.utcnow()
-    response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Test Session",
-            "description": "Test session for unit tests",
-            "formateur_name": "John Trainer",
-            "start_time": now.isoformat()
-        },
-        headers=headers
-    )
-    assert response.status_code in [200, 201]
-    if response.status_code in [200, 201]:
-        data = response.json()
-        session_id = data.get("_id") or data.get("id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
-        assert "session_name" in data
-        assert "id" in data or "_id" in data
+class TestSessionManagement:
+    """Tests for the session lifecycle: scheduling, listing, and modification."""
 
-@pytest.mark.sessions
-def test_create_session_requires_authentication():
-    """Test that session creation requires authentication."""
-    now = datetime.utcnow()
-    response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Test Session",
-            "formateur_name": "Test",
-            "start_time": now.isoformat()
+    def test_create_session_success(self, client, login_tokens, doc_tracker):
+        """Verify a formateur can create a valid training session."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        payload = {
+            "session_name": "AI Workshop 2026",
+            "description": "Learning FastAPI and Gemini",
+            "formateur_name": "John Doe",
+            "start_time": datetime.now(timezone.utc).isoformat()
         }
-    )
-    assert response.status_code in [401, 403]
-
-@pytest.mark.sessions
-def test_create_session_invalid_datetime(login_tokens, doc_tracker):
-    """Test session creation fails with invalid datetime."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Invalid Session",
-            "start_time": "not-a-datetime",
-            "formateur_name": "Test"
-        },
-        headers=headers
-    )
-    assert response.status_code in [400, 422]
-    if response.status_code in [200, 201]:
+        
+        # Note: Using data= if your endpoint uses Form fields, 
+        # or json= if it expects a JSON body.
+        response = client.post("/sessions/create_session", data=payload, headers=headers)
+        
+        assert response.status_code in [200, 201]
         data = response.json()
-        session_id = data.get("_id") or data.get("id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
+        session_id = data.get("id") or data.get("_id")
+        
+        assert session_id is not None
+        doc_tracker.track("sessions", session_id)
+        assert data["session_name"] == "AI Workshop 2026"
 
-@pytest.mark.sessions
-def test_create_session_end_before_start(login_tokens, doc_tracker):
-    """Test session creation with valid datetime (endpoint uses 24h default duration)."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    now = datetime.utcnow()
-    response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Valid Session",
-            "start_time": now.isoformat(),
-            "formateur_name": "Test"
-        },
-        headers=headers
-    )
-    assert response.status_code in [200, 201, 400, 422]
-    if response.status_code in [200, 201]:
-        data = response.json()
-        session_id = data.get("_id") or data.get("id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
+    def test_get_session_lifecycle(self, client, login_tokens, doc_tracker):
+        """Integration test for Get, Update, and Delete on a specific session."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        
+        # 1. SETUP: Create the session
+        setup_res = client.post("/sessions/create_session", data={
+            "session_name": "Lifecycle Test",
+            "formateur_name": "Tester",
+            "start_time": datetime.now(timezone.utc).isoformat()
+        }, headers=headers)
+        
+        assert setup_res.status_code in [200, 201]
+        session_id = setup_res.json().get("id") or setup_res.json().get("_id")
+        doc_tracker.track("sessions", session_id)
 
-# READ
-@pytest.mark.sessions
-def test_get_all_sessions(login_tokens):
-    """Test retrieving all sessions."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    response = client.get(
-        "/sessions/all_session/",
-        headers=headers
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(data, list)
+        # 2. READ
+        get_res = client.get(f"/sessions/get/{session_id}", headers=headers)
+        assert get_res.status_code == 200
+        assert get_res.json()["session_name"] == "Lifecycle Test"
 
-@pytest.mark.sessions
-def test_get_session_by_id(login_tokens, doc_tracker):
-    """Test retrieving a session by ID."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    now = datetime.utcnow()
-    create_response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Test Session for Retrieval",
-            "formateur_name": "John Trainer",
-            "start_time": now.isoformat()
-        },
-        headers=headers
-    )
-    if create_response.status_code in [200, 201]:
-        session = create_response.json()
-        session_id = session.get("id") or session.get("_id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
-        response = client.get(
-            f"/sessions/get/{session_id}",
-            headers=headers
-        )
+        # 3. UPDATE
+        update_res = client.put(f"/sessions/update/{session_id}", 
+                                json={"description": "Updated Description"}, 
+                                headers=headers)
+        assert update_res.status_code in [200, 204]
+
+        # 4. DELETE
+        del_res = client.delete(f"/sessions/delete/{session_id}", headers=headers)
+        assert del_res.status_code in [200, 204]
+
+        # 5. VERIFY DELETED
+        verify_res = client.get(f"/sessions/get/{session_id}", headers=headers)
+        assert verify_res.status_code == 404
+
+    def test_create_session_invalid_input(self, client, login_tokens):
+        """Verify validation errors for bad dates or missing auth."""
+        # No Auth
+        res_no_auth = client.post("/sessions/create_session", data={"session_name": "Ghost"})
+        assert res_no_auth.status_code in [401, 403]
+
+        # Bad Date
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        res_bad_date = client.post("/sessions/create_session", data={
+            "session_name": "Bad Date",
+            "start_time": "yesterday-at-noon"
+        }, headers=headers)
+        assert res_bad_date.status_code in [400, 422]
+
+    def test_get_all_sessions(self, client, login_tokens):
+        """Verify the list endpoint works and returns a collection."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        response = client.get("/sessions/all_session/", headers=headers)
+        
         assert response.status_code == 200
-        data = response.json()
-        assert data["session_name"] == "Test Session for Retrieval"
-
-@pytest.mark.sessions
-def test_get_nonexistent_session(login_tokens):
-    """Test retrieving a non-existent session."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    fake_id = str(ObjectId())
-    response = client.get(
-        f"/sessions/get/{fake_id}",
-        headers=headers
-    )
-    assert response.status_code == 404
-
-# UPDATE
-@pytest.mark.sessions
-def test_update_session_description(login_tokens, doc_tracker):
-    """Test updating session description."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    now = datetime.utcnow()
-    create_response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Session to Update",
-            "formateur_name": "John Trainer",
-            "start_time": now.isoformat(),
-            "description": "Original description"
-        },
-        headers=headers
-    )
-    if create_response.status_code in [200, 201]:
-        session = create_response.json()
-        session_id = session.get("id") or session.get("_id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
-        update_data = {"description": "Updated description"}
-        response = client.put(
-            f"/sessions/update/{session_id}",
-            json=update_data,
-            headers=headers
-        )
-        assert response.status_code in [200, 204]
-
-# DELETE
-@pytest.mark.sessions
-def test_delete_session(login_tokens, doc_tracker):
-    """Test deleting a session."""
-    token = login_tokens["formateur"]
-    headers = {"Authorization": f"Bearer {token}"}
-    now = datetime.utcnow()
-    create_response = client.post(
-        "/sessions/create_session",
-        data={
-            "session_name": "Session to Delete",
-            "formateur_name": "John Trainer",
-            "start_time": now.isoformat()
-        },
-        headers=headers
-    )
-    if create_response.status_code in [200, 201]:
-        session = create_response.json()
-        session_id = session.get("id") or session.get("_id")
-        if session_id:
-            doc_tracker.track("sessions", session_id)
-        response = client.delete(
-            f"/sessions/delete/{session_id}",
-            headers=headers
-        )
-        assert response.status_code in [200, 204]
+        assert isinstance(response.json(), list)

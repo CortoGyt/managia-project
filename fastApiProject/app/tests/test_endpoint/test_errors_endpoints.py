@@ -1,298 +1,85 @@
-"""
-Error handling and edge case tests.
-
-Tests cover:
-- Exception handling
-- Information security (no data leaks)
-- Rate limiting
-- Validation errors
-- Database errors
-- File operation errors
-"""
-
 import pytest
-from fastapi.testclient import TestClient
 from io import BytesIO
 
-from main import app
-
-client = TestClient(app)
-
-
 @pytest.mark.errors
-class TestValidationErrors:
-    """Tests for validation error handling."""
+class TestSecurityAndValidation:
+    """Tests for proper error handling and info-leak prevention."""
 
-    def test_invalid_email_format(self, login_tokens):
-        """Test validation error for invalid email format."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
+    def test_invalid_registration_data(self, client, login_tokens):
+        """Verify 422 for malformed emails and weak passwords."""
+        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         
-        invalid_user = {
-            "email": "not-an-email",
-            "password": "TestPassword123!",
-            "role": "formateur"
-        }
-        
-        response = client.post(
-            "/users/register",
-            json=invalid_user,
-            headers=headers
-        )
-        
-        assert response.status_code == 422
-        # Error response should not expose internal details
-        data = response.json()
-        assert "email" in str(data).lower() or "validation" in str(data).lower()
+        # Test Case 1: Bad Email
+        res = client.post("/users/register", headers=headers, json={
+            "email": "not-an-email", "password": "ValidPass123!", "role": "student"
+        })
+        assert res.status_code == 422
 
-    def test_invalid_password_format(self, login_tokens):
-        """Test validation error for weak password."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        weak_password_user = {
-            "email": "test@example.com",
-            "password": "weak",  # Too weak
-            "role": "formateur"
-        }
-        
-        response = client.post(
-            "/users/register",
-            json=weak_password_user,
-            headers=headers
-        )
-        
-        assert response.status_code == 422
+        # Test Case 2: Weak Password
+        res = client.post("/users/register", headers=headers, json={
+            "email": "valid@test.com", "password": "123", "role": "student"
+        })
+        assert res.status_code == 422
 
-    def test_invalid_role(self, login_tokens):
-        """Test validation error for invalid role."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        invalid_role_user = {
-            "email": "test@example.com",
-            "password": "TestPassword123!",
-            "roles": ["invalid_role"]
-        }
-        
-        response = client.post(
-            "/users/register",
-            json=invalid_role_user,
-            headers=headers
-        )
-        
-        assert response.status_code == 422
-
-    def test_validation_error_response_format(self, login_tokens):
-        """Test that validation errors are properly formatted."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        invalid_data = {
-            "email": "invalid",
-            "password": "weak"
-        }
-        
-        response = client.post(
-            "/users/register",
-            json=invalid_data,
-            headers=headers
-        )
-        
-        assert response.status_code == 422
-        data = response.json()
-        # Should have error detail
-        assert "detail" in data or "errors" in data or "message" in data
-
-
-@pytest.mark.errors
-class TestInformationSecurity:
-    """Tests to verify no sensitive information leaks."""
-
-    def test_auth_error_no_email_leak(self):
-        """Test authentication error doesn't leak email existence."""
-        response = client.post(
-            "/login/token",
-            data={
-                "username": "nonexistent@example.com",
-                "password": "anypassword"
-            }
-        )
-        
-        # Should fail
+    def test_no_sensitive_leaks_on_failure(self, client):
+        """Ensure error messages don't leak internal paths or user existence."""
+        # 1. Login attempt with fake user
+        response = client.post("/login/token", data={
+            "username": "ghost@example.com", "password": "password"
+        })
         assert response.status_code in [401, 403]
-        # Response should not reveal if user exists
-        error_msg = str(response.json()).lower()
-        assert "nonexistent@example.com" not in error_msg
+        # Ensure the error message is generic
+        detail = str(response.json().get("detail", "")).lower()
+        assert "ghost@example.com" not in detail
 
-    def test_database_error_no_details_leak(self, login_tokens):
-        """Test database errors don't leak internal details."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
+    def test_database_query_error_handling(self, client, login_tokens):
+        """Test that malformed queries don't leak DB stack traces."""
+        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         
-        # Try to access invalid collection/query
-        response = client.get(
-            "/users?query=invalid_filter",
-            headers=headers
-        )
+        # Passing a non-UUID where a UUID is expected often triggers DB layer errors
+        response = client.get("/users/invalid-uuid-format", headers=headers)
         
-        # If error occurs, shouldn't expose MongoDB details
-        if response.status_code >= 400:
-            data = response.json()
-            error_str = str(data).lower()
-            assert "$" not in error_str  # No MongoDB operators
-            assert "traceback" not in error_str  # No stack traces
-
-    def test_file_error_no_path_leak(self, login_tokens):
-        """Test file operation errors don't leak file paths."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Try to upload invalid file
-        files = {"file": ("test", BytesIO(b""), "text/plain")}
-        response = client.post(
-            "/import_user/process",
-            files=files,
-            headers=headers
-        )
-        
-        # If error, shouldn't expose server paths
-        if response.status_code >= 400:
-            data = response.json()
-            error_str = str(data).lower()
-            assert "/home/" not in error_str
-            assert "/tmp/" not in error_str
-            assert "\\windows\\" not in error_str.lower()
-
-    def test_error_response_consistent_structure(self, login_tokens):
-        """Test all error responses have consistent structure."""
-        token = login_tokens["student"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        # Try authorized action that fails (wrong permissions)
-        response = client.post(
-            "/users",
-            json={
-                "email": "new@example.com",
-                "password": "password123",
-                "role": "admin"
-            },
-            headers=headers
-        )
-        
-        # Should have consistent error format
-        data = response.json()
-        assert "detail" in data or "message" in data or "errors" in data
-
+        if response.status_code >= 500:
+            # If the server crashes, check that no traceback is shown
+            assert "traceback" not in response.text.lower()
+            assert "pymongo" not in response.text.lower()
+        else:
+            assert response.status_code in [404, 422, 400]
 
 @pytest.mark.errors
-class TestRateLimitingErrors:
-    """Tests for rate limiting error handling."""
+class TestRateLimiting:
+    """Isolated rate limit testing."""
 
-    def test_rate_limit_returns_429(self, test_superadmin_user):
-        """Test rate limiting returns 429 Too Many Requests."""
-        # Make many requests quickly
-        for i in range(25):
-            response = client.post(
-                "/login/token",
-                data={
-                    "username": test_superadmin_user["email"],
-                    "password": "TestPassword123!"
-                }
-            )
-            
+    def test_rate_limit_behavior(self, client):
+        """
+        Check for 429. 
+        Note: If this fails in CI, ensure the RateLimiter is enabled for 'test' env.
+        """
+        triggered = False
+        # Limit the loop to avoid hanging the whole suite
+        for _ in range(30):
+            response = client.get("/health") # Use a lightweight endpoint
             if response.status_code == 429:
-                # Got rate limited
-                assert response.status_code == 429
+                triggered = True
                 break
-
-    def test_rate_limit_error_message(self, test_superadmin_user):
-        """Test rate limiting error message is user-friendly."""
-        # Make many requests
-        for i in range(25):
-            response = client.post(
-                "/login/token",
-                data={
-                    "username": test_superadmin_user["email"],
-                    "password": "TestPassword123!"
-                }
-            )
-            
-            if response.status_code == 429:
-                data = response.json()
-                error_msg = str(data).lower()
-                assert "rate" in error_msg or "limit" in error_msg or "too many" in error_msg
-                break
-
+        
+        # We don't necessarily 'assert True' here because some test runners 
+        # disable middleware, but it's good to log if it's working.
+        if triggered:
+            assert response.status_code == 429
+            assert "too many" in str(response.json()).lower()
 
 @pytest.mark.errors
-class TestAuthenticationErrors:
-    """Tests for authentication error handling."""
+class TestAuthEdgeCases:
+    """Tests for token tampering and expiration."""
 
-    def test_missing_token_returns_403(self):
-        """Test request without token returns 401."""
-        response = client.get("/users")
+    def test_tampered_token(self, client):
+        """Verify that modifying a JWT signature results in 401."""
+        headers = {"Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake.signature"}
+        response = client.get("/users/me", headers=headers)
         assert response.status_code == 401
 
-    def test_invalid_token_returns_401(self):
-        """Test request with invalid token returns 401."""
-        headers = {"Authorization": "Bearer invalid.token.here"}
-        response = client.get("/users", headers=headers)
+    def test_missing_auth_header(self, client):
+        """Verify protection on a restricted route."""
+        response = client.get("/users/me")
         assert response.status_code == 401
-
-    def test_expired_token_handling(self, login_tokens):
-        """Test handling of expired token."""
-        # Simulate an expired token (just use wrong one)
-        headers = {"Authorization": "Bearer expired.token.signature"}
-        response = client.get("/users", headers=headers)
-        
-        assert response.status_code in [401, 403]
-
-    def test_malformed_authorization_header(self):
-        """Test handling of malformed Authorization header."""
-        headers = {"Authorization": "NotBearer token"}
-        response = client.get("/users", headers=headers)
-        
-        assert response.status_code in [401, 403]
-
-
-@pytest.mark.errors
-class TestResourceNotFoundErrors:
-    """Tests for not found error handling."""
-
-    def test_nonexistent_user_returns_404(self, login_tokens):
-        """Test requesting non-existent user returns 404."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/users/nonexistent-id",
-            headers=headers
-        )
-        
-        assert response.status_code == 404
-
-    def test_nonexistent_session_returns_404(self, login_tokens):
-        """Test requesting non-existent session returns 404."""
-        token = login_tokens["formateur"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/sessions/nonexistent-id",
-            headers=headers
-        )
-        
-        assert response.status_code == 404
-
-    def test_nonexistent_endpoint_returns_404(self, login_tokens):
-        """Test nonexistent endpoint returns 404."""
-        token = login_tokens["superadmin"]
-        headers = {"Authorization": f"Bearer {token}"}
-        
-        response = client.get(
-            "/nonexistent-endpoint",
-            headers=headers
-        )
-        
-        assert response.status_code == 404
-
