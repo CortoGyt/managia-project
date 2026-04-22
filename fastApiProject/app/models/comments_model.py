@@ -19,13 +19,13 @@ class PyObjectId(ObjectId):
                     core_schema.str_schema(),
                     core_schema.no_info_plain_validator_function(cls),
                 ]),
-            ]),
-            # FIXED: renamed to plain_serializer_ser_schema
-            serialization=core_schema.plain_serializer_ser_schema(
-                lambda x: str(x), 
-                when_used='always'
-            ),
+            ])
         )
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        # For OpenAPI/JSON Schema generation
+        return {'type': 'string'}
 
 class CommentModel(BaseModel):
     model_config = ConfigDict(
