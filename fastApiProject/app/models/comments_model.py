@@ -1,6 +1,31 @@
 from bson import ObjectId
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, GetJsonSchemaHandler, field_validator
+from pydantic_core import core_schema
 from typing import Optional, Any
+
+class PyObjectId(ObjectId):
+    """
+    Custom type to handle MongoDB ObjectId validation and serialization in Pydantic 2.
+    """
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source_type: Any, handler: GetJsonSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return core_schema.json_or_python_schema(
+            json_schema=core_schema.str_schema(),
+            python_schema=core_schema.union_schema([
+                core_schema.is_instance_schema(ObjectId),
+                core_schema.chain_schema([
+                    core_schema.str_schema(),
+                    core_schema.no_info_plain_validator_function(cls),
+                ]),
+            ]),
+            # FIXED: renamed to plain_serializer_ser_schema
+            serialization=core_schema.plain_serializer_ser_schema(
+                lambda x: str(x), 
+                when_used='always'
+            ),
+        )
 
 class CommentModel(BaseModel):
     model_config = ConfigDict(
@@ -8,22 +33,11 @@ class CommentModel(BaseModel):
         arbitrary_types_allowed=True,
     )
     
-    # We use Any here to avoid the pydantic_core schema complexity 
-    # and handle the conversion in a validator instead.
-    id: Optional[Any] = Field(None, alias="_id")
+    id: Optional[PyObjectId] = Field(None, alias="_id")
     user_email: Optional[str] = None
     titre: str = Field(..., min_length=1, max_length=100)
     rating: int = Field(..., ge=1, le=5)
     contenu: str = Field(..., min_length=1)
-
-    @field_validator('id', mode='before')
-    @classmethod
-    def validate_id(cls, v):
-        if isinstance(v, ObjectId):
-            return v
-        if isinstance(v, str) and ObjectId.is_valid(v):
-            return ObjectId(v)
-        return v
 
 class CommentModelDisplay(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -36,7 +50,7 @@ class CommentModelDisplay(BaseModel):
 
     @field_validator('id', mode='before')
     @classmethod
-    def transform_id_to_str(cls, v):
-        if isinstance(v, ObjectId):
-            return str(v)
-        return v
+    def validate_id(cls, value):
+        if isinstance(value, ObjectId):
+            return str(value)
+        return value
