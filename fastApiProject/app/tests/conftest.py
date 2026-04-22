@@ -39,11 +39,12 @@ class DocumentTracker:
     
     def cleanup(self, mongo_access: MongoAccess) -> None:
         for collection_name, doc_ids in self.tracked_docs.items():
-            if not doc_ids: continue
+            if not doc_ids: 
+                continue
             collection = getattr(mongo_access, f"{collection_name}_collection", None)
-            if collection:
-                mongo_ids = [ObjectId(d) if isinstance(d, str) else d for d in doc_ids]
-                collection.delete_many({"_id": {"$in": mongo_ids}})
+            if collection is not None:  # <--- THIS IS THE FIX
+                collection.delete_many({"_id": {"$in": [ObjectId(id_str) for id_str in doc_ids]}})
+        self.tracked_docs.clear()
 
 # ============================================================================
 # SESSION SCOPED FIXTURES (Run ONCE per test run)
@@ -106,6 +107,29 @@ def login_tokens(client, setup_test_users):
             tokens[key] = response.json()["access_token"]
     return tokens
 
+@pytest.fixture
+def test_superadmin_user():
+    """Provides the credentials for the default superadmin."""
+    return {
+        "email": "test.superadmin@test.com",
+        "password": "testtest"
+    }
+
+@pytest.fixture
+def test_formateur_user():
+    """Provides the credentials for a default trainer."""
+    return {
+        "email": "test.formateur@test.com",
+        "password": "testtest"
+    }
+
+@pytest.fixture
+def sample_comment_data():
+    """Provides data for comment tests."""
+    return {
+        "content": "This is a test comment",
+        "page_id": "test-page-123"
+    }
 # ============================================================================
 # FUNCTION SCOPED FIXTURES (Run for EVERY test)
 # ============================================================================
