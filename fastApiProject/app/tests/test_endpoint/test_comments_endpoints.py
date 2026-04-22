@@ -4,60 +4,59 @@ import pytest
 class TestCommentCreation:
     """Tests for comment creation endpoint using Form data."""
 
-    def test_create_comment_success(self, client, login_tokens, sample_comment_data, doc_tracker):
-        """Test successful comment creation as a Formateur."""
+    def test_create_comment_success(self, client, login_tokens, exemple_commentaire_test, doc_tracker):
+        """Test successful comment creation as a Formateur using French keys."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
+        # We pass exemple_commentaire_test directly as it now contains 
+        # 'titre', 'rating', and 'contenu' keys
         response = client.post(
             "/commentaire/comments/create_comments",
-            data={
-                "titre": sample_comment_data["titre"],
-                "rating": sample_comment_data["rating"],
-                "contenu": sample_comment_data["contenu"]
-            },
+            data=exemple_commentaire_test,
             headers=headers
         )
         
         assert response.status_code in [200, 201]
         data = response.json()
         
-        # Consistent tracking for MongoDB cleanup
-        if "_id" in data:
-            doc_tracker.track("commentaire", data["_id"])
-        elif "id" in data:
-            doc_tracker.track("commentaire", data["id"])
+        # Use the updated 'suivre' method from SuiviDocuments
+        comment_id = data.get("_id") or data.get("id")
+        doc_tracker.suivre("commentaires", comment_id)
 
     def test_create_comment_invalid_rating_boundaries(self, client, login_tokens):
-        """Test that ratings outside 1-5 are rejected (expecting 422 Unprocessable Entity)."""
+        """Verify that ratings outside 1-5 are rejected with 422."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
         
         for invalid_rating in [0, 6]:
+            payload = {
+                "titre": "Invalid Rating",
+                "rating": invalid_rating,
+                "contenu": "This should fail validation"
+            }
             response = client.post(
                 "/commentaire/comments/create_comments",
-                data={
-                    "titre": "Invalid Rating",
-                    "rating": invalid_rating,
-                    "contenu": "This should fail"
-                },
+                data=payload,
                 headers=headers
             )
-            # A robust API should return 422 for validation errors
-            assert response.status_code == 422, f"Rating {invalid_rating} should have been rejected"
+            assert response.status_code == 422, f"Rating {invalid_rating} should have triggered 422"
 
-    def test_create_comment_without_authentication(self, client):
-        """Verify 401 when no token is provided."""
-        response = client.post("/commentaire/comments/create_comments", data={"titre": "test", "rating": 5, "contenu": "test"})
+    def test_create_comment_unauthorized(self, client):
+        """Verify that guests (no token) receive a 401."""
+        response = client.post(
+            "/commentaire/comments/create_comments", 
+            data={"titre": "test", "rating": 5, "contenu": "test"}
+        )
         assert response.status_code == 401
 
 
 @pytest.mark.comments
 class TestCommentRetrieval:
-    """Tests for comment retrieval logic."""
+    """Tests for reading comments with Role-Based Access Control."""
 
     def test_get_all_comments_as_superadmin(self, client, login_tokens):
-        """Test retrieving all comments requires SuperAdmin privileges."""
+        """Verify SuperAdmin can retrieve the full list of comments."""
         token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {token}"}
         
@@ -67,33 +66,37 @@ class TestCommentRetrieval:
         assert isinstance(response.json(), list)
 
     def test_get_all_comments_forbidden_for_student(self, client, login_tokens):
-        """Verify that a student cannot read all comments."""
-        token = login_tokens["student"]
+        """Verify that a student (Formé) is blocked from reading all comments."""
+        token = login_tokens["student"] # 'student' is mapped from 'formé' in conftest
         headers = {"Authorization": f"Bearer {token}"}
         
         response = client.get("/commentaire/comments/read_all", headers=headers)
-        # Depending on your RBAC, this should be 403 (Forbidden)
+        # Expected 403 Forbidden for insufficient role
         assert response.status_code == 403
 
 
 @pytest.mark.comments
 class TestCommentDeletion:
-    """Tests for comment deletion and cleanup."""
+    """Tests for the deletion lifecycle and cleanup."""
 
-    def test_delete_comment_flow(self, client, login_tokens, doc_tracker):
-        """Create a comment then delete it."""
-        auth = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+    def test_delete_comment_lifecycle(self, client, login_tokens, doc_tracker):
+        """Ensure a Formateur can create and a SuperAdmin can delete a comment."""
+        admin_token = login_tokens["superadmin"]
+        trainer_token = login_tokens["formateur"]
         
-        # 1. Create
+        # 1. Create a comment
         create_res = client.post(
             "/commentaire/comments/create_comments",
-            data={"titre": "Delete Me", "rating": 1, "contenu": "Bye bye"},
-            headers={"Authorization": f"Bearer {login_tokens['formateur']}"}
+            data={"titre": "Temporary", "rating": 1, "contenu": "To be deleted"},
+            headers={"Authorization": f"Bearer {trainer_token}"}
         )
+        assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
         
-        # 2. Delete
-        del_res = client.delete(f"/commentaire/comments/{comment_id}", headers=auth)
+        # 2. Delete the comment
+        del_res = client.delete(
+            f"/commentaire/comments/{comment_id}", 
+            headers={"Authorization": f"Bearer {admin_token}"}
+        )
         
-        # Accept 200 or 204 (No Content)
         assert del_res.status_code in [200, 204]

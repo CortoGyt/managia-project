@@ -1,39 +1,40 @@
 from bson import ObjectId
-from pydantic import BaseModel, field_validator, ConfigDict
+from pydantic import BaseModel, field_validator, ConfigDict, Field
 from typing import Optional, Any
 
 
 class CommentModel(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, arbitrary_types_allowed=True)
+    model_config = ConfigDict(
+        populate_by_name=True, 
+        arbitrary_types_allowed=True,
+        json_encoders={ObjectId: str}
+    )
     
+    user_email: Optional[str] = None
+    titre: str = Field(..., min_length=1, max_length=100)
+    # ge=1 (Greater than or equal to 1), le=5 (Less than or equal to 5)
+    rating: int = Field(..., ge=1, le=5) 
+    contenu: str = Field(..., min_length=1)
+    
+    # Using alias allows us to handle MongoDB's _id seamlessly
+    id: Optional[Any] = Field(None, alias="_id")
+
+
+class CommentModelDisplay(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
     user_email: Optional[str] = None
     titre: str
     rating: int
     contenu: str
-    # Include MongoDB's _id for tracking in tests
-    _id: Optional[Any] = None
-
-
-class CommentModelDisplay(CommentModel):
-
-    id: str
 
     @field_validator('id', mode='before')
     @classmethod
     def validate_id(cls, value):
         """
-        Valide et transforme l'identifiant de la session.
-
-        Si l'identifiant est une instance de ObjectId (identifiant unique de MongoDB),
-        il le convertit en chaîne. Sinon, il retourne la valeur inchangée.
-
-        Args:
-            value : La valeur du champ id à valider.
-
-        Returns:
-            La valeur de l'identifiant validé et éventuellement transformé.
+        Converts MongoDB ObjectId to string for the API response.
         """
         if isinstance(value, ObjectId):
             return str(value)
         return value
-

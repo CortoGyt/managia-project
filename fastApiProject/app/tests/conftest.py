@@ -1,6 +1,6 @@
 """
-Pytest configuration and shared fixtures for API tests.
-Optimized for speed and reliable authentication in CI environments.
+Configuration Pytest et fixtures partagées pour les tests API.
+Optimisé pour la vitesse et une authentification fiable en environnements CI.
 """
 
 import pytest
@@ -12,126 +12,129 @@ from bson import ObjectId
 import sys
 from typing import Dict, List
 
-# Add parent directory to path
+# Ajouter le répertoire parent au chemin système
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from main import app
 from app.connector.connectorBDD import MongoAccess
 from app.core.security import hash_password
 
-# Constants for consistent testing
-TEST_ORG_ID = ObjectId('69c2ab6efc63cb82d941e919')
-TEST_GROUP_ID = ObjectId()
+# Constantes pour des tests cohérents
+ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
+ID_GROUPE_TEST = ObjectId()
 
 # ============================================================================
-# DOCUMENT TRACKER
+# SUIVI DES DOCUMENTS (CLEANUP)
 # ============================================================================
 
-class DocumentTracker:
+class SuiviDocuments:
     def __init__(self):
-        self.tracked_docs: Dict[str, List[ObjectId]] = {}
+        self.docs_suivis: Dict[str, List[ObjectId]] = {}
     
-    def track(self, collection_name: str, doc_id: ObjectId) -> None:
-        if collection_name not in self.tracked_docs:
-            self.tracked_docs[collection_name] = []
-        if doc_id not in self.tracked_docs[collection_name]:
-            self.tracked_docs[collection_name].append(doc_id)
+    def suivre(self, nom_collection: str, doc_id: ObjectId) -> None:
+        if nom_collection not in self.docs_suivis:
+            self.docs_suivis[nom_collection] = []
+        if doc_id not in self.docs_suivis[nom_collection]:
+            self.docs_suivis[nom_collection].append(doc_id)
     
-    def cleanup(self, mongo_access: MongoAccess) -> None:
-        for collection_name, doc_ids in self.tracked_docs.items():
-            if not doc_ids: 
+    def nettoyage(self, mongo_access: MongoAccess) -> None:
+        for nom_collection, ids_docs in self.docs_suivis.items():
+            if not ids_docs: 
                 continue
-            collection = getattr(mongo_access, f"{collection_name}_collection", None)
-            if collection is not None:  # <--- THIS IS THE FIX
-                collection.delete_many({"_id": {"$in": [ObjectId(id_str) for id_str in doc_ids]}})
-        self.tracked_docs.clear()
+            collection = getattr(mongo_access, f"{nom_collection}_collection", None)
+            if collection is not None:
+                collection.delete_many({"_id": {"$in": [ObjectId(id_str) for id_str in ids_docs]}})
+        self.docs_suivis.clear()
 
 # ============================================================================
-# SESSION SCOPED FIXTURES (Run ONCE per test run)
+# FIXTURES À PORTÉE DE SESSION (Exécutées UNE FOIS par session)
 # ============================================================================
 
 @pytest.fixture(scope="session")
 def mongo_access_session():
-    """Shared MongoAccess for session-level setup."""
+    """Accès Mongo partagé pour la configuration au niveau session."""
     return MongoAccess()
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_users(mongo_access_session):
-    """Creates all 4 test users once at the start of the session."""
+def configuration_utilisateurs_test(mongo_access_session):
+    """Crée les 4 utilisateurs de test au début de la session."""
     mongo = mongo_access_session
     
-    test_users = [
+    utilisateurs_test = [
         {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"]},
         {"email": "test.admin@test.com", "roles": ["Admin"]},
-        {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": TEST_GROUP_ID},
-        {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": TEST_GROUP_ID},
+        {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST},
+        {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST},
     ]
     
-    created_users = {}
-    for user in test_users:
-        user_data = {
-            "email": user["email"],
+    utilisateurs_crees = {}
+    for utilisateur in utilisateurs_test:
+        donnees_utilisateur = {
+            "email": utilisateur["email"],
             "hashed_password": hash_password("testtest"),
             "is_active": True,
             "is_configured": True,
-            "roles": user["roles"],
-            "organism_id": TEST_ORG_ID,
+            "roles": utilisateur["roles"],
+            "organism_id": ID_ORG_TEST,
             "created_at": datetime.utcnow()
         }
-        if "group_id" in user:
-            user_data["group_id"] = user["group_id"]
+        if "group_id" in utilisateur:
+            donnees_utilisateur["group_id"] = utilisateur["group_id"]
             
-        mongo.users_collection.replace_one({"email": user["email"]}, user_data, upsert=True)
-        db_user = mongo.users_collection.find_one({"email": user["email"]})
-        created_users[user["roles"][0].lower()] = db_user
+        mongo.users_collection.replace_one({"email": utilisateur["email"]}, donnees_utilisateur, upsert=True)
+        db_user = mongo.users_collection.find_one({"email": utilisateur["email"]})
+        utilisateurs_crees[utilisateur["roles"][0].lower()] = db_user
         
-    return created_users
+    return utilisateurs_crees
 
 @pytest.fixture(scope="session")
 def client():
     return TestClient(app)
 
 @pytest.fixture(scope="session")
-def login_tokens(client, setup_test_users):
-    """Logs in all users once. Drastically reduces test time."""
+def login_tokens(client, configuration_utilisateurs_test):
+    """Connecte tous les utilisateurs une fois. Réduit drastiquement le temps de test."""
     tokens = {}
-    for role_key, user in setup_test_users.items():
-        # Mapping role name to your login_tokens keys
-        key = "student" if role_key == "formé" else role_key
+    for role_key, utilisateur in configuration_utilisateurs_test.items():
+        # Mapping du nom de rôle vers vos clés login_tokens
+        cle = "student" if role_key == "formé" else role_key
         
-        response = client.post(
+        reponse = client.post(
             "/login/token",
-            data={"username": user["email"], "password": "testtest"}
+            data={"username": utilisateur["email"], "password": "testtest"}
         )
-        if response.status_code == 200:
-            tokens[key] = response.json()["access_token"]
+        if reponse.status_code == 200:
+            tokens[cle] = reponse.json()["access_token"]
     return tokens
 
 @pytest.fixture
-def test_superadmin_user():
-    """Provides the credentials for the default superadmin."""
+def donnees_superadmin():
+    """Fournit les identifiants du superadmin par défaut."""
     return {
         "email": "test.superadmin@test.com",
         "password": "testtest"
     }
 
 @pytest.fixture
-def test_formateur_user():
-    """Provides the credentials for a default trainer."""
+def donnees_formateur():
+    """Fournit les identifiants d'un formateur par défaut."""
     return {
         "email": "test.formateur@test.com",
         "password": "testtest"
     }
 
 @pytest.fixture
-def sample_comment_data():
-    """Provides data for comment tests."""
+def exemple_commentaire_test():
+    """Fournit les données pour les tests de commentaires (Clés API Françaises)."""
     return {
-        "content": "This is a test comment",
+        "titre": "Commentaire de Test",
+        "rating": 5,
+        "contenu": "Ceci est un commentaire de test",
         "page_id": "test-page-123"
     }
+
 # ============================================================================
-# FUNCTION SCOPED FIXTURES (Run for EVERY test)
+# FIXTURES À PORTÉE DE FONCTION (Exécutées pour CHAQUE test)
 # ============================================================================
 
 @pytest.fixture(scope="function")
@@ -140,26 +143,26 @@ def mongo_access():
 
 @pytest.fixture(scope="function")
 def doc_tracker():
-    return DocumentTracker()
+    return SuiviDocuments()
 
 @pytest.fixture(autouse=True)
-def cleanup_after_test(mongo_access, doc_tracker):
+def nettoyage_apres_test(mongo_access, doc_tracker):
     yield
-    doc_tracker.cleanup(mongo_access)
+    doc_tracker.nettoyage(mongo_access)
 
 # ============================================================================
-# HELPER FIXTURES (For use in tests)
+# FIXTURES D'AIDE (HELPERS)
 # ============================================================================
 
 @pytest.fixture
-def superadmin_headers(login_tokens):
+def headers_superadmin(login_tokens):
     return {"Authorization": f"Bearer {login_tokens.get('superadmin')}"}
 
 @pytest.fixture
-def sample_prompt_data():
+def exemple_donnees_prompt():
     return {
-        "user_prompt": "What is machine learning?",
-        "answer": "Machine learning is...",
+        "user_prompt": "Qu'est-ce que le machine learning ?",
+        "answer": "Le machine learning est...",
         "is_active": True,
         "model_used": "gpt-4o-mini"
     }
