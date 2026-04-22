@@ -361,7 +361,7 @@ def login_tokens(client, test_superadmin_user, test_admin_user, test_formateur_u
         retry_count = 0
         
         # Wait before each login attempt to avoid rate limiting (20 per minute = 3s per request)
-        time.sleep(3.5 * idx)
+        # time.sleep(3.5 * idx)
         
         while retry_count < max_retries:
             response = client.post(

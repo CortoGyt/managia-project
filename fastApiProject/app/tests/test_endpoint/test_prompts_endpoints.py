@@ -14,22 +14,30 @@ class Testpromptsendpoints:
         resp = client.post(f"/prompts/create_prompt/{model_id}?page={page}", data=data)
         assert resp.status_code in [401, 403]
 
-    def test_create_prompt_empty_content(self):
+    def test_create_prompt_empty_content(self, client, login_tokens):
         """Test prompt creation with empty content fails."""
-        # Need auth for this test
-        login_resp = client.post("/login/token", data={"username": "superadmin@test.com", "password": "testtest"})
-        assert login_resp.status_code == 200, f"Login failed: {login_resp.text}"
-        token = login_resp.json()["access_token"]
+        # 1. Get the token from the fixture (Uses the 'test.superadmin@test.com' you created)
+        token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
+        
+        # 2. Set up your original variables
         model_id = "gpt-4o-mini"
         page = "test-page"
-        data = {"user_prompt": ""}
-        resp = client.post(f"/prompts/create_prompt/{model_id}?page={page}", data=data, headers=headers)
-        # Should fail with 422 (validation) or 400 (bad request)
+        payload = {"user_prompt": ""} 
+        
+        # 3. Perform the request using the correct URL
+        # Use 'json=' if your API expects a JSON body, 'data=' if it expects Form fields
+        resp = client.post(
+            f"/prompts/create_prompt/{model_id}?page={page}", 
+            json=payload, 
+            headers=headers
+        )
+        
+        # 4. Assert the failure
         assert resp.status_code in [400, 422]
 
     def _get_auth_headers(self):
-        login_resp = client.post("/login/token", data={"username": "superadmin@test.com", "password": "testtest"})
+        login_resp = client.post("/login/token", data={"username": "test.superadmin@test.com", "password": "testtest"})
         assert login_resp.status_code == 200, f"Login failed: {login_resp.text}"
         token = login_resp.json()["access_token"]
         return {"Authorization": f"Bearer {token}"}
@@ -98,3 +106,5 @@ class Testpromptsendpoints:
         # Vérification 404 après suppression
         verify = client.get(f"/prompts/{prompt_id}", headers=headers)
         assert verify.status_code == 404
+        
+        
