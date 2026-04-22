@@ -1,5 +1,5 @@
 from bson import ObjectId
-from pydantic import BaseModel, Field, ConfigDict, GetJsonSchemaHandler
+from pydantic import BaseModel, Field, ConfigDict, GetJsonSchemaHandler, field_validator
 from pydantic_core import core_schema
 from typing import Optional, Any
 
@@ -20,11 +20,14 @@ class PyObjectId(ObjectId):
                     core_schema.no_info_plain_validator_function(cls),
                 ]),
             ]),
-            serialization=core_schema.plain_serializer_function(lambda x: str(x)),
+            # FIXED: renamed to plain_serializer_ser_schema
+            serialization=core_schema.plain_serializer_ser_schema(
+                lambda x: str(x), 
+                when_used='always'
+            ),
         )
 
 class CommentModel(BaseModel):
-    # populate_by_name allows us to use 'id' in Python but '_id' in the database
     model_config = ConfigDict(
         populate_by_name=True,
         arbitrary_types_allowed=True,
@@ -36,19 +39,17 @@ class CommentModel(BaseModel):
     rating: int = Field(..., ge=1, le=5)
     contenu: str = Field(..., min_length=1)
 
-
 class CommentModelDisplay(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    # In the display model, we force it to be a string
     id: str = Field(..., alias="_id")
     user_email: Optional[str] = None
     titre: str
     rating: int
     contenu: str
 
-    @classmethod
     @field_validator('id', mode='before')
+    @classmethod
     def validate_id(cls, value):
         if isinstance(value, ObjectId):
             return str(value)
