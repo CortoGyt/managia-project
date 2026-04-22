@@ -6,6 +6,27 @@ from main import app
 client = TestClient(app)
 
 class Testpromptsendpoints:
+    def test_create_prompt_requires_auth(self):
+        """Test prompt creation requires authentication (401/403)."""
+        model_id = "gpt-4o-mini"
+        page = "test-page"
+        data = {"user_prompt": "What is machine learning?"}
+        resp = client.post(f"/prompts/create_prompt/{model_id}?page={page}", data=data)
+        assert resp.status_code in [401, 403]
+
+    def test_create_prompt_empty_content(self):
+        """Test prompt creation with empty content fails."""
+        # Need auth for this test
+        login_resp = client.post("/login/token", data={"username": "superadmin@test.com", "password": "testtest"})
+        assert login_resp.status_code == 200, f"Login failed: {login_resp.text}"
+        token = login_resp.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        model_id = "gpt-4o-mini"
+        page = "test-page"
+        data = {"user_prompt": ""}
+        resp = client.post(f"/prompts/create_prompt/{model_id}?page={page}", data=data, headers=headers)
+        # Should fail with 422 (validation) or 400 (bad request)
+        assert resp.status_code in [400, 422]
 
     def _get_auth_headers(self):
         login_resp = client.post("/login/token", data={"username": "superadmin@test.com", "password": "testtest"})

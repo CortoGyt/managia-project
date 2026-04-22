@@ -275,4 +275,3 @@ class TestCommentDeletion:
         """Test comment deletion requires authentication."""
         response = client.delete("/commentaire/comments/any-id")
         assert response.status_code == 401
-

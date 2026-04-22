@@ -12,11 +12,41 @@ from app.factory.domain.factory.ai_model_factory import AIModelFactory
 router = APIRouter()
 logger = get_logger(__name__)
 
+# Roles constant to avoid repetition
+ALLOWED_ROLES = ["SuperAdmin", "Admin", "Formateur", "Formé"]
+
 # Initialization
-eden_client = EdenAIClient(api_key="YOUR_API_KEY") # Ensure API Key is passed
+eden_client = EdenAIClient(api_key="YOUR_API_KEY") 
 prompt_crud = PromptCRUD(eden_client)
 prompt_service = PromptService(eden_client)
 factory = AIModelFactory(MongoModelConfigRepository())
+
+# --- 1. STATIC AND SPECIFIC ROUTES (Put these FIRST) ---
+
+@router.post("/compare", response_model=ComparisonDisplay, status_code=201)
+async def create_comparison(
+    model_id_1: str = Query(...),
+    model_id_2: str = Query(...),
+    page: str = Query(...),
+    user_prompt: str = Form(...),
+    file: Optional[UploadFile] = None,
+    current_user = Security(require_roles(*ALLOWED_ROLES))
+):
+    try:
+        model_instance_1 = await factory.create(model_id_1)
+        model_instance_2 = await factory.create(model_id_2)
+        comparison = await prompt_crud.create_comparison(
+            model_instance_1=model_instance_1,
+            model_instance_2=model_instance_2,
+            user_prompt=user_prompt,
+            user_email=current_user.email,
+            page=page,
+            file=file
+        )
+        return comparison
+    except Exception as e:
+        logger.error(f"Error creating comparison: {e}")
+        raise HTTPException(status_code=500, detail="Internal Server Error")
 
 @router.post("/create_prompt/{model_id}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)
 async def create_prompt_endpoint(
@@ -24,7 +54,7 @@ async def create_prompt_endpoint(
     page: str = Query(...),
     user_prompt: str = Form(...),
     file: Optional[UploadFile] = None,
-    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user = Security(require_roles(*ALLOWED_ROLES))
 ):
     try:
         model_instance = await factory.create(model_id)
@@ -41,12 +71,30 @@ async def create_prompt_endpoint(
         raise HTTPException(status_code=500, detail="Internal Server Error")
 
 @router.get("/list_prompt_user", response_model=List[PromptDisplay])
-async def list_prompts_user(current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
+async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
     return await prompt_service.list_prompts_user(current_user.email)
 
+@router.get("/list_comparisons_user", response_model=List[ComparisonDisplay])
+async def list_comparisons_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
+    return await prompt_service.list_comparisons_user(current_user.email)
+
+@router.get("/list_comparisons_page", response_model=List[ComparisonDisplay])
+async def list_comparisons_page(
+    page: str = Query(...),
+    current_user = Security(require_roles(*ALLOWED_ROLES))
+):
+    # Ensure this method exists in your prompt_service
+    return await prompt_service.list_comparisons_by_page(page)
+
+@router.get("/comparisons/{id}", response_model=ComparisonDisplay)
+async def get_comparison(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
+    comparison = await prompt_service.get_comparison_by_id(id)
+    if not comparison:
+        raise HTTPException(status_code=404, detail="Comparison non trouvée")
+    return comparison
+
 @router.get("/{id}", response_model=PromptDisplay)
-async def get_prompt(id: str, current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
-    # Note: Using 'id' in path to match your logic
+async def get_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
     prompt = await prompt_service.get_prompt_by_id(id)
     if not prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
@@ -56,7 +104,7 @@ async def get_prompt(id: str, current_user = Security(require_roles("SuperAdmin"
 async def update_prompt(
     id: str,
     prompt_update: PromptUpdate,
-    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user = Security(require_roles(*ALLOWED_ROLES))
 ):
     updated_prompt = await prompt_service.update_prompt_by_id(id, prompt_update)
     if not updated_prompt:
@@ -64,9 +112,8 @@ async def update_prompt(
     return updated_prompt
 
 @router.delete("/{id}")
-async def delete_prompt(id: str, current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
+async def delete_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
     deleted = await prompt_service.delete_prompt_by_id(id)
-    # MongoDB delete_one returns an object with deleted_count
     if hasattr(deleted, "deleted_count") and deleted.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
     return {"message": "Prompt successfully deleted"}

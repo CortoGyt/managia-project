@@ -208,6 +208,13 @@ class PromptCRUD:
             comparison["_id"] = str(comparison["_id"])
         return comparison
 
+    def get_comparisons_by_page(self, page: str) -> List[Dict[str, Any]]:
+        """Récupère toutes les comparaisons filtrées par page (tous utilisateurs confondus)."""
+        cursor = self.db.find(
+            {"type": "comparison", "page": page}
+        ).sort("created_at", -1)
+        return [{**c, "_id": str(c["_id"])} for c in cursor]
+
     def get_comparisons_by_user(self, user_email: str) -> List[Dict[str, Any]]:
         """Récupère toutes les comparaisons d'un utilisateur."""
         cursor = self.db.find(

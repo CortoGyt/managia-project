@@ -133,4 +133,3 @@ class TestDocumentationMetadataRetrieval:
         """Test documentation retrieval requires authentication."""
         response = client.get("/documentation/all_docs/")
         assert response.status_code == 401
-

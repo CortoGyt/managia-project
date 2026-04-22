@@ -57,7 +57,6 @@ Test Org,Group A,DUPONT,Jean,jean@test.com,BERNARD,Pierre,pierre@test.com""".enc
 Test Org,Group A,DUPONT"""
         
         files = {"file": ("data.csv", BytesIO(csv_data), "text/csv")}
-        
         response = client.post(
             "/import_user/process",
             files=files,

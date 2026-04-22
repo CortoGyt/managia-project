@@ -177,7 +177,6 @@ class TestUserRetrieval:
 @pytest.mark.users
 class TestUserUpdate:
     """Tests for user update endpoints."""
-
     def test_update_user_email(self, login_tokens, test_superadmin_user):
         """Test updating user email."""
         token = login_tokens["superadmin"]

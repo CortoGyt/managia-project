@@ -8,6 +8,7 @@ from typing import List, Dict, Any
 logger = get_logger(__name__)
 
 class ImageCRUD:
+
     def __init__(self, eden_client: EdenAIClient):
         self.db = MongoAccess().image_collection
         self.eden_client = eden_client
@@ -77,3 +78,16 @@ class ImageCRUD:
         except Exception as e:
             logger.error(f"Erreur lors de la récupération des images: {e}")
             return []
+
+    async def delete_image_by_id(self, image_id: str) -> dict:
+        """Delete image by Mongo _id. Return result dict."""
+        from bson import ObjectId
+        try:
+            result = self.db.delete_one({"_id": ObjectId(image_id)})
+            if result.deleted_count == 1:
+                return {"message": "Image deleted", "deleted_count": 1}
+            else:
+                return {"message": "Image not found", "deleted_count": 0}
+        except Exception as e:
+            logger.error(f"Error deleting image: {e}")
+            return {"message": str(e), "deleted_count": 0}
