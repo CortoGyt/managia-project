@@ -22,7 +22,7 @@ class TestDocumentationRetrieval:
         
         # Track for cleanup if it's a new insertion
         if result.upserted_id:
-            doc_tracker.track("documentation", result.upserted_id)
+            doc_tracker.suivre("documentation", result.upserted_id)
 
     def test_get_all_documentation(self, client, login_tokens):
         """Test retrieving all documentation."""

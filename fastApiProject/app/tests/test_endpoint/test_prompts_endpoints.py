@@ -53,7 +53,7 @@ class TestPromptsEndpoints:
             prompt_id = prompt_data["id"]
             
             # Track for cleanup in case test fails halfway
-            doc_tracker.track("prompts", prompt_id)
+            doc_tracker.suivre("prompts", prompt_id)
 
         # 2. READ (Single)
         get_resp = client.get(f"/prompts/{prompt_id}", headers=headers)

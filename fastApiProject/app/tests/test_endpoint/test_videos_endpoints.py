@@ -38,12 +38,12 @@ class TestVideoFlow:
         
         video_id = data.get("id") or data.get("_id")
         assert video_id is not None
-        doc_tracker.track("videos", video_id)
+        doc_tracker.suivre("videos", video_id)
 
-    def test_get_videos_filtered_and_sorted(self, client, login_tokens, test_formateur_user):
+    def test_get_videos_filtered_and_sorted(self, client, login_tokens, donnees_formateur):
         """Verify email filtering and created_at sorting logic."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        user_email = test_formateur_user["email"].lower()
+        user_email = donnees_formateur["email"].lower()
         
         # Test with query parameters
         response = client.get(f"/video?user_email={user_email}&sort=desc", headers=headers)

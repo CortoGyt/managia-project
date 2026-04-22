@@ -25,7 +25,7 @@ class TestSessionManagement:
         session_id = data.get("id") or data.get("_id")
         
         assert session_id is not None
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre("sessions", session_id)
         assert data["session_name"] == "AI Workshop 2026"
 
     def test_get_session_lifecycle(self, client, login_tokens, doc_tracker):
@@ -41,7 +41,7 @@ class TestSessionManagement:
         
         assert setup_res.status_code in [200, 201]
         session_id = setup_res.json().get("id") or setup_res.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre("sessions", session_id)
 
         # 2. READ
         get_res = client.get(f"/sessions/get/{session_id}", headers=headers)

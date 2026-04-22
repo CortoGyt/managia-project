@@ -51,7 +51,7 @@ class TestPromptComparisons:
         
         # Track the comparison for cleanup
         if "comparison_id" in res_json:
-            doc_tracker.track("comparisons", res_json["comparison_id"])
+            doc_tracker.suivre("comparisons", res_json["comparison_id"])
             
         return res_json.get("comparison_id")
 
@@ -76,7 +76,7 @@ class TestPromptComparisons:
         assert "Mock response" in res["responses"][0]["generated_response"]
         
         # Track for cleanup
-        doc_tracker.track("comparisons", res["comparison_id"])
+        doc_tracker.suivre("comparisons", res["comparison_id"])
 
     def test_get_comparison_not_found(self, client, login_tokens):
         """Verify 404 for non-existent UUID."""
