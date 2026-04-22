@@ -16,7 +16,11 @@ jobs:
           MONGO_INITDB_ROOT_USERNAME: testuser
           MONGO_INITDB_ROOT_PASSWORD: testpass
           MONGO_INITDB_DATABASE: testdb
-
+        options: >-
+          --health-cmd "echo 'db.runCommand({ping:1}).ok' | mongosh localhost:27017/test --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +37,7 @@ jobs:
       - name: Run tests
         working-directory: fastApiProject
         env:
+          PYTHONPATH: .
           MONGO_USERNAME: testuser
           MONGO_PASSWORD: testpass
           MONGO_DB: testdb
