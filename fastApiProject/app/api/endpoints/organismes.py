@@ -5,11 +5,15 @@ from app.models.organismes_model import Organisme, OrganismeUpdate
 from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
+from app.crud.group_crud import GroupCRUD
+from app.models.group_model import GroupCreate, GroupDisplay
 
 router = APIRouter()
 
 crud = OrganismeCRUD()
 logger = get_logger(__name__)
+
+group_crud = GroupCRUD()
 
 @router.post("/", response_model=dict)
 async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_current_superadmin)):
@@ -136,3 +140,27 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     except Exception as e:
         logger.error(f"Error deleting organisme {org_id}: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")
+
+
+@router.post("/{org_id}/groups", response_model=GroupDisplay)
+async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends(get_current_superadmin)):
+    """Ajoute un groupe à un organisme."""
+    # Check organism existence
+    org = crud.get_organisme(org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organisme non trouvé")
+    created = group_crud.add_group(org_id, group.name)
+    return created
+
+@router.get("/{org_id}/groups", response_model=List[GroupDisplay])
+async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+    """Liste les groupes d'un organisme."""
+    return group_crud.list_groups(org_id)
+
+@router.delete("/{org_id}/groups/{group_name}", status_code=204)
+async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends(get_current_superadmin)):
+    """Supprime un groupe d'un organisme."""
+    deleted = group_crud.delete_group(org_id, group_name)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Groupe non trouvé")
+    return None

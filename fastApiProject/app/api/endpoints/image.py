@@ -34,8 +34,8 @@ factory = AIModelFactory(config_repo)
 @router.post("/generate-image/", response_model=ImageResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def generate_image_endpoint(
-    request: ImageRequest,
-    req: Request,
+    request: Request,
+    body: ImageRequest,
     current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
@@ -58,12 +58,12 @@ async def generate_image_endpoint(
     """
     try:
         # 1. La Factory crée l'instance du modèle
-        model_instance = await factory.create(request.model_id) 
+        model_instance = await factory.create(body.model_id) 
 
         # 2. Le CRUD gère l'appel et la persistance
         result = await image_crud.create_image(
             model_instance=model_instance,
-            prompt=request.prompt,
+            prompt=body.prompt,
             user_email=current_user.email
         )
         

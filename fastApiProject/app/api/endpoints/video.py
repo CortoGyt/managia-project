@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request
+from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request, Body
 from dotenv import load_dotenv
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -64,9 +64,9 @@ async def get_videos(
 @router.post("/generate-video/", response_model=VideoResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def generate_video_endpoint(
-    request: VideoRequest,
-    background_tasks: BackgroundTasks,
-    req: Request,
+    request: Request,
+    body: VideoRequest = Body(...),
+    background_tasks: BackgroundTasks = None,
     current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
 ):
     """
@@ -93,28 +93,28 @@ async def generate_video_endpoint(
     """
     try:
         # 1. Préparation du modèle via la Factory
-        model_instance = await factory.create(request.model_id)
-            
+        model_instance = await factory.create(body.model_id)
+
         # 2. Création de la vidéo en base (Statut PENDING)
         video_doc = await video_crud.create_pending_video(
             model_instance=model_instance,
-            prompt=request.prompt,
+            prompt=body.prompt,
             user_email=current_user.email
         )
-        
+
         # 3. ON LANCE LA TÂCHE DE FOND
-        # FastAPI va répondre "OK" à l'utilisateur et CONTINUER d'exécuter cette fonction en parallèle
-        background_tasks.add_task(
-            video_crud.update_video_after_polling,
-            video_doc["_id"],
-            video_doc["public_id"],
-            model_instance.provider
-        )
-        
+        if background_tasks:
+            background_tasks.add_task(
+                video_crud.update_video_after_polling,
+                video_doc["_id"],
+                video_doc["public_id"],
+                model_instance.provider
+            )
+
         # 4. Mapping pour le retour immédiat (Pydantic attend 'id')
         video_doc["id"] = str(video_doc["_id"])
         return video_doc
-            
+
     except Exception as e:
         logger.error(f"Erreur lors du lancement de la vidéo : {e}")
         raise HTTPException(status_code=500, detail="An error occurred while generating the video")

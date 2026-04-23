@@ -8,12 +8,19 @@ class TestVideoFlow:
 
     @pytest.fixture(autouse=True)
     def mock_video_services(self, monkeypatch):
-        """Mocks both the initial request and the async polling."""
+        """Mocks both the initial request, the async polling, and the model factory."""
         async def mock_call(*args, **kwargs):
             return {"public_id": "mock_vid_123", "cost": 0.0}
 
         async def mock_wait(*args, **kwargs):
             return "https://example.com/demo.mp4", 0.10
+
+        class DummyModel:
+            model = "dummy"
+            provider = "dummy"
+
+        async def mock_factory_create(self, model_id):
+            return DummyModel()
 
         monkeypatch.setattr(
             "app.connector.eden_client.EdenAIClient.call_factory_model", 
@@ -23,19 +30,23 @@ class TestVideoFlow:
             "app.connector.eden_client.EdenAIClient.wait_for_video", 
             mock_wait
         )
+        monkeypatch.setattr(
+            "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
+            mock_factory_create
+        )
 
     def test_upload_video(self, client, login_tokens, doc_tracker):
-        """Test uploading a video file and tracking the DB record."""
+        """Test uploading a video and tracking the DB record."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
-        video_file = BytesIO(b"fake-video-mp4-content")
-        files = {"file": ("demo.mp4", video_file, "video/mp4")}
-        
-        response = client.post("/video/upload", files=files, headers=headers)
-        
+
+        payload = {
+            "prompt": "A test video prompt",
+            "model_id": "amazon/nova-reel"  # Use a model_id that exists in config
+        }
+        response = client.post("/video/generate-video/", json=payload, headers=headers)
+
         assert response.status_code in [200, 201]
         data = response.json()
-        
         video_id = data.get("id") or data.get("_id")
         assert video_id is not None
         doc_tracker.suivre("videos", video_id)
@@ -62,23 +73,28 @@ class TestVideoFlow:
                 if v1 and v2:
                     assert v1 >= v2
 
-    def test_delete_video(self, client, login_tokens, mongo_access):
+    def test_delete_video(self, client, login_tokens, mongo_access, donnees_formateur):
         """Manually insert a video doc and test its deletion."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
-        # Use mongo_access directly to create a target for deletion
-        # Note: Ensure mongo_access.videos_collection exists in your connector
+
+        # Insert into the correct collection and use the test user's email
         test_doc = {
             "filename": "cleanup_test.mp4",
-            "user_email": "test@test.com",
-            "created_at": datetime.utcnow().isoformat()
+            "user_email": donnees_formateur["email"].lower(),
+            "prompt": "Test delete video",
+            "video_url": "PENDING",
+            "public_id": "mock_vid_123",
+            "cost": 0.0,
+            "tokens_in": 5,
+            "modelused": "video-model-1",
+            "type": "video",
+            "created_at": datetime.utcnow()
         }
-        
-        # Using the direct collection name to avoid truthiness errors
-        result = mongo_access.db["videos"].insert_one(test_doc)
+
+        result = mongo_access.video_collection.insert_one(test_doc)
         video_id = str(result.inserted_id)
 
-        response = client.delete(f"/video/{video_id}", headers=headers)
+        response = client.delete(f"/video/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]
 
     def test_video_unauthorized(self, client):

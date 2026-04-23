@@ -47,6 +47,7 @@ class TestLoginEndpoints:
         """
         Test login fails for unconfigured user account.
         FIX: Uses hash_password() to prevent 'Invalid Salt' ValueError.
+        Ensures test user is tracked for cleanup.
         """
         email = "unconfigured@test.com"
         user_data = {
@@ -56,15 +57,11 @@ class TestLoginEndpoints:
             "is_configured": False,
             "roles": ["Admin"]
         }
-        # Use .db["users"] for direct access to avoid potential attribute errors
-        mongo_access.db["users"].replace_one({"email": email}, user_data, upsert=True)
-        
-        # Track for cleanup using French method
-        db_user = mongo_access.db["users"].find_one({"email": email})
-        doc_tracker.suivre("users", db_user["_id"])
-        
+        # Insert/replace and track for cleanup in users_db
+        mongo_access.users_collection.replace_one({"email": email}, user_data, upsert=True)
+        db_user = mongo_access.users_collection.find_one({"email": email})
+        doc_tracker.suivre("users_db", db_user["_id"])
         response = client.post("/login/token", data={"username": email, "password": "any_password"})
-        # Should be 401 or 400 depending on your logic for unconfigured users
         assert response.status_code in [400, 401]
 
     def test_logout_clears_cookie(self, client, login_tokens):

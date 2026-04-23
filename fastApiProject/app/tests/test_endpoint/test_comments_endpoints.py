@@ -8,21 +8,19 @@ class TestCommentCreation:
         """Test successful comment creation as a Formateur using French keys."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
-        
-        # We pass exemple_commentaire_test directly as it now contains 
-        # 'titre', 'rating', and 'contenu' keys
+
         response = client.post(
             "/commentaire/comments/create_comments",
             data=exemple_commentaire_test,
             headers=headers
         )
-        
+
         assert response.status_code in [200, 201]
         data = response.json()
-        
-        # Use the updated 'suivre' method from SuiviDocuments
+
+        # Track for cleanup in commentaire_db
         comment_id = data.get("_id") or data.get("id")
-        doc_tracker.suivre("commentaires", comment_id)
+        doc_tracker.suivre("commentaire_db", comment_id)
 
     def test_create_comment_invalid_rating_boundaries(self, client, login_tokens):
         """Verify that ratings outside 1-5 are rejected with 422."""
@@ -83,7 +81,7 @@ class TestCommentDeletion:
         """Ensure a Formateur can create and a SuperAdmin can delete a comment."""
         admin_token = login_tokens["superadmin"]
         trainer_token = login_tokens["formateur"]
-        
+
         # 1. Create a comment
         create_res = client.post(
             "/commentaire/comments/create_comments",
@@ -92,11 +90,12 @@ class TestCommentDeletion:
         )
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        
+        # Track for cleanup in commentaire_db (in case delete fails)
+        doc_tracker.suivre("commentaire_db", comment_id)
+
         # 2. Delete the comment
         del_res = client.delete(
             f"/commentaire/comments/{comment_id}", 
             headers={"Authorization": f"Bearer {admin_token}"}
         )
-        
         assert del_res.status_code in [200, 204]

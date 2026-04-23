@@ -29,18 +29,14 @@ class CommentaireCRUD(BaseCRUD):
 
     def get_comment_by_id(self, id: str) -> CommentModel:
         """
-        Récupère un commentaire par son identifiant.
-
-        Args:
-            id (int): L'identifiant unique du commentaire.
-
-        Returns:
-            CommentModel: Le modèle de commentaire correspondant à l'identifiant fourni.
-            
-        Raises:
-            HTTPException: Si le commentaire n'est pas trouvé.
+        Récupère un commentaire par son identifiant MongoDB (_id).
         """
-        comment = self.db.find_one({"id": id})
+        from bson import ObjectId
+        try:
+            obj_id = ObjectId(id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid comment id format")
+        comment = self.db.find_one({"_id": obj_id})
         if comment is None:
             raise HTTPException(status_code=404, detail="Comment not found")
         return CommentModel(**comment)
@@ -51,14 +47,10 @@ class CommentaireCRUD(BaseCRUD):
 
     def delete_comment(self, id: str) -> CommentModel:
         """
-        Supprime un commentaire en fonction de son identifiant.
-
-        Args:
-            id (int): L'identifiant du commentaire à supprimer.
-
-        Returns:
-            CommentModel: Le modèle de commentaire supprimé.
+        Supprime un commentaire en fonction de son identifiant MongoDB (_id).
         """
+        from bson import ObjectId
         comment = self.get_comment_by_id(id)
-        self.db.delete_one({"id": id})
+        obj_id = ObjectId(id)
+        self.db.delete_one({"_id": obj_id})
         return comment

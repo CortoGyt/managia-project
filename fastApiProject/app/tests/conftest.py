@@ -12,12 +12,10 @@ from bson import ObjectId
 import sys
 from typing import Dict, List
 
-# Ajouter le répertoire parent au chemin système
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-from main import app
-from app.connector.connectorBDD import MongoAccess
-from app.core.security import hash_password
+# Use absolute imports for compatibility
+from fastApiProject.main import app
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.core.security import hash_password
 
 # Constantes pour des tests cohérents
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
@@ -60,6 +58,15 @@ def configuration_utilisateurs_test(mongo_access_session):
     """Crée les 4 utilisateurs de test au début de la session."""
     mongo = mongo_access_session
     
+    # Only delete test users by email to avoid erasing real users
+    test_emails = [
+        "test.superadmin@test.com",
+        "test.admin@test.com",
+        "test.formateur@test.com",
+        "test.forme@test.com"
+    ]
+    mongo_access_session.users_collection.delete_many({"email": {"$in": test_emails}})
+
     utilisateurs_test = [
         {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"]},
         {"email": "test.admin@test.com", "roles": ["Admin"]},
@@ -75,16 +82,19 @@ def configuration_utilisateurs_test(mongo_access_session):
             "is_active": True,
             "is_configured": True,
             "roles": utilisateur["roles"],
-            "organism_id": ID_ORG_TEST,
+            # Ensure organism_id is always a string for API compatibility
+            "organism_id": str(ID_ORG_TEST),
             "created_at": datetime.utcnow()
         }
         if "group_id" in utilisateur:
             donnees_utilisateur["group_id"] = utilisateur["group_id"]
-            
-        mongo.users_collection.replace_one({"email": utilisateur["email"]}, donnees_utilisateur, upsert=True)
+
+        # Ensure no old user with same email remains
+        mongo.users_collection.delete_many({"email": utilisateur["email"]})
+        mongo.users_collection.insert_one(donnees_utilisateur)
         db_user = mongo.users_collection.find_one({"email": utilisateur["email"]})
         utilisateurs_crees[utilisateur["roles"][0].lower()] = db_user
-        
+    
     return utilisateurs_crees
 
 @pytest.fixture(scope="session")

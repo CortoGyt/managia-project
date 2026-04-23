@@ -10,8 +10,8 @@ class TestPromptsEndpoints:
         model_id = "gpt-4o-mini"
         payload = {"user_prompt": "What is machine learning?"}
         
-        # Test without headers
-        resp = client.post(f"/prompts/create_prompt/{model_id}?page=test", json=payload)
+        # Test without headers (form data)
+        resp = client.post(f"/prompts/create_prompt/{model_id}?page=test", data=payload)
         assert resp.status_code in [401, 403]
 
     def test_create_prompt_empty_content(self, client, login_tokens):
@@ -19,10 +19,10 @@ class TestPromptsEndpoints:
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         model_id = "gpt-4o-mini"
         
-        # Sending empty string
+        # Sending empty string (form data)
         resp = client.post(
             f"/prompts/create_prompt/{model_id}?page=test", 
-            json={"user_prompt": ""}, 
+            data={"user_prompt": ""}, 
             headers=headers
         )
         assert resp.status_code in [400, 422]
@@ -45,7 +45,7 @@ class TestPromptsEndpoints:
         with patch("app.connector.eden_client.EdenAIClient.call_factory_model", return_value=mock_eden_res):
             create_resp = client.post(
                 f"/prompts/create_prompt/{model_id}?page=test", 
-                json={"user_prompt": "Hello AI"}, 
+                data={"user_prompt": "Hello AI"}, 
                 headers=headers
             )
             assert create_resp.status_code == 201

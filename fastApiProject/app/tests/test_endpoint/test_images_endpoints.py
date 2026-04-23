@@ -23,16 +23,17 @@ class TestImageFlow:
     def test_upload_image_as_student(self, client, login_tokens, doc_tracker):
         """Test generating/uploading an image via the endpoint."""
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
-        
-        # Simulate a multi-part form upload
-        file_content = b"fake-image-binary-data"
-        files = {"file": ("test_image.png", BytesIO(file_content), "image/png")}
-        
-        response = client.post("/image/upload", files=files, headers=headers)
-        
+
+        # Use the actual image generation endpoint with a valid JSON payload
+        payload = {
+            "prompt": "A futuristic city skyline at sunset",
+            "model_id": "dall-e-3"
+        }
+        response = client.post("/image/generate-image/", json=payload, headers=headers)
+
         assert response.status_code in [200, 201]
         data = response.json()
-        
+
         # Extract ID for cleanup tracking
         image_id = data.get("id") or data.get("_id")
         assert image_id is not None

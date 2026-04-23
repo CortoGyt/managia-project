@@ -73,13 +73,14 @@ class TestRateLimiting:
 class TestAuthEdgeCases:
     """Tests for token tampering and expiration."""
 
+
     def test_tampered_token(self, client):
         """Verify that modifying a JWT signature results in 401."""
         headers = {"Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake.signature"}
-        response = client.get("/users/me", headers=headers)
+        response = client.get("/users/users/me", headers=headers)
         assert response.status_code == 401
 
     def test_missing_auth_header(self, client):
         """Verify protection on a restricted route."""
-        response = client.get("/users/me")
+        response = client.get("/users/users/me")
         assert response.status_code == 401
