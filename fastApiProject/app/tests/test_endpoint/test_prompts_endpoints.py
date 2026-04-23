@@ -57,8 +57,7 @@ class TestPromptsEndpoints:
             doc_tracker.suivre("prompts", prompt_id)
 
         # --- QUICK FIX FOR CI ---
-        # MongoDB in Docker (GitHub Actions) can sometimes have a slight delay 
-        # between writing and the document being available for search.
+        # not clean, sry
         time.sleep(0.5) 
         # ------------------------
 
