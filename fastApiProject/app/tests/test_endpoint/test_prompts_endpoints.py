@@ -1,5 +1,6 @@
 import pytest
 from unittest.mock import patch
+import time
 
 @pytest.mark.prompts
 class TestPromptsEndpoints:
@@ -55,8 +56,19 @@ class TestPromptsEndpoints:
             # Track for cleanup in case test fails halfway
             doc_tracker.suivre("prompts", prompt_id)
 
+        # --- QUICK FIX FOR CI ---
+        # MongoDB in Docker (GitHub Actions) can sometimes have a slight delay 
+        # between writing and the document being available for search.
+        time.sleep(0.5) 
+        # ------------------------
+
         # 2. READ (Single)
         get_resp = client.get(f"/prompts/{prompt_id}", headers=headers)
+        
+        # Debugging print in case it still fails in CI logs
+        if get_resp.status_code == 404:
+            print(f"\nDEBUG: Prompt {prompt_id} not found immediately after creation.")
+            
         assert get_resp.status_code == 200
         assert get_resp.json()["user_prompt"] == "Hello AI"
 
