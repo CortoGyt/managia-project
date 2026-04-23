@@ -87,11 +87,32 @@ class EdenAIClient:
         response = await edenai_post_with_retry(url, self._headers, payload)
         data = response.json()
 
+        # --- DEBUG PRINT: What is actually in the response? ---
+        # print("\n" + "="*50)
+        # print(f"DEBUG RAW EDEN RESPONSE FOR {provider.upper()}:")
+        # print(data)
+        # print("="*50 + "\n", flush=True)
+
         class_name = ai_model_instance.__class__.__name__.lower()
         logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
 
-        # Extraction du coût via la nouvelle méthode récursive
+        # Extraction du coût
         extracted_cost = self._recursive_find_cost(data)
+
+        # --- LOGIQUE TEXTE (The part usually missing for empty strings) ---
+        if "text" in class_name:
+            # Look for the text in the specific provider block
+            provider_data = data.get(provider, {})
+            generated_text = provider_data.get("generated_text", "")
+            
+            # If not there, try common nested structures
+            if not generated_text:
+                generated_text = data.get("generated_text", "")
+                
+            return {
+                "generated_response": generated_text,
+                "cost": extracted_cost
+            }
 
         # --- LOGIQUE IMAGE ---
         if "image" in class_name:
@@ -104,7 +125,6 @@ class EdenAIClient:
                 return []
 
             items = find_items(data)
-
             img_url = None
             if items and len(items) > 0:
                 img_url = items[0].get("image_resource_url") or items[0].get("image_url") or items[0].get("url")
@@ -132,29 +152,8 @@ class EdenAIClient:
             logger.debug(f"Image generation result: image_url={img_url}, cost={extracted_cost}")
             return {"image_url": img_url, "cost": extracted_cost}
 
-        # --- LOGIQUE TEXTE ---
-        elif "text" in class_name:
-            # On tente de trouver generated_text dans la réponse du provider
-            result = data.get(provider, {})
-            if not result: # fallback bulldozer pour le texte
-                for v in data.values():
-                    if isinstance(v, dict) and "generated_text" in v:
-                        result = v
-                        break
-
-            return {
-                "generated_response": result.get("generated_text", ""), 
-                "cost": extracted_cost
-            }
-
-        # --- LOGIQUE VIDÉO (ASYNC) ---
-        elif "video" in class_name:
-            return {
-                "public_id": data.get("public_id"),
-                "cost": extracted_cost # Souvent 0 au début
-            }
-
-        return {**data, "cost": extracted_cost}
+        # Fallback return
+        return {"data": data, "cost": extracted_cost}
 
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[Optional[str], float]:
         """Effectue le polling et récupère l'URL ainsi que le coût final."""

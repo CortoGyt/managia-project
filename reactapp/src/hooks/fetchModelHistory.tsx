@@ -92,7 +92,7 @@ const useFetchModelHistory = (
 
         response = await authFetch<any[]>(apiurl, { method: 'GET' });
 
-        if (response.success && response.data) {
+        if (response.success && Array.isArray(response.data)) {
           const transformedMessages = response.data.flatMap((prompt: any) => [
             { role: 'user', content: prompt.user_prompt, image: prompt.image },
             { role: 'api', content: prompt.generated_response }
@@ -106,7 +106,7 @@ const useFetchModelHistory = (
           { method: 'GET' }
         );
 
-        if (response.success && response.data) {
+        if (response.success && Array.isArray(response.data)) {
           const transformedMessages = response.data.flatMap((image: any) => [
             { role: 'user', content: image.prompt },
             { role: 'api', content: `[Image Generated]\n${image.image_url}`, image: image.image_url }
@@ -120,7 +120,7 @@ const useFetchModelHistory = (
           { method: 'GET' }
         );
 
-        if (response.success && response.data) {
+        if (response.success && Array.isArray(response.data)) {
           const transformedMessages = response.data.flatMap((video: any) => [
             { role: 'user', content: video.prompt },
             { role: 'api', content: `[Video Generated]\n${video.video_url || 'Processing...'}` }
@@ -129,7 +129,7 @@ const useFetchModelHistory = (
         }
       }
 
-      if (!response.success || !response.data) {
+      if (!response.success || !Array.isArray(response.data)) {
         throw new Error(`Failed to fetch ${modelInfo.type} history`);
       }
     } catch (err: unknown) {
