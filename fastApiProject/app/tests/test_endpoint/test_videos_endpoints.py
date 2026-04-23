@@ -49,7 +49,7 @@ class TestVideoFlow:
         data = response.json()
         video_id = data.get("id") or data.get("_id")
         assert video_id is not None
-        doc_tracker.suivre("videos", video_id)
+        doc_tracker.suivre("video_db", video_id)
 
     def test_get_videos_filtered_and_sorted(self, client, login_tokens, donnees_formateur):
         """Verify email filtering and created_at sorting logic."""
