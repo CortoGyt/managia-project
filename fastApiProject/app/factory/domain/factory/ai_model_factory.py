@@ -30,7 +30,7 @@ class AIModelFactory:
         """
         print(f"\n[DEBUG FACTORY] --- Starting create for model_id: {model_id} ---")
         
-        # 1. Récupération de la configuration
+        # Récupération de la configuration
         config = await self.config_repo.get_by_id(model_id)
         print(f"[DEBUG FACTORY] Config retrieved: {'Success' if config else 'None'}")
 
