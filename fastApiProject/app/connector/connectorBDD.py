@@ -23,10 +23,10 @@ class MongoAccess:
                 user = quote_plus(settings.MONGO_DB_USERNAME)
                 password = quote_plus(settings.MONGO_DB_PASSWORD)
                 host = getattr(settings, "MONGO_HOST", "mongodb")
-                db_name = settings.MONGO_DB_NAME
+                db_name = settings.MONGO_DB
 
                 uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin"
-                
+
                 cls._instance.client = MongoClient(uri)
                 cls._instance.db = cls._instance.client[db_name]
                 logger.info(f"Database ready: {db_name}")
