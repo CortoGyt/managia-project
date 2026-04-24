@@ -9,7 +9,7 @@ from slowapi.util import get_remote_address
 from app.api.dependencies import get_current_user, require_roles
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.models.video_model import VideoRequest, VideoResponse
-from app.crud.video_crud import VideoCRUD
+from app.services.video_service import VideoService
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
 
@@ -24,8 +24,9 @@ router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 
 # Initialisation des composants
+
 edenai_client = EdenAIClient()
-video_crud = VideoCRUD(edenai_client)
+video_service = VideoService(edenai_client)
 
 # Initialisation Factory
 config_repo = MongoModelConfigRepository()
@@ -49,11 +50,10 @@ async def get_videos(
         List[VideoResponse]: Liste des vidéos correspondant aux critères.
     """
     try:
-        videos = await video_crud.get_all_videos(
+        videos = await video_service.get_all_videos(
             user_email=user_email,
             sort_by=sort
         )
-        # Transformation: mapping de _id vers id
         for v in videos:
             v["id"] = str(v.get("_id"))
         return videos
@@ -96,16 +96,14 @@ async def generate_video_endpoint(
         model_instance = await factory.create(body.model_id)
 
         # 2. Création de la vidéo en base (Statut PENDING)
-        video_doc = await video_crud.create_pending_video(
+        video_doc = await video_service.create_pending_video(
             model_instance=model_instance,
             prompt=body.prompt,
             user_email=current_user.email
         )
-
-        # 3. ON LANCE LA TÂCHE DE FOND
         if background_tasks:
             background_tasks.add_task(
-                video_crud.update_video_after_polling,
+                video_service.update_video_after_polling,
                 video_doc["_id"],
                 video_doc["public_id"],
                 model_instance.provider
@@ -131,8 +129,7 @@ async def get_user_videos(current_user = Security(get_current_user)):
         List[VideoResponse]: Liste des documents vidéo incluant les URLs et les statuts (PENDING, SUCCEEDED, FAILED).
     """
     try:
-        videos = await video_crud.get_videos_by_user(current_user.email)
-        # Transformation simplifiée : mapping de _id vers id
+        videos = await video_service.get_videos_by_user(current_user.email)
         for v in videos:
             v["id"] = v.get("_id")
         return videos
@@ -156,7 +153,7 @@ async def delete_video(video_id: str, current_user = Security(get_current_user))
         dict: Confirmation du succès de la suppression.
     """
     try:
-        result = await video_crud.delete_video_by_id(video_id)
+        result = await video_service.delete_video_by_id(video_id)
         if result.get("message") == "Video not found":
             raise HTTPException(status_code=404, detail="Vidéo non trouvée")
         return result
