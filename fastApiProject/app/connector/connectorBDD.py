@@ -23,7 +23,7 @@ class MongoAccess:
                 user = quote_plus(settings.MONGO_DB_USERNAME)
                 password = quote_plus(settings.MONGO_DB_PASSWORD)
                 host = getattr(settings, "MONGO_HOST", "mongodb")
-                db_name = settings.MONGO_DB
+                db_name = settings.MONGO_DB_NAME
 
                 uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin"
 
