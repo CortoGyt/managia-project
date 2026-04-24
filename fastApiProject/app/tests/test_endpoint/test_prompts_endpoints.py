@@ -56,18 +56,13 @@ class TestPromptsEndpoints:
             # Track for cleanup in case test fails halfway
             doc_tracker.suivre("prompts", prompt_id)
 
-        # --- QUICK FIX FOR CI ---
-        # not clean, sry
-        time.sleep(0.5) 
         # ------------------------
 
         # 2. READ (Single)
-        get_resp = client.get(f"/prompts/{prompt_id}", headers=headers)
-        
+        get_resp = client.get(f"/prompts/get/{prompt_id}", headers=headers)
         # Debugging print in case it still fails in CI logs
         if get_resp.status_code == 404:
             print(f"\nDEBUG: Prompt {prompt_id} not found immediately after creation.")
-            
         assert get_resp.status_code == 200
         assert get_resp.json()["user_prompt"] == "Hello AI"
 
@@ -76,16 +71,16 @@ class TestPromptsEndpoints:
             "user_prompt": "Updated Prompt",
             "generated_response": "Manual Answer"
         }
-        put_resp = client.put(f"/prompts/{prompt_id}", json=update_payload, headers=headers)
+        put_resp = client.put(f"/prompts/update/{prompt_id}", json=update_payload, headers=headers)
         assert put_resp.status_code == 200
         assert put_resp.json()["user_prompt"] == "Updated Prompt"
 
         # 4. DELETE
-        del_resp = client.delete(f"/prompts/{prompt_id}", headers=headers)
+        del_resp = client.delete(f"/prompts/delete/{prompt_id}", headers=headers)
         assert del_resp.status_code == 200
-        
+
         # 5. VERIFY 404
-        verify_resp = client.get(f"/prompts/{prompt_id}", headers=headers)
+        verify_resp = client.get(f"/prompts/get/{prompt_id}", headers=headers)
         assert verify_resp.status_code == 404
 
     def test_list_user_prompts(self, client, login_tokens):
