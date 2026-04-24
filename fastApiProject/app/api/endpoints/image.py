@@ -8,7 +8,7 @@ from slowapi.util import get_remote_address
 
 from app.api.dependencies import get_current_user, require_roles
 from app.models.image_model import ImageResponse, ImageRequest 
-from app.crud.image_crud import ImageCRUD
+from app.services.image_service import ImageService
 from app.connector.eden_client import EdenAIClient
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.core.logger import get_logger
@@ -24,8 +24,9 @@ limiter = Limiter(key_func=get_remote_address)
 logger = get_logger(__name__)
 
 # Initialisation des composants
+
 eden_client = EdenAIClient()
-image_crud = ImageCRUD(eden_client)
+image_service = ImageService(eden_client)
 
 # Initialisation Factory
 config_repo = MongoModelConfigRepository()
@@ -58,19 +59,16 @@ async def generate_image_endpoint(
     """
     try:
         # 1. La Factory crée l'instance du modèle
-        model_instance = await factory.create(body.model_id) 
-
-        # 2. Le CRUD gère l'appel et la persistance
-        result = await image_crud.create_image(
+        model_instance = await factory.create(body.model_id)
+        # 2. Service gère la génération et la persistance
+        result = await image_service.create_image(
             model_instance=model_instance,
             prompt=body.prompt,
             user_email=current_user.email
         )
-        
         # 3. Mapping de l'identifiant pour la réponse
         result["id"] = str(result["_id"])
         return result
-
     except Exception as e:
         logger.error(f"Error generating image: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while generating the image")
@@ -90,15 +88,14 @@ async def get_user_images(current_user = Security(get_current_user)):
         List[ImageResponse]: Une liste d'objets représentant chaque image (URL, date, paramètres).
     """
     try:
-        images = await image_crud.get_images_by_user(current_user.email)
+        images = await image_service.get_images_by_user(current_user.email)
         cleaned_images = []
         for img in images:
             # Transformation cruciale : Mongo _id -> string id
             if "_id" in img:
                 img["_id"] = str(img["_id"])
             cleaned_images.append(img)
-            
-        return cleaned_images # FastAPI s'occupera de valider via ImageResponse
+        return cleaned_images
     except Exception as e:
         logger.error(f"Error fetching user images: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while fetching images")
@@ -120,7 +117,7 @@ async def delete_image(image_id: str, current_user = Security(get_current_user))
         dict: Un message confirmant le succès de l'opération ou le nombre de documents supprimés.
     """
     try:
-        result = await image_crud.delete_image_by_id(image_id)
+        result = await image_service.delete_image_by_id(image_id)
         if result.get("message") == "Image not found":
             raise HTTPException(status_code=404, detail="Image non trouvée")
         return result
