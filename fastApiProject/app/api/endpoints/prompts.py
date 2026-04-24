@@ -4,7 +4,6 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query
 from app.api.dependencies import require_roles
 from app.core.logger import get_logger
-from app.crud.prompt_crud import PromptCRUD
 from app.services.prompt_service import PromptService
 from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
 from app.connector.eden_client import EdenAIClient
@@ -27,7 +26,6 @@ if not api_key:
     logger.error("CRITICAL: EDEN_API_KEY not found in environment variables!")
 
 eden_client = EdenAIClient(api_key=api_key) 
-prompt_crud = PromptCRUD(eden_client)
 prompt_service = PromptService(eden_client)
 factory = AIModelFactory(MongoModelConfigRepository())
 
@@ -72,8 +70,8 @@ async def create_comparison(
         model_instance_1 = await factory.create(model_id_1)
         model_instance_2 = await factory.create(model_id_2)
         
-        # Awaiting CRUD (Async)
-        comparison = await prompt_crud.create_comparison(
+        # Awaiting Service (Async)
+        comparison = await prompt_service.create_comparison(
             model_instance_1=model_instance_1,
             model_instance_2=model_instance_2,
             user_prompt=user_prompt,
@@ -98,8 +96,8 @@ async def create_prompt_endpoint(
         # Awaiting factory (Async)
         model_instance = await factory.create(model_id)
         
-        # Awaiting CRUD (Async)
-        new_prompt = await prompt_crud.create_prompt(
+        # Awaiting Service (Async)
+        new_prompt = await prompt_service.create_prompt(
             model_instance=model_instance,
             user_prompt=user_prompt,
             user_email=current_user.email,

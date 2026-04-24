@@ -10,10 +10,8 @@ from app.connector.eden_client import EdenAIClient
 
 router = APIRouter()
 
-# 1. On instancie le client
-eden_client = EdenAIClient()
-# 2. On l'injecte impérativement dans le CRUD
-prompt_crud = PromptCRUD(eden_client) 
+# 1. On instancie le CRUD directement (plus d'injection EdenAIClient)
+prompt_crud = PromptCRUD()
 
 def cleanup_file(file_path: str):
     """
@@ -48,6 +46,7 @@ async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(re
     Returns:
         FileResponse: Le fichier PDF généré avec un nom de téléchargement daté.
     """
+    email = current_user.email
     dialogues = prompt_crud.get_prompts_by_user(email)
 
     pdf = FPDF_UTF8(format='letter')

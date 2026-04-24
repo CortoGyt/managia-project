@@ -9,9 +9,8 @@ logger = get_logger(__name__)
 
 class ImageCRUD:
 
-    def __init__(self, eden_client: EdenAIClient):
+    def __init__(self):
         self.db = MongoAccess().image_collection
-        self.eden_client = eden_client
         
     @staticmethod
     def is_image_valid(created_at: datetime) -> bool:
@@ -28,37 +27,10 @@ class ImageCRUD:
             
         return (now - created_at) <= timedelta(hours=1)
 
-    def _count_tokens(self, text: str) -> int:
-        try:
-            encoding = tiktoken.get_encoding("cl100k_base")
-            return len(encoding.encode(text))
-        except Exception as e:
-            logger.warning(f"tiktoken failed, falling back to word count: {e}")
-            return len(text.split())
 
-    async def create_image(self, model_instance, prompt: str, user_email: str):
-        # 1. Appel Eden AI via le client qui extrait le coût récursivement
-        result = await self.eden_client.call_factory_model(model_instance, prompt)
-        # Vérifier que la génération a réussi
-        image_url = result.get("image_url")
-        if not image_url:
-            error_msg = f"Failed to generate image: No image_url in response. Response: {result}"
-            logger.error(error_msg)
-            raise RuntimeError(error_msg)
-        
-        # 2. Préparation du document pour MongoDB
-        image_document = {
-            "prompt": prompt,
-            "image_url": image_url,
-            "user_email": user_email,
-            "cost": result.get("cost", 0.0),
-            "tokens_in": self._count_tokens(prompt),
-            "modelused": model_instance.model,
-            "type": "image",
-            "created_at": datetime.now(timezone.utc)
-        }
 
-        # 3. Insertion en base
+
+    def insert_image_document(self, image_document: dict):
         res = self.db.insert_one(image_document)
         image_document["_id"] = res.inserted_id
         return image_document

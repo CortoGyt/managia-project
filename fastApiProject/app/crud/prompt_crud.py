@@ -20,114 +20,16 @@ MODEL_ID_MAPPING = {
 }
 
 class PromptCRUD:
-    def __init__(self, eden_client: EdenAIClient):
+    def __init__(self):
         self.db = MongoAccess().prompt_collection
-        self.eden_client = eden_client
-        self._encoding = tiktoken.get_encoding("cl100k_base")
 
-    def _count_tokens(self, text: str) -> int:
-        """Calcul simple des tokens."""
-        try:
-            return len(self._encoding.encode(text))
-        except Exception as e:
-            logger.warning(f"tiktoken failed, falling back to word count: {e}")
-            return len(text.split())
 
-    async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:
-        """Encode le fichier en base64 pour les modèles Vision."""
-        if file:
-            content = await file.read()
-            return {
-                "image_base64": base64.b64encode(content).decode("utf-8"),
-                "image_name": file.filename
-            }
-        return {"image_base64": None, "image_name": None}
 
-    async def create_prompt(
-        self,
-        model_instance,
-        user_prompt: str,
-        user_email: str,
-        page: str,
-        file: Optional[UploadFile] = None
-    ) -> Dict[str, Any]:
-        """Cycle complet : Fichier -> EdenAI -> Tokens -> MongoDB."""
-        file_data = await self._process_file(file)
-        tokens_in = self._count_tokens(user_prompt)
 
-        eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
-        generated_response = eden_res.get("generated_response", "")
-        tokens_out = self._count_tokens(generated_response)
 
-        document = {
-            "user_email": user_email,
-            "user_prompt": user_prompt,
-            "generated_response": generated_response,
-            "modelused": model_instance.model,
-            "page": page,
-            "image_name": file_data["image_name"],
-            "cost": eden_res.get("cost", 0.0),
-            "tokens_in": tokens_in,
-            "tokens_out": tokens_out,
-            "total_tokens": tokens_in + tokens_out,
-            "type": "text",
-            "created_at": datetime.now(timezone.utc)
-        }
 
-        result = self.db.insert_one(document)
-        document["_id"] = str(result.inserted_id)
-        return document
 
-    async def create_comparison(
-        self,
-        model_instance_1,
-        model_instance_2,
-        user_prompt: str,
-        user_email: str,
-        page: str,
-        file: Optional[UploadFile] = None
-    ) -> Dict[str, Any]:
-        """Parallel call to models and storage."""
-        file_data = await self._process_file(file)
-        tokens_in = self._count_tokens(user_prompt)
-        comparison_id = str(uuid.uuid4())
-        
-        eden_res_1, eden_res_2 = await asyncio.gather(
-            self.eden_client.call_factory_model(model_instance_1, user_prompt),
-            self.eden_client.call_factory_model(model_instance_2, user_prompt)
-        )
-        
-        responses = [
-            {
-                "model_id": model_instance_1.model,
-                "generated_response": eden_res_1.get("generated_response", ""),
-                "cost": eden_res_1.get("cost", 0.0),
-                "tokens_out": self._count_tokens(eden_res_1.get("generated_response", ""))
-            },
-            {
-                "model_id": model_instance_2.model,
-                "generated_response": eden_res_2.get("generated_response", ""),
-                "cost": eden_res_2.get("cost", 0.0),
-                "tokens_out": self._count_tokens(eden_res_2.get("generated_response", ""))
-            }
-        ]
-        
-        document = {
-            "comparison_id": comparison_id,
-            "user_email": user_email,
-            "user_prompt": user_prompt,
-            "responses": responses,
-            "page": page,
-            "image_name": file_data["image_name"],
-            "tokens_in": tokens_in,
-            "total_cost": responses[0]["cost"] + responses[1]["cost"],
-            "type": "comparison",
-            "created_at": datetime.now(timezone.utc)
-        }
-        
-        result = self.db.insert_one(document)
-        document["_id"] = str(result.inserted_id)
-        return document
+
 
     def get_prompts_by_user_model_page(self, email: str, model_id: str, page: str):
         model_variants = MODEL_ID_MAPPING.get(model_id, [model_id])

@@ -13,12 +13,8 @@ class SessionCRUD(BaseCRUD):
         doc = session_data.model_dump(by_alias=False)
         return self._insert(doc)
 
-    def get_all_sessions(self, roles: List[str], formateur_id: str = None) -> List[dict]:
-        if any(r in roles for r in ("SuperAdmin", "Admin")):
-            query = {}
-        else:
-            query = {"formateur_id": formateur_id}
-        return self._list(query, sort_field="start_time", sort_dir=-1)
+    def get_all_sessions(self, query: dict = None) -> List[dict]:
+        return self._list(query or {}, sort_field="start_time", sort_dir=-1)
 
     def get_session(self, session_id: str) -> dict:
         return self._get_by_id(session_id)
