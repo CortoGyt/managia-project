@@ -20,7 +20,7 @@ class PromptService:
         """Simple token count using tiktoken, fallback to word count."""
         try:
             return len(self._encoding.encode(text))
-        except Exception as e:
+        except (AttributeError, TypeError) as e:
             logger.warning(f"tiktoken failed, falling back to word count: {e}")
             return len(text.split())
 
@@ -159,6 +159,6 @@ class PromptService:
                 else str(x.get("created_at", "")),
                 reverse=True
             )
-        except Exception as e:
+        except (KeyError, TypeError, AttributeError) as e:
             logger.error(f"Sorting error: {e}")
         return items
