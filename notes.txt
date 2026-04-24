@@ -288,3 +288,20 @@ Unused/Obsolete Files
 
 No critical unused or obsolete code found; only minor cleanup needed.
 Rationale: Low impact, already in good shape.
+
+
+---------------------------------------------------------------------------------
+
+table
+
+1	Service Layer Separation	2-4 days	High	High	Highest	Foundation for maintainability, testability
+2	CRUD Pattern Consolidation (Base/Utils)	2-3 days	Med	High	Very High	DRY, less bugs, easier fixes
+3	Refactor Large Endpoints	2-3 days	Med	High	High	Readable, testable, less risk
+4	API Endpoint Consistency & Naming	1-2 days	Low-Med	Med	High	Less confusion, easier client use
+5	Model/Schema Consistency	1-2 days	Low-Med	Med	High	Better docs, fewer bugs
+6	Error Handling & Logging Consistency	1 day	Low-Med	Med	High	Debugging, security
+7	Test Coverage for New/Refactored Code	Ongoing (1-2d+)	Med	High	High	Prevents regressions
+8	Config & Dependency Management	1 day	Low	Med	Med	Cleaner deploys, less risk
+9	Security Improvements	0.5-1 day	Low	Med	Med	Already strong, just tweaks
+10	Documentation Completeness	1-2 days	Low	Low	Med	Onboarding, support
+11	Unused/Obsolete Files	0.5 day	Low	Low	Low	Already clean
