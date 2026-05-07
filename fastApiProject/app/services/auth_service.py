@@ -1,3 +1,7 @@
+from fastapi import HTTPException, status
+
+from app.connector.connectorBDD import MongoAccess
+from app.core.security import verify_sessions_token, hash_password
 from app.crud.users_crud import UserCRUD
 from app.core.exceptions import AuthenticationException, AuthorizationException
 from app.core.error_handler import log_security_event
@@ -47,3 +51,34 @@ class AuthService:
 
         logger.info(f"User {user_email} authenticated successfully")
         return user
+
+    def finalize_signup(self, token: str, password: str) -> dict:
+        try:
+            email = verify_sessions_token(token)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Le lien d'activation est invalide ou a expiré.",
+            )
+
+        db = MongoAccess().users_collection
+        user = db.find_one({"email": email})
+        if not user:
+            raise HTTPException(status_code=404, detail="Utilisateur non trouvé.")
+
+        if user.get("hashed_password") != "PENDING":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ce compte a déjà été configuré. Veuillez vous connecter normalement.",
+            )
+
+        result = db.update_one(
+            {"email": email},
+            {"$set": {"hashed_password": hash_password(password), "is_configured": True, "is_active": True}},
+        )
+        if result.modified_count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Erreur lors de la mise à jour du compte.",
+            )
+        return {"message": "Compte configuré avec succès."}
