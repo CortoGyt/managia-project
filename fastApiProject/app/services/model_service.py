@@ -17,10 +17,10 @@ class ModelService:
         return model_copy
 
     async def create_model(self, config: dict) -> str:
-        return await self.crud.create_model_config(config)
+        return self.crud.create_model_config(config)
 
     async def get_all_models(self) -> list:
-        models = await self.crud.list_models()
+        models = self.crud.list_models()
         return [self._transform(m) for m in models]
 
     def get_active_models(self) -> list:

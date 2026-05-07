@@ -4,20 +4,20 @@ from app.core.logger import get_logger
 logger = get_logger(__name__)
 
 _COLLECTIONS = [
-    {"name": "text_collection", "type": "Texte"},
-    {"name": "image_collection", "type": "Image"},
-    {"name": "video_collection", "type": "Vidéo"},
+    {"name": "prompt_db", "type": "Text"},
+    {"name": "image_db", "type": "Image"},
+    {"name": "video_db", "type": "Video"},
 ]
 
 
 class StatsService:
     def __init__(self):
-        self.db = MongoAccess()
+        self.db = MongoAccess().db
 
     async def get_global_usage(self, user_email: str) -> list:
         summary = []
         for col_info in _COLLECTIONS:
-            collection = getattr(self.db, col_info["name"])
+            collection = self.db[col_info["name"]]
             pipeline = [
                 {"$match": {"user_email": user_email}},
                 {
@@ -40,6 +40,6 @@ class StatsService:
                     }
                 },
             ]
-            results = await collection.aggregate(pipeline).to_list(length=100)
+            results = list(collection.aggregate(pipeline))
             summary.extend(results)
         return summary
