@@ -4,14 +4,14 @@ import pytest
 class TestCommentCreation:
     """Tests for comment creation endpoint using Form data."""
 
-    def test_create_comment_success(self, client, login_tokens, exemple_commentaire_test, doc_tracker):
+    def test_create_comment_success(self, client, login_tokens, sample_comment_data, doc_tracker):
         """Test successful comment creation as a Formateur using French keys."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.post(
             "/comments/",
-            data=exemple_commentaire_test,
+            data=sample_comment_data,
             headers=headers
         )
 
@@ -20,7 +20,7 @@ class TestCommentCreation:
 
         # Track for cleanup in commentaire_db
         comment_id = data.get("_id") or data.get("id")
-        doc_tracker.suivre("commentaire_db", comment_id)
+        doc_tracker.track("commentaire_db", comment_id)
 
     def test_create_comment_invalid_rating_boundaries(self, client, login_tokens):
         """Verify that ratings outside 1-5 are rejected with 422."""
@@ -91,7 +91,7 @@ class TestCommentDeletion:
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
         # Track for cleanup in commentaire_db (in case delete fails)
-        doc_tracker.suivre("commentaire_db", comment_id)
+        doc_tracker.track("commentaire_db", comment_id)
 
         # 2. Delete the comment
         del_res = client.delete(

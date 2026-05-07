@@ -49,12 +49,12 @@ class TestVideoFlow:
         data = response.json()
         video_id = data.get("id") or data.get("_id")
         assert video_id is not None
-        doc_tracker.suivre("video_db", video_id)
+        doc_tracker.track("video_db", video_id)
 
-    def test_get_videos_filtered_and_sorted(self, client, login_tokens, donnees_formateur):
+    def test_get_videos_filtered_and_sorted(self, client, login_tokens, formateur_credentials):
         """Verify email filtering and created_at sorting logic."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        user_email = donnees_formateur["email"].lower()
+        user_email = formateur_credentials["email"].lower()
         
         # Test with query parameters
         response = client.get(f"/videos?user_email={user_email}&sort=desc", headers=headers)
@@ -73,14 +73,14 @@ class TestVideoFlow:
                 if v1 and v2:
                     assert v1 >= v2
 
-    def test_delete_video(self, client, login_tokens, mongo_access, donnees_formateur):
+    def test_delete_video(self, client, login_tokens, mongo_access, formateur_credentials):
         """Manually insert a video doc and test its deletion."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
         # Insert into the correct collection and use the test user's email
         test_doc = {
             "filename": "cleanup_test.mp4",
-            "user_email": donnees_formateur["email"].lower(),
+            "user_email": formateur_credentials["email"].lower(),
             "prompt": "Test delete video",
             "video_url": "PENDING",
             "public_id": "mock_vid_123",

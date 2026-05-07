@@ -19,7 +19,7 @@ class TestOrganisationLifecycle:
         if response.status_code in [200, 201]:
             data = response.json()
             self.test_org_id = data.get("id") or data.get("_id")
-            doc_tracker.suivre("organismes", self.test_org_id)
+            doc_tracker.track("organismes", self.test_org_id)
         else:
             # Fallback if already exists or creation failed
             self.test_org_id = "000000000000000000000000" 
@@ -35,7 +35,7 @@ class TestOrganisationLifecycle:
         }
         response = client.post("/organisations", json=new_org, headers=headers)
         assert response.status_code in [200, 201]
-        doc_tracker.suivre("organismes", response.json().get("id") or response.json().get("_id"))
+        doc_tracker.track("organismes", response.json().get("id") or response.json().get("_id"))
 
     def test_create_org_forbidden_for_trainer(self, client, login_tokens):
         """Verify trainers (formateurs) are blocked from creating organizations."""

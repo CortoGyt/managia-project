@@ -12,40 +12,22 @@ usage_crud = UsageCRUD()
 @router.get("/my-usage", response_model=UserGlobalUsage)
 async def get_my_usage(current_user = Security(get_current_user)):
     """
-    Récupère le bilan de consommation globale de l'utilisateur connecté.
+    Returns the global usage summary for the currently authenticated user.
 
-    Cette route interroge le service CRUD pour compiler les données d'utilisation 
-    à travers tous les types de médias (LLM, Génération d'images, Vidéos). Elle 
-    permet d'afficher des indicateurs clés comme le coût total et le volume de tokens.
-
-    
-
-    Args:
-        current_user (User): L'utilisateur authentifié injecté par le système de sécurité.
-
-    Raises:
-        HTTPException: En cas de problème de récupération des données dans les différentes collections.
-
-    Returns:
-        UserGlobalUsage: Un objet structuré contenant le récapitulatif financier et technique de l'usage.
+    Aggregates usage data across all media types (LLM, image generation, video generation)
+    and returns key metrics such as total cost and token volume.
     """
     return await usage_crud.get_all_user_usage(current_user.email)
 
 @router.get("/hierarchy", response_model=dict)
 async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
     """
-    Récupère les données d'utilisation selon la hiérarchie des rôles.
+    Returns usage data scoped by the current user's role hierarchy.
 
-    - SuperAdmin: Voit l'utilisation de TOUS les utilisateurs
-    - Admin: Voit l'utilisation de tous les utilisateurs de son organisme
-    - Formateur: Voit l'utilisation de tous les utilisateurs de son groupe
-    - Formé: Voit uniquement sa propre utilisation
-
-    Args:
-        current_user (User): L'utilisateur authentifié injecté par le système de sécurité.
-
-    Returns:
-        dict: Les données d'utilisation avec total_cost, total_requests, details, et access_level.
+    - SuperAdmin: sees usage for ALL users
+    - Admin: sees usage for all users in their organisation
+    - Formateur: sees usage for all users in their group
+    - Formé: sees only their own usage
     """
     return await usage_crud.get_usage_by_role_hierarchy(
         current_user_email=current_user.email,
@@ -57,21 +39,13 @@ async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
 @router.get("/hierarchy-options", response_model=dict)
 async def get_hierarchy_filtering_options(current_user = Security(get_current_user)):
     """
-    Récupère les options de filtrage disponibles pour la page d'utilisation.
-    
-    Retourne les organisations, groupes et utilisateurs que l'utilisateur peut consulter
-    en fonction de son rôle:
-    
-    - SuperAdmin: Toutes les organisations, tous les groupes, tous les utilisateurs
-    - Admin: Leur organisation, les groupes de leur organisation, les utilisateurs de leur organisation
-    - Formateur: Leur groupe, les utilisateurs de leur groupe
-    - Formé: Seulement eux-mêmes
+    Returns the available filtering options for the usage dashboard.
 
-    Args:
-        current_user (User): L'utilisateur authentifié.
-
-    Returns:
-        dict: Available filter options organized by type (organization, group, user).
+    Scoped by role:
+    - SuperAdmin: all organisations, all groups, all users
+    - Admin: their organisation, groups in their org, users in their org
+    - Formateur: their group, users in their group
+    - Formé: only themselves
     """
     try:
         logger.info(f"[USAGE OPTIONS] Fetching hierarchy options for user: {current_user.email}, roles: {current_user.roles}")
@@ -94,22 +68,14 @@ async def get_usage_by_filter(
     current_user = Security(get_current_user)
 ):
     """
-    Récupère les données d'utilisation filtrées par une entité spécifique.
-    
-    Permet de filtrer par:
-    - organization: Une organisation spécifique (SuperAdmin et Admin seulement)
-    - group: Un groupe spécifique (SuperAdmin, Admin du même org, et Formateur du groupe)
-    - user: Un utilisateur spécifique (SuperAdmin, Admin de l'org, Formateur du groupe, ou self)
-    
-    Si no filter specified, retourne les données selon la hiérarchie des rôles par défaut.
+    Returns usage data filtered by a specific entity.
 
-    Args:
-        filter_type (str): Type de filtre - "organization", "group", ou "user"
-        filter_id (str): ID ou email de l'entité à filtrer
-        current_user (User): L'utilisateur authentifié.
+    Filter types:
+    - organization: a specific organisation (SuperAdmin and Admin only)
+    - group: a specific group (SuperAdmin, Admin of the same org, Formateur of the group)
+    - user: a specific user (SuperAdmin, Admin of the org, Formateur of the group, or self)
 
-    Returns:
-        dict: Usage data filtered by the specified entity with access_level and filtered_by info.
+    If no filter is specified, returns data scoped by the user's role hierarchy.
     """
     try:
         logger.info(f"[USAGE FILTERED] Filtering usage for {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")

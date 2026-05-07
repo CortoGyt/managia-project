@@ -28,7 +28,7 @@ class TestUserLifecycle:
         
         # Track the ID for automatic cleanup
         user_id = data.get("id") or data.get("_id")
-        doc_tracker.suivre("users", user_id)
+        doc_tracker.track("users", user_id)
         assert data["email"] == unique_email
 
     def test_rbac_restrictions(self, client, login_tokens):
@@ -41,19 +41,19 @@ class TestUserLifecycle:
             # Expecting Forbidden (403) or Unauthorized (401)
             assert response.status_code in [401, 403], f"Role {role} should not be able to create users"
 
-    def test_get_user_by_email(self, client, login_tokens, donnees_superadmin):
+    def test_get_user_by_email(self, client, login_tokens, superadmin_credentials):
         """Verify we can retrieve a specific user profile."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        email = donnees_superadmin["email"]
+        email = superadmin_credentials["email"]
         
         response = client.get(f"/users/management/user/{email}", headers=headers)
         assert response.status_code == 200
         assert response.json()["email"] == email
 
-    def test_update_user_flow(self, client, login_tokens, donnees_superadmin):
+    def test_update_user_flow(self, client, login_tokens, superadmin_credentials):
         """Test updating user roles and handle common API limitations."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        email = donnees_superadmin["email"]
+        email = superadmin_credentials["email"]
         
         update_payload = {"roles": ["Admin", "Formateur"]}
         response = client.put(f"/users/management/update/{email}", json=update_payload, headers=headers)
@@ -83,7 +83,7 @@ class TestUserLifecycle:
         assert create_resp.status_code in [200, 201], f"Expected 200/201, got {create_resp.status_code} with body: {create_resp.text}"
         data = create_resp.json()
         user_id = data.get("id") or data.get("_id")
-        doc_tracker.suivre("users", user_id)
+        doc_tracker.track("users", user_id)
         # 2. Delete the user
         response = client.delete(f"/users/management/delete/{unique_email}", headers=headers)
         assert response.status_code in [200, 204]

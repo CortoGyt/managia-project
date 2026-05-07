@@ -20,7 +20,7 @@ def ensure_test_doc(mongo_access, doc_tracker):
     )
     # Track for cleanup if it's a new insertion
     if result.upserted_id:
-        doc_tracker.suivre("documentation", result.upserted_id)
+        doc_tracker.track("documentation", result.upserted_id)
 
 @pytest.mark.documentation
 class TestDocumentationRetrieval:

@@ -7,13 +7,13 @@ from app.core.security import hash_password
 class TestLoginEndpoints:
     """Tests for the /login endpoints aligned with localized conftest."""
 
-    def test_login_success_with_valid_credentials(self, client, donnees_superadmin):
+    def test_login_success_with_valid_credentials(self, client, superadmin_credentials):
         """Test successful login with valid credentials (from localized fixture)."""
         response = client.post(
             "/auth/token",
             data={
-                "username": donnees_superadmin["email"],
-                "password": donnees_superadmin["password"]
+                "username": superadmin_credentials["email"],
+                "password": superadmin_credentials["password"]
             }
         )
         assert response.status_code == 200
@@ -21,12 +21,12 @@ class TestLoginEndpoints:
         assert "access_token" in data
         assert data["token_type"].lower() == "bearer"
 
-    def test_login_fails_with_invalid_password(self, client, donnees_superadmin):
+    def test_login_fails_with_invalid_password(self, client, superadmin_credentials):
         """Test login fails with incorrect password."""
         response = client.post(
             "/auth/token",
             data={
-                "username": donnees_superadmin["email"],
+                "username": superadmin_credentials["email"],
                 "password": "WrongPassword123!"
             }
         )
@@ -60,7 +60,7 @@ class TestLoginEndpoints:
         # Insert/replace and track for cleanup in users_db
         mongo_access.users_collection.replace_one({"email": email}, user_data, upsert=True)
         db_user = mongo_access.users_collection.find_one({"email": email})
-        doc_tracker.suivre("users_db", db_user["_id"])
+        doc_tracker.track("users_db", db_user["_id"])
         response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 
@@ -81,7 +81,7 @@ class TestLoginEndpoints:
         assert response.status_code == 200
 
     @pytest.mark.performance
-    def test_multiple_login_attempts_rate_limited(self, client, donnees_superadmin):
+    def test_multiple_login_attempts_rate_limited(self, client, superadmin_credentials):
         """Verifies rate limiting triggers 429."""
         if os.getenv("CI") == "true" and os.getenv("SKIP_SLOW_TESTS") == "true":
             pytest.skip("Skipping rate limit test in CI")
@@ -90,7 +90,7 @@ class TestLoginEndpoints:
         for _ in range(25):
             response = client.post(
                 "/auth/token",
-                data={"username": donnees_superadmin["email"], "password": "wrong"}
+                data={"username": superadmin_credentials["email"], "password": "wrong"}
             )
             if response.status_code == 429:
                 rate_limited = True
@@ -100,14 +100,14 @@ class TestLoginEndpoints:
         # Cleanup: wait for bucket to refill so subsequent tests aren't blocked
         time.sleep(65) 
 
-    def test_login_case_insensitive_email(self, client, donnees_superadmin):
+    def test_login_case_insensitive_email(self, client, superadmin_credentials):
         """Test that email login is case-insensitive."""
-        upper_email = donnees_superadmin["email"].upper()
+        upper_email = superadmin_credentials["email"].upper()
         response = client.post(
             "/auth/token",
             data={
                 "username": upper_email, 
-                "password": donnees_superadmin["password"]
+                "password": superadmin_credentials["password"]
             }
         )
         assert response.status_code == 200
