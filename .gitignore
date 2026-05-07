@@ -20,3 +20,4 @@ fastApiProject/test_init_collection.py
 mongo-backup/
 logs/
 *.log
+notes.txt

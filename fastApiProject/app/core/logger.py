@@ -5,7 +5,11 @@ Configuración de logging estructurado para la aplicación.
 import logging
 import logging.handlers
 import os
+from contextvars import ContextVar
 from datetime import datetime
+
+# Per-request ID injected by middleware
+request_id_var: ContextVar[str] = ContextVar('request_id', default='-')
 
 # Create logs directory if it doesn't exist
 LOGS_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'logs')
@@ -20,6 +24,7 @@ class JSONFormatter(logging.Formatter):
             'timestamp': datetime.utcnow().isoformat(),
             'level': record.levelname,
             'logger': record.name,
+            'request_id': request_id_var.get(),
             'message': record.getMessage(),
             'module': record.module,
             'function': record.funcName,
@@ -50,6 +55,16 @@ def get_logger(name: str) -> logging.Logger:
     console_handler.setLevel(logging.INFO)
     console_formatter = logging.Formatter(
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+
+    class RequestIdFilter(logging.Filter):
+        def filter(self, record):
+            record.request_id = request_id_var.get()
+            return True
+
+    console_handler.addFilter(RequestIdFilter())
+    console_formatter = logging.Formatter(
+        '%(asctime)s [%(request_id)s] - %(name)s - %(levelname)s - %(message)s'
     )
     console_handler.setFormatter(console_formatter)
     

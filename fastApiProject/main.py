@@ -9,6 +9,7 @@ except ImportError:
         pass
 
 import os
+import uuid
 import openai
 from openai import OpenAI
 
@@ -23,6 +24,7 @@ from slowapi.errors import RateLimitExceeded
 from fastapi.responses import JSONResponse
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
+from app.core.logger import request_id_var
 from app.core.exceptions import AppException
 from app.core.error_handler import app_exception_handler, validation_exception_handler
 from app.api.endpoints import (
@@ -67,6 +69,16 @@ app.add_exception_handler(RateLimitExceeded, lambda request, exc: JSONResponse(
 # --- Global exception handlers for consistent error handling ---
 app.add_exception_handler(AppException, app_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
+
+# --- Request ID Middleware ---
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    req_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+    token = request_id_var.set(req_id)
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = req_id
+    request_id_var.reset(token)
+    return response
 
 # Initialize MongoDB
 mongo_access = MongoAccess()

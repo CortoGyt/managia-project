@@ -39,6 +39,9 @@ class Settings(BaseSettings):
 
     EDEN_API_KEY: Optional[str] = os.getenv("EDEN_API_KEY")
 
+    SUPERADMIN_EMAIL: Optional[str] = os.getenv("SUPERADMIN_EMAIL")
+    SUPERADMIN_PASSWORD: Optional[str] = os.getenv("SUPERADMIN_PASSWORD")
+
     # OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
     # OPENAI_ORG: Optional[str] = os.getenv("OPENAI_ORG")
 

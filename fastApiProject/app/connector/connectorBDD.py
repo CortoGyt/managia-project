@@ -110,7 +110,7 @@ class MongoAccess:
                 logger.error(f"Seeding error for {col_name}: {e}")
 
     def create_superadmin(self):
-        email, pwd = os.getenv("SUPERADMIN_EMAIL"), os.getenv("SUPERADMIN_PASSWORD")
+        email, pwd = settings.SUPERADMIN_EMAIL, settings.SUPERADMIN_PASSWORD
         if email and pwd and not self.users_collection.find_one({"email": email}):
             self.users_collection.insert_one({
                 "email": email,

@@ -75,19 +75,6 @@ Use Optional and default values consistently for all optional fields.
 
 -------------------------------------------------------------------------
 
-Here are findings for unused or obsolete files:
-
-credentials.exemple.json in app/connector/ is a template/example file, not used at runtime. Keep for documentation, but not needed in production.
-testcommand.md in tests/ is a helper for test commands, not code. Keep for developer reference, but not needed in deployment.
-All test_*.py files in tests/ and unit_tests/ are test files, not obsolete.
-No files named deprecated, old, legacy, unused, or similar were found.
-No .bak, .tmp, or backup files detected.
-All config and seed files in app/connector/ (e.g., models_config.json, organismes_seed.json) are likely used for setup or seeding.
-Conclusion:
-No critical unused or obsolete code files found. Only example/template and documentation files could be excluded from production builds.
-
--------------------------------------------------------------------------
-
 Your error handling and logging practices are robust and consistent:
 
 Strengths:
@@ -100,7 +87,6 @@ Endpoints use try/except with logging and raise appropriate exceptions.
 Validation errors are logged in detail but only safe messages are returned to clients.
 Minor improvements:
 
-Ensure all endpoints consistently use the custom exceptions (not just HTTPException) for internal errors.
 Always include context (request ID, user, etc.) in logs for traceability.
 Review for any direct print or missing logger usage in new code.
 Overall, your error handling and logging are well-architected and production-ready.
@@ -140,12 +126,10 @@ Docker and README.md instruct users to configure environment variables properly.
 Some endpoints and modules (e.g., OpenAI, Mailgun, EdenAI) also load their keys from env.
 Improvements:
 
-Remove any redundant load_dotenv() calls from endpoint files; load once at app startup.
 Ensure all sensitive values (API keys, passwords) are never committed to git or logs.
-Consider using a single source of truth for config (always via Settings), not direct os.getenv in business logic.
 If deploying to production, use Docker secrets or a secrets manager for sensitive values.
 Summary:
-Your config management is robust, secure, and maintainable. Only minor cleanup (centralizing config access, removing redundant dotenv loads) is recommended.
+Your config management is robust, secure, and maintainable. Redundant dotenv calls removed, config centralized via Settings.
 
 -------------------------------------------------------------------------
 
@@ -188,9 +172,8 @@ Improvements:
 Ensure secure=True for cookies in production (already present, but double-check deployment).
 Periodically audit dependencies for vulnerabilities.
 Consider adding CSRF protection if you support browser-based sessions.
-Review all endpoints for consistent use of custom exceptions (not just HTTPException).
 Summary:
-Your security posture is strong and follows best practices for modern FastAPI apps. Only minor improvements (CSRF, dependency audits, exception consistency) are recommended.
+Your security posture is strong. str(e) info leaks fixed, debug endpoint role check enforced via require_roles.
 
 -------------------------------------------------------------------------
 
@@ -222,12 +205,11 @@ Your documentation is solid and covers setup, usage, and API reference. Expandin
 3	Refactor Large Endpoints	Improves readability/testability
 4	API Endpoint Consistency	Easier for clients, less confusion
 5	Model/Schema Consistency	Better docs, fewer bugs
-6	Error Handling & Logging	Debugging, security
+6	Error Handling & Logging	Debugging, security (add request ID to logs)
 7	Test Coverage	Prevents regressions
-8	Config & Dependency Management	Cleaner deploys, less risk
-9	Security Improvements	Already strong, minor tweaks
+8	Config & Dependency Management	Split dev deps, audit packages, Docker secrets
+9	Security Improvements	CSRF protection, cookie samesite env-aware
 10	Documentation Completeness	Onboarding, support
-11	Unused/Obsolete Files	Already clean
 
 Here is a prioritized ranking of the issues and recommendations from your review, ordered by importance to fix (highest impact on maintainability, safety, and scalability comes first):
 
@@ -261,7 +243,6 @@ Use Optional and default values consistently.
 Rationale: Consistent models improve developer experience and API documentation quality.
 Error Handling & Logging Consistency
 
-Ensure all endpoints use custom exceptions (not just HTTPException).
 Always include context (request ID, user, etc.) in logs.
 Rationale: Consistent error handling and logging are critical for debugging and security.
 Test Coverage for New/Refactored Code
@@ -271,25 +252,20 @@ Consider adding coverage reports to identify untested code.
 Rationale: High test coverage prevents regressions and ensures reliability.
 Configuration & Dependency Management
 
-Remove redundant load_dotenv() calls; centralize config access.
-Split dev/test dependencies, audit for unused/outdated packages, automate security checks.
+Split dev/test dependencies into requirements-dev.txt.
+Periodically audit for unused/outdated packages.
+Automate security checks (pip-audit or safety).
 Rationale: Clean config and dependency management reduces risk and improves deployment.
 Security Improvements
 
-Double-check secure=True for cookies in production.
 Consider CSRF protection if browser-based sessions are supported.
+Make cookie samesite/secure environment-aware (dev vs prod).
 Rationale: Security is always important, but your current posture is already strong.
 Documentation Completeness
 
 Expand Markdown docs with usage examples and endpoint details.
 Add CONTRIBUTING.md and troubleshooting/FAQ sections.
 Rationale: Good docs help onboarding and reduce support burden, but are less urgent than code structure and safety.
-Unused/Obsolete Files
-
-No critical unused or obsolete code found; only minor cleanup needed.
-Rationale: Low impact, already in good shape.
-
-
 ---------------------------------------------------------------------------------
 
 table
@@ -301,7 +277,6 @@ table
 5	Model/Schema Consistency	1-2 days	Low-Med	Med	High	Better docs, fewer bugs
 6	Error Handling & Logging Consistency	1 day	Low-Med	Med	High	Debugging, security
 7	Test Coverage for New/Refactored Code	Ongoing (1-2d+)	Med	High	High	Prevents regressions
-8	Config & Dependency Management	1 day	Low	Med	Med	Cleaner deploys, less risk
-9	Security Improvements	0.5-1 day	Low	Med	Med	Already strong, just tweaks
+8	Config & Dependency Management	0.5 day	Low	Med	Med	Split dev deps, audit packages, Docker secrets
+9	Security Improvements	0.5 day	Low	Med	Med	CSRF, cookie samesite env-aware
 10	Documentation Completeness	1-2 days	Low	Low	Med	Onboarding, support
-11	Unused/Obsolete Files	0.5 day	Low	Low	Low	Already clean

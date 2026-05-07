@@ -1,4 +1,3 @@
-import os
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query
 from app.api.dependencies import require_roles
