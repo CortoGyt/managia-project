@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from app.auth.oauth2 import create_session_token
 from app.connector.connectorBDD import MongoAccess
 from app.crud.users_crud import UserCRUD
+from app.core.exceptions import ResourceNotFoundException
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
 
@@ -82,6 +83,13 @@ class UserService:
             if formatted:
                 result.append(formatted)
         return result
+
+    def _get_user_or_none(self, email: str) -> Optional[dict]:
+        """Return user dict or None (never raises)."""
+        try:
+            return self.crud.get_user_by_email(email)
+        except ResourceNotFoundException:
+            return None
 
     # --- Role hierarchy ---
 
@@ -255,7 +263,7 @@ class UserService:
         )
         self.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
 
-        if self.crud.get_user_by_email(user_data.email):
+        if self._get_user_or_none(user_data.email):
             raise HTTPException(status_code=400, detail="User already exists")
 
         new_user = self.crud.create_user(user_data)
@@ -265,7 +273,7 @@ class UserService:
 
     def managed_update_user(self, current_user_email: str, user_email: str, user_data: UserUpdate) -> UserDisplay:
         current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self.crud.get_user_by_email(user_email)
+        target_user = self._get_user_or_none(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")
         self._check_management_permission(current_user_obj, target_user, "update")
@@ -274,7 +282,7 @@ class UserService:
 
     def managed_delete_user(self, current_user_email: str, user_email: str) -> dict:
         current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self.crud.get_user_by_email(user_email)
+        target_user = self._get_user_or_none(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")
         if user_email == current_user_email:
@@ -288,7 +296,7 @@ class UserService:
 
     def managed_get_user(self, current_user_email: str, user_email: str) -> UserDisplay:
         current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self.crud.get_user_by_email(user_email)
+        target_user = self._get_user_or_none(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")
         if "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -304,7 +312,7 @@ class UserService:
 
     def managed_send_password_reset(self, current_user_email: str, user_email: str) -> dict:
         current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self.crud.get_user_by_email(user_email)
+        target_user = self._get_user_or_none(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")
         self._check_management_permission(current_user_obj, target_user, "send password reset to")
