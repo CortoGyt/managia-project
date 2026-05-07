@@ -6,6 +6,8 @@ services:
       - "27017:27017"
     volumes:
       - mongodb-data:/data/db
+    env_file:
+      - ./fastApiProject/.env
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
