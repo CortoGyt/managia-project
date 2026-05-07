@@ -2,6 +2,9 @@ from fastapi import APIRouter, Security
 from app.api.dependencies import get_current_user
 from app.models.usage_model import UserGlobalUsage
 from app.crud.usage_crud import UsageCRUD
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter()
 usage_crud = UsageCRUD()
@@ -70,9 +73,6 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
     Returns:
         dict: Available filter options organized by type (organization, group, user).
     """
-    from app.core.logger import get_logger
-    logger = get_logger(__name__)
-    
     try:
         logger.info(f"[USAGE OPTIONS] Fetching hierarchy options for user: {current_user.email}, roles: {current_user.roles}")
         result = usage_crud.get_hierarchy_options(
@@ -111,9 +111,6 @@ async def get_usage_by_filter(
     Returns:
         dict: Usage data filtered by the specified entity with access_level and filtered_by info.
     """
-    from app.core.logger import get_logger
-    logger = get_logger(__name__)
-    
     try:
         logger.info(f"[USAGE FILTERED] Filtering usage for {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")
         result = usage_crud.get_usage_by_filter(
