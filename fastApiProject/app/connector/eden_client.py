@@ -84,12 +84,6 @@ class EdenAIClient:
         response = await edenai_post_with_retry(url, self._headers, payload)
         data = response.json()
 
-        # --- DEBUG PRINT: What is actually in the response? ---
-        # print("\n" + "="*50)
-        # print(f"DEBUG RAW EDEN RESPONSE FOR {provider.upper()}:")
-        # print(data)
-        # print("="*50 + "\n", flush=True)
-
         class_name = ai_model_instance.__class__.__name__.lower()
         logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
 

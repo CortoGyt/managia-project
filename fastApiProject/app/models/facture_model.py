@@ -4,7 +4,7 @@ from datetime import datetime
 
 
 class LigneFacture(BaseModel):
-    """Modèle pour une ligne de facture."""
+    """Model for a single invoice line item."""
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -20,7 +20,7 @@ class LigneFacture(BaseModel):
 
 
 class FactureCreate(BaseModel):
-    """Modèle pour la création d'une facture."""
+    """Request model for creating an invoice."""
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -40,7 +40,7 @@ class FactureCreate(BaseModel):
 
 
 class FactureDisplay(BaseModel):
-    """Modèle pour l'affichage d'une facture."""
+    """Invoice model for API responses."""
     model_config = ConfigDict(populate_by_name=True)
     numero: str
     emetteur_id: str

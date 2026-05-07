@@ -99,16 +99,16 @@ async def validation_exception_handler(
     request_id = request.headers.get("X-Request-ID", "unknown")
     
     # Log detailed validation errors
-    logger.error(f"🔴 VALIDATION ERROR on {request.url.path}")
-    logger.error(f"Validation error [request_id={request_id}]: {len(exc.errors())} error(s) in request")
-    
+    logger.error(
+        f"Validation error [request_id={request_id}]: {len(exc.errors())} error(s) in request on {request.url.path}"
+    )
+
     # Extract field errors for client response
     field_errors = []
     for error in exc.errors():
-        logger.error(f"  ❌ Location: {error['loc']}")
-        logger.error(f"     Message: {error['msg']}")
-        logger.error(f"     Type: {error['type']}")
-        logger.error(f"     Full: {error}")
+        logger.error(
+            f"Validation field error: loc={error['loc']} msg={error['msg']} type={error['type']}"
+        )
         
         # Build user-friendly field error
         field_path = " → ".join(str(loc) for loc in error['loc'])

@@ -5,11 +5,15 @@ from app.factory.domain.models.video import VideoModel
 from app.factory.domain.exceptions import ModelNotFoundError, UnsupportedModelTypeError
 from app.factory.domain.ports.model_config_repository import ModelConfigRepository
 from app.factory.domain.models.base import AIModel
+from app.core.logger import get_logger
 import inspect
+
+logger = get_logger(__name__)
+
 
 class AIModelFactory:
     """
-    Factory pour instancier dynamiquement les modèles d'IA (Texte, Image, Vidéo).
+    Factory for dynamically instantiating AI models (Text, Image, Video).
     """
 
     MODEL_MAP: Dict[str, Type[AIModel]] = {
@@ -26,36 +30,30 @@ class AIModelFactory:
 
     async def create(self, model_id: str) -> AIModel:
         """
-        Récupère la config en base et retourne l'objet modèle prêt à l'emploi.
+        Retrieves config from the database and returns a ready-to-use model instance.
         """
-        print(f"\n[DEBUG FACTORY] --- Starting create for model_id: {model_id} ---")
-        
-        # Récupération de la configuration
+        logger.debug(f"[FACTORY] Starting create for model_id: {model_id}")
+
         config = await self.config_repo.get_by_id(model_id)
-        print(f"[DEBUG FACTORY] Config retrieved: {'Success' if config else 'None'}")
+        logger.debug(f"[FACTORY] Config retrieved: {'Success' if config else 'None'}")
 
         if not config:
-            print(f"[DEBUG FACTORY] Attempting fallback to get_by_path for: {model_id}")
+            logger.debug(f"[FACTORY] Attempting fallback to get_by_path for: {model_id}")
             config = await self.config_repo.get_by_path(model_id)
-            
-        if not config:
-            raise ModelNotFoundError(f"Configuration introuvable pour le modèle : {model_id}")
 
-        # 2. Détermination du type et instanciation
+        if not config:
+            raise ModelNotFoundError(f"No configuration found for model: {model_id}")
+
         raw_type = config.get("type", "").lower()
         ModelClass = self.MODEL_MAP.get(raw_type)
-        print(f"[DEBUG FACTORY] Model type identified: {raw_type} -> Class: {ModelClass.__name__ if ModelClass else 'None'}")
+        logger.debug(f"[FACTORY] Model type: {raw_type} -> Class: {ModelClass.__name__ if ModelClass else 'None'}")
 
         if not ModelClass:
-            raise UnsupportedModelTypeError(f"Le type de modèle '{raw_type}' n'est pas supporté.")
+            raise UnsupportedModelTypeError(f"Unsupported model type: '{raw_type}'")
 
-        # 3. Instanciation
         instance = ModelClass(config)
-        
-        # CRITICAL CHECK: Is the instance we are returning a coroutine?
+
         is_coro = inspect.iscoroutine(instance)
-        print(f"[DEBUG FACTORY] Final Instance type: {type(instance)}")
-        print(f"[DEBUG FACTORY] Is Coroutine? {is_coro}")
-        print(f"[DEBUG FACTORY] ---------------------------------------------\n")
+        logger.debug(f"[FACTORY] Instance type: {type(instance).__name__}, is_coroutine: {is_coro}")
 
         return instance

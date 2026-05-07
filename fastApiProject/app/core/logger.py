@@ -1,5 +1,5 @@
 """
-Configuración de logging estructurado para la aplicación.
+Structured logging configuration for the application.
 """
 
 import logging
