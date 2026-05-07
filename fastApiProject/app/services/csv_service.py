@@ -1,0 +1,290 @@
+import io
+from datetime import datetime
+from typing import List
+
+import pandas as pd
+
+from app.connector.connectorBDD import MongoAccess
+from app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
+from app.core.error_handler import log_file_operation
+from app.core.exceptions import InvalidFileException, ValidationException
+from app.core.logger import get_logger
+from app.core.validators import validate_email
+
+logger = get_logger(__name__)
+
+
+class CsvService:
+    # NOTE: CsvService accesses MongoDB directly (bypasses CRUD layer) because CSV import
+    # requires raw user creation (hashed_password="PENDING") and group upserts that don't
+    # map to existing CRUD methods. This is an intentional exception to the service→CRUD pattern.
+    def __init__(self):
+        self.mongo_access = MongoAccess()
+
+
+    def process_preview(self, filename: str, content: bytes) -> dict:
+        """Validate, parse and return a grouped preview of the CSV."""
+        self._validate_file_format(filename)
+        self._validate_file_size(filename, content)
+        df = self._parse_csv(filename, content)
+        self._validate_columns(filename, df)
+        df = self._clean_dataframe(df)
+        grouped_data = self._group_rows(df)
+        invalid_count = int((df['formateur_email_error'] | df['email_error']).sum())
+
+        logger.info(f"CSV processed successfully: {len(grouped_data)} rows, {invalid_count} invalid emails")
+
+        return {
+            "success": True,
+            "count": len(grouped_data),
+            "invalid_emails": invalid_count,
+            "preview": grouped_data,
+        }
+
+
+    def confirm_import(self, data: List[dict]) -> dict:
+        """Persist previewed CSV data into MongoDB."""
+        if not data:
+            log_file_operation("import", error="empty_data")
+            raise ValidationException(
+                "Import data cannot be empty",
+                log_details="Empty data provided for import",
+            )
+
+        db = self.mongo_access.db
+        users_col = db.users_db
+        group_col = db.group_db
+        summary = {"users": 0, "groups": 0, "errors": []}
+
+        groups_dict = self._group_by_groupe(data, summary)
+
+        for groupe, group_data in groups_dict.items():
+            self._process_group(groupe, group_data, users_col, group_col, summary)
+
+        logger.info(
+            f"CSV import completed: {summary['users']} users, {summary['groups']} groups"
+        )
+        return {"success": True, "message": "Synchronisation terminée", "details": summary}
+
+
+    def _validate_file_format(self, filename: str) -> None:
+        if not filename or not filename.endswith(".csv"):
+            log_file_operation("upload", filename, error="invalid_format")
+            raise InvalidFileException(
+                "File must be in CSV format",
+                log_details=f"Invalid file format: {filename}",
+            )
+
+    def _validate_file_size(self, filename: str, content: bytes) -> None:
+        if len(content) > MAX_FILE_SIZE_BYTES:
+            log_file_operation("upload", filename, size=len(content), error="file_too_large")
+            raise InvalidFileException(
+                f"File size exceeds maximum allowed ({MAX_FILE_SIZE_BYTES / 1024 / 1024:.1f}MB)",
+                log_details=f"File too large: {len(content)} bytes",
+            )
+
+
+    def _parse_csv(self, filename: str, content: bytes) -> pd.DataFrame:
+        try:
+            return pd.read_csv(io.BytesIO(content), encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            log_file_operation("parse", filename, error="encoding_error")
+            raise InvalidFileException(
+                "UTF-8 encoding required",
+                log_details=f"CSV encoding error - UTF-8 expected: {filename}",
+            )
+        except pd.errors.EmptyDataError:
+            log_file_operation("parse", filename, error="empty_file")
+            raise InvalidFileException(
+                "CSV file is empty",
+                log_details=f"CSV is empty: {filename}",
+            )
+        except pd.errors.ParserError as e:
+            log_file_operation("parse", filename, error="parser_error")
+            raise InvalidFileException(
+                "Invalid CSV format",
+                log_details=f"CSV parsing error: {str(e)[:200]}",
+            )
+
+    def _validate_columns(self, filename: str, df: pd.DataFrame) -> None:
+        missing = [c for c in CSV_REQUIRED_COLUMNS if c not in df.columns]
+        if missing:
+            log_file_operation("validate", filename, error="missing_columns")
+            raise ValidationException(
+                f"Required columns missing: {', '.join(missing)}",
+                log_details=f"Missing columns in CSV: {missing}",
+            )
+
+
+    def _clean_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.dropna(how="all")
+        df = df.fillna("")
+        df = df.apply(lambda x: x.str.strip() if x.dtype == "object" else x)
+
+        df["Groupe"] = df["Groupe"].replace("", float("nan")).ffill().fillna("")
+
+        df["Formateur_NOM"] = df["Formateur_NOM"].str.upper()
+        df["Eleve_NOM"] = df["Eleve_NOM"].str.upper()
+        df["Formateur_Prénom"] = df["Formateur_Prénom"].str.title()
+        df["Eleve_Prenom"] = df["Eleve_Prenom"].str.title()
+        df["Formateur_mail"] = df["Formateur_mail"].str.lower()
+        df["Eleve_Mail"] = df["Eleve_Mail"].str.lower()
+
+        df["formateur_email_error"] = ~df["Formateur_mail"].str.match(EMAIL_REGEX)
+        df["email_error"] = ~df["Eleve_Mail"].str.match(EMAIL_REGEX)
+        return df
+
+    def _group_rows(self, df: pd.DataFrame) -> list:
+        grouped_data = []
+        seen_groups: set = set()
+
+        for _, row in df.iterrows():
+            groupe = row.get("Groupe", "").strip()
+            if not groupe:
+                continue
+
+            if groupe not in seen_groups:
+                seen_groups.add(groupe)
+                formateur_email = row.get("Formateur_mail", "").strip()
+                if formateur_email:
+                    grouped_data.append({
+                        "Groupe": groupe,
+                        "Formateur_NOM": row.get("Formateur_NOM", ""),
+                        "Formateur_Prénom": row.get("Formateur_Prénom", ""),
+                        "Formateur_mail": formateur_email,
+                        "Eleve_NOM": row.get("Eleve_NOM", ""),
+                        "Eleve_Prenom": row.get("Eleve_Prenom", ""),
+                        "Eleve_Mail": row.get("Eleve_Mail", ""),
+                        "formateur_email_error": row.get("formateur_email_error", False),
+                        "email_error": row.get("email_error", False),
+                        "type": "formateur",
+                    })
+
+            eleve_email = row.get("Eleve_Mail", "").strip()
+            if eleve_email:
+                grouped_data.append({
+                    "Groupe": groupe,
+                    "Formateur_NOM": "",
+                    "Formateur_Prénom": "",
+                    "Formateur_mail": "",
+                    "Eleve_NOM": row.get("Eleve_NOM", ""),
+                    "Eleve_Prenom": row.get("Eleve_Prenom", ""),
+                    "Eleve_Mail": eleve_email,
+                    "formateur_email_error": False,
+                    "email_error": row.get("email_error", False),
+                    "type": "eleve",
+                })
+
+        return grouped_data
+
+
+    def _group_by_groupe(self, data: List[dict], summary: dict) -> dict:
+        groups_dict: dict = {}
+        for row in data:
+            groupe = row.get("Groupe", "").strip()
+            if not groupe:
+                summary["errors"].append("Groupe manquant dans une ligne")
+                continue
+            if groupe not in groups_dict:
+                groups_dict[groupe] = {"formateur": None, "eleves": []}
+            row_type = row.get("type", "unknown")
+            if row_type == "formateur":
+                groups_dict[groupe]["formateur"] = row
+            elif row_type == "eleve":
+                groups_dict[groupe]["eleves"].append(row)
+        return groups_dict
+
+    def _process_group(self, groupe: str, group_data: dict, users_col, group_col, summary: dict) -> None:
+        try:
+            formateur_row = group_data["formateur"]
+            eleves = group_data["eleves"]
+
+            if not formateur_row:
+                summary["errors"].append(f"Groupe '{groupe}': pas de formateur trouvé")
+                return
+
+            formateur_email = formateur_row.get("Formateur_mail", "").strip().lower()
+            if not validate_email(formateur_email):
+                summary["errors"].append(f"Groupe '{groupe}': email formateur invalide: {formateur_email}")
+                return
+
+            formateur = users_col.find_one({"email": formateur_email})
+            if not formateur:
+                summary["errors"].append(
+                    f"Groupe '{groupe}': formateur {formateur_email} n'existe pas. Veuillez créer le formateur d'abord."
+                )
+                return
+
+            org_id = formateur.get("organism_id")
+            if not org_id:
+                summary["errors"].append(f"Groupe '{groupe}': formateur n'a pas d'organisme assigné")
+                return
+
+            group_user_ids = [str(formateur["_id"])]
+
+            for eleve_row in eleves:
+                eleve_id = self._find_or_create_eleve(eleve_row, groupe, org_id, users_col, summary)
+                if eleve_id:
+                    group_user_ids.append(str(eleve_id))
+
+            self._upsert_group(groupe, org_id, group_user_ids, group_col, summary)
+
+        except Exception as e:
+            logger.error(f"Unexpected error processing groupe '{groupe}': {e}")
+            summary["errors"].append(f"Groupe '{groupe}': erreur inattendue")
+
+    def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, summary: dict):
+        eleve_email = eleve_row.get("Eleve_Mail", "").strip().lower()
+
+        if not eleve_email:
+            summary["errors"].append(f"Groupe '{groupe}': email élève manquant")
+            return None
+
+        if not validate_email(eleve_email):
+            summary["errors"].append(f"Groupe '{groupe}': email élève invalide: {eleve_email}")
+            return None
+
+        try:
+            eleve = users_col.find_one({"email": eleve_email})
+            if not eleve:
+                new_eleve = {
+                    "email": eleve_email,
+                    "nom": eleve_row.get("Eleve_NOM", "").strip(),
+                    "prenom": eleve_row.get("Eleve_Prenom", "").strip(),
+                    "organism_id": str(org_id),
+                    "roles": ["Formé"],
+                    "is_active": True,
+                    "is_configured": False,
+                    "hashed_password": "PENDING",
+                    "created_at": datetime.utcnow(),
+                }
+                res = users_col.insert_one(new_eleve)
+                summary["users"] += 1
+                return res.inserted_id
+            return eleve["_id"]
+        except Exception as e:
+            logger.error(f"Error creating/getting eleve {eleve_email} for groupe {groupe}: {e}")
+            summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}")
+            return None
+
+    def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict) -> None:
+        try:
+            result = group_col.update_one(
+                {"nom_identifiant": groupe},
+                {
+                    "$setOnInsert": {
+                        "organism_id": str(org_id),
+                        "created_at": datetime.utcnow(),
+                    },
+                    "$set": {"membres": group_user_ids},
+                },
+                upsert=True,
+            )
+            if result.upserted_id:
+                summary["groups"] += 1
+                logger.info(f"Created group '{groupe}' with {len(group_user_ids)} members")
+            else:
+                logger.info(f"Updated group '{groupe}' with {len(group_user_ids)} members")
+        except Exception as e:
+            logger.error(f"Error creating/updating group '{groupe}': {e}")
+            summary["errors"].append(f"Groupe '{groupe}': erreur groupe")
