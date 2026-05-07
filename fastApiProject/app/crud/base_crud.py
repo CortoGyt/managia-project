@@ -4,6 +4,18 @@ from pymongo.collection import Collection
 
 
 class BaseCRUD:
+    def _serialize(self, doc: Optional[dict]) -> Optional[dict]:
+        """Convert _id ObjectId to str in-place. Safe for None."""
+        if doc is not None and "_id" in doc:
+            doc["_id"] = str(doc["_id"])
+        return doc
+
+    def _serialize_list(self, docs: list) -> list:
+        """Serialize _id for every document in a list."""
+        for doc in docs:
+            self._serialize(doc)
+        return docs
+
     """
     Generic MongoDB CRUD helpers.
     Subclasses set self.db to a pymongo Collection in their __init__.

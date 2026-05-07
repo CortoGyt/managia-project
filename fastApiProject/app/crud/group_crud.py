@@ -1,12 +1,13 @@
-from typing import List, Optional
+from typing import List
 from datetime import datetime
-from pymongo.collection import Collection
-from app.connector.connectorBDD import MongoAccess
 
-class GroupCRUD:
+from app.connector.connectorBDD import MongoAccess
+from app.crud.base_crud import BaseCRUD
+
+
+class GroupCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().db
-        self.group_col: Collection = self.db.group_db
+        self.db = MongoAccess().db.group_db
 
     def add_group(self, organism_id: str, name: str) -> dict:
         group = {
@@ -14,16 +15,13 @@ class GroupCRUD:
             "name": name,
             "created_at": datetime.now().isoformat(),
         }
-        result = self.group_col.insert_one(group)
+        result = self.db.insert_one(group)
         group["_id"] = str(result.inserted_id)
         return group
 
     def list_groups(self, organism_id: str) -> List[dict]:
-        groups = list(self.group_col.find({"organism_id": organism_id}))
-        for g in groups:
-            g["_id"] = str(g["_id"])
-        return groups
+        return self._serialize_list(list(self.db.find({"organism_id": organism_id})))
 
     def delete_group(self, organism_id: str, name: str) -> bool:
-        result = self.group_col.delete_one({"organism_id": organism_id, "name": name})
+        result = self.db.delete_one({"organism_id": organism_id, "name": name})
         return result.deleted_count > 0
