@@ -9,25 +9,25 @@ from email_validator import validate_email, EmailNotValidError
 
 class SessionBase(BaseModel):
     """
-    Modèle de base pour les informations de session.
+    Base model for session data.
 
-    Attributs :
-        session_name (str) : Nom de la session.
-        description (Optional[str]) : Une description optionnelle de la session. Par défaut à None.
-        start_time (datetime) : L'heure de début de la session.
-        end_time (datetime) : L'heure de fin de la session.
-        formateur_name (str) : Nom du formateur (pour affichage).
-        formateur_id (Optional[str]) : ObjectId du formateur (lien vers users_db). Par défaut à None.
-        participants (Optional[List[str]]) : Liste des ObjectIds des participants (lien vers users_db). Par défaut à None.
-        emails (Optional[List[str]]) : Liste des emails des participants (pour affichage/rétrocompatibilité). Par défaut à None.
-        organization_id (Optional[str]) : L'ID de l'organisme (organisation) associé à la session. Par défaut à None.
-        group_id (Optional[str]) : L'ID du groupe associé à la session. Par défaut à None.
+    Attributes:
+        session_name: Name of the session.
+        description: Optional description of the session.
+        start_time: Session start time.
+        end_time: Session end time. Defaults to start_time + 2 hours if not provided.
+        formateur_name: Display name of the trainer.
+        formateur_id: ObjectId of the trainer (reference to users collection).
+        participants: List of participant ObjectIds (reference to users collection).
+        emails: List of participant emails (for display / backwards compatibility).
+        organization_id: ID of the organisation associated with the session.
+        group_id: ID of the group associated with the session.
     """
 
     session_name: str
     description: Optional[str] = None
     start_time: datetime
-    end_time: datetime = None
+    end_time: Optional[datetime] = None
     formateur_name: str
     formateur_id: Optional[str] = None
     participants: Optional[List[str]] = None
@@ -41,9 +41,7 @@ class SessionBase(BaseModel):
 
     @field_validator('participants', mode='before')
     def validate_participant_id(cls, value):
-        """
-        Valide que l'identifiant du participant est un ObjectId valide (en tant que string).
-        """
+        """Validates that each participant ID is a non-empty string."""
         if isinstance(value, list):
             for v in value:
                 if not v or not isinstance(v, str):
@@ -52,9 +50,7 @@ class SessionBase(BaseModel):
 
     @field_validator('emails', mode='before')
     def validate_email(cls, value):
-        """
-        Valide que l'adresse email est dans un format correct.
-        """
+        """Validates that each email address has a correct format."""
         email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
         if isinstance(value, list):
             for v in value:
@@ -65,31 +61,14 @@ class SessionBase(BaseModel):
 
 class SessionDisplay(SessionBase):
     """
-    Modèle pour l'affichage des informations de session,
-    étendant le modèle de base de session avec un identifiant.
-
-    Attributs hérités de session_base et :
-        id (str) : L'identifiant unique de la session,
-        représenté sous forme de chaîne. Par défaut à une chaîne vide.
-
-    Le champ 'id' est aliasé à '_id' pour s'aligner avec la structure de document de MongoDB.
+    Session model for API responses. Extends SessionBase with the document ID.
+    The 'id' field is aliased to '_id' to align with the MongoDB document structure.
     """
     id: str = Field(default="", alias="_id")
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
-        """
-        Valide et transforme l'identifiant de la session.
-
-        Si l'identifiant est une instance de ObjectId (identifiant unique de MongoDB),
-        il le convertit en chaîne. Sinon, il retourne la valeur inchangée.
-
-        Paramètres :
-            value : La valeur du champ id à valider.
-
-        Retourne :
-            La valeur de l'identifiant validé et éventuellement transformé.
-        """
+        """Converts a MongoDB ObjectId to string."""
         if isinstance(value, ObjectId):
             return str(value)
         return value
@@ -97,24 +76,7 @@ class SessionDisplay(SessionBase):
 
 class SessionUpdate(BaseModel):
     """
-    Modèle pour la mise à jour des informations de session.
-
-    Tous les champs sont optionnels, permettant des mises à jour partielles des données de la session.
-
-    Attributs :
-        description (Optional[str]) : La description de la session. Par défaut à None.
-        start_time (Optional[datetime]) : L'heure de début de la session. Par défaut à None.
-        end_time (Optional[datetime]) : L'heure de fin de la session. Par défaut à None.
-        formateur_name (Optional[str]) : Nom du formateur (pour affichage). Par défaut à None.
-        formateur_id (Optional[str]) : ObjectId du formateur. Par défaut à None.
-        participants (Optional[List[str]]) : Liste des ObjectIds des participants. Par défaut à None.
-        organization_id (Optional[str]) : L'ID de l'organisme associé à la session. Par défaut à None.
-        group_id (Optional[str]) : L'ID du groupe associé à la session. Par défaut à None.
-
-    La classe interne Config comprend des paramètres pour autoriser les types arbitraires
-    et pour personnaliser les encodeurs JSON.
-    Elle fournit également un exemple de charge utile dans 'schema_extra' pour illustrer
-    un usage typique.
+    Model for partial session updates. All fields are optional.
     """
     description: Optional[str] = None
     start_time: Optional[datetime] = None
@@ -128,9 +90,7 @@ class SessionUpdate(BaseModel):
 
     @field_validator('participants', mode='before')
     def validate_participant_id(cls, value):
-        """
-        Valide que l'identifiant du participant est un ObjectId valide (en tant que string).
-        """
+        """Validates that each participant ID is a non-empty string."""
         if isinstance(value, list):
             for v in value:
                 if not v or not isinstance(v, str):
@@ -139,9 +99,7 @@ class SessionUpdate(BaseModel):
 
     @field_validator('emails', mode='before')
     def validate_email_in_update(cls, value):
-        """
-        Valide que l'adresse email est dans un format correct.
-        """
+        """Validates that each email address has a correct format."""
         email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
         if isinstance(value, list):
             for v in value:

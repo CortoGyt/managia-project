@@ -32,21 +32,22 @@ class CommentModel(BaseModel):
         populate_by_name=True,
         arbitrary_types_allowed=True,
     )
-    
+
     id: Optional[PyObjectId] = Field(None, alias="_id")
-    user_email: Optional[str] = None
-    titre: str = Field(..., min_length=1, max_length=100)
-    rating: int = Field(..., ge=1, le=5)
-    contenu: str = Field(..., min_length=1)
+    user_email: Optional[str] = Field(None, description="Email of the user who wrote the comment")
+    titre: str = Field(..., min_length=1, max_length=100, description="Comment title")
+    rating: int = Field(..., ge=1, le=5, description="Rating from 1 (lowest) to 5 (highest)")
+    contenu: str = Field(..., min_length=1, description="Body of the comment")
+
 
 class CommentModelDisplay(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str = Field(..., alias="_id")
-    user_email: Optional[str] = None
-    titre: str
-    rating: int
-    contenu: str
+    id: str = Field(..., alias="_id", description="MongoDB document ID")
+    user_email: Optional[str] = Field(None, description="Email of the comment author")
+    titre: str = Field(..., description="Comment title")
+    rating: int = Field(..., description="Rating from 1 to 5")
+    contenu: str = Field(..., description="Body of the comment")
 
     @field_validator('id', mode='before')
     @classmethod

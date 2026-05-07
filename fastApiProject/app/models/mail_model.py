@@ -1,28 +1,15 @@
 import re
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class InviteRequest(BaseModel):
-    email: str  # Utilise le type EmailStr de Pydantic pour validation
-    session_name: str
+    email: str = Field(..., description="Email address of the invitee")
+    session_name: str = Field(..., description="Name of the session to invite the user to")
 
     @field_validator('email')
     def validate_email(cls, value):
-        """
-        Valide que l'adresse email est dans un format correct.
-
-        Args:
-            value (str): L'adresse email à valider.
-
-        Raises:
-            ValueError: Si l'adresse email n'est pas valide.
-
-        Returns:
-            str: L'adresse email validée.
-        """
+        """Validates that the email address has a correct format."""
         email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-
         if not re.match(email_regex, value):
             raise ValueError(f"{value} n'est pas une adresse email valide")
-
         return value

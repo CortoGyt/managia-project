@@ -16,31 +16,23 @@ DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
 # Modèle de base pour l'utilisateur
 class UserBase(BaseModel):
     """
-    Classe de base pour les modèles d'utilisateur. Contient les champs communs à tous les modèles d'utilisateur.
+    Base model for user data. Contains fields common to all user models.
     """
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
     
-    email: str
-    hashed_password: str
-    is_active: bool = True
-    is_configured: bool = False
-    roles: List[str] = Field(default_factory=lambda: [DEFAULT_ROLE])
-    organism_id: Optional[str] = Field(default=None, alias="organism")
-    group_id: Optional[str] = None  # Group is a subdivision of organism, used for Formateur access control
+    email: str = Field(..., description="User's email address (used as login identifier)")
+    hashed_password: str = Field(..., description="Bcrypt-hashed password")
+    is_active: bool = Field(True, description="Whether the user account is active")
+    is_configured: bool = Field(False, description="Whether the user has completed account setup")
+    roles: List[str] = Field(default_factory=lambda: [DEFAULT_ROLE], description="List of roles assigned to the user")
+    organism_id: Optional[str] = Field(default=None, alias="organism", description="ID of the organisation the user belongs to")
+    group_id: Optional[str] = Field(None, description="ID of the group within the organisation (used for Formateur access control)")
 
     @field_validator('email')
     def validate_email_field(cls, value):
         """
-        Valide que l'adresse email est dans un format correct.
-
-        Args:
-            value (str): L'adresse email à valider.
-
-        Raises:
-            ValueError: Si l'adresse email n'est pas valide.
-
-        Returns:
-            str: L'adresse email validée (minuscule).
+        Validates that the email address is in a correct format.
+        Returns the email lowercased.
         """
         if not re.match(EMAIL_REGEX, value.lower()):
             raise ValueError(f"{value} n'est pas une adresse email valide")
@@ -49,17 +41,7 @@ class UserBase(BaseModel):
     @field_validator('roles')
     def validate_role(cls, value):
         """
-        Valide que le rôle est un rôle valide.
-
-        Args:
-            value (str): Le rôle à valider.
-
-        Raises:
-            ValueError: Si le rôle n'est pas valide.
-
-        Returns:
-            str: Le rôle validé.
-
+        Validates that all roles are valid roles defined in auth_roles.json.
         """
         if isinstance(value, list):
             for role in value:
@@ -74,12 +56,9 @@ class UserBase(BaseModel):
 # Modèle pour la création d'un utilisateur, inclut le mot de passe
 class UserCreate(UserBase):
     """
-    Modèle pour la création d'un utilisateur. Inclut un champ optionnel pour le mot de passe.
-    ✓ NOTE: Le password est optionnel. Lorsqu'il n'est pas fourni, l'utilisateur est créé avec le statut "PENDING".
-    Cela signifie que l'utilisateur doit définir son mot de passe via le lien de réinitialisation envoyé par email.
-    Le hashing se fera dans le CRUD pour éviter les erreurs de validation.
-    ✓ hashed_password défaut à 'PENDING' pour tous les nouveaux utilisateurs
-    ✓ organisation_id est optionnel - sera validé au niveau du endpoint
+    Model for user creation. Password is optional — when omitted the user is
+    created with status PENDING and must set their password via the reset link.
+    hashed_password defaults to 'PENDING' for all new users.
     """
     hashed_password: str = "PENDING"  # Default to PENDING - will be set for all new users
     password: Optional[str] = None
@@ -87,16 +66,8 @@ class UserCreate(UserBase):
     @field_validator('password')
     def validate_password_field(cls, value: str) -> str:
         """
-        Valide que le mot de passe respecte les critères de sécurité.
-
-        Args:
-            value (str): Le mot de passe à valider.
-
-        Raises:
-            ValueError: Si le mot de passe ne respecte pas les critères.
-
-        Returns:
-            str: Le mot de passe validé (non haché, le hashing se fera dans le CRUD).
+        Validates that the password meets security requirements.
+        Returns the validated plain-text password (hashing happens in CRUD).
         """
         if value is None:
             return value
@@ -109,7 +80,8 @@ class UserCreate(UserBase):
 # Modèle pour l'affichage d'un utilisateur, inclut l'ID
 class UserDisplay(UserBase):
     """
-    Modèle pour l'affichage des informations d'un utilisateur. Inclut l'ID de l'utilisateur.
+    Model for displaying user information in API responses. Includes the user ID.
+    hashed_password is excluded from serialization.
     """
     model_config = ConfigDict(
         populate_by_name=True,
@@ -129,17 +101,10 @@ class UserDisplay(UserBase):
 
     id: Optional[str] = Field(default=None, alias="_id")
 
-    # Utiliser un validateur pour convertir l'ObjectId en str si nécessaire
     @field_validator('id', mode='before')
     def validate_id(cls, value):
         """
-        Convertit un ObjectId MongoDB en string pour l'affichage.
-
-        Args:
-            value (ObjectId | str): L'ID de l'utilisateur à valider.
-
-        Returns:
-            str: L'ID de l'utilisateur sous forme de chaîne de caractères.
+        Converts a MongoDB ObjectId to string for API responses.
         """
         if value is None:
             return None
@@ -150,7 +115,7 @@ class UserDisplay(UserBase):
 
 class UserInDB(UserBase):
     """
-    Modèle pour les utilisateurs stockés dans la base de données. Inclut le mot de passe haché.
+    Model for users as stored in the database. Includes the hashed password as SecretStr.
     """
     model_config = ConfigDict(
         populate_by_name=True,
@@ -174,7 +139,7 @@ class UserInDB(UserBase):
 # Modèle pour les opérations de mise à jour
 class UserUpdate(BaseModel):
     """
-    Modèle pour la mise à jour des informations d'un utilisateur. Permet de modifier le nom d'utilisateur, l'email et l'état actif.
+    Model for partial user updates. All fields are optional.
     """
     model_config = ConfigDict(arbitrary_types_allowed=False)
     

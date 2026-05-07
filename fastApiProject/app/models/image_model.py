@@ -4,17 +4,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bson import ObjectId
 
 class ImageRequest(BaseModel):
-    """Schéma pour la création d'une image."""
+    """Schema for image generation requests."""
     model_config = ConfigDict(protected_namespaces=())
     prompt: str = Field(..., json_schema_extra={"example": "A futuristic city skyline at sunset"})
-    model_id: str = Field(..., json_schema_extra={"example": "dall-e-3"})  # Nécessaire pour factory.create()
+    model_id: str = Field(..., json_schema_extra={"example": "dall-e-3"})
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
 class ImageResponse(BaseModel):
-    """Schéma pour la réponse envoyée au frontend."""
+    """Schema for image data returned to the frontend."""
     model_config = ConfigDict(
-        populate_by_name=True,  # Permet de créer l'objet avec 'id' OU '_id'
-        from_attributes=True    # Permet de lire les données même si c'est un objet (ORM)
+        populate_by_name=True,
+        from_attributes=True
     )
     id: str = Field(alias="_id")
     prompt: str
@@ -28,7 +29,7 @@ class ImageResponse(BaseModel):
     @field_validator('id', mode='before')
     @classmethod
     def validate_id(cls, value):
-        """Convertit l'ObjectId de MongoDB en string."""
+        """Converts a MongoDB ObjectId to string."""
         if isinstance(value, ObjectId):
             return str(value)
         return value

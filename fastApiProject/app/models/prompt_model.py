@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bson import ObjectId
 
 class PromptBase(BaseModel):
-    """Validation de base pour les entrées utilisateur."""
+    """Base validation for user prompt input."""
     user_prompt: str
 
     @field_validator('user_prompt')
@@ -14,8 +14,9 @@ class PromptBase(BaseModel):
             raise ValueError('Le texte du prompt ne peut pas être vide.')
         return v
 
+
 class PromptDisplay(PromptBase):
-    """Modèle de sortie pour le Dashboard (synchro avec Image/Video)."""
+    """Output model for the dashboard (consistent with Image/Video responses)."""
     id: str = Field(alias="_id", serialization_alias="id")
     user_email: str
     user_prompt: str
@@ -43,19 +44,21 @@ class PromptDisplay(PromptBase):
     )
 
 class PromptUpdate(BaseModel):
-    """Modèle pour les mises à jour partielles."""
+    """Model for partial prompt updates."""
     user_prompt: Optional[str] = None
     generated_response: Optional[str] = None
 
+
 class PromptRequest(BaseModel):
-    """Passer un JSON au lieu d'un Form() (à l'avenir.)"""
+    """Request body for submitting a prompt via JSON."""
     model_config = ConfigDict(protected_namespaces=())
     user_prompt: str
     model_id: str
     page: str
 
+
 class ComparisonResponse(BaseModel):
-    """Réponse d'un modèle dans une comparaison."""
+    """Single model response within a comparison."""
     model_id: str
     generated_response: str
     cost: float = 0.0
@@ -63,8 +66,9 @@ class ComparisonResponse(BaseModel):
 
     model_config = ConfigDict(protected_namespaces=())
 
+
 class ComparisonDisplay(BaseModel):
-    """Modèle de sortie pour une comparaison de deux modèles."""
+    """Output model for a two-model prompt comparison."""
     id: str = Field(alias="_id", serialization_alias="id")
     comparison_id: str
     user_email: str
