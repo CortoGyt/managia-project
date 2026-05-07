@@ -1,7 +1,14 @@
+import json
+import os
+from datetime import timedelta
 from typing import List, Optional
+
+import requests
 from bson import ObjectId
 from fastapi import HTTPException
 
+from app.auth.oauth2 import create_session_token
+from app.connector.connectorBDD import MongoAccess
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
@@ -173,3 +180,162 @@ class UserService:
 
     def set_user_inactive(self, email: str):
         self.crud.set_user_inactive(email)
+
+    # --- Managed operations (with permission checks) ---
+
+    def _check_management_permission(self, current_user_obj: dict, target: dict, action: str = "manage") -> None:
+        """
+        Raise 403 if current user cannot perform action on target user.
+        target must have: organism_id, group_id, roles.
+        """
+        target_roles = target.get("roles", ["Formé"])
+        if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} SuperAdmin users")
+
+        if "SuperAdmin" in current_user_obj.get("roles", []):
+            return
+
+        if "Admin" in current_user_obj.get("roles", []):
+            if target.get("organism_id") != current_user_obj.get("organism_id"):
+                raise HTTPException(status_code=403, detail=f"Can only {action} users in your organization")
+            return
+
+        if "Formateur" in current_user_obj.get("roles", []):
+            if target.get("group_id") != current_user_obj.get("group_id"):
+                raise HTTPException(status_code=403, detail=f"Can only {action} users in your group")
+            return
+
+        raise HTTPException(status_code=403, detail=f"Not authorized to {action} users")
+
+    def _send_password_reset_email(self, email: str) -> None:
+        """Send a password setup/reset email via Mailgun. Logs warning on failure, does not raise."""
+        mailgun_key = os.environ.get("MAILGUN_API_KEY")
+        domain_name = "mail.ai-explorer.tech"
+        if not mailgun_key:
+            logger.warning("[UserService] MAILGUN_API_KEY not set, skipping password reset email")
+            return
+        try:
+            session_token = create_session_token(
+                email=email,
+                session_name="password_reset",
+                expires_delta=timedelta(days=1),
+            )
+            reset_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
+            response = requests.post(
+                f"https://api.eu.mailgun.net/v3/{domain_name}/messages",
+                auth=("api", mailgun_key),
+                data={
+                    "from": f"Ai Explorer's team <postmaster@{domain_name}>",
+                    "to": email,
+                    "subject": "Configurer votre mot de passe - Bienvenue",
+                    "template": "password_reset_template",
+                    "h:X-Mailgun-Variables": json.dumps({"reset_link": reset_link, "email": email}),
+                },
+            )
+            if response.status_code == 200:
+                logger.info(f"[UserService] Password reset email sent to {email}")
+            else:
+                logger.warning(f"[UserService] Mailgun error sending to {email}: {response.text}")
+        except Exception as e:
+            logger.error(f"[UserService] Failed to send password reset email to {email}: {e}")
+
+    def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        if not current_user_obj:
+            raise HTTPException(status_code=404, detail="Current user not found")
+
+        target_roles = user_data.roles if user_data.roles else ["Formé"]
+        if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
+            raise HTTPException(status_code=403, detail="Not authorized to create SuperAdmin users")
+
+        self._check_management_permission(
+            current_user_obj,
+            {"organism_id": user_data.organism_id, "group_id": getattr(user_data, "group_id", None), "roles": target_roles},
+            "create",
+        )
+        self.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
+
+        if self.crud.get_user_by_email(user_data.email):
+            raise HTTPException(status_code=400, detail="User already exists")
+
+        new_user = self.crud.create_user(user_data)
+        if not user_data.password:
+            self._send_password_reset_email(user_data.email)
+        return self._format_user(new_user)
+
+    def managed_update_user(self, current_user_email: str, user_email: str, user_data: UserUpdate) -> UserDisplay:
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        target_user = self.crud.get_user_by_email(user_email)
+        if not target_user:
+            raise HTTPException(status_code=404, detail="User not found")
+        self._check_management_permission(current_user_obj, target_user, "update")
+        self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+        return self.update_user(user_email, user_data)
+
+    def managed_delete_user(self, current_user_email: str, user_email: str) -> dict:
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        target_user = self.crud.get_user_by_email(user_email)
+        if not target_user:
+            raise HTTPException(status_code=404, detail="User not found")
+        if user_email == current_user_email:
+            raise HTTPException(status_code=400, detail="Cannot delete your own account")
+        self._check_management_permission(current_user_obj, target_user, "delete")
+        self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+        success = self.delete_user(str(target_user.get("_id")))
+        if not success:
+            raise HTTPException(status_code=400, detail="Failed to delete user")
+        return {"success": True, "message": f"User {user_email} deleted successfully"}
+
+    def managed_get_user(self, current_user_email: str, user_email: str) -> UserDisplay:
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        target_user = self.crud.get_user_by_email(user_email)
+        if not target_user:
+            raise HTTPException(status_code=404, detail="User not found")
+        if "SuperAdmin" not in current_user_obj.get("roles", []):
+            if "Admin" in current_user_obj.get("roles", []):
+                if target_user.get("organism_id") != current_user_obj.get("organism_id"):
+                    raise HTTPException(status_code=403, detail="Access denied")
+            elif "Formateur" in current_user_obj.get("roles", []):
+                if target_user.get("group_id") != current_user_obj.get("group_id"):
+                    raise HTTPException(status_code=403, detail="Access denied")
+            elif user_email != current_user_email:
+                raise HTTPException(status_code=403, detail="Access denied")
+        return self._format_user(target_user)
+
+    def managed_send_password_reset(self, current_user_email: str, user_email: str) -> dict:
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        target_user = self.crud.get_user_by_email(user_email)
+        if not target_user:
+            raise HTTPException(status_code=404, detail="User not found")
+        self._check_management_permission(current_user_obj, target_user, "send password reset to")
+        mailgun_key = os.environ.get("MAILGUN_API_KEY")
+        if not mailgun_key:
+            raise HTTPException(status_code=500, detail="Email service not configured")
+        domain_name = "mail.ai-explorer.tech"
+        session_token = create_session_token(
+            email=user_email,
+            session_name="password_reset",
+            expires_delta=timedelta(days=1),
+        )
+        reset_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
+        try:
+            response = requests.post(
+                f"https://api.eu.mailgun.net/v3/{domain_name}/messages",
+                auth=("api", mailgun_key),
+                data={
+                    "from": f"Ai Explorer's team <postmaster@{domain_name}>",
+                    "to": user_email,
+                    "subject": "Réinitialiser votre mot de passe",
+                    "template": "password_reset_template",
+                    "h:X-Mailgun-Variables": json.dumps({"reset_link": reset_link, "email": user_email}),
+                },
+            )
+        except requests.exceptions.RequestException as e:
+            logger.error(f"[UserService] Mailgun request error for {user_email}: {e}")
+            raise HTTPException(status_code=500, detail="Error communicating with email service")
+        if response.status_code != 200:
+            logger.error(f"[UserService] Mailgun error for {user_email}: {response.text}")
+            raise HTTPException(status_code=500, detail="Failed to send email")
+        logger.info(f"[UserService] Password reset email sent to {user_email}")
+        return {"success": True, "message": f"Password reset email sent to {user_email}"}
+
