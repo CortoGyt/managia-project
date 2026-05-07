@@ -47,7 +47,7 @@ const LoginForm = () => {
 
     try {
       console.log("API BASE URL =", process.env.NEXT_PUBLIC_API_BASE_URL);
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login/token`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/token`, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: params,

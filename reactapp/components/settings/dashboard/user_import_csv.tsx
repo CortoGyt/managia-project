@@ -48,7 +48,7 @@ const UserImportCSV = ({ onImportComplete }: UserImportCSVProps) => {
 
         try {
             // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/import_user/process`, {
+            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/process`, {
                 method: 'POST',
                 body: formData,
             });
@@ -69,7 +69,7 @@ const UserImportCSV = ({ onImportComplete }: UserImportCSVProps) => {
         setStatus('confirming');
         try {
             // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/import_user/confirm`, {
+            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/confirm`, {
                 method: 'POST',
                 body: JSON.stringify(previewData),
             });

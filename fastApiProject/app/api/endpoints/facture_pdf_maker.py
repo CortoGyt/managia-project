@@ -14,7 +14,7 @@ def cleanup_file(file_path: str):
         os.remove(file_path)
 
 
-@router.post("/factures/pdf", status_code=201)
+@router.post("/pdf", status_code=201)
 async def create_facture_pdf(
     background_tasks: BackgroundTasks,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),

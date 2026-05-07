@@ -66,7 +66,7 @@ const VideoGeneratorPage = () => {
         try {
             // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
             const result = await authFetch<any>(
-                `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/generate-video/`,
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/generate-video/`,
                 {
                     method: "POST",
                     body: JSON.stringify({ 

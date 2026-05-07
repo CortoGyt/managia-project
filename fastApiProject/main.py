@@ -28,9 +28,9 @@ from app.core.logger import request_id_var
 from app.core.exceptions import AppException
 from app.core.error_handler import app_exception_handler, validation_exception_handler
 from app.api.endpoints import (
-    users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments, 
-    image, video,  facture_pdf_maker, organismes, models, usage, 
-    csv_import, finalize_auth
+    users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
+    image, video, facture_pdf_maker, organismes, models, usage,
+    csv_import, finalize_auth, stats
     # data_operation,  # DISABLED: Data cleaning pipeline - kept for reference
 )
 
@@ -103,23 +103,24 @@ app.add_middleware(
 
 # --- Register routers ---
 app.include_router(users.router, prefix="/users", tags=["users"])
-app.include_router(users_management.router, prefix="/users", tags=["users_management"])
+app.include_router(users_management.router, prefix="/users", tags=["users"])
 app.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
 app.include_router(prompts.router, prefix="/prompts", tags=["prompts"])
-app.include_router(login.router, prefix="/login", tags=["login"]) 
+app.include_router(login.router, prefix="/auth", tags=["auth"])
+app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
 app.include_router(documentation.router, prefix="/documentation", tags=["documentation"])
-app.include_router(comments.router, prefix="/commentaire", tags=["commentaire"])
-app.include_router(pdf_maker.router, prefix="/pdf_maker", tags=["pdf_maker"])
-app.include_router(mails.router, prefix="/mails", tags=["mails"])
-app.include_router(image.router, prefix="/image", tags=["image"])
-app.include_router(video.router, prefix="/video", tags=["video"])
+app.include_router(comments.router, prefix="/comments", tags=["comments"])
+app.include_router(pdf_maker.router, prefix="/pdf", tags=["pdf"])
+app.include_router(mails.router, prefix="/mail", tags=["mail"])
+app.include_router(image.router, prefix="/images", tags=["images"])
+app.include_router(video.router, prefix="/videos", tags=["videos"])
 # app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])  # ❌ DISABLED: Data cleaning pipeline
-app.include_router(facture_pdf_maker.router, prefix="/facture_pdf_maker", tags=["facture_pdf_maker"])
-app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
+app.include_router(facture_pdf_maker.router, prefix="/invoices", tags=["invoices"])
+app.include_router(organismes.router, prefix="/organisations", tags=["organisations"])
 app.include_router(models.router, prefix="/models", tags=["models"])
 app.include_router(usage.router, prefix="/usage", tags=["usage"])
-app.include_router(csv_import.router, prefix="/import_user", tags=["import_user"])
-app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
+app.include_router(csv_import.router, prefix="/users/import", tags=["import"])
+app.include_router(stats.router, prefix="/stats", tags=["stats"])
 
 @app.get("/")
 async def root():

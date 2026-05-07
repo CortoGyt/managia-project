@@ -18,7 +18,7 @@ def cleanup_file(file_path: str):
         os.remove(file_path)
 
 
-@router.get("/create_pdf", status_code=status.HTTP_201_CREATED)
+@router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     dialogues = prompt_crud.get_prompts_by_user(current_user.email)
     file_path = pdf_service.generate_conversation_pdf(current_user.email, dialogues)

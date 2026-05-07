@@ -24,7 +24,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
         console.log("Fetching videos... refreshKey:", refreshKey, "hasPending:", hasPending);
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<VideoResponse[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/user-videos/`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: "GET" }
         );
 
@@ -72,7 +72,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
       try {
         console.log("Polling for updated videos (PENDING)...");
         const result = await authFetch<VideoResponse[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/user-videos/`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: "GET" }
         );
 

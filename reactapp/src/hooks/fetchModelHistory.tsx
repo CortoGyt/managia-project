@@ -102,7 +102,7 @@ const useFetchModelHistory = (
       } else if (modelInfo.type === 'image') {
         // Fetch from images
         response = await authFetch<any[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/image/user-images/`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/user-images/`,
           { method: 'GET' }
         );
 
@@ -116,7 +116,7 @@ const useFetchModelHistory = (
       } else if (modelInfo.type === 'video') {
         // Fetch from videos
         response = await authFetch<any[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/video/user-videos/`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: 'GET' }
         );
 

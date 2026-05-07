@@ -27,7 +27,7 @@ const FetchComments: React.FC = () => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<CommentModelDisplay[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/commentaire/comments/read_all`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
           { method: 'POST' }
         );
         

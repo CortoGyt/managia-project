@@ -31,7 +31,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<ImageResponse[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/image/user-images/`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/user-images/`,
           { method: "GET" }
         );
 

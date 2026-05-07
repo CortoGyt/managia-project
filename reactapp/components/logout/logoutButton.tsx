@@ -20,7 +20,7 @@ const LogoutButton = () => {
   const logout = async () => {
     try {
       // ✅ Call logout endpoint to clear HttpOnly cookie
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/login/logout`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/logout`, {
         method: 'GET',
         credentials: 'include', // Send HttpOnly cookie
       });

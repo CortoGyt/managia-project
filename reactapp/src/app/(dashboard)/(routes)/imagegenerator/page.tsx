@@ -63,7 +63,7 @@ const ImageGeneratorPage = () => {
     const generateImage = async (prompt: string) => {
         try {
             const result = await authFetch<any>(
-                `${process.env.NEXT_PUBLIC_API_BASE_URL}/image/generate-image/`,
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/generate-image/`,
                 {
                     method: "POST",
                     body: JSON.stringify({ 

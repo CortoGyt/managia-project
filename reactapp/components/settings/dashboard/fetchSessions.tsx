@@ -82,7 +82,7 @@ const ActiveSessions: React.FC = () => {
     try {
       // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/mails/send_invite/`,
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/mail/invites`,
         {
           method: 'POST',
           body: JSON.stringify({
