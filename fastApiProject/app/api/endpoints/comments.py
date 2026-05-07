@@ -27,7 +27,7 @@ async def create_commentaire(
         )
     except ValueError as e:
         # This converts Pydantic validation errors into FastAPI 422 errors
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail="Invalid comment data")
 
     # 2. Pass the validated model to CRUD
     return crud.add_comment(commentaire_data)

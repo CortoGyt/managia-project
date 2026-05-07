@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request, Body
-from dotenv import load_dotenv
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -16,8 +15,6 @@ from app.core.logger import get_logger
 # Imports Factory
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
-
-load_dotenv()
 
 logger = get_logger(__name__)
 router = APIRouter()

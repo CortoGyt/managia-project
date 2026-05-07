@@ -18,13 +18,10 @@ user_service = UserService()
 
 
 @router.get("/management/debug/count")
-async def debug_user_count(current_user: UserDisplay = Security(get_current_user)):
+async def debug_user_count(current_user: UserDisplay = Security(require_roles("SuperAdmin"))):
     """Debug endpoint to check user count — SuperAdmin only"""
     from app.core.logger import get_logger
     logger = get_logger(__name__)
-
-    if "SuperAdmin" not in (current_user.roles or []):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="SuperAdmin only")
 
     all_users = user_service.get_all_users()
     logger.info(f"[DEBUG] Total users in DB: {len(all_users)}")

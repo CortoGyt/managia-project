@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     MONGO_DB_NAME: str = os.getenv("MONGO_DB")
     MONGO_HOST: str = os.getenv("MONGO_HOST", "mongodb")
 
+    EDEN_API_KEY: Optional[str] = os.getenv("EDEN_API_KEY")
+
     # OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
     # OPENAI_ORG: Optional[str] = os.getenv("OPENAI_ORG")
 

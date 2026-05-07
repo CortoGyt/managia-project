@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, HTTPException, Security, Request
-from dotenv import load_dotenv
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -16,8 +15,6 @@ from app.core.logger import get_logger
 # Imports Factory
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
-
-load_dotenv()
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)

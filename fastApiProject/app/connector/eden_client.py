@@ -3,7 +3,6 @@ import os
 import asyncio
 import httpx
 from typing import Optional, Dict, Any, List
-from dotenv import load_dotenv
 from app.core.logger import get_logger
 
 async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2):
@@ -17,8 +16,6 @@ async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2
             pass
         await asyncio.sleep(backoff ** attempt)
     raise RuntimeError("EdenAI unreachable after retries")
-
-load_dotenv()
 
 logger = get_logger(__name__)
 

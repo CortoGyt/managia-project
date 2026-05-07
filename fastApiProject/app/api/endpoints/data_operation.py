@@ -41,10 +41,9 @@ async def data_cleaning(file: UploadFile, current_user=Security(require_roles("S
         # Retourner l'identifiant de la tâche pour le suivi
         return {"_id": task_id}  # Retourne _id comme identifiant unique
     except ValueError as ve:
-        raise HTTPException(status_code=400, detail=str(ve))
+        raise HTTPException(status_code=400, detail="Invalid file or data format")
     except Exception as e:
-        # TODO: replace str(e) with generic message before prod
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/data-cleaning/{task_id}/status", response_model=DataCleaningResponse)

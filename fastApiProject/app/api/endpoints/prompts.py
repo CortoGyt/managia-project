@@ -1,17 +1,15 @@
 import os
-from dotenv import load_dotenv
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query
 from app.api.dependencies import require_roles
+from app.core.exceptions import AppException
+from app.core.config import settings
 from app.core.logger import get_logger
 from app.services.prompt_service import PromptService
 from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
 from app.connector.eden_client import EdenAIClient
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
-
-# Load environment variables from .env
-load_dotenv()
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -20,7 +18,7 @@ logger = get_logger(__name__)
 ALLOWED_ROLES = ["SuperAdmin", "Admin", "Formateur", "Formé"]
 
 # --- Initialization ---
-api_key = os.getenv("EDEN_API_KEY")
+api_key = settings.EDEN_API_KEY
 
 if not api_key:
     logger.error("CRITICAL: EDEN_API_KEY not found in environment variables!")
@@ -44,7 +42,7 @@ async def list_prompts_page(
         return prompts if prompts is not None else []
     except Exception as e:
         logger.error(f"Error in list_prompts_page: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise AppException("Failed to list prompts", status_code=500, log_details=str(e))
 
 @router.get("/list_prompt_user", response_model=List[PromptDisplay])
 async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
@@ -52,7 +50,7 @@ async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES
         return await prompt_service.list_prompts_user(current_user.email)
     except Exception as e:
         logger.error(f"Error in list_prompts_user: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise AppException("Failed to list prompts", status_code=500, log_details=str(e))
 
 # --- 2. CREATION AND ACTION ROUTES ---
 
