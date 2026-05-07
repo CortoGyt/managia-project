@@ -16,8 +16,7 @@ class TestStatsEndpoints:
         response = client.get("/stats/global-usage", headers=headers)
         assert response.status_code == 200
         data = response.json()
-        # Response is a dict with at minimum a cost or count summary
-        assert isinstance(data, dict)
+        assert isinstance(data, list)
 
     def test_global_usage_accessible_to_formateur(self, client, login_tokens):
         """Formateur role can access their own global usage stats."""
