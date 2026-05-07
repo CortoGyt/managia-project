@@ -110,7 +110,7 @@ def login_tokens(client, configuration_utilisateurs_test):
         cle = "student" if role_key == "formé" else role_key
         
         reponse = client.post(
-            "/login/token",
+            "/auth/token",
             data={"username": utilisateur["email"], "password": "testtest"}
         )
         if reponse.status_code == 200:

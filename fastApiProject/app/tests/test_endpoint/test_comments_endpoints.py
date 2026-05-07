@@ -10,7 +10,7 @@ class TestCommentCreation:
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.post(
-            "/commentaire/comments/create_comments",
+            "/comments/",
             data=exemple_commentaire_test,
             headers=headers
         )
@@ -34,7 +34,7 @@ class TestCommentCreation:
                 "contenu": "This should fail validation"
             }
             response = client.post(
-                "/commentaire/comments/create_comments",
+                "/comments/",
                 data=payload,
                 headers=headers
             )
@@ -43,7 +43,7 @@ class TestCommentCreation:
     def test_create_comment_unauthorized(self, client):
         """Verify that guests (no token) receive a 401."""
         response = client.post(
-            "/commentaire/comments/create_comments", 
+            "/comments/", 
             data={"titre": "test", "rating": 5, "contenu": "test"}
         )
         assert response.status_code == 401
@@ -58,7 +58,7 @@ class TestCommentRetrieval:
         token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {token}"}
         
-        response = client.get("/commentaire/comments/read_all", headers=headers)
+        response = client.get("/comments/", headers=headers)
         
         assert response.status_code == 200
         assert isinstance(response.json(), list)
@@ -68,7 +68,7 @@ class TestCommentRetrieval:
         token = login_tokens["student"] # 'student' is mapped from 'formé' in conftest
         headers = {"Authorization": f"Bearer {token}"}
         
-        response = client.get("/commentaire/comments/read_all", headers=headers)
+        response = client.get("/comments/", headers=headers)
         # Expected 403 Forbidden for insufficient role
         assert response.status_code == 403
 
@@ -84,7 +84,7 @@ class TestCommentDeletion:
 
         # 1. Create a comment
         create_res = client.post(
-            "/commentaire/comments/create_comments",
+            "/comments/",
             data={"titre": "Temporary", "rating": 1, "contenu": "To be deleted"},
             headers={"Authorization": f"Bearer {trainer_token}"}
         )
@@ -95,7 +95,7 @@ class TestCommentDeletion:
 
         # 2. Delete the comment
         del_res = client.delete(
-            f"/commentaire/comments/{comment_id}", 
+            f"/comments/{comment_id}", 
             headers={"Authorization": f"Bearer {admin_token}"}
         )
         assert del_res.status_code in [200, 204]

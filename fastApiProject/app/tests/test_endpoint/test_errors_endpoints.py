@@ -24,7 +24,7 @@ class TestSecurityAndValidation:
     def test_no_sensitive_leaks_on_failure(self, client):
         """Ensure error messages don't leak internal paths or user existence."""
         # 1. Login attempt with fake user
-        response = client.post("/login/token", data={
+        response = client.post("/auth/token", data={
             "username": "ghost@example.com", "password": "password"
         })
         assert response.status_code in [401, 403]

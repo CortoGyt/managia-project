@@ -29,7 +29,7 @@ class TestImageFlow:
             "prompt": "A futuristic city skyline at sunset",
             "model_id": "dall-e-3"
         }
-        response = client.post("/image/generate-image/", json=payload, headers=headers)
+        response = client.post("/images/generate-image/", json=payload, headers=headers)
 
         assert response.status_code in [200, 201]
         data = response.json()
@@ -43,7 +43,7 @@ class TestImageFlow:
         """Verify the user can retrieve their generated images list."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         
-        response = client.get("/image/user-images/", headers=headers)
+        response = client.get("/images/user-images/", headers=headers)
         
         assert response.status_code == 200
         images = response.json()
@@ -61,12 +61,12 @@ class TestImageFlow:
         # Use a syntactically valid MongoDB ObjectId string
         fake_id = "507f1f77bcf86cd799439011" 
         
-        response = client.delete(f"/image/delete/{fake_id}", headers=headers)
+        response = client.delete(f"/images/delete-image/{fake_id}", headers=headers)
         
         # 404 is acceptable if the record doesn't exist; 401/403 would mean auth failure
         assert response.status_code in [200, 204, 404]
 
     def test_get_images_unauthorized(self, client):
         """Verify that guests cannot access the image gallery."""
-        response = client.get("/image/user-images/")
+        response = client.get("/images/user-images/")
         assert response.status_code == 401

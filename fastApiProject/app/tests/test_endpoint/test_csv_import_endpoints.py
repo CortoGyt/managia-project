@@ -16,7 +16,7 @@ class TestCSVImport:
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         files = {"file": ("data.csv", BytesIO(self.VALID_CSV), "text/csv")}
         
-        response = client.post("/import_user/process", files=files, headers=headers)
+        response = client.post("/users/import/process", files=files, headers=headers)
         
         assert response.status_code == 200
         data = response.json()
@@ -29,12 +29,12 @@ class TestCSVImport:
         # 1. Missing Columns
         bad_csv = b"Organisme,Groupe\nTest,A"
         files = {"file": ("bad.csv", BytesIO(bad_csv), "text/csv")}
-        res = client.post("/import_user/process", files=files, headers=headers)
+        res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
         # 2. Empty File
         files = {"file": ("empty.csv", BytesIO(b""), "text/csv")}
-        res = client.post("/import_user/process", files=files, headers=headers)
+        res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
     def test_csv_normalization_logic(self, client, login_tokens):
@@ -46,7 +46,7 @@ class TestCSVImport:
         ).encode()
         
         files = {"file": ("messy.csv", BytesIO(messy_csv), "text/csv")}
-        response = client.post("/import_user/process", files=files, headers=headers)
+        response = client.post("/users/import/process", files=files, headers=headers)
         
         assert response.status_code == 200
         data_str = str(response.json()).lower()
@@ -56,7 +56,7 @@ class TestCSVImport:
 
     def test_confirm_import_requires_auth(self, client):
         """Verify endpoint protection."""
-        response = client.post("/import_user/confirm", json=[{"email": "test@test.com"}])
+        response = client.post("/users/import/confirm", json=[{"email": "test@test.com"}])
         assert response.status_code == 401
 
     @pytest.mark.performance
@@ -69,6 +69,6 @@ class TestCSVImport:
         large_content = b"a" * (11 * 1024 * 1024) 
         files = {"file": ("too_large.csv", BytesIO(large_content), "text/csv")}
         
-        response = client.post("/import_user/process", files=files, headers=headers)
+        response = client.post("/users/import/process", files=files, headers=headers)
         # Expecting 413 Payload Too Large or 400
         assert response.status_code in [413, 400]

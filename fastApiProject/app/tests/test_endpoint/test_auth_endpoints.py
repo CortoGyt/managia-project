@@ -10,7 +10,7 @@ class TestLoginEndpoints:
     def test_login_success_with_valid_credentials(self, client, donnees_superadmin):
         """Test successful login with valid credentials (from localized fixture)."""
         response = client.post(
-            "/login/token",
+            "/auth/token",
             data={
                 "username": donnees_superadmin["email"],
                 "password": donnees_superadmin["password"]
@@ -24,7 +24,7 @@ class TestLoginEndpoints:
     def test_login_fails_with_invalid_password(self, client, donnees_superadmin):
         """Test login fails with incorrect password."""
         response = client.post(
-            "/login/token",
+            "/auth/token",
             data={
                 "username": donnees_superadmin["email"],
                 "password": "WrongPassword123!"
@@ -35,7 +35,7 @@ class TestLoginEndpoints:
     def test_login_fails_with_non_existent_user(self, client):
         """Test login fails with non-existent email."""
         response = client.post(
-            "/login/token",
+            "/auth/token",
             data={
                 "username": "nonexistent@test.com",
                 "password": "testtest"
@@ -61,14 +61,14 @@ class TestLoginEndpoints:
         mongo_access.users_collection.replace_one({"email": email}, user_data, upsert=True)
         db_user = mongo_access.users_collection.find_one({"email": email})
         doc_tracker.suivre("users_db", db_user["_id"])
-        response = client.post("/login/token", data={"username": email, "password": "any_password"})
+        response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 
     def test_logout_clears_cookie(self, client, login_tokens):
         """Test that logout endpoint clears the auth."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
-        response = client.get("/login/logout", headers=headers)
+        response = client.get("/auth/logout", headers=headers)
         
         assert response.status_code == 200
         assert "successfully" in response.json()["message"].lower()
@@ -77,7 +77,7 @@ class TestLoginEndpoints:
         """Test access with valid token from session-fixture."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
-        response = client.get("/login/protected-route", headers=headers)
+        response = client.get("/auth/protected-route", headers=headers)
         assert response.status_code == 200
 
     @pytest.mark.performance
@@ -89,7 +89,7 @@ class TestLoginEndpoints:
         rate_limited = False
         for _ in range(25):
             response = client.post(
-                "/login/token",
+                "/auth/token",
                 data={"username": donnees_superadmin["email"], "password": "wrong"}
             )
             if response.status_code == 429:
@@ -104,7 +104,7 @@ class TestLoginEndpoints:
         """Test that email login is case-insensitive."""
         upper_email = donnees_superadmin["email"].upper()
         response = client.post(
-            "/login/token",
+            "/auth/token",
             data={
                 "username": upper_email, 
                 "password": donnees_superadmin["password"]

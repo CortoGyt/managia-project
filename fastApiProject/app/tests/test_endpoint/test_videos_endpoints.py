@@ -43,7 +43,7 @@ class TestVideoFlow:
             "prompt": "A test video prompt",
             "model_id": "amazon/nova-reel"  # Use a model_id that exists in config
         }
-        response = client.post("/video/generate-video/", json=payload, headers=headers)
+        response = client.post("/videos/generate-video/", json=payload, headers=headers)
 
         assert response.status_code in [200, 201]
         data = response.json()
@@ -57,7 +57,7 @@ class TestVideoFlow:
         user_email = donnees_formateur["email"].lower()
         
         # Test with query parameters
-        response = client.get(f"/video?user_email={user_email}&sort=desc", headers=headers)
+        response = client.get(f"/videos?user_email={user_email}&sort=desc", headers=headers)
         
         assert response.status_code == 200
         videos = response.json()
@@ -94,10 +94,10 @@ class TestVideoFlow:
         result = mongo_access.video_collection.insert_one(test_doc)
         video_id = str(result.inserted_id)
 
-        response = client.delete(f"/video/delete-video/{video_id}", headers=headers)
+        response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]
 
     def test_video_unauthorized(self, client):
         """Ensure endpoints are protected against unauthenticated users."""
-        response = client.get("/video")
+        response = client.get("/videos")
         assert response.status_code in [401, 403]
