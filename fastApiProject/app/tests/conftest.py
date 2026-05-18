@@ -97,7 +97,7 @@ def setup_test_users(mongo_access_session):
 
     return created_users
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def client():
     return TestClient(app)
 
