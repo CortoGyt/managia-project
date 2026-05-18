@@ -102,19 +102,18 @@ def client():
     return TestClient(app)
 
 @pytest.fixture(scope="session")
-def login_tokens(client, setup_test_users):
-    """Logs in all test users once. Dramatically reduces test suite runtime."""
+def login_tokens(setup_test_users):
+    """Logs in all test users once. Uses a throwaway client to avoid polluting the shared client with auth cookies."""
     tokens = {}
-    for role_key, user in setup_test_users.items():
-        # Map role name to login_tokens key
-        key = "student" if role_key == "formé" else role_key
-
-        response = client.post(
-            "/auth/token",
-            data={"username": user["email"], "password": "testtest"}
-        )
-        if response.status_code == 200:
-            tokens[key] = response.json()["access_token"]
+    with TestClient(app) as login_client:
+        for role_key, user in setup_test_users.items():
+            key = "student" if role_key == "formé" else role_key
+            response = login_client.post(
+                "/auth/token",
+                data={"username": user["email"], "password": "testtest"}
+            )
+            if response.status_code == 200:
+                tokens[key] = response.json()["access_token"]
     return tokens
 
 @pytest.fixture
