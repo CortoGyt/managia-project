@@ -3,7 +3,7 @@ services:
     image: mongo
     container_name: mongodb
     volumes:
-      - mongodb-data:/data/db
+      - /data/mongo:/data/db
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
@@ -17,7 +17,6 @@ services:
       dockerfile: Dockerfileapi
     container_name: api
     volumes:
-      - ./fastApiProject:/fastApiProject
       - images:/images
     depends_on:
       - mongodb
@@ -35,27 +34,26 @@ services:
       dockerfile: Dockerfilereact
     container_name: react
     environment:
-      - NEXT_PUBLIC_API_BASE_URL=https://ai-explorer.tech/api
+      - NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api
     networks:
       - frontend-network
 
-  # nginx:
-  #   image: nginx:latest
-  #   container_name: nginx
-  #   volumes:
-  #     - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-  #     - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf
-  #     - ./certificates/fullchain.pem:/etc/nginx/certificates/fullchain.pem
-  #     - ./certificates/privkey.pem:/etc/nginx/certificates/privkey.pem
-  #   ports:
-  #     - "80:80"
-  #     - "443:443"
-  #   depends_on:
-  #     - reactapp
-  #     - fastapi
-  #   networks:
-  #     - frontend-network
-  #     - backend-network
+  nginx:
+    image: nginx:latest
+    container_name: nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf
+      - /etc/letsencrypt/live/16.192.3.43:/etc/nginx/certificates:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - reactapp
+      - fastapi
+    networks:
+      - frontend-network
+      - backend-network
 
 networks:
   backend-network:
@@ -64,5 +62,4 @@ networks:
     driver: bridge
 
 volumes:
-  mongodb-data:
   images:
