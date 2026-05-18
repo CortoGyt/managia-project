@@ -11,5 +11,5 @@ class InviteRequest(BaseModel):
         """Validates that the email address has a correct format."""
         email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
         if not re.match(email_regex, value):
-            raise ValueError(f"{value} n'est pas une adresse email valide")
+            raise ValueError(f"{value} is not a valid email address")
         return value

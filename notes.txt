@@ -9,9 +9,12 @@ REMAINING GOALS (TODO) — ordered by priority
    - users_crud.py uses raw self.db without base class helpers
    - Fix: make UserCRUD extend BaseCRUD, use _serialize, _insert, _update, _delete
 
-3. [CONSISTENCY] Model field name inconsistency
-   - Check organisme_id vs organism_id still present in models
-   - Standardize all field names to English
+3. [DONE] Model field name inconsistency
+   - Fixed: organisme_id → organism_id in OpenAPI example
+   - Fixed: French validator error messages → English (users_model, mail_model, session_model)
+   - DEFERRED (needs DB migration): adresse/ville/code_postal/nom in Organisme model,
+     formateur_name/formateur_id in Session model — French keys live in MongoDB,
+     rename requires migration script + separate branch
 
 4. [CLEANUP] French language remaining in code
    - config.py class docstring is in French

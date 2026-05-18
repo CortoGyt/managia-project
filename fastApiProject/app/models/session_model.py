@@ -55,7 +55,7 @@ class SessionBase(BaseModel):
         if isinstance(value, list):
             for v in value:
                 if not re.match(email_regex, v):
-                    raise ValueError(f"{v} n'est pas une adresse email valide")
+                    raise ValueError(f"{v} is not a valid email address")
         return value
 
 
@@ -104,7 +104,7 @@ class SessionUpdate(BaseModel):
         if isinstance(value, list):
             for v in value:
                 if not re.match(email_regex, v):
-                    raise ValueError(f"{v} n'est pas une adresse email valide")
+                    raise ValueError(f"{v} is not a valid email address")
         return value
 
     model_config = ConfigDict(

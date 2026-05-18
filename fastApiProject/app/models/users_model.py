@@ -35,7 +35,7 @@ class UserBase(BaseModel):
         Returns the email lowercased.
         """
         if not re.match(EMAIL_REGEX, value.lower()):
-            raise ValueError(f"{value} n'est pas une adresse email valide")
+            raise ValueError(f"{value} is not a valid email address")
         return value.lower()
 
     @field_validator('roles')
@@ -127,7 +127,7 @@ class UserInDB(UserBase):
                 "id": "507f1f77bcf86cd799439011",
                 "roles": ["SuperAdmin"],
                 "hashed_password": "hashed_password_here",
-                "organisme_id" : "Isen Ouest"
+                "organism_id" : "Isen Ouest"
             },
             "title": "UserInDB"
         }
