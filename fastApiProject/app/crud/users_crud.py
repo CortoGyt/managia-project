@@ -1,8 +1,8 @@
 from fastapi import HTTPException
-from bson import ObjectId
 import datetime
 
 from app.connector.connectorBDD import MongoAccess
+from app.crud.base_crud import BaseCRUD
 from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
 from app.core.security import verify_password, hash_password
 from app.core.logger import get_logger
@@ -11,9 +11,8 @@ from app.core.error_handler import log_security_event, log_database_error
 
 logger = get_logger(__name__)
 
-class UserCRUD:
+class UserCRUD(BaseCRUD):
     def __init__(self):
-        # Using the standard collection reference
         self.db = MongoAccess().users_collection
 
     def create_user(self, user_data: UserCreate):
@@ -118,15 +117,14 @@ class UserCRUD:
     def set_user_inactive(self, email: str):
         self.db.update_one({"email": email.lower()}, {"$set": {"is_active": False}})
 
-    # Utility methods for list/delete
     def get_user(self, user_id: str) -> dict:
-        return self.db.find_one({"_id": ObjectId(user_id)})
+        return self._get_by_id(user_id)
 
     def get_all_users(self):
-        return list(self.db.find())
+        return self._list()
 
     def delete_user(self, user_id: str) -> bool:
-        result = self.db.delete_one({"_id": ObjectId(user_id)})
-        if result.deleted_count == 0:
+        deleted = self._delete(user_id)
+        if not deleted:
             raise HTTPException(status_code=404, detail="User not found")
         return True

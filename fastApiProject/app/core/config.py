@@ -28,9 +28,19 @@ class Settings(BaseSettings):
 
     """
 
+    ENV: str = os.getenv("ENV", "development")
+
     SECRET_KEY: SecretStr = SecretStr(os.getenv("SECRET_KEY", "change_this_in_production"))
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+
+    @property
+    def COOKIE_SECURE(self) -> bool:
+        return self.ENV == "production"
+
+    @property
+    def COOKIE_SAMESITE(self) -> str:
+        return "none" if self.ENV == "production" else "lax"
 
     MONGO_DB_USERNAME: str = os.getenv("MONGO_USERNAME")
     MONGO_DB_PASSWORD: str = os.getenv("MONGO_PASSWORD")

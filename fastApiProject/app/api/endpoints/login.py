@@ -56,10 +56,10 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert minutes to seconds
         expires=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
-        domain=None,  # Can be restricted to specific domain in production
-        secure=True,  # Only send over HTTPS (should be True in production)
-        httponly=True,  # Prevent JavaScript access (XSS protection)
-        samesite="none",  # Required for cross-origin cookie (frontend/backend on different domains)
+        domain="",
+        secure=settings.COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.COOKIE_SAMESITE,
     )
     
     logger.info(f"User {user_email} logged in successfully")
@@ -87,10 +87,10 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
     response.delete_cookie(
         key="access_token",
         path="/",
-        domain=None,
-        secure=True,
+        domain="",
+        secure=settings.COOKIE_SECURE,
         httponly=True,
-        samesite="lax"
+        samesite=settings.COOKIE_SAMESITE,
     )
     
     return {"message": "Logged out successfully", "status": "success"}

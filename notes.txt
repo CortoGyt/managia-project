@@ -1,3 +1,40 @@
+REMAINING GOALS (TODO) — ordered by priority
+-------------------------------------------------------------------------
+
+1. [DONE] Cookie samesite not env-aware
+   - Verify cookie samesite/secure settings differ between dev and prod
+   - Must be Strict/Secure in prod, Lax/no-secure in dev
+
+2. [DONE] UserCRUD does not inherit BaseCRUD
+   - users_crud.py uses raw self.db without base class helpers
+   - Fix: make UserCRUD extend BaseCRUD, use _serialize, _insert, _update, _delete
+
+3. [CONSISTENCY] Model field name inconsistency
+   - Check organisme_id vs organism_id still present in models
+   - Standardize all field names to English
+
+4. [CLEANUP] French language remaining in code
+   - config.py class docstring is in French
+   - image_crud.py has French error message ("Erreur lors de la récupération des images")
+   - Standardize all code comments/docstrings to English
+
+5. [NICE TO HAVE] requirements-dev.txt missing
+   - Test deps (pytest, pytest-asyncio, httpx) still in main requirements.txt
+   - Split into requirements-dev.txt for cleaner prod builds
+
+[BLOCKED — waiting for server] Nginx production setup
+   - Commented out in docker-compose.yml — not running at all
+   - certificates/ folder is empty (no SSL certs)
+   - default.conf only listens on port 80, no HTTPS, no 80->443 redirect
+   - server_name is "localhost" not real domain (ai-explorer.tech)
+   - Missing: security headers (HSTS, X-Frame-Options, CSP), gzip, WebSocket headers
+   - Need: server first, then Certbot for SSL, rewrite default.conf, uncomment in compose
+
+=========================================================================
+DONE (archived original notes below)
+=========================================================================
+
+[DONE] CRUD Pattern Consolidation
 The CRUD classes for users, prompts, images, and videos all have similar patterns: database access, token counting, and document transformation. The _count_tokens method is repeated with only minor differences.
 The logic for converting ObjectId fields to strings for frontend compatibility is repeated in several CRUD classes.
 Exception handling and logging patterns are also repeated across CRUD modules.
