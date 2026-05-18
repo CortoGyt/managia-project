@@ -32,19 +32,15 @@ class EdenAIClient:
             "Content-Type": "application/json"
         }
 
-    # --- MÉTHODES D'EXTRACTION ROBUSTES ---
-
     def _recursive_find_cost(self, data: Any) -> float:
-        """Parcourt récursivement le JSON pour trouver la première valeur de 'cost' > 0."""
+        """Recursively search JSON for the first 'cost' value > 0."""
         if isinstance(data, dict):
-            # Si on trouve la clé cost et qu'elle a une valeur
             if "cost" in data and data["cost"] is not None:
                 try:
                     val = float(data["cost"])
                     if val > 0: return val
                 except (ValueError, TypeError):
                     pass
-            # Sinon on cherche dans les sous-objets
             for v in data.values():
                 res = self._recursive_find_cost(v)
                 if res > 0: return res
@@ -55,10 +51,9 @@ class EdenAIClient:
         return 0.0
 
     def _extract_video_url(self, data: Dict, provider: str) -> Optional[str]:
-        """Cherche récursivement n'importe quelle clé contenant une URL vidéo."""
+        """Recursively search for any key containing a video URL."""
         def find_vid(d):
             if isinstance(d, dict):
-                # Clés classiques Eden AI pour la vidéo
                 for k in ["video_resource_url", "video_url", "resource_url"]:
                     if d.get(k): return d[k]
                 for v in d.values():
@@ -87,7 +82,6 @@ class EdenAIClient:
         class_name = ai_model_instance.__class__.__name__.lower()
         logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
 
-        # Extraction du coût
         extracted_cost = self._recursive_find_cost(data)
 
         # --- LOGIQUE TEXTE (The part usually missing for empty strings) ---
@@ -147,7 +141,7 @@ class EdenAIClient:
         return {"data": data, "cost": extracted_cost}
 
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[Optional[str], float]:
-        """Effectue le polling et récupère l'URL ainsi que le coût final."""
+        """Poll EdenAI until video generation completes. Returns (url, cost)."""
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
         
         async with httpx.AsyncClient(timeout=None) as client:
@@ -179,7 +173,6 @@ class EdenAIClient:
                 if status == "finished":
                     video_url = self._extract_video_url(status_data, provider)
                     
-                    # Correction majeure : on cherche le coût final de manière récursive
                     final_cost = self._recursive_find_cost(status_data)
                     
                     if video_url == "FAILED_INTERNAL":

@@ -8,12 +8,10 @@ from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
 from app.core.validators import validate_password
 from app.core.constants import EMAIL_REGEX
 
-# Charger les rôles et le rôle par défaut depuis le fichier JSON
 ROLES = load_roles(ROLES_FILEPATH)
 DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
 
 
-# Modèle de base pour l'utilisateur
 class UserBase(BaseModel):
     """
     Base model for user data. Contains fields common to all user models.
@@ -46,14 +44,13 @@ class UserBase(BaseModel):
         if isinstance(value, list):
             for role in value:
                 if role not in ROLES:
-                    raise ValueError(f"{role} n'est pas un rôle valide")
+                    raise ValueError(f"{role} is not a valid role")
         else:
             if value not in ROLES:
-                raise ValueError(f"{value} n'est pas un rôle valide")
+                raise ValueError(f"{value} is not a valid role")
         return value
 
 
-# Modèle pour la création d'un utilisateur, inclut le mot de passe
 class UserCreate(UserBase):
     """
     Model for user creation. Password is optional — when omitted the user is
@@ -77,7 +74,6 @@ class UserCreate(UserBase):
         return value
 
 
-# Modèle pour l'affichage d'un utilisateur, inclut l'ID
 class UserDisplay(UserBase):
     """
     Model for displaying user information in API responses. Includes the user ID.
@@ -136,7 +132,6 @@ class UserInDB(UserBase):
     hashed_password: SecretStr
 
 
-# Modèle pour les opérations de mise à jour
 class UserUpdate(BaseModel):
     """
     Model for partial user updates. All fields are optional.
@@ -149,7 +144,6 @@ class UserUpdate(BaseModel):
     group_id: Optional[str] = None
 
 
-# Modèle pour le changement de mot de passe
 class PasswordChange(BaseModel):
     old_password: str
     new_password: str

@@ -6,10 +6,11 @@ WORKDIR /fastApiProject
 
 ARG REQUIREMENTS_FILE=requirements.txt
 
-# Copier les fichiers de dépendances et installer les packages
-COPY $REQUIREMENTS_FILE /fastApiProject/requirements.txt
+# Copy both requirement files so -r references resolve correctly
+COPY requirements.txt /fastApiProject/requirements.txt
+COPY requirements-dev.txt /fastApiProject/requirements-dev.txt
 RUN pip install --upgrade pip
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r $REQUIREMENTS_FILE
 
 # Exposer le port utilisé par l'API (par exemple 8000)
 EXPOSE 8002

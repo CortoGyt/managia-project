@@ -11,22 +11,7 @@ load_dotenv(env_path)
 
 
 class Settings(BaseSettings):
-    """
-    Classe de configuration pour les paramètres de l'application.
-
-    Attributs :
-        SECRET_KEY (SecretStr) : La clé secrète pour le chiffrement.
-        ALGORITHM (str) : L'algorithme de chiffrement JWT.
-        ACCESS_TOKEN_EXPIRE_MINUTES (int) : La durée de validité du token d'accès.
-        MONGO_DB_USERNAME (str) : Le nom d'utilisateur de la base de données MongoDB.
-        MONGO_DB_PASSWORD (str) : Le mot de passe de la base de données MongoDB.
-        MONGO_DB_NAME (str) : Le nom de la base de données MongoDB.
-        OPENAI_API_KEY (Optional[str]) : La clé d'API OpenAI (si nécessaire).
-        OPENAI_ORG (Optional[str]) : L'organisation OpenAI (si nécessaire).
-        REPLICATE_API_KEY (Optional[str]) : La clé d'API Replicate (si nécessaire).
-        MAILGUN_API_KEY (Optional[str]) : La clé d'API Mailgun (si nécessaire).
-
-    """
+    """Application settings loaded from environment variables."""
 
     ENV: str = os.getenv("ENV", "development")
 

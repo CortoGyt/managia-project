@@ -25,31 +25,15 @@ auth_service = AuthService()
 async def login(request: Request, response: Response, form_data: OAuth2PasswordRequestForm = Depends()):
 
     """
-    Authentification de l'utilisateur et génération d'un token.
-    
-    ✓ NOTE: Token is returned BOTH in response body (for backward compatibility)
-    AND in HttpOnly cookie (for security).
-    Clients should preferably use the cookie via credentials: 'include'.
-
-    Args:
-        response (Response): FastAPI Response object to set cookies
-        form_data (OAuth2PasswordRequestForm): Le formulaire de demande de mot de passe OAuth2 contenant le nom d'utilisateur et le mot de passe.
-
-    Returns:
-        Token: Génération du token si l'authentification est réussie.
-
-    Raises:
-        HTTPException: Si le nom d'utilisateur ou le mot de passe est incorrect, une erreur 401 Unauthorized est levée.
+    Authenticate user and set HttpOnly cookie. Token also returned in body for backward compatibility.
+    Frontend should use cookie with credentials: 'include'.
     """
     user = auth_service.authenticate(form_data.username, form_data.password)
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
-    # GENERATION DU TOKEN
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(data={"sub": user_email}, expires_delta=access_token_expires)
     
-    # SET HTTPONLY COOKIE (secure, tamper-proof)
-    # This should be used by frontend with credentials: 'include'
     response.set_cookie(
         key="access_token",
         value=access_token,
@@ -63,9 +47,6 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     )
     
     logger.info(f"User {user_email} logged in successfully")
-    
-    # Return token in body for backward compatibility
-    # (but frontend should use the cookie instead)
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/logout")
@@ -83,7 +64,6 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
     """
     logger.info(f"User {user.email} logged out")
     
-    # ✓ DELETE HTTPONLY COOKIE
     response.delete_cookie(
         key="access_token",
         path="/",
@@ -99,13 +79,5 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
 @router.get("/protected-route")
 @limiter.limit(RATE_LIMIT_STANDARD)
 async def protected_route(request: Request, user: UserDisplay = Depends(get_current_user)):
-    """
-    Une route protégée qui renvoie un message de salutation à l'utilisateur authentifié.
-
-    Args:
-        user (UserDisplay): L'utilisateur actuellement authentifié obtenu via le token JWT.
-
-    Returns:
-        dict: Un dictionnaire contenant un message de salutation à l'utilisateur authentifié.
-    """
+    """Protected route — confirms authentication is working."""
     return {"message": "Hello, " + user.email}

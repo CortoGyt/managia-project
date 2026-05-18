@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# Test dependencies
+pytest==8.4.2
+pytest-asyncio==1.1.1
+asgi-lifespan==2.1.0

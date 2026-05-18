@@ -33,7 +33,7 @@ class ImageCRUD(BaseCRUD):
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
             return self._serialize_list(list(cursor))
         except Exception as e:
-            logger.error(f"Erreur lors de la récupération des images: {e}")
+            logger.error(f"Error fetching images for user: {e}")
             return []
 
     async def delete_image_by_id(self, image_id: str) -> dict:

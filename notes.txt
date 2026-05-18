@@ -16,12 +16,12 @@ REMAINING GOALS (TODO) — ordered by priority
      formateur_name/formateur_id in Session model — French keys live in MongoDB,
      rename requires migration script + separate branch
 
-4. [CLEANUP] French language remaining in code
+4. [DONE] French language remaining in code
    - config.py class docstring is in French
    - image_crud.py has French error message ("Erreur lors de la récupération des images")
    - Standardize all code comments/docstrings to English
 
-5. [NICE TO HAVE] requirements-dev.txt missing
+5. [DONE] requirements-dev.txt missing
    - Test deps (pytest, pytest-asyncio, httpx) still in main requirements.txt
    - Split into requirements-dev.txt for cleaner prod builds
 
