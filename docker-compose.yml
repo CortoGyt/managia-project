@@ -32,9 +32,9 @@ services:
     build:
       context: ./reactapp
       dockerfile: Dockerfilereact
+      args:
+        - NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api
     container_name: react
-    environment:
-      - NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api
     networks:
       - frontend-network
 

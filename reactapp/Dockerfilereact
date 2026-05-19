@@ -4,6 +4,10 @@ FROM node:18.17.0 AS builder
 # Définir le répertoire de travail dans le conteneur
 WORKDIR /app
 
+# Accepter les variables de build
+ARG NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+
 # Copier les fichiers package.json et package-lock.json
 COPY package.json package-lock.json ./
 
