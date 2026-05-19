@@ -46,6 +46,7 @@ app = FastAPI(
     title="Manag'IA API",
     version="1.0.0",
     description="API for AI Education Suite",
+    root_path="/api",
     openapi_url="/openapi.json",
     docs_url="/docs"
 )
