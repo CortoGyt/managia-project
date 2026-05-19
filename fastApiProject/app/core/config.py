@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     ENV: str = os.getenv("ENV", "development")
+    HTTPS_ENABLED: bool = os.getenv("HTTPS_ENABLED", "false").lower() == "true"
 
     SECRET_KEY: SecretStr = SecretStr(os.getenv("SECRET_KEY", "change_this_in_production"))
     ALGORITHM: str = "HS256"
@@ -21,11 +22,11 @@ class Settings(BaseSettings):
 
     @property
     def COOKIE_SECURE(self) -> bool:
-        return self.ENV == "production"
+        return self.HTTPS_ENABLED
 
     @property
     def COOKIE_SAMESITE(self) -> str:
-        return "none" if self.ENV == "production" else "lax"
+        return "none" if self.HTTPS_ENABLED else "lax"
 
     MONGO_DB_USERNAME: str = os.getenv("MONGO_USERNAME")
     MONGO_DB_PASSWORD: str = os.getenv("MONGO_PASSWORD")
