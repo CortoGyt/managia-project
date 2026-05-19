@@ -10,8 +10,6 @@ except ImportError:
 
 import os
 import uuid
-import openai
-from openai import OpenAI
 
 from fastapi import FastAPI, Request, Depends
 from fastapi.openapi.utils import get_openapi
@@ -42,15 +40,6 @@ limiter = Limiter(key_func=get_remote_address)
 
 # Load environment variables
 load_dotenv()
-
-# Initialize OpenAI client
-try:
-    client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
-    openai.base_url = "https://api.openai.com/v1"
-    openai.default_headers = {"x-foo": "true"}
-    logger.info("OpenAI client initialized successfully")
-except Exception as e:
-    logger.warning(f"OpenAI client initialization issue: {e}")
 
 # Initialize FastAPI app
 app = FastAPI(
