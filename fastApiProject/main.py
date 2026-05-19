@@ -46,8 +46,8 @@ app = FastAPI(
     title="Manag'IA API",
     version="1.0.0",
     description="API for AI Education Suite",
-    openapi_url="/api/openapi.json",
-    docs_url="/api/docs"
+    openapi_url="/openapi.json",
+    docs_url="/docs"
 )
 
 # Attach rate limiter to app
