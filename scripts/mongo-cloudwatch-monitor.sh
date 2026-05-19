@@ -31,7 +31,13 @@ aws cloudwatch put-metric-data \
   --metric-name MongoDBHealth \
   --value "$METRIC_VALUE" \
   --dimensions Instance=$INSTANCE_ID \
-  --region "$REGION" 2>/dev/null
+  --region "$REGION"
+
+if [ $? -eq 0 ]; then
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch metric sent: $STATUS" >> /var/log/mongodb-monitor.log
+else
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch failed: $?" >> /var/log/mongodb-monitor.log
+fi
 
 # Log status change if unhealthy
 if [ "$METRIC_VALUE" -eq 0 ]; then
