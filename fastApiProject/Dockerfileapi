@@ -9,11 +9,12 @@ ARG REQUIREMENTS_FILE=requirements.txt
 # Copy both requirement files so -r references resolve correctly
 COPY requirements.txt /fastApiProject/requirements.txt
 COPY requirements-dev.txt /fastApiProject/requirements-dev.txt
+COPY . /fastApiProject
 RUN pip install --upgrade pip
 RUN pip install --no-cache-dir -r $REQUIREMENTS_FILE
 
 # Exposer le port utilisé par l'API (par exemple 8000)
-EXPOSE 8002
+EXPOSE 8000
 
 # Commande pour démarrer l'API
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
