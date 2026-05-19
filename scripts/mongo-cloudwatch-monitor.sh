@@ -4,7 +4,15 @@
 # Sends metrics to CloudWatch when MongoDB status changes
 
 MONGO_CONTAINER="mongodb"
-INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null)
+# Try metadata service first, fall back to AWS CLI
+INSTANCE_ID=$(curl -s --max-time 1 http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null)
+if [ -z "$INSTANCE_ID" ]; then
+    INSTANCE_ID=$(aws ec2 describe-instances \
+      --filters "Name=instance-state-name,Values=running" \
+      --query 'Reservations[0].Instances[0].InstanceId' \
+      --region eu-west-1 \
+      --output text 2>/dev/null)
+fi
 REGION="eu-west-1"
 NAMESPACE="ManagiaMongoDB"
 LOG_FILE="/home/ubuntu/managia-project/logs/mongodb-monitor.log"
