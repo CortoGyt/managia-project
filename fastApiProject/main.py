@@ -146,6 +146,30 @@ async def health():
             "error": str(e)
         }
 
+@app.post("/init/superadmin")
+async def init_superadmin():
+    """
+    Initialize superadmin user (idempotent - only creates if not exists).
+    Call this once to bootstrap the database with superadmin credentials.
+    Uses SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD from environment.
+    
+    Returns:
+        dict: Status of superadmin creation
+    """
+    try:
+        mongo_access.create_superadmin()
+        return {
+            "status": "success",
+            "message": "Superadmin initialized successfully",
+            "email": os.getenv("SUPERADMIN_EMAIL")
+        }
+    except Exception as e:
+        logger.error(f"Superadmin initialization failed: {e}")
+        return {
+            "status": "error",
+            "message": str(e)
+        }
+
 # --- OpenAPI Schema Generation ---
 try:
     openapi_schema = get_openapi(
