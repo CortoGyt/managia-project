@@ -115,8 +115,9 @@ class MongoAccess:
             self.users_collection.insert_one({
                 "email": email,
                 "hashed_password": hash_password(pwd),
-                "role": "superadmin",
-                "is_active": True
+                "roles": ["SuperAdmin"],
+                "is_active": True,
+                "is_configured": True
             })
             logger.info(f"Superadmin {email} created.")
 
