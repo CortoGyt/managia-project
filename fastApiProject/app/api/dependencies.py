@@ -10,7 +10,7 @@ from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)
 
 user_crud = UserCRUD()
 logger = get_logger(__name__)
