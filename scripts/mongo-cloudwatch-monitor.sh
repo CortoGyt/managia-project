@@ -4,9 +4,13 @@
 # Sends metrics to CloudWatch when MongoDB status changes
 
 MONGO_CONTAINER="mongodb"
-INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null || echo "unknown")
+INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null)
 REGION="eu-west-1"
 NAMESPACE="ManagiaMongoDB"
+LOG_FILE="/home/ubuntu/managia-project/logs/mongodb-monitor.log"
+
+# Create log directory if it doesn't exist
+mkdir -p "$(dirname "$LOG_FILE")"
 
 # Check if MongoDB container is running
 if docker ps | grep -q "$MONGO_CONTAINER"; then
@@ -25,23 +29,27 @@ else
     STATUS="Not Running"
 fi
 
-# Send to CloudWatch
-aws cloudwatch put-metric-data \
-  --namespace "$NAMESPACE" \
-  --metric-name MongoDBHealth \
-  --value "$METRIC_VALUE" \
-  --dimensions Instance=$INSTANCE_ID \
-  --region "$REGION"
+# Send to CloudWatch (only if INSTANCE_ID is valid)
+if [ -n "$INSTANCE_ID" ] && [ "$INSTANCE_ID" != "unknown" ]; then
+    aws cloudwatch put-metric-data \
+      --namespace "$NAMESPACE" \
+      --metric-name MongoDBHealth \
+      --value "$METRIC_VALUE" \
+      --dimensions Instance=$INSTANCE_ID \
+      --region "$REGION"
 
-if [ $? -eq 0 ]; then
-    echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch metric sent: $STATUS" >> /var/log/mongodb-monitor.log
+    if [ $? -eq 0 ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch metric sent: $STATUS" >> "$LOG_FILE"
+    else
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch failed: $?" >> "$LOG_FILE"
+    fi
 else
-    echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch failed: $?" >> /var/log/mongodb-monitor.log
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Could not get INSTANCE_ID from metadata service" >> "$LOG_FILE"
 fi
 
 # Log status change if unhealthy
 if [ "$METRIC_VALUE" -eq 0 ]; then
-    echo "[$(date +'%Y-%m-%d %H:%M:%S')] MongoDB Alert: $STATUS" >> /var/log/mongodb-monitor.log
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] MongoDB Alert: $STATUS" >> "$LOG_FILE"
     
     # Optional: Send SNS notification (requires SNS topic setup)
     # aws sns publish --topic-arn "arn:aws:sns:eu-west-1:ACCOUNT_ID:MongoDBAlerts" \
