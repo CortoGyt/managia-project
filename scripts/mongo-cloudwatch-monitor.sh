@@ -4,7 +4,7 @@
 # Sends metrics to CloudWatch when MongoDB status changes
 
 MONGO_CONTAINER="mongodb"
-INSTANCE_ID=$(ec2-metadata --instance-id | cut -d " " -f 2)
+INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null || echo "unknown")
 REGION="eu-west-1"
 NAMESPACE="ManagiaMongoDB"
 
