@@ -6,8 +6,54 @@ on:
       - "prod"
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:latest
+        ports:
+          - 27017:27017
+        env:
+          MONGO_INITDB_ROOT_USERNAME: testuser
+          MONGO_INITDB_ROOT_PASSWORD: testpass
+          MONGO_INITDB_DATABASE: testdb
+        options: >-
+          --health-cmd "echo 'db.runCommand({ping:1}).ok' | mongosh localhost:27017/test --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r fastApiProject/requirements-dev.txt
+
+      - name: Setup credentials for tests
+        run: cp fastApiProject/app/connector/credentials.exemple.json fastApiProject/app/connector/credentials.json
+
+      - name: Run tests
+        working-directory: fastApiProject
+        env:
+          PYTHONPATH: .
+          MONGO_USERNAME: testuser
+          MONGO_PASSWORD: testpass
+          MONGO_DB: testdb
+          MONGO_HOST: localhost
+          SECRET_KEY: ci-secret-key
+          EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
+          SUPERADMIN_EMAIL: ${{ secrets.SUPERADMIN_EMAIL }}
+          SUPERADMIN_PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
+        run: pytest app/tests
+
   deploy:
     runs-on: ubuntu-latest
+    needs: test
 
     steps:
       - name: Checkout repository
