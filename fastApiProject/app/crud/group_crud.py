@@ -7,7 +7,7 @@ from app.crud.base_crud import BaseCRUD
 
 class GroupCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().db.group_db
+        self.db = MongoAccess().group_collection
 
     def add_group(self, organism_id: str, name: str) -> dict:
         group = {

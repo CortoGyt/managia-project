@@ -21,3 +21,4 @@ logs/
 *.log
 notes.txt
 ec2notes.txt
+MongoInfo.txt

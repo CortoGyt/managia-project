@@ -29,7 +29,6 @@ from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
     image, video, facture_pdf_maker, organismes, models, usage,
     csv_import, finalize_auth, stats
-    # data_operation,  # DISABLED: Data cleaning pipeline - kept for reference
 )
 
 # Initialize logger
@@ -106,7 +105,6 @@ app.include_router(pdf_maker.router, prefix="/pdf", tags=["pdf"])
 app.include_router(mails.router, prefix="/mail", tags=["mail"])
 app.include_router(image.router, prefix="/images", tags=["images"])
 app.include_router(video.router, prefix="/videos", tags=["videos"])
-# app.include_router(data_operation.router, prefix="/data_operation", tags=["data_operation"])  # ❌ DISABLED: Data cleaning pipeline
 app.include_router(facture_pdf_maker.router, prefix="/invoices", tags=["invoices"])
 app.include_router(organismes.router, prefix="/organisations", tags=["organisations"])
 app.include_router(models.router, prefix="/models", tags=["models"])

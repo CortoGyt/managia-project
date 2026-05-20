@@ -49,8 +49,6 @@ class MongoAccess:
     @property
     def documentation_collection(self) -> Collection: return self.db["documentation_db"]
     @property
-    def data_cleaning_collection(self) -> Collection: return self.db["data_cleaning_db"]
-    @property
     def organismes_collection(self) -> Collection: return self.db["organismes_db"]
     @property
     def models_config_collection(self) -> Collection: return self.db["models_config_db"]
@@ -60,6 +58,8 @@ class MongoAccess:
     def commentaire_collection(self) -> Collection: return self.db["commentaire_db"]
     @property
     def facture_collection(self) -> Collection: return self.db["facture_db"]
+    @property
+    def group_collection(self) -> Collection: return self.db["group_db"]
 
     # --- Legacy Bridge ---
     def __getattr__(self, name):
@@ -83,7 +83,8 @@ class MongoAccess:
         existing = self.db.list_collection_names()
         required = list(seed_map.keys()) + [
             "users_db", "sessions_db", "prompt_db", "image_db", 
-            "video_db", "commentaire_db", "facture_db", "preference_db"
+            "video_db", "commentaire_db", "facture_db", "preference_db",
+            "group_db"
         ]
 
         for col_name in required:
