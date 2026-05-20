@@ -15,6 +15,11 @@ services:
       retries: 3
       start_period: 40s
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     deploy:
       resources:
         limits:
@@ -40,6 +45,11 @@ services:
       - ./fastApiProject/.env
     environment:
       - ENV=production
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   reactapp:
     build:
@@ -48,6 +58,11 @@ services:
       args:
         - NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api
     container_name: react
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - frontend-network
 
@@ -62,6 +77,11 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       - reactapp
       - fastapi
