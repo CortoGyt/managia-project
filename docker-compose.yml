@@ -89,6 +89,21 @@ services:
       - frontend-network
       - backend-network
 
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    volumes:
+      - uptime-kuma-data:/app/data
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - frontend-network
 networks:
   backend-network:
     driver: bridge
@@ -97,3 +112,4 @@ networks:
 
 volumes:
   images:
+  uptime-kuma-data:
