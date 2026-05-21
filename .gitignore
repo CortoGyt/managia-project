@@ -23,3 +23,4 @@ notes.txt
 ec2notes.txt
 MongoInfo.txt
 branch_analysis.txt
+.pytest_cache_local
