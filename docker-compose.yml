@@ -77,6 +77,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "8080:8080"
     logging:
       driver: json-file
       options:
@@ -94,8 +95,6 @@ services:
     container_name: uptime-kuma
     volumes:
       - uptime-kuma-data:/app/data
-    environment:
-      - UPTIME_KUMA_BASE_PATH=/kuma
     restart: unless-stopped
     logging:
       driver: json-file
