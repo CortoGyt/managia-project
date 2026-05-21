@@ -94,6 +94,8 @@ services:
     container_name: uptime-kuma
     volumes:
       - uptime-kuma-data:/app/data
+    environment:
+      - UPTIME_KUMA_BASE_PATH=/kuma
     restart: unless-stopped
     logging:
       driver: json-file
