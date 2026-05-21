@@ -5,7 +5,7 @@
 
 MONGO_CONTAINER="mongodb"
 INSTANCE_ID="i-01344265fb053e572"  # Hardcoded instance ID
-REGION="eu-west-1"
+REGION="eu-north-1"
 NAMESPACE="ManagiaMongoDB"
 LOG_FILE="/home/ubuntu/managia-project/logs/mongodb-monitor.log"
 
