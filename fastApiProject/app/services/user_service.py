@@ -1,9 +1,6 @@
-import json
 import os
 from datetime import timedelta
 from typing import List, Optional
-
-import requests
 from bson import ObjectId
 from fastapi import HTTPException
 
@@ -13,6 +10,7 @@ from app.crud.users_crud import UserCRUD
 from app.core.exceptions import ResourceNotFoundException
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
+from app.services.mailer import ResendMailer, DryRunMailer
 
 logger = get_logger(__name__)
 
@@ -37,6 +35,12 @@ ROLE_NORMALIZATION = {
 class UserService:
     def __init__(self):
         self.crud = UserCRUD()
+        # Choose provider: Resend when configured, otherwise use DryRunMailer
+        if os.getenv("RESEND_API_KEY"):
+            self.mailer = ResendMailer()
+        else:
+            self.mailer = DryRunMailer()
+        self.frontend_base = os.getenv("FRONTEND_BASE_URL", "http://16.192.3.43")
 
     # --- Private helpers ---
 
@@ -216,34 +220,29 @@ class UserService:
         raise HTTPException(status_code=403, detail=f"Not authorized to {action} users")
 
     def _send_password_reset_email(self, email: str) -> None:
-        """Send a password setup/reset email via Mailgun. Logs warning on failure, does not raise."""
-        mailgun_key = os.environ.get("MAILGUN_API_KEY")
-        domain_name = "mail.ai-explorer.tech"
-        if not mailgun_key:
-            logger.warning("[UserService] MAILGUN_API_KEY not set, skipping password reset email")
-            return
+        """Send a password setup/reset email via configured mailer. Logs warning on failure, does not raise."""
+
         try:
             session_token = create_session_token(
                 email=email,
                 session_name="password_reset",
                 expires_delta=timedelta(days=1),
             )
-            reset_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
-            response = requests.post(
-                f"https://api.eu.mailgun.net/v3/{domain_name}/messages",
-                auth=("api", mailgun_key),
-                data={
-                    "from": f"Ai Explorer's team <postmaster@{domain_name}>",
-                    "to": email,
-                    "subject": "Configurer votre mot de passe - Bienvenue",
-                    "template": "password_reset_template",
-                    "h:X-Mailgun-Variables": json.dumps({"reset_link": reset_link, "email": email}),
-                },
-            )
-            if response.status_code == 200:
-                logger.info(f"[UserService] Password reset email sent to {email}")
-            else:
-                logger.warning(f"[UserService] Mailgun error sending to {email}: {response.text}")
+            frontend = self.frontend_base.rstrip("/")
+            reset_link = f"{frontend}/sign-up?session_token={session_token}"
+
+            html = f"""
+            <html>
+              <body>
+                <p>Bonjour,</p>
+                <p>Cliquez ici pour configurer votre mot de passe: <a href=\"{reset_link}\">Configurer mon mot de passe</a></p>
+                <p>Si vous n'avez pas demandé cette action, ignorez ce message.</p>
+              </body>
+            </html>
+            """
+
+            resp = self.mailer.send_email(to=email, subject="Configurer votre mot de passe - Bienvenue", html=html)
+            logger.info(f"[UserService] Password reset email sent to {email}, resp={resp}")
         except Exception as e:
             logger.error(f"[UserService] Failed to send password reset email to {email}: {e}")
 
@@ -316,34 +315,33 @@ class UserService:
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")
         self._check_management_permission(current_user_obj, target_user, "send password reset to")
-        mailgun_key = os.environ.get("MAILGUN_API_KEY")
-        if not mailgun_key:
-            raise HTTPException(status_code=500, detail="Email service not configured")
-        domain_name = "mail.ai-explorer.tech"
+        # Allow dry-run mailer when provider not configured; it will persist the
+        # outgoing email and return a diagnostic response.
+
         session_token = create_session_token(
             email=user_email,
             session_name="password_reset",
             expires_delta=timedelta(days=1),
         )
-        reset_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
+        frontend = self.frontend_base.rstrip("/")
+        reset_link = f"{frontend}/sign-up?session_token={session_token}"
+
+        html = f"""
+        <html>
+          <body>
+            <p>Bonjour,</p>
+            <p>Cliquez ici pour réinitialiser votre mot de passe: <a href=\"{reset_link}\">Réinitialiser mon mot de passe</a></p>
+            <p>Si vous n'avez pas demandé cette action, ignorez ce message.</p>
+          </body>
+        </html>
+        """
+
         try:
-            response = requests.post(
-                f"https://api.eu.mailgun.net/v3/{domain_name}/messages",
-                auth=("api", mailgun_key),
-                data={
-                    "from": f"Ai Explorer's team <postmaster@{domain_name}>",
-                    "to": user_email,
-                    "subject": "Réinitialiser votre mot de passe",
-                    "template": "password_reset_template",
-                    "h:X-Mailgun-Variables": json.dumps({"reset_link": reset_link, "email": user_email}),
-                },
-            )
-        except requests.exceptions.RequestException as e:
-            logger.error(f"[UserService] Mailgun request error for {user_email}: {e}")
-            raise HTTPException(status_code=500, detail="Error communicating with email service")
-        if response.status_code != 200:
-            logger.error(f"[UserService] Mailgun error for {user_email}: {response.text}")
+            self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
+        except Exception as e:
+            logger.error(f"[UserService] Resend request error for {user_email}: {e}")
             raise HTTPException(status_code=500, detail="Failed to send email")
+
         logger.info(f"[UserService] Password reset email sent to {user_email}")
         return {"success": True, "message": f"Password reset email sent to {user_email}"}
 

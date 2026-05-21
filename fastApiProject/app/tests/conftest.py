@@ -12,10 +12,17 @@ from bson import ObjectId
 import sys
 from typing import Dict, List
 
+# Ensure `fastApiProject` directory is on sys.path so tests can import
+# the package as `fastApiProject` when pytest is run from the repository root.
+HERE = os.path.abspath(os.path.dirname(__file__))
+FASTAPI_PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
+if FASTAPI_PROJECT not in sys.path:
+    sys.path.insert(0, FASTAPI_PROJECT)
+
 # Use absolute imports for compatibility
-from fastApiProject.main import app
 from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.core.security import hash_password
+from fastApiProject.app.core.logger import get_logger
 
 # Constantes pour des tests cohérents
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
@@ -48,6 +55,22 @@ class DocumentTracker:
 # SESSION-SCOPED FIXTURES (Run ONCE per test session)
 # ============================================================================
 
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--run-smoke-mail",
+        action="store_true",
+        default=False,
+        help="Run smoke mail integration tests",
+    )
+    parser.addoption(
+        "--run-smoke-mail-real",
+        action="store_true",
+        default=False,
+        help="Allow real sends within smoke mail tests (use with --run-smoke-mail)",
+    )
+
+
 @pytest.fixture(scope="session")
 def mongo_access_session():
     """Shared MongoDB access for session-level setup."""
@@ -57,54 +80,69 @@ def mongo_access_session():
 def setup_test_users(mongo_access_session):
     """Creates the 4 test users once at the start of the session."""
     mongo = mongo_access_session
+    # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
+    # integration tests can be collected without requiring DB.
+    try:
+        # Only delete test users by email to avoid erasing real users
+        test_emails = [
+            "test.superadmin@test.com",
+            "test.admin@test.com",
+            "test.formateur@test.com",
+            "test.forme@test.com"
+        ]
+        mongo_access_session.users_collection.delete_many({"email": {"$in": test_emails}})
 
-    # Only delete test users by email to avoid erasing real users
-    test_emails = [
-        "test.superadmin@test.com",
-        "test.admin@test.com",
-        "test.formateur@test.com",
-        "test.forme@test.com"
-    ]
-    mongo_access_session.users_collection.delete_many({"email": {"$in": test_emails}})
+        test_users = [
+            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"]},
+            {"email": "test.admin@test.com", "roles": ["Admin"]},
+            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST},
+            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST},
+        ]
 
-    test_users = [
-        {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"]},
-        {"email": "test.admin@test.com", "roles": ["Admin"]},
-        {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST},
-        {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST},
-    ]
+        created_users = {}
+        for user in test_users:
+            user_data = {
+                "email": user["email"],
+                "hashed_password": hash_password("testtest"),
+                "is_active": True,
+                "is_configured": True,
+                "roles": user["roles"],
+                # Ensure organism_id is always a string for API compatibility
+                "organism_id": str(ID_ORG_TEST),
+                "created_at": datetime.utcnow()
+            }
+            if "group_id" in user:
+                user_data["group_id"] = user["group_id"]
 
-    created_users = {}
-    for user in test_users:
-        user_data = {
-            "email": user["email"],
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "roles": user["roles"],
-            # Ensure organism_id is always a string for API compatibility
-            "organism_id": str(ID_ORG_TEST),
-            "created_at": datetime.utcnow()
-        }
-        if "group_id" in user:
-            user_data["group_id"] = user["group_id"]
+            # Ensure no old user with same email remains
+            mongo.users_collection.delete_many({"email": user["email"]})
+            mongo.users_collection.insert_one(user_data)
+            db_user = mongo.users_collection.find_one({"email": user["email"]})
+            created_users[user["roles"][0].lower()] = db_user
 
-        # Ensure no old user with same email remains
-        mongo.users_collection.delete_many({"email": user["email"]})
-        mongo.users_collection.insert_one(user_data)
-        db_user = mongo.users_collection.find_one({"email": user["email"]})
-        created_users[user["roles"][0].lower()] = db_user
-
-    return created_users
+        return created_users
+    except Exception as e:
+        # Log and continue — some test runs (smoke only) may not have Mongo available
+        logger = get_logger(__name__)
+        logger.warning(f"Skipping DB test setup: {e}")
+        return {}
 
 @pytest.fixture
 def client():
+    # Import `app` lazily to avoid initializing the full application (and
+    # MongoDB connections) during pytest collection for gated/integration tests
+    # that may be skipped by environment flags.
+    from fastApiProject.main import app
     return TestClient(app)
 
 @pytest.fixture(scope="session")
 def login_tokens(setup_test_users):
     """Logs in all test users once. Uses a throwaway client to avoid polluting the shared client with auth cookies."""
     tokens = {}
+    if not setup_test_users:
+        return tokens
+
+    from fastApiProject.main import app
     with TestClient(app) as login_client:
         for role_key, user in setup_test_users.items():
             key = "student" if role_key == "formé" else role_key
