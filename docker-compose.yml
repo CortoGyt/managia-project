@@ -94,7 +94,6 @@ services:
     container_name: uptime-kuma
     volumes:
       - uptime-kuma-data:/app/data
-    command: ["node", "server/server.js", "--base-path=/kuma"]
     restart: unless-stopped
     logging:
       driver: json-file
