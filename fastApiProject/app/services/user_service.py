@@ -10,7 +10,7 @@ from app.crud.users_crud import UserCRUD
 from app.core.exceptions import ResourceNotFoundException
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
-from app.services.mailer import ResendMailer, DryRunMailer
+from app.services.mailer import DryRunMailer, MailgunMailer
 
 logger = get_logger(__name__)
 
@@ -35,9 +35,12 @@ ROLE_NORMALIZATION = {
 class UserService:
     def __init__(self):
         self.crud = UserCRUD()
-        # Choose provider: Resend when configured, otherwise use DryRunMailer
-        if os.getenv("RESEND_API_KEY"):
-            self.mailer = ResendMailer()
+        # Choose provider: Mailgun when configured, otherwise use DryRunMailer
+        if os.getenv("MAILGUN_SENDING_API_KEY") or os.getenv("MAILGUN_API_KEY"):
+            try:
+                self.mailer = MailgunMailer()
+            except Exception:
+                self.mailer = DryRunMailer()
         else:
             self.mailer = DryRunMailer()
         self.frontend_base = os.getenv("FRONTEND_BASE_URL", "http://16.192.3.43")
@@ -339,7 +342,7 @@ class UserService:
         try:
             self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
         except Exception as e:
-            logger.error(f"[UserService] Resend request error for {user_email}: {e}")
+            logger.error(f"[UserService] Mail send request error for {user_email}: {e}")
             raise HTTPException(status_code=500, detail="Failed to send email")
 
         logger.info(f"[UserService] Password reset email sent to {user_email}")

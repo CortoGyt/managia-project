@@ -180,6 +180,24 @@ def sample_comment_data():
         "page_id": "test-page-123"
     }
 
+
+# Test email fixture for integration tests that send real emails.
+@pytest.fixture(scope="session")
+def test_email():
+    email = os.getenv("TEST_EMAIL")
+    if email:
+        return email
+
+    # If Mailgun configured, provide sensible default so tests can run with a
+    # known test address. Only do this when MAILGUN keys present to avoid
+    # accidental external sends during local dev without provider.
+    if os.getenv("MAILGUN_API_KEY") or os.getenv("MAILGUN_SENDING_API_KEY"):
+        default = os.getenv("SUPERADMIN_EMAIL") or "gayetcorto909@gmail.com"
+        os.environ["TEST_EMAIL"] = default
+        return default
+
+    pytest.skip("TEST_EMAIL not set for mail integration tests")
+
 # ============================================================================
 # FUNCTION-SCOPED FIXTURES (Run for EACH test)
 # ============================================================================

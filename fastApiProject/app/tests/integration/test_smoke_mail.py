@@ -5,7 +5,7 @@ from pathlib import Path
 
 # Dry-run only (writes to logs/mail_dry_run/):
 # pytest -q test_smoke_mail.py --run-smoke-mail
-# Dry-run + real send (will use RESEND_API_KEY from your .env):
+# Dry-run + real send (will use Mailgun API keys from your .env):
 # pytest -q test_smoke_mail.py --run-smoke-mail --run-smoke-mail-real
 
 def load_env_file(path: Path):
@@ -35,8 +35,9 @@ def test_smoke_mail_write_and_optional_real_send(request):
 
     target_email = os.environ.get("SUPERADMIN_EMAIL", "corto.gayetun@gmail.com")
 
-    # Save and remove RESEND_API_KEY for dry-run phase
-    orig_resend = os.environ.pop("RESEND_API_KEY", None)
+    # Save and remove MAILGUN keys for dry-run phase
+    orig_mailgun = os.environ.pop("MAILGUN_API_KEY", None)
+    orig_mailgun_send = os.environ.pop("MAILGUN_SENDING_API_KEY", None)
 
     from app.services.mail_service import MailService
     from app.services.user_service import UserService
@@ -47,8 +48,8 @@ def test_smoke_mail_write_and_optional_real_send(request):
 
     resp = ms.send_invite(target_email, "SmokeTestSession")
     assert isinstance(resp, dict)
-    rr = resp.get("resend_response")
-    assert rr is not None, "expected resend_response in invite result"
+    rr = resp.get("mail_response")
+    assert rr is not None, "expected mail_response in invite result"
     # Dry-run response should contain `dryrun_path`
     assert "dryrun_path" in rr, f"dryrun_path missing in {rr}"
     path = Path(rr["dryrun_path"])
@@ -66,15 +67,17 @@ def test_smoke_mail_write_and_optional_real_send(request):
     latest_content = latest.read_text(encoding="utf-8")
     assert target_email in latest_content
 
-    # Restore RESEND_API_KEY and optionally perform a real send if explicitly allowed
-    if orig_resend:
-        os.environ["RESEND_API_KEY"] = orig_resend
+    # Restore MAILGUN keys and optionally perform a real send if explicitly allowed
+    if orig_mailgun:
+        os.environ["MAILGUN_API_KEY"] = orig_mailgun
+    if orig_mailgun_send:
+        os.environ["MAILGUN_SENDING_API_KEY"] = orig_mailgun_send
 
     if request.config.getoption("--run-smoke-mail-real"):
         ms_real = MailService()
         us_real = UserService()
         real_resp = ms_real.send_invite(target_email, "SmokeTestSessionReal")
         assert isinstance(real_resp, dict)
-        # Resend API typically returns an object; presence of keys is considered success
+        # Mail provider typically returns an object; presence of keys is considered success
         assert real_resp, "empty response from real send"
         us_real._send_password_reset_email(target_email)

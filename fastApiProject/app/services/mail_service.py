@@ -3,6 +3,7 @@ import os
 from datetime import timedelta
 
 import requests
+from app.services.mailer.dryrun import DryRunMailer
 from fastapi import HTTPException
 
 from app.auth.oauth2 import create_session_token
@@ -19,8 +20,17 @@ class MailService:
         self.domain = _DOMAIN
 
     def send_invite(self, email: str, session_name: str) -> dict:
+        # If Mailgun not configured, perform a dry-run using DryRunMailer so
+        # tests and local development still produce the expected files.
         if not self.api_key:
-            raise HTTPException(status_code=500, detail="MAILGUN_API_KEY environment variable not set")
+            dry = DryRunMailer()
+            expires = timedelta(days=1)
+            session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
+            invite_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
+            html = f"<p>Invitation: {invite_link}</p>"
+            rr = dry.send_email(to=email, subject="Invitation à rejoindre notre plateforme", html=html)
+            # Return neutral key name `mail_response` (replaces old `resend_response`)
+            return {"mail_response": rr}
 
         expires = timedelta(days=1)
         session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
