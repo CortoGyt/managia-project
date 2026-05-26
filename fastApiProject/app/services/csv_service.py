@@ -5,6 +5,7 @@ from typing import List
 import pandas as pd
 
 from app.connector.connectorBDD import MongoAccess
+from app.services.mail_service import MailService
 from app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
 from app.core.error_handler import log_file_operation
 from app.core.exceptions import InvalidFileException, ValidationException
@@ -20,6 +21,11 @@ class CsvService:
     # map to existing CRUD methods. This is an intentional exception to the service→CRUD pattern.
     def __init__(self):
         self.mongo_access = MongoAccess()
+        # Mailer used to send invites for imported users (dry-run when no provider)
+        try:
+            self.mail_service = MailService()
+        except Exception:
+            self.mail_service = None
 
 
     def process_preview(self, filename: str, content: bytes) -> dict:
@@ -54,7 +60,7 @@ class CsvService:
         db = self.mongo_access.db
         users_col = db.users_db
         group_col = db.group_db
-        summary = {"users": 0, "groups": 0, "errors": []}
+        summary = {"users": 0, "groups": 0, "errors": [], "emails_sent": 0}
 
         groups_dict = self._group_by_groupe(data, summary)
 
@@ -260,6 +266,14 @@ class CsvService:
                 }
                 res = users_col.insert_one(new_eleve)
                 summary["users"] += 1
+                # Attempt to send invite/reset link (dry-run if no mail provider configured)
+                try:
+                    if self.mail_service:
+                        self.mail_service.send_invite(eleve_email, session_name="password_reset")
+                        summary["emails_sent"] += 1
+                except Exception as e:
+                    logger.error(f"Failed to send invite to {eleve_email}: {e}")
+                    summary["errors"].append(f"Failed to send invite to {eleve_email}")
                 return res.inserted_id
             return eleve["_id"]
         except Exception as e:
