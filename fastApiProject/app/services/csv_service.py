@@ -57,19 +57,33 @@ class CsvService:
                 log_details="Empty data provided for import",
             )
 
+        logger.info("Starting CSV confirm_import - rows=%d", len(data))
         db = self.mongo_access.db
         users_col = db.users_db
         group_col = db.group_db
         summary = {"users": 0, "groups": 0, "errors": [], "emails_sent": 0}
 
-        groups_dict = self._group_by_groupe(data, summary)
+        try:
+            groups_dict = self._group_by_groupe(data, summary)
+            logger.info("Grouped into %d groups", len(groups_dict))
 
-        for groupe, group_data in groups_dict.items():
-            self._process_group(groupe, group_data, users_col, group_col, summary)
+            for groupe, group_data in groups_dict.items():
+                logger.debug("Processing group '%s' with formateur=%s eleves=%d",
+                             groupe,
+                             bool(group_data.get("formateur")),
+                             len(group_data.get("eleves", [])),
+                )
+                self._process_group(groupe, group_data, users_col, group_col, summary)
 
-        logger.info(
-            f"CSV import completed: {summary['users']} users, {summary['groups']} groups"
-        )
+            logger.info(
+                "CSV import completed: users=%d groups=%d errors=%d emails_sent=%d",
+                summary["users"], summary["groups"], len(summary["errors"]), summary["emails_sent"]
+            )
+
+        except Exception as e:
+            logger.exception("Unhandled exception during CSV import: %s", e)
+            summary["errors"].append(f"unhandled_exception: {str(e)}")
+
         return {"success": True, "message": "Synchronisation terminée", "details": summary}
 
 
@@ -202,6 +216,7 @@ class CsvService:
 
     def _process_group(self, groupe: str, group_data: dict, users_col, group_col, summary: dict) -> None:
         try:
+            logger.debug("_process_group start: %s", groupe)
             formateur_row = group_data["formateur"]
             eleves = group_data["eleves"]
 
@@ -229,6 +244,7 @@ class CsvService:
             group_user_ids = [str(formateur["_id"])]
 
             for eleve_row in eleves:
+                logger.debug("Processing eleve row for group %s: %s", groupe, eleve_row.get("Eleve_Mail"))
                 eleve_id = self._find_or_create_eleve(eleve_row, groupe, org_id, users_col, summary)
                 if eleve_id:
                     group_user_ids.append(str(eleve_id))
@@ -236,8 +252,8 @@ class CsvService:
             self._upsert_group(groupe, org_id, group_user_ids, group_col, summary)
 
         except Exception as e:
-            logger.error(f"Unexpected error processing groupe '{groupe}': {e}")
-            summary["errors"].append(f"Groupe '{groupe}': erreur inattendue")
+            logger.exception("Unexpected error processing groupe '%s': %s", groupe, e)
+            summary["errors"].append(f"Groupe '{groupe}': erreur inattendue: {str(e)}")
 
     def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, summary: dict):
         eleve_email = eleve_row.get("Eleve_Mail", "").strip().lower()
@@ -264,6 +280,7 @@ class CsvService:
                     "hashed_password": "PENDING",
                     "created_at": datetime.utcnow(),
                 }
+                logger.debug("Inserting new eleve: %s (group=%s)", eleve_email, groupe)
                 res = users_col.insert_one(new_eleve)
                 summary["users"] += 1
                 # Attempt to send invite/reset link (dry-run if no mail provider configured)
@@ -272,13 +289,18 @@ class CsvService:
                         self.mail_service.send_invite(eleve_email, session_name="password_reset")
                         summary["emails_sent"] += 1
                 except Exception as e:
-                    logger.error(f"Failed to send invite to {eleve_email}: {e}")
-                    summary["errors"].append(f"Failed to send invite to {eleve_email}")
+                    logger.exception("Failed to send invite to %s: %s", eleve_email, e)
+                    # Non-blocking: record the failure in logs but do not treat
+                    # mail delivery issues as import errors. Admins can fix
+                    # mail configuration separately without blocking user/group
+                    # creation. Keep emails_sent unchanged.
+                    logger.warning("Invite sending failed for %s; continuing import (mail error: %s)", eleve_email, str(e))
                 return res.inserted_id
+            logger.debug("Eleve exists, id=%s", eleve.get("_id"))
             return eleve["_id"]
         except Exception as e:
-            logger.error(f"Error creating/getting eleve {eleve_email} for groupe {groupe}: {e}")
-            summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}")
+            logger.exception("Error creating/getting eleve %s for groupe %s: %s", eleve_email, groupe, e)
+            summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}: {str(e)}")
             return None
 
     def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict) -> None:

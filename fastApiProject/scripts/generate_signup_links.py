@@ -2,8 +2,9 @@
 """
 Generate signup links with session tokens from CSV file.
 
-Usage:
-  python scripts/generate_signup_links.py users.csv --out links.csv --base-url "http://localhost:8002/sign-up?session_token="
+Run from `fastApiProject` directory so `app` package imports work:
+  source ../.mangiavenv/bin/activate
+  python scripts/generate_signup_links.py users.csv --out links.csv
 
 CSV must contain column named `email` (case-insensitive).
 """
@@ -13,13 +14,14 @@ import os
 import sys
 from datetime import timedelta
 
-# ensure repo root on path so we can import app helper
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+# Ensure project root (fastApiProject) is on sys.path so `import app` works
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 try:
-    from fastApiProject.app.auth.oauth2 import create_session_token
+    from app.auth.oauth2 import create_session_token
 except Exception as e:
     print("Failed import create_session_token:", e, file=sys.stderr)
     sys.exit(1)

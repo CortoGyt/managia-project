@@ -12,6 +12,13 @@ from bson import ObjectId
 import sys
 from typing import Dict, List
 
+# Ensure tests use the host-mapped Mongo when running locally/CI where
+# the service hostname `mongodb` may not be resolvable from the test runner.
+os.environ.setdefault('MONGO_HOST', os.getenv('MONGO_HOST', '127.0.0.1'))
+
+# Force DryRun mailer in tests to avoid external Mailgun calls (mocking via env)
+os.environ.pop('MAILGUN_API_KEY', None)
+
 # Ensure `fastApiProject` directory is on sys.path so tests can import
 # the package as `fastApiProject` when pytest is run from the repository root.
 HERE = os.path.abspath(os.path.dirname(__file__))
@@ -134,6 +141,22 @@ def client():
     # that may be skipped by environment flags.
     from fastApiProject.main import app
     return TestClient(app)
+
+
+# Autouse fixture to monkeypatch MailService.send_invite to a no-op during tests.
+# This prevents DryRunMailer from writing files and avoids external network calls.
+@pytest.fixture(autouse=True)
+def _mock_mail_send(monkeypatch):
+    try:
+        from app.services.mail_service import MailService
+
+        def _fake_send_invite(self, email: str, session_name: str):
+            return {"mail_response": {"mock": True, "to": email}}
+
+        monkeypatch.setattr(MailService, "send_invite", _fake_send_invite)
+    except Exception:
+        pass
+    yield
 
 @pytest.fixture(scope="session")
 def login_tokens(setup_test_users):
