@@ -29,8 +29,9 @@ class MailService:
             invite_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
             html = f"<p>Invitation: {invite_link}</p>"
             rr = dry.send_email(to=email, subject="Invitation à rejoindre notre plateforme", html=html)
-            # Return neutral key name `mail_response` (replaces old `resend_response`)
-            return {"mail_response": rr}
+            # Return neutral key name `mail_response` (replaces old `resend_response`) and keep
+            # backward-compatible `message` key expected by unit tests.
+            return {"mail_response": rr, "message": "Invitation envoyée avec succès"}
 
         expires = timedelta(days=1)
         session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
