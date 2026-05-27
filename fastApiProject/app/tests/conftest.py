@@ -16,8 +16,8 @@ from typing import Dict, List
 # the service hostname `mongodb` may not be resolvable from the test runner.
 os.environ.setdefault('MONGO_HOST', os.getenv('MONGO_HOST', '127.0.0.1'))
 
-# Force DryRun mailer in tests to avoid external Mailgun calls (mocking via env)
-os.environ.pop('MAILGUN_API_KEY', None)
+# Ensure tests default to dry-run mailer unless SES credentials are explicitly set
+# (No Mailgun configuration in tests; prefer SES or dry-run behavior.)
 
 # Ensure `fastApiProject` directory is on sys.path so tests can import
 # the package as `fastApiProject` when pytest is run from the repository root.
@@ -146,7 +146,26 @@ def client():
 # Autouse fixture to monkeypatch MailService.send_invite to a no-op during tests.
 # This prevents DryRunMailer from writing files and avoids external network calls.
 @pytest.fixture(autouse=True)
-def _mock_mail_send(monkeypatch):
+def _mock_mail_send(monkeypatch, request):
+    """Autouse fixture to mock MailService.send_invite in most tests.
+
+    Exceptions: tests that specifically verify `MailService` behavior (files
+    named `test_mailer_unit.py` or `test_mailer_unit_from_unit_tests.py`) must
+    run the real implementation, so we skip the monkeypatch for them.
+    """
+    skip_modules = ("test_mailer_unit.py", "test_mailer_unit_from_unit_tests.py")
+    # Prefer a filesystem path check (more robust than nodeid string matching)
+    fspath = None
+    try:
+        fspath = getattr(request, "fspath", None) or getattr(request, "node", None) and getattr(request.node, "fspath", None)
+    except Exception:
+        fspath = None
+    basename = os.path.basename(str(fspath)) if fspath else ""
+    if basename in skip_modules:
+        # do not mock in mailer unit tests
+        yield
+        return
+
     try:
         from app.services.mail_service import MailService
 
@@ -211,10 +230,10 @@ def test_email():
     if email:
         return email
 
-    # If Mailgun configured, provide sensible default so tests can run with a
-    # known test address. Only do this when MAILGUN keys present to avoid
+    # If SES configured, provide sensible default so tests can run with a
+    # known test address. Only do this when AWS creds present to avoid
     # accidental external sends during local dev without provider.
-    if os.getenv("MAILGUN_API_KEY") or os.getenv("MAILGUN_SENDING_API_KEY"):
+    if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
         default = os.getenv("SUPERADMIN_EMAIL") or "gayetcorto909@gmail.com"
         os.environ["TEST_EMAIL"] = default
         return default

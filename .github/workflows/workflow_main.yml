@@ -45,7 +45,6 @@ jobs:
         echo "NODE_ENV=dev" >> .env
         echo "MONGO_HOST=mongodb" >> .env
         echo "MONGO_PORT=27017" >> .env
-        echo "MAILGUN_API_KEY=${{ secrets.MAILGUN_API_KEY }}" >> .env
 
     - name: Build the Docker image
       run: docker compose --file docker-compose.test.yml up --build -d

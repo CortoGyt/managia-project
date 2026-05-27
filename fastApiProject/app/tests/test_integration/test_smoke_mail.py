@@ -35,9 +35,7 @@ def test_smoke_mail_write_and_optional_real_send(request):
 
     target_email = os.environ.get("SUPERADMIN_EMAIL", "corto.gayetun@gmail.com")
 
-    # Save and remove MAILGUN keys for dry-run phase
-    orig_mailgun = os.environ.pop("MAILGUN_API_KEY", None)
-    orig_mailgun_send = os.environ.pop("MAILGUN_SENDING_API_KEY", None)
+    # No Mailgun in project: run dry-run phase only unless --run-smoke-mail-real
 
     from app.services.mail_service import MailService
     from app.services.user_service import UserService
@@ -67,17 +65,14 @@ def test_smoke_mail_write_and_optional_real_send(request):
     latest_content = latest.read_text(encoding="utf-8")
     assert target_email in latest_content
 
-    # Restore MAILGUN keys and optionally perform a real send if explicitly allowed
-    if orig_mailgun:
-        os.environ["MAILGUN_API_KEY"] = orig_mailgun
-    if orig_mailgun_send:
-        os.environ["MAILGUN_SENDING_API_KEY"] = orig_mailgun_send
-
+    # Optionally perform a real send if explicitly allowed and SES is configured
     if request.config.getoption("--run-smoke-mail-real"):
-        ms_real = MailService()
-        us_real = UserService()
-        real_resp = ms_real.send_invite(target_email, "SmokeTestSessionReal")
-        assert isinstance(real_resp, dict)
-        # Mail provider typically returns an object; presence of keys is considered success
-        assert real_resp, "empty response from real send"
-        us_real._send_password_reset_email(target_email)
+        if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
+            ms_real = MailService()
+            us_real = UserService()
+            real_resp = ms_real.send_invite(target_email, "SmokeTestSessionReal")
+            assert isinstance(real_resp, dict)
+            assert real_resp, "empty response from real send"
+            us_real._send_password_reset_email(target_email)
+        else:
+            pytest.skip("SES not configured for real send")

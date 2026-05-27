@@ -10,7 +10,7 @@ from app.crud.users_crud import UserCRUD
 from app.core.exceptions import ResourceNotFoundException
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
-from app.services.mailer import DryRunMailer, MailgunMailer
+from app.services.mailer import DryRunMailer
 
 logger = get_logger(__name__)
 
@@ -35,10 +35,13 @@ ROLE_NORMALIZATION = {
 class UserService:
     def __init__(self):
         self.crud = UserCRUD()
-        # Choose provider: Mailgun when configured, otherwise use DryRunMailer
-        if os.getenv("MAILGUN_SENDING_API_KEY") or os.getenv("MAILGUN_API_KEY"):
+        # Choose provider: SES when AWS creds present, otherwise DryRunMailer
+        if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
             try:
-                self.mailer = MailgunMailer()
+                # Lazy import to avoid boto3 in non-mailing environments
+                from app.services.mailer.ses import SESMailer
+
+                self.mailer = SESMailer()
             except Exception:
                 self.mailer = DryRunMailer()
         else:

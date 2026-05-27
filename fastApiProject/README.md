@@ -56,12 +56,12 @@ L'organisation est pensée pour faciliter la scalabilité et la séparation des 
 ### Configuration :
 
 - Configurez vos variables d'environnement dans un fichier `.env` en utilisant le fichier `.env.example` comme modèle.
-  - Exemples de variables :
-    - `SECRET_KEY`
-    - `MONGO_URI`
-    - `MAILGUN_API_KEY`
+   - Exemples de variables :
+      - `SECRET_KEY`
+      - `MONGO_URI`
+      - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `SES_FROM_EMAIL`
   
-- Assurez-vous d'inclure les informations nécessaires pour les intégrations externes (comme MongoDB et Mailgun).
+- Assurez-vous d'inclure les informations nécessaires pour les intégrations externes (comme MongoDB and AWS SES).
 
 ### Déploiement :
 

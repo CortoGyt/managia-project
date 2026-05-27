@@ -1,64 +1,65 @@
-import json
 import os
 from datetime import timedelta
 
-import requests
-from app.services.mailer.dryrun import DryRunMailer
 from fastapi import HTTPException
 
 from app.auth.oauth2 import create_session_token
 from app.core.logger import get_logger
+from app.services.mailer.dryrun import DryRunMailer
 
 logger = get_logger(__name__)
 
-_DOMAIN = "mail.ai-explorer.tech"
-
 
 class MailService:
+    """High-level mail service: prefer SES when configured, otherwise write dry-run files.
+
+    This service exposes a `send_invite(email, session_name)` method used by the
+    application to send onboarding invitations. It does not depend on Mailgun.
+    """
+
     def __init__(self):
-        self.api_key = os.environ.get("MAILGUN_API_KEY")
-        self.domain = _DOMAIN
+        # Detect providers via environment variables.
+        self.aws_key = os.environ.get("AWS_ACCESS_KEY_ID")
+        self.aws_secret = os.environ.get("AWS_SECRET_ACCESS_KEY")
+        self.aws_region = os.environ.get("AWS_REGION")
+        # Host/IP used to build invite links when APP_BASE_URL not set
+        self.domain = os.getenv("MAIL_HOST_IP", "127.0.0.1")
 
     def send_invite(self, email: str, session_name: str) -> dict:
-        # If Mailgun not configured, perform a dry-run using DryRunMailer so
-        # tests and local development still produce the expected files.
-        if not self.api_key:
-            dry = DryRunMailer()
-            expires = timedelta(days=1)
-            session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
-            invite_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
-            html = f"<p>Invitation: {invite_link}</p>"
-            rr = dry.send_email(to=email, subject="Invitation à rejoindre notre plateforme", html=html)
-            # Return neutral key name `mail_response` (replaces old `resend_response`) and keep
-            # backward-compatible `message` key expected by unit tests.
-            return {"mail_response": rr, "message": "Invitation envoyée avec succès"}
+        """Send an invitation email.
 
+        Priority:
+        1. AWS SES when AWS creds present
+        2. DryRunMailer fallback (writes HTML to `logs/mail_dry_run`)
+        """
         expires = timedelta(days=1)
         session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
-        invite_link = f"https://ai-explorer.tech/sign-up?session_token={session_token}"
+        base_url = os.getenv("APP_BASE_URL", f"https://{self.domain}")
+        invite_link = f"{base_url}/sign-up?session_token={session_token}"
+        subject = "Invitation à rejoindre notre plateforme"
+        html = f"<p>Invitation: {invite_link}</p>"
 
-        try:
-            response = requests.post(
-                f"https://api.eu.mailgun.net/v3/{self.domain}/messages",
-                auth=("api", self.api_key),
-                data={
-                    "from": f"Ai Explorer's team <postmaster@{self.domain}>",
-                    "to": email,
-                    "subject": "Invitation à rejoindre notre plateforme",
-                    "template": "invitation template",
-                    "h:X-Mailgun-Variables": json.dumps({
-                        "invite_link": invite_link,
-                        "session_name": session_name,
-                        "email": email,
-                    }),
-                },
-            )
-        except requests.exceptions.RequestException as e:
-            logger.error(f"[MAIL] Mailgun request failed: {e}")
-            raise HTTPException(status_code=500, detail="Error communicating with Mailgun")
+        # 1) AWS SES path
+        if self.aws_key and self.aws_secret and self.aws_region:
+            try:
+                import boto3
+                from botocore.exceptions import ClientError
 
-        if response.status_code != 200:
-            logger.error(f"[MAIL] Mailgun returned {response.status_code}: {response.text}")
-            raise HTTPException(status_code=response.status_code, detail=f"Mailgun error: {response.text}")
+                client = boto3.client("ses", region_name=self.aws_region)
+                resp = client.send_email(
+                    Source=os.getenv("SES_FROM_EMAIL", f"no-reply@{self.domain}"),
+                    Destination={"ToAddresses": [email]},
+                    Message={
+                        "Subject": {"Data": subject, "Charset": "UTF-8"},
+                        "Body": {"Html": {"Data": html, "Charset": "UTF-8"}},
+                    },
+                )
+            except ClientError as e:
+                logger.error(f"[MAIL][SES] Send failed: {e}")
+                raise HTTPException(status_code=500, detail="Error communicating with SES")
+            return {"message": "Invitation envoyée avec succès", "mail_response": resp}
 
-        return {"message": "Invitation envoyée avec succès"}
+        # 2) Dry-run fallback
+        dry = DryRunMailer()
+        rr = dry.send_email(to=email, subject=subject, html=html)
+        return {"mail_response": rr, "message": "Invitation envoyée avec succès"}

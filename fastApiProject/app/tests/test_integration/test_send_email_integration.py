@@ -1,30 +1,37 @@
 import os
 import pytest
-import requests
 
 
 @pytest.mark.integration
 def test_send_email_integration(test_email):
-    api_key = os.getenv("MAILGUN_API_KEY") or os.getenv("MAILGUN_SENDING_API_KEY")
-    domain = os.getenv("MAILGUN_DOMAIN") or "ai-explorer.tech"
-    if not api_key:
-        pytest.skip("MAILGUN_API_KEY not set")
+    """Integration test for sending email via AWS SES.
 
-    from_addr = os.getenv("MAILGUN_FROM", f"postmaster@{domain}")
+    Requires AWS credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`).
+    If not present, the test is skipped.
+    """
+    ses_key = os.getenv("AWS_ACCESS_KEY_ID")
+    ses_secret = os.getenv("AWS_SECRET_ACCESS_KEY")
+    ses_region = os.getenv("AWS_REGION")
+
+    if not (ses_key and ses_secret and ses_region):
+        pytest.skip("SES credentials not configured")
+
     html = "<html><body><p>managia integration test email</p></body></html>"
 
-    url = f"https://api.eu.mailgun.net/v3/{domain}/messages"
-    payload = {"from": from_addr, "to": test_email, "subject": "managia integration test", "html": html}
-
-    resp = requests.post(url, auth=("api", api_key), data=payload, timeout=20)
-
-    assert resp.status_code in (200, 201, 202), f"Bad status {resp.status_code}: {resp.text}"
-
-    # best-effort inspect response
     try:
-        data = resp.json()
-    except ValueError:
-        pytest.skip("Response not JSON; check Mailgun status and logs")
+        import boto3
+        from botocore.exceptions import ClientError
 
-    # Mailgun returns message or id; ensure request accepted
-    assert ("id" in data) or ("message" in data) or (test_email in resp.text), "Unexpected response payload"
+        client = boto3.client("ses", region_name=ses_region)
+        resp = client.send_email(
+            Source=os.getenv("SES_FROM_EMAIL", f"postmaster@{os.getenv('MAIL_HOST_IP','127.0.0.1')}"),
+            Destination={"ToAddresses": [test_email]},
+            Message={
+                "Subject": {"Data": "managia integration test", "Charset": "UTF-8"},
+                "Body": {"Html": {"Data": html, "Charset": "UTF-8"}},
+            },
+        )
+    except ClientError as e:
+        pytest.fail(f"SES send failed: {e}")
+
+    assert "MessageId" in resp
