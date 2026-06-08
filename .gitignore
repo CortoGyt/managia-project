@@ -26,3 +26,4 @@ branch_analysis.txt
 mails.md
 .pytest_cache_local
 dev_artefact
+.secrets.baseline
