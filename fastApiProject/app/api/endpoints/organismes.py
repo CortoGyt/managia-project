@@ -20,7 +20,7 @@ async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_curre
     """
     Crée un nouvel organisme dans la base de données.
 
-    Cette opération est strictement réservée aux administrateurs possédant 
+    Cette opération est strictement réservée aux administrateurs possédant
     le rôle SuperAdmin.
 
     Args:

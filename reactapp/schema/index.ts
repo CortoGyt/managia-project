@@ -1,7 +1,7 @@
 import * as z from 'zod';
 
 export const RegisterSchema = z.object({
-    email: z.string().email().optional().or(z.literal("")), 
+    email: z.string().email().optional().or(z.literal("")),
     password: z.string().min(6, {
         message: "Le mot de passe doit contenir au moins 6 caractères"
     }),

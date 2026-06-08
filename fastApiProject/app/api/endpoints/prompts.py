@@ -22,7 +22,7 @@ api_key = settings.EDEN_API_KEY
 if not api_key:
     logger.error("CRITICAL: EDEN_API_KEY not found in environment variables!")
 
-eden_client = EdenAIClient(api_key=api_key) 
+eden_client = EdenAIClient(api_key=api_key)
 prompt_service = PromptService(eden_client)
 factory = AIModelFactory(MongoModelConfigRepository())
 
@@ -66,7 +66,7 @@ async def create_comparison(
         # Awaiting factory (Async)
         model_instance_1 = await factory.create(model_id_1)
         model_instance_2 = await factory.create(model_id_2)
-        
+
         # Awaiting Service (Async)
         comparison = await prompt_service.create_comparison(
             model_instance_1=model_instance_1,
@@ -92,7 +92,7 @@ async def create_prompt_endpoint(
     try:
         # Awaiting factory (Async)
         model_instance = await factory.create(model_id)
-        
+
         # Awaiting Service (Async)
         new_prompt = await prompt_service.create_prompt(
             model_instance=model_instance,

@@ -6,7 +6,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.api.dependencies import get_current_user, require_roles
-from app.models.image_model import ImageResponse, ImageRequest 
+from app.models.image_model import ImageResponse, ImageRequest
 from app.services.image_service import ImageService
 from app.connector.eden_client import EdenAIClient
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
@@ -39,8 +39,8 @@ async def generate_image_endpoint(
     """
     Génère une nouvelle image via une IA spécifiée et enregistre le résultat.
 
-    Cette route utilise une Factory pour instancier dynamiquement le modèle 
-    correspondant au 'model_id' fourni, puis délègue la génération à EdenAI 
+    Cette route utilise une Factory pour instancier dynamiquement le modèle
+    correspondant au 'model_id' fourni, puis délègue la génération à EdenAI
     tout en sauvegardant les métadonnées en base.
 
     Args:
@@ -69,7 +69,7 @@ async def generate_image_endpoint(
     except Exception as e:
         logger.error(f"Error generating image: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while generating the image")
-    
+
 @router.get("/user-images/", response_model=List[ImageResponse])
 async def get_user_images(current_user = Security(get_current_user)):
     """

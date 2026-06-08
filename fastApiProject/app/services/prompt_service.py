@@ -154,8 +154,8 @@ class PromptService:
             return []
         try:
             items.sort(
-                key=lambda x: x.get("created_at", {}).get("$date", "") 
-                if isinstance(x.get("created_at"), dict) 
+                key=lambda x: x.get("created_at", {}).get("$date", "")
+                if isinstance(x.get("created_at"), dict)
                 else str(x.get("created_at", "")),
                 reverse=True
             )

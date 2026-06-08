@@ -191,5 +191,3 @@ const Dots = ({imgIndex, setImgIndex}) => {
     </div>
   );
 };
-
-

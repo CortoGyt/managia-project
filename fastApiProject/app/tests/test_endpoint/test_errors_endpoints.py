@@ -8,7 +8,7 @@ class TestSecurityAndValidation:
     def test_invalid_registration_data(self, client, login_tokens):
         """Verify 422 for malformed emails and weak passwords."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         # Test Case 1: Bad Email
         res = client.post("/users/register", headers=headers, json={
             "email": "not-an-email", "password": "ValidPass123!", "role": "student"
@@ -35,10 +35,10 @@ class TestSecurityAndValidation:
     def test_database_query_error_handling(self, client, login_tokens):
         """Test that malformed queries don't leak DB stack traces."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         # Passing a non-UUID where a UUID is expected often triggers DB layer errors
         response = client.get("/users/invalid-uuid-format", headers=headers)
-        
+
         if response.status_code >= 500:
             # If the server crashes, check that no traceback is shown
             assert "traceback" not in response.text.lower()
@@ -52,7 +52,7 @@ class TestRateLimiting:
 
     def test_rate_limit_behavior(self, client):
         """
-        Check for 429. 
+        Check for 429.
         Note: If this fails in CI, ensure the RateLimiter is enabled for 'test' env.
         """
         triggered = False
@@ -62,8 +62,8 @@ class TestRateLimiting:
             if response.status_code == 429:
                 triggered = True
                 break
-        
-        # We don't necessarily 'assert True' here because some test runners 
+
+        # We don't necessarily 'assert True' here because some test runners
         # disable middleware, but it's good to log if it's working.
         if triggered:
             assert response.status_code == 429

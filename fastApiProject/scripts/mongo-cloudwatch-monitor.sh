@@ -50,7 +50,7 @@ fi
 # Log status change if unhealthy
 if [ "$METRIC_VALUE" -eq 0 ]; then
     echo "[$(date +'%Y-%m-%d %H:%M:%S')] MongoDB Alert: $STATUS" >> "$LOG_FILE"
-    
+
     # Optional: Send SNS notification (requires SNS topic setup)
     # aws sns publish --topic-arn "arn:aws:sns:eu-west-1:ACCOUNT_ID:MongoDBAlerts" \
     #   --message "MongoDB is $STATUS on $(hostname)" \

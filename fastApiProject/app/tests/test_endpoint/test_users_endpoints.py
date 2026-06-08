@@ -13,19 +13,19 @@ class TestUserLifecycle:
         assert 'superadmin' in login_tokens, "Superadmin token missing in login_tokens fixture"
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         unique_email = f"test_user_{int(datetime.now().timestamp())}@example.com"
-        
+
         user_data = {
             "email": unique_email,
             "hashed_password": "SecurePassword123!",
             "roles": ["Formé"],
             "organism_id": str(ID_ORG_TEST)
         }
-        
+
         response = client.post("/users/management/create", json=user_data, headers=headers)
-        
+
         assert response.status_code in [200, 201]
         data = response.json()
-        
+
         # Track the ID for automatic cleanup
         user_id = data.get("id") or data.get("_id")
         doc_tracker.track("users", user_id)
@@ -34,7 +34,7 @@ class TestUserLifecycle:
     def test_rbac_restrictions(self, client, login_tokens):
         """Verify that Students and Trainers cannot create users."""
         user_data = {"email": "illegal@example.com", "roles": ["Admin"]}
-        
+
         for role in ["student", "formateur"]:
             headers = {"Authorization": f"Bearer {login_tokens[role]}"}
             response = client.post("/users/management/create", json=user_data, headers=headers)
@@ -45,7 +45,7 @@ class TestUserLifecycle:
         """Verify we can retrieve a specific user profile."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         email = superadmin_credentials["email"]
-        
+
         response = client.get(f"/users/management/user/{email}", headers=headers)
         assert response.status_code == 200
         assert response.json()["email"] == email
@@ -54,10 +54,10 @@ class TestUserLifecycle:
         """Test updating user roles and handle common API limitations."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         email = superadmin_credentials["email"]
-        
+
         update_payload = {"roles": ["Admin", "Formateur"]}
         response = client.put(f"/users/management/update/{email}", json=update_payload, headers=headers)
-        
+
         # Some APIs return 204 No Content on update, others 200 OK with the object
         assert response.status_code in [200, 204]
 
@@ -95,6 +95,6 @@ class TestUserLifecycle:
         """Test Pydantic validation for email formats."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         bad_data = {"email": "not-an-email", "roles": ["Formé"]}
-        
+
         response = client.post("/users/management/create", json=bad_data, headers=headers)
         assert response.status_code == 422

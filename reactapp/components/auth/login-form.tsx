@@ -57,10 +57,10 @@ const LoginForm = () => {
       if (response.ok) {
         // ✅ Token is now in HttpOnly cookie - no need to store in localStorage
         // The cookie will be automatically sent with subsequent requests via credentials: 'include'
-        
+
         // ✅ IMPORTANT: Fetch user data immediately after login so UserContext is updated with new user's roles
         await fetchUserData();
-        
+
         router.push("/dashboard");
       } else {
         const result = await response.json();

@@ -25,17 +25,17 @@ class TokenCounter:
     def get_tokens(cls, text: str, provider: str, model_id: str) -> int:
         if not text:
             return 0
-            
+
         provider = provider.lower()
-        
+
         if "openai" in provider:
             return cls.count_openai(text, model_id)
         elif "mistral" in provider:
             return cls.count_mistral(text, model_id)
         elif "google" in provider or "gemini" in provider:
-            # Google utilise un système différent, tiktoken est une approximation correcte 
+            # Google utilise un système différent, tiktoken est une approximation correcte
             # à défaut d'importer le lourd SDK Google
-            return cls.count_openai(text, "gpt-4") 
-        
+            return cls.count_openai(text, "gpt-4")
+
         # Fallback universel
         return cls.count_openai(text, "gpt-4")

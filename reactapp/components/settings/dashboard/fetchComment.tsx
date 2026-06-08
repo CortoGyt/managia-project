@@ -30,7 +30,7 @@ const FetchComments: React.FC = () => {
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
           { method: 'POST' }
         );
-        
+
         if (result.success && result.data) {
           setComments(result.data);
         } else {

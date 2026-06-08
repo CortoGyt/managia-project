@@ -18,7 +18,7 @@ const useFetchDocumentation = (category: string) => {
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/documentation/all_docs/`,
             { method: 'GET' }
           );
-          
+
           if (result.success && result.data) {
             setDocs(result.data);
           } else {
@@ -30,7 +30,7 @@ const useFetchDocumentation = (category: string) => {
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/documentation/docs/?categorie=${category}`,
             { method: 'GET' }
           );
-          
+
           if (result.success && result.data) {
             setDocs(result.data);
           } else {

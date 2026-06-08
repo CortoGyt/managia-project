@@ -27,7 +27,7 @@ class MongoModelConfigRepository(ModelConfigRepository):
     async def get_by_path(self, model_path: str) -> Optional[Dict[str, Any]]:
         """Fetch config by model path (e.g. 'openai/gpt-4o')."""
         config = self.collection.find_one({
-            "model_path": model_path, 
+            "model_path": model_path,
             "is_active": True
         })
         return self._format_config(config)

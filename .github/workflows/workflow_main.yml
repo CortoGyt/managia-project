@@ -14,10 +14,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    
+
     - name: Set up node.js
       uses: actions/setup-node@v4
-      
+
     - name: Install dependencies
       run: cd reactapp && npm install && npm run build
 

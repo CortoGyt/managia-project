@@ -63,4 +63,3 @@ networks:
 volumes:
   mongodb-data:
   images:
-  

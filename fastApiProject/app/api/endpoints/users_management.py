@@ -68,4 +68,3 @@ async def send_password_reset_email(
     current_user: UserDisplay = Security(get_current_user),
 ):
     return user_service.managed_send_password_reset(current_user.email, user_email)
-

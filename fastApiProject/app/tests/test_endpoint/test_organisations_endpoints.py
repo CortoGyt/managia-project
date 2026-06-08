@@ -22,7 +22,7 @@ class TestOrganisationLifecycle:
             doc_tracker.track("organismes", self.test_org_id)
         else:
             # Fallback if already exists or creation failed
-            self.test_org_id = "000000000000000000000000" 
+            self.test_org_id = "000000000000000000000000"
 
     # --- CREATION & SECURITY ---
 
@@ -57,7 +57,7 @@ class TestOrganisationLifecycle:
         """Test partial updates to an organization."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         update_data = {"nom": "Revised Org Name", "ville": "Lyon"}
-        
+
         response = client.put(f"/organisations/{self.test_org_id}", json=update_data, headers=headers)
         assert response.status_code in [200, 204]
 
@@ -66,11 +66,11 @@ class TestOrganisationLifecycle:
     def test_group_management_flow(self, client, login_tokens):
         """Tests adding and then removing a group from an organization."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         # 1. Add Group
         group_res = client.post(
-            f"/organisations/{self.test_org_id}/groups", 
-            json={"name": "Beta Group"}, 
+            f"/organisations/{self.test_org_id}/groups",
+            json={"name": "Beta Group"},
             headers=headers
         )
         assert group_res.status_code in [200, 201]
@@ -82,7 +82,7 @@ class TestOrganisationLifecycle:
 
         # 3. Delete Group
         del_res = client.delete(
-            f"/organisations/{self.test_org_id}/groups/Beta Group", 
+            f"/organisations/{self.test_org_id}/groups/Beta Group",
             headers=headers
         )
         assert del_res.status_code in [200, 204]

@@ -21,7 +21,7 @@ export const DocumentationContent = () => {
         iconColor={"text-pink-500"}
         bgColor={"bg-pink-500/10"}
       />
-      
+
       <DocumentationNavigation onCategorySelect={setSelectedCategory} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-5 p-7 pb-20 bg-white dark:bg-[#111827]">

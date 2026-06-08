@@ -25,13 +25,13 @@ const ConversationPage = () => {
   const [comparisonMessages, setComparisonMessages] = useState<ComparisonEntry[]>([]);
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [hasFetchedComparisons, setHasFetchedComparisons] = useState(false);
-  
+
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
 
   // Le hook est appelé ici - now fetches from all collections based on model type
   const { messages: fetchedMessages, loading, error } = useFetchModelHistory(user, shouldFetch, selectedModel, 'conversation');
-  
+
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -99,9 +99,9 @@ const ConversationPage = () => {
 
   const handleModelChange = (model: string | null) => {
     setSelectedModel(model);
-    setMessages([]); 
+    setMessages([]);
     setHasFetched(false); // Réinitialise pour forcer un nouveau fetch
-    setShouldFetch(true); 
+    setShouldFetch(true);
   };
 
   // On ne montre l'erreur que si elle est critique
@@ -131,7 +131,7 @@ const ConversationPage = () => {
             {isComparisonMode ? 'Mode normal' : 'Comparer les modèles'}
           </button>
         </div>
-        
+
         <div className="pb-20"> {/* Padding pour ne pas cacher les messages derrière le form */}
           {isComparisonMode ? (
             comparisonLoading ? (

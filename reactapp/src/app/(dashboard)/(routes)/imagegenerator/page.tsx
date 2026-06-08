@@ -66,9 +66,9 @@ const ImageGeneratorPage = () => {
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/generate-image/`,
                 {
                     method: "POST",
-                    body: JSON.stringify({ 
-                        prompt, 
-                        model_id: selectedModel 
+                    body: JSON.stringify({
+                        prompt,
+                        model_id: selectedModel
                     }),
                     timeout: 60000  // 60 secondes pour la génération d'image
                 }
@@ -107,7 +107,7 @@ const ImageGeneratorPage = () => {
             setStatus("");
             form.reset({ prompt: "" }); // Vide le champ après succès
             setUserInput("");
-            
+
             // Attendre 1 seconde antes de rafraîchir pour que l'image soit bien sauvegardée
             setTimeout(() => {
                 console.log("Triggering image list refresh...");
@@ -140,7 +140,7 @@ const ImageGeneratorPage = () => {
                 <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4">
                     <FetchImages refreshKey={refreshKey} />
                 </Card>
-                
+
                 {status && <p className="text-sm text-center mb-2 font-medium text-blue-500">{status}</p>}
 
                 <div className="pt-2 mt-2">
@@ -151,8 +151,8 @@ const ImageGeneratorPage = () => {
                         >
                             {/* Sélecteur de modèle dynamique */}
                             <div className="col-span-12 lg:col-span-3">
-                                <Select 
-                                    value={selectedModel} 
+                                <Select
+                                    value={selectedModel}
                                     onValueChange={setSelectedModel}
                                     disabled={isLoading || availableModels.length === 0}
                                 >
@@ -184,8 +184,8 @@ const ImageGeneratorPage = () => {
                                     </FormItem>
                                 )}
                             />
-                            <Button 
-                            type="submit" 
+                            <Button
+                            type="submit"
                             disabled={isLoading || !selectedModel || !form.getValues("prompt")}
                             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out col-span-12 lg:col-span-2"
                             >

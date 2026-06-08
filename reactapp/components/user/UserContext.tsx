@@ -35,11 +35,11 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     // Skip fetching user data on auth pages (login, signup, password reset, etc.)
     // These pages don't require user context and would cause 401 errors
-    const isAuthPage = pathname?.includes('/sign-in') || 
-                       pathname?.includes('/sign-up') || 
+    const isAuthPage = pathname?.includes('/sign-in') ||
+                       pathname?.includes('/sign-up') ||
                        pathname?.includes('/auth/') ||
                        pathname?.includes('/landing');
-    
+
     if (!isAuthPage) {
       fetchUserData().then(r => r);
     }

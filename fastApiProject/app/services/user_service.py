@@ -350,4 +350,3 @@ class UserService:
 
         logger.info(f"[UserService] Password reset email sent to {user_email}")
         return {"success": True, "message": f"Password reset email sent to {user_email}"}
-

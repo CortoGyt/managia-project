@@ -10,7 +10,7 @@ class TestPromptsEndpoints:
         """Verify 401/403 when no token is provided."""
         model_id = "gpt-4o-mini"
         payload = {"user_prompt": "What is machine learning?"}
-        
+
         # Test without headers (form data)
         resp = client.post(f"/prompts/create_prompt/{model_id}?page=test", data=payload)
         assert resp.status_code in [401, 403]
@@ -19,11 +19,11 @@ class TestPromptsEndpoints:
         """Verify validation error (422) for empty prompts."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         model_id = "gpt-4o-mini"
-        
+
         # Sending empty string (form data)
         resp = client.post(
-            f"/prompts/create_prompt/{model_id}?page=test", 
-            data={"user_prompt": ""}, 
+            f"/prompts/create_prompt/{model_id}?page=test",
+            data={"user_prompt": ""},
             headers=headers
         )
         assert resp.status_code in [400, 422]
@@ -35,7 +35,7 @@ class TestPromptsEndpoints:
         """
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         model_id = "gpt-4o-mini"
-        
+
         mock_eden_res = {
             "result": "Mocked AI Response",
             "cost": 0.001,
@@ -45,14 +45,14 @@ class TestPromptsEndpoints:
         # 1. CREATE
         with patch("app.connector.eden_client.EdenAIClient.call_factory_model", return_value=mock_eden_res):
             create_resp = client.post(
-                f"/prompts/create_prompt/{model_id}?page=test", 
-                data={"user_prompt": "Hello AI"}, 
+                f"/prompts/create_prompt/{model_id}?page=test",
+                data={"user_prompt": "Hello AI"},
                 headers=headers
             )
             assert create_resp.status_code == 201
             prompt_data = create_resp.json()
             prompt_id = prompt_data["id"]
-            
+
             # Track for cleanup in case test fails halfway
             doc_tracker.track("prompts", prompt_id)
 
@@ -86,7 +86,7 @@ class TestPromptsEndpoints:
     def test_list_user_prompts(self, client, login_tokens):
         """Verify the listing endpoint returns a list."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         response = client.get("/prompts/list_prompt_user", headers=headers)
         assert response.status_code == 200
         assert isinstance(response.json(), list)

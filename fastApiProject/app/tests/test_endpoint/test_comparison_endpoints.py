@@ -10,16 +10,16 @@ class TestPromptComparisons:
     @pytest.fixture(autouse=True)
     def mock_ai_responses(self, monkeypatch):
         """Intercepts AI calls to prevent external API requests and costs."""
-        
+
         # We use AsyncMock to ensure 'await' works correctly in the app code
         mock_call = AsyncMock(return_value={
             "generated_response": "Mock response for testing",
             "cost": 0.0005,
             "status": "success"
         })
-        
+
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model", 
+            "app.connector.eden_client.EdenAIClient.call_factory_model",
             mock_call
         )
 
@@ -28,7 +28,7 @@ class TestPromptComparisons:
             return mock_obj
 
         monkeypatch.setattr(
-            "app.factory.domain.factory.ai_model_factory.AIModelFactory.create", 
+            "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
             mock_create
         )
 
@@ -81,16 +81,16 @@ class TestPromptComparisons:
         """Verify 404 for non-existent UUID."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         fake_id = "00000000-0000-0000-0000-000000000000"
-        
+
         response = client.get(f"/prompts/comparisons/{fake_id}", headers=headers)
         assert response.status_code == 404
 
     def test_list_comparisons_user(self, client, login_tokens, comparison_id):
         """Verify the list contains the comparison we just created."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         response = client.get("/prompts/list_comparisons_user", headers=headers)
-        
+
         assert response.status_code == 200
         comparisons = response.json()
         assert isinstance(comparisons, list)
@@ -99,10 +99,10 @@ class TestPromptComparisons:
     def test_comparison_fields_integrity(self, client, login_tokens, comparison_id):
         """Check for mandatory fields in the schema."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         response = client.get(f"/prompts/comparisons/{comparison_id}", headers=headers)
         res = response.json()
-        
+
         expected = ["comparison_id", "user_prompt", "responses", "total_cost"]
         for field in expected:
             assert field in res

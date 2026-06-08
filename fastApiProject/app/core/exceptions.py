@@ -11,7 +11,7 @@ from fastapi import HTTPException, status
 
 class AppException(Exception):
     """Base exception class for application errors."""
-    
+
     def __init__(
         self,
         message: str,
@@ -21,7 +21,7 @@ class AppException(Exception):
     ):
         """
         Initialize an app exception.
-        
+
         Args:
             message: User-friendly error message (safe to expose to API clients)
             status_code: HTTP status code to return
@@ -32,7 +32,7 @@ class AppException(Exception):
         self.status_code = status_code
         self.log_details = log_details or message
         super().__init__(self.log_details)
-    
+
     def to_http_exception(self) -> HTTPException:
         """Convert to FastAPI HTTPException with sanitized detail."""
         return HTTPException(
@@ -43,7 +43,7 @@ class AppException(Exception):
 
 class ValidationException(AppException):
     """Raised when input validation fails."""
-    
+
     def __init__(self, message: str, log_details: str = None):
         super().__init__(
             message=message,
@@ -54,7 +54,7 @@ class ValidationException(AppException):
 
 class AuthenticationException(AppException):
     """Raised when authentication fails."""
-    
+
     def __init__(self, message: str = "Authentication failed", log_details: str = None):
         super().__init__(
             message=message,
@@ -65,7 +65,7 @@ class AuthenticationException(AppException):
 
 class AuthorizationException(AppException):
     """Raised when user lacks required permissions."""
-    
+
     def __init__(self, message: str = "Insufficient permissions", log_details: str = None):
         super().__init__(
             message=message,
@@ -76,7 +76,7 @@ class AuthorizationException(AppException):
 
 class ResourceNotFoundException(AppException):
     """Raised when a requested resource is not found."""
-    
+
     def __init__(self, resource_type: str = "Resource", log_details: str = None):
         message = f"{resource_type} not found"
         super().__init__(
@@ -88,7 +88,7 @@ class ResourceNotFoundException(AppException):
 
 class DuplicateResourceException(AppException):
     """Raised when attempting to create a duplicate resource."""
-    
+
     def __init__(self, resource_type: str = "Resource", log_details: str = None):
         message = f"{resource_type} already exists"
         super().__init__(
@@ -100,7 +100,7 @@ class DuplicateResourceException(AppException):
 
 class DatabaseException(AppException):
     """Raised when database operations fail."""
-    
+
     def __init__(self, message: str = "Database operation failed", log_details: str = None):
         super().__init__(
             message=message,
@@ -111,7 +111,7 @@ class DatabaseException(AppException):
 
 class ExternalServiceException(AppException):
     """Raised when external service calls fail."""
-    
+
     def __init__(self, service_name: str, log_details: str = None):
         message = f"External service temporarily unavailable"
         super().__init__(
@@ -123,7 +123,7 @@ class ExternalServiceException(AppException):
 
 class InvalidFileException(AppException):
     """Raised when file upload/processing fails."""
-    
+
     def __init__(self, message: str, log_details: str = None):
         super().__init__(
             message=message,

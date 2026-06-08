@@ -112,7 +112,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
 
             setStatus('success');
             setMessage("Données enregistrées, organismes liés et groupes mis à jour.");
-            
+
             // Call the callback after import succeeds
             if (onImportComplete) {
                 setTimeout(() => onImportComplete(), 1500);
@@ -204,9 +204,9 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                                     </p>
                                     <p className="text-[10px] text-muted-foreground">{"Prêt pour l'analyse"}</p>
                                 </div>
-                                <X 
-                                    className="w-4 h-4 cursor-pointer text-muted-foreground hover:text-destructive transition-colors" 
-                                    onClick={() => setFile(null)} 
+                                <X
+                                    className="w-4 h-4 cursor-pointer text-muted-foreground hover:text-destructive transition-colors"
+                                    onClick={() => setFile(null)}
                                 />
                             </div>
                             <Button onClick={handleInitialUpload} disabled={status === 'uploading'} className="w-full">
@@ -252,7 +252,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                                     {Array.from(new Set(previewData.map(d => d.Groupe))).map((groupName) => {
                                     const formateur = previewData.find(d => d.Groupe === groupName && d.type === 'formateur');
                                     const eleves = previewData.filter(d => d.Groupe === groupName && d.type === 'eleve');
-                                    
+
                                     return (
                                         <React.Fragment key={groupName}>
                                             <tr className="bg-muted/50">

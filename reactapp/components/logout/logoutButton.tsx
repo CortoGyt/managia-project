@@ -24,7 +24,7 @@ const LogoutButton = () => {
         method: 'GET',
         credentials: 'include', // Send HttpOnly cookie
       });
-      
+
       if (!response.ok) {
         console.error('Logout failed:', response.status);
       }

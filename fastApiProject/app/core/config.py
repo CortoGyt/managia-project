@@ -51,9 +51,9 @@ class Settings(BaseSettings):
     #video
     EDEN_VIDEO_MODEL_DEFAULT: str = "video/generation/openai/sora"
 
-    #Hebegerement des images : 
+    #Hebegerement des images :
     IMGBB_API_KEY: Optional[str] = os.getenv("IMGBB_API_KEY")
-    
+
     model_config = ConfigDict(extra="allow", env_file=".env")
 
 settings = Settings()

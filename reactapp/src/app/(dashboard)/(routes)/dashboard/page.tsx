@@ -27,11 +27,11 @@ const tools: Tool[] = [
     },
     {
         label: "Image Generator",
-        href: "/imagegenerator", 
+        href: "/imagegenerator",
         icon: Camera,
         color: "text-blue-500",
         bgColor: "bg-blue-500/10",
-    },    
+    },
     {
         label: "Video Generator",
         href: "/videogenerator",

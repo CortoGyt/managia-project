@@ -15,15 +15,15 @@ class TestSessionManagement:
             "formateur_name": "John Doe",
             "start_time": datetime.now(timezone.utc).isoformat()
         }
-        
-        # Note: Using data= if your endpoint uses Form fields, 
+
+        # Note: Using data= if your endpoint uses Form fields,
         # or json= if it expects a JSON body.
         response = client.post("/sessions/create_session", data=payload, headers=headers)
-        
+
         assert response.status_code in [200, 201]
         data = response.json()
         session_id = data.get("id") or data.get("_id")
-        
+
         assert session_id is not None
         doc_tracker.track("sessions", session_id)
         assert data["session_name"] == "AI Workshop 2026"
@@ -31,14 +31,14 @@ class TestSessionManagement:
     def test_get_session_lifecycle(self, client, login_tokens, doc_tracker):
         """Integration test for Get, Update, and Delete on a specific session."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
+
         # 1. SETUP: Create the session
         setup_res = client.post("/sessions/create_session", data={
             "session_name": "Lifecycle Test",
             "formateur_name": "Tester",
             "start_time": datetime.now(timezone.utc).isoformat()
         }, headers=headers)
-        
+
         assert setup_res.status_code in [200, 201]
         session_id = setup_res.json().get("id") or setup_res.json().get("_id")
         doc_tracker.track("sessions", session_id)
@@ -49,8 +49,8 @@ class TestSessionManagement:
         assert get_res.json()["session_name"] == "Lifecycle Test"
 
         # 3. UPDATE
-        update_res = client.put(f"/sessions/update/{session_id}", 
-                                json={"description": "Updated Description"}, 
+        update_res = client.put(f"/sessions/update/{session_id}",
+                                json={"description": "Updated Description"},
                                 headers=headers)
         assert update_res.status_code in [200, 204]
 
@@ -80,6 +80,6 @@ class TestSessionManagement:
         """Verify the list endpoint works and returns a collection."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         response = client.get("/sessions/all_session/", headers=headers)
-        
+
         assert response.status_code == 200
         assert isinstance(response.json(), list)

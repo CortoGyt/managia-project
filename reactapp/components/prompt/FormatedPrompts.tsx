@@ -32,7 +32,7 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
             <>
               <BotAvatar />
               <div className="text-sm dark:bg-[#111827] dark:text-white bg-transparent text-black font-semibold p-4 rounded-lg w-9/12 relative">
-                
+
                 {/* AJOUT DE LA SECURITE message.content && */}
                 {message.content && typeof message.content === 'string' && message.content.startsWith('http') && (message.content.includes('edenai') || message.content.includes('storage')) ? (
                   <div className="rounded-lg overflow-hidden border bg-white p-2">

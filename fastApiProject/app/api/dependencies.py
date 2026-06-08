@@ -17,23 +17,23 @@ logger = get_logger(__name__)
 
 
 def extract_token_from_request(
-    request: Request, 
+    request: Request,
     token_from_header: Optional[str] = Depends(oauth2_scheme)
 ) -> str:
     """
     Extract JWT token from either:
     1. Authorization header (Bearer token) - for backward compatibility
     2. HttpOnly cookie (access_token) - recommended method
-    
+
     Priority: Cookie > Header
-    
+
     Args:
         request: FastAPI request object
         token_from_header: Token from Authorization header (if present)
-    
+
     Returns:
         str: The JWT token
-        
+
     Raises:
         HTTPException: If no token found in either location
     """
@@ -42,12 +42,12 @@ def extract_token_from_request(
     if token_from_cookie:
         logger.debug("Token extracted from HttpOnly cookie")
         return token_from_cookie
-    
+
     # ✓ Priority 2: Check Authorization header (for backward compatibility)
     if token_from_header:
         logger.debug("Token extracted from Authorization header")
         return token_from_header
-    
+
     # No token found
     logger.warning("No authentication token found in cookie or header")
     raise HTTPException(
@@ -63,7 +63,7 @@ async def get_current_user(
 ):
     """
     Récupère l'utilisateur actuel à partir du token JWT.
-    
+
     Supports both:
     - HttpOnly cookie (access_token) - recommended
     - Authorization header (Bearer token) - backward compatibility
@@ -84,13 +84,13 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    
+
     try:
         # Extract token from cookie or header
         token = extract_token_from_request(request, token_from_header)
     except HTTPException:
         raise credentials_exception
-    
+
     try:
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
         username: str = payload.get("sub")
@@ -101,12 +101,12 @@ async def get_current_user(
     except JWTError as e:
         logger.warning(f"Invalid JWT token: {str(e)[:50]}")  # Truncate for logging
         raise credentials_exception
-    
+
     user = user_crud.get_user_by_email(email=token_data.email)
     if user is None:
         logger.warning(f"User not found for token: {token_data.email}")
         raise credentials_exception
-    
+
     # Convert ObjectId fields to strings for Pydantic validation
     if "_id" in user:
         user["_id"] = str(user["_id"])
@@ -114,7 +114,7 @@ async def get_current_user(
         user["organism_id"] = str(user["organism_id"])
     if "group_id" in user and user["group_id"]:
         user["group_id"] = str(user["group_id"])
-    
+
     try:
         return UserDisplay(**user)
     except Exception as e:

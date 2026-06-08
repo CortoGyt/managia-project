@@ -29,9 +29,9 @@ class TestDocumentationRetrieval:
     def test_get_all_documentation(self, client, login_tokens):
         """Test retrieving all documentation."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
+
         response = client.get("/documentation/all_docs/", headers=headers)
-        
+
         assert response.status_code == 200
         docs = response.json()
         assert isinstance(docs, list)
@@ -41,7 +41,7 @@ class TestDocumentationRetrieval:
     def test_get_documentation_by_category(self, client, login_tokens):
         """Test retrieving documentation by category."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
+
         # Test existing category
         response = client.get("/documentation/docs/?categorie=general", headers=headers)
         assert response.status_code == 200
@@ -52,9 +52,9 @@ class TestDocumentationRetrieval:
     def test_get_documentation_non_existent_category(self, client, login_tokens):
         """Test retrieving documentation with non-existent category returns empty list."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
+
         response = client.get("/documentation/docs/?categorie=void-category", headers=headers)
-        
+
         assert response.status_code == 200
         assert response.json() == []
 
@@ -70,10 +70,10 @@ class TestDocumentationMetadata:
     def test_documentation_has_required_fields(self, client, login_tokens):
         """Check the schema of the returned documentation objects."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
+
         response = client.get("/documentation/all_docs/", headers=headers)
         docs = response.json()
-        
+
         # Test the structure of our 'Test Doc'
         target_doc = next((d for d in docs if d.get("title") == "Test Doc"), None)
         assert target_doc is not None

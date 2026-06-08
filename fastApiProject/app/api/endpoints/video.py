@@ -37,12 +37,12 @@ async def get_videos(
 ):
     """
     Récupère la liste des vidéos avec filtrage optionnel.
-    
+
     Args:
         user_email (str, optional): Filtrer les vidéos par email utilisateur.
         sort (str, optional): Champ pour trier les résultats (par défaut "created_at").
         current_user: L'utilisateur authentifié.
-    
+
     Returns:
         List[VideoResponse]: Liste des vidéos correspondant aux critères.
     """
@@ -70,11 +70,11 @@ async def generate_video_endpoint(
     Lance la génération d'une vidéo de manière asynchrone.
 
     Cette route initialise une tâche de génération vidéo. Comme la création de vidéo
-    est un processus long (souvent plusieurs minutes), elle utilise un système de 
+    est un processus long (souvent plusieurs minutes), elle utilise un système de
     tâches de fond (BackgroundTasks) pour effectuer le 'polling' (vérification d'état)
     pendant que l'utilisateur reçoit une réponse immédiate avec un statut 'PENDING'.
 
-    
+
 
     Args:
         request (VideoRequest): Contient le prompt et l'ID du modèle de génération vidéo.
@@ -113,7 +113,7 @@ async def generate_video_endpoint(
     except Exception as e:
         logger.error(f"Erreur lors du lancement de la vidéo : {e}")
         raise HTTPException(status_code=500, detail="An error occurred while generating the video")
-    
+
 @router.get("/user-videos/", response_model=List[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):
     """

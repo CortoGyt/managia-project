@@ -13,10 +13,10 @@ class TestImageFlow:
                 "image_url": "https://example.com/mock_image.png",
                 "cost": 0.02
             }
-        
+
         # We patch the factory method because EdenAIClient uses it for all AI calls
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model", 
+            "app.connector.eden_client.EdenAIClient.call_factory_model",
             mock_call
         )
 
@@ -42,13 +42,13 @@ class TestImageFlow:
     def test_get_user_images_integrity(self, client, login_tokens):
         """Verify the user can retrieve their generated images list."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        
+
         response = client.get("/images/user-images/", headers=headers)
-        
+
         assert response.status_code == 200
         images = response.json()
         assert isinstance(images, list)
-        
+
         if len(images) > 0:
             sample = images[0]
             # Ensure at least one form of path/URL is present
@@ -57,12 +57,12 @@ class TestImageFlow:
     def test_delete_image_permissions(self, client, login_tokens):
         """Test image deletion logic."""
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
-        
+
         # Use a syntactically valid MongoDB ObjectId string
-        fake_id = "507f1f77bcf86cd799439011" 
-        
+        fake_id = "507f1f77bcf86cd799439011"
+
         response = client.delete(f"/images/delete-image/{fake_id}", headers=headers)
-        
+
         # 404 is acceptable if the record doesn't exist; 401/403 would mean auth failure
         assert response.status_code in [200, 204, 404]
 

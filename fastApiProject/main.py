@@ -142,7 +142,7 @@ async def init_superadmin():
     Initialize superadmin user (idempotent - only creates if not exists).
     Call this once to bootstrap the database with superadmin credentials.
     Uses SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD from environment.
-    
+
     Returns:
         dict: Status of superadmin creation
     """

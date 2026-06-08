@@ -6,7 +6,7 @@ class ModelConfigRepository(ABC):
     Interface (Port) définissant comment accéder aux configurations des modèles.
     Suit le principe d'Inversion de Dépendance (DIP).
     """
-    
+
     @abstractmethod
     async def get_by_id(self, model_id: str) -> Optional[Dict[str, Any]]:
         """Récupère la config par son identifiant unique (ex: ObjectId)."""

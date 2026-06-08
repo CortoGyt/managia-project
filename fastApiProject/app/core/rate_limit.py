@@ -37,10 +37,10 @@ RATE_LIMIT_CONFIG = {
 def get_rate_limit_for_endpoint(endpoint_type: str) -> str:
     """
     Get the appropriate rate limit for an endpoint type.
-    
+
     Args:
         endpoint_type: Type of endpoint (e.g., 'auth', 'data_operation', 'users')
-        
+
     Returns:
         Rate limit string in the format "requests/timeframe" (e.g., "20/minute")
     """
@@ -50,17 +50,17 @@ def get_rate_limit_for_endpoint(endpoint_type: str) -> str:
 def apply_rate_limits(app: FastAPI, limiter) -> None:
     """
     Apply rate limits to FastAPI app routers.
-    
+
     This function can be called after all routers are included to apply
     consistent rate limiting across the application.
-    
+
     Args:
         app: FastAPI application instance
         limiter: Limiter instance from slowapi
-        
+
     Usage:
         from app.core.rate_limit import apply_rate_limits
-        
+
         # In main.py, after including all routers:
         # apply_rate_limits(app, limiter)
     """
