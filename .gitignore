@@ -23,3 +23,7 @@ notes.txt
 ec2notes.txt
 MongoInfo.txt
 branch_analysis.txt
+dev_artefact
+.pytest_cache_local
+aws
+awscliv2.zip

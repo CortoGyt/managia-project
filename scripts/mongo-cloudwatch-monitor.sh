@@ -4,8 +4,11 @@
 # Sends metrics to CloudWatch when MongoDB status changes
 
 MONGO_CONTAINER="mongodb"
-INSTANCE_ID="i-01344265fb053e572"  # Hardcoded instance ID
-REGION="eu-north-1"
+# Try to get instance ID from metadata service, fall back to the hardcoded value
+DEFAULT_INSTANCE_ID="i-01344265fb053e572"
+INSTANCE_ID=$(curl -s --connect-timeout 2 http://169.254.169.254/latest/meta-data/instance-id || echo "$DEFAULT_INSTANCE_ID")
+# Region can be overridden by env; default to eu-north-1
+REGION="${REGION:-eu-north-1}"
 NAMESPACE="ManagiaMongoDB"
 LOG_FILE="/home/ubuntu/managia-project/logs/mongodb-monitor.log"
 
@@ -31,17 +34,19 @@ fi
 
 # Send to CloudWatch (only if INSTANCE_ID is valid)
 if [ -n "$INSTANCE_ID" ] && [ "$INSTANCE_ID" != "unknown" ]; then
+    # Use proper dimensions syntax: Name=...,Value=...
     aws cloudwatch put-metric-data \
       --namespace "$NAMESPACE" \
       --metric-name MongoDBHealth \
       --value "$METRIC_VALUE" \
-      --dimensions Instance=$INSTANCE_ID \
-      --region "$REGION"
+      --dimensions Name=Instance,Value="$INSTANCE_ID" \
+      --region "$REGION" >> "$LOG_FILE" 2>&1
 
-    if [ $? -eq 0 ]; then
-        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch metric sent: $STATUS" >> "$LOG_FILE"
+    AWS_EXIT=$?
+    if [ $AWS_EXIT -eq 0 ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch metric sent: $STATUS (Instance=$INSTANCE_ID, Region=$REGION)" >> "$LOG_FILE"
     else
-        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch failed: $?" >> "$LOG_FILE"
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch failed: $AWS_EXIT" >> "$LOG_FILE"
     fi
 else
     echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Could not get INSTANCE_ID from metadata service" >> "$LOG_FILE"
