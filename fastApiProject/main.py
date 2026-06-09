@@ -175,5 +175,6 @@ except Exception as e:
 
 if __name__ == "__main__":
     import uvicorn
-    logger.info("Starting FastAPI server on 0.0.0.0:8002")
-    uvicorn.run(app, host="0.0.0.0", port=8002)
+    port = int(os.getenv("API_PORT", "8000"))
+    logger.info(f"Starting FastAPI server on 0.0.0.0:{port}")
+    uvicorn.run(app, host="0.0.0.0", port=port)

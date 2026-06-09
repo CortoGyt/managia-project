@@ -13,9 +13,8 @@ COPY . /fastApiProject
 RUN pip install --upgrade pip
 RUN pip install --no-cache-dir -r $REQUIREMENTS_FILE
 
-# Exposer le port utilisé par l'API (8000 prod, 8002 dev)
-EXPOSE 8002
-
+# Exposer le port utilisé par l'API
+EXPOSE 8000
 
 # Commande pour démarrer l'API
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
