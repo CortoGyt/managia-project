@@ -26,14 +26,14 @@ if [[ -z "$APP_ENV" ]]; then
 fi
 
 if [[ "$APP_ENV" != "dev" && "$APP_ENV" != "prod" ]]; then
-    echo "❌ Invalid environment: $APP_ENV"
+    echo " Invalid environment: $APP_ENV"
     echo "   Must be either 'dev' or 'prod'"
     exit 1
 fi
 
 # Check template exists
 if [[ ! -f "fastApiProject/.env.${APP_ENV}" ]]; then
-    echo "❌ Template not found: fastApiProject/.env.${APP_ENV}"
+    echo " Template not found: fastApiProject/.env.${APP_ENV}"
     exit 1
 fi
 
@@ -55,7 +55,7 @@ grep -E "^(APP_ENV|FRONTEND_BASE_URL|ALLOWED_ORIGINS|MONGO_HOST|HTTPS_ENABLED|NO
 
 echo ""
 if [[ "$APP_ENV" == "prod" ]]; then
-    echo "⚠️  PRODUCTION MODE ACTIVATED"
+    echo "  PRODUCTION MODE ACTIVATED"
     echo "   Before running: Review and update these in fastApiProject/.env:"
     echo "   - SECRET_KEY (generate new one: openssl rand -hex 32)"
     echo "   - MONGO_USERNAME, MONGO_PASSWORD, MONGO_HOST"
