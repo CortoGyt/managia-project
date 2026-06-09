@@ -48,11 +48,3 @@ def create_session_token(email: str, session_name: str, expires_delta: timedelta
     payload.update({"exp": expire})
     encoded_jwt = jwt.encode(payload, settings.SECRET_KEY.get_secret_value(), algorithm=settings.ALGORITHM)
     return encoded_jwt
-
-
-
-
-
-
-
-

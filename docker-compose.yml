@@ -43,8 +43,6 @@ services:
       - frontend-network
     env_file:
       - ./fastApiProject/.env
-    environment:
-      - ENV=production
     logging:
       driver: json-file
       options:

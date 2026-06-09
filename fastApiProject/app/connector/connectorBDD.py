@@ -79,10 +79,10 @@ class MongoAccess:
             "models_config_db": "models_config.json",
             "organismes_db": "organismes_seed.json"
         }
-        
+
         existing = self.db.list_collection_names()
         required = list(seed_map.keys()) + [
-            "users_db", "sessions_db", "prompt_db", "image_db", 
+            "users_db", "sessions_db", "prompt_db", "image_db",
             "video_db", "commentaire_db", "facture_db", "preference_db",
             "group_db"
         ]
@@ -95,7 +95,7 @@ class MongoAccess:
                     self._load_seed(col_name, seed_map[col_name])
                 else:
                     self.db.create_collection(col_name)
-        
+
         self.create_indexes()
 
     def _load_seed(self, col_name, filename):

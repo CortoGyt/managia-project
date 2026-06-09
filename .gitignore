@@ -12,6 +12,8 @@ session/
 .env
 reactapp/.env.local
 fastApiProject/.env
+fastApiProject/.env.backup.*
+.secrets.baseline.bak
 /certificates/
 credentials.json
 .vscode/
@@ -23,7 +25,12 @@ notes.txt
 ec2notes.txt
 MongoInfo.txt
 branch_analysis.txt
-dev_artefact
+mails.md
 .pytest_cache_local
+dev_artefact
 aws
 awscliv2.zip
+md_ressources/*
+!md_ressources/*.md
+!md_ressources/*.txt
+!md_ressources/README.md

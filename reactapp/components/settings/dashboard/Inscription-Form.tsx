@@ -70,11 +70,11 @@ const CreateSessionForm = () => {
         method: 'POST',
         body: formData,
       });
-      
+
       if (!result.success) {
         throw new Error('Failed to create session');
       }
-      
+
       alert('Session créée avec succès !');
 
       // Réinitialiser les champs du formulaire

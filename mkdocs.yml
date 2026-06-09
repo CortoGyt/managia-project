@@ -9,7 +9,7 @@ plugins:
           options:
             docstring_style: google
 
-nav : 
+nav :
   - Acceuil: "index.md"
   - Technique :
     - modèles pydantic :

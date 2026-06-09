@@ -89,11 +89,11 @@ class EdenAIClient:
             # Look for the text in the specific provider block
             provider_data = data.get(provider, {})
             generated_text = provider_data.get("generated_text", "")
-            
+
             # If not there, try common nested structures
             if not generated_text:
                 generated_text = data.get("generated_text", "")
-                
+
             return {
                 "generated_response": generated_text,
                 "cost": extracted_cost
@@ -143,13 +143,13 @@ class EdenAIClient:
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[Optional[str], float]:
         """Poll EdenAI until video generation completes. Returns (url, cost)."""
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
-        
+
         async with httpx.AsyncClient(timeout=None) as client:
             for i in range(90): # Max 30 minutes (90 * 20s)
                 await asyncio.sleep(20)
                 res = await client.get(url, headers=self._headers)
-                status_data = res.json() 
-                
+                status_data = res.json()
+
                 status = status_data.get("status")
                 logger.debug(f"Polling attempt {i+1} - Status: {status}")
 
@@ -172,20 +172,20 @@ class EdenAIClient:
 
                 if status == "finished":
                     video_url = self._extract_video_url(status_data, provider)
-                    
+
                     final_cost = self._recursive_find_cost(status_data)
-                    
+
                     if video_url == "FAILED_INTERNAL":
                         return None, final_cost
-                    
+
                     if video_url:
                         logger.info(f"Video generation complete. Final cost: {final_cost}")
                         return video_url, final_cost
-                    
+
                     logger.debug("Status finished but URL not yet available (S3 latency).")
-                
+
                 elif status == "failed":
                     final_cost = self._recursive_find_cost(status_data)
                     return None, final_cost
-                    
+
             return None, 0.0

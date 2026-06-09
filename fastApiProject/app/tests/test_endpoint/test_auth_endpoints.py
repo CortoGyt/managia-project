@@ -52,7 +52,7 @@ class TestLoginEndpoints:
         email = "unconfigured@test.com"
         user_data = {
             "email": email,
-            "hashed_password": hash_password("any_password"), 
+            "hashed_password": hash_password("any_password"),
             "is_active": True,
             "is_configured": False,
             "roles": ["Admin"]
@@ -69,7 +69,7 @@ class TestLoginEndpoints:
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
         response = client.get("/auth/logout", headers=headers)
-        
+
         assert response.status_code == 200
         assert "successfully" in response.json()["message"].lower()
 
@@ -95,10 +95,10 @@ class TestLoginEndpoints:
             if response.status_code == 429:
                 rate_limited = True
                 break
-        
+
         assert rate_limited
         # Cleanup: wait for bucket to refill so subsequent tests aren't blocked
-        time.sleep(65) 
+        time.sleep(65)
 
     def test_login_case_insensitive_email(self, client, superadmin_credentials):
         """Test that email login is case-insensitive."""
@@ -106,7 +106,7 @@ class TestLoginEndpoints:
         response = client.post(
             "/auth/token",
             data={
-                "username": upper_email, 
+                "username": upper_email,
                 "password": superadmin_credentials["password"]
             }
         )

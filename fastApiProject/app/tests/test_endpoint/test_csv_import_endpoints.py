@@ -15,9 +15,9 @@ class TestCSVImport:
         """Test the standard upload flow for a SuperAdmin."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         files = {"file": ("data.csv", BytesIO(self.VALID_CSV), "text/csv")}
-        
+
         response = client.post("/users/import/process", files=files, headers=headers)
-        
+
         assert response.status_code == 200
         data = response.json()
         assert "preview" in data or "count" in data or "rows" in data
@@ -25,7 +25,7 @@ class TestCSVImport:
     def test_csv_upload_validation_errors(self, client, login_tokens):
         """Test various failure modes for CSV uploads."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         # 1. Missing Columns
         bad_csv = b"Organisme,Groupe\nTest,A"
         files = {"file": ("bad.csv", BytesIO(bad_csv), "text/csv")}
@@ -44,10 +44,10 @@ class TestCSVImport:
             "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
             " Test Org , Group A , dupont , Jean , JEAN@TEST.COM , martin , marie , MARIE@TEST.COM "
         ).encode()
-        
+
         files = {"file": ("messy.csv", BytesIO(messy_csv), "text/csv")}
         response = client.post("/users/import/process", files=files, headers=headers)
-        
+
         assert response.status_code == 200
         data_str = str(response.json()).lower()
         # Verify email was lowercased and name was processed
@@ -63,12 +63,12 @@ class TestCSVImport:
     def test_csv_upload_size_limit(self, client, login_tokens):
         """Verify limit handling without crashing the test runner."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        
+
         # Create a 11MB file (assuming 10MB limit)
         # Much faster than a 200k row loop
-        large_content = b"a" * (11 * 1024 * 1024) 
+        large_content = b"a" * (11 * 1024 * 1024)
         files = {"file": ("too_large.csv", BytesIO(large_content), "text/csv")}
-        
+
         response = client.post("/users/import/process", files=files, headers=headers)
         # Expecting 413 Payload Too Large or 400
         assert response.status_code in [413, 400]

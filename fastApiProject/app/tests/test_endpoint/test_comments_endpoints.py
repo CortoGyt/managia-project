@@ -26,7 +26,7 @@ class TestCommentCreation:
         """Verify that ratings outside 1-5 are rejected with 422."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
-        
+
         for invalid_rating in [0, 6]:
             payload = {
                 "titre": "Invalid Rating",
@@ -43,7 +43,7 @@ class TestCommentCreation:
     def test_create_comment_unauthorized(self, client):
         """Verify that guests (no token) receive a 401."""
         response = client.post(
-            "/comments/", 
+            "/comments/",
             data={"titre": "test", "rating": 5, "contenu": "test"}
         )
         assert response.status_code == 401
@@ -57,9 +57,9 @@ class TestCommentRetrieval:
         """Verify SuperAdmin can retrieve the full list of comments."""
         token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {token}"}
-        
+
         response = client.get("/comments/", headers=headers)
-        
+
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
@@ -67,7 +67,7 @@ class TestCommentRetrieval:
         """Verify that a student (Formé) is blocked from reading all comments."""
         token = login_tokens["student"] # 'student' is mapped from 'formé' in conftest
         headers = {"Authorization": f"Bearer {token}"}
-        
+
         response = client.get("/comments/", headers=headers)
         # Expected 403 Forbidden for insufficient role
         assert response.status_code == 403
@@ -95,7 +95,7 @@ class TestCommentDeletion:
 
         # 2. Delete the comment
         del_res = client.delete(
-            f"/comments/{comment_id}", 
+            f"/comments/{comment_id}",
             headers={"Authorization": f"Bearer {admin_token}"}
         )
         assert del_res.status_code in [200, 204]

@@ -25,5 +25,5 @@ jobs:
             git fetch --prune
             git pull
             docker compose down
-            docker compose up --build -d 
+            docker compose up --build -d
           EOF

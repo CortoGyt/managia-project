@@ -23,11 +23,11 @@ class TestVideoFlow:
             return DummyModel()
 
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model", 
+            "app.connector.eden_client.EdenAIClient.call_factory_model",
             mock_call
         )
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.wait_for_video", 
+            "app.connector.eden_client.EdenAIClient.wait_for_video",
             mock_wait
         )
         monkeypatch.setattr(
@@ -55,14 +55,14 @@ class TestVideoFlow:
         """Verify email filtering and created_at sorting logic."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         user_email = formateur_credentials["email"].lower()
-        
+
         # Test with query parameters
         response = client.get(f"/videos?user_email={user_email}&sort=desc", headers=headers)
-        
+
         assert response.status_code == 200
         videos = response.json()
         assert isinstance(videos, list)
-        
+
         if len(videos) > 1:
             for i in range(len(videos) - 1):
                 # Check user filter

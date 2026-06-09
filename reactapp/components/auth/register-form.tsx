@@ -48,9 +48,9 @@ async function handleSubmit(
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/finalize-signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        token: sessionToken, 
-        password: password 
+      body: JSON.stringify({
+        token: sessionToken,
+        password: password
       }),
     });
 
@@ -79,13 +79,13 @@ const RegisterForm = () => {
 
   useEffect(() => {
     let token = searchParams.get("session_token");
-    
+
     // Fallback: if searchParams doesn't have it, try window.location.search
     if (!token && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       token = params.get("session_token");
     }
-    
+
     if (!token) {
       console.log("RegisterForm - No token found, redirecting to /sign-in");
       router.push("/sign-in");
@@ -124,7 +124,7 @@ const RegisterForm = () => {
 
           <div className="space-y-4">
             {/* Note: Le champ Email est supprimé car identifié via le Token */}
-            
+
             <FormField
               control={form.control}
               name="password"

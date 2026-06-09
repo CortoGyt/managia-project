@@ -7,10 +7,10 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const authFetch = useAuthFetch();
-    
+
     const FetchAll = useCallback(async () => {
         if (!user || !shouldFetch) return;
-        
+
         try {
             const [promptsRes, comparisonsRes] = await Promise.all([
                 authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`, { method: 'GET' }),
@@ -59,8 +59,8 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
     }, [FetchAll]);
 
     // On ajoute FetchAll ici pour qu'il soit accessible de l'extérieur
-    return { messages, loading, error, FetchAll };      
-    
+    return { messages, loading, error, FetchAll };
+
 };
 
 export default useFetchAll;

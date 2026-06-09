@@ -37,12 +37,12 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
           const finalData = Array.isArray(result.data) ? result.data : [];
           console.log("Setting videos:", finalData.length, "videos");
           setVideos(finalData);
-          
+
           // Vérifier s'il y a des vidéos en PENDING
           const pendingExists = finalData.some(video => video.video_url === "PENDING");
           setHasPending(pendingExists);
           console.log("Has pending videos:", pendingExists);
-          
+
           setError(null);
         }
       } catch (e: any) {
@@ -66,7 +66,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
   // Auto-refresh quand il y a des vidéos PENDING
   useEffect(() => {
     if (!hasPending) return;
-    
+
     console.log("Starting polling interval for PENDING videos...");
     const interval = setInterval(async () => {
       try {
@@ -78,10 +78,10 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
 
         if (result.success && Array.isArray(result.data)) {
           setVideos(result.data);
-          
+
           const pendingExists = result.data.some(video => video.video_url === "PENDING");
           console.log("Polling result - Has pending:", pendingExists);
-          
+
           if (!pendingExists) {
             setHasPending(false);
             console.log("No more PENDING videos, stopping polling");

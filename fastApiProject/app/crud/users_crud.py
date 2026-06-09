@@ -18,21 +18,21 @@ class UserCRUD(BaseCRUD):
     def create_user(self, user_data: UserCreate):
         """Creates a user with normalized lowercase email."""
         normalized_email = user_data.email.lower()
-        
+
         if self.db.find_one({"email": normalized_email}):
             log_database_error("insert", "users_db", error="duplicate_email")
             raise DuplicateResourceException(
                 "Email",
                 log_details=f"Attempted to create user with existing email: {normalized_email}"
             )
-        
+
         user_data_dict = user_data.model_dump()
         user_data_dict.pop('password', None)
-        
+
         # Standardize data
         user_data_dict["email"] = normalized_email
         user_data_dict["hashed_password"] = "PENDING"
-        user_data_dict["is_active"] = False 
+        user_data_dict["is_active"] = False
         user_data_dict["created_at"] = datetime.datetime.utcnow()
 
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
@@ -57,21 +57,21 @@ class UserCRUD(BaseCRUD):
         if not user:
             logger.warning(f"Failed login: user {normalized_email} not found")
             return None
-        
+
         if user.get('hashed_password') == "PENDING":
             logger.warning(f"Failed login: user {normalized_email} password PENDING")
             return None
-        
+
         if not verify_password(password, user['hashed_password']):
             logger.warning(f"Failed login: invalid password for {normalized_email}")
             return None
-        
+
         # Convert BSON types for Pydantic compatibility
         user["_id"] = str(user["_id"])
         for field in ["organism_id", "group_id"]:
             if field in user and user[field]:
                 user[field] = str(user[field])
-                
+
         return UserInDB(**user)
 
     def get_user_by_email(self, email: str):

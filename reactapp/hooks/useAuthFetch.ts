@@ -22,10 +22,10 @@ interface FetchResponse<T> {
 
 /**
  * Hook for making API calls with built-in retry logic, error handling, and auth.
- * 
+ *
  * ✓ USES HTTPONLY COOKIES: Token is NOT accessed via JavaScript.
  * Automatically sends cookies with credentials: 'include'
- * 
+ *
  * Features:
  * - HttpOnly cookie support (no localStorage)
  * - Automatic retry with exponential backoff
@@ -50,13 +50,13 @@ export function useAuthFetch() {
 
             // Setup headers without token (it will be sent via HttpOnly cookie)
             const headers: Record<string, string> = {};
-            
+
             // Only set Content-Type if body is not FormData
             // FormData should let the browser set multipart/form-data automatically
             if (!(fetchOptions.body instanceof FormData)) {
                 headers['Content-Type'] = 'application/json';
             }
-            
+
             // Merge with existing headers if provided
             if (fetchOptions.headers) {
                 const existingHeaders = fetchOptions.headers as Record<string, string>;
@@ -167,7 +167,7 @@ export function useAuthFetch() {
 /**
  * Helper function for one-off API calls without a component.
  * Use the hook (`useAuthFetch`) in React components instead.
- * 
+ *
  * ✓ USES HTTPONLY COOKIES: Token is automatically sent via secure cookies
  */
 export async function apiFetch<T,>(
@@ -180,13 +180,13 @@ export async function apiFetch<T,>(
     // will be automatically sent when credentials: 'include' is set
 
     const headers: Record<string, string> = {};
-    
+
     // Only set Content-Type if body is not FormData
     // FormData should let the browser set multipart/form-data automatically
     if (!(fetchOptions.body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';
     }
-    
+
     // Merge with existing headers if provided
     if (fetchOptions.headers) {
         const existingHeaders = fetchOptions.headers as Record<string, string>;

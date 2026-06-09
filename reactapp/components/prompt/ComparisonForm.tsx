@@ -50,7 +50,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
           method: 'GET',
         });
-        
+
         if (result.success && result.data) {
           setAvailableModels(result.data);
         } else {
@@ -78,7 +78,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       if (values.file && values.file.length > 0) {
         formData.append('file', values.file[0]);
       }
-  
+
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
         body: formData,
@@ -88,7 +88,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       if (!result.success || !result.data) {
         throw new Error(result.error || `Erreur HTTP`);
       }
-  
+
       const data = result.data;
       console.log('📨 Comparison API Response received:', data);
 
@@ -97,7 +97,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       } else {
         console.warn('⚠️ No responses in data:', data);
       }
-  
+
       form.reset();
       setSelectedImage(null);
     } catch (error) {
@@ -112,7 +112,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       form.setValue('file', e.target.files);
     }
   };
-  
+
   return (
     <Form {...form}>
       <form
@@ -209,8 +209,8 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
             )}
           />
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isLoading || !model1 || !model2}
             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out flex-1"
           >

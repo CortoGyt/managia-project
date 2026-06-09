@@ -33,7 +33,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(data={"sub": user_email}, expires_delta=access_token_expires)
-    
+
     response.set_cookie(
         key="access_token",
         value=access_token,
@@ -45,7 +45,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
         httponly=True,
         samesite=settings.COOKIE_SAMESITE,
     )
-    
+
     logger.info(f"User {user_email} logged in successfully")
     return {"access_token": access_token, "token_type": "bearer"}
 
@@ -54,16 +54,16 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
 async def logout(request: Request, response: Response, user: UserDisplay = Depends(get_current_user)):
     """
     Logout endpoint - clears the HttpOnly authentication cookie.
-    
+
     Args:
         response (Response): FastAPI Response object to clear cookies
         user (UserDisplay): Current authenticated user (for verification)
-    
+
     Returns:
         dict: Confirmation message
     """
     logger.info(f"User {user.email} logged out")
-    
+
     response.delete_cookie(
         key="access_token",
         path="/",
@@ -72,7 +72,7 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
         httponly=True,
         samesite=settings.COOKIE_SAMESITE,
     )
-    
+
     return {"message": "Logged out successfully", "status": "success"}
 
 

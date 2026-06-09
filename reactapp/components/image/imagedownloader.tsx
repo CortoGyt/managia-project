@@ -25,7 +25,7 @@ const ImageDownloader: React.FC<ImageDownloaderProps> = ({ imageUrl }) => {
             const ctx = canvas.getContext("2d");
             if (ctx) {
                 ctx.drawImage(img, 0, 0);
-                
+
                 // Conversion en PNG
                 const pngUrl = canvas.toDataURL("image/png");
 
@@ -49,7 +49,7 @@ const ImageDownloader: React.FC<ImageDownloaderProps> = ({ imageUrl }) => {
     };
 
     return (
-        <button 
+        <button
             onClick={handleDownload}
             disabled={isConverting}
             className="flex items-center justify-center gap-2 w-full h-full bg-transparent border-none text-current"

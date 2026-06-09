@@ -17,14 +17,14 @@ class ModelCRUD:
 
     def get_model_config(self, provider: str, model_type: str = "text"):
             return self.collection.find_one({
-                "provider": provider, 
-                "type": model_type, 
+                "provider": provider,
+                "type": model_type,
                 "is_active": True
             })
-    
+
     def get_active_models_by_type(self, model_type: str):
         """Récupère les modèles actifs pour un type spécifique (ex: 'text')"""
         return list(self.collection.find({
-            "type": model_type, 
+            "type": model_type,
             "is_active": True
         }))

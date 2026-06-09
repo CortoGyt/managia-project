@@ -31,23 +31,23 @@ class EdenAIClient:
                         headers=self.headers,
                         timeout=30.0
                     )
-                    
+
                     if response.status_code == 200:
                         result = response.json()
                         # On assure la présence de 'cost' pour passer l'assertion du test
                         if "cost" not in result:
                             result["cost"] = 0.0
                         return result
-                    
+
                     logger.warning(f"EdenAI Error {response.status_code} on attempt {attempt + 1}")
-            
+
             except (httpx.RequestError, httpx.TimeoutException) as e:
                 logger.error(f"Network error on attempt {attempt + 1}: {e}")
-                
+
                 # Si c'est le dernier essai, on sort de la boucle pour lever l'erreur
                 if attempt == self.max_retries - 1:
                     break
-                
+
                 # Attente exponentielle ou fixe avant le prochain essai
                 await asyncio.sleep(self.retry_delay)
 

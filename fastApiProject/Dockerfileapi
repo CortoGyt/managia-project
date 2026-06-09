@@ -13,7 +13,7 @@ COPY . /fastApiProject
 RUN pip install --upgrade pip
 RUN pip install --no-cache-dir -r $REQUIREMENTS_FILE
 
-# Exposer le port utilisé par l'API (par exemple 8000)
+# Exposer le port utilisé par l'API
 EXPOSE 8000
 
 # Commande pour démarrer l'API

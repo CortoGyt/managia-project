@@ -36,4 +36,3 @@ def get_default_role(filepath: str) -> str:
     if default_role not in roles:
         raise ValueError(f"Le rôle par défaut '{default_role}' n'est pas défini dans les rôles disponibles.")
     return default_role
-

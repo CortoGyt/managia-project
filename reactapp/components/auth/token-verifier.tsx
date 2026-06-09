@@ -12,7 +12,7 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     // Try to get token from both searchParams (Next.js) and window.location (browser)
     let token = searchParams.get("session_token");
-    
+
     // Fallback: if searchParams doesn't have it, try window.location.search
     if (!token && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);

@@ -28,7 +28,7 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
     if (isOpen) {
       setShouldFetch(true);
       // On force l'appel à la base de données à chaque ouverture
-      FetchAll(); 
+      FetchAll();
     }
   }, [isOpen, FetchAll]);
 
@@ -79,8 +79,8 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
             </Button>
           </div>
           <Card className="rounded-lg p-4 mt-4 w-full h-full overflow-y-auto border-0 dark:bg-[#111827]">
-            <div 
-              id="prompts-list" 
+            <div
+              id="prompts-list"
               className={`w-full flex flex-col ${isContentVisible ? '' : 'hidden'}`}
             >
               <FormatedPrompts messages={[...messages].reverse()} />

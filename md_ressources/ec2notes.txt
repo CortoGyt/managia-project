@@ -1,0 +1,260 @@
+AWS DEPLOYMENT RECAP — ai-explorer.tech
+
+ip adress : 16.192.3.43
+=========================================
+Stack: EC2 + Docker Compose | MongoDB in container | Let's Encrypt SSL | GitHub Actions CI/CD
+Region: eu-west-1 (Paris recommended)
+
+-----------------------------------------
+PHASE 1 — AWS INFRASTRUCTURE
+-----------------------------------------
+IAM:
+  - Create IAM user (NOT root)
+  - Policies: AmazonEC2FullAccess, AmazonRoute53FullAccess
+  - Generate access key → for GitHub Actions only
+  - Enable MFA on root account
+
+EC2:
+  - Instance: t3.medium (2 vCPU, 4GB RAM)
+  - AMI: Ubuntu 24.04 LTS
+  - Storage: 30GB EBS gp3 (root) + 20GB EBS gp3 (MongoDB data)
+  - Key pair: save .pem securely
+
+Security Group:
+  - Port 22  (SSH)  → your IP only
+  - Port 80  (HTTP) → 0.0.0.0/0
+  - Port 443 (HTTPS)→ 0.0.0.0/0
+  - Outbound: all allowed
+
+Elastic IP:
+  - Allocate static IP, attach to EC2 instance
+
+-----------------------------------------
+PHASE 2 — DOMAIN & DNS (Route 53)
+-----------------------------------------
+  - Buy ai-explorer.tech via Route 53 OR point existing registrar nameservers to Route 53
+  - Create hosted zone
+  - A record: ai-explorer.tech     → Elastic IP
+  - A record: www.ai-explorer.tech → Elastic IP
+  - TTL: 300
+
+-----------------------------------------
+PHASE 3 — SERVER SETUP (SSH one-time)
+-----------------------------------------
+  - Install Docker + Docker Compose plugin
+  - Install Certbot
+  - Mount MongoDB EBS volume to /data/mongo
+  - Create app directory, clone repo
+  - Copy .env files securely (never commit to git)
+
+-----------------------------------------
+PHASE 4 — SSL + NGINX
+-----------------------------------------
+  - Run Certbot standalone → certs for ai-explorer.tech
+  - Certs land in /etc/letsencrypt/live/ai-explorer.tech/
+  - Mount certs into Nginx container
+  - Uncomment Nginx block in docker-compose.yml
+  - Add HTTPS server block to nginx/conf.d/default.conf
+  - Cron job for cert auto-renewal
+
+-----------------------------------------
+PHASE 5 — FIRST DEPLOY
+-----------------------------------------
+  - docker compose up -d --build
+  - Verify 4 containers: mongodb, fastapi, reactapp, nginx
+  - Test HTTPS, API routes, auth
+  - Check MongoDB volume persistence
+
+-----------------------------------------
+PHASE 6 — GITHUB ACTIONS CI/CD
+-----------------------------------------
+Flow: git push → GitHub → SSH to EC2 → git pull → docker compose up -d --build
+
+GitHub Secrets to add:
+  - EC2_HOST     = Elastic IP
+  - EC2_USER     = ubuntu
+  - EC2_SSH_KEY  = private key content
+
+No ECR needed — builds on EC2 directly.
+
+-----------------------------------------
+PHASE 7 — HARDENING
+-----------------------------------------
+  - MongoDB backups: daily mongodump → S3 bucket
+  - Docker log rotation limits
+  - Fail2ban: block SSH brute force
+  - Uptime monitoring (UptimeRobot free tier)
+
+-----------------------------------------
+DEPLOYMENT ACTION PLAN — COMPREHENSIVE
+-----------------------------------------
+
+CURRENT STATUS:
+  ✓ EC2 running (t3.medium, Ubuntu 24.04)
+  ✓ Elastic IP: 16.192.3.43
+  ✓ EBS volumes: 30GB (root) + 8GB (MongoDB at /data/mongo)
+  ✓ Docker/Compose installed
+  ✓ Repo cloned to ~/managia-project (prod branch)
+  ✓ .env created from .env.example
+
+TODO — IN ORDER:
+-----------------------------------------
+
+STEP 1: UPDATE .env (ON EC2)
+  [ ] Edit ~/managia-project/fastApiProject/.env
+  [ ] Fill ALL values (do not commit to git):
+      - MONGO_USERNAME, MONGO_PASSWORD, MONGO_DATABASE
+      - SECRET_KEY (run: openssl rand -hex 32)
+      - OPENAI_API_KEY, MAILGUN_API_KEY, EDEN_API_KEY, IMGBB_API_KEY
+      - REPLICATE_API_TOKEN
+      - SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD
+      - NODE_ENV=production
+      - MONGO_HOST=mongodb (Docker internal)
+  [ ] Verify: cat fastApiProject/.env | grep NODE_ENV → should show "production"
+
+STEP 2: FIX docker-compose.yml (PROD-READY)
+  [ ] Remove FastAPI bind mount: - ./fastApiProject:/fastApiProject
+  [ ] Keep images volume: - images:/images
+  [ ] Change MongoDB volume: mongodb-data → /data/mongo (EBS mount)
+  [ ] Uncomment nginx block (full block, all ports/certs)
+  [ ] Update NEXT_PUBLIC_API_BASE_URL to: http://16.192.3.43/api (Elastic IP, not https yet)
+  [ ] Verify structure:
+      - MongoDB: uses /data/mongo volume, not mongodb-data
+      - FastAPI: NO bind mount, only images volume
+      - React: no changes
+      - Nginx: enabled, mounts certs from /etc/letsencrypt/live/
+
+STEP 3: FIX nginx/conf.d/default.conf (PROD-READY)
+  [ ] Update server_name: 16.192.3.43 (Elastic IP)
+  [ ] Add HTTP-to-HTTPS redirect:
+      if ($scheme != "https") { return 301 https://$server_name$request_uri; }
+  [ ] Add SSL block:
+      listen 443 ssl;
+      ssl_certificate /etc/letsencrypt/live/16.192.3.43/fullchain.pem;
+      ssl_certificate_key /etc/letsencrypt/live/16.192.3.43/privkey.pem;
+      ssl_protocols TLSv1.2 TLSv1.3;
+      ssl_ciphers HIGH:!aNULL:!MD5;
+
+STEP 4: GET SSL CERTIFICATES (Certbot, ON EC2)
+  [ ] Run Certbot standalone (before docker compose up):
+      sudo certbot certonly --standalone -d 16.192.3.43 \
+      --email your-email@example.com --agree-tos --no-eff-email
+  [ ] Verify certs created:
+      ls /etc/letsencrypt/live/16.192.3.43/
+      Should see: fullchain.pem, privkey.pem, chain.pem, cert.pem
+  [ ] Set up auto-renewal cron:
+      sudo certbot renew --quiet → runs daily via cron
+
+STEP 5: FIRST DEPLOYMENT (ON EC2)
+  [ ] Build + start containers:
+      cd ~/managia-project
+      docker compose up -d --build
+  [ ] Wait 30-60 sec for builds
+  [ ] Verify all 4 running:
+      docker ps → should show: mongodb, api (fastapi), react, nginx
+  [ ] Check logs:
+      docker compose logs -f mongodb
+      docker compose logs -f api
+      docker compose logs -f react
+      docker compose logs -f nginx
+  [ ] Test HTTP endpoint:
+      curl http://16.192.3.43/api/health
+      Should see 200 OK or endpoint response
+  [ ] Test HTTPS (skip cert warnings for now):
+      curl -k https://16.192.3.43/api/health
+
+STEP 6: DB INIT (ON EC2)
+  [ ] MongoDB auto-initializes from MONGO_INITDB_*
+  [ ] Run seed/superadmin creation if needed:
+      docker compose exec api python create_superadmin.py
+      (or equivalent script)
+  [ ] Verify MongoDB is persisting:
+      ls -lh /data/mongo/ → should see data files
+
+STEP 7: GITHUB ACTIONS CI/CD (SETUP)
+  [ ] Generate new SSH key for CI (on EC2 if not done):
+      ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ""
+      cat ~/.ssh/github_deploy.pub → add to GitHub Deploy Keys
+  [ ] GitHub repo → Settings → Secrets and variables → Actions → New secret:
+      - EC2_HOST = 16.192.3.43
+      - EC2_USER = ubuntu
+      - EC2_SSH_KEY = (paste content of ~/.ssh/github_deploy — NOT .pub)
+  [ ] Create .github/workflows/deploy.yml:
+      Trigger: on push to 'prod' branch
+      Job: SSH → git pull origin prod → docker compose up -d --build
+      (ask me for workflow YAML code)
+
+STEP 8: TEST FULL FLOW
+  [ ] Push change to prod branch (local machine)
+  [ ] GitHub Actions runs automatically
+  [ ] EC2 pulls + rebuilds containers
+  [ ] App updates live
+
+STEP 9: POST-DEPLOYMENT HARDENING (LATER)
+  [ ] MongoDB backups: cron mongodump → S3 bucket
+  [ ] Docker log limits: --log-opt max-size=10m in docker-compose.yml
+  [ ] Fail2ban: sudo apt install fail2ban → block SSH brute force
+  [ ] Uptime monitoring: UptimeRobot free tier, ping endpoint
+
+STEP 10: DOMAIN SETUP (LATER, OPTIONAL)
+  [ ] Buy domain (Route 53 or external)
+  [ ] Point DNS A record → 16.192.3.43
+  [ ] Update docker-compose.yml: NEXT_PUBLIC_API_BASE_URL=https://yourdomain.com/api
+  [ ] Update nginx: server_name yourdomain.com;
+  [ ] Regenerate SSL cert: sudo certbot certonly --standalone -d yourdomain.com
+  [ ] Restart nginx: docker compose restart nginx
+  [ ] Update GitHub Actions secrets if domain used
+
+-----------------------------------------
+QUICK REFERENCE — COMMANDS
+-----------------------------------------
+SSH to EC2:
+  ssh -i /c/Users/managia/Documents/ManageIA/Ressources/Managia_KeyPair.pem ubuntu@16.192.3.43
+
+On EC2:
+  cd ~/managia-project
+  docker compose up -d --build         # Deploy
+  docker compose down                  # Stop all
+  docker compose logs -f [service]     # Watch logs
+  docker ps                            # List containers
+  sudo certbot certificates            # Check SSL certs
+  df -h /data/mongo                    # Check MongoDB volume
+
+Push to prod (local machine):
+  git push origin prod → GitHub Actions auto-deploys
+
+-----------------------------------------
+STATUS TRACKER
+-----------------------------------------
+  [✓] Step 1: .env updated (NODE_ENV=production)
+  [✓] Step 2: docker-compose.yml fixed (MongoDB /data/mongo, FastAPI no bind, Nginx enabled)
+  [✓] Step 3: nginx config fixed (HTTP only, SSL commented out for now)
+  [✓] Step 4: nginx + docker-compose pushed to prod branch
+  [✓] Step 4.5: Root .env created on EC2 (MONGO_ vars)
+  [✓] Step 5: Build complete, all 4 containers running
+  [✓] Step 5: First deployment successful (HTTP://16.192.3.43 live)
+  [✓] Step 6: DB initialized, MongoDB connected + healthy
+  [ ] Step 7: GitHub Actions workflow created
+  [ ] Step 8: CI/CD tested (git push → auto-deploy)
+  [ ] Step 9: Hardening done
+  [ ] Step 10: Domain setup (optional, for HTTPS)
+
+-----------------------------------------
+DEPLOYMENT STATUS — May 19, 2026, 09:32 UTC
+-----------------------------------------
+✓ LIVE & HEALTHY
+  - All 4 containers running: mongodb, fastapi, react, nginx
+  - API health check: {"status":"healthy","services":{"mongodb":"connected"}}
+  - HTTP working: curl http://16.192.3.43/api/health → 200 OK
+  - MongoDB persisting to /data/mongo EBS volume
+
+CURRENT CONFIG:
+  - HTTP port 80 active
+  - SSL commented out (no domain for certs yet)
+  - Upstream blocks configured (fastapi:8000, reactapp:3000)
+  - Docker networks: backend (mongodb+api), frontend (react+nginx)
+
+NEXT STEPS:
+  Priority 1: GitHub Actions CI/CD (Step 7) — auto-deploy on git push
+  Priority 2: Domain + SSL (Step 10) — when domain ready
+  Priority 3: Hardening (Step 9) — backups, fail2ban, monitoring

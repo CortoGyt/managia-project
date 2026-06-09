@@ -4,7 +4,7 @@ from .base import AIModel
 class ImageModel(AIModel):
     """
     Spécialisation du modèle IA pour la génération d'images.
-    
+
     Cette classe gère la construction du payload spécifique aux APIs de génération
     d'images en fusionnant la configuration de base, le chemin du modèle technique
     et les options personnalisées.
@@ -21,7 +21,7 @@ class ImageModel(AIModel):
             KeyError: Si des options obligatoires sont manquantes dans la configuration du modèle.
 
         Returns:
-            dict: Le payload complet structuré avec les providers, la résolution, le prompt 
+            dict: Le payload complet structuré avec les providers, la résolution, le prompt
                   et les paramètres spécifiques au modèle.
         """
         # Configuration de base

@@ -23,5 +23,5 @@ async def create_pdf(background_tasks: BackgroundTasks, current_user=Security(re
     dialogues = prompt_crud.get_prompts_by_user(current_user.email)
     file_path = pdf_service.generate_conversation_pdf(current_user.email, dialogues)
     background_tasks.add_task(cleanup_file, file_path)
-    
+
     return FileResponse(file_path, filename=f"ManagIA_Resume_{datetime.now().strftime('%Y%m%d')}.pdf", media_type='application/pdf')

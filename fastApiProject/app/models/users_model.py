@@ -17,7 +17,7 @@ class UserBase(BaseModel):
     Base model for user data. Contains fields common to all user models.
     """
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
-    
+
     email: str = Field(..., description="User's email address (used as login identifier)")
     hashed_password: str = Field(..., description="Bcrypt-hashed password")
     is_active: bool = Field(True, description="Whether the user account is active")
@@ -91,7 +91,7 @@ class UserDisplay(UserBase):
             }
         }
     )
-    
+
     # exclude=True = hashed_password never serialized in API responses
     hashed_password: str = Field(default="", exclude=True)
 
@@ -128,7 +128,7 @@ class UserInDB(UserBase):
             "title": "UserInDB"
         }
     )
-    
+
     hashed_password: SecretStr
 
 
@@ -137,7 +137,7 @@ class UserUpdate(BaseModel):
     Model for partial user updates. All fields are optional.
     """
     model_config = ConfigDict(arbitrary_types_allowed=False)
-    
+
     email: Optional[str] = None
     is_active: Optional[bool] = None
     roles: Optional[list] = None
@@ -154,5 +154,3 @@ class PasswordChange(BaseModel):
         if value != info.data.get('confirm_new_password'):
             raise ValueError('Passwords do not match')
         return value
-
-

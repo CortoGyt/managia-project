@@ -17,7 +17,7 @@ os.makedirs(LOGS_DIR, exist_ok=True)
 
 class JSONFormatter(logging.Formatter):
     """Format logs as JSON for better parsing."""
-    
+
     def format(self, record: logging.LogRecord) -> str:
         import json
         log_data = {
@@ -30,26 +30,26 @@ class JSONFormatter(logging.Formatter):
             'function': record.funcName,
             'line': record.lineno,
         }
-        
+
         if record.exc_info:
             log_data['exception'] = self.formatException(record.exc_info)
-        
+
         return json.dumps(log_data)
 
 
 def get_logger(name: str) -> logging.Logger:
     """Get configured logger instance."""
     logger = logging.getLogger(name)
-    
+
     # Prevent duplicate handlers and propagation
     logger.propagate = False
-    
+
     # Avoid duplicate handlers - clear if reloading
     if logger.handlers:
         return logger
-    
+
     logger.setLevel(logging.INFO)
-    
+
     # Console handler
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
@@ -67,7 +67,7 @@ def get_logger(name: str) -> logging.Logger:
         '%(asctime)s [%(request_id)s] - %(name)s - %(levelname)s - %(message)s'
     )
     console_handler.setFormatter(console_formatter)
-    
+
     # File handler (JSON format)
     log_file = os.path.join(LOGS_DIR, 'app.log')
     file_handler = logging.handlers.RotatingFileHandler(
@@ -77,10 +77,10 @@ def get_logger(name: str) -> logging.Logger:
     )
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(JSONFormatter())
-    
+
     logger.addHandler(console_handler)
     logger.addHandler(file_handler)
-    
+
     return logger
 
 

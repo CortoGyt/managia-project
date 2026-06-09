@@ -51,7 +51,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
           method: 'GET',
         });
-        
+
         if (result.success && result.data) {
           setAvailableModels(result.data);
           // Note: On ne force plus onModelChange ici pour laisser le placeholder visible
@@ -80,7 +80,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       if (values.file && values.file.length > 0) {
         formData.append('file', values.file[0]);
       }
-  
+
       // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
@@ -91,11 +91,11 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       if (!result.success || !result.data) {
         throw new Error(result.error || `Erreur HTTP`);
       }
-  
+
       const data = result.data;
       console.log('📨 API Response received:', data);
       console.log('Generated response field:', data?.generated_response);
-  
+
       if (data && data.generated_response) {
         const apiResponseMessage: Message = {
           role: 'assistant',
@@ -107,7 +107,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       } else {
         console.warn('⚠️ No generated_response in data:', data);
       }
-  
+
       form.reset();
       setSelectedImage(null);
     } catch (error) {
@@ -122,7 +122,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       form.setValue('file', e.target.files);
     }
   };
-  
+
   return (
     <Form {...form}>
       <form
@@ -199,8 +199,8 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
             )}
           />
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isLoading || !selectedModel}
             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out"
           >

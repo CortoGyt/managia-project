@@ -24,9 +24,9 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
   useEffect(() => {
     if (!hasMounted) return
     let isMounted = true; // Track whether component is mounted
-    
+
     console.log("Fetching images... refreshKey:", refreshKey);
-    
+
     const fetchImages = async () => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
@@ -65,7 +65,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
   }, [refreshKey, hasMounted, authFetch]);
 
   if (!hasMounted) return null;
-  
+
   if (isLoading) {
     return <p>Loading...</p>;
   }

@@ -11,10 +11,24 @@ load_dotenv(env_path)
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables."""
+    """Application settings loaded from environment variables.
 
+    Authority: APP_ENV variable (dev or prod) auto-derives related settings.
+    If APP_ENV not set, ENV variable used for backward compatibility.
+    """
+
+    # Single source of truth for environment
+    APP_ENV: str = os.getenv("APP_ENV", "dev")  # dev or prod
     ENV: str = os.getenv("ENV", "development")
-    HTTPS_ENABLED: bool = os.getenv("HTTPS_ENABLED", "false").lower() == "true"
+
+    # HTTPS_ENABLED auto-derived from APP_ENV if not explicitly set
+    @property
+    def HTTPS_ENABLED(self) -> bool:
+        explicit = os.getenv("HTTPS_ENABLED", "").lower()
+        if explicit in ("true", "false"):
+            return explicit == "true"
+        # Auto-derive from APP_ENV: prod → https, dev → http
+        return self.APP_ENV == "prod"
 
     SECRET_KEY: SecretStr = SecretStr(os.getenv("SECRET_KEY", "change_this_in_production"))
     ALGORITHM: str = "HS256"
@@ -51,9 +65,9 @@ class Settings(BaseSettings):
     #video
     EDEN_VIDEO_MODEL_DEFAULT: str = "video/generation/openai/sora"
 
-    #Hebegerement des images : 
+    #Hebegerement des images :
     IMGBB_API_KEY: Optional[str] = os.getenv("IMGBB_API_KEY")
-    
+
     model_config = ConfigDict(extra="allow", env_file=".env")
 
 settings = Settings()

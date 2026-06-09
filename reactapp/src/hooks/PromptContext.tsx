@@ -48,7 +48,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         { method: 'GET' }
       );
       if (!result.success || !result.data) throw new Error('Failed to fetch prompts');
-      
+
       const transformedMessages = result.data.flatMap((prompt: any) => [
         { role: 'user', content: prompt.user_prompt, image: prompt.image },
         { role: 'api', content: prompt.generated_response }
@@ -64,11 +64,11 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     // Skip loading data on auth pages (login, signup, password reset, etc.)
     // These pages don't require user prompts or models and would cause 401 errors
-    const isAuthPage = pathname?.includes('/sign-in') || 
-                       pathname?.includes('/sign-up') || 
+    const isAuthPage = pathname?.includes('/sign-in') ||
+                       pathname?.includes('/sign-up') ||
                        pathname?.includes('/auth/') ||
                        pathname?.includes('/landing');
-    
+
     if (!isAuthPage) {
       // On charge tout au démarrage
       fetchPrompts(true);
@@ -78,14 +78,14 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [fetchPrompts, fetchActiveModels, pathname]);
 
   return (
-    <PromptContext.Provider value={{ 
-        messages, 
-        loading, 
-        error, 
+    <PromptContext.Provider value={{
+        messages,
+        loading,
+        error,
         fetchPrompts,
         activeImageModels,
-        activeTextModels, 
-        fetchActiveModels 
+        activeTextModels,
+        fetchActiveModels
     }}>
       {children}
     </PromptContext.Provider>
