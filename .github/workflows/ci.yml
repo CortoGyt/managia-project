@@ -28,6 +28,12 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install pre-commit
+        run: pip install pre-commit==4.1.0
+
+      - name: Run pre-commit (detect-secrets, formatting)
+        run: pre-commit run --all-files
+
       - name: Install dependencies
         run: pip install -r fastApiProject/requirements-dev.txt
 
