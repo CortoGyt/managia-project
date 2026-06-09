@@ -32,3 +32,17 @@ Déploiement :
 ### Equipe de développement:
 [`Jeremy Lardic`](https://github.com/Riddlerjoke)
 [`Alexandre Caraes`](https://github.com/liokiyori)
+
+---
+
+## 📚 Documentation
+
+All operational, deployment, and maintenance documentation is centralized in the [`md_ressources/`](./md_ressources/) directory:
+
+- **[PROD-VERIFICATION-PLAN.md](./md_ressources/PROD-VERIFICATION-PLAN.md)** - Deployment & verification checklist
+- **[MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md)** - Daily/weekly/monthly operations
+- **[LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md)** - Local testing & debugging
+- **[DOMAIN-SSL-SETUP.md](./md_ressources/DOMAIN-SSL-SETUP.md)** - Domain & SSL configuration
+- **[ENV-SWITCHING.md](./md_ressources/ENV-SWITCHING.md)** - Environment switching guide
+
+See [md_ressources/README.md](./md_ressources/README.md) for complete documentation index.
