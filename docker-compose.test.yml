@@ -37,7 +37,6 @@ services:
     env_file:
       - ./fastApiProject/.env
     environment:
-      - ENV=production
       - PYTHONUNBUFFERED=1
 
   reactapp:

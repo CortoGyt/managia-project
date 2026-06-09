@@ -12,6 +12,8 @@ session/
 .env
 reactapp/.env.local
 fastApiProject/.env
+fastApiProject/.env.backup.*
+.secrets.baseline.bak
 /certificates/
 credentials.json
 .vscode/
