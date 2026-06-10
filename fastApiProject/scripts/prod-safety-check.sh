@@ -141,14 +141,28 @@ fi
 # 6. Check tests
 echo ""
 echo "6. Test Status"
-if docker exec api pytest /fastApiProject/app/tests/ -q --tb=no 2>/dev/null | tail -1 | grep -q "passed"; then
-    PASS_COUNT=$(docker exec api pytest /fastApiProject/app/tests/ -q --tb=no 2>/dev/null | tail -1 | grep -o "[0-9]* passed" | grep -o "[0-9]*")
-    check_pass "Tests passing: $PASS_COUNT"
+echo "Running tests (showing progress)..."
+echo ""
+
+# Run tests with verbose output and capture results
+if docker exec api pytest /fastApiProject/app/tests/ -v --tb=short 2>&1 | tee /tmp/test_output.log; then
+    PASS_COUNT=$(grep -o "[0-9]* passed" /tmp/test_output.log | tail -1 | grep -o "[0-9]*")
+    SKIP_COUNT=$(grep -o "[0-9]* skipped" /tmp/test_output.log | tail -1 | grep -o "[0-9]*" || echo "0")
+    FAIL_COUNT=$(grep -o "[0-9]* failed" /tmp/test_output.log | tail -1 | grep -o "[0-9]*" || echo "0")
+
+    echo ""
+    check_pass "Tests passed: $PASS_COUNT"
+    if [ "$SKIP_COUNT" != "0" ]; then
+        check_warn "Tests skipped: $SKIP_COUNT"
+    fi
+    if [ "$FAIL_COUNT" != "0" ]; then
+        check_fail "Tests failed: $FAIL_COUNT"
+    fi
 else
     check_warn "Could not verify test status (Docker may need rebuild)"
 fi
 
-# 7. Summary
+echo ""
 echo ""
 echo "======================================"
 echo "Summary:"
