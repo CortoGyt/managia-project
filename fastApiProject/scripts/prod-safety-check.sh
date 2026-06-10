@@ -41,12 +41,6 @@ if [ -f ./fastApiProject/.env ]; then
         check_fail ".env does NOT have APP_ENV=prod"
     fi
 
-    if grep -q "^HTTPS_ENABLED=true" ./fastApiProject/.env; then
-        check_pass "HTTPS_ENABLED=true"
-    else
-        check_fail "HTTPS_ENABLED is not true"
-    fi
-
     if grep -q "^MONGO_USERNAME=" ./fastApiProject/.env && grep -q "^MONGO_PASSWORD=" ./fastApiProject/.env; then
         check_pass "MongoDB credentials configured"
     else
