@@ -3,8 +3,6 @@
 # Validates configuration before deploying to production
 # Run from project root: bash fastApiProject/scripts/prod-safety-check.sh
 
-set -e
-
 echo "🔒 PRODUCTION DEPLOYMENT SAFETY CHECK"
 echo "======================================"
 
@@ -145,13 +143,19 @@ echo "Running tests (showing progress)..."
 echo ""
 
 # Run tests with verbose output and capture results
-if docker exec api pytest /fastApiProject/app/tests/ -v --tb=short 2>&1 | tee /tmp/test_output.log; then
-    PASS_COUNT=$(grep -o "[0-9]* passed" /tmp/test_output.log | tail -1 | grep -o "[0-9]*")
-    SKIP_COUNT=$(grep -o "[0-9]* skipped" /tmp/test_output.log | tail -1 | grep -o "[0-9]*" || echo "0")
-    FAIL_COUNT=$(grep -o "[0-9]* failed" /tmp/test_output.log | tail -1 | grep -o "[0-9]*" || echo "0")
+docker exec api pytest /fastApiProject/app/tests/ -v --tb=short 2>&1 | tee /tmp/test_output.log
+TEST_EXIT_CODE=${PIPESTATUS[0]}
+
+if [ $TEST_EXIT_CODE -eq 0 ] || [ $TEST_EXIT_CODE -eq 5 ]; then
+    # Exit code 0 = success, 5 = no tests collected (but we have tests)
+    PASS_COUNT=$(grep -o "[0-9]* passed" /tmp/test_output.log 2>/dev/null | tail -1 | grep -o "[0-9]*" || echo "0")
+    SKIP_COUNT=$(grep -o "[0-9]* skipped" /tmp/test_output.log 2>/dev/null | tail -1 | grep -o "[0-9]*" || echo "0")
+    FAIL_COUNT=$(grep -o "[0-9]* failed" /tmp/test_output.log 2>/dev/null | tail -1 | grep -o "[0-9]*" || echo "0")
 
     echo ""
-    check_pass "Tests passed: $PASS_COUNT"
+    if [ "$PASS_COUNT" != "0" ]; then
+        check_pass "Tests passed: $PASS_COUNT"
+    fi
     if [ "$SKIP_COUNT" != "0" ]; then
         check_warn "Tests skipped: $SKIP_COUNT"
     fi
@@ -159,7 +163,7 @@ if docker exec api pytest /fastApiProject/app/tests/ -v --tb=short 2>&1 | tee /t
         check_fail "Tests failed: $FAIL_COUNT"
     fi
 else
-    check_warn "Could not verify test status (Docker may need rebuild)"
+    check_fail "Tests failed (exit code: $TEST_EXIT_CODE)"
 fi
 
 echo ""
