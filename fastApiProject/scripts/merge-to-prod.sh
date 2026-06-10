@@ -63,6 +63,23 @@ if [ $SAFETY_STATUS -eq 0 ]; then
     echo ""
     echo -e "${BLUE}Ready to merge to production.${NC}"
     echo ""
+    echo "Optional: Run tests before merge?"
+    echo "   (Recommended if you made code changes)"
+    echo "   (CI/CD will run tests anyway after merge)"
+    read -p "Run tests? (y/n, default n): " RUN_TESTS
+
+    if [ "$RUN_TESTS" = "y" ] || [ "$RUN_TESTS" = "yes" ]; then
+        echo ""
+        echo "Running tests (this will take ~80 seconds)..."
+        docker exec api pytest /fastApiProject/app/tests/ -q --tb=line
+        if [ $? -ne 0 ]; then
+            echo ""
+            echo -e "${RED}❌ Tests failed. Fix errors before merging${NC}"
+            exit 1
+        fi
+    fi
+
+    echo ""
     echo "⚠️  WARNING: This action will:"
     echo "   • Merge dev → prod"
     echo "   • Push to origin/prod"
