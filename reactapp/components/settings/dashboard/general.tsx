@@ -26,7 +26,7 @@ const General: React.FC = ({role}: GeneralProps) => {
                             <li className={'p-2'}> . Voir la liste des utilisateurs actifs en cliquant sur &quot;Liste Utilisateurs&quot;.</li>
                             <li className={'p-2'}> . Voir la liste des sessions actives en cliquant sur &quot;Liste Sessions&quot;.</li>
                             <li className={'p-2'}> . Pouvoir laisser un commentaire en cliquant sur &quot;Support&quot;.</li>
-                            <li className={'p-2'}> . Voir d&apos;autres paramètres de personnalisation en cliquant sur &quot;Paramètres Avancés&quot;.</li>
+                            <li className={'p-2'}> . Gérer les modèles d&apos;IA en cliquant sur &quot;Configuration des Modèles&quot;.</li>
                         </ul>
                     </>
                 );

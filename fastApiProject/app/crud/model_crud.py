@@ -15,6 +15,10 @@ class ModelCRUD:
         # Récupère tous les modèles actifs
         return list(self.collection.find({"is_active": True}))
 
+    def list_all_models(self):
+        """Récupère TOUS les modèles (actifs et inactifs)"""
+        return list(self.collection.find({}))
+
     def get_model_config(self, provider: str, model_type: str = "text"):
             return self.collection.find_one({
                 "provider": provider,
@@ -28,3 +32,15 @@ class ModelCRUD:
             "type": model_type,
             "is_active": True
         }))
+
+    def get_model_by_id(self, model_id: str):
+        """Get a model by model_id"""
+        return self.collection.find_one({"model_id": model_id})
+
+    def update_model_active_state(self, model_id: str, is_active: bool):
+        """Update is_active state for a model"""
+        result = self.collection.update_one(
+            {"model_id": model_id},
+            {"$set": {"is_active": is_active, "updated_at": datetime.now().isoformat()}}
+        )
+        return result.modified_count > 0

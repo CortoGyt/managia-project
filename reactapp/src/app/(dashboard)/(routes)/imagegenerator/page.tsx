@@ -128,7 +128,8 @@ const ImageGeneratorPage = () => {
                 description={
                     <>
                         Créez des visuels uniques avec nos modèles IA.
-                        {selectedModel && <span className="ml-2 font-bold text-blue-600">Modèle actif: {selectedModel}</span>}
+                        {availableModels.length > 0 && selectedModel && <span className="ml-2 font-bold text-blue-600">Modèle actif: {selectedModel}</span>}
+                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
                     </>
                 }
                 icon={Camera}
@@ -137,11 +138,28 @@ const ImageGeneratorPage = () => {
             />
 
             <div className="flex flex-col flex-grow p-4 border-0 lg:p-8 ">
-                <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4">
-                    <FetchImages refreshKey={refreshKey} />
-                </Card>
+                {availableModels.length > 0 ? (
+                    <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4">
+                        <FetchImages refreshKey={refreshKey} />
+                    </Card>
+                ) : (
+                    <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4 flex items-center justify-center">
+                        <div className="text-center py-12">
+                            <p className="text-gray-500 text-lg font-semibold">🔒 Image Generation Disabled</p>
+                            <p className="text-gray-400 text-sm mt-2">No active image models available. This service is currently unavailable.</p>
+                            <p className="text-gray-400 text-xs mt-4">Your previously generated images will reappear when models are enabled.</p>
+                        </div>
+                    </Card>
+                )}
 
                 {status && <p className="text-sm text-center mb-2 font-medium text-blue-500">{status}</p>}
+
+                {availableModels.length === 0 && (
+                    <div className="text-center p-4 mb-4 bg-red-100 border border-red-400 rounded-lg">
+                        <p className="text-red-800 font-semibold">⚠️ Image Generation Unavailable</p>
+                        <p className="text-red-700 text-sm">No active image models available. This feature is temporarily disabled.</p>
+                    </div>
+                )}
 
                 <div className="pt-2 mt-2">
                     <Form {...form}>
@@ -157,14 +175,18 @@ const ImageGeneratorPage = () => {
                                     disabled={isLoading || availableModels.length === 0}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder="Choisir un modèle" />
+                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ No models available" : "Choisir un modèle"} />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {availableModels.map((m) => (
-                                            <SelectItem key={m.model_id} value={m.model_id}>
-                                                {m.name} ({m.provider})
-                                            </SelectItem>
-                                        ))}
+                                        {availableModels.length === 0 ? (
+                                            <div className="p-2 text-gray-500 text-center">No active models</div>
+                                        ) : (
+                                            availableModels.map((m) => (
+                                                <SelectItem key={m.model_id} value={m.model_id}>
+                                                    {m.name} ({m.provider})
+                                                </SelectItem>
+                                            ))
+                                        )}
                                     </SelectContent>
                                 </Select>
                             </div>

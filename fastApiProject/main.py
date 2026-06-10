@@ -28,7 +28,7 @@ from app.core.error_handler import app_exception_handler, validation_exception_h
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
     image, video, facture_pdf_maker, organismes, models, usage,
-    csv_import, finalize_auth, stats
+    csv_import, finalize_auth, stats, admin
 )
 
 # Initialize logger
@@ -111,6 +111,7 @@ app.include_router(models.router, prefix="/models", tags=["models"])
 app.include_router(usage.router, prefix="/usage", tags=["usage"])
 app.include_router(csv_import.router, prefix="/users/import", tags=["import"])
 app.include_router(stats.router, prefix="/stats", tags=["stats"])
+app.include_router(admin.router, tags=["admin"])
 
 @app.get("/")
 async def root():

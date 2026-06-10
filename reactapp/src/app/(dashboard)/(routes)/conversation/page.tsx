@@ -25,6 +25,8 @@ const ConversationPage = () => {
   const [comparisonMessages, setComparisonMessages] = useState<ComparisonEntry[]>([]);
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [hasFetchedComparisons, setHasFetchedComparisons] = useState(false);
+  const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
@@ -38,6 +40,27 @@ const ConversationPage = () => {
   useEffect(() => {
     if (!user) fetchUserData();
   }, [user, fetchUserData]);
+
+  // Fetch available text models
+  useEffect(() => {
+    const fetchAvailableModels = async () => {
+      setIsLoading(true);
+      try {
+        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+          method: 'GET',
+        });
+        if (result.success && Array.isArray(result.data)) {
+          setAvailableModels(result.data);
+        }
+      } catch (err) {
+        console.error('Failed to fetch text models:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchAvailableModels();
+  }, [authFetch]);
 
   useEffect(() => {
     if (!user || !isComparisonMode || hasFetchedComparisons) return;
@@ -114,26 +137,48 @@ const ConversationPage = () => {
         <div className="flex items-center justify-between pr-8">
           <Heading
             title="Conversation"
-            description="Assistant conversationnel pour la formation à l'IA !"
+            description={
+              <>
+                {"Assistant conversationnel pour la formation à l'IA !"}
+                {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+              </>
+            }
             icon={MessageSquare}
             iconColor="text-violet-500"
             bgColor="bg-violet-500/10"
           />
-          <button
-            onClick={handleToggleMode}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-              isComparisonMode
-                ? 'bg-violet-500 text-white'
-                : 'bg-violet-500/10 text-violet-500 hover:bg-violet-500/20'
-            }`}
-          >
-            <Columns2 className="w-4 h-4" />
-            {isComparisonMode ? 'Mode normal' : 'Comparer les modèles'}
-          </button>
+          {availableModels.length > 0 && (
+            <button
+              onClick={handleToggleMode}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                isComparisonMode
+                  ? 'bg-violet-500 text-white'
+                  : 'bg-violet-500/10 text-violet-500 hover:bg-violet-500/20'
+              }`}
+            >
+              <Columns2 className="w-4 h-4" />
+              {isComparisonMode ? 'Mode normal' : 'Comparer les modèles'}
+            </button>
+          )}
         </div>
 
+        {availableModels.length === 0 && (
+          <div className="text-center p-4 mb-4 mx-8 bg-violet-100 border border-violet-400 rounded-lg">
+            <p className="text-violet-800 font-semibold">⚠️ Text Generation Unavailable</p>
+            <p className="text-violet-700 text-sm">No active text models available. This feature is temporarily disabled.</p>
+          </div>
+        )}
+
         <div className="pb-20"> {/* Padding pour ne pas cacher les messages derrière le form */}
-          {isComparisonMode ? (
+          {availableModels.length === 0 ? (
+            <div className="flex items-center justify-center p-20">
+              <div className="text-center py-12">
+                <p className="text-gray-500 text-lg font-semibold">🔒 Text Generation Disabled</p>
+                <p className="text-gray-400 text-sm mt-2">No active text models available. This service is currently unavailable.</p>
+                <p className="text-gray-400 text-xs mt-4">Your previously generated conversations will reappear when models are enabled.</p>
+              </div>
+            </div>
+          ) : isComparisonMode ? (
             comparisonLoading ? (
               <div className="flex items-center justify-center p-20">
                 <Loader />
@@ -163,7 +208,7 @@ const ConversationPage = () => {
       </div>
 
       <div className="p-4 lg:p-8 bg-transparent">
-        {isComparisonMode ? (
+        {availableModels.length === 0 ? null : isComparisonMode ? (
           <ComparisonForm
             onComparisonReceived={handleComparisonReceived}
             pageName="conversation"

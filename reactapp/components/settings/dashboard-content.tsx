@@ -8,8 +8,8 @@ import CreateSessionForm from '@/components/settings/dashboard/Inscription-Form'
 import ActiveSessions from '@/components/settings/dashboard/fetchSessions';
 import Organizations from '@/components/settings/dashboard/organisations';
 import Advanced from '@/components/settings/dashboard/advanced';
+import ModelsConfig from '@/components/settings/dashboard/models-config';
 import { useUser } from '@/components/user/UserContext';
-import UserImportCSV from '@/components/settings/dashboard/user_import_csv';
 import UsageContent from '@/components/settings/dashboard/usage';
 import UsersManagementContent from '@/components/settings/dashboard/users-management';
 
@@ -44,8 +44,8 @@ const Dashboard: React.FC = () => {
         return <Organizations />;
       case 'advanced':
         return <Advanced />;
-      case 'import-csv':
-        return <UserImportCSV />;
+      case 'configuration-models':
+        return <ModelsConfig />;
       case 'usage':
         return <UsageContent />;
       case 'users-management':
@@ -68,8 +68,8 @@ const Dashboard: React.FC = () => {
             <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
-            {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
           </>
         )}
         {user.roles.includes('Admin') && (
@@ -81,7 +81,6 @@ const Dashboard: React.FC = () => {
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
-            {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
           </>
         )}
         {user.roles.includes('Formateur') && (
@@ -93,7 +92,6 @@ const Dashboard: React.FC = () => {
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
-            {/* <Link href="?section=import-csv" className={`hover:font-semibold ${section === 'import-csv' ? 'text-blue-600 font-bold' : ''}`}>Importer CSV</Link> */}
           </>
         )}
         {user.roles.includes('Formé') && (

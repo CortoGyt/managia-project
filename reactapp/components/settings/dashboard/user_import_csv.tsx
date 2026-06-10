@@ -38,7 +38,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
             }
         })();
         return () => { mounted = false; };
-    }, []);
+    }, [authFetch]);
 
     const downloadTemplate = () => {
         const headers = "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail";

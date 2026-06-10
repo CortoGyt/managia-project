@@ -23,7 +23,7 @@ services:
         REQUIREMENTS_FILE: requirements-dev.txt
     container_name: api
     ports:
-      - "8002:8002"
+      - "8002:8000"
     volumes:
       - ./fastApiProject:/fastApiProject
       - images:/images
@@ -38,6 +38,9 @@ services:
       - ./fastApiProject/.env
     environment:
       - PYTHONUNBUFFERED=1
+      - APP_ENV=dev
+      - HTTPS_ENABLED=false
+      - NODE_ENV=development
 
   reactapp:
     build:
