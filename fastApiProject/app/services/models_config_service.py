@@ -1,0 +1,216 @@
+"""
+Models Configuration Service
+
+Handles model enable/disable operations, retrieval of all models,
+and sync logic with models_config.json.
+"""
+
+import json
+import os
+import subprocess
+from typing import List, Dict
+from app.crud.model_crud import ModelCRUD
+from app.core.logger import get_logger
+from app.core.exceptions import ValidationException, AppException
+
+logger = get_logger(__name__)
+
+ROOT = os.path.dirname(os.path.dirname(__file__))
+JSON_PATH = os.path.join(ROOT, 'connector', 'models_config.json')
+SYNC_SCRIPT = os.path.join(ROOT, '..', 'scripts', 'sync_models_config.py')
+
+
+class ModelsConfigService:
+    """
+    Service for managing model configurations.
+    Handles toggling model states and syncing with JSON config.
+    """
+
+    def __init__(self):
+        self.crud = ModelCRUD()
+
+    def get_all_models(self) -> List[Dict]:
+        """
+        Get all models (active and inactive) with their current state.
+        Grouped and formatted for UI.
+        """
+        try:
+            models = self.crud.list_all_models()
+            return [self._format_model(m) for m in models]
+        except Exception as e:
+            logger.error(f"Error fetching all models: {str(e)}")
+            raise AppException(
+                message="Failed to fetch models",
+                log_details=f"Error in get_all_models: {str(e)}"
+            )
+
+    def toggle_model(self, model_id: str, is_active: bool) -> Dict:
+        """
+        Toggle model active/inactive state and trigger sync.
+
+        Args:
+            model_id: Model ID to toggle
+            is_active: New state (True = active, False = inactive)
+
+        Returns:
+            Updated model dict
+
+        Raises:
+            ValidationException: If model_id not found
+            AppException: If sync fails
+        """
+        # Check model exists
+        model = self.crud.get_model_by_id(model_id)
+        if not model:
+            logger.warning(f"Model not found: {model_id}")
+            raise ValidationException(
+                message=f"Model '{model_id}' not found",
+                log_details=f"Attempted to toggle non-existent model: {model_id}"
+            )
+
+        # Update in DB
+        try:
+            success = self.crud.update_model_active_state(model_id, is_active)
+            if not success:
+                raise AppException(
+                    message="Failed to update model state in database",
+                    log_details=f"Database update failed for model: {model_id}"
+                )
+        except Exception as e:
+            logger.error(f"Error updating model state: {str(e)}")
+            raise AppException(
+                message="Failed to update model state",
+                log_details=str(e)
+            )
+
+        # Update JSON config
+        try:
+            self._update_json_config(model_id, is_active)
+        except Exception as e:
+            logger.error(f"Error updating JSON config: {str(e)}")
+            raise AppException(
+                message="Failed to update configuration file",
+                log_details=str(e)
+            )
+
+        # Trigger sync script
+        try:
+            self._trigger_sync()
+        except Exception as e:
+            logger.error(f"Error triggering sync: {str(e)}")
+            # Don't fail - sync is secondary to DB update
+            logger.warning(f"Sync may have failed for model {model_id}, but DB was updated")
+
+        # Return updated model
+        updated_model = self.crud.get_model_by_id(model_id)
+        return self._format_model(updated_model)
+
+    def _format_model(self, model: Dict) -> Dict:
+        """Format MongoDB model doc for API response"""
+        return {
+            "model_id": model.get("model_id"),
+            "display_name": model.get("display_name", model.get("model_id")),
+            "description": model.get("description", ""),
+            "type": model.get("type", "text"),
+            "provider": model.get("provider", ""),
+            "is_active": model.get("is_active", False),
+            "endpoint": model.get("endpoint", ""),
+        }
+
+    def _update_json_config(self, model_id: str, is_active: bool):
+        """
+        Update models_config.json with new is_active state.
+
+        Args:
+            model_id: Model to update
+            is_active: New state
+        """
+        if not os.path.exists(JSON_PATH):
+            logger.error(f"JSON config not found: {JSON_PATH}")
+            raise AppException(
+                message="Configuration file not found",
+                log_details=f"models_config.json missing at {JSON_PATH}"
+            )
+
+        try:
+            with open(JSON_PATH, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            # Find and update model
+            found = False
+            for model in data:
+                if model.get('model_id') == model_id or model.get('model_path') == model_id:
+                    model['is_active'] = is_active
+                    found = True
+                    break
+
+            if not found:
+                raise ValidationException(
+                    message=f"Model '{model_id}' not found in config file",
+                    log_details=f"Model ID not found when updating JSON: {model_id}"
+                )
+
+            # Write back
+            with open(JSON_PATH, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=4, ensure_ascii=False)
+
+            logger.info(f"Updated JSON config for model: {model_id}, is_active: {is_active}")
+
+        except json.JSONDecodeError as e:
+            logger.error(f"Invalid JSON in config file: {str(e)}")
+            raise AppException(
+                message="Invalid configuration file format",
+                log_details=f"JSON decode error: {str(e)}"
+            )
+        except Exception as e:
+            logger.error(f"Error updating JSON config: {str(e)}")
+            raise
+
+    def _trigger_sync(self):
+        """
+        Trigger sync_models_config.py --apply to sync JSON to MongoDB.
+        """
+        if not os.path.exists(SYNC_SCRIPT):
+            logger.warning(f"Sync script not found: {SYNC_SCRIPT}")
+            raise AppException(
+                message="Sync script not found",
+                log_details=f"sync_models_config.py missing at {SYNC_SCRIPT}"
+            )
+
+        try:
+            # Run sync script with --apply
+            env = os.environ.copy()
+            # PYTHONPATH must point to /fastApiProject for app imports
+            env['PYTHONPATH'] = ROOT
+
+            result = subprocess.run(
+                ['python', SYNC_SCRIPT, '--apply'],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=env
+            )
+
+            if result.returncode != 0:
+                error_msg = result.stderr or "Unknown error"
+                logger.error(f"Sync script failed: {error_msg}")
+                raise AppException(
+                    message="Sync process failed",
+                    log_details=f"Sync script returned {result.returncode}: {error_msg}"
+                )
+
+            logger.info(f"Sync completed successfully")
+            logger.debug(f"Sync output: {result.stdout}")
+
+        except subprocess.TimeoutExpired:
+            logger.error("Sync script timed out")
+            raise AppException(
+                message="Sync process timed out",
+                log_details="sync_models_config.py exceeded 30s timeout"
+            )
+        except Exception as e:
+            logger.error(f"Error running sync script: {str(e)}")
+            raise AppException(
+                message="Failed to trigger sync",
+                log_details=str(e)
+            )

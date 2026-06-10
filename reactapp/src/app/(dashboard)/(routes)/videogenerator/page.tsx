@@ -123,18 +123,40 @@ const VideoGeneratorPage = () => {
             <Navbar />
             <Heading
                 title={"Video Generator"}
-                description={"Générez des vidéos à partir de texte via vos modèles configurés."}
+                description={
+                    <>
+                        Générez des vidéos à partir de texte via vos modèles configurés.
+                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                    </>
+                }
                 icon={Clapperboard}
                 iconColor={"text-orange-500"}
                 bgColor={"bg-orange-500/10"}
             />
 
             <div className="flex flex-col flex-grow p-4 border-0 lg:p-8">
-                <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4">
-                    <FetchVideos refreshKey={refreshKey} />
-                </Card>
+                {availableModels.length > 0 ? (
+                    <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4">
+                        <FetchVideos refreshKey={refreshKey} />
+                    </Card>
+                ) : (
+                    <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4 flex items-center justify-center">
+                        <div className="text-center py-12">
+                            <p className="text-gray-500 text-lg font-semibold">🔒 Video Generation Disabled</p>
+                            <p className="text-gray-400 text-sm mt-2">No active video models available. This service is currently unavailable.</p>
+                            <p className="text-gray-400 text-xs mt-4">Your previously generated videos will reappear when models are enabled.</p>
+                        </div>
+                    </Card>
+                )}
 
                 {status && <p className="text-sm text-center mb-2 text-orange-500 font-bold">{status}</p>}
+
+                {availableModels.length === 0 && (
+                    <div className="text-center p-4 mb-4 bg-orange-100 border border-orange-400 rounded-lg">
+                        <p className="text-orange-800 font-semibold">⚠️ Video Generation Unavailable</p>
+                        <p className="text-orange-700 text-sm">No active video models available. This feature is temporarily disabled.</p>
+                    </div>
+                )}
 
                 <div className="pt-2 mt-2">
                     <Form {...form}>
@@ -147,17 +169,21 @@ const VideoGeneratorPage = () => {
                                 <Select
                                     value={selectedModel}
                                     onValueChange={setSelectedModel}
-                                    disabled={isLoading}
+                                    disabled={isLoading || availableModels.length === 0}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder="Choisir un modèle" />
+                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ No models available" : "Choisir un modèle"} />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {availableModels.map((m) => (
-                                            <SelectItem key={m.model_id} value={m.model_id}>
-                                                {m.name}
-                                            </SelectItem>
-                                        ))}
+                                        {availableModels.length === 0 ? (
+                                            <div className="p-2 text-gray-500 text-center">No active models</div>
+                                        ) : (
+                                            availableModels.map((m) => (
+                                                <SelectItem key={m.model_id} value={m.model_id}>
+                                                    {m.name}
+                                                </SelectItem>
+                                            ))
+                                        )}
                                     </SelectContent>
                                 </Select>
                             </div>
