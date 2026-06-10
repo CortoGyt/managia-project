@@ -13,8 +13,21 @@ from fastapi import FastAPI, Depends
 
 # Mock minimal app for testing
 from app.api.endpoints.admin import router
+from app.api.dependencies import get_current_user
 from app.models.users_model import UserDisplay
 from app.core.exceptions import AppException, ValidationException
+
+
+@pytest.fixture
+def superadmin_dependency():
+    """Override for get_current_user to return SuperAdmin"""
+    return UserDisplay(
+        _id="test_id",
+        email="admin@test.com",
+        roles=["SuperAdmin"],
+        is_active=True,
+        is_configured=True
+    )
 
 
 @pytest.fixture
@@ -52,10 +65,8 @@ def admin_user():
 class TestGetModelsConfig:
     """Tests for GET /admin/models-config"""
 
-    @pytest.mark.skip(reason="Requires app dependency override for proper auth mocking. Endpoints verified manually.")
-    @patch('app.api.endpoints.admin.models_config_service')
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_get_models_config_success(self, mock_require_roles, mock_service, client):
+    @patch('app.api.endpoints.admin.admin_service')
+    def test_get_models_config_success(self, mock_service, client, superadmin_dependency):
         """Test successful retrieval of all models"""
         # Mock service return
         mock_models = [
@@ -78,32 +89,37 @@ class TestGetModelsConfig:
                 "endpoint": "https://api.openai.com"
             }
         ]
-        mock_service.get_all_models.return_value = mock_models
-        mock_require_roles.return_value = lambda: MagicMock(roles=["SuperAdmin"])
+        mock_service.get_models_config.return_value = mock_models
 
-        response = client.get("/admin/models-config")
+        # Override get_current_user to return superadmin
+        client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data) == 2
-        assert data[0]["model_id"] == "gpt-4o-mini"
-        assert data[1]["model_id"] == "dall-e-3"
+        try:
+            response = client.get("/admin/models-config")
+            assert response.status_code == 200
+            data = response.json()
+            assert len(data) == 2
+            assert data[0]["model_id"] == "gpt-4o-mini"
+            assert data[1]["model_id"] == "dall-e-3"
+        finally:
+            client.app.dependency_overrides.clear()
 
-    @pytest.mark.skip(reason="Requires app dependency override for proper auth mocking. Endpoints verified manually.")
-    @patch('app.api.endpoints.admin.models_config_service')
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_get_models_config_error(self, mock_require_roles, mock_service, client):
+    @patch('app.api.endpoints.admin.admin_service')
+    def test_get_models_config_error(self, mock_service, client, superadmin_dependency):
         """Test error handling when service fails"""
-        mock_service.get_all_models.side_effect = AppException(
+        mock_service.get_models_config.side_effect = AppException(
             message="Database error",
             log_details="Connection failed"
         )
-        mock_require_roles.return_value = lambda: MagicMock(roles=["SuperAdmin"])
 
-        response = client.get("/admin/models-config")
+        client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
-        assert response.status_code == 500
-        assert "models configuration" in response.json()["detail"].lower()
+        try:
+            response = client.get("/admin/models-config")
+            assert response.status_code == 500
+            assert "models configuration" in response.json()["detail"].lower()
+        finally:
+            client.app.dependency_overrides.clear()
 
     @patch('app.api.endpoints.admin.require_roles')
     def test_get_models_config_unauthorized(self, mock_require_roles, client):
@@ -123,10 +139,8 @@ class TestGetModelsConfig:
 class TestToggleModel:
     """Tests for POST /admin/models-config/toggle"""
 
-    @pytest.mark.skip(reason="Requires app dependency override for proper auth mocking. Endpoints verified manually.")
-    @patch('app.api.endpoints.admin.models_config_service')
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_toggle_model_success(self, mock_require_roles, mock_service, client):
+    @patch('app.api.endpoints.admin.admin_service')
+    def test_toggle_model_success(self, mock_service, client, superadmin_dependency):
         """Test successful model toggle"""
         mock_updated = {
             "model_id": "gpt-4o-mini",
@@ -138,72 +152,82 @@ class TestToggleModel:
             "endpoint": "https://api.openai.com"
         }
         mock_service.toggle_model.return_value = mock_updated
-        mock_require_roles.return_value = lambda: MagicMock(roles=["SuperAdmin"])
 
-        payload = {
-            "model_id": "gpt-4o-mini",
-            "is_active": False
-        }
-        response = client.post("/admin/models-config/toggle", json=payload)
+        client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["model_id"] == "gpt-4o-mini"
-        assert data["is_active"] is False
+        try:
+            payload = {
+                "model_id": "gpt-4o-mini",
+                "is_active": False
+            }
+            response = client.post("/admin/models-config/toggle", json=payload)
 
-    @pytest.mark.skip(reason="Requires app dependency override for proper auth mocking. Endpoints verified manually.")
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_toggle_model_missing_fields(self, mock_require_roles, client):
+            assert response.status_code == 200
+            data = response.json()
+            assert data["model_id"] == "gpt-4o-mini"
+            assert data["is_active"] is False
+        finally:
+            client.app.dependency_overrides.clear()
+
+    @patch('app.api.endpoints.admin.admin_service')
+    def test_toggle_model_missing_fields(self, mock_service, client, superadmin_dependency):
         """Test missing required fields"""
-        mock_require_roles.return_value = lambda: MagicMock(roles=["SuperAdmin"])
+        client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
-        # Missing is_active
-        payload = {"model_id": "gpt-4o-mini"}
-        response = client.post("/admin/models-config/toggle", json=payload)
+        try:
+            # Missing is_active
+            payload = {"model_id": "gpt-4o-mini"}
+            response = client.post("/admin/models-config/toggle", json=payload)
 
-        # Note: This might return 422 (validation error) or 400 depending on Pydantic
-        # For now we check it's not 200
-        assert response.status_code != 200
+            # Endpoint validates and returns 400 for missing fields
+            assert response.status_code == 400
+            assert "missing" in response.json()["detail"].lower() or "required" in response.json()["detail"].lower()
+        finally:
+            client.app.dependency_overrides.clear()
 
-    @pytest.mark.skip(reason="Requires app dependency override for proper auth mocking. Endpoints verified manually.")
-    @patch('app.api.endpoints.admin.models_config_service')
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_toggle_model_not_found(self, mock_require_roles, mock_service, client):
+    @patch('app.api.endpoints.admin.admin_service')
+    def test_toggle_model_not_found(self, mock_service, client, superadmin_dependency):
         """Test toggling non-existent model"""
         mock_service.toggle_model.side_effect = ValidationException(
             message="Model 'invalid-id' not found",
             log_details="Model not in database"
         )
-        mock_require_roles.return_value = lambda: MagicMock(roles=["SuperAdmin"])
 
-        payload = {
-            "model_id": "invalid-id",
-            "is_active": True
-        }
-        response = client.post("/admin/models-config/toggle", json=payload)
+        client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
-        assert response.status_code == 400
-        assert "not found" in response.json()["detail"].lower()
+        try:
+            payload = {
+                "model_id": "invalid-id",
+                "is_active": True
+            }
+            response = client.post("/admin/models-config/toggle", json=payload)
 
-    @pytest.mark.skip(reason="Requires app dependency override for proper auth mocking. Endpoints verified manually.")
-    @patch('app.api.endpoints.admin.models_config_service')
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_toggle_model_sync_error(self, mock_require_roles, mock_service, client):
+            assert response.status_code == 400
+            assert "not found" in response.json()["detail"].lower()
+        finally:
+            client.app.dependency_overrides.clear()
+
+    @patch('app.api.endpoints.admin.admin_service')
+    def test_toggle_model_sync_error(self, mock_service, client, superadmin_dependency):
         """Test error during sync process"""
         mock_service.toggle_model.side_effect = AppException(
             message="Failed to trigger sync",
             log_details="Sync script crashed"
         )
-        mock_require_roles.return_value = lambda: MagicMock(roles=["Admin"])
 
-        payload = {
-            "model_id": "gpt-4o-mini",
-            "is_active": True
-        }
-        response = client.post("/admin/models-config/toggle", json=payload)
+        client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
-        assert response.status_code == 500
-        assert "sync" in response.json()["detail"].lower() or "model configuration" in response.json()["detail"].lower()
+        try:
+            payload = {
+                "model_id": "gpt-4o-mini",
+                "is_active": True
+            }
+            response = client.post("/admin/models-config/toggle", json=payload)
+
+            assert response.status_code == 500
+            assert "sync" in response.json()["detail"].lower() or "model configuration" in response.json()["detail"].lower()
+        finally:
+            client.app.dependency_overrides.clear()
 
 
 class TestAdminRouterIntegration:

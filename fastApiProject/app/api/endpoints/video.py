@@ -40,16 +40,25 @@ async def get_videos(
 
     Args:
         user_email (str, optional): Filtrer les vidéos par email utilisateur.
-        sort (str, optional): Champ pour trier les résultats (par défaut "created_at").
+        sort (str, optional): Sort direction - 'asc' or 'desc' (default: 'desc'). Always sorts by created_at.
         current_user: L'utilisateur authentifié.
 
     Returns:
         List[VideoResponse]: Liste des vidéos correspondant aux critères.
     """
     try:
+        # Interpret sort parameter: 'asc'/'desc' or any other value defaults to 'desc'
+        # The sort parameter was previously used as field name, now it's direction
+        sort_field = "created_at"  # Always sort by created_at
+        sort_direction = "desc"  # Default to descending (newest first)
+
+        if sort and sort.lower() == "asc":
+            sort_direction = "asc"
+
         videos = await video_service.get_all_videos(
             user_email=user_email,
-            sort_by=sort
+            sort_by=sort_field,
+            sort_direction=sort_direction
         )
         for v in videos:
             v["id"] = str(v.get("_id"))

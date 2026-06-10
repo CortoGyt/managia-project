@@ -28,9 +28,11 @@ class VideoCRUD(BaseCRUD):
         cursor = self.db.find({"user_email": user_email}).sort("created_at", -1)
         return self._serialize_list(list(cursor))
 
-    async def get_all_videos(self, user_email: str = None, sort_by: str = "created_at") -> List[Dict[str, Any]]:
+    async def get_all_videos(self, user_email: str = None, sort_by: str = "created_at", sort_direction: str = "desc") -> List[Dict[str, Any]]:
         query = {"user_email": user_email} if user_email else {}
-        cursor = self.db.find(query).sort(sort_by, -1)
+        # Convert sort_direction string to MongoDB sort value: 1 for asc, -1 for desc
+        sort_value = 1 if sort_direction.lower() == "asc" else -1
+        cursor = self.db.find(query).sort(sort_by, sort_value)
         return self._serialize_list(list(cursor))
 
     async def delete_video_by_id(self, video_id: str) -> Dict[str, str]:
