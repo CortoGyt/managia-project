@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo
+    image: mongo:latest
     container_name: mongodb
     ports:
       - "27017:27017"
@@ -14,6 +14,11 @@ services:
       - MONGO_INITDB_DATABASE=${MONGO_DB}
     networks:
       - backend-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 2
 
   fastapi:
     build:
@@ -21,16 +26,19 @@ services:
       dockerfile: Dockerfileapi
       args:
         REQUIREMENTS_FILE: requirements-dev.txt
+      cache_from:
+        - fastapi:dev-latest
+    image: fastapi:dev-latest
     container_name: api
     ports:
-      - "8002:8002"
+      - "8002:8000"
     volumes:
       - ./fastApiProject:/fastApiProject
       - images:/images
-      #pour le model local (test)
       - /home/managia/llamatest/llama.cpp/models:/models
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
     networks:
       - backend-network
       - frontend-network
@@ -38,6 +46,9 @@ services:
       - ./fastApiProject/.env
     environment:
       - PYTHONUNBUFFERED=1
+      - APP_ENV=dev
+      - HTTPS_ENABLED=false
+      - NODE_ENV=development
 
   reactapp:
     build:
@@ -45,6 +56,9 @@ services:
       dockerfile: Dockerfilereact
       args:
         NEXT_PUBLIC_API_BASE_URL: "http://localhost:8002/api"
+      cache_from:
+        - reactapp:dev-latest
+    image: reactapp:dev-latest
     container_name: react
     ports:
       - "3000:3000"
@@ -52,6 +66,8 @@ services:
       - NEXT_PUBLIC_API_BASE_URL=http://localhost:8002/api
     networks:
       - frontend-network
+    depends_on:
+      - fastapi
 
 networks:
   backend-network:

@@ -2,6 +2,8 @@ services:
   mongodb:
     image: mongo
     container_name: mongodb
+    ports:
+      - "27017:27017"
     volumes:
       - /data/mongo:/data/db
     environment:
@@ -34,8 +36,11 @@ services:
       context: ./fastApiProject
       dockerfile: Dockerfileapi
     container_name: api
+    ports:
+      - "8002:8000"
     volumes:
       - images:/images
+      - ./logs/fastapi:/app/logs
     depends_on:
       - mongodb
     networks:
@@ -56,6 +61,10 @@ services:
       args:
         - NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api
     container_name: react
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./logs/reactapp:/app/logs
     logging:
       driver: json-file
       options:

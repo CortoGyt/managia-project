@@ -72,8 +72,8 @@ class VideoService:
 	async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
 		return await self.crud.get_videos_by_user(user_email)
 
-	async def get_all_videos(self, user_email: str = None, sort_by: str = "created_at") -> List[Dict[str, Any]]:
-		return await self.crud.get_all_videos(user_email, sort_by)
+	async def get_all_videos(self, user_email: str = None, sort_by: str = "created_at", sort_direction: str = "desc") -> List[Dict[str, Any]]:
+		return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
 
 	async def delete_video_by_id(self, video_id: str) -> Dict[str, str]:
 		return await self.crud.delete_video_by_id(video_id)
