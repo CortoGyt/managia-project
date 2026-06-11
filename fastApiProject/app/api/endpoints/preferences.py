@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from typing import List
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.services.preferences_service import preferences_service
 from app.api.dependencies import require_roles
@@ -13,14 +13,14 @@ logger = get_logger(__name__)
 
 class PreferenceUpdate(BaseModel):
     """Request model for updating organism preferences."""
-    allowed_models: List[str]
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "allowed_models": ["mistral", "gemini", "dall-e-3"]
             }
         }
+    )
+    allowed_models: List[str]
 
 
 @router.get("/{org_id}/preferences", tags=["preferences"])

@@ -82,6 +82,9 @@ async def create_comparison(
             file=file
         )
         return comparison
+    except HTTPException:
+        # Re-raise HTTP exceptions (403, 404, etc.) as-is
+        raise
     except Exception as e:
         logger.error(f"Error creating comparison: {e}")
         raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
@@ -111,6 +114,9 @@ async def create_prompt_endpoint(
             file=file
         )
         return new_prompt
+    except HTTPException:
+        # Re-raise HTTP exceptions (403, 404, etc.) as-is
+        raise
     except Exception as e:
         logger.error(f"Error creating prompt: {e}")
         raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")

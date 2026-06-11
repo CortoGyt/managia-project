@@ -122,6 +122,9 @@ async def generate_video_endpoint(
         video_doc["id"] = str(video_doc["_id"])
         return video_doc
 
+    except HTTPException:
+        # Re-raise HTTP exceptions (403, 404, etc.) as-is
+        raise
     except Exception as e:
         logger.error(f"Erreur lors du lancement de la vidéo : {e}")
         raise HTTPException(status_code=500, detail="An error occurred while generating the video")

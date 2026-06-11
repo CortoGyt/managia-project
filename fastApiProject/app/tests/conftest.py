@@ -6,7 +6,7 @@ Optimized for speed and reliable authentication in CI environments.
 import pytest
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from starlette.testclient import TestClient
 from bson import ObjectId
 import sys
@@ -360,7 +360,7 @@ def sample_prompt_data():
 
 @pytest.fixture
 def test_org_id():
-    """Create a test organization ID."""
+    """Generate a test organization ID."""
     return str(ObjectId())
 
 @pytest.fixture
@@ -368,7 +368,7 @@ def test_preference_doc(test_org_id):
     """Create a test preference document."""
     return {
         "organism_id": test_org_id,
-        "allowed_models": ["mistral", "gemini"],
+        "allowed_models": ["mistral-small", "gemini-2.0-flash"],
         "created_at": datetime.now(),
         "updated_at": datetime.now(),
     }

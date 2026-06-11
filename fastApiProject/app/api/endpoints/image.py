@@ -69,6 +69,9 @@ async def generate_image_endpoint(
         # 3. Mapping de l'identifiant pour la réponse
         result["id"] = str(result["_id"])
         return result
+    except HTTPException:
+        # Re-raise HTTP exceptions (403, 404, etc.) as-is
+        raise
     except Exception as e:
         logger.error(f"Error generating image: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while generating the image")

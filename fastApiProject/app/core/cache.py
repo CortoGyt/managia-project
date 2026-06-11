@@ -33,10 +33,10 @@ class PreferenceCache:
     def set_allowed_models(self, org_id: str, models: List[str]) -> None:
         """Set in cache with TTL. Fail gracefully if Redis down."""
         try:
-            self.redis_client.setex(
+            self.redis_client.set(
                 f"prefs:{org_id}",
-                self.ttl,
-                json.dumps(models)
+                json.dumps(models),
+                ex=self.ttl
             )
         except redis.ConnectionError:
             logger.warning(f"Could not cache prefs for org {org_id}. Proceeding without cache.")

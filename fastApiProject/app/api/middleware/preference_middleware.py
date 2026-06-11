@@ -28,7 +28,10 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     # Routes that require org context
     PROTECTED_ROUTES = [
         "/organisms/",
-        "/factory/"
+        "/factory/",
+        "/prompts/",
+        "/image/",
+        "/video/"
     ]
 
     async def dispatch(self, request: Request, call_next):

@@ -8,6 +8,7 @@ from app.crud.base_crud import BaseCRUD
 from app.core.cache import cache
 from app.core.config import load_model_config
 from app.core.logger import get_logger
+from app.utils.id_utils import to_object_id, ensure_string_id
 
 logger = get_logger(__name__)
 
@@ -17,35 +18,46 @@ class PreferencesCRUD(BaseCRUD):
         self.db = MongoAccess().preference_collection
 
     def get_preference(self, org_id: str) -> Optional[dict]:
-        """Get org preference doc. Returns None if invalid ID or not found."""
+        """Get org preference doc. Returns None if not found.
+
+        Args:
+            org_id: Organization ID as string
+
+        Returns:
+            Preference document or None
+        """
         try:
-            pref = self.db.find_one({"organism_id": ObjectId(org_id)})
+            # Convert org_id to ObjectId for consistent database queries (Option C)
+            org_id_obj = to_object_id(org_id)
+            pref = self.db.find_one({"organism_id": org_id_obj})
             return self._serialize(pref)
-        except InvalidId:
-            logger.error(f"Invalid org_id format: {org_id}")
-            return None
         except Exception as e:
             logger.error(f"Error fetching preference for org {org_id}: {e}")
             return None
 
     def create_or_update_preference(self, org_id: str, allowed_models: List[str]) -> Optional[dict]:
-        """Upsert preference doc."""
-        try:
-            org_oid = ObjectId(org_id)
-        except InvalidId:
-            logger.error(f"Invalid org_id format: {org_id}")
-            return None
+        """Upsert preference doc.
 
+        Args:
+            org_id: Organization ID as string
+            allowed_models: List of allowed model IDs
+
+        Returns:
+            Updated preference document or None
+        """
         try:
             now = datetime.now(timezone.utc)
+            # Convert org_id to ObjectId for consistent database storage (Option C)
+            org_id_obj = to_object_id(org_id)
             pref = self.db.find_one_and_update(
-                {"organism_id": org_oid},
+                {"organism_id": org_id_obj},
                 {
                     "$set": {
                         "allowed_models": allowed_models,
                         "updated_at": now
                     },
                     "$setOnInsert": {
+                        "organism_id": org_id_obj,  # Ensure stored as ObjectId
                         "created_at": now
                     }
                 },
