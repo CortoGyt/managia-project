@@ -36,3 +36,5 @@ md_ressources/*
 !md_ressources/*.md
 !md_ressources/*.txt
 !md_ressources/README.md
+notes/
+md_ressources/

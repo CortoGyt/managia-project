@@ -43,6 +43,7 @@ services:
       - ./logs/fastapi:/app/logs
     depends_on:
       - mongodb
+      - redis
     networks:
       - backend-network
       - frontend-network
@@ -53,6 +54,22 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - backend-network
 
   reactapp:
     build:
@@ -119,3 +136,4 @@ networks:
 volumes:
   images:
   uptime-kuma-data:
+  redis_data:

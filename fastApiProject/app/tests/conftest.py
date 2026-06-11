@@ -273,3 +273,30 @@ def sample_prompt_data():
         "is_active": True,
         "model_used": "gpt-4o-mini"
     }
+
+# ============================================================================
+# PREFERENCES FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def test_org_id():
+    """Create a test organization ID."""
+    return str(ObjectId())
+
+@pytest.fixture
+def test_preference_doc(test_org_id):
+    """Create a test preference document."""
+    return {
+        "organism_id": test_org_id,
+        "allowed_models": ["mistral", "gemini"],
+        "created_at": datetime.now(),
+        "updated_at": datetime.now(),
+    }
+
+@pytest.fixture
+def formateur_headers(login_tokens):
+    """Get auth headers for formateur user."""
+    token = login_tokens.get("formateur")
+    if token:
+        return {"Authorization": f"Bearer {token}"}
+    return {}

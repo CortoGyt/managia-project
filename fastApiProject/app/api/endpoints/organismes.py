@@ -6,6 +6,7 @@ from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
 from app.services.group_service import GroupService
+from app.services.preferences_service import preferences_service
 from app.models.group_model import GroupCreate, GroupDisplay
 
 router = APIRouter()
@@ -34,6 +35,16 @@ async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_curre
         dict: Un dictionnaire contenant les informations de l'organisme créé, incluant son identifiant unique.
     """
     result = crud.create_organisme(org.model_dump())
+
+    # Auto-create default preferences for new organization
+    try:
+        org_id = result.get("_id")
+        if org_id:
+            await preferences_service.create_default_preferences(org_id)
+            logger.info(f"Default preferences created for new org: {org_id}")
+    except Exception as e:
+        logger.warning(f"Failed to create default preferences for org {result.get('_id')}: {e}")
+
     return result
 
 

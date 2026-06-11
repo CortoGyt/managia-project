@@ -127,6 +127,7 @@ class MongoAccess:
             self.users_collection.create_index("email", unique=True, sparse=True)
             self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.organismes_collection.create_index("name", unique=True, sparse=True)
+            self.preference_collection.create_index([("organism_id", 1)], unique=True)
             logger.info("Indexes synchronized.")
         except PyMongoError as e:
             logger.error(f"Index sync failed: {e}")

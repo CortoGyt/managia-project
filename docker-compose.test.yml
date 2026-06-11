@@ -20,6 +20,21 @@ services:
       timeout: 5s
       retries: 2
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend-network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 2
+
   fastapi:
     build:
       context: ./fastApiProject
@@ -39,6 +54,8 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - backend-network
       - frontend-network
@@ -49,6 +66,8 @@ services:
       - APP_ENV=dev
       - HTTPS_ENABLED=false
       - NODE_ENV=development
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
 
   reactapp:
     build:
@@ -77,4 +96,5 @@ networks:
 
 volumes:
   mongodb-data:
+  redis_data:
   images:

@@ -25,9 +25,10 @@ from app.core.logger import get_logger
 from app.core.logger import request_id_var
 from app.core.exceptions import AppException
 from app.core.error_handler import app_exception_handler, validation_exception_handler
+from app.api.middleware import PreferenceMiddleware
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
-    image, video, facture_pdf_maker, organismes, models, usage,
+    image, video, facture_pdf_maker, organismes, models, usage, preferences,
     csv_import, finalize_auth, stats, admin
 )
 
@@ -92,6 +93,9 @@ app.add_middleware(
     max_age=3600,
 )
 
+# --- Preference Middleware (org validation + model loading) ---
+app.add_middleware(PreferenceMiddleware)
+
 # --- Register routers ---
 app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(users_management.router, prefix="/users", tags=["users"])
@@ -107,6 +111,7 @@ app.include_router(image.router, prefix="/images", tags=["images"])
 app.include_router(video.router, prefix="/videos", tags=["videos"])
 app.include_router(facture_pdf_maker.router, prefix="/invoices", tags=["invoices"])
 app.include_router(organismes.router, prefix="/organisations", tags=["organisations"])
+app.include_router(preferences.router, prefix="/organisations", tags=["preferences"])
 app.include_router(models.router, prefix="/models", tags=["models"])
 app.include_router(usage.router, prefix="/usage", tags=["usage"])
 app.include_router(csv_import.router, prefix="/users/import", tags=["import"])

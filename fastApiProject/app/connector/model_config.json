@@ -1,0 +1,33 @@
+{
+  "models": {
+    "mistral": {
+      "type": "text",
+      "provider": "mistral_ai",
+      "endpoint": "https://api.mistral.ai/v1/chat/completions",
+      "active": true
+    },
+    "gemini": {
+      "type": "text",
+      "provider": "google",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent",
+      "active": true
+    },
+    "dall-e-3": {
+      "type": "image",
+      "provider": "openai",
+      "endpoint": "https://api.openai.com/v1/images/generations",
+      "active": true
+    },
+    "amazon-nova-reel-1.0": {
+      "type": "video",
+      "provider": "aws",
+      "endpoint": "https://bedrock-runtime.us-east-1.amazonaws.com",
+      "active": true
+    }
+  },
+  "defaults": {
+    "text": ["mistral", "gemini"],
+    "image": ["dall-e-3"],
+    "video": ["amazon-nova-reel-1.0"]
+  }
+}

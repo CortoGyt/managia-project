@@ -5,9 +5,12 @@ from pymongo.collection import Collection
 
 class BaseCRUD:
     def _serialize(self, doc: Optional[dict]) -> Optional[dict]:
-        """Convert _id ObjectId to str in-place. Safe for None."""
-        if doc is not None and "_id" in doc:
-            doc["_id"] = str(doc["_id"])
+        """Convert ObjectId fields to str in-place. Safe for None."""
+        if doc is not None:
+            if "_id" in doc and isinstance(doc["_id"], ObjectId):
+                doc["_id"] = str(doc["_id"])
+            if "organism_id" in doc and isinstance(doc["organism_id"], ObjectId):
+                doc["organism_id"] = str(doc["organism_id"])
         return doc
 
     def _serialize_list(self, docs: list) -> list:

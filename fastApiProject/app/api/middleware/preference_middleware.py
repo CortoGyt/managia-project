@@ -1,0 +1,97 @@
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from app.crud.preferences_crud import preferences_crud
+from app.crud.organismes_crud import OrganismeCRUD
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
+
+
+class PreferenceMiddleware(BaseHTTPMiddleware):
+    """
+    Middleware to validate org existence and load allowed models for each request.
+    Adds org_id and allowed_models to request.state for downstream use.
+    """
+
+    # Routes that don't require org context
+    SKIP_ROUTES = [
+        "/docs",
+        "/openapi.json",
+        "/health",
+        "/redoc",
+        "/api",
+        "/auth"  # Auth endpoints don't need org context
+    ]
+
+    # Routes that require org context
+    PROTECTED_ROUTES = [
+        "/organisms/",
+        "/models/",
+        "/factory/"
+    ]
+
+    async def dispatch(self, request: Request, call_next):
+        # 1. Skip docs/auth routes - these don't need org context
+        for skip_route in self.SKIP_ROUTES:
+            if request.url.path.startswith(skip_route):
+                return await call_next(request)
+
+        # 2. Check if route requires org context
+        requires_org = False
+        for protected_route in self.PROTECTED_ROUTES:
+            if request.url.path.startswith(protected_route):
+                requires_org = True
+                break
+
+        if requires_org:
+            # Extract org_id from header or query param
+            org_id = self._extract_org_id(request)
+
+            if not org_id:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Missing Organization ID. Provide via X-Organism-ID header or org_id query param"}
+                )
+
+            try:
+                # 3. Verify org exists
+                organisms_crud = OrganismeCRUD()
+                org = organisms_crud.get_organisme(org_id)
+                if not org:
+                    return JSONResponse(
+                        status_code=404,
+                        content={"detail": f"Organism '{org_id}' not found"}
+                    )
+
+                # 4. Get allowed models (cache → DB → defaults)
+                allowed_models = await preferences_crud.get_allowed_models_for_org(org_id)
+
+                # 5. Add to request context
+                request.state.org_id = org_id
+                request.state.allowed_models = allowed_models
+
+            except Exception as e:
+                logger.error(f"Middleware error for org {org_id}: {e}")
+                return JSONResponse(
+                    status_code=500,
+                    content={"detail": "Internal server error during org validation"}
+                )
+
+        response = await call_next(request)
+        return response
+
+    def _extract_org_id(self, request: Request) -> str | None:
+        """Extract org_id from X-Organism-ID header or org_id query param."""
+        # Try header first
+        org_id = request.headers.get("X-Organism-ID")
+        if org_id:
+            return org_id
+
+        # Try query param
+        org_id = request.query_params.get("org_id")
+        if org_id:
+            return org_id
+
+        return None

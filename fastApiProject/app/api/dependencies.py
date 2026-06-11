@@ -170,3 +170,31 @@ def require_roles(*roles: str):
     # treats require_roles("Admin") and require_roles("SuperAdmin") as distinct.
     role_checker.__name__ = f"require_roles_{'_'.join(roles)}"
     return role_checker
+
+
+def validate_model_allowed(request: Request, model_id: str) -> None:
+    """
+    Validate that the requested model is in the organization's allowed models list.
+
+    Args:
+        request (Request): FastAPI request object with state.allowed_models
+        model_id (str): The model ID to validate
+
+    Raises:
+        HTTPException: 403 if model not in allowed_models, or if validation not available
+    """
+    allowed_models = getattr(request.state, "allowed_models", None)
+
+    if allowed_models is None:
+        logger.warning("allowed_models not set in request.state - middleware may not have executed")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Model access validation failed: configuration error",
+        )
+
+    if model_id not in allowed_models:
+        logger.warning(f"Model {model_id} not in allowed models for org")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Model '{model_id}' is not allowed for your organization",
+        )

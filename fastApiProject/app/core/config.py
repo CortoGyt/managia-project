@@ -78,3 +78,15 @@ if not _secret or _secret == "change_this_in_production":
 
 if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not settings.MONGO_DB_NAME:
     raise RuntimeError("MONGO_USERNAME, MONGO_PASSWORD, and MONGO_DB must be set in environment variables.")
+
+
+def load_model_config() -> dict:
+    """Load model configuration from model_config.json"""
+    import json
+    config_path = os.path.join(os.path.dirname(__file__), '..', 'connector', 'model_config.json')
+
+    if not os.path.exists(config_path):
+        raise FileNotFoundError(f"model_config.json not found at {config_path}")
+
+    with open(config_path, 'r', encoding='utf-8') as f:
+        return json.load(f)
