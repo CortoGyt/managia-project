@@ -134,6 +134,86 @@ def setup_test_users(mongo_access_session):
         logger.warning(f"Skipping DB test setup: {e}")
         return {}
 
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_models(mongo_access_session):
+    """Seeds test models into models_config_collection once at session start."""
+    try:
+        mongo = mongo_access_session
+        # Clean up existing test models
+        mongo.models_config_collection.delete_many({"provider": {"$in": ["openai", "google", "mistral", "amazon"]}})
+
+        # Seed test models matching model_config.json
+        test_models = [
+            {
+                "model_id": "gpt-4o-mini",
+                "model_path": "gpt-4o-mini",
+                "provider": "openai",
+                "type": "text",
+                "display_name": "GPT-4o Mini",
+                "description": "OpenAI's efficient text model for fast responses",
+                "endpoint": "https://api.edenai.run/v2/text/generation/",
+                "is_active": True,
+                "created_at": datetime.utcnow()
+            },
+            {
+                "model_id": "gemini-2.0-flash",
+                "model_path": "gemini-2.0-flash",
+                "provider": "google",
+                "type": "text",
+                "display_name": "Gemini 2.0 Flash",
+                "description": "Google's fast multimodal model",
+                "endpoint": "https://api.edenai.run/v2/text/generation/",
+                "is_active": True,
+                "created_at": datetime.utcnow()
+            },
+            {
+                "model_id": "mistral-small",
+                "model_path": "small",
+                "provider": "mistral",
+                "type": "text",
+                "display_name": "Mistral Small",
+                "description": "Mistral's compact and efficient text model",
+                "endpoint": "https://api.edenai.run/v2/text/generation/",
+                "is_active": True,
+                "created_at": datetime.utcnow()
+            },
+            {
+                "model_id": "dall-e-3",
+                "model_path": "dall-e-3",
+                "provider": "openai",
+                "type": "image",
+                "display_name": "DALL-E 3",
+                "description": "OpenAI's image generation model",
+                "endpoint": "https://api.edenai.run/v2/image/generation/",
+                "is_active": True,
+                "created_at": datetime.utcnow()
+            },
+            {
+                "model_id": "amazon-nova-reel-1-0",
+                "model_path": "amazon.nova-reel-v1:0",
+                "provider": "amazon",
+                "type": "video",
+                "display_name": "Amazon Nova Reel 1.0",
+                "description": "Amazon's video generation model",
+                "endpoint": "https://api.edenai.run/v2/video/generation_async/",
+                "is_active": True,
+                "created_at": datetime.utcnow()
+            }
+        ]
+
+        for model in test_models:
+            mongo.models_config_collection.update_one(
+                {"model_id": model["model_id"]},
+                {"$set": model},
+                upsert=True
+            )
+
+        return test_models
+    except Exception as e:
+        logger = get_logger(__name__)
+        logger.warning(f"Skipping test models setup: {e}")
+        return []
+
 @pytest.fixture
 def client():
     # Import `app` lazily to avoid initializing the full application (and

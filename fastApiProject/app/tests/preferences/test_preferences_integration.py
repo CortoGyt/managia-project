@@ -20,7 +20,7 @@ class TestPreferencesIntegration:
         # 1. Set preferences for org
         response = client.put(
             f"/organisations/{test_org_id}/preferences",
-            json={"allowed_models": ["mistral", "gemini"]},
+            json={"allowed_models": ["mistral-small", "gemini-2.0-flash"]},
             headers=headers_superadmin
         )
         assert response.status_code == 200
@@ -32,7 +32,7 @@ class TestPreferencesIntegration:
         )
         assert response.status_code == 200
         data = response.json()
-        assert set(data["allowed_models"]) == {"mistral", "gemini"}
+        assert set(data["allowed_models"]) == {"mistral-small", "gemini-2.0-flash"}
 
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
@@ -53,7 +53,7 @@ class TestPreferencesIntegration:
             mock_redis.delete = MagicMock()
             response = client.put(
                 f"/organisations/{test_org_id}/preferences",
-                json={"allowed_models": ["mistral", "gemini"]},
+                json={"allowed_models": ["mistral-small", "gemini-2.0-flash"]},
                 headers=headers_superadmin
             )
             assert response.status_code == 200

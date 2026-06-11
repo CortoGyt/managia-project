@@ -41,7 +41,7 @@ class TestVideoFlow:
 
         payload = {
             "prompt": "A test video prompt",
-            "model_id": "amazon/nova-reel"  # Use a model_id that exists in config
+            "model_id": "amazon-nova-reel-1-0"  # Use a model_id that exists in config
         }
         response = client.post("/videos/generate-video/", json=payload, headers=headers)
 

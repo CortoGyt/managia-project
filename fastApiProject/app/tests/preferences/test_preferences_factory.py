@@ -39,7 +39,7 @@ class TestPreferencesFactory:
 
             # Try to use disallowed model (use form data, not json)
             response = client.post(
-                "/prompts/create_prompt/gemini?page=test",
+                "/prompts/create_prompt/gemini-2.0-flash?page=test",
                 data={"user_prompt": "test prompt"},
                 headers=headers
             )
@@ -56,11 +56,11 @@ class TestPreferencesFactory:
 
     def test_factory_allows_whitelisted_model(self, mongo_access, test_org_id):
         """Test that factory.create() succeeds for allowed models."""
-        # Set up org with mistral allowed
+        # Set up org with mistral-small allowed
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
         mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
-            "allowed_models": ["mistral"],
+            "allowed_models": ["mistral-small"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })

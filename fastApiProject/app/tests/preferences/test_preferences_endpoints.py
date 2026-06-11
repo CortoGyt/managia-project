@@ -62,7 +62,7 @@ class TestPreferencesEndpoints:
         """Test PUT preferences as superadmin."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-        new_models = ["mistral", "dall-e-3"]
+        new_models = ["mistral-small", "dall-e-3"]
         response = client.put(
             f"/organisations/{test_org_id}/preferences",
             json={"allowed_models": new_models},
