@@ -7,7 +7,7 @@ Formateur: Can CRUD users from the same group (group is subdivision of organism)
 Formé: No access
 """
 
-from fastapi import APIRouter, HTTPException, status, Security
+from fastapi import APIRouter, HTTPException, status, Security, Request
 from app.api.dependencies import get_current_user, require_roles
 from app.services.user_service import UserService
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
@@ -32,8 +32,14 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
 @router.post("/management/create", response_model=UserDisplay, status_code=status.HTTP_201_CREATED)
 async def create_managed_user(
     user_data: UserCreate,
+    request: Request,
     current_user: UserDisplay = Security(get_current_user),
 ):
+    # If organism_id not provided in body, use from X-Organism-ID header
+    if not user_data.organism_id:
+        org_id = request.headers.get("X-Organism-ID")
+        if org_id:
+            user_data.organism_id = org_id
     return user_service.managed_create_user(current_user.email, user_data)
 
 
