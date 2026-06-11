@@ -38,7 +38,7 @@ class TestPreferencesEndpoints:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["organism_id"] == test_org_id
+        assert data["organism_id"] == str(test_org_id)
         assert "allowed_models" in data
 
         # Cleanup
@@ -55,7 +55,7 @@ class TestPreferencesEndpoints:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["organism_id"] == test_org_id
+        assert data["organism_id"] == str(test_org_id)
         assert "allowed_models" in data
 
     def test_put_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access):

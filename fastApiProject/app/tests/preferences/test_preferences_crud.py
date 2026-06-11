@@ -22,7 +22,7 @@ class TestPreferencesCRUD:
         result = preferences_crud.create_or_update_preference(test_org_id, models)
 
         assert result is not None
-        assert result["organism_id"] == test_org_id
+        assert result["organism_id"] == str(test_org_id)
         assert result["allowed_models"] == models
         assert "created_at" in result
         assert "updated_at" in result

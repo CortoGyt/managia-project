@@ -68,7 +68,10 @@ class TestUserLifecycle:
         assert 'superadmin' in login_tokens, "Superadmin token missing in login_tokens fixture"
         superadmin_token = login_tokens['superadmin']
         print("USING SUPERADMIN TOKEN:", superadmin_token)
-        headers = {"Authorization": f"Bearer {superadmin_token}"}
+        headers = {
+            "Authorization": f"Bearer {superadmin_token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
         # 1. Create a user
         unique_email = f"delete_me_{int(datetime.now().timestamp())}@example.com"
         user_data = {
