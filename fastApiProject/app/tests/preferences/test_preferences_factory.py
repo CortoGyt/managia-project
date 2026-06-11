@@ -37,10 +37,10 @@ class TestPreferencesFactory:
             token = response.json()["access_token"]
             headers = {"Authorization": f"Bearer {token}", "X-Organism-ID": test_org_id}
 
-            # Try to use disallowed model
+            # Try to use disallowed model (use form data, not json)
             response = client.post(
                 "/prompts/create_prompt/gemini?page=test",
-                json={"user_prompt": "test prompt"},
+                data={"user_prompt": "test prompt"},
                 headers=headers
             )
 

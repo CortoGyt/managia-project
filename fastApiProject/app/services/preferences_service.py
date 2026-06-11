@@ -73,8 +73,8 @@ class PreferencesService:
         try:
             # Validate models exist in config
             config = load_model_config()
-            # Model IDs are keys in the "models" dict
-            all_valid_models = set(config.get("models", {}).keys())
+            # Model IDs are in the "models" list
+            all_valid_models = set(model["model_id"] for model in config.get("models", []))
 
             invalid_models = set(allowed_models) - all_valid_models
             if invalid_models:

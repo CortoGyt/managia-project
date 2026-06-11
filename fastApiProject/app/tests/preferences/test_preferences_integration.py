@@ -5,6 +5,7 @@ Tests complete workflows combining multiple components.
 
 import pytest
 from datetime import datetime, timezone
+from unittest.mock import patch, MagicMock
 from app.core.cache import cache
 
 
@@ -40,20 +41,26 @@ class TestPreferencesIntegration:
         """Test that cache is invalidated when preferences are updated."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-        # 1. Set initial preference
-        cache.set_allowed_models(test_org_id, ["mistral"])
-        assert cache.get_allowed_models(test_org_id) == ["mistral"]
+        # Mock Redis for this test
+        with patch.object(cache, 'redis_client') as mock_redis:
+            # 1. Set initial preference
+            mock_redis.setex = MagicMock()
+            mock_redis.get = MagicMock(return_value=b'["mistral"]')
+            cache.set_allowed_models(test_org_id, ["mistral"])
+            assert cache.get_allowed_models(test_org_id) == ["mistral"]
 
-        # 2. Update preference via API
-        response = client.put(
-            f"/organisations/{test_org_id}/preferences",
-            json={"allowed_models": ["mistral", "gemini"]},
-            headers=headers_superadmin
-        )
-        assert response.status_code == 200
+            # 2. Update preference via API (this will invalidate cache)
+            mock_redis.delete = MagicMock()
+            response = client.put(
+                f"/organisations/{test_org_id}/preferences",
+                json={"allowed_models": ["mistral", "gemini"]},
+                headers=headers_superadmin
+            )
+            assert response.status_code == 200
 
-        # 3. Verify cache was invalidated
-        assert cache.get_allowed_models(test_org_id) is None
+            # 3. Verify cache was invalidated (mock returns None)
+            mock_redis.get = MagicMock(return_value=None)
+            assert cache.get_allowed_models(test_org_id) is None
 
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})

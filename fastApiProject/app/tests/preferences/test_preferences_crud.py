@@ -59,6 +59,7 @@ class TestPreferencesCRUD:
 
         assert result is None
 
+    @pytest.mark.asyncio
     async def test_get_allowed_models_with_defaults(self, mongo_access, test_org_id):
         """Test getting allowed models returns defaults if not found."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
