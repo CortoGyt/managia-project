@@ -90,6 +90,19 @@ def setup_test_users(mongo_access_session):
     # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
     # integration tests can be collected without requiring DB.
     try:
+        # 1. Create test organism (Option C: ObjectId in DB, strings in API)
+        mongo.organismes_collection.delete_many({"_id": ID_ORG_TEST})
+        mongo.organismes_collection.insert_one({
+            "_id": ID_ORG_TEST,
+            "nom": "Test Organization",
+            "adresse": "1 Test Street",
+            "ville": "Test City",
+            "code_postal": "00000",
+            "contact": "test@test.org",
+            "created_at": datetime.utcnow()
+        })
+
+        # 2. Create test users
         # Only delete test users by email to avoid erasing real users
         test_emails = [
             "test.superadmin@test.com",
@@ -114,8 +127,8 @@ def setup_test_users(mongo_access_session):
                 "is_active": True,
                 "is_configured": True,
                 "roles": user["roles"],
-                # Ensure organism_id is always a string for API compatibility
-                "organism_id": str(ID_ORG_TEST),
+                # Store organism_id as ObjectId (Option C: ObjectId in DB, strings in API)
+                "organism_id": ID_ORG_TEST,
                 "created_at": datetime.utcnow()
             }
             if "group_id" in user:
@@ -360,23 +373,62 @@ def sample_prompt_data():
 
 @pytest.fixture
 def test_org_id():
-    """Generate a test organization ID."""
-    return str(ObjectId())
+    """Generate a test organization ID as ObjectId (Option C)."""
+    return ObjectId()
 
 @pytest.fixture
 def test_preference_doc(test_org_id):
-    """Create a test preference document."""
+    """Create a test preference document with organism_id as ObjectId (Option C)."""
     return {
-        "organism_id": test_org_id,
+        "organism_id": test_org_id,  # Store as ObjectId
         "allowed_models": ["mistral-small", "gemini-2.0-flash"],
-        "created_at": datetime.now(),
-        "updated_at": datetime.now(),
+        "created_at": datetime.now(timezone.utc),
+        "updated_at": datetime.now(timezone.utc),
     }
 
 @pytest.fixture
 def formateur_headers(login_tokens):
-    """Get auth headers for formateur user."""
+    """Get auth headers for formateur user with organization context (Option C)."""
     token = login_tokens.get("formateur")
     if token:
-        return {"Authorization": f"Bearer {token}"}
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+@pytest.fixture
+def superadmin_headers(login_tokens):
+    """Get auth headers for superadmin user with organization context (Option C)."""
+    token = login_tokens.get("superadmin")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+@pytest.fixture
+def admin_headers(login_tokens):
+    """Get auth headers for admin user with organization context (Option C)."""
+    token = login_tokens.get("admin")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+@pytest.fixture
+def student_headers(login_tokens):
+    """Get auth headers for student (formé) user with organization context (Option C)."""
+    token = login_tokens.get("student")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
     return {}

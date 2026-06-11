@@ -35,10 +35,8 @@ class TestPromptComparisons:
     # --- HELPER FIXTURES ---
 
     @pytest.fixture
-    def comparison_id(self, client, login_tokens, doc_tracker):
+    def comparison_id(self, client, superadmin_headers, doc_tracker):
         """Creates a comparison and tracks it for cleanup."""
-        # FIXED: Changed ) to }
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         params = {
             "model_id_1": "gpt-4o-mini",
             "model_id_2": "gemini-2.0-flash",
@@ -46,7 +44,7 @@ class TestPromptComparisons:
         }
         form_data = {"user_prompt": "Cleanup test prompt"}
 
-        response = client.post("/prompts/compare", params=params, data=form_data, headers=headers)
+        response = client.post("/prompts/compare", params=params, data=form_data, headers=superadmin_headers)
         res_json = response.json()
 
         if "comparison_id" in res_json:
@@ -56,10 +54,8 @@ class TestPromptComparisons:
 
     # --- TEST CASES ---
 
-    def test_create_comparison(self, client, login_tokens, doc_tracker):
+    def test_create_comparison(self, client, superadmin_headers, doc_tracker):
         """Verify comparison creation returns 201 and expected mock data."""
-        # FIXED: Changed ) to }
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         params = {
             "model_id_1": "gpt-4o-mini",
             "model_id_2": "gemini-2.0-flash",
@@ -67,7 +63,7 @@ class TestPromptComparisons:
         }
         data = {"user_prompt": "What is 2+2?"}
 
-        response = client.post("/prompts/compare", params=params, data=data, headers=headers)
+        response = client.post("/prompts/compare", params=params, data=data, headers=superadmin_headers)
 
         assert response.status_code == 201
         res = response.json()
@@ -77,26 +73,23 @@ class TestPromptComparisons:
 
         doc_tracker.track("prompt_db", res["comparison_id"])
 
-    def test_get_comparison_not_found(self, client, login_tokens):
+    def test_get_comparison_not_found(self, client, superadmin_headers):
         """Verify 404 for non-existent UUID."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         fake_id = "00000000-0000-0000-0000-000000000000"
 
-        response = client.get(f"/prompts/comparisons/{fake_id}", headers=headers)
+        response = client.get(f"/prompts/comparisons/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
-    def test_list_comparisons_user(self, client, login_tokens, comparison_id):
+    def test_list_comparisons_user(self, client, superadmin_headers, comparison_id):
         """Verify the list contains the comparison we just created."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-
-        response = client.get("/prompts/list_comparisons_user", headers=headers)
+        response = client.get("/prompts/list_comparisons_user", headers=superadmin_headers)
 
         assert response.status_code == 200
         comparisons = response.json()
         assert isinstance(comparisons, list)
         assert any(c["comparison_id"] == comparison_id for c in comparisons)
 
-    def test_comparison_fields_integrity(self, client, login_tokens, comparison_id):
+    def test_comparison_fields_integrity(self, client, superadmin_headers, comparison_id):
         """Check for mandatory fields in the schema."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
