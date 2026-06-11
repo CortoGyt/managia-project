@@ -91,9 +91,7 @@ class TestPromptComparisons:
 
     def test_comparison_fields_integrity(self, client, superadmin_headers, comparison_id):
         """Check for mandatory fields in the schema."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-
-        response = client.get(f"/prompts/comparisons/{comparison_id}", headers=headers)
+        response = client.get(f"/prompts/comparisons/{comparison_id}", headers=superadmin_headers)
         res = response.json()
 
         expected = ["comparison_id", "user_prompt", "responses", "total_cost"]
