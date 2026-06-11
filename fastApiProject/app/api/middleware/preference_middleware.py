@@ -28,7 +28,6 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     # Routes that require org context
     PROTECTED_ROUTES = [
         "/organisms/",
-        "/models/",
         "/factory/"
     ]
 

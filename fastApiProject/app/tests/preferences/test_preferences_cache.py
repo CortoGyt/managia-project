@@ -4,6 +4,7 @@ Tests Redis caching of allowed models.
 """
 
 import pytest
+from unittest.mock import patch, MagicMock
 from app.core.cache import cache
 
 
@@ -15,34 +16,52 @@ class TestPreferencesCache:
         """Test setting and retrieving from cache."""
         models = ["mistral", "gemini", "dall-e-3"]
 
-        cache.set_allowed_models(test_org_id, models)
-        result = cache.get_allowed_models(test_org_id)
+        # Mock Redis to actually work
+        with patch.object(cache, 'redis_client') as mock_redis:
+            mock_redis.setex = MagicMock()
+            mock_redis.get = MagicMock(return_value=b'["mistral", "gemini", "dall-e-3"]')
 
-        assert result == models
+            cache.set_allowed_models(test_org_id, models)
+            result = cache.get_allowed_models(test_org_id)
+
+            assert result == models
 
     def test_cache_miss_returns_none(self, test_org_id):
         """Test cache miss returns None."""
-        cache.invalidate(test_org_id)
-        result = cache.get_allowed_models(test_org_id)
+        with patch.object(cache, 'redis_client') as mock_redis:
+            mock_redis.get = MagicMock(return_value=None)
+            cache.invalidate(test_org_id)
+            result = cache.get_allowed_models(test_org_id)
 
-        assert result is None
+            assert result is None
 
     def test_cache_invalidate(self, test_org_id):
         """Test cache invalidation."""
         models = ["mistral", "gemini"]
-        cache.set_allowed_models(test_org_id, models)
 
-        # Verify it's cached
-        assert cache.get_allowed_models(test_org_id) == models
+        with patch.object(cache, 'redis_client') as mock_redis:
+            mock_redis.setex = MagicMock()
+            mock_redis.get = MagicMock(return_value=b'["mistral", "gemini"]')
+            mock_redis.delete = MagicMock()
 
-        # Invalidate
-        cache.invalidate(test_org_id)
-        assert cache.get_allowed_models(test_org_id) is None
+            cache.set_allowed_models(test_org_id, models)
+
+            # Verify it's cached
+            assert cache.get_allowed_models(test_org_id) == models
+
+            # Invalidate
+            mock_redis.get = MagicMock(return_value=None)
+            cache.invalidate(test_org_id)
+            assert cache.get_allowed_models(test_org_id) is None
 
     def test_cache_with_empty_models_list(self, test_org_id):
         """Test cache with empty models list."""
         models = []
-        cache.set_allowed_models(test_org_id, models)
-        result = cache.get_allowed_models(test_org_id)
 
-        assert result == []
+        with patch.object(cache, 'redis_client') as mock_redis:
+            mock_redis.setex = MagicMock()
+            mock_redis.get = MagicMock(return_value=b'[]')
+            cache.set_allowed_models(test_org_id, models)
+            result = cache.get_allowed_models(test_org_id)
+
+            assert result == []

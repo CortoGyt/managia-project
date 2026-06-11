@@ -39,8 +39,8 @@ class TestPreferencesFactory:
 
             # Try to use disallowed model
             response = client.post(
-                "/prompts/create_prompt/gemini",
-                data={"page": "test", "user_prompt": "test prompt"},
+                "/prompts/create_prompt/gemini?page=test",
+                json={"user_prompt": "test prompt"},
                 headers=headers
             )
 

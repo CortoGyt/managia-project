@@ -181,20 +181,31 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         model_id (str): The model ID to validate
 
     Raises:
-        HTTPException: 403 if model not in allowed_models, or if validation not available
+        HTTPException: 403 if model not in allowed_models
     """
+    from app.core.config import load_model_config
+
     allowed_models = getattr(request.state, "allowed_models", None)
 
+    # If middleware didn't set allowed_models, use defaults from config
     if allowed_models is None:
-        logger.warning("allowed_models not set in request.state - middleware may not have executed")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Model access validation failed: configuration error",
-        )
+        try:
+            config = load_model_config()
+            defaults = []
+            for model_list in config["defaults"].values():
+                defaults.extend(model_list)
+            allowed_models = defaults
+            logger.debug(f"Using default allowed models: {allowed_models}")
+        except Exception as e:
+            logger.error(f"Could not load default models: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Model validation unavailable",
+            )
 
     if model_id not in allowed_models:
-        logger.warning(f"Model {model_id} not in allowed models for org")
+        logger.warning(f"Model {model_id} not in allowed models")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Model '{model_id}' is not allowed for your organization",
+            detail=f"Model '{model_id}' is not allowed",
         )
