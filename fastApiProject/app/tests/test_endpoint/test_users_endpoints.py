@@ -77,8 +77,7 @@ class TestUserLifecycle:
         user_data = {
             "email": unique_email,
             "hashed_password": "SecurePassword123!",
-            "roles": ["Formé"],
-            "organism_id": str(ID_ORG_TEST)
+            "roles": ["Formé"]
         }
         create_resp = client.post("/users/management/create", json=user_data, headers=headers)
         print("CREATE USER RESPONSE STATUS:", create_resp.status_code)
