@@ -11,6 +11,7 @@ from app.core.exceptions import ResourceNotFoundException
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
 from app.services.mailer import DryRunMailer
+from app.utils.id_utils import ensure_string_id
 
 logger = get_logger(__name__)
 
@@ -154,9 +155,11 @@ class UserService:
             org = current_user_obj.get("organism_id")
             if not org:
                 raise HTTPException(status_code=400, detail="Current user has no organization")
+            # Normalize to string for comparison
+            org_str = ensure_string_id(org)
             filtered = []
             for u in all_users:
-                same_org = u.get("organism_id") == org
+                same_org = ensure_string_id(u.get("organism_id")) == org_str
                 not_superadmin = "SuperAdmin" not in u.get("roles", [])
                 if same_org and not_superadmin:
                     filtered.append(u)
@@ -205,6 +208,7 @@ class UserService:
         """
         Raise 403 if current user cannot perform action on target user.
         target must have: organism_id, group_id, roles.
+        Normalizes IDs (ObjectId→string) for comparison.
         """
         target_roles = target.get("roles", ["Formé"])
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -214,7 +218,10 @@ class UserService:
             return
 
         if "Admin" in current_user_obj.get("roles", []):
-            if target.get("organism_id") != current_user_obj.get("organism_id"):
+            # Normalize both IDs to strings for comparison
+            target_org = ensure_string_id(target.get("organism_id"))
+            current_org = ensure_string_id(current_user_obj.get("organism_id"))
+            if target_org != current_org:
                 raise HTTPException(status_code=403, detail=f"Can only {action} users in your organization")
             return
 
@@ -306,7 +313,10 @@ class UserService:
             raise HTTPException(status_code=404, detail="User not found")
         if "SuperAdmin" not in current_user_obj.get("roles", []):
             if "Admin" in current_user_obj.get("roles", []):
-                if target_user.get("organism_id") != current_user_obj.get("organism_id"):
+                # Normalize both IDs to strings for comparison
+                target_org = ensure_string_id(target_user.get("organism_id"))
+                current_org = ensure_string_id(current_user_obj.get("organism_id"))
+                if target_org != current_org:
                     raise HTTPException(status_code=403, detail="Access denied")
             elif "Formateur" in current_user_obj.get("roles", []):
                 if target_user.get("group_id") != current_user_obj.get("group_id"):
