@@ -10,6 +10,7 @@ import Organizations from '@/components/settings/dashboard/organisations';
 import Advanced from '@/components/settings/dashboard/advanced';
 import ModelsConfig from '@/components/settings/dashboard/models-config';
 import ModelAllocationSettings from '@/components/settings/dashboard/model-allocation';
+import AddOrganismeContent from '@/components/settings/dashboard/add-organisme-content';
 import { useUser } from '@/components/user/UserContext';
 import UsageContent from '@/components/settings/dashboard/usage';
 import UsersManagementContent from '@/components/settings/dashboard/users-management';
@@ -53,16 +54,17 @@ const Dashboard: React.FC = () => {
         return <UsageContent />;
       case 'users-management':
         return <UsersManagementContent />;
+      case 'add-organisation':
+        return <AddOrganismeContent />;
       case 'general':
       default:
         return <General />;
-
     }
   };
 
   return (
-    <div className=" mx-2 grid w-full max-w-6xl items-start md:grid-cols-[180px_1fr] lg:grid-cols-[250px_1fr]">
-      <nav className=" grid gap-4 text-sm text-muted-foreground">
+    <div className="mx-2 grid w-full max-w-6xl items-start md:grid-cols-[180px_1fr] lg:grid-cols-[250px_1fr]">
+      <nav className="grid gap-4 text-sm text-muted-foreground">
         {user.roles.includes('SuperAdmin') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
@@ -73,6 +75,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
             <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles</Link>
             <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
+            <Link href="?section=add-organisation" className="hover:font-semibold">Ajouter Organisation</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}

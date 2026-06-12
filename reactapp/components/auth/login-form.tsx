@@ -46,6 +46,7 @@ const LoginForm = () => {
     params.append("password", password);
 
     try {
+      console.log("🔐 LOGIN ATTEMPT:", { email, password, paramString: params.toString() });
       console.log("API BASE URL =", process.env.NEXT_PUBLIC_API_BASE_URL);
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/token`, {
         method: "POST",

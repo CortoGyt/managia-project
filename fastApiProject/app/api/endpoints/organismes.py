@@ -1,19 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
-from app.crud.organismes_crud import OrganismeCRUD
 from app.models.organismes_model import Organisme, OrganismeUpdate
 from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
+from app.services.organisme_service import organisme_service
 from app.services.group_service import GroupService
-from app.services.preferences_service import preferences_service
 from app.models.group_model import GroupCreate, GroupDisplay
 
 router = APIRouter()
 
-crud = OrganismeCRUD()
 logger = get_logger(__name__)
-
 group_service = GroupService()
 
 @router.post("/", response_model=dict)
@@ -34,18 +31,12 @@ async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_curre
     Returns:
         dict: Un dictionnaire contenant les informations de l'organisme créé, incluant son identifiant unique.
     """
-    result = crud.create_organisme(org.model_dump())
-
-    # Auto-create default preferences for new organization
     try:
-        org_id = result.get("_id")
-        if org_id:
-            await preferences_service.create_default_preferences(org_id)
-            logger.info(f"Default preferences created for new org: {org_id}")
+        result = organisme_service.create_organisme(org.model_dump())
+        return result
     except Exception as e:
-        logger.warning(f"Failed to create default preferences for org {result.get('_id')}: {e}")
-
-    return result
+        logger.error(f"Error creating organisme: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while creating the organisme")
 
 
 @router.get("/", response_model=List[dict])
@@ -63,7 +54,7 @@ async def list_organismes(user=Depends(get_current_superadmin)):
         List[dict]: Une liste de dictionnaires représentant chaque organisme.
     """
     try:
-        return crud.list_organismes()
+        return organisme_service.list_organismes()
     except Exception as e:
         logger.error(f"Error listing organismes: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while fetching organismes")
@@ -86,7 +77,7 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
         dict: Les données de l'organisme trouvé.
     """
     try:
-        org = crud.get_organisme(org_id)
+        org = organisme_service.get_organisme(org_id)
         if not org:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return org
@@ -114,7 +105,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
         dict: Les données de l'organisme après mise à jour.
     """
     try:
-        updated = crud.update_organisme(org_id, update_data)
+        updated = organisme_service.update_organisme(org_id, update_data)
         if not updated:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return updated
@@ -142,12 +133,15 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         dict: Un message confirmant la suppression de l'organisme.
     """
     try:
-        result = crud.delete_organisme(org_id)
+        result = organisme_service.delete_organisme(org_id)
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
         return {"message": "Organisme supprimé"}
     except HTTPException:
         raise
+    except Exception as e:
+        logger.error(f"Error deleting organisme {org_id}: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")
     except Exception as e:
         logger.error(f"Error deleting organisme {org_id}: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")

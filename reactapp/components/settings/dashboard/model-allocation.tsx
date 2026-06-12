@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
-import { Loader2, AlertCircle, CheckCircle2, Save } from "lucide-react";
+import { Loader2, AlertCircle, CheckCircle2, Save, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 
@@ -28,6 +28,13 @@ interface PreferencesResponse {
   image_models?: string[];
   video_models?: string[];
   _id?: string;
+}
+
+interface Organisme {
+  _id: string;
+  nom: string;
+  adresse?: string;
+  ville?: string;
 }
 
 const ModelAllocationSettings: React.FC = () => {
@@ -59,6 +66,10 @@ const ModelAllocationSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
+  const [organisations, setOrganisations] = useState<Organisme[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [showOrgDropdown, setShowOrgDropdown] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Fetch all models by type
   const fetchModels = useCallback(async () => {
@@ -95,6 +106,22 @@ const ModelAllocationSettings: React.FC = () => {
     }
   }, [authFetch]);
 
+  // Fetch all organisations for SuperAdmin
+  const fetchOrganisations = useCallback(async () => {
+    try {
+      const result = await authFetch<Organisme[]>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
+        { method: "GET" }
+      );
+
+      if (result.success && result.data) {
+        setOrganisations(result.data);
+      }
+    } catch (err) {
+      console.error("Error fetching organisations:", err);
+    }
+  }, [authFetch]);
+
   // Fetch current preferences for organization
   const fetchPreferences = useCallback(async (organizationId: string) => {
     try {
@@ -126,22 +153,41 @@ const ModelAllocationSettings: React.FC = () => {
     const initializeComponent = async () => {
       try {
         // Get org ID from user context or headers
-        // For now, using a placeholder - will be set from user context
         const currentOrgId = currentUser?.organism_id || localStorage.getItem("org_id");
+        const isSuperAdmin = currentUser?.roles?.includes("SuperAdmin");
 
-        if (!currentOrgId) {
-          setError("Organization ID not found");
-          setLoading(false);
-          return;
+        // For SuperAdmin: fetch all organisations
+        if (isSuperAdmin) {
+          await fetchOrganisations();
+          // If SuperAdmin has an org, use it; otherwise set to null for dropdown selection
+          if (currentOrgId) {
+            setSelectedOrgId(currentOrgId);
+            setOrgId(currentOrgId);
+            await Promise.all([fetchModels(), fetchPreferences(currentOrgId)]);
+          } else {
+            // SuperAdmin without org - need to select one from dropdown
+            setSelectedOrgId(null);
+            setOrgId(null);
+            await fetchModels();
+            setSelectedModels({ text: [], image: [], video: [] });
+          }
+        } else {
+          // Regular user - use their assigned org
+          if (!currentOrgId) {
+            setError("Organization ID not found");
+            setLoading(false);
+            return;
+          }
+
+          setOrgId(currentOrgId);
+          setSelectedOrgId(currentOrgId);
+
+          // Fetch both models and preferences in parallel
+          await Promise.all([
+            fetchModels(),
+            fetchPreferences(currentOrgId),
+          ]);
         }
-
-        setOrgId(currentOrgId);
-
-        // Fetch both models and preferences in parallel
-        await Promise.all([
-          fetchModels(),
-          fetchPreferences(currentOrgId),
-        ]);
       } finally {
         setLoading(false);
       }
@@ -150,6 +196,22 @@ const ModelAllocationSettings: React.FC = () => {
     initializeComponent();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Handle organization selection
+  const handleSelectOrganisation = async (organisationId: string) => {
+    try {
+      setSelectedOrgId(organisationId);
+      setOrgId(organisationId);
+      setShowOrgDropdown(false);
+      setSearchQuery("");
+
+      // Fetch preferences for selected organisation
+      await fetchPreferences(organisationId);
+    } catch (err) {
+      console.error("Error selecting organisation:", err);
+      setError("Failed to load preferences for selected organisation");
+    }
+  };
 
   // Handle checkbox toggle
   const handleModelToggle = (modelId: string, type: "text" | "image" | "video") => {
@@ -168,8 +230,8 @@ const ModelAllocationSettings: React.FC = () => {
 
   // Save preferences
   const handleSavePreferences = async () => {
-    if (!orgId) {
-      setError("Organization ID is missing");
+    if (!selectedOrgId) {
+      setError("Please select an organization first");
       return;
     }
 
@@ -179,11 +241,11 @@ const ModelAllocationSettings: React.FC = () => {
       setSuccessMessage(null);
 
       const result = await authFetch<PreferencesResponse>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/preferences/${orgId}`,
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/preferences/${selectedOrgId}`,
         {
           method: "PUT",
           body: JSON.stringify({
-            organism_id: orgId,
+            organism_id: selectedOrgId,
             text_models: selectedModels.text,
             image_models: selectedModels.image,
             video_models: selectedModels.video,
@@ -236,6 +298,111 @@ const ModelAllocationSettings: React.FC = () => {
           Select which AI models are available for your organization
         </p>
       </div>
+
+      {/* Organization Selector - SuperAdmin only */}
+      {currentUser?.roles?.includes("SuperAdmin") && organisations.length > 0 && (
+        <Card className="p-4 bg-gray-50">
+          <div className="space-y-3">
+            <label className="text-sm font-semibold text-gray-700">
+              Select Organization
+            </label>
+            <div className="relative">
+              <button
+                onClick={() => setShowOrgDropdown(!showOrgDropdown)}
+                className="w-full px-4 py-2 border rounded-lg text-left bg-white hover:bg-gray-50 flex items-center justify-between"
+              >
+                <span className="text-sm">
+                  {selectedOrgId
+                    ? organisations.find((o) => o._id === selectedOrgId)?.nom ||
+                      "Select organization"
+                    : "Select organization"}
+                </span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${showOrgDropdown ? 'rotate-180' : ''}`} />
+              </button>
+
+              {showOrgDropdown && (
+                <div className="absolute top-full left-0 right-0 mt-1 border rounded-lg bg-white shadow-lg z-50 max-h-96 overflow-y-auto">
+                  {/* Search input */}
+                  <div className="p-3 border-b sticky top-0 bg-white">
+                    <input
+                      type="text"
+                      placeholder="Search organizations..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full px-3 py-2 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  {/* Organization list */}
+                  {organisations
+                    .filter(
+                      (org) =>
+                        org.nom
+                          .toLowerCase()
+                          .includes(searchQuery.toLowerCase()) ||
+                        org.adresse
+                          ?.toLowerCase()
+                          .includes(searchQuery.toLowerCase())
+                    )
+                    .map((org) => (
+                      <button
+                        key={org._id}
+                        onClick={() => handleSelectOrganisation(org._id)}
+                        className={`w-full text-left px-4 py-2 hover:bg-blue-50 border-b last:border-b-0 ${
+                          selectedOrgId === org._id
+                            ? "bg-blue-100 border-l-4 border-l-blue-600"
+                            : ""
+                        }`}
+                      >
+                        <p className="text-sm font-medium">{org.nom}</p>
+                        {org.adresse && (
+                          <p className="text-xs text-gray-500">{org.adresse}</p>
+                        )}
+                        {org.ville && (
+                          <p className="text-xs text-gray-500">{org.ville}</p>
+                        )}
+                      </button>
+                    ))}
+
+                  {organisations.filter(
+                    (org) =>
+                      org.nom
+                        .toLowerCase()
+                        .includes(searchQuery.toLowerCase()) ||
+                      org.adresse
+                        ?.toLowerCase()
+                        .includes(searchQuery.toLowerCase())
+                  ).length === 0 && (
+                    <p className="text-center text-sm text-gray-500 py-4">
+                      No organizations found
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Show message if SuperAdmin has no org and hasn't selected one */}
+      {currentUser?.roles?.includes("SuperAdmin") &&
+        !selectedOrgId &&
+        organisations.length > 0 && (
+          <Card className="p-4 border-amber-200 bg-amber-50">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="font-semibold text-amber-900">
+                  Select an Organization
+                </p>
+                <p className="text-sm text-amber-800">
+                  You are a SuperAdmin. Select an organization from the dropdown
+                  above to allocate models to it.
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
 
       {/* Error Message */}
       {error && (
@@ -354,16 +521,21 @@ const ModelAllocationSettings: React.FC = () => {
           <Button
             variant="outline"
             onClick={handleClearTab}
-            disabled={currentSelected.length === 0 || saving}
+            disabled={currentSelected.length === 0 || saving || !selectedOrgId}
           >
             Clear Selection
           </Button>
           <Button
             onClick={handleSavePreferences}
-            disabled={saving}
+            disabled={saving || !selectedOrgId}
             className="bg-blue-600 hover:bg-blue-700"
           >
-            {saving ? (
+            {!selectedOrgId ? (
+              <>
+                <AlertCircle className="h-4 w-4 mr-2" />
+                Select Org First
+              </>
+            ) : saving ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Saving...
