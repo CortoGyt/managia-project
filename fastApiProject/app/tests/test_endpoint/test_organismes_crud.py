@@ -36,7 +36,7 @@ class TestOrganismeCRUD:
 
     def test_create_organisme_success(self, client, valid_org_data, superadmin_headers, doc_tracker):
         """Verify superadmin can create new organization."""
-        response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
 
         assert response.status_code in [200, 201]
         data = response.json()
@@ -57,7 +57,7 @@ class TestOrganismeCRUD:
         invalid_data = valid_org_data.copy()
         del invalid_data["nom"]
 
-        response = client.post("/organisations/", json=invalid_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=invalid_data, headers=superadmin_headers)
         assert response.status_code in [422, 400]
 
     def test_create_organisme_invalid_email(self, client, valid_org_data, superadmin_headers):
@@ -65,22 +65,22 @@ class TestOrganismeCRUD:
         invalid_data = valid_org_data.copy()
         invalid_data["contact"] = "not-an-email"
 
-        response = client.post("/organisations/", json=invalid_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=invalid_data, headers=superadmin_headers)
         assert response.status_code in [422, 400]
 
     def test_create_organisme_forbidden_for_formateur(self, client, valid_org_data, formateur_headers):
         """Verify trainers cannot create organisations."""
-        response = client.post("/organisations/", json=valid_org_data, headers=formateur_headers)
+        response = client.post("/organismes/", json=valid_org_data, headers=formateur_headers)
         assert response.status_code in [403, 401]
 
     def test_create_organisme_forbidden_for_unauthenticated(self, client, valid_org_data):
         """Verify unauthenticated users cannot create organisations."""
-        response = client.post("/organisations/", json=valid_org_data)
+        response = client.post("/organismes/", json=valid_org_data)
         assert response.status_code in [403, 401]
 
     def test_create_organisme_auto_creates_preferences(self, client, valid_org_data, superadmin_headers, doc_tracker):
         """Verify default preferences are created for new organization."""
-        response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert response.status_code in [200, 201]
 
         org_id = response.json().get("_id") or response.json().get("id")
@@ -100,14 +100,14 @@ class TestOrganismeCRUD:
     def test_list_organismes_success(self, client, superadmin_headers, valid_org_data, doc_tracker):
         """Verify superadmin can list all organisations."""
         # Create one first
-        create_response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         if create_response.status_code in [200, 201]:
             org_id = create_response.json().get("_id") or create_response.json().get("id")
             if org_id:
                 doc_tracker.track("organismes_db", org_id)
 
         # List all
-        response = client.get("/organisations/", headers=superadmin_headers)
+        response = client.get("/organismes/", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
@@ -115,20 +115,20 @@ class TestOrganismeCRUD:
 
     def test_list_organismes_empty(self, client, superadmin_headers):
         """Verify list returns empty array when no orgs exist."""
-        response = client.get("/organisations/", headers=superadmin_headers)
+        response = client.get("/organismes/", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
 
     def test_list_organismes_forbidden_for_formateur(self, client, formateur_headers):
         """Verify trainers cannot list organisations."""
-        response = client.get("/organisations/", headers=formateur_headers)
+        response = client.get("/organismes/", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
     def test_get_organisme_by_id(self, client, superadmin_headers, valid_org_data, doc_tracker):
         """Verify superadmin can fetch specific organisation by ID."""
         # Create org
-        create_response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
@@ -138,7 +138,7 @@ class TestOrganismeCRUD:
         doc_tracker.track("organismes_db", org_id)
 
         # Fetch it
-        response = client.get(f"/organisations/{org_id}", headers=superadmin_headers)
+        response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
         assert data.get("nom") == valid_org_data["nom"]
@@ -147,7 +147,7 @@ class TestOrganismeCRUD:
     def test_get_nonexistent_organisme(self, client, superadmin_headers):
         """Verify 404 when fetching non-existent organisation."""
         fake_id = "000000000000000000000000"
-        response = client.get(f"/organisations/{fake_id}", headers=superadmin_headers)
+        response = client.get(f"/organismes/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
     # --- UPDATE TESTS ---
@@ -155,7 +155,7 @@ class TestOrganismeCRUD:
     def test_update_organisme_partial(self, client, superadmin_headers, valid_org_data, doc_tracker):
         """Verify partial update of organisation."""
         # Create org
-        create_response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
@@ -169,7 +169,7 @@ class TestOrganismeCRUD:
             "nom": "Updated Org Name",
             "ville": "Lyon"
         }
-        response = client.put(f"/organisations/{org_id}", json=update_data, headers=superadmin_headers)
+        response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
         assert response.status_code in [200, 201]
 
         updated_org = response.json()
@@ -181,7 +181,7 @@ class TestOrganismeCRUD:
     def test_update_organisme_full(self, client, superadmin_headers, valid_org_data, doc_tracker):
         """Verify full update of organisation."""
         # Create org
-        create_response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
@@ -198,7 +198,7 @@ class TestOrganismeCRUD:
             "code_postal": "13000",
             "contact": "newcontact@org.com"
         }
-        response = client.put(f"/organisations/{org_id}", json=update_data, headers=superadmin_headers)
+        response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
         assert response.status_code in [200, 201]
 
         updated_org = response.json()
@@ -208,7 +208,7 @@ class TestOrganismeCRUD:
     def test_update_organisme_invalid_email(self, client, superadmin_headers, valid_org_data, doc_tracker):
         """Verify validation fails on invalid email during update."""
         # Create org
-        create_response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
@@ -219,7 +219,7 @@ class TestOrganismeCRUD:
 
         # Try to update with invalid email
         response = client.put(
-            f"/organisations/{org_id}",
+            f"/organismes/{org_id}",
             json={"contact": "invalid-email"},
             headers=superadmin_headers
         )
@@ -229,7 +229,7 @@ class TestOrganismeCRUD:
         """Verify 404 when updating non-existent organisation."""
         fake_id = "000000000000000000000000"
         response = client.put(
-            f"/organisations/{fake_id}",
+            f"/organismes/{fake_id}",
             json={"nom": "New Name"},
             headers=superadmin_headers
         )
@@ -242,7 +242,7 @@ class TestOrganismeCRUD:
         fake_id = "000000000000000000000000"
 
         response = client.put(
-            f"/organisations/{fake_id}",
+            f"/organismes/{fake_id}",
             json={"nom": "New Name"},
             headers=formateur_headers
         )
@@ -253,7 +253,7 @@ class TestOrganismeCRUD:
     def test_delete_organisme_success(self, client, superadmin_headers, valid_org_data, doc_tracker):
         """Verify superadmin can delete organisation."""
         # Create org
-        create_response = client.post("/organisations/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
@@ -261,33 +261,33 @@ class TestOrganismeCRUD:
             pytest.skip("Failed to create org")
 
         # Delete it
-        response = client.delete(f"/organisations/{org_id}", headers=superadmin_headers)
+        response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)
         assert response.status_code in [200, 204]
 
         # Verify it's gone
-        get_response = client.get(f"/organisations/{org_id}", headers=superadmin_headers)
+        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
         assert get_response.status_code == 404
 
     def test_delete_nonexistent_organisme(self, client, superadmin_headers):
         """Verify 404 when deleting non-existent organisation."""
         fake_id = "000000000000000000000000"
-        response = client.delete(f"/organisations/{org_id}", headers=superadmin_headers)
+        response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
     def test_delete_organisme_forbidden_for_formateur(self, client, formateur_headers):
         """Verify trainers cannot delete organisations."""
         fake_id = "000000000000000000000000"
-        response = client.delete(f"/organisations/{fake_id}", headers=formateur_headers)
+        response = client.delete(f"/organismes/{fake_id}", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
     # --- ERROR HANDLING TESTS ---
 
     def test_invalid_organisme_id_format(self, client, superadmin_headers):
         """Verify proper error handling for invalid ID format."""
-        response = client.get("/organisations/invalid-id-format", headers=superadmin_headers)
+        response = client.get("/organismes/invalid-id-format", headers=superadmin_headers)
         assert response.status_code in [404, 400]
 
     def test_empty_json_body(self, client, superadmin_headers):
         """Verify proper error handling for empty JSON body."""
-        response = client.post("/organisations/", json={}, headers=superadmin_headers)
+        response = client.post("/organismes/", json={}, headers=superadmin_headers)
         assert response.status_code in [422, 400]

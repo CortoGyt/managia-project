@@ -72,7 +72,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=add-organisation" className="hover:font-semibold">Support</Link>
             <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles</Link>
             <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
             <Link href="?section=add-organisation" className="hover:font-semibold">Ajouter Organisation</Link>
@@ -106,7 +106,7 @@ const Dashboard: React.FC = () => {
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=add-organisation" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Advanced</Link>
           </>
         )}

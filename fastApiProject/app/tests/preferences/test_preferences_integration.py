@@ -19,7 +19,7 @@ class TestPreferencesIntegration:
 
         # 1. Set preferences for org
         response = client.put(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             json={"allowed_models": ["mistral-small", "gemini-2.0-flash"]},
             headers=headers_superadmin
         )
@@ -27,7 +27,7 @@ class TestPreferencesIntegration:
 
         # 2. Get preferences
         response = client.get(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             headers=headers_superadmin
         )
         assert response.status_code == 200
@@ -52,7 +52,7 @@ class TestPreferencesIntegration:
             # 2. Update preference via API (this will invalidate cache)
             mock_redis.delete = MagicMock()
             response = client.put(
-                f"/organisations/{test_org_id}/preferences",
+                f"/organismes/{test_org_id}/preferences",
                 json={"allowed_models": ["mistral-small", "gemini-2.0-flash"]},
                 headers=headers_superadmin
             )

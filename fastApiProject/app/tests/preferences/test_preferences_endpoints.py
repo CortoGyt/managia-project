@@ -14,7 +14,7 @@ class TestPreferencesEndpoints:
 
     def test_get_preferences_not_authenticated(self, client, test_org_id):
         """Test GET preferences without authentication."""
-        response = client.get(f"/organisations/{test_org_id}/preferences")
+        response = client.get(f"/organismes/{test_org_id}/preferences")
 
         assert response.status_code == 401
 
@@ -32,7 +32,7 @@ class TestPreferencesEndpoints:
         })
 
         response = client.get(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             headers=headers_superadmin
         )
 
@@ -49,7 +49,7 @@ class TestPreferencesEndpoints:
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
         response = client.get(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             headers=headers_superadmin
         )
 
@@ -64,7 +64,7 @@ class TestPreferencesEndpoints:
 
         new_models = ["mistral-small", "dall-e-3"]
         response = client.put(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             json={"allowed_models": new_models},
             headers=headers_superadmin
         )
@@ -83,7 +83,7 @@ class TestPreferencesEndpoints:
     def test_put_preferences_invalid_model(self, client, headers_superadmin, test_org_id):
         """Test PUT preferences with invalid model ID."""
         response = client.put(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             json={"allowed_models": ["invalid-model-xyz"]},
             headers=headers_superadmin
         )
@@ -97,7 +97,7 @@ class TestPreferencesEndpoints:
             pytest.skip("Formateur headers not available")
 
         response = client.put(
-            f"/organisations/{test_org_id}/preferences",
+            f"/organismes/{test_org_id}/preferences",
             json={"allowed_models": ["mistral"]},
             headers=formateur_headers
         )

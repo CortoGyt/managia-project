@@ -126,7 +126,7 @@ const ModelAllocationSettings: React.FC = () => {
   const fetchPreferences = useCallback(async (organizationId: string) => {
     try {
       const result = await authFetch<PreferencesResponse>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/preferences/${organizationId}`,
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${organizationId}/preferences`,
         { method: "GET" }
       );
 
@@ -241,7 +241,7 @@ const ModelAllocationSettings: React.FC = () => {
       setSuccessMessage(null);
 
       const result = await authFetch<PreferencesResponse>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/preferences/${selectedOrgId}`,
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${selectedOrgId}/preferences`,
         {
           method: "PUT",
           body: JSON.stringify({
@@ -301,15 +301,15 @@ const ModelAllocationSettings: React.FC = () => {
 
       {/* Organization Selector - SuperAdmin only */}
       {currentUser?.roles?.includes("SuperAdmin") && organisations.length > 0 && (
-        <Card className="p-4 bg-gray-50">
+        <Card className="p-4 bg-card border border-border">
           <div className="space-y-3">
-            <label className="text-sm font-semibold text-gray-700">
+            <label className="text-sm font-semibold text-foreground">
               Select Organization
             </label>
             <div className="relative">
               <button
                 onClick={() => setShowOrgDropdown(!showOrgDropdown)}
-                className="w-full px-4 py-2 border rounded-lg text-left bg-white hover:bg-gray-50 flex items-center justify-between"
+                className="w-full px-4 py-2 border rounded-lg text-left bg-background hover:bg-muted flex items-center justify-between"
               >
                 <span className="text-sm">
                   {selectedOrgId
@@ -321,15 +321,15 @@ const ModelAllocationSettings: React.FC = () => {
               </button>
 
               {showOrgDropdown && (
-                <div className="absolute top-full left-0 right-0 mt-1 border rounded-lg bg-white shadow-lg z-50 max-h-96 overflow-y-auto">
+                <div className="absolute top-full left-0 right-0 mt-1 border rounded-lg bg-popover text-popover-foreground shadow-lg z-50 max-h-96 overflow-y-auto">
                   {/* Search input */}
-                  <div className="p-3 border-b sticky top-0 bg-white">
+                  <div className="p-3 border-b sticky top-0 bg-popover">
                     <input
                       type="text"
                       placeholder="Search organizations..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full px-3 py-2 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 border rounded text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
 
@@ -348,18 +348,18 @@ const ModelAllocationSettings: React.FC = () => {
                       <button
                         key={org._id}
                         onClick={() => handleSelectOrganisation(org._id)}
-                        className={`w-full text-left px-4 py-2 hover:bg-blue-50 border-b last:border-b-0 ${
+                        className={`w-full text-left px-4 py-2 hover:bg-accent border-b last:border-b-0 ${
                           selectedOrgId === org._id
-                            ? "bg-blue-100 border-l-4 border-l-blue-600"
+                            ? "bg-primary/10 border-l-4 border-l-primary"
                             : ""
                         }`}
                       >
                         <p className="text-sm font-medium">{org.nom}</p>
                         {org.adresse && (
-                          <p className="text-xs text-gray-500">{org.adresse}</p>
+                          <p className="text-xs text-muted-foreground">{org.adresse}</p>
                         )}
                         {org.ville && (
-                          <p className="text-xs text-gray-500">{org.ville}</p>
+                          <p className="text-xs text-muted-foreground">{org.ville}</p>
                         )}
                       </button>
                     ))}
@@ -373,7 +373,7 @@ const ModelAllocationSettings: React.FC = () => {
                         ?.toLowerCase()
                         .includes(searchQuery.toLowerCase())
                   ).length === 0 && (
-                    <p className="text-center text-sm text-gray-500 py-4">
+                    <p className="text-center text-sm text-muted-foreground py-4">
                       No organizations found
                     </p>
                   )}
@@ -439,18 +439,43 @@ const ModelAllocationSettings: React.FC = () => {
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 font-semibold capitalize transition-colors ${
                 activeTab === tab
-                  ? "border-b-2 border-blue-500 text-blue-600"
+                  ? "border-b-2 border-primary text-primary"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {tab === "text" ? "Text Models" : tab === "image" ? "Image Models" : "Video Models"}
-              <span className="ml-2 text-xs bg-gray-200 px-2 py-1 rounded">
-                {currentModels.length}
+              <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-1 rounded">
+                {selectedModels[tab].length} / {models[tab].length}
               </span>
             </button>
           ))}
         </div>
       </Card>
+
+      {/* Activated Models Summary - Show on top */}
+      {currentSelected.length > 0 && (
+        <Card className="p-4 border-primary/20 bg-primary/5">
+          <div className="space-y-2">
+            <h4 className="font-semibold text-sm">
+              Active {activeTab === "text" ? "Text" : activeTab === "image" ? "Image" : "Video"} Models
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {currentSelected.map((modelId) => {
+                const model = currentModels.find((m) => m.model_id === modelId);
+                return (
+                  <div
+                    key={modelId}
+                    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span className="text-sm font-medium">{model?.display_name}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Models Grid */}
       <Card className="p-6">
@@ -551,16 +576,16 @@ const ModelAllocationSettings: React.FC = () => {
       </Card>
 
       {/* Summary */}
-      <Card className="p-4 bg-blue-50 border-blue-200">
+      <Card className="p-4 bg-primary/5 border-primary/20">
         <p className="text-sm">
           <strong>Summary:</strong> You have allocated{" "}
           <strong>
             {selectedModels.text.length + selectedModels.image.length + selectedModels.video.length}
           </strong>{" "}
           models total (
-          <span className="text-blue-600">{selectedModels.text.length} text</span>,{" "}
-          <span className="text-blue-600">{selectedModels.image.length} image</span>,{" "}
-          <span className="text-blue-600">{selectedModels.video.length} video</span>
+          <span className="text-primary">{selectedModels.text.length} text</span>,{" "}
+          <span className="text-primary">{selectedModels.image.length} image</span>,{" "}
+          <span className="text-primary">{selectedModels.video.length} video</span>
           )
         </p>
       </Card>
