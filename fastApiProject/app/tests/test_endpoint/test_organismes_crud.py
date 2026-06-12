@@ -50,7 +50,7 @@ class TestOrganismeCRUD:
         # Track for cleanup
         org_id = data.get("_id") or data.get("id")
         if org_id:
-            doc_tracker.track("organismes_db", org_id)
+            doc_tracker.track("organismes", org_id)
 
     def test_create_organisme_missing_field(self, client, valid_org_data, superadmin_headers):
         """Verify validation fails when required fields are missing."""
@@ -104,7 +104,7 @@ class TestOrganismeCRUD:
         if create_response.status_code in [200, 201]:
             org_id = create_response.json().get("_id") or create_response.json().get("id")
             if org_id:
-                doc_tracker.track("organismes_db", org_id)
+                doc_tracker.track("organismes", org_id)
 
         # List all
         response = client.get("/organismes/", headers=superadmin_headers)
@@ -135,7 +135,7 @@ class TestOrganismeCRUD:
         if not org_id:
             pytest.skip("Failed to create org")
 
-        doc_tracker.track("organismes_db", org_id)
+        doc_tracker.track("organismes", org_id)
 
         # Fetch it
         response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
@@ -162,7 +162,7 @@ class TestOrganismeCRUD:
         if not org_id:
             pytest.skip("Failed to create org")
 
-        doc_tracker.track("organismes_db", org_id)
+        doc_tracker.track("organismes", org_id)
 
         # Update only some fields
         update_data = {
@@ -188,7 +188,7 @@ class TestOrganismeCRUD:
         if not org_id:
             pytest.skip("Failed to create org")
 
-        doc_tracker.track("organismes_db", org_id)
+        doc_tracker.track("organismes", org_id)
 
         # Update all fields
         update_data = {
@@ -215,7 +215,7 @@ class TestOrganismeCRUD:
         if not org_id:
             pytest.skip("Failed to create org")
 
-        doc_tracker.track("organismes_db", org_id)
+        doc_tracker.track("organismes", org_id)
 
         # Try to update with invalid email
         response = client.put(

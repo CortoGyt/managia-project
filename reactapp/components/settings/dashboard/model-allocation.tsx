@@ -300,7 +300,7 @@ const ModelAllocationSettings: React.FC = () => {
       </div>
 
       {/* Organization Selector - SuperAdmin only */}
-      {currentUser?.roles?.includes("SuperAdmin") && organisations.length > 0 && (
+      {currentUser?.roles?.includes("SuperAdmin") && (
         <Card className="p-4 bg-card border border-border">
           <div className="space-y-3">
             <label className="text-sm font-semibold text-foreground">
@@ -546,7 +546,7 @@ const ModelAllocationSettings: React.FC = () => {
           <Button
             variant="outline"
             onClick={handleClearTab}
-            disabled={currentSelected.length === 0 || saving || !selectedOrgId}
+            disabled={currentSelected.length === 0 || saving}
           >
             Clear Selection
           </Button>

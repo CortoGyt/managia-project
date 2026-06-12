@@ -15,9 +15,47 @@ from app.core.exceptions import ValidationException, AppException
 
 logger = get_logger(__name__)
 
-ROOT = os.path.dirname(os.path.dirname(__file__))
-JSON_PATH = os.path.join(ROOT, 'connector', 'models_config.json')
-SYNC_SCRIPT = os.path.join(ROOT, '..', 'scripts', 'sync_models_config.py')
+# Compute paths - use absolute paths to avoid issues with relative path resolution
+def _get_json_path():
+    """Get absolute path to models_config.json"""
+    # Try using __file__ from current module
+    try:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        json_path = os.path.join(root, 'connector', 'models_config.json')
+        if os.path.exists(json_path):
+            return json_path
+    except Exception:
+        pass
+
+    # Fallback: try from PYTHONPATH or known locations
+    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
+        json_path = os.path.join(base_path, 'app', 'connector', 'models_config.json')
+        if os.path.exists(json_path):
+            return json_path
+
+    # Return best guess
+    return os.path.join('/fastApiProject', 'app', 'connector', 'models_config.json')
+
+def _get_sync_script():
+    """Get absolute path to sync_models_config.py"""
+    try:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
+        if os.path.exists(script):
+            return script
+    except Exception:
+        pass
+
+    # Fallback
+    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
+        script = os.path.join(base_path, 'scripts', 'sync_models_config.py')
+        if os.path.exists(script):
+            return script
+
+    return os.path.join('/fastApiProject', 'scripts', 'sync_models_config.py')
+
+JSON_PATH = _get_json_path()
+SYNC_SCRIPT = _get_sync_script()
 
 
 class ModelsConfigService:
@@ -136,10 +174,36 @@ class ModelsConfigService:
             with open(JSON_PATH, 'r', encoding='utf-8') as f:
                 data = json.load(f)
 
-            # Find and update model
+            logger.debug(f"Loaded JSON config, type: {type(data)}")
+
+            # Handle both array format and object format with "models" key
             found = False
-            for model in data:
-                if model.get('model_id') == model_id or model.get('model_path') == model_id:
+            models_list = []
+
+            if isinstance(data, list):
+                # Format: direct array of models
+                logger.debug(f"Config is array format with {len(data)} items")
+                models_list = data
+            elif isinstance(data, dict):
+                if 'models' in data:
+                    # Format: object with "models" key
+                    logger.debug(f"Config is dict with 'models' key, {len(data['models'])} models")
+                    models_list = data['models']
+                else:
+                    logger.error(f"Config dict has keys: {list(data.keys())}")
+                    raise ValidationException(
+                        message="Invalid configuration file structure",
+                        log_details=f"Config file dict should have 'models' key. Has keys: {list(data.keys())}"
+                    )
+            else:
+                raise ValidationException(
+                    message="Invalid configuration file structure",
+                    log_details=f"Config file should be array or object with 'models' key, got {type(data)}"
+                )
+
+            # Update model in the list
+            for model in models_list:
+                if isinstance(model, dict) and (model.get('model_id') == model_id or model.get('model_path') == model_id):
                     model['is_active'] = is_active
                     found = True
                     break
@@ -181,7 +245,9 @@ class ModelsConfigService:
             # Run sync script with --apply
             env = os.environ.copy()
             # PYTHONPATH must point to /fastApiProject for app imports
-            env['PYTHONPATH'] = ROOT
+            # Extract /fastApiProject from JSON_PATH which is /fastApiProject/app/connector/models_config.json
+            app_root = os.path.dirname(os.path.dirname(os.path.dirname(JSON_PATH)))  # Get /fastApiProject
+            env['PYTHONPATH'] = app_root
 
             result = subprocess.run(
                 ['python', SYNC_SCRIPT, '--apply'],
