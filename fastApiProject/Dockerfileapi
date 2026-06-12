@@ -1,5 +1,5 @@
 # Multi-stage build for FastAPI - optimized for faster rebuilds
-from python:3.10-slim as base
+FROM python:3.10-slim AS base
 
 WORKDIR /fastApiProject
 
@@ -13,7 +13,7 @@ RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r $REQUIREMENTS_FILE
 
 # Application layer
-from base as app
+FROM base AS app
 
 COPY . /fastApiProject
 

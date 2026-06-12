@@ -1,5 +1,5 @@
 # Utiliser une image Node.js spécifique comme image de base
-from node:18.17.0 as builder
+FROM node:18.17.0 AS builder
 
 # Définir le répertoire de travail dans le conteneur
 WORKDIR /app
@@ -21,7 +21,7 @@ COPY . .
 RUN npm run build
 
 # Étape de production
-from node:18.17.0 as runner
+FROM node:18.17.0 AS runner
 
 # Définir le répertoire de travail dans le conteneur
 WORKDIR /app
