@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
+from bson import ObjectId
+from bson.errors import InvalidId
 from app.models.organismes_model import Organisme, OrganismeUpdate
 from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
@@ -77,6 +79,12 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
         dict: Les données de l'organisme trouvé.
     """
     try:
+        # Validate ObjectId format
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
+    try:
         org = organisme_service.get_organisme(org_id)
         if not org:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
@@ -104,6 +112,12 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     Returns:
         dict: Les données de l'organisme après mise à jour.
     """
+    try:
+        # Validate ObjectId format
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
     try:
         updated = organisme_service.update_organisme(org_id, update_data)
         if not updated:
@@ -133,6 +147,12 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         dict: Un message confirmant la suppression de l'organisme.
     """
     try:
+        # Validate ObjectId format
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
+    try:
         result = organisme_service.delete_organisme(org_id)
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
@@ -142,16 +162,20 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     except Exception as e:
         logger.error(f"Error deleting organisme {org_id}: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")
-    except Exception as e:
-        logger.error(f"Error deleting organisme {org_id}: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")
 
 
 @router.post("/{org_id}/groups", response_model=GroupDisplay)
 async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends(get_current_superadmin)):
     """Ajoute un groupe à un organisme."""
+    try:
+        # Validate ObjectId format
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
     # Check organism existence
-    org = crud.get_organisme(org_id)
+    org = organisme_service.get_organisme(org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
     created = group_service.add_group(org_id, group.name)
@@ -160,11 +184,23 @@ async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends
 @router.get("/{org_id}/groups", response_model=List[GroupDisplay])
 async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """Liste les groupes d'un organisme."""
+    try:
+        # Validate ObjectId format
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
     return group_service.list_groups(org_id)
 
 @router.delete("/{org_id}/groups/{group_name}", status_code=204)
 async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends(get_current_superadmin)):
     """Supprime un groupe d'un organisme."""
+    try:
+        # Validate ObjectId format
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
     deleted = group_service.delete_group(org_id, group_name)
     if not deleted:
         raise HTTPException(status_code=404, detail="Groupe non trouvé")

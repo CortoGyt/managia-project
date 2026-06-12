@@ -271,7 +271,7 @@ class TestOrganismeCRUD:
     def test_delete_nonexistent_organisme(self, client, superadmin_headers):
         """Verify 404 when deleting non-existent organisation."""
         fake_id = "000000000000000000000000"
-        response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)
+        response = client.delete(f"/organismes/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
     def test_delete_organisme_forbidden_for_formateur(self, client, formateur_headers):
