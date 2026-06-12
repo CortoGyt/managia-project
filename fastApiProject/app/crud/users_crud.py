@@ -8,6 +8,7 @@ from app.core.security import verify_password, hash_password
 from app.core.logger import get_logger
 from app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
 from app.core.error_handler import log_security_event, log_database_error
+from app.utils.id_utils import to_object_id
 
 logger = get_logger(__name__)
 
@@ -16,7 +17,7 @@ class UserCRUD(BaseCRUD):
         self.db = MongoAccess().users_collection
 
     def create_user(self, user_data: UserCreate):
-        """Creates a user with normalized lowercase email."""
+        """Creates a user with normalized lowercase email and ObjectId for IDs."""
         normalized_email = user_data.email.lower()
 
         if self.db.find_one({"email": normalized_email}):
@@ -37,6 +38,12 @@ class UserCRUD(BaseCRUD):
 
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
             user_data_dict["roles"] = [DEFAULT_ROLE]
+
+        # Convert string IDs to ObjectId for MongoDB storage (Option C)
+        if user_data_dict.get("organism_id"):
+            user_data_dict["organism_id"] = to_object_id(user_data_dict["organism_id"])
+        if user_data_dict.get("group_id"):
+            user_data_dict["group_id"] = to_object_id(user_data_dict["group_id"])
 
         try:
             result = self.db.insert_one(user_data_dict)
