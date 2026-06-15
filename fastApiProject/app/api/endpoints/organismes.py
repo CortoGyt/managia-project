@@ -12,6 +12,7 @@ from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
 from app.core.exceptions import ResourceNotFoundException
 from app.services.organisme_service import organisme_service
+from app.services.preferences_service import preferences_service
 from app.services.group_service import GroupService
 from app.models.group_model import GroupCreate, GroupDisplay
 
@@ -75,6 +76,13 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         result = organisme_service.create_organisme(org_data)
         org_id = result.get("_id")
         created_org_id = org_id
+
+        # Create default preferences for the new organisation
+        try:
+            await preferences_service.create_default_preferences(org_id)
+            logger.info(f"Default preferences created for org {org_id}")
+        except Exception as e:
+            logger.warning(f"Failed to create default preferences for org {org_id}: {e}")
 
         # Handle admin assignment if provided
         if admin_assignment:

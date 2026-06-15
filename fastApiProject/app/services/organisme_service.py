@@ -46,10 +46,10 @@ class OrganismeService:
             try:
                 org_id = result.get("_id")
                 if org_id:
-                    await preferences_service.create_default_preferences(org_id)
-                    logger.info(f"Default preferences created for new org: {org_id}")
+                    # Note: Async preference creation handled in endpoint layer
+                    logger.debug(f"Organisme created: {org_id}, preferences will be created by endpoint")
             except Exception as e:
-                logger.warning(f"Failed to create default preferences for org {result.get('_id')}: {e}")
+                logger.warning(f"Error processing organisme creation for {result.get('_id')}: {e}")
 
             return result
         except Exception as e:
