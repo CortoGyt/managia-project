@@ -46,7 +46,7 @@ class OrganismeService:
             try:
                 org_id = result.get("_id")
                 if org_id:
-                    preferences_service.create_default_preferences(org_id)
+                    await preferences_service.create_default_preferences(org_id)
                     logger.info(f"Default preferences created for new org: {org_id}")
             except Exception as e:
                 logger.warning(f"Failed to create default preferences for org {result.get('_id')}: {e}")

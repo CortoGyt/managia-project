@@ -113,7 +113,11 @@ if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not setti
 
 
 def load_model_config() -> dict:
-    """Load model configuration from models_config.json (with legacy fallback)."""
+    """Load model configuration from models_config.json (with legacy fallback).
+
+    Returns sensible defaults if file not found (for tests/CI where models are
+    seeded directly into MongoDB).
+    """
     import json
 
     connector_dir = os.path.join(os.path.dirname(__file__), '..', 'connector')
@@ -121,10 +125,16 @@ def load_model_config() -> dict:
     legacy_path = os.path.join(connector_dir, 'model_config.json')
 
     config_path = preferred_path if os.path.exists(preferred_path) else legacy_path
+
     if not os.path.exists(config_path):
-        raise FileNotFoundError(
-            f"models_config.json not found at {preferred_path} and legacy model_config.json not found at {legacy_path}"
+        # Return defaults for test/CI environments where models are seeded in MongoDB
+        import logging
+        logger = logging.getLogger("app.core.config")
+        logger.warning(
+            f"models_config.json not found at {preferred_path}. "
+            "Returning empty defaults (models should be available in MongoDB)."
         )
+        return {"defaults": {}}
 
     with open(config_path, 'r', encoding='utf-8') as f:
         return json.load(f)
