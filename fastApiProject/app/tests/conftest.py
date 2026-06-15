@@ -322,6 +322,53 @@ def setup_test_models(mongo_access_session):
         logger.warning(f"Skipping test models setup: {e}")
         yield []
 
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_test_models):
+    """Creates default preferences for the test organization with all models."""
+    try:
+        mongo = mongo_access_session
+
+        # Get all active models from the test models collection
+        active_models = list(mongo.models_config_collection.find({"is_active": True}))
+        allowed_model_ids = [model["model_id"] for model in active_models]
+
+        # Check if preferences already exist for the test org
+        original_prefs = mongo.preference_collection.find_one({"organism_id": ID_ORG_TEST})
+
+        # Create/update preferences with all active models allowed
+        if allowed_model_ids:
+            mongo.preference_collection.update_one(
+                {"organism_id": ID_ORG_TEST},
+                {
+                    "$set": {
+                        "organism_id": ID_ORG_TEST,
+                        "allowed_models": allowed_model_ids,
+                        "created_at": datetime.utcnow(),
+                        "updated_at": datetime.utcnow()
+                    }
+                },
+                upsert=True
+            )
+
+        yield
+
+        # Restore original preferences if they existed, otherwise remove test preferences
+        if original_prefs:
+            restore_prefs = dict(original_prefs)
+            restore_prefs.pop("_id", None)
+            mongo.preference_collection.update_one(
+                {"organism_id": ID_ORG_TEST},
+                {"$set": restore_prefs},
+                upsert=True,
+            )
+        else:
+            mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
+
+    except Exception as e:
+        logger = get_logger(__name__)
+        logger.warning(f"Skipping test org preferences setup: {e}")
+        yield
+
 @pytest.fixture
 def client():
     # Import `app` lazily to avoid initializing the full application (and
