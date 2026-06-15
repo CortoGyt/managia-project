@@ -95,7 +95,7 @@ class PreferencesCRUD(BaseCRUD):
             # If no defaults from file, try loading all active models from DB
             if not defaults:
                 try:
-                    from app.database import mongo
+                    mongo = MongoAccess()
                     models = mongo.models_config_collection.find({"is_active": True})
                     defaults = [m.get("model_id") for m in models if m.get("model_id")]
                     logger.info(f"No defaults in config file, loaded {len(defaults)} active models from DB")

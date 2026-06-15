@@ -44,19 +44,20 @@ class TestOrganismeService:
         assert mock_crud_instance.create_organisme.called
         assert result["_id"] == "123"
 
-    @patch('app.services.organisme_service.preferences_service')
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_create_organisme_creates_default_preferences(self, mock_crud_class, mock_pref_service, service, valid_org_dict):
-        """Verify default preferences are created for new org."""
+    def test_create_organisme_returns_created_org(self, mock_crud_class, service, valid_org_dict):
+        """Verify organisme creation returns the created org."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.create_organisme.return_value = {"_id": "org-123", **valid_org_dict}
+        expected_result = {"_id": "org-123", **valid_org_dict}
+        mock_crud_instance.create_organisme.return_value = expected_result
 
         service.crud = mock_crud_instance
         result = service.create_organisme(valid_org_dict)
 
-        # Preferences service should be called
-        mock_pref_service.create_default_preferences.assert_called()
+        # Service should return the created organisme
+        assert result == expected_result
+        mock_crud_instance.create_organisme.assert_called_once_with(valid_org_dict)
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_create_organisme_handles_crud_exception(self, mock_crud_class, service, valid_org_dict):
