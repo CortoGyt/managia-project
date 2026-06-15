@@ -1,13 +1,45 @@
 import os
 from typing import Optional
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from pydantic import SecretStr, ConfigDict
 from pydantic_settings import BaseSettings
 
 
-env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.env')
-load_dotenv(env_path)
+def _load_layered_env() -> None:
+    """Load layered env files without overriding real process env.
+
+    Priority (highest to lowest):
+    1) Existing process env (docker, shell exports, CI)
+    2) .env.<APP_ENV> (e.g. .env.dev / .env.prod)
+    3) Shared .env
+    """
+    project_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+    shared_env_path = os.path.join(project_root, '.env')
+
+    shared_values = {}
+    if os.path.exists(shared_env_path):
+        shared_values = dotenv_values(shared_env_path)
+
+    app_env = (os.getenv("APP_ENV") or shared_values.get("APP_ENV") or "dev").strip().lower()
+    specific_env_path = os.path.join(project_root, f'.env.{app_env}')
+
+    specific_values = {}
+    if os.path.exists(specific_env_path):
+        specific_values = dotenv_values(specific_env_path)
+
+    merged_values = {}
+    merged_values.update(shared_values)
+    merged_values.update(specific_values)
+
+    for key, value in merged_values.items():
+        if value is None:
+            continue
+        if key not in os.environ:
+            os.environ[key] = str(value)
+
+
+_load_layered_env()
 
 
 class Settings(BaseSettings):
@@ -81,12 +113,18 @@ if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not setti
 
 
 def load_model_config() -> dict:
-    """Load model configuration from model_config.json"""
+    """Load model configuration from models_config.json (with legacy fallback)."""
     import json
-    config_path = os.path.join(os.path.dirname(__file__), '..', 'connector', 'model_config.json')
 
+    connector_dir = os.path.join(os.path.dirname(__file__), '..', 'connector')
+    preferred_path = os.path.join(connector_dir, 'models_config.json')
+    legacy_path = os.path.join(connector_dir, 'model_config.json')
+
+    config_path = preferred_path if os.path.exists(preferred_path) else legacy_path
     if not os.path.exists(config_path):
-        raise FileNotFoundError(f"model_config.json not found at {config_path}")
+        raise FileNotFoundError(
+            f"models_config.json not found at {preferred_path} and legacy model_config.json not found at {legacy_path}"
+        )
 
     with open(config_path, 'r', encoding='utf-8') as f:
         return json.load(f)

@@ -1,58 +1,61 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
-import { Building2, Plus, Edit2, Trash2, X, CheckCircle, AlertCircle, Save } from "lucide-react";
+import { Building2, Plus, AlertCircle, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import OrganisationsList from "./organisations-management/organisations-list";
+import OrganisationFormCard from "./organisations-management/organisation-form-card";
+import SelectedOrganisationAdmins from "./organisations-management/selected-organisation-admins";
+import {
+  Admin,
+  AdminAssignmentState,
+  Organisme,
+  OrganisationFormData,
+} from "./organisations-management/types";
 
-interface Organisme {
-  _id: string;
-  nom: string;
-  adresse: string;
-  ville: string;
-  code_postal: string;
-  contact: string;
-  created_at?: string;
-}
+const initialFormData: OrganisationFormData = {
+  nom: "",
+  adresse: "",
+  ville: "",
+  code_postal: "",
+  contact: "",
+};
 
 const OrganisationsManagement: React.FC = () => {
   const authFetch = useAuthFetch();
 
-  // State
   const [organismes, setOrganismes] = useState<Organisme[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState<OrganisationFormData>(initialFormData);
+  const [adminAssignment, setAdminAssignment] = useState<AdminAssignmentState>({ mode: "none" });
+  const [eligibleAdmins, setEligibleAdmins] = useState<Admin[]>([]);
+  const [loadingAdmins, setLoadingAdmins] = useState(false);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("");
+  const [selectedOrgAdmins, setSelectedOrgAdmins] = useState<Admin[]>([]);
+  const [loadingSelectedOrgAdmins, setLoadingSelectedOrgAdmins] = useState(false);
 
-  const [formData, setFormData] = useState({
-    nom: "",
-    adresse: "",
-    ville: "",
-    code_postal: "",
-    contact: "",
-  });
-
-  // Fetch organismes
   const fetchOrganismes = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const result = await authFetch<Organisme[]>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
-        { method: "GET" }
-      );
+      const result = await authFetch<Organisme[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
+        method: "GET",
+      });
 
       if (!result.success || !result.data) {
         throw new Error(result.error || "Failed to fetch organismes");
       }
 
-      setOrganismes(result.data);
+      const organisations = result.data || [];
+      setOrganismes(organisations);
+      setSelectedOrgId((previous) => previous || organisations[0]?._id || "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading organismes");
       console.error("Error fetching organismes:", err);
@@ -61,34 +64,121 @@ const OrganisationsManagement: React.FC = () => {
     }
   }, [authFetch]);
 
+  const fetchSelectedOrgAdmins = useCallback(async (orgId: string) => {
+    if (!orgId) {
+      setSelectedOrgAdmins([]);
+      return;
+    }
+
+    try {
+      setLoadingSelectedOrgAdmins(true);
+      const result = await authFetch<Admin[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/admins`, {
+        method: "GET",
+      });
+
+      setSelectedOrgAdmins(result.success && result.data ? result.data : []);
+    } catch (err) {
+      console.error("Error fetching selected organisation admins:", err);
+      setSelectedOrgAdmins([]);
+    } finally {
+      setLoadingSelectedOrgAdmins(false);
+    }
+  }, [authFetch]);
+
+  const fetchEligibleAdmins = useCallback(async () => {
+    try {
+      setLoadingAdmins(true);
+      const result = await authFetch<Admin[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/admin-candidates`, {
+        method: "GET",
+      });
+
+      if (!result.success || !result.data) {
+        throw new Error(result.error || "Failed to fetch admins");
+      }
+
+      setEligibleAdmins(result.data);
+    } catch (err) {
+      console.error("Error fetching admins:", err);
+      setEligibleAdmins([]);
+    } finally {
+      setLoadingAdmins(false);
+    }
+  }, [authFetch]);
+
   useEffect(() => {
     fetchOrganismes();
   }, [fetchOrganismes]);
 
-  // Create organisme
+  useEffect(() => {
+    if (isCreating && adminAssignment.mode === "link_existing") {
+      fetchEligibleAdmins();
+    }
+  }, [isCreating, adminAssignment.mode, fetchEligibleAdmins]);
+
+  useEffect(() => {
+    if (selectedOrgId) {
+      fetchSelectedOrgAdmins(selectedOrgId);
+    } else {
+      setSelectedOrgAdmins([]);
+    }
+  }, [selectedOrgId, fetchSelectedOrgAdmins]);
+
   const handleCreate = async () => {
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact) {
       setError("All fields are required");
       return;
     }
 
+    if (adminAssignment.mode === "link_existing" && !adminAssignment.admin_user_id) {
+      setError("Please select an admin to assign");
+      return;
+    }
+
+    if (adminAssignment.mode === "create_new") {
+      if (!adminAssignment.email || !adminAssignment.prenom || !adminAssignment.nom) {
+        setError("First name, last name, and email are required for admin creation");
+        return;
+      }
+      if (adminAssignment.password && adminAssignment.password.length < 8) {
+        setError("If provided, password must be at least 8 characters");
+        return;
+      }
+    }
+
     try {
       setError(null);
-      const result = await authFetch<Organisme>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
-        {
-          method: "POST",
-          body: JSON.stringify(formData),
-        }
-      );
+
+      const payload: Record<string, unknown> = {
+        ...formData,
+        admin_assignment:
+          adminAssignment.mode === "none"
+            ? { mode: "none" }
+            : adminAssignment.mode === "link_existing"
+              ? { mode: "link_existing", admin_user_id: adminAssignment.admin_user_id }
+              : {
+                  mode: "create_new",
+                  email: adminAssignment.email,
+                  password: adminAssignment.password,
+                  prenom: adminAssignment.prenom,
+                  nom: adminAssignment.nom,
+                },
+      };
+
+      const result = await authFetch<Organisme>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
 
       if (!result.success) {
         throw new Error(result.error || "Failed to create organisme");
       }
 
-      setSuccessMessage("Organisme created successfully!");
+      setSuccessMessage(
+        "Organisme created successfully!" + (adminAssignment.mode !== "none" ? " Admin assigned." : "")
+      );
       setTimeout(() => setSuccessMessage(null), 3000);
-      setFormData({ nom: "", adresse: "", ville: "", code_postal: "", contact: "" });
+      setFormData(initialFormData);
+      setAdminAssignment({ mode: "none" });
       setIsCreating(false);
       await fetchOrganismes();
     } catch (err) {
@@ -96,7 +186,6 @@ const OrganisationsManagement: React.FC = () => {
     }
   };
 
-  // Update organisme
   const handleUpdate = async (org: Organisme) => {
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact) {
       setError("All fields are required");
@@ -105,13 +194,10 @@ const OrganisationsManagement: React.FC = () => {
 
     try {
       setError(null);
-      const result = await authFetch<Organisme>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${org._id}`,
-        {
-          method: "PUT",
-          body: JSON.stringify(formData),
-        }
-      );
+      const result = await authFetch<Organisme>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${org._id}`, {
+        method: "PUT",
+        body: JSON.stringify(formData),
+      });
 
       if (!result.success) {
         throw new Error(result.error || "Failed to update organisme");
@@ -119,7 +205,7 @@ const OrganisationsManagement: React.FC = () => {
 
       setSuccessMessage("Organisme updated successfully!");
       setTimeout(() => setSuccessMessage(null), 3000);
-      setFormData({ nom: "", adresse: "", ville: "", code_postal: "", contact: "" });
+      setFormData(initialFormData);
       setEditingId(null);
       await fetchOrganismes();
     } catch (err) {
@@ -127,16 +213,12 @@ const OrganisationsManagement: React.FC = () => {
     }
   };
 
-  // Delete organisme
-  const handleDelete = async (org_id: string) => {
+  const handleDelete = async (orgId: string) => {
     if (!confirm("Are you sure you want to delete this organisme?")) return;
 
     try {
       setError(null);
-      const result = await authFetch(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${org_id}`,
-        { method: "DELETE" }
-      );
+      const result = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}`, { method: "DELETE" });
 
       if (!result.success) {
         throw new Error(result.error || "Failed to delete organisme");
@@ -144,13 +226,15 @@ const OrganisationsManagement: React.FC = () => {
 
       setSuccessMessage("Organisme deleted successfully!");
       setTimeout(() => setSuccessMessage(null), 3000);
+      if (selectedOrgId === orgId) {
+        setSelectedOrgId("");
+      }
       await fetchOrganismes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error deleting organisme");
     }
   };
 
-  // Edit organisme
   const startEdit = (org: Organisme) => {
     setFormData({
       nom: org.nom,
@@ -160,12 +244,13 @@ const OrganisationsManagement: React.FC = () => {
       contact: org.contact,
     });
     setEditingId(org._id);
+    setSelectedOrgId(org._id);
     setIsCreating(false);
   };
 
-  // Cancel edit/create
   const handleCancel = () => {
-    setFormData({ nom: "", adresse: "", ville: "", code_postal: "", contact: "" });
+    setFormData(initialFormData);
+    setAdminAssignment({ mode: "none" });
     setEditingId(null);
     setIsCreating(false);
     setError(null);
@@ -179,9 +264,10 @@ const OrganisationsManagement: React.FC = () => {
     );
   }
 
+  const currentEditingOrg = editingId ? organismes.find((org) => org._id === editingId) || null : null;
+
   return (
     <div className="space-y-8 w-full">
-      {/* Header */}
       <div>
         <div className="flex items-center gap-3 mb-2">
           <Building2 className="h-8 w-8 text-blue-600 dark:text-blue-400" />
@@ -190,7 +276,6 @@ const OrganisationsManagement: React.FC = () => {
         <p className="text-slate-600 dark:text-slate-400">Create, update, and manage your organizations</p>
       </div>
 
-      {/* Error Message */}
       {error && (
         <Card className="p-4 border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950">
           <div className="flex items-start gap-3">
@@ -200,7 +285,6 @@ const OrganisationsManagement: React.FC = () => {
         </Card>
       )}
 
-      {/* Success Message */}
       {successMessage && (
         <Card className="p-4 border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950">
           <div className="flex items-center gap-3">
@@ -210,105 +294,28 @@ const OrganisationsManagement: React.FC = () => {
         </Card>
       )}
 
-      {/* Form Card */}
+      <SelectedOrganisationAdmins
+        organismes={organismes}
+        selectedOrgId={selectedOrgId}
+        onSelectedOrgIdChange={setSelectedOrgId}
+        selectedOrgAdmins={selectedOrgAdmins}
+        loadingSelectedOrgAdmins={loadingSelectedOrgAdmins}
+      />
+
       {(isCreating || editingId) && (
-        <Card className="p-8 shadow-lg">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-6">
-            {editingId ? "Edit Organisation" : "Create New Organisation"}
-          </h3>
-
-          <div className="space-y-6">
-            {/* Organisation Name */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Organisation Name *
-              </label>
-              <Input
-                type="text"
-                value={formData.nom}
-                onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
-                placeholder="e.g., Tech Academy Paris"
-                className="w-full"
-                required
-              />
-            </div>
-
-            {/* Address */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Address *
-              </label>
-              <Input
-                type="text"
-                value={formData.adresse}
-                onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
-                placeholder="e.g., 123 Rue de la Paix"
-                className="w-full"
-                required
-              />
-            </div>
-
-            {/* City & Postal Code */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                  City *
-                </label>
-                <Input
-                  type="text"
-                  value={formData.ville}
-                  onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
-                  placeholder="e.g., Paris"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                  Postal Code *
-                </label>
-                <Input
-                  type="text"
-                  value={formData.code_postal}
-                  onChange={(e) => setFormData({ ...formData, code_postal: e.target.value })}
-                  placeholder="e.g., 75001"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Contact Email */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Contact Email *
-              </label>
-              <Input
-                type="email"
-                value={formData.contact}
-                onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-                placeholder="e.g., contact@organisation.com"
-                className="w-full"
-                required
-              />
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex gap-3 justify-end pt-4">
-              <Button variant="outline" onClick={handleCancel}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => (editingId ? handleUpdate(organismes.find((o) => o._id === editingId)!) : handleCreate())}
-                className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                {editingId ? "Update" : "Create"}
-              </Button>
-            </div>
-          </div>
-        </Card>
+        <OrganisationFormCard
+          isEditing={Boolean(editingId)}
+          formData={formData}
+          setFormData={setFormData}
+          adminAssignment={adminAssignment}
+          setAdminAssignment={setAdminAssignment}
+          eligibleAdmins={eligibleAdmins}
+          loadingAdmins={loadingAdmins}
+          onCancel={handleCancel}
+          onSubmit={() => (editingId && currentEditingOrg ? handleUpdate(currentEditingOrg) : handleCreate())}
+        />
       )}
 
-      {/* Create Button */}
       {!isCreating && !editingId && (
         <Button onClick={() => setIsCreating(true)} className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white">
           <Plus className="h-4 w-4 mr-2" />
@@ -316,55 +323,9 @@ const OrganisationsManagement: React.FC = () => {
         </Button>
       )}
 
-      {/* Existing Organisations */}
       <div>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-4">Existing Organisations</h2>
-
-        {organismes.length > 0 ? (
-          <div className="grid gap-4">
-            {organismes.map((org) => (
-              <Card key={org._id} className="p-4 hover:shadow-md dark:hover:shadow-lg transition-shadow">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-slate-900 dark:text-slate-100">{org.nom}</h3>
-                    <div className="text-sm text-slate-600 dark:text-slate-400 mt-2 space-y-1">
-                      <p>📍 {org.adresse}</p>
-                      <p>🏙️ {org.ville}, {org.code_postal}</p>
-                      <p>📧 {org.contact}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2 flex-shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => startEdit(org)}
-                      className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(org._id)}
-                      className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-                {org.created_at && (
-                  <div className="text-xs text-slate-500 dark:text-slate-500 mt-3">
-                    Created: {new Date(org.created_at).toLocaleDateString()}
-                  </div>
-                )}
-              </Card>
-            ))}
-          </div>
-        ) : (
-          <Card className="p-8 text-center text-muted-foreground">
-            <p>No organisations yet. Create your first one above!</p>
-          </Card>
-        )}
+        <OrganisationsList organismes={organismes} onEdit={startEdit} onDelete={handleDelete} />
       </div>
     </div>
   );

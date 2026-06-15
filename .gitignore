@@ -38,3 +38,5 @@ md_ressources/*
 !md_ressources/README.md
 notes/
 md_ressources/
+.env.prod
+.env.dev

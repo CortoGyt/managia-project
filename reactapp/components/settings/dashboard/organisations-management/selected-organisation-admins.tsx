@@ -1,0 +1,132 @@
+"use client";
+
+import React from "react";
+import { AlertCircle, Shield } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Admin, Organisme } from "./types";
+
+interface SelectedOrganisationAdminsProps {
+  organismes: Organisme[];
+  selectedOrgId: string;
+  onSelectedOrgIdChange: (orgId: string) => void;
+  selectedOrgAdmins: Admin[];
+  loadingSelectedOrgAdmins: boolean;
+}
+
+const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
+  organismes,
+  selectedOrgId,
+  onSelectedOrgIdChange,
+  selectedOrgAdmins,
+  loadingSelectedOrgAdmins,
+}) => {
+  const selectedOrg = organismes.find((org) => org._id === selectedOrgId) || null;
+
+  return (
+    <Card className="p-6 shadow-lg border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-5">
+        <div>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Organisation Admins</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">Select an organisation to view the linked admins below.</p>
+        </div>
+
+        <div className="min-w-[280px]">
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Selected Organisation</label>
+          <select
+            value={selectedOrgId}
+            onChange={(e) => onSelectedOrgIdChange(e.target.value)}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-slate-900 dark:text-slate-100 dark:bg-gray-700 dark:border-gray-600"
+          >
+            <option value="">-- Select an organisation --</option>
+            {organismes.map((org) => (
+              <option key={org._id} value={org._id}>
+                {org.nom}
+                {org.ville ? ` - ${org.ville}` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {selectedOrg ? (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 p-4">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <h4 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{selectedOrg.nom}</h4>
+                <div className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400">
+                  <p>📍 {selectedOrg.adresse}</p>
+                  <p>🏙️ {selectedOrg.ville}, {selectedOrg.code_postal}</p>
+                  <p>📧 {selectedOrg.contact}</p>
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-500 dark:text-slate-500">
+                {selectedOrg.created_at && <p>Created: {new Date(selectedOrg.created_at).toLocaleDateString()}</p>}
+                {selectedOrg.admin_ids?.length ? <p className="mt-1">{selectedOrg.admin_ids.length} linked admin{selectedOrg.admin_ids.length > 1 ? "s" : ""}</p> : <p className="mt-1">No linked admins yet</p>}
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+            <div className="border-b border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <h4 className="font-semibold text-slate-900 dark:text-slate-100">Linked Admins</h4>
+              </div>
+            </div>
+
+            {loadingSelectedOrgAdmins ? (
+              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">Loading admins...</div>
+            ) : selectedOrgAdmins.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-white dark:bg-slate-900">
+                    <tr className="border-b border-slate-200 dark:border-slate-700">
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Name</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Email</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Status</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Primary</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-950">
+                    {selectedOrgAdmins.map((admin) => (
+                      <tr key={admin._id} className="hover:bg-slate-50 dark:hover:bg-slate-900/60">
+                        <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-100">
+                          {admin.prenom || admin.nom ? `${admin.prenom || ""} ${admin.nom || ""}`.trim() : "Unnamed admin"}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{admin.email}</td>
+                        <td className="px-4 py-3 text-sm">
+                          {admin.is_active ? (
+                            <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Inactive</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          {admin.is_primary ? (
+                            <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">Primary</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">No admins linked to this organisation yet.</div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-6 text-sm text-slate-600 dark:text-slate-400">
+          Choose an organisation above to inspect its linked admins.
+        </div>
+      )}
+    </Card>
+  );
+};
+
+export default SelectedOrganisationAdmins;

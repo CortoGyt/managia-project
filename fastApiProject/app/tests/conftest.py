@@ -90,9 +90,21 @@ def setup_test_users(mongo_access_session):
     # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
     # integration tests can be collected without requiring DB.
     try:
+        test_emails = [
+            "test.superadmin@test.com",
+            "test.admin@test.com",
+            "test.formateur@test.com",
+            "test.forme@test.com"
+        ]
+
+        original_org_doc = mongo.organismes_collection.find_one({"_id": ID_ORG_TEST})
+        original_group_doc = mongo.group_collection.find_one({"_id": ID_GROUPE_TEST})
+        original_users_by_email = {}
+        for existing_user in mongo.users_collection.find({"email": {"$in": test_emails}}):
+            original_users_by_email[existing_user["email"]] = existing_user
+
         # 1. Create test organism (Option C: ObjectId in DB, strings in API)
-        mongo.organismes_collection.delete_many({"_id": ID_ORG_TEST})
-        mongo.organismes_collection.insert_one({
+        mongo.organismes_collection.replace_one({"_id": ID_ORG_TEST}, {
             "_id": ID_ORG_TEST,
             "nom": "Test Organization",
             "adresse": "1 Test Street",
@@ -100,18 +112,21 @@ def setup_test_users(mongo_access_session):
             "code_postal": "00000",
             "contact": "test@test.org",
             "created_at": datetime.utcnow()
-        })
+        }, upsert=True)
+
+        # Keep deterministic group reference available for test users.
+        mongo.group_collection.update_one(
+            {"_id": ID_GROUPE_TEST},
+            {"$setOnInsert": {
+                "_id": ID_GROUPE_TEST,
+                "name": "test-group",
+                "organism_id": ID_ORG_TEST,
+                "created_at": datetime.utcnow(),
+            }},
+            upsert=True,
+        )
 
         # 2. Create test users
-        # Only delete test users by email to avoid erasing real users
-        test_emails = [
-            "test.superadmin@test.com",
-            "test.admin@test.com",
-            "test.formateur@test.com",
-            "test.forme@test.com"
-        ]
-        mongo_access_session.users_collection.delete_many({"email": {"$in": test_emails}})
-
         test_users = [
             {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"]},
             {"email": "test.admin@test.com", "roles": ["Admin"]},
@@ -134,26 +149,61 @@ def setup_test_users(mongo_access_session):
             if "group_id" in user:
                 user_data["group_id"] = user["group_id"]
 
-            # Ensure no old user with same email remains
-            mongo.users_collection.delete_many({"email": user["email"]})
-            mongo.users_collection.insert_one(user_data)
+            mongo.users_collection.replace_one(
+                {"email": user["email"]},
+                user_data,
+                upsert=True,
+            )
             db_user = mongo.users_collection.find_one({"email": user["email"]})
             created_users[user["roles"][0].lower()] = db_user
 
-        return created_users
+        yield created_users
+
+        if original_org_doc:
+            restore_org = dict(original_org_doc)
+            restore_org.pop("_id", None)
+            mongo.organismes_collection.update_one(
+                {"_id": ID_ORG_TEST},
+                {"$set": restore_org},
+                upsert=True,
+            )
+        else:
+            mongo.organismes_collection.delete_one({"_id": ID_ORG_TEST})
+
+        for email in test_emails:
+            original_user = original_users_by_email.get(email)
+            if original_user:
+                restore_user = dict(original_user)
+                restore_user.pop("_id", None)
+                mongo.users_collection.update_one(
+                    {"email": email},
+                    {"$set": restore_user},
+                    upsert=True,
+                )
+            else:
+                mongo.users_collection.delete_one({"email": email})
+
+        if original_group_doc:
+            restore_group = dict(original_group_doc)
+            restore_group.pop("_id", None)
+            mongo.group_collection.update_one(
+                {"_id": ID_GROUPE_TEST},
+                {"$set": restore_group},
+                upsert=True,
+            )
+        else:
+            mongo.group_collection.delete_one({"_id": ID_GROUPE_TEST})
     except Exception as e:
         # Log and continue — some test runs (smoke only) may not have Mongo available
         logger = get_logger(__name__)
         logger.warning(f"Skipping DB test setup: {e}")
-        return {}
+        yield {}
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_models(mongo_access_session):
     """Seeds test models into models_config_collection once at session start."""
     try:
         mongo = mongo_access_session
-        # Clean up existing test models
-        mongo.models_config_collection.delete_many({"provider": {"$in": ["openai", "google", "mistral", "amazon"]}})
 
         # Seed test models matching model_config.json
         test_models = [
@@ -214,6 +264,11 @@ def setup_test_models(mongo_access_session):
             }
         ]
 
+        model_ids = [model["model_id"] for model in test_models]
+        original_models_by_id = {}
+        for existing_model in mongo.models_config_collection.find({"model_id": {"$in": model_ids}}):
+            original_models_by_id[existing_model["model_id"]] = existing_model
+
         for model in test_models:
             mongo.models_config_collection.update_one(
                 {"model_id": model["model_id"]},
@@ -221,11 +276,26 @@ def setup_test_models(mongo_access_session):
                 upsert=True
             )
 
-        return test_models
+        yield test_models
+
+        # Restore original docs if they existed before tests; otherwise remove test-only inserts.
+        for model in test_models:
+            model_id = model["model_id"]
+            original_model = original_models_by_id.get(model_id)
+            if original_model:
+                restore_doc = dict(original_model)
+                restore_doc.pop("_id", None)
+                mongo.models_config_collection.update_one(
+                    {"model_id": model_id},
+                    {"$set": restore_doc},
+                    upsert=True,
+                )
+            else:
+                mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
         logger = get_logger(__name__)
         logger.warning(f"Skipping test models setup: {e}")
-        return []
+        yield []
 
 @pytest.fixture
 def client():
@@ -353,7 +423,6 @@ def cleanup_after_test(mongo_access, doc_tracker):
 # ============================================================================
 # HELPER FIXTURES
 # ============================================================================
-
 @pytest.fixture
 def headers_superadmin(login_tokens):
     return {"Authorization": f"Bearer {login_tokens.get('superadmin')}"}
@@ -424,7 +493,6 @@ def admin_headers(login_tokens):
 
 @pytest.fixture
 def student_headers(login_tokens):
-    """Get auth headers for student (formé) user with organization context (Option C)."""
     token = login_tokens.get("student")
     if token:
         return {

@@ -2,10 +2,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from bson import ObjectId
 from bson.errors import InvalidId
-from app.models.organismes_model import Organisme, OrganismeUpdate
+from app.models.organismes_model import Organisme, OrganismeCreate, OrganismeUpdate
+from app.models.admin_assignment_model import (
+    AdminAssignmentLink, AdminAssignmentCreate, AdminAssignmentNone,
+    AdminAssignment, AdminDisplay
+)
 from app.api.dependencies import get_current_superadmin
 from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
+from app.core.exceptions import ResourceNotFoundException
 from app.services.organisme_service import organisme_service
 from app.services.group_service import GroupService
 from app.models.group_model import GroupCreate, GroupDisplay
@@ -16,26 +21,86 @@ logger = get_logger(__name__)
 group_service = GroupService()
 
 @router.post("/", response_model=dict)
-async def create_organisme(org: Organisme, user: UserDisplay = Depends(get_current_superadmin)):
+async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Crée un nouvel organisme dans la base de données.
+    Crée un nouvel organisme avec assignation optionnelle d'admin.
 
-    Cette opération est strictement réservée aux administrateurs possédant
-    le rôle SuperAdmin.
+    Admin assignment modes:
+    - link_existing: Link existing admin user to new org
+    - create_new: Create new admin user and link to new org
+    - none: Create org without admin (can add later)
 
     Args:
-        org (Organisme): Les données de l'organisme à créer (nom, adresse, etc.).
-        user (UserDisplay): L'utilisateur injecté par la dépendance de sécurité.
-
-    Raises:
-        HTTPException: Si l'utilisateur n'est pas autorisé ou si l'insertion échoue.
+        org_create (OrganismeCreate): Organisme data with optional admin_assignment
+        user (UserDisplay): Current superadmin user
 
     Returns:
-        dict: Un dictionnaire contenant les informations de l'organisme créé, incluant son identifiant unique.
+        dict: Created organisation with admin links
+
+    Raises:
+        HTTPException: If validation fails or database error occurs
     """
+    created_org_id = None
     try:
-        result = organisme_service.create_organisme(org.model_dump())
+        # Pre-validate admin assignment before creating org to avoid partial creation.
+        admin_assignment = org_create.admin_assignment
+        if isinstance(admin_assignment, AdminAssignmentCreate):
+            try:
+                organisme_service.users_crud.get_user_by_email(admin_assignment.email)
+                raise ValueError("An account with this admin email already exists")
+            except ResourceNotFoundException:
+                pass
+
+        elif isinstance(admin_assignment, AdminAssignmentLink):
+            candidate_admin = organisme_service.users_crud.get_user(admin_assignment.admin_user_id)
+            if not candidate_admin:
+                raise ValueError(f"Admin user not found: {admin_assignment.admin_user_id}")
+
+            candidate_roles = candidate_admin.get("roles", [])
+            has_admin_role = "Admin" in candidate_roles or "SuperAdmin" in candidate_roles
+            if not has_admin_role:
+                raise ValueError(
+                    f"User {admin_assignment.admin_user_id} does not have Admin or SuperAdmin role"
+                )
+
+        # Extract org data (excluding admin_assignment)
+        org_data = {
+            "nom": org_create.nom,
+            "adresse": org_create.adresse,
+            "ville": org_create.ville,
+            "code_postal": org_create.code_postal,
+            "contact": org_create.contact
+        }
+
+        result = organisme_service.create_organisme(org_data)
+        org_id = result.get("_id")
+        created_org_id = org_id
+
+        # Handle admin assignment if provided
+        if admin_assignment:
+
+            if isinstance(admin_assignment, AdminAssignmentLink):
+                result = organisme_service._link_existing_admin(org_id, admin_assignment.admin_user_id)
+                logger.info(f"Org {org_id} created with linked admin {admin_assignment.admin_user_id}")
+
+            elif isinstance(admin_assignment, AdminAssignmentCreate):
+                result = organisme_service._create_and_link_new_admin(org_id, admin_assignment)
+                logger.info(f"Org {org_id} created with new admin {admin_assignment.email}")
+
+            elif isinstance(admin_assignment, AdminAssignmentNone):
+                logger.info(f"Org {org_id} created without admin assignment")
+
         return result
+
+    except ValueError as e:
+        if created_org_id:
+            try:
+                organisme_service.delete_organisme(created_org_id)
+                logger.warning(f"Rolled back org {created_org_id} after admin assignment validation failure")
+            except Exception as rollback_error:
+                logger.error(f"Rollback failed for org {created_org_id}: {rollback_error}")
+        logger.error(f"Validation error creating organisme: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error creating organisme: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while creating the organisme")
@@ -205,3 +270,153 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
     if not deleted:
         raise HTTPException(status_code=404, detail="Groupe non trouvé")
     return None
+
+
+# Admin Management Endpoints
+
+@router.get("/{org_id}/admins", response_model=List[dict])
+async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+    """
+    Get all admins linked to an organisation.
+
+    Args:
+        org_id: Organisation ObjectId as string
+        user: Current superadmin user
+
+    Returns:
+        List[dict]: Admin users with is_primary flag
+
+    Raises:
+        HTTPException: If org not found or error occurs
+    """
+    try:
+        ObjectId(org_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
+    try:
+        admins = organisme_service.get_org_admins(org_id)
+        return admins
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error fetching org admins: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching admins")
+
+
+@router.post("/{org_id}/admins", response_model=dict)
+async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+    """
+    Add existing admin to organisation (post-creation).
+
+    Args:
+        org_id: Organisation ObjectId as string
+        admin_user_id: Admin user ObjectId as string
+        user: Current superadmin user
+
+    Returns:
+        dict: Updated organisation
+
+    Raises:
+        HTTPException: If user doesn't exist or validation fails
+    """
+    try:
+        ObjectId(org_id)
+        ObjectId(admin_user_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
+    try:
+        result = organisme_service.add_admin_to_org(org_id, admin_user_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error adding admin to org: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while adding admin")
+
+
+@router.delete("/{org_id}/admins/{admin_user_id}", response_model=dict)
+async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+    """
+    Remove admin from organisation with last-admin protection.
+
+    Args:
+        org_id: Organisation ObjectId as string
+        admin_user_id: Admin user ObjectId as string
+        user: Current superadmin user
+
+    Returns:
+        dict: Updated organisation
+
+    Raises:
+        HTTPException: If removal violates last-admin rule
+    """
+    try:
+        ObjectId(org_id)
+        ObjectId(admin_user_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
+    try:
+        result = organisme_service.remove_admin_from_org(org_id, admin_user_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error removing admin from org: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while removing admin")
+
+
+@router.post("/{org_id}/admins/{admin_user_id}/transfer-primary", response_model=dict)
+async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+    """
+    Transfer primary admin role to different admin.
+
+    Args:
+        org_id: Organisation ObjectId as string
+        admin_user_id: Admin user ObjectId as string
+        user: Current superadmin user
+
+    Returns:
+        dict: Updated organisation
+
+    Raises:
+        HTTPException: If new primary admin not linked to org
+    """
+    try:
+        ObjectId(org_id)
+        ObjectId(admin_user_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
+    try:
+        result = organisme_service.transfer_primary_admin(org_id, admin_user_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error transferring primary admin: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while transferring primary admin")
+
+
+@router.get("/admin-candidates", response_model=List[dict])
+async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmin)):
+    """
+    Get list of users eligible to be admins (with Admin role).
+
+    Args:
+        user: Current superadmin user
+
+    Returns:
+        List[dict]: Admin-capable users
+
+    Raises:
+        HTTPException: If error occurs
+    """
+    try:
+        admins = organisme_service.list_eligible_admins()
+        return admins
+    except Exception as e:
+        logger.error(f"Error fetching eligible admins: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while fetching eligible admins")

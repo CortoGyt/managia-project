@@ -24,9 +24,7 @@ interface ModelsByType {
 
 interface PreferencesResponse {
   organism_id: string;
-  text_models?: string[];
-  image_models?: string[];
-  video_models?: string[];
+  allowed_models?: string[];
   _id?: string;
 }
 
@@ -70,6 +68,7 @@ const ModelAllocationSettings: React.FC = () => {
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [showOrgDropdown, setShowOrgDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [allowedModels, setAllowedModels] = useState<string[]>([]);
 
   // Fetch all models by type
   const fetchModels = useCallback(async () => {
@@ -131,22 +130,23 @@ const ModelAllocationSettings: React.FC = () => {
       );
 
       if (result.success && result.data) {
-        setSelectedModels({
-          text: result.data.text_models || [],
-          image: result.data.image_models || [],
-          video: result.data.video_models || [],
-        });
+        setAllowedModels(result.data.allowed_models || []);
       }
     } catch (err) {
       console.error("Error fetching preferences:", err);
       // Don't show error if preferences don't exist yet (first time setup)
-      setSelectedModels({
-        text: [],
-        image: [],
-        video: [],
-      });
+      setAllowedModels([]);
     }
   }, [authFetch]);
+
+  useEffect(() => {
+    const nextSelected = {
+      text: models.text.filter((m) => allowedModels.includes(m.model_id)).map((m) => m.model_id),
+      image: models.image.filter((m) => allowedModels.includes(m.model_id)).map((m) => m.model_id),
+      video: models.video.filter((m) => allowedModels.includes(m.model_id)).map((m) => m.model_id),
+    };
+    setSelectedModels(nextSelected);
+  }, [allowedModels, models]);
 
   // Initialize: fetch models and get organization ID
   useEffect(() => {
@@ -163,13 +163,14 @@ const ModelAllocationSettings: React.FC = () => {
           if (currentOrgId) {
             setSelectedOrgId(currentOrgId);
             setOrgId(currentOrgId);
-            await Promise.all([fetchModels(), fetchPreferences(currentOrgId)]);
+            await fetchModels();
+            await fetchPreferences(currentOrgId);
           } else {
             // SuperAdmin without org - need to select one from dropdown
             setSelectedOrgId(null);
             setOrgId(null);
             await fetchModels();
-            setSelectedModels({ text: [], image: [], video: [] });
+            setAllowedModels([]);
           }
         } else {
           // Regular user - use their assigned org
@@ -182,11 +183,8 @@ const ModelAllocationSettings: React.FC = () => {
           setOrgId(currentOrgId);
           setSelectedOrgId(currentOrgId);
 
-          // Fetch both models and preferences in parallel
-          await Promise.all([
-            fetchModels(),
-            fetchPreferences(currentOrgId),
-          ]);
+          await fetchModels();
+          await fetchPreferences(currentOrgId);
         }
       } finally {
         setLoading(false);
@@ -245,10 +243,11 @@ const ModelAllocationSettings: React.FC = () => {
         {
           method: "PUT",
           body: JSON.stringify({
-            organism_id: selectedOrgId,
-            text_models: selectedModels.text,
-            image_models: selectedModels.image,
-            video_models: selectedModels.video,
+            allowed_models: Array.from(new Set([
+              ...selectedModels.text,
+              ...selectedModels.image,
+              ...selectedModels.video,
+            ])),
           }),
         }
       );

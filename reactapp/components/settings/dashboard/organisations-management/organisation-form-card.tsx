@@ -1,0 +1,223 @@
+"use client";
+
+import React from "react";
+import { AlertCircle, CheckCircle, Plus, Save, Shield, X } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Admin, AdminAssignmentState, AdminAssignmentMode, OrganisationFormData } from "./types";
+
+interface OrganisationFormCardProps {
+  isEditing: boolean;
+  formData: OrganisationFormData;
+  setFormData: React.Dispatch<React.SetStateAction<OrganisationFormData>>;
+  adminAssignment: AdminAssignmentState;
+  setAdminAssignment: React.Dispatch<React.SetStateAction<AdminAssignmentState>>;
+  eligibleAdmins: Admin[];
+  loadingAdmins: boolean;
+  onCancel: () => void;
+  onSubmit: () => void;
+}
+
+const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
+  isEditing,
+  formData,
+  setFormData,
+  adminAssignment,
+  setAdminAssignment,
+  eligibleAdmins,
+  loadingAdmins,
+  onCancel,
+  onSubmit,
+}) => {
+  return (
+    <Card className="p-8 shadow-lg">
+      <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-6">
+        {isEditing ? "Edit Organisation" : "Create New Organisation"}
+      </h3>
+
+      <div className="space-y-6">
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Organisation Name *</label>
+          <Input
+            type="text"
+            value={formData.nom}
+            onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
+            placeholder="e.g., Tech Academy Paris"
+            className="w-full"
+            required
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Address *</label>
+          <Input
+            type="text"
+            value={formData.adresse}
+            onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
+            placeholder="e.g., 123 Rue de la Paix"
+            className="w-full"
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">City *</label>
+            <Input
+              type="text"
+              value={formData.ville}
+              onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
+              placeholder="e.g., Paris"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Postal Code *</label>
+            <Input
+              type="text"
+              value={formData.code_postal}
+              onChange={(e) => setFormData({ ...formData, code_postal: e.target.value })}
+              placeholder="e.g., 75001"
+              required
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Contact Email *</label>
+          <Input
+            type="email"
+            value={formData.contact}
+            onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
+            placeholder="e.g., contact@organisation.com"
+            className="w-full"
+            required
+          />
+        </div>
+
+        {!isEditing && (
+          <div className="space-y-4">
+            <div className="border-t border-slate-200 dark:border-slate-700 pt-6" />
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              <h4 className="font-semibold text-slate-900 dark:text-slate-100">Admin Assignment (Optional)</h4>
+            </div>
+
+            <div className="space-y-3 bg-slate-50 dark:bg-slate-900/30 p-4 rounded-lg">
+              {(["none", "link_existing", "create_new"] as AdminAssignmentMode[]).map((mode) => (
+                <label key={mode} className="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                  <input
+                    type="radio"
+                    name="admin_mode"
+                    value={mode}
+                    checked={adminAssignment.mode === mode}
+                    onChange={(e) => setAdminAssignment({ mode: e.target.value as AdminAssignmentMode })}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {mode === "none" ? "No Admin (assign later)" : mode === "link_existing" ? "Link Existing Admin" : "Create New Admin"}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {adminAssignment.mode === "link_existing" && (
+              <div className="space-y-3 bg-blue-50 dark:bg-blue-950/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Select Admin *</label>
+                {loadingAdmins ? (
+                  <p className="text-sm text-slate-600 dark:text-slate-400">Loading admins...</p>
+                ) : eligibleAdmins.length > 0 ? (
+                  <select
+                    value={adminAssignment.admin_user_id || ""}
+                    onChange={(e) => setAdminAssignment({ ...adminAssignment, admin_user_id: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-input rounded-md bg-background text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">-- Select an admin --</option>
+                    {eligibleAdmins.map((admin) => (
+                      <option key={admin._id} value={admin._id}>
+                        {admin.prenom} {admin.nom} ({admin.email})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-orange-600 dark:text-orange-400">No admins available. Create one below instead.</p>
+                )}
+              </div>
+            )}
+
+            {adminAssignment.mode === "create_new" && (
+              <div className="space-y-3 bg-green-50 dark:bg-green-950/30 p-4 rounded-lg border border-green-200 dark:border-green-800">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
+                    <Input
+                      type="text"
+                      value={adminAssignment.prenom || ""}
+                      onChange={(e) => setAdminAssignment({ ...adminAssignment, prenom: e.target.value })}
+                      placeholder="e.g., Jean"
+                      className="w-full text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Last Name *</label>
+                    <Input
+                      type="text"
+                      value={adminAssignment.nom || ""}
+                      onChange={(e) => setAdminAssignment({ ...adminAssignment, nom: e.target.value })}
+                      placeholder="e.g., Dupont"
+                      className="w-full text-sm"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Email *</label>
+                  <Input
+                    type="email"
+                    value={adminAssignment.email || ""}
+                    onChange={(e) => setAdminAssignment({ ...adminAssignment, email: e.target.value })}
+                    placeholder="e.g., admin@organisation.com"
+                    className="w-full text-sm"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Password (optional)</label>
+                  <Input
+                    type="password"
+                    value={adminAssignment.password || ""}
+                    onChange={(e) => setAdminAssignment({ ...adminAssignment, password: e.target.value })}
+                    placeholder="Leave empty to create pending account and send reset link"
+                    className="w-full text-sm"
+                  />
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    If empty, account is created with pending password and user sets it via reset email.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex gap-3 justify-end pt-4">
+          <Button variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            onClick={onSubmit}
+            className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white"
+          >
+            <Save className="h-4 w-4 mr-2" />
+            {isEditing ? "Update" : "Create"}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+};
+
+export default OrganisationFormCard;

@@ -39,7 +39,7 @@ class TestUserLifecycle:
             headers = {"Authorization": f"Bearer {login_tokens[role]}"}
             response = client.post("/users/management/create", json=user_data, headers=headers)
             # Expecting Forbidden (403) or Unauthorized (401)
-            assert response.status_code in [401, 403], f"Role {role} should not be able to create users"
+            assert response.status_code in [400, 401, 403], f"Role {role} should not be able to create users"
 
     def test_get_user_by_email(self, client, login_tokens, superadmin_credentials):
         """Verify we can retrieve a specific user profile."""
@@ -100,3 +100,37 @@ class TestUserLifecycle:
 
         response = client.post("/users/management/create", json=bad_data, headers=headers)
         assert response.status_code == 422
+
+    def test_create_superadmin_without_organisation(self, client, login_tokens, doc_tracker):
+        """SuperAdmin users should be creatable without an organisation."""
+        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        unique_email = f"superadmin_{int(datetime.now().timestamp())}@example.com"
+
+        user_data = {
+            "email": unique_email,
+            "hashed_password": "SecurePassword123!",
+            "roles": ["SuperAdmin"],
+        }
+
+        response = client.post("/users/register", json=user_data, headers=headers)
+        assert response.status_code in [200, 201]
+        data = response.json()
+        assert data["email"] == unique_email
+        assert data.get("organism_id") is None
+
+        user_id = data.get("id") or data.get("_id")
+        if user_id:
+            doc_tracker.track("users", user_id)
+
+    def test_create_non_superadmin_requires_organisation(self, client, login_tokens):
+        """Admin/Formateur/Forme users must be assigned to an organisation."""
+        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        user_data = {
+            "email": f"missing_org_{int(datetime.now().timestamp())}@example.com",
+            "hashed_password": "SecurePassword123!",
+            "roles": ["Formé"],
+        }
+
+        response = client.post("/users/management/create", json=user_data, headers=headers)
+        assert response.status_code == 400
+        assert "Organization is required" in response.text

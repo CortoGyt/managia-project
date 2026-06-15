@@ -85,7 +85,7 @@ class TestOrganismeCRUD:
 
         org_id = response.json().get("_id") or response.json().get("id")
         if org_id:
-            doc_tracker.track("organismes_db", org_id)
+            doc_tracker.track("organismes", org_id)
 
             # Verify preferences exist
             pref_response = client.get(
@@ -94,6 +94,35 @@ class TestOrganismeCRUD:
             )
             # Should either find preferences or return empty (both valid)
             assert pref_response.status_code in [200, 404]
+
+    def test_create_organisme_with_invalid_admin_password_does_not_create_org(
+        self,
+        client,
+        superadmin_headers,
+        mongo_access,
+    ):
+        """Verify org is not created if create_new admin password is invalid."""
+        org_name = f"Org_Invalid_Admin_Password_{id(self)}"
+        payload = {
+            "nom": org_name,
+            "adresse": "123 Password Street",
+            "ville": "Paris",
+            "code_postal": "75001",
+            "contact": "invalid-admin@testorg.com",
+            "admin_assignment": {
+                "mode": "create_new",
+                "email": "invalid-admin-user@testorg.com",
+                "password": "alllowercase",  # pragma: allowlist secret
+                "prenom": "Test",
+                "nom": "Admin",
+            },
+        }
+
+        response = client.post("/organismes/", json=payload, headers=superadmin_headers)
+        assert response.status_code == 400
+
+        created_org = mongo_access.organismes_collection.find_one({"nom": org_name})
+        assert created_org is None
 
     # --- READ/LIST TESTS ---
 

@@ -11,6 +11,15 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
+def _ensure_org_access(org_id: str, current_user: UserDisplay) -> None:
+    if "SuperAdmin" in current_user.roles:
+        return
+
+    user_org_id = getattr(current_user, "organism_id", None)
+    if user_org_id != org_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this organisation")
+
+
 class PreferenceUpdate(BaseModel):
     """Request model for updating organism preferences."""
     model_config = ConfigDict(
@@ -42,6 +51,7 @@ async def get_org_preferences(
         dict: Organization ID and list of allowed models
     """
     try:
+        _ensure_org_access(org_id, current_user)
         result = await preferences_service.get_org_preferences(org_id)
         logger.info(f"Retrieved preferences for org {org_id}")
         return result
@@ -75,6 +85,7 @@ async def update_org_preferences(
         HTTPException 500: If update fails
     """
     try:
+        _ensure_org_access(org_id, current_user)
         result = await preferences_service.update_org_preferences(org_id, body.allowed_models)
         logger.info(f"Preferences updated for org {org_id} by user {current_user.email}")
         return result

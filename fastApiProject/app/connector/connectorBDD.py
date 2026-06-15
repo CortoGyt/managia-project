@@ -96,6 +96,12 @@ class MongoAccess:
                 else:
                     self.db.create_collection(col_name)
 
+        # If seed-backed collections exist but are empty, reseed them.
+        for col_name, seed_file in seed_map.items():
+            if col_name in self.db.list_collection_names():
+                if self.db[col_name].count_documents({}) == 0:
+                    self._load_seed(col_name, seed_file)
+
         self.create_indexes()
 
     def _load_seed(self, col_name, filename):
@@ -104,8 +110,14 @@ class MongoAccess:
             try:
                 with open(path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
+                    docs_to_insert = []
                     if data and isinstance(data, list):
-                        self.db[col_name].insert_many(data)
+                        docs_to_insert = data
+                    elif isinstance(data, dict) and isinstance(data.get("models"), list):
+                        docs_to_insert = data.get("models", [])
+
+                    if docs_to_insert:
+                        self.db[col_name].insert_many(docs_to_insert)
                         logger.info(f"Seeded {col_name}")
             except Exception as e:
                 logger.error(f"Seeding error for {col_name}: {e}")

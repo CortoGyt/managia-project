@@ -267,6 +267,12 @@ class UserService:
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
             raise HTTPException(status_code=403, detail="Not authorized to create SuperAdmin users")
 
+        if "SuperAdmin" in target_roles:
+            user_data.organism_id = None
+            organism_id_obj = None
+        elif not organism_id_obj:
+            raise HTTPException(status_code=400, detail="Organization is required for this role")
+
         self._check_management_permission(
             current_user_obj,
             {"organism_id": organism_id_obj, "group_id": group_id, "roles": target_roles},

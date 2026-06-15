@@ -17,12 +17,20 @@ import {
 import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
 
+interface Organisme {
+  _id: string;
+  nom: string;
+  ville?: string;
+}
+
 const UsersManagementContent: React.FC = () => {
   const { user: currentUser } = useUser();
   const authFetch = useAuthFetch();
 
   const [users, setUsers] = useState<User[]>([]);
+  const [organismes, setOrganismes] = useState<Organisme[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingOrganismes, setIsLoadingOrganismes] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -56,31 +64,70 @@ const UsersManagementContent: React.FC = () => {
     }
   }, [authFetch]);
 
+  const fetchOrganismes = useCallback(async () => {
+    try {
+      setIsLoadingOrganismes(true);
+      const result = await authFetch<Organisme[]>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`
+      );
+
+      if (result.success && result.data) {
+        setOrganismes(result.data);
+      } else {
+        setOrganismes([]);
+      }
+    } catch {
+      setOrganismes([]);
+    } finally {
+      setIsLoadingOrganismes(false);
+    }
+  }, [authFetch]);
+
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
 
+  useEffect(() => {
+    if (currentUser?.roles?.[0] === "SuperAdmin") {
+      fetchOrganismes();
+    }
+  }, [currentUser, fetchOrganismes]);
+
+  useEffect(() => {
+    if (!isCreating) return;
+    if (currentUser?.roles?.[0] !== "SuperAdmin" && currentUser?.organism_id) {
+      setFormData((previous) => ({ ...previous, organism_id: currentUser.organism_id || "" }));
+    }
+  }, [isCreating, currentUser]);
+
   const handleCreateUser = async () => {
-    if (!formData.email || !formData.organism_id) {
-      alert("Email and Organization are required");
+    const selectedRole = formData.roles[0];
+    const isSuperAdminCreation = selectedRole === "SuperAdmin";
+
+    if (!formData.email) {
+      alert("Email is required");
       return;
     }
 
-    if (["Formateur", "Formé"].includes(formData.roles[0]) && !formData.group_id) {
-      alert(`Group is required for ${formData.roles[0]} role`);
+    if (!isSuperAdminCreation && !formData.organism_id) {
+      alert("Organization is required for this role");
       return;
     }
 
     try {
+      const createUrl = isSuperAdminCreation
+        ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/register`
+        : `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/create`;
+
       const result = await authFetch<User>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/create`,
+        createUrl,
         {
           method: "POST",
           body: JSON.stringify({
             email: formData.email,
             roles: formData.roles,
             is_active: formData.is_active,
-            organism_id: formData.organism_id,
+            organism_id: isSuperAdminCreation ? null : formData.organism_id,
             group_id: formData.group_id || null,
           }),
         }
@@ -100,11 +147,6 @@ const UsersManagementContent: React.FC = () => {
   const handleUpdateUser = async (email: string) => {
     const user = users.find((u) => u.email === email);
     if (!user) return;
-
-    if (["Formateur", "Formé"].includes(formData.roles[0]) && !formData.group_id) {
-      alert(`Group is required for ${formData.roles[0]} role`);
-      return;
-    }
 
     try {
       const result = await authFetch<User>(
@@ -252,7 +294,19 @@ const UsersManagementContent: React.FC = () => {
               <label className="block text-sm font-medium mb-2">Role</label>
               <Select
                 value={formData.roles[0]}
-                onValueChange={(value) => setFormData({ ...formData, roles: [value] })}
+                onValueChange={(value) =>
+                  setFormData({
+                    ...formData,
+                    roles: [value],
+                    organism_id:
+                      value === "SuperAdmin"
+                        ? ""
+                        : currentUser?.roles?.[0] !== "SuperAdmin"
+                          ? currentUser?.organism_id || formData.organism_id
+                          : formData.organism_id,
+                    group_id: ["Formateur", "Formé"].includes(value) ? formData.group_id : "",
+                  })
+                }
               >
                 <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                   <SelectValue />
@@ -272,19 +326,40 @@ const UsersManagementContent: React.FC = () => {
 
             <div>
               <label className="block text-sm font-medium mb-2">Organization</label>
-              <Input
-                placeholder="Organization ID"
-                value={formData.organism_id}
-                onChange={(e) => setFormData({ ...formData, organism_id: e.target.value })}
-                className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-              />
+              {currentUser.roles?.[0] === "SuperAdmin" ? (
+                <Select
+                  value={formData.organism_id}
+                  onValueChange={(value) => setFormData({ ...formData, organism_id: value })}
+                >
+                  <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                    <SelectValue placeholder={isLoadingOrganismes ? "Loading organisations..." : "Select an organisation"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {organismes.map((org) => (
+                      <SelectItem key={org._id} value={org._id}>
+                        {org.nom}
+                        {org.ville ? ` - ${org.ville}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  value={currentUser.organism_id || "No organisation available"}
+                  disabled
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                />
+              )}
+              {currentUser.roles?.[0] === "SuperAdmin" && !isLoadingOrganismes && organismes.length === 0 && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">No organisations found. Create one first.</p>
+              )}
             </div>
 
             {["Formateur", "Formé"].includes(formData.roles[0]) && (
               <div>
-                <label className="block text-sm font-medium mb-2">Group</label>
+                <label className="block text-sm font-medium mb-2">Group (optional)</label>
                 <Input
-                  placeholder="Group ID"
+                  placeholder="Group ID (can be assigned later)"
                   value={formData.group_id}
                   onChange={(e) => setFormData({ ...formData, group_id: e.target.value })}
                   className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"

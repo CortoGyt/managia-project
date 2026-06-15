@@ -31,7 +31,7 @@ const NoticeUserForm: React.FC = () => {
     formData.append('contenu', data.contenu);
 
     try {
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      //  Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
         {

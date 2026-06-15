@@ -4,10 +4,15 @@ Handles business logic and validation for organism management.
 """
 
 from typing import List, Optional
+from bson import ObjectId
 from app.crud.organismes_crud import OrganismeCRUD
+from app.crud.users_crud import UserCRUD
 from app.models.organismes_model import Organisme, OrganismeUpdate
+from app.models.admin_assignment_model import AdminAssignmentLink, AdminAssignmentCreate
 from app.services.preferences_service import preferences_service
 from app.core.logger import get_logger
+from app.models.users_model import UserCreate
+from datetime import datetime
 
 logger = get_logger(__name__)
 
@@ -17,6 +22,7 @@ class OrganismeService:
 
     def __init__(self):
         self.crud = OrganismeCRUD()
+        self.users_crud = UserCRUD()
 
     def create_organisme(self, org_data: dict) -> dict:
         """
@@ -132,6 +138,326 @@ class OrganismeService:
             return self.crud.search_organismes(query)
         except Exception as e:
             logger.error(f"Error searching organismes: {e}")
+            raise
+
+    def _link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
+        """
+        Link existing admin user to organisation.
+
+        Args:
+            org_id: Organisation ObjectId as string
+            admin_user_id: Admin user ObjectId as string
+
+        Returns:
+            dict: Updated organisation
+
+        Raises:
+            ValueError: If user doesn't exist or is not admin role
+            Exception: If database operation fails
+        """
+        try:
+            # Validate user exists and has Admin role
+            user = self.users_crud.get_user(admin_user_id)
+            if not user:
+                raise ValueError(f"Admin user not found: {admin_user_id}")
+
+            if "Admin" not in user.get("roles", []) and "SuperAdmin" not in user.get("roles", []):
+                raise ValueError(f"User {admin_user_id} does not have Admin or SuperAdmin role")
+
+            # Get current org
+            org = self.get_organisme(org_id)
+            if not org:
+                raise ValueError(f"Organisation not found: {org_id}")
+
+            # Add admin_id if not already present
+            admin_ids = org.get("admin_ids", []) or []
+            if admin_user_id not in admin_ids:
+                admin_ids.append(admin_user_id)
+
+            # Set as primary if first admin
+            primary_admin_id = org.get("primary_admin_id")
+            if not primary_admin_id:
+                primary_admin_id = admin_user_id
+
+            # Update org
+            update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
+            result = self.update_organisme(org_id, update_data)
+            logger.info(f"Admin {admin_user_id} linked to org {org_id}")
+            return result
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"Error linking admin {admin_user_id} to org {org_id}: {e}")
+            raise
+
+    def _create_and_link_new_admin(self, org_id: str, admin_data: AdminAssignmentCreate) -> dict:
+        """
+        Create new admin user and link to organisation.
+
+        Args:
+            org_id: Organisation ObjectId as string
+            admin_data: Admin creation payload (email, password, prenom, nom)
+
+        Returns:
+            dict: Updated organisation
+
+        Raises:
+            ValueError: If validation fails
+            Exception: If database operation fails
+        """
+        try:
+            # Create user with Admin role
+            user_create = UserCreate(
+                email=admin_data.email,
+                roles=["Admin"],
+                organism_id=org_id,
+                password=admin_data.password
+            )
+
+            # Add custom fields if provided
+            user_dict = user_create.model_dump()
+            if admin_data.prenom:
+                user_dict["prenom"] = admin_data.prenom
+            if admin_data.nom:
+                user_dict["nom"] = admin_data.nom
+
+            # Create user
+            created_user = self.users_crud.create_user(UserCreate(**user_dict))
+            new_admin_id = str(created_user.get("_id"))
+
+            logger.info(f"New admin created: {new_admin_id} for email {admin_data.email}")
+
+            # Link to org
+            org = self.get_organisme(org_id)
+            if not org:
+                raise ValueError(f"Organisation not found: {org_id}")
+
+            # Add admin_id
+            admin_ids = org.get("admin_ids", []) or []
+            admin_ids.append(new_admin_id)
+
+            # Set as primary if first admin
+            primary_admin_id = org.get("primary_admin_id") or new_admin_id
+
+            # Update org
+            update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
+            result = self.update_organisme(org_id, update_data)
+            logger.info(f"New admin {new_admin_id} linked to org {org_id}")
+            return result
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"Error creating and linking admin to org {org_id}: {e}")
+            raise
+
+    def _validate_last_admin_protection(self, org_id: str, admin_id_to_remove: str) -> bool:
+        """
+        Check if removing admin would leave organisation with zero admins.
+
+        Args:
+            org_id: Organisation ObjectId as string
+            admin_id_to_remove: Admin user ID to check removal for
+
+        Returns:
+            bool: True if removal allowed, False if would violate last-admin rule
+
+        Raises:
+            Exception: If database operation fails
+        """
+        try:
+            org = self.get_organisme(org_id)
+            if not org:
+                raise ValueError(f"Organisation not found: {org_id}")
+
+            admin_ids = org.get("admin_ids", []) or []
+
+            # If only one admin and trying to remove it, block
+            if len(admin_ids) == 1 and admin_ids[0] == admin_id_to_remove:
+                logger.warning(f"Attempt to remove last admin {admin_id_to_remove} from org {org_id}")
+                return False
+
+            return True
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"Error checking admin protection for org {org_id}: {e}")
+            raise
+
+    def add_admin_to_org(self, org_id: str, admin_user_id: str) -> dict:
+        """
+        Add existing admin to organisation (post-creation).
+
+        Args:
+            org_id: Organisation ObjectId as string
+            admin_user_id: Admin user ObjectId as string
+
+        Returns:
+            dict: Updated organisation
+
+        Raises:
+            ValueError: If user doesn't exist or validation fails
+            Exception: If database operation fails
+        """
+        try:
+            return self._link_existing_admin(org_id, admin_user_id)
+        except Exception as e:
+            logger.error(f"Error adding admin to org: {e}")
+            raise
+
+    def remove_admin_from_org(self, org_id: str, admin_user_id: str) -> dict:
+        """
+        Remove admin from organisation with last-admin protection.
+
+        Args:
+            org_id: Organisation ObjectId as string
+            admin_user_id: Admin user ObjectId as string
+
+        Returns:
+            dict: Updated organisation
+
+        Raises:
+            ValueError: If removal would violate last-admin rule
+            Exception: If database operation fails
+        """
+        try:
+            # Check last-admin protection
+            if not self._validate_last_admin_protection(org_id, admin_user_id):
+                raise ValueError("Cannot remove last admin from organisation")
+
+            org = self.get_organisme(org_id)
+            if not org:
+                raise ValueError(f"Organisation not found: {org_id}")
+
+            admin_ids = org.get("admin_ids", []) or []
+            if admin_user_id not in admin_ids:
+                raise ValueError(f"Admin {admin_user_id} not linked to organisation {org_id}")
+
+            # Remove admin
+            admin_ids.remove(admin_user_id)
+
+            # If primary admin removed, transfer to first remaining admin
+            primary_admin_id = org.get("primary_admin_id")
+            if primary_admin_id == admin_user_id and admin_ids:
+                primary_admin_id = admin_ids[0]
+            elif not admin_ids:
+                primary_admin_id = None
+
+            # Update org
+            update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
+            result = self.update_organisme(org_id, update_data)
+            logger.info(f"Admin {admin_user_id} removed from org {org_id}")
+            return result
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"Error removing admin from org {org_id}: {e}")
+            raise
+
+    def transfer_primary_admin(self, org_id: str, new_primary_admin_id: str) -> dict:
+        """
+        Transfer primary admin role to different admin.
+
+        Args:
+            org_id: Organisation ObjectId as string
+            new_primary_admin_id: Admin user ObjectId as string
+
+        Returns:
+            dict: Updated organisation
+
+        Raises:
+            ValueError: If new primary admin not linked to org
+            Exception: If database operation fails
+        """
+        try:
+            org = self.get_organisme(org_id)
+            if not org:
+                raise ValueError(f"Organisation not found: {org_id}")
+
+            admin_ids = org.get("admin_ids", []) or []
+            if new_primary_admin_id not in admin_ids:
+                raise ValueError(f"Admin {new_primary_admin_id} not linked to organisation {org_id}")
+
+            # Update primary admin
+            update_data = OrganismeUpdate(primary_admin_id=new_primary_admin_id)
+            result = self.update_organisme(org_id, update_data)
+            logger.info(f"Primary admin transferred to {new_primary_admin_id} for org {org_id}")
+            return result
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"Error transferring primary admin for org {org_id}: {e}")
+            raise
+
+    def get_org_admins(self, org_id: str) -> List[dict]:
+        """
+        Get all admins linked to organisation with details.
+
+        Args:
+            org_id: Organisation ObjectId as string
+
+        Returns:
+            List[dict]: Admin user documents
+
+        Raises:
+            Exception: If database operation fails
+        """
+        try:
+            org = self.get_organisme(org_id)
+            if not org:
+                raise ValueError(f"Organisation not found: {org_id}")
+
+            admin_ids = org.get("admin_ids", []) or []
+            admins = []
+
+            for admin_id in admin_ids:
+                try:
+                    admin = self.users_crud.get_user(admin_id)
+                    if admin:
+                        # Convert ObjectId to string for consistency
+                        admin["_id"] = str(admin.get("_id"))
+                        # Mark as primary
+                        admin["is_primary"] = admin_id == org.get("primary_admin_id")
+                        admins.append(admin)
+                except Exception as e:
+                    logger.warning(f"Failed to fetch admin {admin_id}: {e}")
+                    continue
+
+            return admins
+
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error(f"Error fetching admins for org {org_id}: {e}")
+            raise
+
+    def list_eligible_admins(self) -> List[dict]:
+        """
+        Get list of users eligible to be admins (with Admin role).
+
+        Returns:
+            List[dict]: Admin-capable users
+
+        Raises:
+            Exception: If database operation fails
+        """
+        try:
+            all_users = self.users_crud.get_all_users()
+            eligible = []
+
+            for user in all_users:
+                if "Admin" in user.get("roles", []) or "SuperAdmin" in user.get("roles", []):
+                    user["_id"] = str(user.get("_id"))
+                    eligible.append(user)
+
+            return eligible
+
+        except Exception as e:
+            logger.error(f"Error fetching eligible admins: {e}")
             raise
 
 

@@ -1,0 +1,58 @@
+from pydantic import BaseModel, EmailStr, Field
+from typing import Optional, Literal
+from app.core.validators import validate_password
+
+
+class AdminAssignmentLink(BaseModel):
+    """Link existing admin to organisation."""
+    mode: Literal["link_existing"]
+    admin_user_id: str = Field(..., description="ObjectId of existing admin user")
+
+
+class AdminAssignmentCreate(BaseModel):
+    """Create new admin for organisation."""
+    mode: Literal["create_new"]
+    email: EmailStr
+    password: Optional[str] = None
+    prenom: Optional[str] = None
+    nom: Optional[str] = None
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "mode": "create_new",
+                "email": "admin@example.com",
+                "prenom": "Jean",
+                "nom": "Dupont"
+            }
+        }
+
+    def validate_password_strength(self):
+        """Validate password meets security requirements."""
+        if not self.password:
+            return
+        is_valid, error_message = validate_password(self.password)
+        if not is_valid:
+            raise ValueError(error_message)
+
+
+class AdminAssignmentNone(BaseModel):
+    """No admin assignment."""
+    mode: Literal["none"]
+
+
+# Union type for admin assignment
+AdminAssignment = AdminAssignmentLink | AdminAssignmentCreate | AdminAssignmentNone
+
+
+class AdminDisplay(BaseModel):
+    """Display admin user info linked to organisation."""
+    id: str = Field(..., alias="_id")
+    email: str
+    prenom: Optional[str] = None
+    nom: Optional[str] = None
+    is_active: bool
+    created_at: Optional[str] = None
+
+    class Config:
+        populate_by_name = True
