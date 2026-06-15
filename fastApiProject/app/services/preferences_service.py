@@ -71,10 +71,20 @@ class PreferencesService:
             ValueError: If invalid models provided
         """
         try:
-            # Validate models exist in config
+            # Validate models exist in config or database
             config = load_model_config()
-            # Model IDs are in the "models" list
             all_valid_models = set(model["model_id"] for model in config.get("models", []))
+
+            # If no models in config, try loading from database (for CI/test environments)
+            if not all_valid_models:
+                try:
+                    from app.connector.connectorBDD import MongoAccess
+                    mongo = MongoAccess()
+                    models = mongo.models_config_collection.find({"is_active": True})
+                    all_valid_models = set(m.get("model_id") for m in models if m.get("model_id"))
+                    logger.info(f"No models in config, loaded {len(all_valid_models)} active models from DB for validation")
+                except Exception as db_e:
+                    logger.warning(f"Could not load models from DB for validation: {db_e}")
 
             invalid_models = set(allowed_models) - all_valid_models
             if invalid_models:

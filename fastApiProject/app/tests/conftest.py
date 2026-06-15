@@ -55,7 +55,32 @@ class DocumentTracker:
                 continue
             collection = getattr(mongo_access, f"{collection_name}_collection", None)
             if collection is not None:
-                collection.delete_many({"_id": {"$in": [ObjectId(id_str) for id_str in doc_ids]}})
+                # Convert IDs intelligently: ObjectIds stay as-is, strings stay as strings
+                # This handles both MongoDB ObjectIds and UUID strings
+                cleaned_ids = []
+                for doc_id in doc_ids:
+                    if isinstance(doc_id, ObjectId):
+                        cleaned_ids.append(doc_id)
+                    elif isinstance(doc_id, str):
+                        # Try to convert if it looks like hex (MongoDB ObjectId)
+                        if len(doc_id) == 24 and all(c in '0123456789abcdefABCDEF' for c in doc_id):
+                            try:
+                                cleaned_ids.append(ObjectId(doc_id))
+                            except Exception:
+                                cleaned_ids.append(doc_id)  # Use string as-is if conversion fails
+                        else:
+                            cleaned_ids.append(doc_id)  # Use UUID or other string as-is
+                    else:
+                        cleaned_ids.append(doc_id)
+
+                if cleaned_ids:
+                    try:
+                        collection.delete_many({"_id": {"$in": cleaned_ids}})
+                    except Exception as e:
+                        # Log but don't fail if cleanup has issues
+                        import logging
+                        logging.getLogger("conftest").warning(f"Failed to cleanup {collection_name}: {e}")
+
         self.tracked_docs.clear()
 
 # ============================================================================
