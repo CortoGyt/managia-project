@@ -364,6 +364,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
         logger.warning(f"Failed to query models, using fallback: {e}")
         allowed_model_ids = test_model_ids
 
+    original_prefs = None
     try:
         # Check if preferences already exist for the test org
         original_prefs = mongo.preference_collection.find_one({"organism_id": ID_ORG_TEST})
@@ -382,10 +383,16 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
             upsert=True
         )
         logger.info(f"Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}")
+    except Exception as e:
+        logger.error(f"Failed to setup preferences: {e}")
+        # Ensure we have models even if creation fails
+        logger.warning(f"Using fallback models directly: {allowed_model_ids}")
 
-        yield
+    # Always yield, even if preferences setup failed
+    yield
 
-        # Restore original preferences if they existed, otherwise remove test preferences
+    # Cleanup: Restore original preferences if they existed, otherwise remove test preferences
+    try:
         if original_prefs:
             restore_prefs = dict(original_prefs)
             restore_prefs.pop("_id", None)
@@ -397,8 +404,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
         else:
             mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
     except Exception as e:
-        logger.error(f"Failed to setup preferences: {e}")
-        yield
+        logger.error(f"Failed to cleanup preferences: {e}")
 
 @pytest.fixture
 def client():
