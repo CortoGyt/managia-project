@@ -325,18 +325,20 @@ def setup_test_models(mongo_access_session):
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_org_preferences(mongo_access_session, setup_test_users):
     """Creates default preferences for the test organization with all models."""
+    logger = get_logger(__name__)
+    mongo = mongo_access_session
+
+    # Define test models - these match what setup_test_models creates
+    TEST_MODELS = [
+        {"model_id": "gpt-4o-mini", "name": "GPT-4o Mini", "is_active": True},
+        {"model_id": "gemini-2.0-flash", "name": "Gemini 2.0 Flash", "is_active": True},
+        {"model_id": "mistral-small", "name": "Mistral Small", "is_active": True},
+        {"model_id": "dall-e-3", "name": "DALL-E 3", "is_active": True},
+        {"model_id": "amazon-nova-reel-1-0", "name": "Amazon Nova Reel 1.0", "is_active": True},
+    ]
+    test_model_ids = [m["model_id"] for m in TEST_MODELS]
+
     try:
-        mongo = mongo_access_session
-
-        # Define test models - these match what setup_test_models creates
-        TEST_MODELS = [
-            {"model_id": "gpt-4o-mini", "name": "GPT-4o Mini", "is_active": True},
-            {"model_id": "gemini-2.0-flash", "name": "Gemini 2.0 Flash", "is_active": True},
-            {"model_id": "mistral-small", "name": "Mistral Small", "is_active": True},
-            {"model_id": "dall-e-3", "name": "DALL-E 3", "is_active": True},
-            {"model_id": "amazon-nova-reel-1-0", "name": "Amazon Nova Reel 1.0", "is_active": True},
-        ]
-
         # Ensure test models exist in models_config_collection
         for model in TEST_MODELS:
             mongo.models_config_collection.update_one(
@@ -344,28 +346,42 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
                 {"$set": model},
                 upsert=True
             )
+        logger.info(f"Seeded {len(TEST_MODELS)} test models")
+    except Exception as e:
+        logger.warning(f"Failed to seed test models: {e}")
 
+    try:
         # Get all active models (either from setup_test_models or from our seed above)
         active_models = list(mongo.models_config_collection.find({"is_active": True}))
         allowed_model_ids = [model["model_id"] for model in active_models if model.get("model_id")]
+        logger.info(f"Found {len(allowed_model_ids)} active models in DB: {allowed_model_ids}")
 
+        # If query fails or returns nothing, use our test model IDs as fallback
+        if not allowed_model_ids:
+            logger.warning("No active models found in DB, using test model IDs as fallback")
+            allowed_model_ids = test_model_ids
+    except Exception as e:
+        logger.warning(f"Failed to query models, using fallback: {e}")
+        allowed_model_ids = test_model_ids
+
+    try:
         # Check if preferences already exist for the test org
         original_prefs = mongo.preference_collection.find_one({"organism_id": ID_ORG_TEST})
 
         # Create/update preferences with all active models allowed
-        if allowed_model_ids:
-            mongo.preference_collection.update_one(
-                {"organism_id": ID_ORG_TEST},
-                {
-                    "$set": {
-                        "organism_id": ID_ORG_TEST,
-                        "allowed_models": allowed_model_ids,
-                        "created_at": datetime.utcnow(),
-                        "updated_at": datetime.utcnow()
-                    }
-                },
-                upsert=True
-            )
+        mongo.preference_collection.update_one(
+            {"organism_id": ID_ORG_TEST},
+            {
+                "$set": {
+                    "organism_id": ID_ORG_TEST,
+                    "allowed_models": allowed_model_ids,
+                    "created_at": datetime.utcnow(),
+                    "updated_at": datetime.utcnow()
+                }
+            },
+            upsert=True
+        )
+        logger.info(f"Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}")
 
         yield
 
@@ -380,10 +396,8 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
             )
         else:
             mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
-
     except Exception as e:
-        logger = get_logger(__name__)
-        logger.warning(f"Skipping test org preferences setup: {e}")
+        logger.error(f"Failed to setup preferences: {e}")
         yield
 
 @pytest.fixture
