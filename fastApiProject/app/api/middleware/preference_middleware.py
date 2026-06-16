@@ -21,16 +21,22 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         "/openapi.json",
         "/health",
         "/redoc",
-        "/api/auth",  # Only auth endpoints don't need org context (not all /api!)
+        "/auth",  # Auth endpoints don't need org context
+        # User-specific endpoints that don't need org validation (just auth)
+        "/prompts/list_prompt_user",
+        "/prompts/list_prompts_page",  # Also doesn't need org
+        "/prompts/list_comparisons_user",
+        "/images/fetch_images_user",
+        "/videos/fetch_videos_user",
     ]
 
     # Routes that require org context
     PROTECTED_ROUTES = [
-        "/api/organisms/",
-        "/api/factory/",
-        "/api/prompts/",
-        "/api/image/",
-        "/api/video/"
+        "/organismes/",  # Organization management
+        "/prompts/create_prompt",  # Create conversation/prompt
+        "/prompts/compare",  # Model comparison
+        "/images/generate-image",  # Image generation
+        "/videos/generate-video"  # Video generation
     ]
 
     async def dispatch(self, request: Request, call_next):
