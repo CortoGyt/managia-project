@@ -26,6 +26,28 @@ class UserBase(BaseModel):
     organism_id: Optional[str] = Field(default=None, alias="organism", description="ID of the organisation the user belongs to")
     group_id: Optional[str] = Field(None, description="ID of the group within the organisation (used for Formateur access control)")
 
+    @field_validator('organism_id', mode='before')
+    def validate_organism_id(cls, value):
+        """
+        Converts a MongoDB ObjectId to string for API responses.
+        """
+        if value is None:
+            return None
+        if isinstance(value, ObjectId):
+            return str(value)
+        return value
+
+    @field_validator('group_id', mode='before')
+    def validate_group_id(cls, value):
+        """
+        Converts a MongoDB ObjectId to string for API responses.
+        """
+        if value is None:
+            return None
+        if isinstance(value, ObjectId):
+            return str(value)
+        return value
+
     @field_validator('email')
     def validate_email_field(cls, value):
         """
