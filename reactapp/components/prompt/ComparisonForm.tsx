@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 import { Message } from '@/types';
 
 const formSchema = z.object({
@@ -42,8 +43,9 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
   const authFetch = useAuthFetch();
+  const { user: currentUser } = useUser();
 
-  // Load available models
+  // Load available models - filter by org preferences
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -52,7 +54,26 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         });
 
         if (result.success && result.data) {
-          setAvailableModels(result.data);
+          let models = result.data;
+
+          // Filter by allowed models if user has org
+          if (currentUser?.organism_id) {
+            try {
+              const prefsResult = await authFetch<any>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                { method: 'GET' }
+              );
+              if (prefsResult.success && prefsResult.data?.allowed_models) {
+                models = models.filter((m: any) =>
+                  prefsResult.data.allowed_models.includes(m.model_id)
+                );
+              }
+            } catch (err) {
+              console.error("Error fetching preferences:", err);
+            }
+          }
+
+          setAvailableModels(models);
         } else {
           console.error("Erreur chargement modèles:", result.error);
         }
@@ -61,7 +82,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
     };
     loadModels();
-  }, [authFetch]);
+  }, [authFetch, currentUser?.organism_id]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {

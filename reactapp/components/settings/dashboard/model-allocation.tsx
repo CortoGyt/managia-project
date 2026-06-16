@@ -156,17 +156,28 @@ const ModelAllocationSettings: React.FC = () => {
         const currentOrgId = currentUser?.organism_id || localStorage.getItem("org_id");
         const isSuperAdmin = currentUser?.roles?.includes("SuperAdmin");
 
+        console.log("🔍 [ModelAllocation] Debug Info:");
+        console.log("  currentUser:", currentUser);
+        console.log("  organism_id from user:", currentUser?.organism_id);
+        console.log("  organism_id from localStorage:", localStorage.getItem("org_id"));
+        console.log("  resolved currentOrgId:", currentOrgId);
+        console.log("  isSuperAdmin:", isSuperAdmin);
+        console.log("  currentUser type:", typeof currentUser);
+        console.log("  currentUser roles:", currentUser?.roles);
+
         // For SuperAdmin: fetch all organisations
         if (isSuperAdmin) {
           await fetchOrganisations();
           // If SuperAdmin has an org, use it; otherwise set to null for dropdown selection
           if (currentOrgId) {
+            console.log("  ✓ SuperAdmin with org, setting:", currentOrgId);
             setSelectedOrgId(currentOrgId);
             setOrgId(currentOrgId);
             await fetchModels();
             await fetchPreferences(currentOrgId);
           } else {
             // SuperAdmin without org - need to select one from dropdown
+            console.log("  ℹ SuperAdmin without org, need to select");
             setSelectedOrgId(null);
             setOrgId(null);
             await fetchModels();
@@ -174,7 +185,9 @@ const ModelAllocationSettings: React.FC = () => {
           }
         } else {
           // Regular user - use their assigned org
+          console.log("  Regular user detected");
           if (!currentOrgId) {
+            console.error("  ❌ No organism_id found!");
             setError("Organization ID not found");
             setLoading(false);
             return;

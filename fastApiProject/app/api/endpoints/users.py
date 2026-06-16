@@ -1,9 +1,11 @@
 from fastapi import APIRouter, HTTPException, status, Security
+from fastapi.responses import JSONResponse
 from app.api.dependencies import get_current_user, require_roles
 from app.services.user_service import UserService
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
 from typing import List
+import json
 
 
 router = APIRouter()
@@ -12,7 +14,19 @@ logger = get_logger(__name__)
 user_service = UserService()
 
 
-@router.get("/users/me", response_model=UserDisplay)
+def serialize_user_response(user):
+    """
+    Serialize a UserDisplay object to JSON with field names (not aliases).
+    Handles single users or lists of users.
+    """
+    if isinstance(user, list):
+        return [u.model_dump(by_alias=False) if isinstance(u, UserDisplay) else u for u in user]
+    elif isinstance(user, UserDisplay):
+        return user.model_dump(by_alias=False)
+    return user
+
+
+@router.get("/users/me")
 async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
     """
     Récupère les détails de l'utilisateur actuellement authentifié.
@@ -24,10 +38,19 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
         UserDisplay: Les détails de l'utilisateur actuellement authentifié.
 
     """
-    return current_user
+    logger.info(f"🔍 [users/me] Returning user: {current_user.email}")
+    logger.info(f"  - roles: {current_user.roles}")
+    logger.info(f"  - organism_id (raw): {current_user.organism_id} (type: {type(current_user.organism_id)})")
+    logger.info(f"  - group_id (raw): {current_user.group_id} (type: {type(current_user.group_id)})")
+
+    # Use JSONResponse with by_alias=False to ensure field names (not aliases) appear in JSON
+    user_dict = current_user.model_dump(by_alias=False)
+    logger.info(f"  - Full user object (by_alias=False): {user_dict}")
+
+    return JSONResponse(content=user_dict)
 
 
-@router.post("/register", response_model=UserDisplay, status_code=status.HTTP_201_CREATED)
+@router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(user_data: UserCreate, current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin"))):
     """
     Enregistre un nouvel utilisateur et renvoie les détails de l'utilisateur créé.
@@ -39,10 +62,11 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
     Returns:
         UserDisplay: Les données de l'utilisateur créé.
     """
-    return user_service.create_user(user_data)
+    user = user_service.create_user(user_data)
+    return JSONResponse(content=serialize_user_response(user))
 
 
-@router.get("/", response_model=List[UserDisplay])
+@router.get("/")
 async def read_all_users(current_user=Security(require_roles("SuperAdmin", "Admin"))):
     """
     Récupère tous les utilisateurs de la base de données.
@@ -57,10 +81,11 @@ async def read_all_users(current_user=Security(require_roles("SuperAdmin", "Admi
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    return user_service.get_all_users()
+    users = user_service.get_all_users()
+    return JSONResponse(content=serialize_user_response(users))
 
 
-@router.get("/by-email", response_model=UserDisplay)
+@router.get("/by-email")
 async def read_user_by_email(email: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Récupère un utilisateur par son adresse email.
@@ -76,7 +101,8 @@ async def read_user_by_email(email: str, current_user=Security(require_roles("Su
         HTTPException: Si l'utilisateur n'est pas authentifié.
 
     """
-    return user_service.get_user_by_email(email)
+    user = user_service.get_user_by_email(email)
+    return JSONResponse(content=serialize_user_response(user))
 
 
 @router.delete("/delete/{user_id}", response_model=bool)
@@ -98,7 +124,7 @@ async def delete_user_by_id(user_id: str, current_user=Security(require_roles("S
     return user_service.delete_user(user_id)
 
 
-@router.put("/update/{email}", response_model=UserDisplay)
+@router.put("/update/{email}")
 async def update_user(email: str, user_data: UserUpdate, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
     """
     Met à jour les données d'un utilisateur.
@@ -116,10 +142,11 @@ async def update_user(email: str, user_data: UserUpdate, current_user=Security(r
         UserDisplay: Les données de l'utilisateur mis à jour.
 
     """
-    return user_service.update_user(email, user_data)
+    user = user_service.update_user(email, user_data)
+    return JSONResponse(content=serialize_user_response(user))
 
 
-@router.post("/login", response_model=UserDisplay)
+@router.post("/login")
 async def login_user(current_user: UserDisplay = Security(get_current_user)):
     """
     Met à jour l'état en ligne de l'utilisateur lors de la connexion.
@@ -132,7 +159,8 @@ async def login_user(current_user: UserDisplay = Security(get_current_user)):
 
     """
     user_service.set_user_active(current_user.email)
-    return user_service.get_user_by_email(current_user.email)
+    user = user_service.get_user_by_email(current_user.email)
+    return JSONResponse(content=serialize_user_response(user))
 
 
 @router.post("/set_inactive/{email}")

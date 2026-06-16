@@ -37,10 +37,14 @@ class ModelService:
         self.crud = ModelCRUD()
 
     def _transform(self, model: dict) -> dict:
-        """Convert raw MongoDB doc: _id → id, display_name → name."""
+        """Convert raw MongoDB doc: _id → id. Provide both display_name and name for compatibility."""
         model_copy = model.copy()
-        model_copy["id"] = str(model_copy.pop("_id"))
 
+        # Convert MongoDB _id to id
+        if "_id" in model_copy:
+            model_copy["id"] = str(model_copy.pop("_id"))
+
+        # Fill missing fields from fallback
         fallback = FALLBACK_MODELS.get(model_copy.get("model_id", ""), {})
         if not model_copy.get("display_name") and fallback.get("display_name"):
             model_copy["display_name"] = fallback["display_name"]
@@ -49,8 +53,12 @@ class ModelService:
         if not model_copy.get("provider") and fallback.get("provider"):
             model_copy["provider"] = fallback["provider"]
 
-        if "display_name" in model_copy:
-            model_copy["name"] = model_copy.pop("display_name")
+        # Provide both name and display_name for backwards compatibility
+        # display_name = primary name field (from DB)
+        # name = alias for display_name (for older components)
+        if "display_name" in model_copy and "name" not in model_copy:
+            model_copy["name"] = model_copy["display_name"]
+
         return model_copy
 
     async def create_model(self, config: dict) -> str:
