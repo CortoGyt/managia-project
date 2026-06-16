@@ -83,6 +83,20 @@ const ImageGeneratorPage = () => {
 
     const generateImage = async (prompt: string) => {
         try {
+            console.log("🔍 [ImageGeneratorPage] generateImage Debug Info:");
+            console.log("  - currentUser.organism_id:", currentUser?.organism_id);
+            console.log("  - selectedModel:", selectedModel);
+            console.log("  - prompt:", prompt);
+
+            // ✅ Send org_id in X-Organism-ID header for backend validation
+            const headers: Record<string, string> = {
+                'Content-Type': 'application/json'
+            };
+            if (currentUser?.organism_id) {
+                headers['X-Organism-ID'] = currentUser.organism_id;
+                console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
+            }
+
             const result = await authFetch<any>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/generate-image/`,
                 {
@@ -91,6 +105,7 @@ const ImageGeneratorPage = () => {
                         prompt,
                         model_id: selectedModel
                     }),
+                    headers: headers,
                     timeout: 60000  // 60 secondes pour la génération d'image
                 }
             );

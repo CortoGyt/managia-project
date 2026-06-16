@@ -202,12 +202,17 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
     from app.core.config import load_model_config
     from app.connector.connectorBDD import MongoAccess
 
+    logger.info(f"🔍 [validate_model_allowed] Validating model: {model_id}")
+
     allowed_models = getattr(request.state, "allowed_models", None)
-    logger.info(f"validate_model_allowed: allowed_models from middleware = {allowed_models}")
+    org_id = getattr(request.state, "org_id", None)
+
+    logger.info(f"  - org_id from request.state: {org_id}")
+    logger.info(f"  - allowed_models from middleware: {allowed_models}")
 
     # If middleware didn't set allowed_models, use defaults from config or DB
     if allowed_models is None:
-        logger.warning("No allowed_models in request.state, attempting fallback")
+        logger.warning("❌ No allowed_models in request.state, attempting fallback")
         try:
             logger.info("Attempting to load models from config file...")
             config = load_model_config()
@@ -255,10 +260,10 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
                 )
 
     if model_id not in allowed_models:
-        logger.warning(f"Model {model_id} not in allowed models: {allowed_models}")
+        logger.error(f"❌ [validate_model_allowed] Model '{model_id}' NOT in allowed_models: {allowed_models}")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Model '{model_id}' is not allowed",
         )
 
-    logger.info(f"✓ Model {model_id} is allowed")
+    logger.info(f"✓ [validate_model_allowed] Model '{model_id}' IS allowed")

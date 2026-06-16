@@ -91,8 +91,15 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         return;
       }
 
+      console.log("🔍 [ComparisonForm] onSubmit Debug Info:");
+      console.log("  - currentUser.organism_id:", currentUser?.organism_id);
+      console.log("  - model1:", model1);
+      console.log("  - model2:", model2);
+
       const userMessage: Message = { role: 'user', content: values.user_prompt };
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/compare?model_id_1=${model1}&model_id_2=${model2}&page=${pageName}`;
+
+      console.log("  - API URL:", apiUrl);
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
@@ -100,9 +107,17 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         formData.append('file', values.file[0]);
       }
 
+      // ✅ Send org_id in X-Organism-ID header for backend validation
+      const headers: Record<string, string> = {};
+      if (currentUser?.organism_id) {
+        headers['X-Organism-ID'] = currentUser.organism_id;
+        console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
+      }
+
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
         body: formData,
+        headers: headers,
         timeout: 120000,
       });
 
