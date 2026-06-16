@@ -325,8 +325,13 @@ def setup_test_models(mongo_access_session):
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_org_preferences(mongo_access_session, setup_test_users):
     """Creates default preferences for the test organization with all models."""
+    import sys
     logger = get_logger(__name__)
     mongo = mongo_access_session
+
+    print("\n" + "="*80, file=sys.stderr)
+    print("🔧 FIXTURE: setup_test_org_preferences STARTING", file=sys.stderr)
+    print("="*80, file=sys.stderr)
 
     # Define test models - these match what setup_test_models creates
     TEST_MODELS = [
@@ -346,21 +351,26 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
                 {"$set": model},
                 upsert=True
             )
+        print(f"✓ Seeded {len(TEST_MODELS)} test models to MongoDB", file=sys.stderr)
         logger.info(f"Seeded {len(TEST_MODELS)} test models")
     except Exception as e:
+        print(f"✗ Failed to seed test models: {e}", file=sys.stderr)
         logger.warning(f"Failed to seed test models: {e}")
 
     try:
         # Get all active models (either from setup_test_models or from our seed above)
         active_models = list(mongo.models_config_collection.find({"is_active": True}))
         allowed_model_ids = [model["model_id"] for model in active_models if model.get("model_id")]
+        print(f"✓ Found {len(allowed_model_ids)} active models: {allowed_model_ids}", file=sys.stderr)
         logger.info(f"Found {len(allowed_model_ids)} active models in DB: {allowed_model_ids}")
 
         # If query fails or returns nothing, use our test model IDs as fallback
         if not allowed_model_ids:
+            print(f"⚠ No active models in DB, using fallback test_model_ids", file=sys.stderr)
             logger.warning("No active models found in DB, using test model IDs as fallback")
             allowed_model_ids = test_model_ids
     except Exception as e:
+        print(f"✗ Failed to query models: {e}", file=sys.stderr)
         logger.warning(f"Failed to query models, using fallback: {e}")
         allowed_model_ids = test_model_ids
 
@@ -382,11 +392,16 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
             },
             upsert=True
         )
+        print(f"✓ Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}", file=sys.stderr)
         logger.info(f"Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}")
     except Exception as e:
+        print(f"✗ Failed to setup preferences: {e}", file=sys.stderr)
         logger.error(f"Failed to setup preferences: {e}")
         # Ensure we have models even if creation fails
         logger.warning(f"Using fallback models directly: {allowed_model_ids}")
+
+    print("✓ FIXTURE: setup_test_org_preferences COMPLETE", file=sys.stderr)
+    print("="*80 + "\n", file=sys.stderr)
 
     # Always yield, even if preferences setup failed
     yield

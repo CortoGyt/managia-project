@@ -199,7 +199,12 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
             allowed_models = defaults
-            logger.info(f"✓ Using default allowed models from config: {allowed_models}")
+            logger.info(f"Loaded {len(allowed_models)} models from config: {allowed_models}")
+
+            # If config is empty, also try DB
+            if not allowed_models:
+                logger.warning("Config returned empty models list, falling back to DB...")
+                raise ValueError("Empty config")
         except Exception as e:
             logger.warning(f"Could not load default models from config: {e}")
             # Fallback: Try loading all active models from MongoDB
