@@ -323,14 +323,31 @@ def setup_test_models(mongo_access_session):
         yield []
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_test_models):
+def setup_test_org_preferences(mongo_access_session, setup_test_users):
     """Creates default preferences for the test organization with all models."""
     try:
         mongo = mongo_access_session
 
-        # Get all active models from the test models collection
+        # Define test models - these match what setup_test_models creates
+        TEST_MODELS = [
+            {"model_id": "gpt-4o-mini", "name": "GPT-4o Mini", "is_active": True},
+            {"model_id": "gemini-2.0-flash", "name": "Gemini 2.0 Flash", "is_active": True},
+            {"model_id": "mistral-small", "name": "Mistral Small", "is_active": True},
+            {"model_id": "dall-e-3", "name": "DALL-E 3", "is_active": True},
+            {"model_id": "amazon-nova-reel-1-0", "name": "Amazon Nova Reel 1.0", "is_active": True},
+        ]
+
+        # Ensure test models exist in models_config_collection
+        for model in TEST_MODELS:
+            mongo.models_config_collection.update_one(
+                {"model_id": model["model_id"]},
+                {"$set": model},
+                upsert=True
+            )
+
+        # Get all active models (either from setup_test_models or from our seed above)
         active_models = list(mongo.models_config_collection.find({"is_active": True}))
-        allowed_model_ids = [model["model_id"] for model in active_models]
+        allowed_model_ids = [model["model_id"] for model in active_models if model.get("model_id")]
 
         # Check if preferences already exist for the test org
         original_prefs = mongo.preference_collection.find_one({"organism_id": ID_ORG_TEST})
