@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, Literal
 from app.core.validators import validate_password
 
@@ -11,14 +11,8 @@ class AdminAssignmentLink(BaseModel):
 
 class AdminAssignmentCreate(BaseModel):
     """Create new admin for organisation."""
-    mode: Literal["create_new"]
-    email: EmailStr
-    password: Optional[str] = None
-    prenom: Optional[str] = None
-    nom: Optional[str] = None
-
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "mode": "create_new",
                 "email": "admin@example.com",
@@ -26,6 +20,12 @@ class AdminAssignmentCreate(BaseModel):
                 "nom": "Dupont"
             }
         }
+    )
+    mode: Literal["create_new"]
+    email: EmailStr
+    password: Optional[str] = None
+    prenom: Optional[str] = None
+    nom: Optional[str] = None
 
     def validate_password_strength(self):
         """Validate password meets security requirements."""
@@ -47,12 +47,11 @@ AdminAssignment = AdminAssignmentLink | AdminAssignmentCreate | AdminAssignmentN
 
 class AdminDisplay(BaseModel):
     """Display admin user info linked to organisation."""
+    model_config = ConfigDict(populate_by_name=True)
+
     id: str = Field(..., alias="_id")
     email: str
     prenom: Optional[str] = None
     nom: Optional[str] = None
     is_active: bool
     created_at: Optional[str] = None
-
-    class Config:
-        populate_by_name = True
