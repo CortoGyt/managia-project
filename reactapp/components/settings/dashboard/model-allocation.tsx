@@ -461,10 +461,23 @@ const ModelAllocationSettings: React.FC = () => {
             <div className="flex flex-wrap gap-2">
               {currentSelected.map((modelId) => {
                 const model = currentModels.find((m) => m.model_id === modelId);
+                // Color mapping by type (matching consumption tab)
+                const getTypeColor = (type?: string) => {
+                  switch(type) {
+                    case 'text':
+                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
+                    case 'image':
+                      return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
+                    case 'video':
+                      return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
+                    default:
+                      return 'bg-primary/10 text-primary border-primary/20';
+                  }
+                };
                 return (
                   <div
                     key={modelId}
-                    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20"
+                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border ${getTypeColor(model?.type)}`}
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span className="text-sm font-medium">{model?.display_name}</span>
@@ -496,40 +509,60 @@ const ModelAllocationSettings: React.FC = () => {
           {/* Models Checkboxes */}
           {currentModels.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {currentModels.map((model) => (
-                <div
-                  key={model.model_id}
-                  className="flex items-start gap-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  <input
-                    type="checkbox"
-                    id={model.model_id}
-                    checked={currentSelected.includes(model.model_id)}
-                    onChange={() =>
-                      handleModelToggle(model.model_id, activeTab)
-                    }
-                    className="mt-1 h-4 w-4 rounded border-gray-300 cursor-pointer"
-                  />
-                  <label
-                    htmlFor={model.model_id}
-                    className="flex-1 cursor-pointer"
+              {currentModels.map((model) => {
+                // Color mapping by type (matching consumption tab)
+                const getTypeStyles = (type?: string) => {
+                  switch(type) {
+                    case 'text':
+                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
+                    case 'image':
+                      return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
+                    case 'video':
+                      return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
+                    default:
+                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
+                  }
+                };
+                return (
+                  <div
+                    key={model.model_id}
+                    className="flex items-start gap-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors"
                   >
-                    <p className="font-semibold text-sm">
-                      {model.display_name}
-                    </p>
-                    {model.description && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {model.description}
-                      </p>
-                    )}
-                    {model.provider && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        Provider: {model.provider}
-                      </p>
-                    )}
-                  </label>
-                </div>
-              ))}
+                    <input
+                      type="checkbox"
+                      id={model.model_id}
+                      checked={currentSelected.includes(model.model_id)}
+                      onChange={() =>
+                        handleModelToggle(model.model_id, activeTab)
+                      }
+                      className="mt-1 h-4 w-4 rounded border-gray-300 cursor-pointer"
+                    />
+                    <label
+                      htmlFor={model.model_id}
+                      className="flex-1 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="font-semibold text-sm">
+                          {model.display_name}
+                        </p>
+                        <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full border ${getTypeStyles(model.type)}`}>
+                          {model.type}
+                        </span>
+                      </div>
+                      {model.description && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {model.description}
+                        </p>
+                      )}
+                      {model.provider && (
+                        <p className="text-xs text-gray-500 mt-1">
+                          Provider: {model.provider}
+                        </p>
+                      )}
+                    </label>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="text-center py-8 text-muted-foreground">
