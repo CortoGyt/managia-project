@@ -187,43 +187,57 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
     from app.connector.connectorBDD import MongoAccess
 
     allowed_models = getattr(request.state, "allowed_models", None)
+    logger.info(f"validate_model_allowed: allowed_models from middleware = {allowed_models}")
 
     # If middleware didn't set allowed_models, use defaults from config or DB
     if allowed_models is None:
+        logger.warning("No allowed_models in request.state, attempting fallback")
         try:
+            logger.info("Attempting to load models from config file...")
             config = load_model_config()
             defaults = []
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
             allowed_models = defaults
-            logger.debug(f"Using default allowed models from config: {allowed_models}")
+            logger.info(f"✓ Using default allowed models from config: {allowed_models}")
         except Exception as e:
-            logger.debug(f"Could not load default models from config: {e}")
+            logger.warning(f"Could not load default models from config: {e}")
             # Fallback: Try loading all active models from MongoDB
             try:
+                logger.info("Attempting to load active models from MongoDB...")
                 mongo = MongoAccess()
-                models = mongo.models_config_collection.find({"is_active": True})
-                allowed_models = [m.get("model_id") for m in models if m.get("model_id")]
+                logger.info("MongoDB connection established, querying models_config_collection...")
+
+                # Query and immediately convert to list
+                models_cursor = mongo.models_config_collection.find({"is_active": True})
+                models_list = list(models_cursor)
+                logger.info(f"Found {len(models_list)} active model documents in DB")
+
+                allowed_models = [m.get("model_id") for m in models_list if m.get("model_id")]
+                logger.info(f"Extracted model_ids: {allowed_models}")
+
                 if allowed_models:
-                    logger.debug(f"Using active models from DB: {allowed_models}")
+                    logger.info(f"✓ Using active models from DB: {allowed_models}")
                 else:
-                    logger.error("No active models found in DB")
+                    logger.error("No active models found in DB - allowed_models is empty!")
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Model validation unavailable",
+                        detail="Model validation unavailable (no models in DB)",
                     )
             except HTTPException:
                 raise
             except Exception as db_e:
-                logger.error(f"Could not load models from DB: {db_e}")
+                logger.error(f"CRITICAL: Could not load models from DB: {db_e}", exc_info=True)
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Model validation unavailable",
+                    detail="Model validation unavailable (DB error)",
                 )
 
     if model_id not in allowed_models:
-        logger.warning(f"Model {model_id} not in allowed models")
+        logger.warning(f"Model {model_id} not in allowed models: {allowed_models}")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Model '{model_id}' is not allowed",
         )
+
+    logger.info(f"✓ Model {model_id} is allowed")
