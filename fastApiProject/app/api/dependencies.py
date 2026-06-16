@@ -184,10 +184,11 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         HTTPException: 403 if model not in allowed_models
     """
     from app.core.config import load_model_config
+    from app.connector.connectorBDD import MongoAccess
 
     allowed_models = getattr(request.state, "allowed_models", None)
 
-    # If middleware didn't set allowed_models, use defaults from config
+    # If middleware didn't set allowed_models, use defaults from config or DB
     if allowed_models is None:
         try:
             config = load_model_config()
@@ -195,13 +196,30 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
             allowed_models = defaults
-            logger.debug(f"Using default allowed models: {allowed_models}")
+            logger.debug(f"Using default allowed models from config: {allowed_models}")
         except Exception as e:
-            logger.error(f"Could not load default models: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Model validation unavailable",
-            )
+            logger.debug(f"Could not load default models from config: {e}")
+            # Fallback: Try loading all active models from MongoDB
+            try:
+                mongo = MongoAccess()
+                models = mongo.models_config_collection.find({"is_active": True})
+                allowed_models = [m.get("model_id") for m in models if m.get("model_id")]
+                if allowed_models:
+                    logger.debug(f"Using active models from DB: {allowed_models}")
+                else:
+                    logger.error("No active models found in DB")
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Model validation unavailable",
+                    )
+            except HTTPException:
+                raise
+            except Exception as db_e:
+                logger.error(f"Could not load models from DB: {db_e}")
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Model validation unavailable",
+                )
 
     if model_id not in allowed_models:
         logger.warning(f"Model {model_id} not in allowed models")
