@@ -3,6 +3,9 @@ import re
 from bson import ObjectId
 from pydantic import BaseModel, Field, SecretStr, ConfigDict, model_validator, field_validator
 from typing import Optional, List
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
 from app.core.validators import validate_password
@@ -31,10 +34,15 @@ class UserBase(BaseModel):
         """
         Converts a MongoDB ObjectId to string for API responses.
         """
+        logger.debug(f"🔍 [validate_organism_id] Input value: {value} (type: {type(value).__name__})")
         if value is None:
+            logger.debug("  → Returning None")
             return None
         if isinstance(value, ObjectId):
-            return str(value)
+            result = str(value)
+            logger.debug(f"  → Converted ObjectId to string: {result}")
+            return result
+        logger.debug(f"  → Returning as-is: {value}")
         return value
 
     @field_validator('group_id', mode='before')
@@ -42,10 +50,15 @@ class UserBase(BaseModel):
         """
         Converts a MongoDB ObjectId to string for API responses.
         """
+        logger.debug(f"🔍 [validate_group_id] Input value: {value} (type: {type(value).__name__})")
         if value is None:
+            logger.debug("  → Returning None")
             return None
         if isinstance(value, ObjectId):
-            return str(value)
+            result = str(value)
+            logger.debug(f"  → Converted ObjectId to string: {result}")
+            return result
+        logger.debug(f"  → Returning as-is: {value}")
         return value
 
     @field_validator('email')
@@ -104,6 +117,7 @@ class UserDisplay(UserBase):
     model_config = ConfigDict(
         populate_by_name=True,
         from_attributes=True,
+        serialize_by_name=True,  # ← Use field names, not aliases, in JSON output
         json_schema_extra={
             "example": {
                 "email": "johndoe@example.com",
