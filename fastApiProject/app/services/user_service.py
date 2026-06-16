@@ -255,6 +255,8 @@ class UserService:
             logger.error(f"[UserService] Failed to send password reset email to {email}: {e}")
 
     def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
+        from app.crud.organismes_crud import OrganismeCRUD
+
         current_user_obj = self.crud.get_user_by_email(current_user_email)
         if not current_user_obj:
             raise HTTPException(status_code=404, detail="Current user not found")
@@ -272,6 +274,15 @@ class UserService:
             organism_id_obj = None
         elif not organism_id_obj:
             raise HTTPException(status_code=400, detail="Organization is required for this role")
+        else:
+            # ✅ VALIDATE: Ensure the organization actually exists in the database
+            org_crud = OrganismeCRUD()
+            org = org_crud.get_organisme(str(organism_id_obj))
+            if not org:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Organization '{organism_id_obj}' does not exist. Cannot create user with invalid organization."
+                )
 
         self._check_management_permission(
             current_user_obj,
