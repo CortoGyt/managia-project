@@ -177,6 +177,12 @@ const OrganisationsManagement: React.FC = () => {
         "Organisme created successfully!" + (adminAssignment.mode !== "none" ? " Admin assigned." : "")
       );
       setTimeout(() => setSuccessMessage(null), 3000);
+
+      // Automatically select the newly created organisme
+      if (result.data?._id) {
+        setSelectedOrgId(result.data._id);
+      }
+
       setFormData(initialFormData);
       setAdminAssignment({ mode: "none" });
       setIsCreating(false);
