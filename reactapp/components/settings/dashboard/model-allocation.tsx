@@ -460,7 +460,12 @@ const ModelAllocationSettings: React.FC = () => {
             </h4>
             <div className="flex flex-wrap gap-3">
               {currentSelected.map((modelId) => {
-                const model = currentModels.find((m) => m.model_id === modelId);
+                // Get model from current tab models, or from all models if not found
+                let model = currentModels.find((m) => m.model_id === modelId);
+                if (!model) {
+                  // Search in all models arrays if not in current tab
+                  model = [...models.text, ...models.image, ...models.video].find((m) => m.model_id === modelId);
+                }
                 // Color mapping by type (matching consumption tab)
                 const getTypeColor = (type?: string) => {
                   switch(type) {
@@ -474,13 +479,15 @@ const ModelAllocationSettings: React.FC = () => {
                       return 'bg-primary/15 text-primary border-primary/30';
                   }
                 };
+                const displayName = model?.display_name || modelId;
+                const typeColor = getTypeColor(model?.type);
                 return (
                   <div
                     key={modelId}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border-2 font-semibold ${getTypeColor(model?.type)}`}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border-2 font-semibold ${typeColor}`}
                   >
                     <CheckCircle2 className="h-5 w-5 flex-shrink-0" />
-                    <span className="text-sm">{model?.display_name}</span>
+                    <span className="text-sm">{displayName}</span>
                   </div>
                 );
               })}
