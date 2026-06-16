@@ -454,33 +454,33 @@ const ModelAllocationSettings: React.FC = () => {
       {/* Activated Models Summary - Show on top */}
       {currentSelected.length > 0 && (
         <Card className="p-4 border-primary/20 bg-primary/5">
-          <div className="space-y-2">
-            <h4 className="font-semibold text-sm">
-              Active {activeTab === "text" ? "Text" : activeTab === "image" ? "Image" : "Video"} Models
+          <div className="space-y-3">
+            <h4 className="font-semibold text-base">
+              ✓ Active {activeTab === "text" ? "Text" : activeTab === "image" ? "Image" : "Video"} Models
             </h4>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-3">
               {currentSelected.map((modelId) => {
                 const model = currentModels.find((m) => m.model_id === modelId);
                 // Color mapping by type (matching consumption tab)
                 const getTypeColor = (type?: string) => {
                   switch(type) {
                     case 'text':
-                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
+                      return 'bg-gray-500/15 text-gray-700 border-gray-500/30';
                     case 'image':
-                      return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
+                      return 'bg-blue-500/15 text-blue-700 border-blue-500/30';
                     case 'video':
-                      return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
+                      return 'bg-purple-500/15 text-purple-700 border-purple-500/30';
                     default:
-                      return 'bg-primary/10 text-primary border-primary/20';
+                      return 'bg-primary/15 text-primary border-primary/30';
                   }
                 };
                 return (
                   <div
                     key={modelId}
-                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border ${getTypeColor(model?.type)}`}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border-2 font-semibold ${getTypeColor(model?.type)}`}
                   >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span className="text-sm font-medium">{model?.display_name}</span>
+                    <CheckCircle2 className="h-5 w-5 flex-shrink-0" />
+                    <span className="text-sm">{model?.display_name}</span>
                   </div>
                 );
               })}
