@@ -46,9 +46,14 @@ class PromptService:
         file_data = await self._process_file(file)
         tokens_in = self._count_tokens(user_prompt)
 
+        logger.info(f"🚀 [PromptService.create_prompt] Model: {model_instance.model}, Page: {page}")
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
+        logger.info(f"📨 [EdenAI Response] {model_instance.model}: {eden_res}")
+
         generated_response = eden_res.get("generated_response", "")
         tokens_out = self._count_tokens(generated_response)
+
+        logger.info(f"✓ [Token Count] in={tokens_in}, out={tokens_out}, response_len={len(generated_response)}")
 
         document = {
             "user_email": user_email,
