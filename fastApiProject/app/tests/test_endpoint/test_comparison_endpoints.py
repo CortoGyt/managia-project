@@ -39,7 +39,7 @@ class TestPromptComparisons:
         """Creates a comparison and tracks it for cleanup."""
         params = {
             "model_id_1": "gpt-4o-mini",
-            "model_id_2": "gemini-2.0-flash",
+            "model_id_2": "mistral-small",
             "page": "pytest_cleanup_page"
         }
         form_data = {"user_prompt": "Cleanup test prompt"}
@@ -58,7 +58,7 @@ class TestPromptComparisons:
         """Verify comparison creation returns 201 and expected mock data."""
         params = {
             "model_id_1": "gpt-4o-mini",
-            "model_id_2": "gemini-2.0-flash",
+            "model_id_2": "mistral-small",
             "page": "test_page"
         }
         data = {"user_prompt": "What is 2+2?"}

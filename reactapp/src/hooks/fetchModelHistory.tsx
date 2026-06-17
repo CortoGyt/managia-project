@@ -11,7 +11,7 @@ interface ModelInfo {
 // Fallback mapping for model types in case API fails
 const MODEL_TYPE_MAPPING: Record<string, 'text' | 'image' | 'video'> = {
   'gpt-4o-mini': 'text',
-  'gemini-2.0-flash': 'text',
+  'llama3-8b-instruct-v1:0': 'text',
   'mistral-small': 'text',
   'dall-e-3': 'image',
   'amazon-nova-reel-1-0': 'video'

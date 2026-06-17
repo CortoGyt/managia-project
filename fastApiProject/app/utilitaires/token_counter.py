@@ -32,7 +32,7 @@ class TokenCounter:
             return cls.count_openai(text, model_id)
         elif "mistral" in provider:
             return cls.count_mistral(text, model_id)
-        elif "google" in provider or "gemini" in provider:
+        elif "google" in provider:
             # Google utilise un système différent, tiktoken est une approximation correcte
             # à défaut d'importer le lourd SDK Google
             return cls.count_openai(text, "gpt-4")

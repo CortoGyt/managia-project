@@ -52,7 +52,7 @@ echo ""
 # STEP 3: Set preferences (restrict to specific models)
 # ============================================================================
 echo ""
-echo "[STEP 3] Set preferences - allow only mistral and gemini"
+echo "[STEP 3] Set preferences - allow only mistral-small and gpt-4o-mini"
 echo "---"
 echo "Command:"
 cat << 'EOF'
@@ -61,7 +61,7 @@ curl -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/pr
   -H "X-Organism-ID: 69c2ab6efc63cb82d941e919" \
   -H "Content-Type: application/json" \
   -d '{
-    "allowed_models": ["mistral", "gemini"]
+    "allowed_models": ["mistral-small", "gpt-4o-mini"]
   }' | jq .
 EOF
 echo ""
@@ -91,7 +91,7 @@ curl -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/pr
   -H "X-Organism-ID: 69c2ab6efc63cb82d941e919" \
   -H "Content-Type: application/json" \
   -d '{
-    "allowed_models": ["mistral", "invalid-model-xyz"]
+    "allowed_models": ["mistral-small", "invalid-model-xyz"]
   }' | jq .
 EOF
 echo ""
@@ -162,12 +162,12 @@ curl -s -X GET "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919
   -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
   -H "X-Organism-ID: 69c2ab6efc63cb82d941e919" | jq '.allowed_models'
 
-# 3. Set to mistral + gemini
+# 3. Set to mistral-small + gpt-4o-mini
 curl -s -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences" \
   -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
   -H "X-Organism-ID: 69c2ab6efc63cb82d941e919" \
   -H "Content-Type: application/json" \
-  -d '{"allowed_models": ["mistral", "gemini"]}' | jq '.allowed_models'
+  -d '{"allowed_models": ["mistral-small", "gpt-4o-mini"]}' | jq '.allowed_models'
 
 # 4. Verify
 curl -s -X GET "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences" \

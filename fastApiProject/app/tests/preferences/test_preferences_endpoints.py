@@ -26,7 +26,7 @@ class TestPreferencesEndpoints:
         # Create a preference
         mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
-            "allowed_models": ["mistral", "gemini"],
+            "allowed_models": ["mistral-small", "gpt-4o-mini"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })

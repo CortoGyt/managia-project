@@ -58,7 +58,7 @@ export const LandingContent = () => {
           {/* Première colonne */}
           <div className="flex flex-col w-50 h-50 justify-center">
             <Card className="text-2xl text-[#dddee2] border-0 bg-transparent ">
-              Chat GPT, Gemini, où encore Mistral. Accessible pour créer des
+              Chat GPT, Mistral, Llama, où encore d&apos;autres. Accessible pour créer des
               contenus de haute qualité, avec une suite d&apos;outils adaptés à vos
               besoins professionnels.
             </Card>

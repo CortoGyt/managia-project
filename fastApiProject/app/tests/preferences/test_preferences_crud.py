@@ -14,7 +14,7 @@ class TestPreferencesCRUD:
 
     def test_create_preference(self, mongo_access, test_org_id):
         """Test creating a new preference document."""
-        models = ["mistral", "gemini"]
+        models = ["mistral-small", "gpt-4o-mini"]
 
         # Clean up first
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
@@ -43,7 +43,7 @@ class TestPreferencesCRUD:
         })
 
         # Update preference
-        updated_models = ["mistral", "gemini", "dall-e-3"]
+        updated_models = ["mistral-small", "gpt-4o-mini", "dall-e-3"]
         result = preferences_crud.create_or_update_preference(test_org_id, updated_models)
 
         assert result["allowed_models"] == updated_models

@@ -11,7 +11,7 @@ class TestSessionManagement:
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         payload = {
             "session_name": "AI Workshop 2026",
-            "description": "Learning FastAPI and Gemini",
+            "description": "Learning FastAPI and LLMs",
             "formateur_name": "John Doe",
             "start_time": datetime.now(timezone.utc).isoformat()
         }

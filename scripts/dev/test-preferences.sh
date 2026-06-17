@@ -85,21 +85,21 @@ echo -e "${GREEN}✓ Default models: $DEFAULT_MODELS${NC}"
 # ============================================================================
 # 4. UPDATE PREFERENCES - RESTRICT TO SPECIFIC MODELS
 # ============================================================================
-echo -e "\n${BLUE}[4] Updating preferences - allowing only mistral and gemini...${NC}"
+echo -e "\n${BLUE}[4] Updating preferences - allowing only mistral-small and gpt-4o-mini...${NC}"
 
 UPDATE_PREF_RESPONSE=$(curl -s -X PUT "${BASE_URL}/organisations/${ORG_ID}/preferences" \
   -H "Authorization: Bearer ${SUPERADMIN_TOKEN}" \
   -H "X-Organism-ID: ${ORG_ID}" \
   -H "Content-Type: application/json" \
   -d '{
-    "allowed_models": ["mistral", "gemini"]
+    "allowed_models": ["mistral-small", "gpt-4o-mini"]
   }')
 
 echo "Updated preferences:"
 echo $UPDATE_PREF_RESPONSE | jq .
 
 UPDATED_MODELS=$(echo $UPDATE_PREF_RESPONSE | jq -r '.allowed_models[]' | tr '\n' ', ')
-if [[ "$UPDATED_MODELS" == *"mistral"* ]] && [[ "$UPDATED_MODELS" == *"gemini"* ]]; then
+if [[ "$UPDATED_MODELS" == *"mistral-small"* ]] && [[ "$UPDATED_MODELS" == *"gpt-4o-mini"* ]]; then
   echo -e "${GREEN}✓ Preferences updated successfully${NC}"
   echo "Allowed models: $UPDATED_MODELS"
 else
@@ -119,7 +119,7 @@ GET_PREF_AGAIN=$(curl -s -X GET "${BASE_URL}/organisations/${ORG_ID}/preferences
 echo $GET_PREF_AGAIN | jq .
 
 VERIFY_MODELS=$(echo $GET_PREF_AGAIN | jq -r '.allowed_models[]' | tr '\n' ', ')
-if [[ "$VERIFY_MODELS" == *"mistral"* ]] && [[ "$VERIFY_MODELS" == *"gemini"* ]]; then
+if [[ "$VERIFY_MODELS" == *"mistral-small"* ]] && [[ "$VERIFY_MODELS" == *"gpt-4o-mini"* ]]; then
   echo -e "${GREEN}✓ Preferences persisted correctly${NC}"
 else
   echo -e "${RED}✗ Preferences not persisted${NC}"

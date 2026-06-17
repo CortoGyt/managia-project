@@ -32,7 +32,7 @@ class TestPreferencesIntegration:
         )
         assert response.status_code == 200
         data = response.json()
-        assert set(data["allowed_models"]) == {"mistral-small", "gemini-2.0-flash"}
+        assert set(data["allowed_models"]) == {"mistral-small", "gpt-4o-mini"}
 
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
@@ -53,7 +53,7 @@ class TestPreferencesIntegration:
             mock_redis.delete = MagicMock()
             response = client.put(
                 f"/organismes/{test_org_id}/preferences",
-                json={"allowed_models": ["mistral-small", "gemini-2.0-flash"]},
+                json={"allowed_models": ["mistral-small", "gpt-4o-mini"]},
                 headers=headers_superadmin
             )
             assert response.status_code == 200
@@ -71,7 +71,7 @@ class TestPreferencesIntegration:
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
         mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
-            "allowed_models": ["mistral", "gemini"],
+            "allowed_models": ["mistral-small", "gpt-4o-mini"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
@@ -79,7 +79,7 @@ class TestPreferencesIntegration:
         # Verify it exists
         pref = mongo_access.preference_collection.find_one({"organism_id": test_org_id})
         assert pref is not None
-        assert set(pref["allowed_models"]) == {"mistral", "gemini"}
+        assert set(pref["allowed_models"]) == {"mistral-small", "gpt-4o-mini"}
 
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})

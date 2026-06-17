@@ -45,7 +45,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
-  // Load available models - filter by org preferences
+  // Load available models - filter by org preferences (EXCEPT SuperAdmin)
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -56,8 +56,8 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         if (result.success && result.data) {
           let models = result.data;
 
-          // Filter by allowed models if user has org
-          if (currentUser?.organism_id) {
+          // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+          if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
             try {
               const prefsResult = await authFetch<any>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
@@ -82,7 +82,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
     };
     loadModels();
-  }, [authFetch, currentUser?.organism_id]);
+  }, [authFetch, currentUser?.organism_id, currentUser?.roles]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {

@@ -51,8 +51,8 @@ const VideoGeneratorPage = () => {
                 if (result.success && result.data) {
                     let models = result.data;
 
-                    // Filter by allowed models if user has org
-                    if (currentUser?.organism_id) {
+                    // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+                    if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
                         try {
                             const prefsResult = await authFetch<any>(
                                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,

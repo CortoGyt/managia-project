@@ -14,12 +14,12 @@ class TestPreferencesCache:
 
     def test_cache_set_and_get(self, test_org_id):
         """Test setting and retrieving from cache."""
-        models = ["mistral", "gemini", "dall-e-3"]
+        models = ["mistral-small", "gpt-4o-mini", "dall-e-3"]
 
         # Mock Redis to actually work
         with patch.object(cache, 'redis_client') as mock_redis:
             mock_redis.setex = MagicMock()
-            mock_redis.get = MagicMock(return_value=b'["mistral", "gemini", "dall-e-3"]')
+            mock_redis.get = MagicMock(return_value=b'["mistral-small", "gpt-4o-mini", "dall-e-3"]')
 
             cache.set_allowed_models(test_org_id, models)
             result = cache.get_allowed_models(test_org_id)
@@ -37,11 +37,11 @@ class TestPreferencesCache:
 
     def test_cache_invalidate(self, test_org_id):
         """Test cache invalidation."""
-        models = ["mistral", "gemini"]
+        models = ["mistral-small", "gpt-4o-mini"]
 
         with patch.object(cache, 'redis_client') as mock_redis:
             mock_redis.setex = MagicMock()
-            mock_redis.get = MagicMock(return_value=b'["mistral", "gemini"]')
+            mock_redis.get = MagicMock(return_value=b'["mistral-small", "gpt-4o-mini"]')
             mock_redis.delete = MagicMock()
 
             cache.set_allowed_models(test_org_id, models)

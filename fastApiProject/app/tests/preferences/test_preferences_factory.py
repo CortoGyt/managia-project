@@ -54,7 +54,7 @@ class TestPreferencesFactory:
 
         # Try to use disallowed model (use form data, not json)
         response = client.post(
-            "/prompts/create_prompt/gemini-2.0-flash?page=test",
+            "/prompts/create_prompt/gpt-4o-mini?page=test",
             data={"user_prompt": "test prompt"},
             headers=headers
         )

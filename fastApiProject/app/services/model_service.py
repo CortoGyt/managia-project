@@ -9,25 +9,35 @@ FALLBACK_MODELS = {
         "type": "text",
         "provider": "openai",
     },
-    "gemini-2.0-flash": {
-        "display_name": "Gemini 2.0 Flash",
-        "type": "text",
-        "provider": "google",
-    },
     "mistral-small": {
         "display_name": "Mistral Small",
         "type": "text",
         "provider": "mistral",
+    },
+    "llama3-8b-instruct-v1:0": {
+        "display_name": "Llama 3.1 8B Instruct",
+        "type": "text",
+        "provider": "meta",
     },
     "dall-e-3": {
         "display_name": "DALL-E 3",
         "type": "image",
         "provider": "openai",
     },
+    "stable-diffusion-3": {
+        "display_name": "Stable Diffusion 3",
+        "type": "image",
+        "provider": "stabilityai",
+    },
     "amazon-nova-reel-1-0": {
         "display_name": "Amazon Nova Reel 1.0",
         "type": "video",
         "provider": "aws",
+    },
+    "runway-gen-2": {
+        "display_name": "Runway Gen-2",
+        "type": "video",
+        "provider": "runway",
     },
 }
 
@@ -77,8 +87,9 @@ class ModelService:
         transformed = []
 
         for model in models:
-            transformed_model = self._transform(model)
-            if transformed_model.get("type") == model_type:
-                transformed.append(transformed_model)
+            if model.get("is_active", False):
+                transformed_model = self._transform(model)
+                if transformed_model.get("type") == model_type:
+                    transformed.append(transformed_model)
 
         return transformed

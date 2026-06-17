@@ -25,7 +25,7 @@ class PreferenceUpdate(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "allowed_models": ["mistral", "gemini", "dall-e-3"]
+                "allowed_models": ["mistral-small", "gpt-4o-mini", "dall-e-3"]
             }
         }
     )

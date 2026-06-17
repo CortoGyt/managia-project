@@ -244,11 +244,11 @@ def setup_test_models(mongo_access_session):
                 "created_at": datetime.utcnow()
             },
             {
-                "model_id": "gemini-2.0-flash",
-                "model_path": "gemini-2.0-flash",
+                "model_id": "mistral-small",
+                "model_path": "mistral-small",
                 "provider": "google",
                 "type": "text",
-                "display_name": "Gemini 2.0 Flash",
+                "display_name": "Mistral Small",
                 "description": "Google's fast multimodal model",
                 "endpoint": "https://api.edenai.run/v2/text/generation/",
                 "is_active": True,
@@ -574,7 +574,7 @@ def test_preference_doc(test_org_id):
     """Create a test preference document with organism_id as ObjectId (Option C)."""
     return {
         "organism_id": test_org_id,  # Store as ObjectId
-        "allowed_models": ["mistral-small", "gemini-2.0-flash"],
+        "allowed_models": ["mistral-small", "gpt-4o-mini"],
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc),
     }
