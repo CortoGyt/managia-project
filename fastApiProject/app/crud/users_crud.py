@@ -93,7 +93,7 @@ class UserCRUD(BaseCRUD):
                 "User",
                 log_details=f"User not found by email: {normalized_email}"
             )
-        return user
+        return self._serialize(user)
 
     def update_user(self, email: str, user: UserUpdate) -> dict:
         """Updates user ensuring email remains lowercase if changed."""
@@ -128,10 +128,10 @@ class UserCRUD(BaseCRUD):
         self.db.update_one({"email": email.lower()}, {"$set": {"is_active": False}})
 
     def get_user(self, user_id: str) -> dict:
-        return self._get_by_id(user_id)
+        return self._serialize(self._get_by_id(user_id))
 
     def get_all_users(self):
-        return self._list()
+        return self._serialize_list(self._list())
 
     def delete_user(self, user_id: str) -> bool:
         deleted = self._delete(user_id)

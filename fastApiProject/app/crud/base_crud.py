@@ -7,10 +7,13 @@ class BaseCRUD:
     def _serialize(self, doc: Optional[dict]) -> Optional[dict]:
         """Convert ObjectId fields to str in-place. Safe for None."""
         if doc is not None:
-            if "_id" in doc and isinstance(doc["_id"], ObjectId):
-                doc["_id"] = str(doc["_id"])
-            if "organism_id" in doc and isinstance(doc["organism_id"], ObjectId):
-                doc["organism_id"] = str(doc["organism_id"])
+            for field in ("_id", "organism_id", "group_id", "primary_admin_id"):
+                if field in doc and isinstance(doc[field], ObjectId):
+                    doc[field] = str(doc[field])
+            if "admin_ids" in doc and isinstance(doc["admin_ids"], list):
+                doc["admin_ids"] = [
+                    str(a) if isinstance(a, ObjectId) else a for a in doc["admin_ids"]
+                ]
         return doc
 
     def _serialize_list(self, docs: list) -> list:

@@ -1,9 +1,14 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+import re
+from jose import jwt, JWTError
 
 from app.crud.preferences_crud import preferences_crud
 from app.crud.organismes_crud import OrganismeCRUD
+from app.api.dependencies import get_user_roles_from_email
+from app.core.config import settings, load_model_config
+from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -32,7 +37,6 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
     # Routes that require org context
     PROTECTED_ROUTES = [
-        "/organismes/",  # Organization management
         "/prompts/create_prompt",  # Create conversation/prompt
         "/prompts/compare",  # Model comparison
         "/images/generate-image",  # Image generation
@@ -47,22 +51,41 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             logger.info(f"✓ Skipping CORS preflight (OPTIONS) request")
             return await call_next(request)
 
+        # Normalize path to remove /api prefix for route matching
+        normalized_path = self._normalize_path(request.url.path)
+        logger.info(f"📍 Normalized path: {normalized_path}")
+
         # 2. Skip docs/auth routes - these don't need org context
         for skip_route in self.SKIP_ROUTES:
-            if request.url.path.startswith(skip_route):
+            if normalized_path.startswith(skip_route):
                 logger.info(f"✓ Skipping {skip_route} route")
                 return await call_next(request)
 
         # 2. Check if route requires org context
         requires_org = False
         for protected_route in self.PROTECTED_ROUTES:
-            if request.url.path.startswith(protected_route):
+            if normalized_path.startswith(protected_route):
                 requires_org = True
                 logger.info(f"✓ Route requires org context: {protected_route}")
                 break
 
         if requires_org:
-            # Extract org_id from header or query param
+            # Check if user is SuperAdmin FIRST (SuperAdmin bypass org requirement)
+            email = self._extract_user_email_from_jwt(request)
+            if email:
+                roles = get_user_roles_from_email(email)
+                logger.info(f"🔐 User email: {email}, roles: {roles}")
+
+                if "SuperAdmin" in roles:
+                    logger.info(f"✓ SuperAdmin detected - bypassing org check, loading ALL models")
+                    request.state.org_id = "superadmin"
+                    all_models = self._get_all_active_models()
+                    request.state.allowed_models = all_models
+                    logger.info(f"✓ SuperAdmin allowed_models: {request.state.allowed_models}")
+                    response = await call_next(request)
+                    return response
+
+            # Not SuperAdmin → require org_id
             org_id = self._extract_org_id(request)
             logger.info(f"🔍 Extracted org_id: {org_id}")
 
@@ -103,16 +126,108 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         return response
 
+    def _normalize_path(self, path: str) -> str:
+        """Remove /api prefix if present for route matching."""
+        if path.startswith("/api"):
+            return path[4:]
+        return path
+
+    def _extract_user_email_from_jwt(self, request: Request) -> str | None:
+        """Extract user email from JWT token in cookie or header."""
+        try:
+            # Try cookie first (most secure)
+            token = request.cookies.get("access_token")
+            if not token:
+                # Try Authorization header
+                auth_header = request.headers.get("Authorization")
+                if auth_header and auth_header.startswith("Bearer "):
+                    token = auth_header[7:]
+
+            if not token:
+                logger.debug("No JWT token found in cookie or header")
+                return None
+
+            payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
+            email = payload.get("sub")
+            if email:
+                logger.info(f"  - Email from JWT: {email}")
+                return email
+        except JWTError as e:
+            logger.warning(f"Failed to decode JWT: {str(e)[:50]}")
+        except Exception as e:
+            logger.warning(f"Error extracting email from JWT: {e}")
+
+        return None
+
+    def _get_all_active_models(self) -> list:
+        """Get all active models for SuperAdmin (from config or DB)."""
+        try:
+            # 1. Try loading all models from config
+            config = load_model_config()
+            all_models = []
+            for model_list in config.get("defaults", {}).values():
+                all_models.extend(model_list)
+
+            if all_models:
+                logger.info(f"✓ Loaded {len(all_models)} models from config")
+                return all_models
+
+            # 2. If config empty, query active models from DB
+            try:
+                mongo = MongoAccess()
+                models = list(mongo.models_config_collection.find({"is_active": True}))
+                all_models = [m.get("model_id") for m in models if m.get("model_id")]
+                logger.info(f"✓ Loaded {len(all_models)} active models from DB")
+                return all_models
+            except Exception as db_e:
+                logger.warning(f"Could not load models from DB: {db_e}")
+                return []
+        except Exception as e:
+            logger.error(f"Error loading all active models: {e}")
+            return []
+
     def _extract_org_id(self, request: Request) -> str | None:
-        """Extract org_id from X-Organism-ID header or org_id query param."""
+        """
+        Extract org_id from (in priority order):
+        1. X-Organism-ID header
+        2. org_id query param
+        3. URL path (for /organismes/{org_id}/... routes)
+        4. JWT token (user's organism_id field)
+
+        Returns org_id as string or None.
+        """
         # Try header first
         org_id = request.headers.get("X-Organism-ID")
         if org_id:
+            logger.info(f"  - org_id from header: {org_id}")
             return org_id
 
         # Try query param
         org_id = request.query_params.get("org_id")
         if org_id:
+            logger.info(f"  - org_id from query param: {org_id}")
             return org_id
+
+        # Try URL path (/organismes/{org_id}/...)
+        normalized_path = self._normalize_path(request.url.path)
+        match = re.match(r"^/organismes/([^/]+)", normalized_path)
+        if match:
+            org_id = match.group(1)
+            logger.info(f"  - org_id from URL path: {org_id}")
+            return org_id
+
+        # Try JWT token (user's organism_id)
+        try:
+            email = self._extract_user_email_from_jwt(request)
+            if email:
+                from app.crud.users_crud import UserCRUD
+                user_crud = UserCRUD()
+                user = user_crud.get_user_by_email(email=email)
+                if user and user.get("organism_id"):
+                    org_id = str(user.get("organism_id"))
+                    logger.info(f"  - org_id from JWT user.organism_id: {org_id}")
+                    return org_id
+        except Exception as e:
+            logger.debug(f"Could not extract org_id from JWT: {e}")
 
         return None

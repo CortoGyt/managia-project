@@ -16,6 +16,20 @@ user_crud = UserCRUD()
 logger = get_logger(__name__)
 
 
+def get_user_roles_from_email(email: str) -> List[str]:
+    """
+    Get user roles from email only. Used by middleware to check SuperAdmin status.
+    Returns empty list if user not found.
+    """
+    try:
+        user = user_crud.get_user_by_email(email=email)
+        if user:
+            return user.get("roles", [])
+    except Exception as e:
+        logger.error(f"Error fetching user roles for {email}: {e}")
+    return []
+
+
 def extract_token_from_request(
     request: Request,
     token_from_header: Optional[str] = Depends(oauth2_scheme)

@@ -394,18 +394,6 @@ class OrganismeService:
             raise
 
     def get_org_admins(self, org_id: str) -> List[dict]:
-        """
-        Get all admins linked to organisation with details.
-
-        Args:
-            org_id: Organisation ObjectId as string
-
-        Returns:
-            List[dict]: Admin user documents
-
-        Raises:
-            Exception: If database operation fails
-        """
         try:
             org = self.get_organisme(org_id)
             if not org:
@@ -418,9 +406,7 @@ class OrganismeService:
                 try:
                     admin = self.users_crud.get_user(admin_id)
                     if admin:
-                        # Convert ObjectId to string for consistency
-                        admin["_id"] = str(admin.get("_id"))
-                        # Mark as primary
+                        admin.pop("hashed_password", None)
                         admin["is_primary"] = admin_id == org.get("primary_admin_id")
                         admins.append(admin)
                 except Exception as e:
@@ -428,7 +414,6 @@ class OrganismeService:
                     continue
 
             return admins
-
         except ValueError:
             raise
         except Exception as e:
@@ -436,26 +421,16 @@ class OrganismeService:
             raise
 
     def list_eligible_admins(self) -> List[dict]:
-        """
-        Get list of users eligible to be admins (with Admin role).
-
-        Returns:
-            List[dict]: Admin-capable users
-
-        Raises:
-            Exception: If database operation fails
-        """
         try:
             all_users = self.users_crud.get_all_users()
             eligible = []
 
             for user in all_users:
                 if "Admin" in user.get("roles", []) or "SuperAdmin" in user.get("roles", []):
-                    user["_id"] = str(user.get("_id"))
+                    user.pop("hashed_password", None)
                     eligible.append(user)
 
             return eligible
-
         except Exception as e:
             logger.error(f"Error fetching eligible admins: {e}")
             raise
