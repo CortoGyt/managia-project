@@ -160,30 +160,16 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         return None
 
     def _get_all_active_models(self) -> list:
-        """Get all active models for SuperAdmin (from config or DB)."""
+        """Get all active models for SuperAdmin (from DB only)."""
         try:
-            # 1. Try loading all models from config
-            config = load_model_config()
-            all_models = []
-            for model_list in config.get("defaults", {}).values():
-                all_models.extend(model_list)
-
-            if all_models:
-                logger.info(f"✓ Loaded {len(all_models)} models from config")
-                return all_models
-
-            # 2. If config empty, query active models from DB
-            try:
-                mongo = MongoAccess()
-                models = list(mongo.models_config_collection.find({"is_active": True}))
-                all_models = [m.get("model_id") for m in models if m.get("model_id")]
-                logger.info(f"✓ Loaded {len(all_models)} active models from DB")
-                return all_models
-            except Exception as db_e:
-                logger.warning(f"Could not load models from DB: {db_e}")
-                return []
+            # For SuperAdmin, query DB directly for ALL active models (not limited to config)
+            mongo = MongoAccess()
+            models = list(mongo.models_config_collection.find({"is_active": True}))
+            all_models = [m.get("model_id") for m in models if m.get("model_id")]
+            logger.info(f"✓ Loaded {len(all_models)} active models from DB for SuperAdmin")
+            return all_models
         except Exception as e:
-            logger.error(f"Error loading all active models: {e}")
+            logger.error(f"Error loading all active models for SuperAdmin: {e}")
             return []
 
     def _extract_org_id(self, request: Request) -> str | None:
