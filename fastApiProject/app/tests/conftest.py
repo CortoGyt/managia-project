@@ -124,11 +124,13 @@ def _initialize_mongodb_replica_set(mongo_client):
 
     try:
         logger.info("Initializing MongoDB single-node replica set...")
-        # Use localhost:27017 to match test client connection
+        # Use both hostname variants based on environment
+        import os
+        host = os.getenv("MONGO_HOST", "mongodb")
         mongo_client.admin.command("replSetInitiate", {
             "_id": "rs0",
             "members": [
-                {"_id": 0, "host": "localhost:27017"}
+                {"_id": 0, "host": f"{host}:27017"}
             ]
         })
         time.sleep(2)  # Give it time to stabilize
