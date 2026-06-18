@@ -269,20 +269,11 @@ class UserService:
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
             raise HTTPException(status_code=403, detail="Not authorized to create SuperAdmin users")
 
-        # SuperAdmin creating SuperAdmin: org_id optional (can be None)
         if "SuperAdmin" in target_roles:
-            # SuperAdmin users don't require organization assignment
             user_data.organism_id = None
             organism_id_obj = None
-        elif "SuperAdmin" in current_user_obj.get("roles", []):
-            # SuperAdmin creating non-SuperAdmin: if org_id not provided, use their org_id
-            if not organism_id_obj:
-                organism_id_obj = to_object_id(current_user_obj.get("organism_id")) if current_user_obj.get("organism_id") else None
-                user_data.organism_id = str(organism_id_obj) if organism_id_obj else None
-        else:
-            # Non-SuperAdmin must provide organization
-            if not organism_id_obj:
-                raise HTTPException(status_code=400, detail="Organization is required for this role")
+        elif not organism_id_obj:
+            raise HTTPException(status_code=400, detail="Organization is required for this role")
         else:
             # ✅ VALIDATE: Ensure the organization actually exists in the database
             org_crud = OrganismeCRUD()
