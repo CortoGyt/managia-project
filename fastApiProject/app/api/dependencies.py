@@ -125,7 +125,6 @@ async def get_current_user(
     logger.debug(f"  - email: {user.get('email')}")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
-    logger.debug(f"  - group_id: {user.get('group_id')} (type: {type(user.get('group_id')).__name__})")
     logger.debug(f"  - roles: {user.get('roles')}")
 
     # Convert ObjectId fields to strings for Pydantic validation
@@ -133,19 +132,21 @@ async def get_current_user(
         user["_id"] = str(user["_id"])
     if "organism_id" in user and user["organism_id"]:
         user["organism_id"] = str(user["organism_id"])
-    if "group_id" in user and user["group_id"]:
-        user["group_id"] = str(user["group_id"])
 
-    logger.debug(f"🔍 [get_current_user] After string conversion:")
+    # Remove group_id if present (Phase 1 refactoring: users no longer have direct group_id)
+    # Users belong to groups via group_db.membres relationship
+    if "group_id" in user:
+        del user["group_id"]
+
+    logger.debug(f"🔍 [get_current_user] After cleanup:")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
-    logger.debug(f"  - group_id: {user.get('group_id')} (type: {type(user.get('group_id')).__name__})")
 
     try:
         result = UserDisplay(**user)
         logger.debug(f"✓ UserDisplay created successfully:")
+        logger.debug(f"  - email: {result.email}")
         logger.debug(f"  - organism_id: {result.organism_id}")
-        logger.debug(f"  - group_id: {result.group_id}")
         return result
     except Exception as e:
         logger.error(f"Error creating UserDisplay from database user: {e}")

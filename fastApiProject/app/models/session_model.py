@@ -2,121 +2,99 @@ from typing import List, Optional
 from datetime import datetime, timedelta
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from bson import ObjectId
-from email_validator import validate_email, EmailNotValidError
 
 
 class SessionBase(BaseModel):
     """
-    Base model for session data.
+    REFACTORED Session model - Phase 1 Cleanup
 
-    Attributes:
-        session_name: Name of the session.
-        description: Optional description of the session.
-        start_time: Session start time.
-        end_time: Session end time. Defaults to start_time + 2 hours if not provided.
-        formateur_name: Display name of the trainer.
-        formateur_id: ObjectId of the trainer (reference to users collection).
-        participants: List of participant ObjectIds (reference to users collection).
-        emails: List of participant emails (for display / backwards compatibility).
-        organization_id: ID of the organisation associated with the session.
-        group_id: ID of the group associated with the session.
+    CHANGES:
+    - REMOVED: participants (List[str]) - derive from group_id instead
+    - REMOVED: emails (List[str]) - derive from group_id instead
+    - REMOVED: formateur_id - use formateur_name as reference
+    - ADDED: group_id (required) - single link to group with all members
+    - ADDED: status ("En cours" / "Terminé") - track session lifecycle
+
+    MongoDB collection: session_db
     """
+    session_name: str = Field(..., min_length=1, description="Session name")
+    description: Optional[str] = Field(None, description="Optional session description")
+    start_time: datetime = Field(..., description="Session start timestamp")
+    end_time: Optional[datetime] = Field(None, description="Session end (defaults to start + 2h)")
+    formateur_name: str = Field(..., description="Trainer email (display name)")
+    organization_id: str = Field(..., description="Organization ID")
+    group_id: str = Field(..., description="Group ID linking to group_db.membres")
+    status: str = Field(
+        default="En cours",
+        pattern="^(En cours|Terminé)$",
+        description="Session status: 'En cours' or 'Terminé'"
+    )
 
-    session_name: str
-    description: Optional[str] = None
-    start_time: datetime
-    end_time: Optional[datetime] = None
-    formateur_name: str
-    formateur_id: Optional[str] = None
-    participants: Optional[List[str]] = None
-    emails: Optional[List[str]] = None
-    organization_id: Optional[str] = None
-    group_id: Optional[str] = None
+    @model_validator(mode='after')
+    def set_default_end_time(self):
+        """If end_time not provided, set to start_time + 2 hours"""
+        if self.end_time is None and self.start_time:
+            self.end_time = self.start_time + timedelta(hours=2)
+        return self
 
-    @field_validator('end_time', mode='before')
-    def set_default_end_time(cls, v, info):
-        return v or (info.data.get('start_time') + timedelta(hours=2) if info.data.get('start_time') else None)
-
-    @field_validator('participants', mode='before')
-    def validate_participant_id(cls, value):
-        """Validates that each participant ID is a non-empty string."""
-        if isinstance(value, list):
-            for v in value:
-                if not v or not isinstance(v, str):
-                    raise ValueError(f"{v} doit être un string (ObjectId)")
+    @field_validator('group_id')
+    def validate_group_id(cls, value):
+        """group_id must be non-empty string"""
+        if not value or not isinstance(value, str):
+            raise ValueError("group_id must be non-empty string")
         return value
 
-    @field_validator('emails', mode='before')
-    def validate_email(cls, value):
-        """Validates that each email address has a correct format."""
-        email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-        if isinstance(value, list):
-            for v in value:
-                if not re.match(email_regex, v):
-                    raise ValueError(f"{v} is not a valid email address")
+    @field_validator('status')
+    def validate_status(cls, value):
+        """Status must be either 'En cours' or 'Terminé'"""
+        if value not in ["En cours", "Terminé"]:
+            raise ValueError("Status must be 'En cours' or 'Terminé'")
         return value
+
+
+class SessionCreate(SessionBase):
+    """Model for creating a new session"""
+    pass
 
 
 class SessionDisplay(SessionBase):
-    """
-    Session model for API responses. Extends SessionBase with the document ID.
-    The 'id' field is aliased to '_id' to align with the MongoDB document structure.
-    """
+    """Model for API responses - includes _id"""
     id: str = Field(default="", alias="_id")
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
-        """Converts a MongoDB ObjectId to string."""
+        """Convert MongoDB ObjectId to string"""
         if isinstance(value, ObjectId):
             return str(value)
-        return value
+        return value or ""
 
 
 class SessionUpdate(BaseModel):
-    """
-    Model for partial session updates. All fields are optional.
-    """
+    """Model for partial session updates - all fields optional"""
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
     description: Optional[str] = None
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
-    formateur_name: Optional[str] = None
-    formateur_id: Optional[str] = None
-    participants: Optional[List[str]] = None
-    emails: Optional[List[str]] = None
-    organization_id: Optional[str] = None
-    group_id: Optional[str] = None
+    status: Optional[str] = Field(None, pattern="^(En cours|Terminé)$")
 
-    @field_validator('participants', mode='before')
-    def validate_participant_id(cls, value):
-        """Validates that each participant ID is a non-empty string."""
-        if isinstance(value, list):
-            for v in value:
-                if not v or not isinstance(v, str):
-                    raise ValueError(f"{v} doit être un string (ObjectId)")
+    # NOTE: These fields are IMMUTABLE after creation
+    # - session_name
+    # - group_id
+    # - formateur_name
+    # - organization_id
+
+
+class SessionInDB(SessionBase):
+    """Model for sessions in database with timestamps"""
+    id: Optional[str] = Field(None, alias="_id")
+    created_at: datetime
+    updated_at: datetime
+
+    @field_validator('id', mode='before')
+    def validate_id(cls, value):
+        if isinstance(value, ObjectId):
+            return str(value)
         return value
-
-    @field_validator('emails', mode='before')
-    def validate_email_in_update(cls, value):
-        """Validates that each email address has a correct format."""
-        email_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-        if isinstance(value, list):
-            for v in value:
-                if not re.match(email_regex, v):
-                    raise ValueError(f"{v} is not a valid email address")
-        return value
-
-    model_config = ConfigDict(
-        arbitrary_types_allowed=True,
-        json_schema_extra={
-            "example": {
-                "participants": ["507f1f77bcf86cd799439011", "507f1f77bcf86cd799439012"],
-                "description": "A beginner's session on the basics of AI and machine learning.",
-                "start_time": datetime.now(),
-                "end_time": datetime.now() + timedelta(hours=24),
-                "formateur_name": "John Doe",
-                "formateur_id": "507f1f77bcf86cd799439010"
-            }
-        }
-    )

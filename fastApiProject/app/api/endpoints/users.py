@@ -41,7 +41,6 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
     logger.info(f"🔍 [users/me] Returning user: {current_user.email}")
     logger.info(f"  - roles: {current_user.roles}")
     logger.info(f"  - organism_id (raw): {current_user.organism_id} (type: {type(current_user.organism_id)})")
-    logger.info(f"  - group_id (raw): {current_user.group_id} (type: {type(current_user.group_id)})")
 
     # Use JSONResponse with by_alias=False to ensure field names (not aliases) appear in JSON
     user_dict = current_user.model_dump(by_alias=False)

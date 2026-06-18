@@ -1,88 +1,292 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
-from app.models.session_model import SessionBase, SessionDisplay, SessionUpdate
-from app.crud.sessions_crud import SessionCRUD
+from bson import ObjectId
+
+from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
 from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
 from fastapi import HTTPException
-from pydantic.v1 import validate_email
-from pydantic.v1.errors import EmailError
-import pandas as pd
-import io
+
+logger = get_logger(__name__)
+
 
 class SessionService:
+    """
+    REFACTORED Session Service - Phase 4
+
+    CRITICAL CHANGES:
+    - Removed file-based participant/email extraction (moved to CSV import)
+    - Removed formateur_id field (not used after Phase 1 refactor)
+    - Made group_id REQUIRED (single link to all participants)
+    - Added transaction support for atomicity
+    - Added idempotence checks (prevent duplicate sessions)
+    - Full CRUD with validation
+
+    All operations now use MongoDB transactions (via session parameter):
+    - If any step fails, entire operation rolls back
+    - Requires Replica Set mode (--replSet rs0 in docker-compose)
+    """
     def __init__(self):
-        self.crud = SessionCRUD()
+        self.mongo = MongoAccess()
+        self.db = self.mongo.db
+        self.sessions_col = self.db.session_db
+        self.groups_col = self.db.group_db
+        self.client = self.mongo.client
 
-    def create_session(self, session_name: str, description: Optional[str], formateur_name: str, start_time: str, file=None, current_user=None):
+    def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None) -> SessionDisplay:
+        """
+        Create session with validation and idempotence.
+
+        VALIDATION:
+        - group_id must exist in group_db
+        - Prevent duplicate: session_name + formateur_name + group_id must be unique
+
+        TRANSACTION:
+        - Wrapped in MongoDB transaction for atomicity
+        - If group validation or insert fails, rolls back
+
+        Args:
+            session_data: SessionCreate model (group_id required)
+            formateur_id: Optional user ID for audit (not stored, for reference)
+
+        Returns:
+            SessionDisplay with created session ID
+        """
+        logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}")
+
         try:
-            start_time_dt = datetime.fromisoformat(start_time)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid datetime format. Use ISO format (YYYY-MM-DDTHH:MM:SS)")
+            with self.client.start_session() as session_obj:
+                with session_obj.start_transaction():
+                    # Validate group exists
+                    group = self.groups_col.find_one(
+                        {"_id": ObjectId(session_data.group_id)},
+                        session=session_obj
+                    )
+                    if not group:
+                        raise HTTPException(
+                            status_code=404,
+                            detail=f"Group '{session_data.group_id}' not found"
+                        )
 
-        emails_list = []
-        if file:
-            content = file.file.read() if hasattr(file, 'file') else file.read()
-            file_type = file.filename.split('.')[-1]
-            if file_type in ['csv', 'txt']:
-                emails_list = content.decode('utf-8-sig').splitlines()
-            elif file_type in ['xls', 'xlsx']:
-                df = pd.read_excel(io.BytesIO(content))
-                emails_list = df.iloc[:, 0].tolist()
+                    # Idempotence check: prevent duplicate sessions
+                    existing = self.sessions_col.find_one(
+                        {
+                            "session_name": session_data.session_name,
+                            "formateur_name": session_data.formateur_name,
+                            "group_id": session_data.group_id,
+                        },
+                        session=session_obj
+                    )
+                    if existing:
+                        logger.warning(
+                            f"Session already exists (idempotent): {session_data.session_name} "
+                            f"formateur={session_data.formateur_name} group={session_data.group_id}"
+                        )
+                        return SessionDisplay(**{**existing, "_id": str(existing["_id"])})
 
-        valid_emails = []
-        for email in emails_list:
-            email = email.strip() if isinstance(email, str) else str(email).strip()
-            if not email or email.lower() == 'nan':
-                continue
-            try:
-                _, valid_addr = validate_email(email)
-                valid_emails.append(valid_addr)
-            except (EmailError, ValueError, AssertionError):
-                raise HTTPException(status_code=400, detail=f"Invalid email format: {email}")
+                    # Create session document
+                    session_doc = {
+                        "session_name": session_data.session_name,
+                        "description": session_data.description,
+                        "start_time": session_data.start_time,
+                        "end_time": session_data.end_time,
+                        "formateur_name": session_data.formateur_name,
+                        "organization_id": session_data.organization_id,
+                        "group_id": session_data.group_id,
+                        "status": session_data.status,
+                        "created_at": datetime.utcnow(),
+                        "updated_at": datetime.utcnow(),
+                    }
 
-        participant_ids = []
-        if valid_emails:
-            mongo = MongoAccess()
-            users = mongo.db["users_db"].find({"email": {"$in": valid_emails}})
-            participant_ids = [str(user["_id"]) for user in users]
+                    result = self.sessions_col.insert_one(session_doc, session=session_obj)
+                    session_doc["_id"] = str(result.inserted_id)
 
-        session_data = SessionBase(
-            session_name=session_name,
-            description=description,
-            formateur_name=formateur_name,
-            formateur_id=str(current_user.id),
-            start_time=start_time_dt,
-            end_time=start_time_dt + timedelta(hours=24),
-            participants=participant_ids if participant_ids else None,
-            emails=valid_emails if valid_emails else None,
-            organization_id=current_user.organism_id,
-            group_id=current_user.group_id
-        )
-        new_session = self.crud.create_session(session_data)
-        return SessionDisplay(**new_session)
+                    logger.info(f"Session created successfully: {result.inserted_id}")
+                    return SessionDisplay(**session_doc)
 
-    def get_all_sessions(self, roles: List[str], formateur_id: str):
-        if any(r in roles for r in ("SuperAdmin", "Admin")):
-            query = {}
-        else:
-            query = {"formateur_id": formateur_id}
-        sessions = self.crud.get_all_sessions(query)
-        return [SessionDisplay(**session) for session in sessions]
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.exception(f"Error creating session: {e}")
+            raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
 
-    def get_session(self, session_id: str):
-        session = self.crud.get_session(session_id)
+    def get_session(self, session_id: str) -> SessionDisplay:
+        """Get single session by ID"""
+        try:
+            obj_id = ObjectId(session_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid session ID format")
+
+        session = self.sessions_col.find_one({"_id": obj_id})
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
-        return SessionDisplay(**session)
 
-    def delete_session(self, session_id: str):
-        deleted = self.crud.delete_session(session_id)
-        if not deleted:
-            raise HTTPException(status_code=404, detail="Session not found")
-        return {"message": "Session deleted"}
+        return SessionDisplay(**{**session, "_id": str(session["_id"])})
 
-    def update_session(self, session_id: str, session_update_data: SessionUpdate):
-        updated_session = self.crud.update_session(session_id, session_update_data)
-        if updated_session:
-            return SessionDisplay(**updated_session)
-        raise HTTPException(status_code=404, detail="Session not found")
+    def get_all_sessions(self, group_id: Optional[str] = None, status: Optional[str] = None) -> List[SessionDisplay]:
+        """
+        Get sessions with optional filtering.
+
+        Args:
+            group_id: Filter by group_id
+            status: Filter by status ("En cours" or "Terminé")
+
+        Returns:
+            List of SessionDisplay objects
+        """
+        query = {}
+        if group_id:
+            query["group_id"] = group_id
+        if status:
+            query["status"] = status
+
+        sessions = list(self.sessions_col.find(query))
+        return [SessionDisplay(**{**s, "_id": str(s["_id"])}) for s in sessions]
+
+    def update_session(self, session_id: str, update_data: SessionUpdate) -> SessionDisplay:
+        """
+        Update session fields (immutable fields: session_name, group_id, formateur_name, organization_id).
+
+        Updates: description, start_time, end_time, status
+
+        Transaction: Wrapped for atomicity
+
+        Args:
+            session_id: Session MongoDB ID
+            update_data: SessionUpdate model with optional fields
+
+        Returns:
+            Updated SessionDisplay
+        """
+        logger.info(f"Updating session: {session_id}")
+
+        try:
+            obj_id = ObjectId(session_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid session ID format")
+
+        # Build update dict with only provided fields
+        update_dict = {}
+        if update_data.description is not None:
+            update_dict["description"] = update_data.description
+        if update_data.start_time is not None:
+            update_dict["start_time"] = update_data.start_time
+        if update_data.end_time is not None:
+            update_dict["end_time"] = update_data.end_time
+        if update_data.status is not None:
+            update_dict["status"] = update_data.status
+
+        if not update_dict:
+            # No fields to update
+            session = self.sessions_col.find_one({"_id": obj_id})
+            if not session:
+                raise HTTPException(status_code=404, detail="Session not found")
+            return SessionDisplay(**{**session, "_id": str(session["_id"])})
+
+        update_dict["updated_at"] = datetime.utcnow()
+
+        try:
+            with self.client.start_session() as session_obj:
+                with session_obj.start_transaction():
+                    result = self.sessions_col.find_one_and_update(
+                        {"_id": obj_id},
+                        {"$set": update_dict},
+                        return_document=True,
+                        session=session_obj
+                    )
+
+                    if not result:
+                        raise HTTPException(status_code=404, detail="Session not found")
+
+                    logger.info(f"Session updated: {session_id}")
+                    return SessionDisplay(**{**result, "_id": str(result["_id"])})
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.exception(f"Error updating session {session_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Failed to update session: {str(e)}")
+
+    def delete_session(self, session_id: str) -> dict:
+        """
+        Delete session by ID.
+
+        Transaction: Wrapped for atomicity
+
+        Args:
+            session_id: Session MongoDB ID
+
+        Returns:
+            Confirmation dict
+        """
+        logger.info(f"Deleting session: {session_id}")
+
+        try:
+            obj_id = ObjectId(session_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid session ID format")
+
+        try:
+            with self.client.start_session() as session_obj:
+                with session_obj.start_transaction():
+                    result = self.sessions_col.delete_one({"_id": obj_id}, session=session_obj)
+
+                    if result.deleted_count == 0:
+                        raise HTTPException(status_code=404, detail="Session not found")
+
+                    logger.info(f"Session deleted: {session_id}")
+                    return {"message": f"Session {session_id} deleted successfully"}
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.exception(f"Error deleting session {session_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
+
+    def mark_session_complete(self, session_id: str) -> SessionDisplay:
+        """
+        Mark session as complete (status = "Terminé").
+
+        Idempotence: If already terminated, returns same session.
+
+        Transaction: Wrapped for atomicity
+
+        Args:
+            session_id: Session MongoDB ID
+
+        Returns:
+            Updated SessionDisplay
+        """
+        logger.info(f"Marking session complete: {session_id}")
+
+        try:
+            obj_id = ObjectId(session_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid session ID format")
+
+        try:
+            with self.client.start_session() as session_obj:
+                with session_obj.start_transaction():
+                    result = self.sessions_col.find_one_and_update(
+                        {"_id": obj_id},
+                        {
+                            "$set": {
+                                "status": "Terminé",
+                                "updated_at": datetime.utcnow(),
+                            }
+                        },
+                        return_document=True,
+                        session=session_obj
+                    )
+
+                    if not result:
+                        raise HTTPException(status_code=404, detail="Session not found")
+
+                    logger.info(f"Session marked complete: {session_id}")
+                    return SessionDisplay(**{**result, "_id": str(result["_id"])})
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.exception(f"Error marking session complete {session_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Failed to mark session complete: {str(e)}")

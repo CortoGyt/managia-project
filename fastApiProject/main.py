@@ -29,7 +29,7 @@ from app.api.middleware import PreferenceMiddleware
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
     image, video, facture_pdf_maker, organismes, models, usage, preferences,
-    csv_import, finalize_auth, stats, admin
+    csv_import, finalize_auth, stats, admin, groups
 )
 
 # Initialize logger
@@ -100,6 +100,7 @@ app.add_middleware(PreferenceMiddleware)
 app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(users_management.router, prefix="/users", tags=["users"])
 app.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
+app.include_router(groups.router, prefix="/groups", tags=["groups"])
 app.include_router(prompts.router, prefix="/prompts", tags=["prompts"])
 app.include_router(login.router, prefix="/auth", tags=["auth"])
 app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])

@@ -79,6 +79,24 @@ class Settings(BaseSettings):
     MONGO_DB_NAME: str = os.getenv("MONGO_DB")
     MONGO_HOST: str = os.getenv("MONGO_HOST", "mongodb")
 
+    # Redis configuration for caching and import preview
+    REDIS_HOST: str = os.getenv("REDIS_HOST", "redis")
+    REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
+    REDIS_PASSWORD: Optional[str] = os.getenv("REDIS_PASSWORD")
+    REDIS_DB: int = int(os.getenv("REDIS_DB", "0"))
+
+    @property
+    def REDIS_URL(self) -> str:
+        """Build Redis connection URL"""
+        if self.REDIS_PASSWORD:
+            return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
+        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
+
+    # Redis cache TTLs (in seconds)
+    REDIS_IMPORT_PREVIEW_TTL: int = 3600  # 1 hour for CSV import preview data
+    REDIS_SESSION_CACHE_TTL: int = 300    # 5 minutes for session cache
+    REDIS_GROUP_CACHE_TTL: int = 300      # 5 minutes for group cache
+
     EDEN_API_KEY: Optional[str] = os.getenv("EDEN_API_KEY")
 
     SUPERADMIN_EMAIL: Optional[str] = os.getenv("SUPERADMIN_EMAIL")
