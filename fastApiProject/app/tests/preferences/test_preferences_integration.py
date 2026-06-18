@@ -32,7 +32,7 @@ class TestPreferencesIntegration:
         )
         assert response.status_code == 200
         data = response.json()
-        assert set(data["allowed_models"]) == {"mistral-small", "gpt-4o-mini"}
+        assert set(data["allowed_models"]) == {"mistral-small", "gemini-2.0-flash"}
 
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})

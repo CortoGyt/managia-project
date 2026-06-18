@@ -70,7 +70,7 @@ class TestOrganisationLifecycle:
         # 1. Add Group
         group_res = client.post(
             f"/organismes/{self.test_org_id}/groups",
-            json={"name": "Beta Group"},
+            json={"name": "Beta Group", "organism_id": self.test_org_id},
             headers=headers
         )
         assert group_res.status_code in [200, 201]

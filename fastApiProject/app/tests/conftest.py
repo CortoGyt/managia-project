@@ -108,10 +108,43 @@ def mongo_access_session():
     """Shared MongoDB access for session-level setup."""
     return MongoAccess()
 
+def _initialize_mongodb_replica_set(mongo_client):
+    """Initialize MongoDB as a single-node replica set for transaction support in tests."""
+    import time
+    import logging
+    logger = logging.getLogger("conftest")
+
+    try:
+        # Check if replica set is already initialized
+        repl_status = mongo_client.admin.command("replSetGetStatus")
+        logger.info("MongoDB replica set already initialized")
+        return True
+    except Exception:
+        pass  # Not initialized yet, proceed with initialization
+
+    try:
+        logger.info("Initializing MongoDB single-node replica set...")
+        mongo_client.admin.command("replSetInitiate", {
+            "_id": "rs0",
+            "members": [
+                {"_id": 0, "host": "mongodb:27017"}
+            ]
+        })
+        time.sleep(2)  # Give it time to stabilize
+        logger.info("MongoDB replica set initialized successfully")
+        return True
+    except Exception as e:
+        logger.warning(f"Could not initialize replica set: {e}. Transactions may not work in tests.")
+        return False
+
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_users(mongo_access_session):
     """Creates the 4 test users once at the start of the session."""
     mongo = mongo_access_session
+
+    # Initialize replica set for transaction support
+    _initialize_mongodb_replica_set(mongo.client)
+
     # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
     # integration tests can be collected without requiring DB.
     try:

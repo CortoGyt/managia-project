@@ -33,7 +33,7 @@ async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=current_user.group_id
+        current_user_group_id=None  # Phase 1: Users now belong to groups via group.membres[], not direct field
     )
 
 @router.get("/hierarchy-options", response_model=dict)
@@ -53,7 +53,7 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
             current_user_email=current_user.email,
             current_user_roles=current_user.roles,
             current_user_organism_id=current_user.organism_id,
-            current_user_group_id=current_user.group_id
+            current_user_group_id=None  # Phase 1: Users now belong to groups via group.membres[], not direct field
         )
         logger.info(f"[USAGE OPTIONS] Found {len(result.get('available_filters', []))} filter options")
         return result
@@ -83,7 +83,7 @@ async def get_usage_by_filter(
             current_user_email=current_user.email,
             current_user_roles=current_user.roles,
             current_user_organism_id=current_user.organism_id,
-            current_user_group_id=current_user.group_id,
+            current_user_group_id=None,  # Phase 1: Users now belong to groups via group.membres[], not direct field
             filter_type=filter_type,
             filter_id=filter_id
         )
