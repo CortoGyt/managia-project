@@ -21,10 +21,10 @@ def transactions_enabled() -> bool:
 def optional_transaction(mongo_client: MongoClient, session: ClientSession = None):
     """
     Context manager that wraps transaction logic with fallback.
-    
+
     If transactions are disabled or fail, still performs operations without transaction.
     This allows tests to run even if replica set is not available.
-    
+
     Usage:
         with optional_transaction(client) as session_or_none:
             if session_or_none:
@@ -36,10 +36,10 @@ def optional_transaction(mongo_client: MongoClient, session: ClientSession = Non
         logger.debug("Transactions disabled - operations will execute without transaction wrapper")
         yield None
         return
-    
+
     if session is None:
         session = mongo_client.start_session()
-    
+
     try:
         with session.start_transaction():
             yield session
@@ -55,19 +55,19 @@ def optional_transaction(mongo_client: MongoClient, session: ClientSession = Non
 def safe_transaction_start(mongo_client: MongoClient) -> ClientSession:
     """
     Start a transaction session with fallback.
-    
+
     Returns a session that may or may not support transactions,
     depending on replica set availability.
     """
     if not transactions_enabled():
         logger.debug("Transactions disabled - returning session without transaction")
         return mongo_client.start_session()
-    
+
     session = mongo_client.start_session()
     try:
         session.start_transaction()
     except Exception as e:
         logger.warning(f"Could not start transaction ({type(e).__name__}) - will proceed without")
         # Session is still valid, just not transactional
-    
+
     return session

@@ -129,7 +129,7 @@ def _initialize_mongodb_replica_set(mongo_client):
         logger.info("→ Waiting for MongoDB to be ready...")
         import os
         host = os.getenv("MONGO_HOST", "mongodb")
-        
+
         # Wait up to 30 seconds for MongoDB to be fully ready
         for attempt in range(30):
             try:
@@ -141,9 +141,9 @@ def _initialize_mongodb_replica_set(mongo_client):
                     time.sleep(1)
                 else:
                     raise
-        
+
         logger.info(f"→ Initializing MongoDB single-node replica set...")
-        
+
         initiate_config = {
             "_id": "rs0",
             "members": [
@@ -151,9 +151,9 @@ def _initialize_mongodb_replica_set(mongo_client):
             ]
         }
         logger.debug(f"  Config: {initiate_config}")
-        
+
         mongo_client.admin.command("replSetInitiate", initiate_config)
-        
+
         # Wait up to 20 seconds for replica set to be ready
         logger.info("→ Waiting for replica set to stabilize...")
         for attempt in range(20):
@@ -169,7 +169,7 @@ def _initialize_mongodb_replica_set(mongo_client):
                         return True
             except Exception as wait_err:
                 logger.debug(f"  Waiting... attempt {attempt + 1}: {wait_err}")
-        
+
         logger.warning("⚠ Replica set may not be fully ready, but proceeding anyway")
         return True
     except Exception as e:
