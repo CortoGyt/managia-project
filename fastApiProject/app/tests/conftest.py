@@ -119,25 +119,43 @@ def _initialize_mongodb_replica_set(mongo_client):
         repl_status = mongo_client.admin.command("replSetGetStatus")
         logger.info("MongoDB replica set already initialized")
         return True
-    except Exception:
+    except Exception as init_check_err:
+        logger.debug(f"Replica set status check: {init_check_err}")
         pass  # Not initialized yet, proceed with initialization
 
     try:
         logger.info("Initializing MongoDB single-node replica set...")
-        # Use both hostname variants based on environment
         import os
         host = os.getenv("MONGO_HOST", "mongodb")
-        mongo_client.admin.command("replSetInitiate", {
+        
+        # Wait a bit for MongoDB to be ready
+        time.sleep(1)
+        
+        initiate_config = {
             "_id": "rs0",
             "members": [
                 {"_id": 0, "host": f"{host}:27017"}
             ]
-        })
-        time.sleep(2)  # Give it time to stabilize
-        logger.info("MongoDB replica set initialized successfully")
+        }
+        logger.debug(f"Sending replSetInitiate with config: {initiate_config}")
+        
+        mongo_client.admin.command("replSetInitiate", initiate_config)
+        
+        # Wait longer for replica set to fully stabilize and be ready
+        for attempt in range(10):
+            time.sleep(1)
+            try:
+                repl_status = mongo_client.admin.command("replSetGetStatus")
+                if repl_status.get('ok') == 1:
+                    logger.info(f"MongoDB replica set initialized successfully (attempt {attempt + 1})")
+                    return True
+            except Exception as wait_err:
+                logger.debug(f"Replica set status check attempt {attempt + 1}: {wait_err}")
+        
+        logger.warning("Replica set may not be fully ready yet, but initializing anyway")
         return True
     except Exception as e:
-        logger.warning(f"Could not initialize replica set: {e}. Transactions may not work in tests.")
+        logger.error(f"Failed to initialize replica set: {type(e).__name__}: {e}. Transactions may not work.")
         return False
 
 @pytest.fixture(scope="session", autouse=True)

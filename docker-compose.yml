@@ -13,9 +13,9 @@ services:
       - MONGO_INITDB_DATABASE=${MONGO_DATABASE}
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 3
+      interval: 5s
+      timeout: 10s
+      retries: 10
       start_period: 40s
     restart: unless-stopped
     logging:
