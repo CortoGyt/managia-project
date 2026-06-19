@@ -1,13 +1,13 @@
 from typing import List
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.models.session_model import SessionBase, SessionUpdate
 from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class SessionCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().sessions_collection
+        super().__init__()
+        self.db = self.mongo_access.sessions_collection
 
     def create_session(self, session_data: SessionBase) -> dict:
         doc = session_data.model_dump(by_alias=False)

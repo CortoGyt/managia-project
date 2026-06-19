@@ -1,11 +1,10 @@
 import os
 from datetime import timedelta
 from typing import List, Optional
-from bson import ObjectId
-from fastapi import HTTPException
+from pymongo.errors import PyMongoError
 
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.auth.oauth2 import create_session_token
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.users_crud import UserCRUD
 from fastApiProject.app.core.exceptions import ResourceNotFoundException
 from fastApiProject.app.models.users_model import UserCreate, UserDisplay, UserUpdate
@@ -33,8 +32,13 @@ ROLE_NORMALIZATION = {
 }
 
 
-class UserService:
+class UserService(ServiceBase):
+    """User management service.
+
+    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+    """
     def __init__(self):
+        super().__init__()
         self.crud = UserCRUD()
         # Choose provider: SES when AWS creds present, otherwise DryRunMailer
         if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
@@ -56,22 +60,13 @@ class UserService:
         if not user:
             return None
 
-        user_copy = user.copy() if isinstance(user, dict) else dict(user)
+        # Serialize ObjectIDs to strings (handles _id, organism_id, and group_id)
+        user_copy = self._serialize_doc(user, extra_id_fields=["group_id"])
 
         # Skip incomplete documents
         if not user_copy.get("email") or not user_copy.get("hashed_password"):
             logger.warning(f"Skipping incomplete user doc: {user_copy.get('_id', 'unknown')}")
             return None
-
-        # _id → str
-        if "_id" in user_copy and user_copy["_id"]:
-            user_copy["_id"] = str(user_copy["_id"])
-        if "organism_id" in user_copy and user_copy["organism_id"]:
-            if isinstance(user_copy["organism_id"], ObjectId):
-                user_copy["organism_id"] = str(user_copy["organism_id"])
-        if "group_id" in user_copy and user_copy["group_id"]:
-            if isinstance(user_copy["group_id"], ObjectId):
-                user_copy["group_id"] = str(user_copy["group_id"])
 
         # Normalize roles
         if "roles" in user_copy and user_copy["roles"]:

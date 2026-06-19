@@ -4,6 +4,9 @@ from typing import Optional
 from dotenv import dotenv_values
 from pydantic import SecretStr, ConfigDict
 from pydantic_settings import BaseSettings
+from fastApiProject.app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def _load_layered_env() -> None:
@@ -146,8 +149,6 @@ def load_model_config() -> dict:
 
     if not os.path.exists(config_path):
         # Return defaults for test/CI environments where models are seeded in MongoDB
-        import logging
-        logger = logging.getLogger("app.core.config")
         logger.warning(
             f"models_config.json not found at {preferred_path}. "
             "Returning empty defaults (models should be available in MongoDB)."

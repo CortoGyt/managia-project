@@ -1,9 +1,8 @@
 from typing import List
 
 from fastapi import HTTPException
-from fastApiProject.app.connector.connectorBDD import MongoAccess
-from fastApiProject.app.models.comments_model import CommentModel, CommentModelDisplay
 from fastApiProject.app.crud.base_crud import BaseCRUD
+from fastApiProject.app.models.comments_model import CommentModel, CommentModelDisplay
 
 
 class CommentaireCRUD(BaseCRUD):
@@ -12,7 +11,8 @@ class CommentaireCRUD(BaseCRUD):
         """
         Initialise une nouvelle instance de la classe avec une connexion à la collection 'commentaire' de la base de données MongoDB.
         """
-        self.db = MongoAccess().commentaire_collection
+        super().__init__()
+        self.db = self.mongo_access.commentaire_collection
 
     def get_all_comments(self) -> List[CommentModel]:
         """

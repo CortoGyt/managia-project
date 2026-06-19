@@ -1,13 +1,13 @@
 import bson
 from typing import List, Dict, Any
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class VideoCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().video_collection
+        super().__init__()
+        self.db = self.mongo_access.video_collection
 
     def insert_video(self, video_data: dict):
         return self.db.insert_one(video_data)

@@ -1,10 +1,11 @@
-from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
 from datetime import datetime
 
-class ModelCRUD:
+class ModelCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().get_db_access()
-        self.collection = MongoAccess().models_config_collection
+        super().__init__()
+        self.db = self.mongo_access.get_db_access()
+        self.collection = self.mongo_access.models_config_collection
 
     def create_model_config(self, config_data: dict):
         config_data["created_at"] = datetime.now().isoformat()

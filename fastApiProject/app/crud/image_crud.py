@@ -2,7 +2,6 @@ from datetime import datetime, timezone, timedelta
 from bson import ObjectId
 from typing import List, Dict, Any
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.core.logger import get_logger
 from fastApiProject.app.crud.base_crud import BaseCRUD
 
@@ -12,7 +11,8 @@ logger = get_logger(__name__)
 class ImageCRUD(BaseCRUD):
 
     def __init__(self):
-        self.db = MongoAccess().image_collection
+        super().__init__()
+        self.db = self.mongo_access.image_collection
 
     @staticmethod
     def is_image_valid(created_at: datetime) -> bool:

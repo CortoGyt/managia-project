@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from bson import ObjectId
 from bson.errors import InvalidId
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.core.cache import cache
 from fastApiProject.app.core.config import load_model_config
@@ -15,7 +14,8 @@ logger = get_logger(__name__)
 
 class PreferencesCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().preference_collection
+        super().__init__()
+        self.db = self.mongo_access.preference_collection
 
     def get_preference(self, org_id: str) -> Optional[dict]:
         """Get org preference doc. Returns None if not found.
@@ -95,8 +95,7 @@ class PreferencesCRUD(BaseCRUD):
             # If no defaults from file, try loading all active models from DB
             if not defaults:
                 try:
-                    mongo = MongoAccess()
-                    models = mongo.models_config_collection.find({"is_active": True})
+                    models = self.mongo_access.models_config_collection.find({"is_active": True})
                     defaults = [m.get("model_id") for m in models if m.get("model_id")]
                     logger.info(f"No defaults in config file, loaded {len(defaults)} active models from DB")
                 except Exception as db_e:

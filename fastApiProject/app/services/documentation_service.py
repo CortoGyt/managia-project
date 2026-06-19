@@ -1,9 +1,11 @@
 from typing import List
 from fastApiProject.app.models.documentation_model import DocDisplay
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.crud.documentation_crud import DocCRUD
 
-class DocumentationService:
+class DocumentationService(ServiceBase):
     def __init__(self):
+        super().__init__()
         self.crud = DocCRUD()
 
     def get_all_docs(self) -> List[DocDisplay]:

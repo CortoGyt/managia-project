@@ -113,8 +113,6 @@ def mongo_access_session():
 def _initialize_mongodb_replica_set(mongo_client):
     """Initialize MongoDB as a single-node replica set for transaction support in tests."""
     import time
-    import logging
-    logger = logging.getLogger("conftest")
 
     try:
         # Check if replica set is already initialized
@@ -300,7 +298,6 @@ def setup_test_users(mongo_access_session):
             mongo.group_collection.delete_one({"_id": ID_GROUPE_TEST})
     except Exception as e:
         # Log and continue — some test runs (smoke only) may not have Mongo available
-        logger = get_logger(__name__)
         logger.warning(f"Skipping DB test setup: {e}")
         yield {}
 
@@ -398,7 +395,6 @@ def setup_test_models(mongo_access_session):
             else:
                 mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
-        logger = get_logger(__name__)
         logger.warning(f"Skipping test models setup: {e}")
         yield []
 
@@ -406,7 +402,6 @@ def setup_test_models(mongo_access_session):
 def setup_test_org_preferences(mongo_access_session, setup_test_users):
     """Creates default preferences for the test organization with all models."""
     import sys
-    logger = get_logger(__name__)
     mongo = mongo_access_session
 
     print("\n" + "="*80, file=sys.stderr)

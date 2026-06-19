@@ -1,7 +1,6 @@
 import bson
 from typing import Optional
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.prompt_model import PromptUpdate
 from fastApiProject.app.core.logger import get_logger
@@ -15,7 +14,8 @@ MODEL_ID_MAPPING = {
 
 class PromptCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().prompt_collection
+        super().__init__()
+        self.db = self.mongo_access.prompt_collection
 
     def get_prompts_by_user_model_page(self, email: str, model_id: str, page: str):
         model_variants = MODEL_ID_MAPPING.get(model_id, [model_id])

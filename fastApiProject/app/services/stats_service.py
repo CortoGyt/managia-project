@@ -1,4 +1,5 @@
 from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -10,9 +11,10 @@ _COLLECTIONS = [
 ]
 
 
-class StatsService:
+class StatsService(ServiceBase):
     def __init__(self):
-        self.db = MongoAccess().db
+        super().__init__()
+        # self.db already set by ServiceBase.__init__()
 
     async def get_global_usage(self, user_email: str) -> list:
         summary = []

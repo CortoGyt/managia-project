@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 from urllib.parse import quote_plus
 from pymongo import MongoClient
 from pymongo.collection import Collection
@@ -13,26 +14,31 @@ logger = get_logger(__name__)
 
 class MongoAccess:
     _instance = None
+    _lock = threading.Lock()
 
     def __new__(cls):
-        """Clean Singleton: Only one connection pool allowed."""
+        """Clean Singleton: Only one connection pool allowed (thread-safe)."""
         if cls._instance is None:
-            cls._instance = super(MongoAccess, cls).__new__(cls)
-            try:
-                # Build URI using Pydantic settings
-                user = quote_plus(settings.MONGO_DB_USERNAME)
-                password = quote_plus(settings.MONGO_DB_PASSWORD)
-                host = getattr(settings, "MONGO_HOST", "mongodb")
-                db_name = settings.MONGO_DB_NAME
+            with cls._lock:
+                # Double-check pattern: check again inside lock
+                if cls._instance is None:
+                    cls._instance = super(MongoAccess, cls).__new__(cls)
+                    try:
+                        # Build URI using Pydantic settings
+                        user = quote_plus(settings.MONGO_DB_USERNAME)
+                        password = quote_plus(settings.MONGO_DB_PASSWORD)
+                        host = getattr(settings, "MONGO_HOST", "mongodb")
+                        db_name = settings.MONGO_DB_NAME
 
-                uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin"
+                        uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin"
 
-                cls._instance.client = MongoClient(uri)
-                cls._instance.db = cls._instance.client[db_name]
-                logger.info(f"Database ready: {db_name}")
-            except Exception as e:
-                logger.error(f"Database connection failed: {e}")
-                raise
+                        cls._instance.client = MongoClient(uri)
+                        cls._instance.db = cls._instance.client[db_name]
+                        logger.info(f"Database ready: {db_name}")
+                    except Exception as e:
+                        logger.error(f"Database connection failed: {e}")
+                        cls._instance = None  # Reset on failed init for retry
+                        raise
         return cls._instance
 
     # --- Properties: Standardized to '_collection' ---

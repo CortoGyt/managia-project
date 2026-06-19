@@ -11,7 +11,9 @@ import subprocess
 from typing import List, Dict
 from fastApiProject.app.crud.model_crud import ModelCRUD
 from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.core.exceptions import ValidationException, AppException
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -58,13 +60,14 @@ JSON_PATH = _get_json_path()
 SYNC_SCRIPT = _get_sync_script()
 
 
-class ModelsConfigService:
+class ModelsConfigService(ServiceBase):
     """
     Service for managing model configurations.
     Handles toggling model states and syncing with JSON config.
     """
 
     def __init__(self):
+        super().__init__()
         self.crud = ModelCRUD()
 
     def get_all_models(self) -> List[Dict]:

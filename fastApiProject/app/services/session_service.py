@@ -1,18 +1,17 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
-from bson import ObjectId
+from pymongo.errors import PyMongoError
 
 from fastApiProject.app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
-from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.services.base import ServiceBase, TransactionHelper
 from fastApiProject.app.core.logger import get_logger
 from fastapi import HTTPException
 
 logger = get_logger(__name__)
 
 
-class SessionService:
+class SessionService(ServiceBase):
     """
-    REFACTORED Session Service - Phase 4
 
     CRITICAL CHANGES:
     - Removed file-based participant/email extraction (moved to CSV import)
@@ -27,11 +26,10 @@ class SessionService:
     - Requires Replica Set mode (--replSet rs0 in docker-compose)
     """
     def __init__(self):
-        self.mongo = MongoAccess()
-        self.db = self.mongo.db
-        self.sessions_col = self.db.session_db
-        self.groups_col = self.db.group_db
-        self.client = self.mongo.client
+        super().__init__()
+        self.sessions_col = self.get_collection("sessions_db")
+        self.groups_col = self.get_collection("group_db")
+        self.tx_helper = TransactionHelper(self.client)
 
     def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None) -> SessionDisplay:
         """
@@ -58,7 +56,7 @@ class SessionService:
             """Inner function that can execute with or without transaction."""
             # Validate group exists
             group = self.groups_col.find_one(
-                {"_id": ObjectId(session_data.group_id)},
+                {"_id": self._parse_id(session_data.group_id, "group_id")},
                 session=session_obj
             )
             if not group:
@@ -81,7 +79,7 @@ class SessionService:
                     f"Session already exists (idempotent): {session_data.session_name} "
                     f"formateur={session_data.formateur_name} group={session_data.group_id}"
                 )
-                return SessionDisplay(**{**existing, "_id": str(existing["_id"])})
+                return SessionDisplay(**self._serialize_doc(existing))
 
             # Create session document
             session_doc = {
@@ -108,7 +106,7 @@ class SessionService:
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
                     return _create_session_logic(session_obj)
-        except Exception as tx_error:
+        except PyMongoError as tx_error:
             # If transaction fails (e.g., no replica set), retry without transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
@@ -116,7 +114,7 @@ class SessionService:
                     return _create_session_logic(None)
                 except HTTPException:
                     raise
-                except Exception as e:
+                except PyMongoError as e:
                     logger.exception(f"Error creating session (non-transactional): {e}")
                     raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
             else:
@@ -124,20 +122,17 @@ class SessionService:
                 if isinstance(tx_error, HTTPException):
                     raise
                 logger.exception(f"Error creating session: {tx_error}")
-            raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to create session: {str(tx_error)}")
 
     def get_session(self, session_id: str) -> SessionDisplay:
         """Get single session by ID"""
-        try:
-            obj_id = ObjectId(session_id)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid session ID format")
+        obj_id = self._parse_id(session_id, "session_id")
 
         session = self.sessions_col.find_one({"_id": obj_id})
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
 
-        return SessionDisplay(**{**session, "_id": str(session["_id"])})
+        return SessionDisplay(**self._serialize_doc(session))
 
     def get_all_sessions(self, group_id: Optional[str] = None, status: Optional[str] = None) -> List[SessionDisplay]:
         """
@@ -157,7 +152,7 @@ class SessionService:
             query["status"] = status
 
         sessions = list(self.sessions_col.find(query))
-        return [SessionDisplay(**{**s, "_id": str(s["_id"])}) for s in sessions]
+        return [SessionDisplay(**self._serialize_doc(s)) for s in sessions]
 
     def update_session(self, session_id: str, update_data: SessionUpdate) -> SessionDisplay:
         """
@@ -176,10 +171,7 @@ class SessionService:
         """
         logger.info(f"Updating session: {session_id}")
 
-        try:
-            obj_id = ObjectId(session_id)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid session ID format")
+        obj_id = self._parse_id(session_id, "session_id")
 
         # Build update dict with only provided fields
         update_dict = {}
@@ -215,11 +207,11 @@ class SessionService:
                         raise HTTPException(status_code=404, detail="Session not found")
 
                     logger.info(f"Session updated: {session_id}")
-                    return SessionDisplay(**{**result, "_id": str(result["_id"])})
+                    return SessionDisplay(**self._serialize_doc(result))
 
         except HTTPException:
             raise
-        except Exception as e:
+        except PyMongoError as e:
             logger.exception(f"Error updating session {session_id}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to update session: {str(e)}")
 
@@ -237,10 +229,7 @@ class SessionService:
         """
         logger.info(f"Deleting session: {session_id}")
 
-        try:
-            obj_id = ObjectId(session_id)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid session ID format")
+        obj_id = self._parse_id(session_id, "session_id")
 
         try:
             with self.client.start_session() as session_obj:
@@ -255,7 +244,7 @@ class SessionService:
 
         except HTTPException:
             raise
-        except Exception as e:
+        except PyMongoError as e:
             logger.exception(f"Error deleting session {session_id}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
 
@@ -275,10 +264,7 @@ class SessionService:
         """
         logger.info(f"Marking session complete: {session_id}")
 
-        try:
-            obj_id = ObjectId(session_id)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid session ID format")
+        obj_id = self._parse_id(session_id, "session_id")
 
         try:
             with self.client.start_session() as session_obj:
@@ -299,10 +285,10 @@ class SessionService:
                         raise HTTPException(status_code=404, detail="Session not found")
 
                     logger.info(f"Session marked complete: {session_id}")
-                    return SessionDisplay(**{**result, "_id": str(result["_id"])})
+                    return SessionDisplay(**self._serialize_doc(result))
 
         except HTTPException:
             raise
-        except Exception as e:
+        except PyMongoError as e:
             logger.exception(f"Error marking session complete {session_id}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to mark session complete: {str(e)}")

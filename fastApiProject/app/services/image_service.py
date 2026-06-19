@@ -6,15 +6,18 @@ from fastapi import UploadFile
 
 from fastApiProject.app.crud.image_crud import ImageCRUD
 from fastApiProject.app.connector.eden_client import EdenAIClient
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.core.logger import get_logger
+from pymongo.errors import PyMongoError
 import tiktoken
 from datetime import datetime, timezone
 
 logger = get_logger(__name__)
 
 
-class ImageService:
+class ImageService(ServiceBase):
     def __init__(self, eden_client: EdenAIClient):
+        super().__init__()
         self.crud = ImageCRUD()
         self.eden_client = eden_client
         self._encoding = tiktoken.get_encoding("cl100k_base")

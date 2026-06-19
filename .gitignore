@@ -40,3 +40,4 @@ notes/
 md_ressources/
 .env.prod
 .env.dev
+PHASE_2_TEST_PLAN.md

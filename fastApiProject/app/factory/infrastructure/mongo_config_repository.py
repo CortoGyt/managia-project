@@ -1,11 +1,12 @@
 import bson
 from typing import Optional, Dict, Any
 from fastApiProject.app.factory.domain.ports.model_config_repository import ModelConfigRepository
-from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.model_crud import ModelCRUD
 
 class MongoModelConfigRepository(ModelConfigRepository):
     def __init__(self):
-        self.collection = MongoAccess().models_config_collection
+        self.model_crud = ModelCRUD()
+        self.collection = self.model_crud.collection
 
     def _format_config(self, config: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         """Serialize MongoDB _id to string."""

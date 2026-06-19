@@ -1,7 +1,6 @@
 from fastapi import HTTPException
 import datetime
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
 from fastApiProject.app.core.security import verify_password, hash_password
@@ -14,7 +13,8 @@ logger = get_logger(__name__)
 
 class UserCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().users_collection
+        super().__init__()
+        self.db = self.mongo_access.users_collection
 
     def create_user(self, user_data: UserCreate):
         """Creates a user with normalized lowercase email and ObjectId for IDs."""

@@ -6,15 +6,18 @@ Handles business logic for preference management.
 from fastApiProject.app.crud.preferences_crud import preferences_crud
 from fastApiProject.app.core.cache import cache
 from fastApiProject.app.core.config import load_model_config
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.core.logger import get_logger
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
 
-class PreferencesService:
+class PreferencesService(ServiceBase):
     """Service for managing organization model preferences."""
 
     def __init__(self):
+        super().__init__()
         self.crud = preferences_crud
         self.cache = cache
 
@@ -78,13 +81,12 @@ class PreferencesService:
             # If no models in config, try loading from database (for CI/test environments)
             if not all_valid_models:
                 try:
-                    from app.connector.connectorBDD import MongoAccess
-                    mongo = MongoAccess()
-                    models = mongo.models_config_collection.find({"is_active": True})
+                    models_col = self.get_collection("models_config")
+                    models = models_col.find({"is_active": True})
                     all_valid_models = set(m.get("model_id") for m in models if m.get("model_id"))
                     logger.info(f"No models in config, loaded {len(all_valid_models)} active models from DB for validation")
-                except Exception as db_e:
-                    logger.warning(f"Could not load models from DB for validation: {db_e}")
+                except PyMongoError as db_e:
+                    logger.warning(f"Could not load models from DB for validation: {type(db_e).__name__} - {db_e}")
 
             invalid_models = set(allowed_models) - all_valid_models
             if invalid_models:

@@ -1,13 +1,13 @@
 from typing import List
 from datetime import datetime
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class GroupCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().group_collection
+        super().__init__()
+        self.db = self.mongo_access.group_collection
 
     def add_group(self, organism_id: str, name: str) -> dict:
         group = {

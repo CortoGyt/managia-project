@@ -1,36 +1,29 @@
 from typing import List, Optional
 from datetime import datetime
 from bson import ObjectId
+from pymongo.errors import PyMongoError
 
 from fastApiProject.app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
-from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.core.logger import get_logger
 from fastapi import HTTPException
 
 logger = get_logger(__name__)
 
 
-class GroupService:
+class GroupService(ServiceBase):
     """
-    REFACTORED Group Service - Phase 4
+    Group management service with transaction support.
 
-    CRITICAL CHANGES:
-    - Full CRUD operations (create, get, get_all, update, delete)
-    - Member management: add_member, remove_member, get_members
-    - Transaction support for atomicity
-    - ObjectId ↔ string conversion throughout
-    - Validation: all user IDs exist before add_member
-
-    All write operations wrapped in MongoDB transactions:
-    - If validation fails, entire operation rolls back
-    - Requires Replica Set mode (--replSet rs0 in docker-compose)
+    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+    - Inherits self.db, self.client from ServiceBase
+    - Uses self.client for transaction support (self.client.start_session())
     """
     def __init__(self):
-        self.mongo = MongoAccess()
-        self.db = self.mongo.db
+        super().__init__()
+        # Collection references set up via self.db (inherited from ServiceBase)
         self.groups_col = self.db.group_db
         self.users_col = self.db.users_db
-        self.client = self.mongo.client
 
     def create_group(self, group_data: GroupCreate) -> GroupDisplay:
         """

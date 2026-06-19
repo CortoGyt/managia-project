@@ -4,14 +4,14 @@ from pymongo.results import DeleteResult
 import bson
 
 from fastApiProject.app.models.organismes_model import OrganismeUpdate
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class OrganismeCRUD(BaseCRUD):
 
     def __init__(self):
-        self.db = MongoAccess().organismes_collection
+        super().__init__()
+        self.db = self.mongo_access.organismes_collection
 
     def _convert_id(self, document: dict) -> dict:
         """Convertit le _id MongoDB en string pour JSON."""

@@ -10,15 +10,17 @@ Coordinates:
 from typing import List, Dict, Any
 from fastApiProject.app.services.models_config_service import ModelsConfigService
 from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.core.exceptions import ValidationException
 
 logger = get_logger(__name__)
 
 
-class AdminService:
+class AdminService(ServiceBase):
     """Service for admin operations with validation and coordination."""
 
     def __init__(self):
+        super().__init__()
         """Initialize with models config service dependency."""
         self.models_config_service = ModelsConfigService()
 

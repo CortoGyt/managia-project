@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from fastApiProject.app.core.config import settings
 from fastApiProject.app.crud.users_crud import UserCRUD
+from fastApiProject.app.crud.model_crud import ModelCRUD
 from fastApiProject.app.models.token import TokenData
 from fastApiProject.app.models.users_model import UserDisplay
 from fastApiProject.app.core.logger import get_logger
@@ -243,15 +244,14 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
                 raise ValueError("Empty config")
         except Exception as e:
             logger.warning(f"Could not load default models from config: {e}")
-            # Fallback: Try loading all active models from MongoDB
+            # Fallback: Try loading all active models from MongoDB via ModelCRUD
             try:
                 logger.info("Attempting to load active models from MongoDB...")
-                mongo = MongoAccess()
-                logger.info("MongoDB connection established, querying models_config_collection...")
+                model_crud = ModelCRUD()
+                logger.info("ModelCRUD instantiated, querying active models...")
 
                 # Query and immediately convert to list
-                models_cursor = mongo.models_config_collection.find({"is_active": True})
-                models_list = list(models_cursor)
+                models_list = model_crud.list_models()
                 logger.info(f"Found {len(models_list)} active model documents in DB")
 
                 allowed_models = [m.get("model_id") for m in models_list if m.get("model_id")]

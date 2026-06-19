@@ -8,6 +8,7 @@ Provides:
 from typing import Optional, Dict, Any
 import json
 from datetime import datetime
+import redis.exceptions
 
 from fastApiProject.app.core.redis_client import (
     cache_import_preview, get_import_preview, delete_import_preview,
@@ -64,8 +65,8 @@ class ImportPreviewService:
                 logger.error(f"Failed to cache import preview: {import_id}")
 
             return result
-        except Exception as e:
-            logger.error(f"Error caching preview {import_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error caching preview {import_id}: {e}")
             return False
 
     @staticmethod
@@ -93,8 +94,8 @@ class ImportPreviewService:
             preview_data = ImportPreviewData.from_redis_json(json_str)
             logger.info(f"Retrieved import preview: {import_id}")
             return preview_data
-        except Exception as e:
-            logger.error(f"Error retrieving preview {import_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error retrieving preview {import_id}: {e}")
             return None
 
     @staticmethod
@@ -110,8 +111,8 @@ class ImportPreviewService:
         """
         try:
             return cache_exists(import_id, prefix="import")
-        except Exception as e:
-            logger.error(f"Error checking preview existence {import_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error checking preview existence for {import_id}: {e}")
             return False
 
     @staticmethod
@@ -130,8 +131,8 @@ class ImportPreviewService:
             if result:
                 logger.info(f"Deleted import preview: {import_id}")
             return result
-        except Exception as e:
-            logger.error(f"Error deleting preview {import_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error deleting preview {import_id}: {e}")
             return False
 
 
@@ -163,8 +164,8 @@ class CacheService:
             if result:
                 logger.debug(f"Cached session: {session_id} ({ttl}s)")
             return result
-        except Exception as e:
-            logger.error(f"Error caching session {session_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error caching session {session_id}: {e}")
             return False
 
     @staticmethod
@@ -183,8 +184,8 @@ class CacheService:
             if json_str:
                 return json.loads(json_str)
             return None
-        except Exception as e:
-            logger.error(f"Error retrieving session cache {session_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error retrieving session cache {session_id}: {e}")
             return None
 
     @staticmethod
@@ -203,8 +204,8 @@ class CacheService:
             if result:
                 logger.debug(f"Invalidated session cache: {session_id}")
             return result
-        except Exception as e:
-            logger.error(f"Error invalidating session cache {session_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error invalidating session cache {session_id}: {e}")
             return False
 
     @staticmethod
@@ -230,8 +231,8 @@ class CacheService:
             if result:
                 logger.debug(f"Cached group: {group_id} ({ttl}s)")
             return result
-        except Exception as e:
-            logger.error(f"Error caching group {group_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error caching group {group_id}: {e}")
             return False
 
     @staticmethod
@@ -250,8 +251,8 @@ class CacheService:
             if json_str:
                 return json.loads(json_str)
             return None
-        except Exception as e:
-            logger.error(f"Error retrieving group cache {group_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error retrieving group cache {group_id}: {e}")
             return None
 
     @staticmethod
@@ -270,8 +271,8 @@ class CacheService:
             if result:
                 logger.debug(f"Invalidated group cache: {group_id}")
             return result
-        except Exception as e:
-            logger.error(f"Error invalidating group cache {group_id}: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error invalidating group cache {group_id}: {e}")
             return False
 
 
@@ -307,8 +308,8 @@ class RedisHealthService:
                 "used_memory_mb": info.get("used_memory") / (1024 * 1024) if info.get("used_memory") else 0,
                 "keyspace": info.get("keyspace_hits") or 0,
             }
-        except Exception as e:
-            logger.error(f"Error getting Redis info: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error getting info: {e}")
             return {"status": "error", "error": str(e)}
 
     @staticmethod
@@ -329,6 +330,6 @@ class RedisHealthService:
                 "evicted_keys": info.get("evicted_keys", 0),
                 "memory_mb": (info.get("used_memory", 0) / (1024 * 1024)) if info.get("used_memory") else 0,
             }
-        except Exception as e:
-            logger.error(f"Error getting cache stats: {e}")
+        except (redis.exceptions.RedisError, ConnectionError) as e:
+            logger.error(f"Redis error getting stats: {e}")
             return {"error": str(e)}

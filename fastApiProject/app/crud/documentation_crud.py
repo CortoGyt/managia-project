@@ -1,13 +1,13 @@
 from typing import List
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.documentation_model import DocDisplay
 
 
 class DocCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().documentation_collection
+        super().__init__()
+        self.db = self.mongo_access.documentation_collection
 
     def get_all_docs(self) -> List[DocDisplay]:
         return [DocDisplay(**doc) for doc in self.db.find()]

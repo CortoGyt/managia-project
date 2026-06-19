@@ -1,6 +1,7 @@
 import re
 from datetime import datetime
 from fastApiProject.app.utilitaires.utf8_fpdf import FPDF_UTF8
+from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.crud.facture_crud import FactureCRUD
 
 
@@ -9,8 +10,9 @@ class FactureStyledPDF(FPDF_UTF8):
         self.rect(15, 95, 180, 100)
 
 
-class FactureService:
+class FactureService(ServiceBase):
     def __init__(self):
+        super().__init__()
         self.crud = FactureCRUD()
 
     def create_and_generate_pdf(self, emetteur_id: str, client_slug: str, lignes: list) -> tuple[dict, str]:
