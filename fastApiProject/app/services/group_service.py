@@ -84,6 +84,22 @@ class GroupService:
             logger.exception(f"Error creating group: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to create group: {str(e)}")
 
+    def add_group(self, organism_id: str, name: str) -> GroupDisplay:
+        """
+        Convenience wrapper for creating a group.
+        
+        This method is used by the REST endpoint to create a group by organism_id and name.
+        
+        Args:
+            organism_id: Organization ID (as string)
+            name: Group name
+            
+        Returns:
+            GroupDisplay with created group
+        """
+        group_data = GroupCreate(organism_id=organism_id, name=name)
+        return self.create_group(group_data)
+
     def get_group(self, group_id: str) -> GroupDisplay:
         """Get single group by ID"""
         try:
