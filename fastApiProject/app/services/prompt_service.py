@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 from fastapi import UploadFile
 import base64
 import asyncio
-from app.crud.prompt_crud import PromptCRUD
-from app.connector.eden_client import EdenAIClient
-from app.core.logger import get_logger
+from fastApiProject.app.crud.prompt_crud import PromptCRUD
+from fastApiProject.app.connector.eden_client import EdenAIClient
+from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

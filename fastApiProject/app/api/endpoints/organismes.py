@@ -2,19 +2,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from bson import ObjectId
 from bson.errors import InvalidId
-from app.models.organismes_model import Organisme, OrganismeCreate, OrganismeUpdate
-from app.models.admin_assignment_model import (
+from fastApiProject.app.models.organismes_model import Organisme, OrganismeCreate, OrganismeUpdate
+from fastApiProject.app.models.admin_assignment_model import (
     AdminAssignmentLink, AdminAssignmentCreate, AdminAssignmentNone,
     AdminAssignment, AdminDisplay
 )
-from app.api.dependencies import get_current_superadmin
-from app.models.users_model import UserDisplay
-from app.core.logger import get_logger
-from app.core.exceptions import ResourceNotFoundException
-from app.services.organisme_service import organisme_service
-from app.services.preferences_service import preferences_service
-from app.services.group_service import GroupService
-from app.models.group_model import GroupCreate, GroupDisplay
+from fastApiProject.app.api.dependencies import get_current_superadmin
+from fastApiProject.app.models.users_model import UserDisplay
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.exceptions import ResourceNotFoundException
+from fastApiProject.app.services.organisme_service import organisme_service
+from fastApiProject.app.services.preferences_service import preferences_service
+from fastApiProject.app.services.group_service import GroupService
+from fastApiProject.app.models.group_model import GroupCreate, GroupDisplay
 
 router = APIRouter()
 

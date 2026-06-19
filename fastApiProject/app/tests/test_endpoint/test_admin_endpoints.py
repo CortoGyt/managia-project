@@ -12,10 +12,10 @@ from fastapi.testclient import TestClient
 from fastapi import FastAPI, Depends
 
 # Mock minimal app for testing
-from app.api.endpoints.admin import router
-from app.api.dependencies import get_current_user
-from app.models.users_model import UserDisplay
-from app.core.exceptions import AppException, ValidationException
+from fastApiProject.app.api.endpoints.admin import router
+from fastApiProject.app.api.dependencies import get_current_user
+from fastApiProject.app.models.users_model import UserDisplay
+from fastApiProject.app.core.exceptions import AppException, ValidationException
 
 
 @pytest.fixture

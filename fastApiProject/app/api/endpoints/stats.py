@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Security
-from app.api.dependencies import get_current_user
-from app.services.stats_service import StatsService
+from fastApiProject.app.api.dependencies import get_current_user
+from fastApiProject.app.services.stats_service import StatsService
 
 router = APIRouter()
 stats_service = StatsService()

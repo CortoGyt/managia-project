@@ -1,6 +1,6 @@
 import pytest
 from datetime import datetime, timezone
-from app.tests.conftest import ID_ORG_TEST
+from fastApiProject.app.tests.conftest import ID_ORG_TEST
 
 @pytest.mark.users
 class TestUserLifecycle:

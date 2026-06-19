@@ -5,7 +5,7 @@ Tests database operations for preference documents.
 
 import pytest
 from datetime import datetime, timezone
-from app.crud.preferences_crud import preferences_crud
+from fastApiProject.app.crud.preferences_crud import preferences_crud
 
 
 @pytest.mark.preferences

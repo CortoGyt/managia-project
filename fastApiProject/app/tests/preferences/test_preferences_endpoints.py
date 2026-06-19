@@ -5,7 +5,7 @@ Tests GET and PUT endpoints for preference management.
 
 import pytest
 from datetime import datetime, timezone
-from app.core.cache import cache
+from fastApiProject.app.core.cache import cache
 
 
 @pytest.mark.preferences

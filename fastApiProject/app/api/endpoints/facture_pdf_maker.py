@@ -1,9 +1,9 @@
 import os
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
-from app.api.dependencies import require_roles
-from app.models.facture_model import FactureCreate
-from app.services.facture_service import FactureService
+from fastApiProject.app.api.dependencies import require_roles
+from fastApiProject.app.models.facture_model import FactureCreate
+from fastApiProject.app.services.facture_service import FactureService
 
 router = APIRouter()
 facture_service = FactureService()

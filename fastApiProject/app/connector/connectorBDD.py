@@ -5,9 +5,9 @@ from pymongo import MongoClient
 from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
 
-from app.core.config import settings
-from app.core.logger import get_logger
-from app.core.security import hash_password
+from fastApiProject.app.core.config import settings
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.security import hash_password
 
 logger = get_logger(__name__)
 

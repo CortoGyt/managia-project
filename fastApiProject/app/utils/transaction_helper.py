@@ -7,7 +7,7 @@ import os
 from contextlib import contextmanager
 from pymongo import MongoClient
 from pymongo.client_session import ClientSession
-from app.core.logger import get_logger
+from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

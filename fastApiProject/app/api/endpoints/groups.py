@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Security
 
-from app.api.dependencies import require_roles
-from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
-from app.services.group_service import GroupService
+from fastApiProject.app.api.dependencies import require_roles
+from fastApiProject.app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
+from fastApiProject.app.services.group_service import GroupService
 
 
 router = APIRouter()

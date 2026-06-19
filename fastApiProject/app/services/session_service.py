@@ -2,9 +2,9 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 from bson import ObjectId
 
-from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
-from app.connector.connectorBDD import MongoAccess
-from app.core.logger import get_logger
+from fastApiProject.app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.core.logger import get_logger
 from fastapi import HTTPException
 
 logger = get_logger(__name__)

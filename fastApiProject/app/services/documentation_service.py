@@ -1,6 +1,6 @@
 from typing import List
-from app.models.documentation_model import DocDisplay
-from app.crud.documentation_crud import DocCRUD
+from fastApiProject.app.models.documentation_model import DocDisplay
+from fastApiProject.app.crud.documentation_crud import DocCRUD
 
 class DocumentationService:
     def __init__(self):

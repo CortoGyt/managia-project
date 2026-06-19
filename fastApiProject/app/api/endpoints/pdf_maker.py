@@ -3,9 +3,9 @@ from datetime import datetime
 from fastapi import APIRouter, status, Security, BackgroundTasks
 from fastapi.responses import FileResponse
 
-from app.api.dependencies import require_roles
-from app.crud.prompt_crud import PromptCRUD
-from app.services.pdf_service import PdfService
+from fastApiProject.app.api.dependencies import require_roles
+from fastApiProject.app.crud.prompt_crud import PromptCRUD
+from fastApiProject.app.services.pdf_service import PdfService
 
 router = APIRouter()
 

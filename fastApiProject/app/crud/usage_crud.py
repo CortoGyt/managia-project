@@ -1,5 +1,5 @@
 from bson.errors import InvalidId
-from app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.connector.connectorBDD import MongoAccess
 from typing import List, Dict, Any
 
 class UsageCRUD:

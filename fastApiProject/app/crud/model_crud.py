@@ -1,4 +1,4 @@
-from app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.connector.connectorBDD import MongoAccess
 from datetime import datetime
 
 class ModelCRUD:

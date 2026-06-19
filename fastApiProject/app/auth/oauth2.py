@@ -2,8 +2,8 @@ from datetime import datetime, timedelta
 
 from jose import jwt
 
-from app.core.config import settings
-from app.crud.users_crud import UserCRUD
+from fastApiProject.app.core.config import settings
+from fastApiProject.app.crud.users_crud import UserCRUD
 
 
 

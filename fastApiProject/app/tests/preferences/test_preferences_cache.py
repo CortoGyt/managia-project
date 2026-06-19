@@ -5,7 +5,7 @@ Tests Redis caching of allowed models.
 
 import pytest
 from unittest.mock import patch, MagicMock
-from app.core.cache import cache
+from fastApiProject.app.core.cache import cache
 
 
 @pytest.mark.preferences

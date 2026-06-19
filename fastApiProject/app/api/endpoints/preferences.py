@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from typing import List
 from pydantic import BaseModel, ConfigDict
 
-from app.services.preferences_service import preferences_service
-from app.api.dependencies import require_roles
-from app.models.users_model import UserDisplay
-from app.core.logger import get_logger
+from fastApiProject.app.services.preferences_service import preferences_service
+from fastApiProject.app.api.dependencies import require_roles
+from fastApiProject.app.models.users_model import UserDisplay
+from fastApiProject.app.core.logger import get_logger
 
 router = APIRouter()
 logger = get_logger(__name__)

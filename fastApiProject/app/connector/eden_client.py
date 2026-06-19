@@ -3,7 +3,7 @@ import os
 import asyncio
 import httpx
 from typing import Optional, Dict, Any, List
-from app.core.logger import get_logger
+from fastApiProject.app.core.logger import get_logger
 
 async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2):
     for attempt in range(max_retries):

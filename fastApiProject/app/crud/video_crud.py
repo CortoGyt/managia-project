@@ -1,8 +1,8 @@
 import bson
 from typing import List, Dict, Any
 
-from app.connector.connectorBDD import MongoAccess
-from app.crud.base_crud import BaseCRUD
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class VideoCRUD(BaseCRUD):

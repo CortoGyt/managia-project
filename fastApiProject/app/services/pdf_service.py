@@ -1,6 +1,6 @@
 import os
 from datetime import datetime
-from app.utilitaires.utf8_fpdf import FPDF_UTF8
+from fastApiProject.app.utilitaires.utf8_fpdf import FPDF_UTF8
 
 
 class PdfService:

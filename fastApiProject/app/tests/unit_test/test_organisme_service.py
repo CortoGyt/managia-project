@@ -4,8 +4,8 @@ Unit tests for OrganismeService business logic layer.
 
 import pytest
 from unittest.mock import Mock, patch, MagicMock
-from app.services.organisme_service import OrganismeService, organisme_service
-from app.models.organismes_model import Organisme, OrganismeUpdate
+from fastApiProject.app.services.organisme_service import OrganismeService, organisme_service
+from fastApiProject.app.models.organismes_model import Organisme, OrganismeUpdate
 
 
 @pytest.mark.services

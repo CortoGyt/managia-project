@@ -5,13 +5,13 @@ import csv
 
 import pandas as pd
 
-from app.connector.connectorBDD import MongoAccess
-from app.services.mail_service import MailService
-from app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
-from app.core.error_handler import log_file_operation
-from app.core.exceptions import InvalidFileException, ValidationException
-from app.core.logger import get_logger
-from app.core.validators import validate_email
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.services.mail_service import MailService
+from fastApiProject.app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
+from fastApiProject.app.core.error_handler import log_file_operation
+from fastApiProject.app.core.exceptions import InvalidFileException, ValidationException
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.validators import validate_email
 
 logger = get_logger(__name__)
 

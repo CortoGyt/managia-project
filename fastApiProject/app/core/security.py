@@ -2,7 +2,7 @@ import bcrypt
 from fastapi import HTTPException
 from jose import jwt, JWTError
 from starlette import status
-from app.core.config import settings
+from fastApiProject.app.core.config import settings
 credentials = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",

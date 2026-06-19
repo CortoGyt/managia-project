@@ -3,11 +3,11 @@ from typing import Annotated, List, Optional
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
-from app.core.config import settings
-from app.crud.users_crud import UserCRUD
-from app.models.token import TokenData
-from app.models.users_model import UserDisplay
-from app.core.logger import get_logger
+from fastApiProject.app.core.config import settings
+from fastApiProject.app.crud.users_crud import UserCRUD
+from fastApiProject.app.models.token import TokenData
+from fastApiProject.app.models.users_model import UserDisplay
+from fastApiProject.app.core.logger import get_logger
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)

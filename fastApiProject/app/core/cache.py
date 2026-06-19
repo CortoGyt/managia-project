@@ -2,7 +2,7 @@ import redis
 import json
 import os
 from typing import List, Optional
-from app.core.logger import get_logger
+from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -8,9 +8,9 @@ Coordinates:
 """
 
 from typing import List, Dict, Any
-from app.services.models_config_service import ModelsConfigService
-from app.core.logger import get_logger
-from app.core.exceptions import ValidationException
+from fastApiProject.app.services.models_config_service import ModelsConfigService
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.exceptions import ValidationException
 
 logger = get_logger(__name__)
 

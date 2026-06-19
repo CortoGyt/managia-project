@@ -1,7 +1,7 @@
 import bson
 from datetime import datetime
-from app.connector.connectorBDD import MongoAccess
-from app.crud.organismes_crud import OrganismeCRUD
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.organismes_crud import OrganismeCRUD
 
 class FactureCRUD:
 

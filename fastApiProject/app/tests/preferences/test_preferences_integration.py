@@ -6,7 +6,7 @@ Tests complete workflows combining multiple components.
 import pytest
 from datetime import datetime, timezone
 from unittest.mock import patch, MagicMock
-from app.core.cache import cache
+from fastApiProject.app.core.cache import cache
 
 
 @pytest.mark.preferences

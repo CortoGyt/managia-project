@@ -9,9 +9,9 @@ import json
 import os
 import subprocess
 from typing import List, Dict
-from app.crud.model_crud import ModelCRUD
-from app.core.logger import get_logger
-from app.core.exceptions import ValidationException, AppException
+from fastApiProject.app.crud.model_crud import ModelCRUD
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.exceptions import ValidationException, AppException
 
 logger = get_logger(__name__)
 

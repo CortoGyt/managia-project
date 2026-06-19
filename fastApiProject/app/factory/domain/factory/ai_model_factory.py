@@ -1,11 +1,11 @@
 from typing import Dict, Type
-from app.factory.domain.models.text import TextModel
-from app.factory.domain.models.image import ImageModel
-from app.factory.domain.models.video import VideoModel
-from app.factory.domain.exceptions import ModelNotFoundError, UnsupportedModelTypeError
-from app.factory.domain.ports.model_config_repository import ModelConfigRepository
-from app.factory.domain.models.base import AIModel
-from app.core.logger import get_logger
+from fastApiProject.app.factory.domain.models.text import TextModel
+from fastApiProject.app.factory.domain.models.image import ImageModel
+from fastApiProject.app.factory.domain.models.video import VideoModel
+from fastApiProject.app.factory.domain.exceptions import ModelNotFoundError, UnsupportedModelTypeError
+from fastApiProject.app.factory.domain.ports.model_config_repository import ModelConfigRepository
+from fastApiProject.app.factory.domain.models.base import AIModel
+from fastApiProject.app.core.logger import get_logger
 import inspect
 
 logger = get_logger(__name__)

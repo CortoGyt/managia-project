@@ -1,9 +1,9 @@
 from typing import List
 
 from fastapi import HTTPException
-from app.connector.connectorBDD import MongoAccess
-from app.models.comments_model import CommentModel, CommentModelDisplay
-from app.crud.base_crud import BaseCRUD
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.models.comments_model import CommentModel, CommentModelDisplay
+from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class CommentaireCRUD(BaseCRUD):

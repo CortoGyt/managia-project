@@ -2,9 +2,9 @@ from typing import List, Optional
 from datetime import datetime
 from bson import ObjectId
 
-from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
-from app.connector.connectorBDD import MongoAccess
-from app.core.logger import get_logger
+from fastApiProject.app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.core.logger import get_logger
 from fastapi import HTTPException
 
 logger = get_logger(__name__)

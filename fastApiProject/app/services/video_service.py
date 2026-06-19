@@ -2,9 +2,9 @@ import tiktoken
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 from bson import ObjectId
-from app.connector.eden_client import EdenAIClient
-from app.crud.video_crud import VideoCRUD
-from app.core.logger import get_logger
+from fastApiProject.app.connector.eden_client import EdenAIClient
+from fastApiProject.app.crud.video_crud import VideoCRUD
+from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -1,8 +1,8 @@
 from typing import List
 
-from app.connector.connectorBDD import MongoAccess
-from app.crud.base_crud import BaseCRUD
-from app.models.documentation_model import DocDisplay
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
+from fastApiProject.app.models.documentation_model import DocDisplay
 
 
 class DocCRUD(BaseCRUD):

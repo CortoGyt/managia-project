@@ -4,7 +4,7 @@ Tests all CRUD operations, validation, security, and default preferences creatio
 """
 
 import pytest
-from app.models.organismes_model import Organisme, OrganismeUpdate
+from fastApiProject.app.models.organismes_model import Organisme, OrganismeUpdate
 
 
 @pytest.mark.organismes

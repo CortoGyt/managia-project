@@ -1,8 +1,8 @@
 from typing import List
 from datetime import datetime
 
-from app.connector.connectorBDD import MongoAccess
-from app.crud.base_crud import BaseCRUD
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class GroupCRUD(BaseCRUD):

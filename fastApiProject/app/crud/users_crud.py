@@ -1,14 +1,14 @@
 from fastapi import HTTPException
 import datetime
 
-from app.connector.connectorBDD import MongoAccess
-from app.crud.base_crud import BaseCRUD
-from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
-from app.core.security import verify_password, hash_password
-from app.core.logger import get_logger
-from app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
-from app.core.error_handler import log_security_event, log_database_error
-from app.utils.id_utils import to_object_id
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
+from fastApiProject.app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
+from fastApiProject.app.core.security import verify_password, hash_password
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
+from fastApiProject.app.core.error_handler import log_security_event, log_database_error
+from fastApiProject.app.utils.id_utils import to_object_id
 
 logger = get_logger(__name__)
 

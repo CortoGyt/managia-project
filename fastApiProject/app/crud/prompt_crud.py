@@ -1,10 +1,10 @@
 import bson
 from typing import Optional
 
-from app.connector.connectorBDD import MongoAccess
-from app.crud.base_crud import BaseCRUD
-from app.models.prompt_model import PromptUpdate
-from app.core.logger import get_logger
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
+from fastApiProject.app.models.prompt_model import PromptUpdate
+from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

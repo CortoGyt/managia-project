@@ -3,9 +3,9 @@ from datetime import datetime
 from pymongo.results import DeleteResult
 import bson
 
-from app.models.organismes_model import OrganismeUpdate
-from app.connector.connectorBDD import MongoAccess
-from app.crud.base_crud import BaseCRUD
+from fastApiProject.app.models.organismes_model import OrganismeUpdate
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.crud.base_crud import BaseCRUD
 
 
 class OrganismeCRUD(BaseCRUD):

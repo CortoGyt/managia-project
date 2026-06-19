@@ -15,8 +15,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.core.exceptions import AppException, ValidationException
-from app.services.models_config_service import ModelsConfigService
+from fastApiProject.app.core.exceptions import AppException, ValidationException
+from fastApiProject.app.services.models_config_service import ModelsConfigService
 
 
 @pytest.fixture

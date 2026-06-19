@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Security
-from app.api.dependencies import get_current_user
-from app.models.usage_model import UserGlobalUsage
-from app.crud.usage_crud import UsageCRUD
-from app.core.logger import get_logger
+from fastApiProject.app.api.dependencies import get_current_user
+from fastApiProject.app.models.usage_model import UserGlobalUsage
+from fastApiProject.app.crud.usage_crud import UsageCRUD
+from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

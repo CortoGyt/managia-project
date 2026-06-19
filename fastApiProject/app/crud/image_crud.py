@@ -2,9 +2,9 @@ from datetime import datetime, timezone, timedelta
 from bson import ObjectId
 from typing import List, Dict, Any
 
-from app.connector.connectorBDD import MongoAccess
-from app.core.logger import get_logger
-from app.crud.base_crud import BaseCRUD
+from fastApiProject.app.connector.connectorBDD import MongoAccess
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.crud.base_crud import BaseCRUD
 
 logger = get_logger(__name__)
 
