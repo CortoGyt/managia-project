@@ -34,12 +34,12 @@ class GroupService:
 
     def create_group(self, group_data: GroupCreate) -> GroupDisplay:
         """
-        Create group with transaction support.
+        Create group with transaction support (with fallback).
 
         Validation:
         - organism_id must exist in organisme_db
 
-        TRANSACTION: Wrapped for atomicity
+        TRANSACTION: Wrapped for atomicity, falls back to non-transactional if replica set unavailable
 
         Args:
             group_data: GroupCreate model
@@ -49,40 +49,56 @@ class GroupService:
         """
         logger.info(f"Creating group: {group_data.name} for organism {group_data.organism_id}")
 
+        def _create_group_logic(session_obj=None):
+            """Inner function that can execute with or without transaction."""
+            # Validate organism exists
+            organism = self.db.organisme_db.find_one(
+                {"_id": ObjectId(group_data.organism_id)},
+                session=session_obj
+            )
+            if not organism:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Organization '{group_data.organism_id}' not found"
+                )
+
+            # Create group document
+            group_doc = {
+                "name": group_data.name,
+                "organism_id": group_data.organism_id,
+                "membres": [],
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow(),
+            }
+
+            result = self.groups_col.insert_one(group_doc, session=session_obj)
+            group_doc["_id"] = str(result.inserted_id)
+
+            logger.info(f"Group created successfully: {result.inserted_id}")
+            return GroupDisplay(**group_doc)
+
         try:
+            # Try with transaction first
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    # Validate organism exists
-                    organism = self.db.organisme_db.find_one(
-                        {"_id": ObjectId(group_data.organism_id)},
-                        session=session_obj
-                    )
-                    if not organism:
-                        raise HTTPException(
-                            status_code=404,
-                            detail=f"Organization '{group_data.organism_id}' not found"
-                        )
-
-                    # Create group document
-                    group_doc = {
-                        "name": group_data.name,
-                        "organism_id": group_data.organism_id,
-                        "membres": [],
-                        "created_at": datetime.utcnow(),
-                        "updated_at": datetime.utcnow(),
-                    }
-
-                    result = self.groups_col.insert_one(group_doc, session=session_obj)
-                    group_doc["_id"] = str(result.inserted_id)
-
-                    logger.info(f"Group created successfully: {result.inserted_id}")
-                    return GroupDisplay(**group_doc)
-
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.exception(f"Error creating group: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to create group: {str(e)}")
+                    return _create_group_logic(session_obj)
+        except Exception as tx_error:
+            # If transaction fails (e.g., no replica set), retry without transaction
+            if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                try:
+                    return _create_group_logic(None)
+                except HTTPException:
+                    raise
+                except Exception as e:
+                    logger.exception(f"Error creating group (non-transactional): {e}")
+                    raise HTTPException(status_code=500, detail=f"Failed to create group: {str(e)}")
+            else:
+                # Re-raise if it's not a transaction error
+                if isinstance(tx_error, HTTPException):
+                    raise
+                logger.exception(f"Error creating group: {tx_error}")
+                raise HTTPException(status_code=500, detail=f"Failed to create group: {str(tx_error)}")
 
     def add_group(self, organism_id: str, name: str) -> GroupDisplay:
         """

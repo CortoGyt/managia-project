@@ -42,7 +42,7 @@ class SessionService:
         - Prevent duplicate: session_name + formateur_name + group_id must be unique
 
         TRANSACTION:
-        - Wrapped in MongoDB transaction for atomicity
+        - Wrapped in MongoDB transaction for atomicity (with fallback if replica set unavailable)
         - If group validation or insert fails, rolls back
 
         Args:
@@ -54,60 +54,76 @@ class SessionService:
         """
         logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}")
 
+        def _create_session_logic(session_obj=None):
+            """Inner function that can execute with or without transaction."""
+            # Validate group exists
+            group = self.groups_col.find_one(
+                {"_id": ObjectId(session_data.group_id)},
+                session=session_obj
+            )
+            if not group:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Group '{session_data.group_id}' not found"
+                )
+
+            # Idempotence check: prevent duplicate sessions
+            existing = self.sessions_col.find_one(
+                {
+                    "session_name": session_data.session_name,
+                    "formateur_name": session_data.formateur_name,
+                    "group_id": session_data.group_id,
+                },
+                session=session_obj
+            )
+            if existing:
+                logger.warning(
+                    f"Session already exists (idempotent): {session_data.session_name} "
+                    f"formateur={session_data.formateur_name} group={session_data.group_id}"
+                )
+                return SessionDisplay(**{**existing, "_id": str(existing["_id"])})
+
+            # Create session document
+            session_doc = {
+                "session_name": session_data.session_name,
+                "description": session_data.description,
+                "start_time": session_data.start_time,
+                "end_time": session_data.end_time,
+                "formateur_name": session_data.formateur_name,
+                "organization_id": session_data.organization_id,
+                "group_id": session_data.group_id,
+                "status": session_data.status,
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow(),
+            }
+
+            result = self.sessions_col.insert_one(session_doc, session=session_obj)
+            session_doc["_id"] = str(result.inserted_id)
+
+            logger.info(f"Session created successfully: {result.inserted_id}")
+            return SessionDisplay(**session_doc)
+
         try:
+            # Try with transaction first
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    # Validate group exists
-                    group = self.groups_col.find_one(
-                        {"_id": ObjectId(session_data.group_id)},
-                        session=session_obj
-                    )
-                    if not group:
-                        raise HTTPException(
-                            status_code=404,
-                            detail=f"Group '{session_data.group_id}' not found"
-                        )
-
-                    # Idempotence check: prevent duplicate sessions
-                    existing = self.sessions_col.find_one(
-                        {
-                            "session_name": session_data.session_name,
-                            "formateur_name": session_data.formateur_name,
-                            "group_id": session_data.group_id,
-                        },
-                        session=session_obj
-                    )
-                    if existing:
-                        logger.warning(
-                            f"Session already exists (idempotent): {session_data.session_name} "
-                            f"formateur={session_data.formateur_name} group={session_data.group_id}"
-                        )
-                        return SessionDisplay(**{**existing, "_id": str(existing["_id"])})
-
-                    # Create session document
-                    session_doc = {
-                        "session_name": session_data.session_name,
-                        "description": session_data.description,
-                        "start_time": session_data.start_time,
-                        "end_time": session_data.end_time,
-                        "formateur_name": session_data.formateur_name,
-                        "organization_id": session_data.organization_id,
-                        "group_id": session_data.group_id,
-                        "status": session_data.status,
-                        "created_at": datetime.utcnow(),
-                        "updated_at": datetime.utcnow(),
-                    }
-
-                    result = self.sessions_col.insert_one(session_doc, session=session_obj)
-                    session_doc["_id"] = str(result.inserted_id)
-
-                    logger.info(f"Session created successfully: {result.inserted_id}")
-                    return SessionDisplay(**session_doc)
-
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.exception(f"Error creating session: {e}")
+                    return _create_session_logic(session_obj)
+        except Exception as tx_error:
+            # If transaction fails (e.g., no replica set), retry without transaction
+            if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                try:
+                    return _create_session_logic(None)
+                except HTTPException:
+                    raise
+                except Exception as e:
+                    logger.exception(f"Error creating session (non-transactional): {e}")
+                    raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
+            else:
+                # Re-raise if it's not a transaction error
+                if isinstance(tx_error, HTTPException):
+                    raise
+                logger.exception(f"Error creating session: {tx_error}")
             raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
 
     def get_session(self, session_id: str) -> SessionDisplay:

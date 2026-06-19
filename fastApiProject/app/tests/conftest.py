@@ -185,7 +185,12 @@ def setup_test_users(mongo_access_session):
     # Initialize replica set for transaction support (MUST complete before tests)
     replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
     if not replica_set_ready:
-        logger.warning("⚠ REPLICA SET NOT READY - Transactions may fail in tests")
+        logger.warning("⚠ REPLICA SET NOT READY - Transactions will be DISABLED in tests")
+        # Mark globally that transactions are NOT available
+        os.environ["DISABLE_TRANSACTIONS"] = "1"
+    else:
+        logger.info("✓ REPLICA SET READY - Transactions ENABLED")
+        os.environ.pop("DISABLE_TRANSACTIONS", None)
 
     # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
     # integration tests can be collected without requiring DB.
