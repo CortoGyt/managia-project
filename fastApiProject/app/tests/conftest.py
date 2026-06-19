@@ -31,6 +31,8 @@ from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.core.security import hash_password
 from fastApiProject.app.core.logger import get_logger
 
+logger = get_logger(__name__)
+
 # Constantes pour des tests cohérents
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ID_GROUPE_TEST = ObjectId()
@@ -117,45 +119,62 @@ def _initialize_mongodb_replica_set(mongo_client):
     try:
         # Check if replica set is already initialized
         repl_status = mongo_client.admin.command("replSetGetStatus")
-        logger.info("MongoDB replica set already initialized")
+        logger.info(f"✓ MongoDB replica set already initialized: {repl_status.get('set', 'unknown')}")
         return True
     except Exception as init_check_err:
-        logger.debug(f"Replica set status check: {init_check_err}")
+        logger.debug(f"Replica set not yet initialized: {init_check_err}")
         pass  # Not initialized yet, proceed with initialization
 
     try:
-        logger.info("Initializing MongoDB single-node replica set...")
+        logger.info("→ Waiting for MongoDB to be ready...")
         import os
         host = os.getenv("MONGO_HOST", "mongodb")
-
-        # Wait a bit for MongoDB to be ready
-        time.sleep(1)
-
+        
+        # Wait up to 30 seconds for MongoDB to be fully ready
+        for attempt in range(30):
+            try:
+                mongo_client.admin.command("ping")
+                logger.info(f"✓ MongoDB ping successful on attempt {attempt + 1}")
+                break
+            except Exception:
+                if attempt < 29:
+                    time.sleep(1)
+                else:
+                    raise
+        
+        logger.info(f"→ Initializing MongoDB single-node replica set...")
+        
         initiate_config = {
             "_id": "rs0",
             "members": [
                 {"_id": 0, "host": f"{host}:27017"}
             ]
         }
-        logger.debug(f"Sending replSetInitiate with config: {initiate_config}")
-
+        logger.debug(f"  Config: {initiate_config}")
+        
         mongo_client.admin.command("replSetInitiate", initiate_config)
-
-        # Wait longer for replica set to fully stabilize and be ready
-        for attempt in range(10):
+        
+        # Wait up to 20 seconds for replica set to be ready
+        logger.info("→ Waiting for replica set to stabilize...")
+        for attempt in range(20):
             time.sleep(1)
             try:
                 repl_status = mongo_client.admin.command("replSetGetStatus")
-                if repl_status.get('ok') == 1:
-                    logger.info(f"MongoDB replica set initialized successfully (attempt {attempt + 1})")
-                    return True
+                if repl_status.get('ok') == 1.0:
+                    primary_ready = any(
+                        m.get('state') == 1 for m in repl_status.get('members', [])
+                    )
+                    if primary_ready:
+                        logger.info(f"✓ MongoDB replica set ready after {attempt + 1}s")
+                        return True
             except Exception as wait_err:
-                logger.debug(f"Replica set status check attempt {attempt + 1}: {wait_err}")
-
-        logger.warning("Replica set may not be fully ready yet, but initializing anyway")
+                logger.debug(f"  Waiting... attempt {attempt + 1}: {wait_err}")
+        
+        logger.warning("⚠ Replica set may not be fully ready, but proceeding anyway")
         return True
     except Exception as e:
-        logger.error(f"Failed to initialize replica set: {type(e).__name__}: {e}. Transactions may not work.")
+        logger.error(f"✗ Failed to initialize replica set: {type(e).__name__}: {e}")
+        logger.error("  Transactions will NOT work in tests!")
         return False
 
 @pytest.fixture(scope="session", autouse=True)
@@ -163,8 +182,10 @@ def setup_test_users(mongo_access_session):
     """Creates the 4 test users once at the start of the session."""
     mongo = mongo_access_session
 
-    # Initialize replica set for transaction support
-    _initialize_mongodb_replica_set(mongo.client)
+    # Initialize replica set for transaction support (MUST complete before tests)
+    replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
+    if not replica_set_ready:
+        logger.warning("⚠ REPLICA SET NOT READY - Transactions may fail in tests")
 
     # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
     # integration tests can be collected without requiring DB.
@@ -207,10 +228,10 @@ def setup_test_users(mongo_access_session):
 
         # 2. Create test users
         test_users = [
-            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"]},
-            {"email": "test.admin@test.com", "roles": ["Admin"]},
-            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST},
-            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST},
+            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"], "organization_id": None},
+            {"email": "test.admin@test.com", "roles": ["Admin"], "organization_id": ID_ORG_TEST},
+            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST},
+            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST},
         ]
 
         created_users = {}
@@ -221,8 +242,8 @@ def setup_test_users(mongo_access_session):
                 "is_active": True,
                 "is_configured": True,
                 "roles": user["roles"],
-                # Store organism_id as ObjectId (Option C: ObjectId in DB, strings in API)
-                "organism_id": ID_ORG_TEST,
+                # Store organism_id as ObjectId (None for SuperAdmin, ID_ORG_TEST for others)
+                "organism_id": user.get("organization_id"),
                 "created_at": datetime.utcnow()
             }
             if "group_id" in user:
