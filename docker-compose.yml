@@ -2,6 +2,7 @@ services:
   mongodb:
     image: mongo
     container_name: mongodb
+    command: mongod --replSet rs0
     ports:
       - "27017:27017"
     volumes:
