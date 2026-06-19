@@ -87,13 +87,13 @@ class GroupService:
     def add_group(self, organism_id: str, name: str) -> GroupDisplay:
         """
         Convenience wrapper for creating a group.
-        
+
         This method is used by the REST endpoint to create a group by organism_id and name.
-        
+
         Args:
             organism_id: Organization ID (as string)
             name: Group name
-            
+
         Returns:
             GroupDisplay with created group
         """
