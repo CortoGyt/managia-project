@@ -23,17 +23,9 @@ async def get_all_models(current_user=Security(require_roles("SuperAdmin", "Admi
 
 @router.get("/active")
 async def get_all_active_models():
-    try:
-        return model_service.get_active_models()
-    except Exception as e:
-        logger.error(f"Error fetching active models: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching models")
+    return model_service.get_active_models()
 
 
 @router.get("/active/{model_type}")
 async def get_active_models(model_type: str):
-    try:
-        return model_service.get_active_models_by_type(model_type)
-    except Exception as e:
-        logger.error(f"Error fetching active models by type: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching models")
+    return model_service.get_active_models_by_type(model_type)

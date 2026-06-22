@@ -72,9 +72,6 @@ async def generate_image_endpoint(
     except HTTPException:
         # Re-raise HTTP exceptions (403, 404, etc.) as-is
         raise
-    except Exception as e:
-        logger.error(f"Error generating image: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while generating the image")
 
 @router.get("/user-images/", response_model=List[ImageResponse])
 async def get_user_images(current_user = Security(get_current_user)):
@@ -90,18 +87,14 @@ async def get_user_images(current_user = Security(get_current_user)):
     Returns:
         List[ImageResponse]: Une liste d'objets représentant chaque image (URL, date, paramètres).
     """
-    try:
-        images = await image_service.get_images_by_user(current_user.email)
-        cleaned_images = []
-        for img in images:
-            # Transformation cruciale : Mongo _id -> string id
-            if "_id" in img:
-                img["_id"] = str(img["_id"])
-            cleaned_images.append(img)
-        return cleaned_images
-    except Exception as e:
-        logger.error(f"Error fetching user images: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching images")
+    images = await image_service.get_images_by_user(current_user.email)
+    cleaned_images = []
+    for img in images:
+        # Transformation cruciale : Mongo _id -> string id
+        if "_id" in img:
+            img["_id"] = str(img["_id"])
+        cleaned_images.append(img)
+    return cleaned_images
 
 @router.delete("/delete-image/{image_id}")
 async def delete_image(image_id: str, current_user = Security(get_current_user)):
@@ -126,6 +119,3 @@ async def delete_image(image_id: str, current_user = Security(get_current_user))
         return result
     except HTTPException:
         raise
-    except Exception as e:
-        logger.error(f"Error deleting image: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while deleting the image")

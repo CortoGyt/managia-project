@@ -47,12 +47,7 @@ async def get_models_config(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch models configuration"
         )
-    except Exception as e:
-        logger.error(f"Unexpected error in get_models_config: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
+
 
 
 @router.post("/models-config/toggle", response_model=dict)
@@ -101,10 +96,4 @@ async def toggle_model(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=e.message or "Failed to update model configuration"
-        )
-    except Exception as e:
-        logger.error(f"Unexpected error in toggle_model: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
         )
