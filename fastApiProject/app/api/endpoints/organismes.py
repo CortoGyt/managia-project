@@ -82,8 +82,9 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         try:
             await preferences_service.create_default_preferences(org_id)
             logger.info(f"Default preferences created for org {org_id}")
-        except Exception as e:
-            logger.warning(f"Failed to create default preferences for org {org_id}: {e}")
+        except HTTPException:
+            # Best-effort: log but don't fail org creation if preferences fail
+            logger.warning(f"Failed to create default preferences for org {org_id}")
 
         # Handle admin assignment if provided
         if admin_assignment:
@@ -107,9 +108,8 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
                 organisme_service.delete_organisme(created_org_id)
                 logger.warning(f"Rolled back org {created_org_id} after admin assignment validation failure")
             except (HTTPException, PyMongoError):
-                raise
-            except Exception as rollback_error:
-                logger.error(f"Rollback failed for org {created_org_id}: {rollback_error}")
+                # Log rollback error but don't interrupt main error handling
+                logger.error(f"Rollback failed for org {created_org_id}")
         logger.error(f"Validation error creating organisme: {e}")
         raise HTTPException(status_code=400, detail=str(e))
     # HTTPException from service layer propagates naturally through FastAPI exception handler
@@ -129,11 +129,7 @@ async def list_organismes(user=Depends(get_current_superadmin)):
     Returns:
         List[dict]: Une liste de dictionnaires représentant chaque organisme.
     """
-    try:
-        return organisme_service.list_organismes()
-    except Exception as e:
-        logger.error(f"Error listing organismes: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching organismes")
+    return organisme_service.list_organismes()
 
 
 @router.get("/{org_id}", response_model=dict)
@@ -228,10 +224,6 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         return {"message": "Organisme supprimé"}
     except HTTPException:
         raise
-    except Exception as e:
-        logger.error(f"Error deleting organisme {org_id}: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")
-        raise HTTPException(status_code=500, detail="An error occurred while deleting the organisme")
 
 
 @router.post("/{org_id}/groups", response_model=GroupDisplay)
@@ -303,9 +295,6 @@ async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_su
         return admins
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error fetching org admins: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching admins")
 
 
 @router.post("/{org_id}/admins", response_model=dict)
@@ -335,9 +324,6 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error adding admin to org: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while adding admin")
 
 
 @router.delete("/{org_id}/admins/{admin_user_id}", response_model=dict)
@@ -367,9 +353,6 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error removing admin from org: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while removing admin")
 
 
 @router.post("/{org_id}/admins/{admin_user_id}/transfer-primary", response_model=dict)
@@ -399,9 +382,6 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error transferring primary admin: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while transferring primary admin")
 
 
 @router.get("/admin-candidates", response_model=List[dict])
@@ -418,9 +398,5 @@ async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmi
     Raises:
         HTTPException: If error occurs
     """
-    try:
-        admins = organisme_service.list_eligible_admins()
-        return admins
-    except Exception as e:
-        logger.error(f"Error fetching eligible admins: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching eligible admins")
+    admins = organisme_service.list_eligible_admins()
+    return admins
