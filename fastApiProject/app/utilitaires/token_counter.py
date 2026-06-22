@@ -17,7 +17,7 @@ class TokenCounter:
             tokenizer = MistralTokenizer.v3() # Version standard pour les modèles récents
             tokenized = tokenizer.encode_chat_completion_request(text) # Simplifié pour l'exemple
             return len(tokenized.tokens)
-        except Exception:
+        except (ImportError, AttributeError, TypeError, KeyError):
             # Fallback sur tiktoken (très proche pour Mistral)
             return len(tiktoken.get_encoding("cl100k_base").encode(text))
 

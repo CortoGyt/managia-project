@@ -117,6 +117,8 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 logger.info(f"✓ Set request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
 
             except Exception as e:
+                # INTENTIONAL: Broad catch for middleware robustness
+                # Ensures errors during org preference loading don't crash request handling
                 logger.error(f"❌ Middleware error for org {org_id}: {e}")
                 return JSONResponse(
                     status_code=500,
@@ -155,6 +157,8 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         except JWTError as e:
             logger.warning(f"Failed to decode JWT: {str(e)[:50]}")
         except Exception as e:
+            # INTENTIONAL: Broad catch for JWT extraction fallback
+            # Handle unexpected JWT parsing errors gracefully
             logger.warning(f"Error extracting email from JWT: {e}")
 
         return None
@@ -169,6 +173,8 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             logger.info(f"✓ Loaded {len(all_models)} active models from DB for SuperAdmin")
             return all_models
         except Exception as e:
+            # INTENTIONAL: Broad catch for model loading fallback
+            # Non-blocking: return empty list if DB query fails, middleware continues
             logger.error(f"Error loading all active models for SuperAdmin: {e}")
             return []
 
@@ -214,6 +220,8 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                     logger.info(f"  - org_id from JWT user.organism_id: {org_id}")
                     return org_id
         except Exception as e:
+            # INTENTIONAL: Broad catch for JWT user lookup fallback
+            # Gracefully handle any errors during JWT token processing
             logger.debug(f"Could not extract org_id from JWT: {e}")
 
         return None

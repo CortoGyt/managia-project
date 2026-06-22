@@ -37,6 +37,8 @@ class CsvService(ServiceBase):
         try:
             self.mail_service = MailService()
         except Exception:
+            # INTENTIONAL: Broad catch for mail service initialization
+            # Proceed with import even if mail service is not configured
             self.mail_service = None
 
 
@@ -122,6 +124,8 @@ class CsvService(ServiceBase):
             )
 
         except Exception as e:
+            # INTENTIONAL: Broad catch for robustness during batch CSV import
+            # Ensures import can report errors without aborting entire batch
             logger.exception("Unhandled exception during CSV import: %s", e)
             summary["errors"].append(f"unhandled_exception: {str(e)}")
 
@@ -194,6 +198,8 @@ class CsvService(ServiceBase):
                 logger.debug(f"Parser error with {encoding}: {e}")
                 continue
             except Exception as e:
+                # INTENTIONAL: Broad catch for encoding detection fallback
+                # Try next encoding if unknown error occurs during parsing
                 logger.debug(f"Error parsing with {encoding}: {e}")
                 continue
 
@@ -349,6 +355,8 @@ class CsvService(ServiceBase):
             self._upsert_group(groupe, org_id, group_user_ids, group_col, summary, session)
 
         except Exception as e:
+            # INTENTIONAL: Broad catch for per-row group processing
+            # One bad group should not abort entire import batch
             logger.exception("Unexpected error processing groupe '%s': %s", groupe, e)
             summary["errors"].append(f"Groupe '{groupe}': erreur inattendue: {str(e)}")
 
@@ -396,10 +404,12 @@ class CsvService(ServiceBase):
                         self.mail_service.send_invite(eleve_email, session_name="password_reset")
                         summary["emails_sent"] += 1
                 except Exception as e:
+                    # INTENTIONAL: Broad catch for mail delivery
+                    # Non-blocking: mail failures should not abort user creation
                     logger.exception("Failed to send invite to %s: %s", eleve_email, e)
-                    # Non-blocking: record the failure in logs but do not treat
-                    # mail delivery issues as import errors. Admins can fix
-                    # mail configuration separately without blocking user/group creation.
+                    # Record the failure in logs but do not treat mail delivery issues
+                    # as import errors. Admins can fix mail configuration separately
+                    # without blocking user/group creation.
                     logger.warning("Invite sending failed for %s; continuing import (mail error: %s)", eleve_email, str(e))
 
                 return created_user["_id"]
@@ -418,6 +428,8 @@ class CsvService(ServiceBase):
                 return None
 
         except Exception as e:
+            # INTENTIONAL: Broad catch for per-row eleve creation
+            # One bad eleve record should not abort entire import batch
             logger.exception("Error creating/getting eleve %s for groupe %s: %s", eleve_email, groupe, e)
             summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}: {str(e)}")
             return None
@@ -443,5 +455,7 @@ class CsvService(ServiceBase):
             else:
                 logger.info(f"Updated group '{groupe}' with {len(group_user_ids)} members")
         except Exception as e:
+            # INTENTIONAL: Broad catch for per-row group upsert
+            # One bad group operation should not abort entire import batch
             logger.error(f"Error creating/updating group '{groupe}': {e}")
             summary["errors"].append(f"Groupe '{groupe}': erreur groupe")

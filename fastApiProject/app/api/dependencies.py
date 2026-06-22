@@ -3,6 +3,7 @@ from typing import Annotated, List, Optional
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
+from pydantic import ValidationError
 from fastApiProject.app.core.config import settings
 from fastApiProject.app.crud.users_crud import UserCRUD
 from fastApiProject.app.crud.model_crud import ModelCRUD
@@ -27,6 +28,8 @@ def get_user_roles_from_email(email: str) -> List[str]:
         if user:
             return user.get("roles", [])
     except Exception as e:
+        # INTENTIONAL: Broad catch for dependency robustness
+        # Gracefully return empty roles if user lookup fails
         logger.error(f"Error fetching user roles for {email}: {e}")
     return []
 
@@ -149,7 +152,7 @@ async def get_current_user(
         logger.debug(f"  - email: {result.email}")
         logger.debug(f"  - organism_id: {result.organism_id}")
         return result
-    except Exception as e:
+    except (ValidationError, TypeError) as e:
         logger.error(f"Error creating UserDisplay from database user: {e}")
         logger.debug(f"User data: {user}")
         raise credentials_exception
@@ -243,6 +246,8 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
                 logger.warning("Config returned empty models list, falling back to DB...")
                 raise ValueError("Empty config")
         except Exception as e:
+            # INTENTIONAL: Broad catch for config loading fallback
+            # Retry with DB if config loading fails unexpectedly
             logger.warning(f"Could not load default models from config: {e}")
             # Fallback: Try loading all active models from MongoDB via ModelCRUD
             try:
@@ -268,6 +273,8 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             except HTTPException:
                 raise
             except Exception as db_e:
+                # INTENTIONAL: Broad catch for DB fallback error handling
+                # Log critical error but still provide meaningful HTTP response
                 logger.error(f"CRITICAL: Could not load models from DB: {db_e}", exc_info=True)
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
