@@ -1,6 +1,7 @@
 from typing import List, Optional
 from datetime import datetime
 from bson import ObjectId
+from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
 from fastApiProject.app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
@@ -117,7 +118,7 @@ class GroupService(ServiceBase):
         """Get single group by ID"""
         try:
             obj_id = ObjectId(group_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
         group = self.groups_col.find_one({"_id": obj_id})
@@ -162,7 +163,7 @@ class GroupService(ServiceBase):
 
         try:
             obj_id = ObjectId(group_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
         # Build update dict with only provided fields
@@ -201,7 +202,7 @@ class GroupService(ServiceBase):
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
                     return _update_group_logic(session_obj)
-        except Exception as tx_error:
+        except Exception as tx_error:            # INTENTIONAL: Broad exception catch for transaction fallback pattern            # INTENTIONAL: Broad exception catch for transaction fallback pattern
             # If transaction fails (e.g., no replica set), retry without transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
@@ -224,7 +225,7 @@ class GroupService(ServiceBase):
 
         try:
             obj_id = ObjectId(group_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
         try:
@@ -241,6 +242,8 @@ class GroupService(ServiceBase):
         except HTTPException:
             raise
         except Exception as e:
+            # INTENTIONAL: Broad catch for transaction fallback error handling
+            # Log and re-raise with proper HTTP error response
             logger.exception(f"Error deleting group {group_id}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to delete group: {str(e)}")
 
@@ -270,7 +273,7 @@ class GroupService(ServiceBase):
             group_obj_id = ObjectId(group_id)
             user_obj_id = ObjectId(user_id) if isinstance(user_id, str) else user_id
             user_id_str = str(user_obj_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group or user ID format")
 
         try:
@@ -314,6 +317,8 @@ class GroupService(ServiceBase):
         except HTTPException:
             raise
         except Exception as e:
+            # INTENTIONAL: Broad catch for transaction fallback error handling
+            # Log and re-raise with proper HTTP error response
             logger.exception(f"Error adding member to group: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to add member: {str(e)}")
 
@@ -338,7 +343,7 @@ class GroupService(ServiceBase):
             group_obj_id = ObjectId(group_id)
             user_obj_id = ObjectId(user_id) if isinstance(user_id, str) else user_id
             user_id_str = str(user_obj_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group or user ID format")
 
         try:
@@ -364,6 +369,8 @@ class GroupService(ServiceBase):
         except HTTPException:
             raise
         except Exception as e:
+            # INTENTIONAL: Broad catch for transaction fallback error handling
+            # Log and re-raise with proper HTTP error response
             logger.exception(f"Error removing member from group: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to remove member: {str(e)}")
 
@@ -381,7 +388,7 @@ class GroupService(ServiceBase):
         """
         try:
             obj_id = ObjectId(group_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
         group = self.groups_col.find_one({"_id": obj_id}, {"membres": 1})
@@ -407,7 +414,7 @@ class GroupService(ServiceBase):
         """
         try:
             obj_id = ObjectId(group_id)
-        except Exception:
+        except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
         group = self.groups_col.find_one({"_id": obj_id}, {"membres": 1})
@@ -421,7 +428,7 @@ class GroupService(ServiceBase):
         # Convert string IDs to ObjectIds for query
         try:
             obj_ids = [ObjectId(mid) for mid in membre_ids]
-        except Exception:
+        except (InvalidId, TypeError):
             logger.warning(f"Invalid user ID in groupe {group_id}: {membre_ids}")
             return []
 
