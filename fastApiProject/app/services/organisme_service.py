@@ -53,7 +53,7 @@ class OrganismeService(ServiceBase):
                     logger.debug(f"Organisme created: {org_id}, preferences will be created by endpoint")
             except (PyMongoError, HTTPException):
                 raise
-            except Exception as e:
+            except (TypeError, AttributeError, KeyError) as e:
                 logger.warning(f"Error processing organisme creation for {result.get('_id')}: {e}")
 
             return result
@@ -442,7 +442,7 @@ class OrganismeService(ServiceBase):
                         admins.append(admin)
                 except (PyMongoError, HTTPException):
                     raise
-                except Exception as e:
+                except (TypeError, AttributeError, KeyError) as e:
                     logger.warning(f"Failed to fetch admin {admin_id}: {e}")
                     continue
 

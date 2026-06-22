@@ -61,7 +61,7 @@ class AuthService(ServiceBase):
     def finalize_signup(self, token: str, password: str) -> dict:
         try:
             email = verify_sessions_token(token)
-        except Exception:
+        except (ValueError, KeyError, HTTPException):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Le lien d'activation est invalide ou a expiré.",

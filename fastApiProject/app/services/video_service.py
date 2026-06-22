@@ -78,7 +78,7 @@ class VideoService(ServiceBase):
 				self.crud.update_video_error(target_id, str(e))
 			except PyMongoError as inner_e:
 				logger.error(f"Could not update error status in DB: {type(inner_e).__name__} - {inner_e}")
-		except Exception as e:
+		except (TimeoutError, ValueError, RuntimeError, TypeError, KeyError) as e:
 			logger.error(f"Critical background task error: {type(e).__name__} - {e}")
 
 	async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:

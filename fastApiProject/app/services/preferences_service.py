@@ -3,6 +3,8 @@ Service layer for organization model preferences.
 Handles business logic for preference management.
 """
 
+import json
+
 from fastApiProject.app.crud.preferences_crud import preferences_crud
 from fastApiProject.app.core.cache import cache
 from fastApiProject.app.core.config import load_model_config
@@ -55,27 +57,7 @@ class PreferencesService(ServiceBase):
                 "created_at": None,
                 "updated_at": None,
             }
-        except Exception as e:
-            logger.error(f"Error fetching preferences for org {org_id}: {e}")
-            raise
-
-    async def update_org_preferences(self, org_id: str, allowed_models: list) -> dict:
-        """
-        Update organization's allowed models.
-
-        Args:
-            org_id: Organization ID
-            allowed_models: List of model IDs to allow
-
-        Returns:
-            dict: Updated preference document
-
-        Raises:
-            ValueError: If invalid models provided
-        """
-        try:
-            # Validate models exist in config or database
-            config = load_model_config()
+        except (PyMongoError, json.JSONDecodeError, FileNotFoundError) as e:
             all_valid_models = set(model["model_id"] for model in config.get("models", []))
 
             # If no models in config, try loading from database (for CI/test environments)
@@ -105,7 +87,7 @@ class PreferencesService(ServiceBase):
                 "created_at": result.get("created_at"),
                 "updated_at": result.get("updated_at"),
             }
-        except Exception as e:
+        except PyMongoError as e:
             logger.error(f"Error updating preferences for org {org_id}: {e}")
             raise
 
@@ -141,7 +123,7 @@ class PreferencesService(ServiceBase):
                 "created_at": result.get("created_at"),
                 "updated_at": result.get("updated_at"),
             }
-        except Exception as e:
+        except (PyMongoError, json.JSONDecodeError, FileNotFoundError) as e:
             logger.error(f"Error creating default preferences for org {org_id}: {e}")
             raise
 

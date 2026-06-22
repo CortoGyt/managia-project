@@ -26,7 +26,7 @@ def _get_json_path():
         json_path = os.path.join(root, 'connector', 'models_config.json')
         if os.path.exists(json_path):
             return json_path
-    except Exception:
+    except (OSError, FileNotFoundError):
         pass
 
     # Fallback: try from PYTHONPATH or known locations
@@ -45,7 +45,7 @@ def _get_sync_script():
         script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
         if os.path.exists(script):
             return script
-    except Exception:
+    except (OSError, FileNotFoundError):
         pass
 
     # Fallback
@@ -78,7 +78,7 @@ class ModelsConfigService(ServiceBase):
         try:
             models = self.crud.list_all_models()
             return [self._format_model(m) for m in models]
-        except Exception as e:
+        except PyMongoError as e:
             logger.error(f"Error fetching all models: {str(e)}")
             raise AppException(
                 message="Failed to fetch models",
@@ -117,7 +117,7 @@ class ModelsConfigService(ServiceBase):
                     message="Failed to update model state in database",
                     log_details=f"Database update failed for model: {model_id}"
                 )
-        except Exception as e:
+        except PyMongoError as e:
             logger.error(f"Error updating model state: {str(e)}")
             raise AppException(
                 message="Failed to update model state",
@@ -127,7 +127,7 @@ class ModelsConfigService(ServiceBase):
         # Update JSON config
         try:
             self._update_json_config(model_id, is_active)
-        except Exception as e:
+        except (FileNotFoundError, IOError, OSError) as e:
             logger.error(f"Error updating JSON config: {str(e)}")
             raise AppException(
                 message="Failed to update configuration file",
@@ -137,7 +137,7 @@ class ModelsConfigService(ServiceBase):
         # Trigger sync script
         try:
             self._trigger_sync()
-        except Exception as e:
+        except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
             logger.error(f"Error triggering sync: {str(e)}")
             # Don't fail - sync is secondary to DB update
             logger.warning(f"Sync may have failed for model {model_id}, but DB was updated")
@@ -229,7 +229,7 @@ class ModelsConfigService(ServiceBase):
                 message="Invalid configuration file format",
                 log_details=f"JSON decode error: {str(e)}"
             )
-        except Exception as e:
+        except (FileNotFoundError, IOError, OSError) as e:
             logger.error(f"Error updating JSON config: {str(e)}")
             raise
 
@@ -277,7 +277,7 @@ class ModelsConfigService(ServiceBase):
                 message="Sync process timed out",
                 log_details="sync_models_config.py exceeded 30s timeout"
             )
-        except Exception as e:
+        except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
             logger.error(f"Error running sync script: {str(e)}")
             raise AppException(
                 message="Failed to trigger sync",

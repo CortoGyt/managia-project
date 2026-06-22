@@ -56,7 +56,7 @@ class OptionalTransaction:
                 else:
                     self.session.commit_transaction()
                     logger.debug("Transaction committed")
-            except Exception as e:
+            except PyMongoError as e:
                 logger.exception(f"Error ending transaction: {e}")
             finally:
                 self.session.end_session()
@@ -98,7 +98,7 @@ class TransactionHelper:
             self._has_replica_set = "replicaSet" in server_info or \
                                     (self.client.topology_description.topology_type_name != "Single")
             logger.info(f"Replica set detected: {self._has_replica_set}")
-        except Exception as e:
+        except (PyMongoError, ConnectionError) as e:
             logger.warning(f"Could not detect replica set: {e}. Defaulting to non-transactional mode.")
             self._has_replica_set = False
 
