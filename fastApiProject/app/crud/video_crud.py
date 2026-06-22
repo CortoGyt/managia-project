@@ -1,5 +1,7 @@
 import bson
 from typing import List, Dict, Any
+from bson.errors import InvalidId
+from pymongo.errors import PyMongoError
 
 from fastApiProject.app.crud.base_crud import BaseCRUD
 
@@ -41,5 +43,7 @@ class VideoCRUD(BaseCRUD):
             if res.deleted_count == 1:
                 return {"message": "Video deleted successfully"}
             return {"message": "Video not found"}
-        except Exception as e:
+        except (InvalidId, ValueError, TypeError) as e:
+            raise RuntimeError(f"Invalid video id format: {e}") from e
+        except PyMongoError as e:
             raise RuntimeError(f"Failed to delete video: {e}") from e

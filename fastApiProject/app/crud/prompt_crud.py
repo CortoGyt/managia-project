@@ -1,5 +1,6 @@
 import bson
 from typing import Optional
+from bson.errors import InvalidId
 
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.prompt_model import PromptUpdate
@@ -34,7 +35,8 @@ class PromptCRUD(BaseCRUD):
     def get_prompt_by_id(self, prompt_id: str):
         try:
             prompt = self.db.find_one({"_id": bson.ObjectId(prompt_id)})
-        except Exception:
+        except (InvalidId, ValueError, TypeError):
+            # Fallback: try as string ID
             prompt = self.db.find_one({"_id": prompt_id})
         return self._serialize(prompt)
 
@@ -43,14 +45,16 @@ class PromptCRUD(BaseCRUD):
         if data:
             try:
                 self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": data})
-            except Exception:
+            except (InvalidId, ValueError, TypeError):
+                # Fallback: try as string ID
                 self.db.update_one({"_id": prompt_id}, {"$set": data})
         return self.get_prompt_by_id(prompt_id)
 
     def delete_prompt_by_id(self, prompt_id: str):
         try:
             return self.db.delete_one({"_id": bson.ObjectId(prompt_id)})
-        except Exception:
+        except (InvalidId, ValueError, TypeError):
+            # Fallback: try as string ID
             return self.db.delete_one({"_id": prompt_id})
 
     def get_comparisons_by_page(self, page: str):

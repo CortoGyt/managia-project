@@ -1,7 +1,9 @@
 from typing import List, Optional
 from datetime import datetime, timezone
+import json
 from bson import ObjectId
 from bson.errors import InvalidId
+from pymongo.errors import PyMongoError
 
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.core.cache import cache
@@ -31,8 +33,11 @@ class PreferencesCRUD(BaseCRUD):
             org_id_obj = to_object_id(org_id)
             pref = self.db.find_one({"organism_id": org_id_obj})
             return self._serialize(pref)
-        except Exception as e:
-            logger.error(f"Error fetching preference for org {org_id}: {e}")
+        except ValueError as e:
+            logger.error(f"Invalid org_id format {org_id}: {e}")
+            return None
+        except PyMongoError as e:
+            logger.error(f"Error fetching preference for org {org_id}: {type(e).__name__}: {e}")
             return None
 
     def create_or_update_preference(self, org_id: str, allowed_models: List[str]) -> Optional[dict]:
@@ -65,8 +70,11 @@ class PreferencesCRUD(BaseCRUD):
                 return_document=True
             )
             return self._serialize(pref)
-        except Exception as e:
-            logger.error(f"Error creating/updating preference for org {org_id}: {e}")
+        except ValueError as e:
+            logger.error(f"Invalid org_id format {org_id}: {e}")
+            return None
+        except PyMongoError as e:
+            logger.error(f"Error creating/updating preference for org {org_id}: {type(e).__name__}: {e}")
             return None
 
     async def get_allowed_models_for_org(self, org_id: str) -> List[str]:
@@ -98,14 +106,14 @@ class PreferencesCRUD(BaseCRUD):
                     models = self.mongo_access.models_config_collection.find({"is_active": True})
                     defaults = [m.get("model_id") for m in models if m.get("model_id")]
                     logger.info(f"No defaults in config file, loaded {len(defaults)} active models from DB")
-                except Exception as db_e:
-                    logger.warning(f"Could not load models from DB: {db_e}")
+                except PyMongoError as db_e:
+                    logger.warning(f"Could not load models from DB: {type(db_e).__name__}: {db_e}")
 
             cache.set_allowed_models(org_id, defaults)
             logger.info(f"No preferences for org {org_id}, using defaults: {defaults}")
             return defaults
-        except Exception as e:
-            logger.error(f"Error loading defaults for org {org_id}: {e}")
+        except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+            logger.error(f"Error loading defaults for org {org_id}: {type(e).__name__}: {e}")
             return []
 
 

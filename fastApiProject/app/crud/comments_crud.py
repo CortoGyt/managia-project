@@ -1,6 +1,7 @@
 from typing import List
 
 from fastapi import HTTPException
+from bson.errors import InvalidId
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.comments_model import CommentModel, CommentModelDisplay
 
@@ -34,7 +35,7 @@ class CommentaireCRUD(BaseCRUD):
         from bson import ObjectId
         try:
             obj_id = ObjectId(id)
-        except Exception:
+        except (InvalidId, ValueError, TypeError) as e:
             raise HTTPException(status_code=400, detail="Invalid comment id format")
         comment = self.db.find_one({"_id": obj_id})
         if comment is None:

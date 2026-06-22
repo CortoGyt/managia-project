@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 import datetime
+from pymongo.errors import PyMongoError
 
 from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
@@ -49,7 +50,7 @@ class UserCRUD(BaseCRUD):
             result = self.db.insert_one(user_data_dict)
             user_data_dict["_id"] = result.inserted_id
             return user_data_dict
-        except Exception as e:
+        except PyMongoError as e:
             log_database_error("insert", "users_db", error=str(type(e).__name__))
             raise DatabaseException(
                 "User creation failed",
