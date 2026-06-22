@@ -8,6 +8,7 @@ Provides:
 - Session-based transactions
 """
 import redis
+import redis.exceptions
 import json
 from typing import Optional, Any, Dict
 from fastApiProject.app.core.config import settings
@@ -35,8 +36,8 @@ class RedisClient:
                 # Test connection
                 cls._instance.ping()
                 logger.info(f"Redis connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}")
-            except Exception as e:
-                logger.error(f"Redis connection failed: {e}")
+            except (redis.exceptions.RedisError, ConnectionError) as e:
+                logger.error(f"Redis connection failed: {type(e).__name__}: {e}")
                 raise
         return cls._instance
 
@@ -76,8 +77,8 @@ def cache_import_preview(import_id: str, preview_data: str, ttl: int = None) -> 
         result = client.set(key, preview_data, ex=ttl)
         logger.debug(f"Cached import preview: {key} (ttl={ttl}s)")
         return result
-    except Exception as e:
-        logger.error(f"Failed to cache import preview: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis set failed for key={key!r}: {type(e).__name__}: {e}")
         return False
 
 
@@ -111,8 +112,8 @@ def get_import_preview(import_id: str) -> Optional[str]:
             logger.warning(f"Import preview not found or already retrieved: {key}")
 
         return preview_data
-    except Exception as e:
-        logger.error(f"Failed to get import preview: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis pipeline failed for key={key!r}: {type(e).__name__}: {e}")
         return None
 
 
@@ -133,8 +134,8 @@ def delete_import_preview(import_id: str) -> bool:
         if result:
             logger.debug(f"Deleted import preview: {key}")
         return result > 0
-    except Exception as e:
-        logger.error(f"Failed to delete import preview: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis delete failed for key={key!r}: {type(e).__name__}: {e}")
         return False
 
 
@@ -157,8 +158,8 @@ def cache_set(key: str, value: str, ttl: int = None, prefix: str = "cache") -> b
         full_key = f"{prefix}:{key}"
         result = client.set(full_key, value, ex=ttl)
         return result
-    except Exception as e:
-        logger.error(f"Failed to set cache: {key}: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis set failed for key={full_key!r}: {type(e).__name__}: {e}")
         return False
 
 
@@ -177,8 +178,8 @@ def cache_get(key: str, prefix: str = "cache") -> Optional[str]:
         client = get_redis()
         full_key = f"{prefix}:{key}"
         return client.get(full_key)
-    except Exception as e:
-        logger.error(f"Failed to get cache: {key}: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis get failed for key={full_key!r}: {type(e).__name__}: {e}")
         return None
 
 
@@ -198,8 +199,8 @@ def cache_delete(key: str, prefix: str = "cache") -> bool:
         full_key = f"{prefix}:{key}"
         result = client.delete(full_key)
         return result > 0
-    except Exception as e:
-        logger.error(f"Failed to delete cache: {key}: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis delete failed for key={full_key!r}: {type(e).__name__}: {e}")
         return False
 
 
@@ -218,8 +219,8 @@ def cache_exists(key: str, prefix: str = "cache") -> bool:
         client = get_redis()
         full_key = f"{prefix}:{key}"
         return client.exists(full_key) > 0
-    except Exception as e:
-        logger.error(f"Failed to check cache existence: {key}: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis exists failed for key={full_key!r}: {type(e).__name__}: {e}")
         return False
 
 
@@ -239,8 +240,8 @@ def cache_increment(key: str, amount: int = 1, prefix: str = "cache") -> Optiona
         client = get_redis()
         full_key = f"{prefix}:{key}"
         return client.incrby(full_key, amount)
-    except Exception as e:
-        logger.error(f"Failed to increment cache: {key}: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis incrby failed for key={full_key!r}: {type(e).__name__}: {e}")
         return None
 
 
@@ -261,8 +262,8 @@ def cache_mget(keys: list, prefix: str = "cache") -> Dict[str, Optional[str]]:
         full_keys = [f"{prefix}:{k}" for k in keys]
         values = client.mget(full_keys)
         return dict(zip(keys, values))
-    except Exception as e:
-        logger.error(f"Failed to get multiple cache values: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis mget failed for keys={keys}: {type(e).__name__}: {e}")
         return {k: None for k in keys}
 
 
@@ -289,8 +290,8 @@ def cache_mset(data: Dict[str, str], ttl: int = None, prefix: str = "cache") -> 
 
         results = pipe.execute()
         return all(results)
-    except Exception as e:
-        logger.error(f"Failed to set multiple cache values: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis mset failed: {type(e).__name__}: {e}")
         return False
 
 
@@ -313,8 +314,8 @@ def cache_delete_pattern(pattern: str, prefix: str = "cache") -> int:
         if keys:
             return client.delete(*keys)
         return 0
-    except Exception as e:
-        logger.error(f"Failed to delete pattern: {pattern}: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis keys/delete failed for pattern={full_pattern!r}: {type(e).__name__}: {e}")
         return 0
 
 
@@ -329,6 +330,6 @@ def redis_health_check() -> bool:
     try:
         client = get_redis()
         return client.ping()
-    except Exception as e:
-        logger.error(f"Redis health check failed: {e}")
+    except (redis.exceptions.RedisError, ConnectionError) as e:
+        logger.warning(f"Redis health check failed: {type(e).__name__}: {e}")
         return False
