@@ -25,6 +25,7 @@ from app.core.logger import get_logger
 from app.core.logger import request_id_var
 from app.core.exceptions import AppException
 from app.core.error_handler import app_exception_handler, validation_exception_handler
+from app.crud.model_crud import ModelCRUD
 from app.api.middleware import PreferenceMiddleware
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
@@ -57,6 +58,13 @@ app.add_exception_handler(RateLimitExceeded, lambda request, exc: JSONResponse(
     status_code=429,
     content={"detail": f"Rate limit exceeded: {exc.detail}"}
 ))
+
+# Initialize ModelCRUD singleton at startup
+@app.on_event("startup")
+async def startup_model_crud():
+    """Initialize ModelCRUD singleton once at app startup."""
+    app.state.model_crud = ModelCRUD()
+    logger.info("✓ ModelCRUD singleton initialized at startup")
 
 # --- Global exception handlers for consistent error handling ---
 app.add_exception_handler(AppException, app_exception_handler)

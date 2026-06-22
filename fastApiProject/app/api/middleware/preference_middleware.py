@@ -6,7 +6,6 @@ from jose import jwt, JWTError
 
 from fastApiProject.app.crud.preferences_crud import preferences_crud
 from fastApiProject.app.crud.organismes_crud import OrganismeCRUD
-from fastApiProject.app.crud.model_crud import ModelCRUD
 from fastApiProject.app.api.dependencies import get_user_roles_from_email
 from fastApiProject.app.core.config import settings, load_model_config
 from fastApiProject.app.core.logger import get_logger
@@ -79,7 +78,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 if "SuperAdmin" in roles:
                     logger.info(f"✓ SuperAdmin detected - bypassing org check, loading ALL models")
                     request.state.org_id = "superadmin"
-                    all_models = self._get_all_active_models()
+                    all_models = self._get_all_active_models(request)
                     request.state.allowed_models = all_models
                     logger.info(f"✓ SuperAdmin allowed_models: {request.state.allowed_models}")
                     response = await call_next(request)
@@ -163,11 +162,11 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
         return None
 
-    def _get_all_active_models(self) -> list:
+    def _get_all_active_models(self, request: Request) -> list:
         """Get all active models for SuperAdmin (from DB only)."""
         try:
-            # For SuperAdmin, query DB via ModelCRUD for ALL active models (not limited to config)
-            model_crud = ModelCRUD()
+            # For SuperAdmin, query DB via ModelCRUD singleton for ALL active models (not limited to config)
+            model_crud = request.app.state.model_crud
             models = model_crud.list_models()
             all_models = [m.get("model_id") for m in models if m.get("model_id")]
             logger.info(f"✓ Loaded {len(all_models)} active models from DB for SuperAdmin")

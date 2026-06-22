@@ -6,7 +6,6 @@ from jose import jwt, JWTError
 from pydantic import ValidationError
 from fastApiProject.app.core.config import settings
 from fastApiProject.app.crud.users_crud import UserCRUD
-from fastApiProject.app.crud.model_crud import ModelCRUD
 from fastApiProject.app.models.token import TokenData
 from fastApiProject.app.models.users_model import UserDisplay
 from fastApiProject.app.core.logger import get_logger
@@ -249,11 +248,11 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             # INTENTIONAL: Broad catch for config loading fallback
             # Retry with DB if config loading fails unexpectedly
             logger.warning(f"Could not load default models from config: {e}")
-            # Fallback: Try loading all active models from MongoDB via ModelCRUD
+            # Fallback: Try loading all active models from MongoDB via ModelCRUD singleton
             try:
                 logger.info("Attempting to load active models from MongoDB...")
-                model_crud = ModelCRUD()
-                logger.info("ModelCRUD instantiated, querying active models...")
+                model_crud = request.app.state.model_crud
+                logger.info("ModelCRUD singleton retrieved, querying active models...")
 
                 # Query and immediately convert to list
                 models_list = model_crud.list_models()
