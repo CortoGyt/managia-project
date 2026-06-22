@@ -12,10 +12,13 @@ from fastapi.responses import JSONResponse
 from fastApiProject.app.api.dependencies import get_current_user, require_roles
 from fastApiProject.app.services.user_service import UserService
 from fastApiProject.app.models.users_model import UserCreate, UserDisplay, UserUpdate
+from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.audit import AuditAction, AuditResult, build_audit_log
 from typing import List
 
 router = APIRouter()
 user_service = UserService()
+logger = get_logger(__name__)
 
 
 def serialize_user_response(user):
@@ -54,8 +57,30 @@ async def create_managed_user(
         org_id = request.headers.get("X-Organism-ID")
         if org_id:
             user_data.organism_id = org_id
-    user = user_service.managed_create_user(current_user.email, user_data)
-    return JSONResponse(content=serialize_user_response(user))
+
+    try:
+        user = user_service.managed_create_user(current_user.email, user_data)
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_CREATE,
+            actor_email=current_user.email,
+            target=user_data.email,
+            org_id=user_data.organism_id,
+            details={"role": user_data.role if hasattr(user_data, 'role') else "N/A"},
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
+        return JSONResponse(content=serialize_user_response(user))
+    except Exception as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_CREATE,
+            actor_email=current_user.email,
+            target=user_data.email,
+            org_id=user_data.organism_id,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
+        raise
 
 
 @router.put("/management/update/{user_email}")
@@ -64,8 +89,29 @@ async def update_managed_user(
     user_data: UserUpdate,
     current_user: UserDisplay = Security(get_current_user),
 ):
-    user = user_service.managed_update_user(current_user.email, user_email, user_data)
-    return JSONResponse(content=serialize_user_response(user))
+    try:
+        user = user_service.managed_update_user(current_user.email, user_email, user_data)
+        # Capture which fields were updated
+        updated_fields = [k for k, v in user_data.model_dump(exclude_unset=True).items() if v is not None]
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_UPDATE,
+            actor_email=current_user.email,
+            target=user_email,
+            details={"fields_changed": ",".join(updated_fields)},
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
+        return JSONResponse(content=serialize_user_response(user))
+    except Exception as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_UPDATE,
+            actor_email=current_user.email,
+            target=user_email,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
+        raise
 
 
 @router.delete("/management/delete/{user_email}", response_model=dict)
@@ -73,7 +119,26 @@ async def delete_managed_user(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
-    return user_service.managed_delete_user(current_user.email, user_email)
+    try:
+        result = user_service.managed_delete_user(current_user.email, user_email)
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_DELETE,
+            actor_email=current_user.email,
+            target=user_email,
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
+        return result
+    except Exception as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_DELETE,
+            actor_email=current_user.email,
+            target=user_email,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
+        raise
 
 
 @router.get("/management/user/{user_email}")
@@ -90,4 +155,23 @@ async def send_password_reset_email(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
-    return user_service.managed_send_password_reset(current_user.email, user_email)
+    try:
+        result = user_service.managed_send_password_reset(current_user.email, user_email)
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_PASSWORD_RESET,
+            actor_email=current_user.email,
+            target=user_email,
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
+        return result
+    except Exception as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_PASSWORD_RESET,
+            actor_email=current_user.email,
+            target=user_email,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
+        raise
