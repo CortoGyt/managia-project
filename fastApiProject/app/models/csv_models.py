@@ -1,0 +1,38 @@
+"""Pydantic models for CSV import/export operations."""
+
+from pydantic import BaseModel, Field
+from typing import List, Optional, Any
+
+
+class CSVError(BaseModel):
+    """Structured error from CSV processing with location and context."""
+    field: str = Field(..., description="The CSV field/column that caused the error")
+    error_message: str = Field(..., description="Human-readable error description")
+    row_context: Optional[str] = Field(
+        default=None,
+        description="Context about which row/group failed (e.g., 'Groupe: Group1, Eleve: student@example.com')"
+    )
+
+
+class CSVPreviewResponse(BaseModel):
+    """Response from CSV preview endpoint."""
+    success: bool = Field(..., description="Whether preview was successful")
+    count: int = Field(default=0, description="Number of rows parsed")
+    invalid_emails: int = Field(default=0, description="Number of rows with invalid emails")
+    preview: List[dict] = Field(default_factory=list, description="Grouped preview data")
+    errors: List[CSVError] = Field(
+        default_factory=list,
+        description="Any validation errors encountered during parsing"
+    )
+
+
+class CSVImportResponse(BaseModel):
+    """Response from CSV confirm import endpoint."""
+    success: bool = Field(..., description="Whether import was successful")
+    users: int = Field(default=0, description="Number of users created")
+    groups: int = Field(default=0, description="Number of groups created/updated")
+    emails_sent: int = Field(default=0, description="Number of invitation emails sent")
+    errors: List[CSVError] = Field(
+        default_factory=list,
+        description="List of errors encountered during import, per-row with field information"
+    )

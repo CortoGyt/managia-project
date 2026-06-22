@@ -11,6 +11,7 @@ from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.services.mail_service import MailService
 from fastApiProject.app.crud.users_crud import UserCRUD
 from fastApiProject.app.models.users_model import UserCreate
+from fastApiProject.app.models.csv_models import CSVError, CSVPreviewResponse, CSVImportResponse
 from fastApiProject.app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
 from fastApiProject.app.core.error_handler import log_file_operation
 from fastApiProject.app.core.exceptions import InvalidFileException, ValidationException, DuplicateResourceException, DatabaseException

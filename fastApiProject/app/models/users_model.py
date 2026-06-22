@@ -1,7 +1,5 @@
-import re
-
 from bson import ObjectId
-from pydantic import BaseModel, Field, SecretStr, ConfigDict, field_validator
+from pydantic import BaseModel, Field, SecretStr, ConfigDict, field_validator, EmailStr
 from typing import Optional, List
 from fastApiProject.app.core.logger import get_logger
 
@@ -9,7 +7,6 @@ logger = get_logger(__name__)
 
 from fastApiProject.app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
 from fastApiProject.app.core.validators import validate_password
-from fastApiProject.app.core.constants import EMAIL_REGEX
 
 ROLES = load_roles(ROLES_FILEPATH)
 DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
@@ -29,11 +26,9 @@ class UserBase(BaseModel):
     """
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
-    email: str = Field(
+    email: EmailStr = Field(
         ...,
         description="User's email address (login identifier)",
-        min_length=5,
-        max_length=255
     )
     hashed_password: str = Field(..., description="Bcrypt-hashed password")
     is_active: bool = Field(True, description="Whether user account is active")
@@ -60,13 +55,6 @@ class UserBase(BaseModel):
             logger.debug(f"  → Converted ObjectId to: {result}")
             return result
         return value
-
-    @field_validator('email')
-    def validate_email_field(cls, value):
-        """Validate email format and lowercase"""
-        if not re.match(EMAIL_REGEX, value.lower()):
-            raise ValueError(f"{value} is not a valid email address")
-        return value.lower()
 
     @field_validator('roles')
     def validate_role(cls, value):
