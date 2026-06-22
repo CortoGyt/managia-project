@@ -12,6 +12,7 @@ from fastApiProject.app.api.dependencies import get_current_superadmin
 from fastApiProject.app.models.users_model import UserDisplay
 from fastApiProject.app.core.logger import get_logger
 from fastApiProject.app.core.exceptions import ResourceNotFoundException
+from fastApiProject.app.core.audit import AuditAction, AuditResult, build_audit_log
 from fastApiProject.app.services.organisme_service import organisme_service
 from fastApiProject.app.services.preferences_service import preferences_service
 from fastApiProject.app.services.group_service import GroupService
@@ -100,6 +101,22 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             elif isinstance(admin_assignment, AdminAssignmentNone):
                 logger.info(f"Org {org_id} created without admin assignment")
 
+        # Audit log for successful creation
+        admin_mode = "none"
+        if isinstance(admin_assignment, AdminAssignmentLink):
+            admin_mode = "link_existing"
+        elif isinstance(admin_assignment, AdminAssignmentCreate):
+            admin_mode = "create_new"
+
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_CREATE,
+            actor_email=user.email,
+            target=org_create.nom,
+            org_id=org_id,
+            details={"admin_mode": admin_mode},
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
         return result
 
     except ValueError as e:
@@ -110,6 +127,16 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             except (HTTPException, PyMongoError):
                 # Log rollback error but don't interrupt main error handling
                 logger.error(f"Rollback failed for org {created_org_id}")
+
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_CREATE,
+            actor_email=user.email,
+            target=org_create.nom,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
+
         logger.error(f"Validation error creating organisme: {e}")
         raise HTTPException(status_code=400, detail=str(e))
     # HTTPException from service layer propagates naturally through FastAPI exception handler
@@ -189,6 +216,17 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
         updated = organisme_service.update_organisme(org_id, update_data)
         if not updated:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
+
+        # Audit log for successful update
+        updated_fields = [k for k, v in update_data.model_dump(exclude_unset=True).items() if v is not None]
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_UPDATE,
+            actor_email=user.email,
+            target=org_id,
+            details={"fields_changed": ",".join(updated_fields)},
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
         return updated
     except HTTPException:
         raise
@@ -221,6 +259,15 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         result = organisme_service.delete_organisme(org_id)
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
+
+        # Audit log for successful deletion
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_DELETE,
+            actor_email=user.email,
+            target=org_id,
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
         return {"message": "Organisme supprimé"}
     except HTTPException:
         raise
@@ -240,6 +287,16 @@ async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends
     if not org:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
     created = group_service.add_group(org_id, group.name)
+
+    # Audit log for group addition
+    audit_msg = build_audit_log(
+        action=AuditAction.ORGANISME_GROUP_ADD,
+        actor_email=user.email,
+        org_id=org_id,
+        target=group.name,
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
     return created
 
 @router.get("/{org_id}/groups", response_model=List[GroupDisplay])
@@ -265,6 +322,16 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
     deleted = group_service.delete_group(org_id, group_name)
     if not deleted:
         raise HTTPException(status_code=404, detail="Groupe non trouvé")
+
+    # Audit log for group deletion
+    audit_msg = build_audit_log(
+        action=AuditAction.ORGANISME_GROUP_DELETE,
+        actor_email=user.email,
+        org_id=org_id,
+        target=group_name,
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
     return None
 
 
@@ -321,8 +388,27 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
 
     try:
         result = organisme_service.add_admin_to_org(org_id, admin_user_id)
+
+        # Audit log for admin addition
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_ADMIN_ADD,
+            actor_email=user.email,
+            org_id=org_id,
+            target=admin_user_id,
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
         return result
     except ValueError as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_ADMIN_ADD,
+            actor_email=user.email,
+            org_id=org_id,
+            target=admin_user_id,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -350,8 +436,27 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
 
     try:
         result = organisme_service.remove_admin_from_org(org_id, admin_user_id)
+
+        # Audit log for admin removal
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_ADMIN_REMOVE,
+            actor_email=user.email,
+            org_id=org_id,
+            target=admin_user_id,
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
         return result
     except ValueError as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_ADMIN_REMOVE,
+            actor_email=user.email,
+            org_id=org_id,
+            target=admin_user_id,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -379,8 +484,27 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
 
     try:
         result = organisme_service.transfer_primary_admin(org_id, admin_user_id)
+
+        # Audit log for primary admin transfer
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_ADMIN_PRIMARY_TRANSFER,
+            actor_email=user.email,
+            org_id=org_id,
+            target=admin_user_id,
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
         return result
     except ValueError as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.ORGANISME_ADMIN_PRIMARY_TRANSFER,
+            actor_email=user.email,
+            org_id=org_id,
+            target=admin_user_id,
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
         raise HTTPException(status_code=400, detail=str(e))
 
 
