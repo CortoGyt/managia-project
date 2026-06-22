@@ -128,9 +128,27 @@ class CsvService(ServiceBase):
             # INTENTIONAL: Broad catch for robustness during batch CSV import
             # Ensures import can report errors without aborting entire batch
             logger.exception("Unhandled exception during CSV import: %s", e)
-            summary["errors"].append(f"unhandled_exception: {str(e)}")
+            summary["errors"].append(CSVError(
+                field="system",
+                error_message=f"Unhandled exception during import: {str(e)}"
+            ))
 
-        return {"success": True, "message": "Synchronisation terminée", "details": summary}
+        # Convert string errors to CSVError objects
+        csv_errors = []
+        for error_msg in summary.get("errors", []):
+            if isinstance(error_msg, CSVError):
+                csv_errors.append(error_msg)
+            else:
+                # Legacy: if somehow a string slips through, wrap it
+                csv_errors.append(CSVError(field="unknown", error_message=str(error_msg)))
+
+        return CSVImportResponse(
+            success=True,
+            users=summary["users"],
+            groups=summary["groups"],
+            emails_sent=summary["emails_sent"],
+            errors=csv_errors
+        )
 
 
     def _validate_file_format(self, filename: str) -> None:
@@ -300,7 +318,10 @@ class CsvService(ServiceBase):
         for row in data:
             groupe = row.get("Groupe", "").strip()
             if not groupe:
-                summary["errors"].append("Groupe manquant dans une ligne")
+                summary["errors"].append(CSVError(
+                    field="Groupe",
+                    error_message="Group name is required"
+                ))
                 continue
             if groupe not in groups_dict:
                 groups_dict[groupe] = {"formateur": None, "eleves": []}
@@ -324,25 +345,39 @@ class CsvService(ServiceBase):
             eleves = group_data["eleves"]
 
             if not formateur_row:
-                summary["errors"].append(f"Groupe '{groupe}': pas de formateur trouvé")
+                summary["errors"].append(CSVError(
+                    field="Formateur",
+                    error_message="No formateur (instructor) found for group",
+                    row_context=f"Groupe: {groupe}"
+                ))
                 return
 
             formateur_email = formateur_row.get("Formateur_mail", "").strip().lower()
             if not validate_email(formateur_email):
-                summary["errors"].append(f"Groupe '{groupe}': email formateur invalide: {formateur_email}")
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message=f"Invalid email format",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
                 return
 
             # Use session for transaction support
             formateur = users_col.find_one({"email": formateur_email}, session=session)
             if not formateur:
-                summary["errors"].append(
-                    f"Groupe '{groupe}': formateur {formateur_email} n'existe pas. Veuillez créer le formateur d'abord."
-                )
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message=f"Formateur does not exist (create formateur first)",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
                 return
 
             org_id = formateur.get("organism_id")
             if not org_id:
-                summary["errors"].append(f"Groupe '{groupe}': formateur n'a pas d'organisme assigné")
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message=f"Formateur has no organization assigned",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
                 return
 
             group_user_ids = [str(formateur["_id"])]
@@ -359,7 +394,11 @@ class CsvService(ServiceBase):
             # INTENTIONAL: Broad catch for per-row group processing
             # One bad group should not abort entire import batch
             logger.exception("Unexpected error processing groupe '%s': %s", groupe, e)
-            summary["errors"].append(f"Groupe '{groupe}': erreur inattendue: {str(e)}")
+            summary["errors"].append(CSVError(
+                field="Groupe",
+                error_message=f"Unexpected error during group processing",
+                row_context=f"Groupe: {groupe}, Error: {str(e)}"
+            ))
 
 
     def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, existing_eleves: dict, summary: dict, session):
@@ -371,11 +410,19 @@ class CsvService(ServiceBase):
         eleve_email = eleve_row.get("Eleve_Mail", "").strip().lower()
 
         if not eleve_email:
-            summary["errors"].append(f"Groupe '{groupe}': email élève manquant")
+            summary["errors"].append(CSVError(
+                field="Eleve_Mail",
+                error_message="Student email is required",
+                row_context=f"Groupe: {groupe}"
+            ))
             return None
 
         if not validate_email(eleve_email):
-            summary["errors"].append(f"Groupe '{groupe}': email élève invalide: {eleve_email}")
+            summary["errors"].append(CSVError(
+                field="Eleve_Mail",
+                error_message="Invalid email format",
+                row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+            ))
             return None
 
         try:
@@ -417,22 +464,38 @@ class CsvService(ServiceBase):
 
             except DuplicateResourceException as e:
                 logger.warning(f"Eleve {eleve_email} already exists (duplicate): {str(e)}")
-                summary["errors"].append(f"Groupe '{groupe}': élève {eleve_email} existe déjà")
+                summary["errors"].append(CSVError(
+                    field="Eleve_Mail",
+                    error_message="Student already exists",
+                    row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                ))
                 return None
             except DatabaseException as e:
                 logger.error(f"Database error creating eleve {eleve_email}: {str(e)}")
-                summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}: {str(e)}")
+                summary["errors"].append(CSVError(
+                    field="Eleve_Mail",
+                    error_message=f"Database error creating student: {str(e)}",
+                    row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                ))
                 return None
             except PyMongoError as e:
                 logger.error(f"MongoDB error creating eleve {eleve_email}: {str(e)}")
-                summary["errors"].append(f"Groupe '{groupe}': erreur MongoDB création élève {eleve_email}")
+                summary["errors"].append(CSVError(
+                    field="Eleve_Mail",
+                    error_message=f"MongoDB error creating student",
+                    row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                ))
                 return None
 
         except Exception as e:
             # INTENTIONAL: Broad catch for per-row eleve creation
             # One bad eleve record should not abort entire import batch
             logger.exception("Error creating/getting eleve %s for groupe %s: %s", eleve_email, groupe, e)
-            summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}: {str(e)}")
+            summary["errors"].append(CSVError(
+                field="Eleve_Mail",
+                error_message=f"Error creating student",
+                row_context=f"Groupe: {groupe}, Email: {eleve_email}, Error: {str(e)}"
+            ))
             return None
 
     def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
@@ -459,4 +522,8 @@ class CsvService(ServiceBase):
             # INTENTIONAL: Broad catch for per-row group upsert
             # One bad group operation should not abort entire import batch
             logger.error(f"Error creating/updating group '{groupe}': {e}")
-            summary["errors"].append(f"Groupe '{groupe}': erreur groupe")
+            summary["errors"].append(CSVError(
+                field="Groupe",
+                error_message=f"Error creating/updating group",
+                row_context=f"Groupe: {groupe}, Error: {str(e)}"
+            ))
