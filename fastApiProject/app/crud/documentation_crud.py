@@ -4,7 +4,7 @@ from fastApiProject.app.crud.base_crud import BaseCRUD
 from fastApiProject.app.models.documentation_model import DocDisplay
 
 
-class DocCRUD(BaseCRUD):
+class DocumentationCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
         self.db = self.mongo_access.documentation_collection

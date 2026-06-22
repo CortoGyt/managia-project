@@ -14,7 +14,7 @@ from fastApiProject.app.utils.id_utils import to_object_id, ensure_string_id
 logger = get_logger(__name__)
 
 
-class PreferencesCRUD(BaseCRUD):
+class PreferenceCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
         self.db = self.mongo_access.preference_collection
@@ -118,4 +118,4 @@ class PreferencesCRUD(BaseCRUD):
 
 
 # Singleton instance
-preferences_crud = PreferencesCRUD()
+preferences_crud = PreferenceCRUD()
