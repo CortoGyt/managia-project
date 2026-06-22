@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from bson import ObjectId
 from bson.errors import InvalidId
+from pymongo.errors import PyMongoError
 from fastApiProject.app.models.organismes_model import Organisme, OrganismeCreate, OrganismeUpdate
 from fastApiProject.app.models.admin_assignment_model import (
     AdminAssignmentLink, AdminAssignmentCreate, AdminAssignmentNone,
@@ -105,13 +106,13 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             try:
                 organisme_service.delete_organisme(created_org_id)
                 logger.warning(f"Rolled back org {created_org_id} after admin assignment validation failure")
+            except (HTTPException, PyMongoError):
+                raise
             except Exception as rollback_error:
                 logger.error(f"Rollback failed for org {created_org_id}: {rollback_error}")
         logger.error(f"Validation error creating organisme: {e}")
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error creating organisme: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while creating the organisme")
+    # HTTPException from service layer propagates naturally through FastAPI exception handler
 
 
 @router.get("/", response_model=List[dict])
@@ -164,9 +165,6 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
         return org
     except HTTPException:
         raise
-    except Exception as e:
-        logger.error(f"Error fetching organisme {org_id}: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching the organisme")
 
 
 @router.put("/{org_id}", response_model=dict)
@@ -198,9 +196,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
         return updated
     except HTTPException:
         raise
-    except Exception as e:
-        logger.error(f"Error updating organisme {org_id}: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while updating the organisme")
+
 
 
 @router.delete("/{org_id}", response_model=dict)

@@ -4,6 +4,7 @@ Handles business logic and validation for organism management.
 """
 
 from typing import List, Optional
+from fastapi import HTTPException
 from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.crud.organismes_crud import OrganismeCRUD
 from fastApiProject.app.crud.users_crud import UserCRUD
@@ -38,7 +39,7 @@ class OrganismeService(ServiceBase):
 
         Raises:
             ValueError: If validation fails
-            Exception: If database operation fails
+            HTTPException: If database operation fails
         """
         try:
             # Create organisme in database
@@ -50,13 +51,17 @@ class OrganismeService(ServiceBase):
                 if org_id:
                     # Note: Async preference creation handled in endpoint layer
                     logger.debug(f"Organisme created: {org_id}, preferences will be created by endpoint")
+            except (PyMongoError, HTTPException):
+                raise
             except Exception as e:
                 logger.warning(f"Error processing organisme creation for {result.get('_id')}: {e}")
 
             return result
-        except Exception as e:
-            logger.error(f"Error creating organisme: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error creating organisme: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def get_organisme(self, org_id: str) -> Optional[dict]:
         """
@@ -70,9 +75,11 @@ class OrganismeService(ServiceBase):
         """
         try:
             return self.crud.get_organisme(org_id)
-        except Exception as e:
-            logger.error(f"Error fetching organisme {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error fetching organisme {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def list_organismes(self) -> List[dict]:
         """
@@ -83,9 +90,11 @@ class OrganismeService(ServiceBase):
         """
         try:
             return self.crud.list_organismes()
-        except Exception as e:
-            logger.error(f"Error listing organismes: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error listing organismes: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> Optional[dict]:
         """
@@ -106,9 +115,11 @@ class OrganismeService(ServiceBase):
                 return self.get_organisme(org_id)
 
             return self.crud.update_organisme(org_id, update_data)
-        except Exception as e:
-            logger.error(f"Error updating organisme {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error updating organisme {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def delete_organisme(self, org_id: str) -> dict:
         """
@@ -122,9 +133,11 @@ class OrganismeService(ServiceBase):
         """
         try:
             return self.crud.delete_organisme(org_id)
-        except Exception as e:
-            logger.error(f"Error deleting organisme {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error deleting organisme {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def search_organismes(self, query: str) -> List[dict]:
         """
@@ -138,9 +151,11 @@ class OrganismeService(ServiceBase):
         """
         try:
             return self.crud.search_organismes(query)
-        except Exception as e:
-            logger.error(f"Error searching organismes: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error searching organismes: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def _link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
         """
@@ -189,9 +204,11 @@ class OrganismeService(ServiceBase):
 
         except ValueError:
             raise
-        except Exception as e:
-            logger.error(f"Error linking admin {admin_user_id} to org {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error linking admin {admin_user_id} to org {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def _create_and_link_new_admin(self, org_id: str, admin_data: AdminAssignmentCreate) -> dict:
         """
@@ -250,9 +267,11 @@ class OrganismeService(ServiceBase):
 
         except ValueError:
             raise
-        except Exception as e:
-            logger.error(f"Error creating and linking admin to org {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error creating and linking admin to org {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def _validate_last_admin_protection(self, org_id: str, admin_id_to_remove: str) -> bool:
         """
@@ -284,9 +303,11 @@ class OrganismeService(ServiceBase):
 
         except ValueError:
             raise
-        except Exception as e:
-            logger.error(f"Error checking admin protection for org {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error checking admin protection for org {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def add_admin_to_org(self, org_id: str, admin_user_id: str) -> dict:
         """
@@ -305,9 +326,13 @@ class OrganismeService(ServiceBase):
         """
         try:
             return self._link_existing_admin(org_id, admin_user_id)
-        except Exception as e:
-            logger.error(f"Error adding admin to org: {e}")
+        except HTTPException:
             raise
+        except (ValueError, PyMongoError) as e:
+            if isinstance(e, ValueError):
+                raise
+            logger.exception(f"Error adding admin to org: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def remove_admin_from_org(self, org_id: str, admin_user_id: str) -> dict:
         """
@@ -355,9 +380,11 @@ class OrganismeService(ServiceBase):
 
         except ValueError:
             raise
-        except Exception as e:
-            logger.error(f"Error removing admin from org {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error removing admin from org {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def transfer_primary_admin(self, org_id: str, new_primary_admin_id: str) -> dict:
         """
@@ -391,9 +418,11 @@ class OrganismeService(ServiceBase):
 
         except ValueError:
             raise
-        except Exception as e:
-            logger.error(f"Error transferring primary admin for org {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error transferring primary admin for org {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def get_org_admins(self, org_id: str) -> List[dict]:
         try:
@@ -411,6 +440,8 @@ class OrganismeService(ServiceBase):
                         admin.pop("hashed_password", None)
                         admin["is_primary"] = admin_id == org.get("primary_admin_id")
                         admins.append(admin)
+                except (PyMongoError, HTTPException):
+                    raise
                 except Exception as e:
                     logger.warning(f"Failed to fetch admin {admin_id}: {e}")
                     continue
@@ -418,9 +449,11 @@ class OrganismeService(ServiceBase):
             return admins
         except ValueError:
             raise
-        except Exception as e:
-            logger.error(f"Error fetching admins for org {org_id}: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error fetching admins for org {org_id}: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def list_eligible_admins(self) -> List[dict]:
         try:
@@ -433,9 +466,11 @@ class OrganismeService(ServiceBase):
                     eligible.append(user)
 
             return eligible
-        except Exception as e:
-            logger.error(f"Error fetching eligible admins: {e}")
+        except HTTPException:
             raise
+        except PyMongoError as e:
+            logger.exception(f"Error fetching eligible admins: {e}")
+            raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
 
 # Singleton instance
