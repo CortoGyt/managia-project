@@ -76,7 +76,9 @@ class GroupService(ServiceBase):
                 with session_obj.start_transaction():
                     return _create_group_logic(session_obj)
         except Exception as tx_error:
+            # INTENTIONAL: Broad exception catch for transaction fallback pattern
             # If transaction fails (e.g., no replica set), retry without transaction
+            # We inspect the error message to determine if it's transaction-related
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
                 try:
@@ -84,6 +86,8 @@ class GroupService(ServiceBase):
                 except HTTPException:
                     raise
                 except Exception as e:
+                    # INTENTIONAL: Catch all exceptions from non-transactional fallback
+                    # to provide comprehensive error reporting
                     logger.exception(f"Error creating group (non-transactional): {e}")
                     raise HTTPException(status_code=500, detail=f"Failed to create group: {str(e)}")
             else:

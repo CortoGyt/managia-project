@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 from typing import List, Optional
+from pydantic import ValidationError
 from pymongo.errors import PyMongoError
 
 from fastApiProject.app.services.base import ServiceBase
@@ -47,7 +48,7 @@ class UserService(ServiceBase):
                 from app.services.mailer.ses import SESMailer
 
                 self.mailer = SESMailer()
-            except Exception:
+            except (ImportError, AttributeError, ModuleNotFoundError):
                 self.mailer = DryRunMailer()
         else:
             self.mailer = DryRunMailer()
@@ -77,7 +78,7 @@ class UserService(ServiceBase):
 
         try:
             return UserDisplay(**user_copy)
-        except Exception as e:
+        except (ValueError, TypeError, ValidationError) as e:
             logger.warning(f"Failed to build UserDisplay: {e}")
             return None
 
@@ -246,7 +247,7 @@ class UserService(ServiceBase):
 
             resp = self.mailer.send_email(to=email, subject="Configurer votre mot de passe - Bienvenue", html=html)
             logger.info(f"[UserService] Password reset email sent to {email}, resp={resp}")
-        except Exception as e:
+        except (RuntimeError, OSError, TypeError, ValueError) as e:
             logger.error(f"[UserService] Failed to send password reset email to {email}: {e}")
 
     def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
@@ -373,7 +374,7 @@ class UserService(ServiceBase):
 
         try:
             self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
-        except Exception as e:
+        except (RuntimeError, OSError, TypeError, ValueError) as e:
             logger.error(f"[UserService] Mail send request error for {user_email}: {e}")
             raise HTTPException(status_code=500, detail="Failed to send email")
 
