@@ -34,22 +34,14 @@ async def list_prompts_page(
     page: str = Query(...),
     current_user = Security(require_roles(*ALLOWED_ROLES))
 ):
-    try:
-        prompts = await prompt_service.list_prompts_by_model_and_page(
-            current_user.email, model_id, page
-        )
-        return prompts if prompts is not None else []
-    except Exception as e:
-        logger.error(f"Error in list_prompts_page: {e}")
-        raise AppException("Failed to list prompts", status_code=500, log_details=str(e))
+    prompts = await prompt_service.list_prompts_by_model_and_page(
+        current_user.email, model_id, page
+    )
+    return prompts if prompts is not None else []
 
 @router.get("/list_prompt_user", response_model=List[PromptDisplay])
 async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
-    try:
-        return await prompt_service.list_prompts_user(current_user.email)
-    except Exception as e:
-        logger.error(f"Error in list_prompts_user: {e}")
-        raise AppException("Failed to list prompts", status_code=500, log_details=str(e))
+    return await prompt_service.list_prompts_user(current_user.email)
 
 # --- 2. CREATION AND ACTION ROUTES ---
 
@@ -85,9 +77,6 @@ async def create_comparison(
     except HTTPException:
         # Re-raise HTTP exceptions (403, 404, etc.) as-is
         raise
-    except Exception as e:
-        logger.error(f"Error creating comparison: {e}")
-        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
 
 @router.post("/create_prompt/{model_id}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)
 async def create_prompt_endpoint(
@@ -117,9 +106,6 @@ async def create_prompt_endpoint(
     except HTTPException:
         # Re-raise HTTP exceptions (403, 404, etc.) as-is
         raise
-    except Exception as e:
-        logger.error(f"Error creating prompt: {e}")
-        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
 
 # --- 3. DYNAMIC ID ROUTES ---
 

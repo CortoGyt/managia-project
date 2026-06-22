@@ -46,26 +46,22 @@ async def get_videos(
     Returns:
         List[VideoResponse]: Liste des vidéos correspondant aux critères.
     """
-    try:
-        # Interpret sort parameter: 'asc'/'desc' or any other value defaults to 'desc'
-        # The sort parameter was previously used as field name, now it's direction
-        sort_field = "created_at"  # Always sort by created_at
-        sort_direction = "desc"  # Default to descending (newest first)
+    # Interpret sort parameter: 'asc'/'desc' or any other value defaults to 'desc'
+    # The sort parameter was previously used as field name, now it's direction
+    sort_field = "created_at"  # Always sort by created_at
+    sort_direction = "desc"  # Default to descending (newest first)
 
-        if sort and sort.lower() == "asc":
-            sort_direction = "asc"
+    if sort and sort.lower() == "asc":
+        sort_direction = "asc"
 
-        videos = await video_service.get_all_videos(
-            user_email=user_email,
-            sort_by=sort_field,
-            sort_direction=sort_direction
-        )
-        for v in videos:
-            v["id"] = str(v.get("_id"))
-        return videos
-    except Exception as e:
-        logger.error(f"Error fetching videos: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching videos")
+    videos = await video_service.get_all_videos(
+        user_email=user_email,
+        sort_by=sort_field,
+        sort_direction=sort_direction
+    )
+    for v in videos:
+        v["id"] = str(v.get("_id"))
+    return videos
 
 @router.post("/generate-video/", response_model=VideoResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
@@ -121,13 +117,9 @@ async def generate_video_endpoint(
         # 4. Mapping pour le retour immédiat (Pydantic attend 'id')
         video_doc["id"] = str(video_doc["_id"])
         return video_doc
-
     except HTTPException:
         # Re-raise HTTP exceptions (403, 404, etc.) as-is
         raise
-    except Exception as e:
-        logger.error(f"Erreur lors du lancement de la vidéo : {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while generating the video")
 
 @router.get("/user-videos/", response_model=List[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):
@@ -140,14 +132,10 @@ async def get_user_videos(current_user = Security(get_current_user)):
     Returns:
         List[VideoResponse]: Liste des documents vidéo incluant les URLs et les statuts (PENDING, SUCCEEDED, FAILED).
     """
-    try:
-        videos = await video_service.get_videos_by_user(current_user.email)
-        for v in videos:
-            v["id"] = v.get("_id")
-        return videos
-    except Exception as e:
-        logger.error(f"Error fetching user videos: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching videos")
+    videos = await video_service.get_videos_by_user(current_user.email)
+    for v in videos:
+        v["id"] = v.get("_id")
+    return videos
 
 @router.delete("/delete-video/{video_id}")
 async def delete_video(video_id: str, current_user = Security(get_current_user)):
@@ -164,13 +152,7 @@ async def delete_video(video_id: str, current_user = Security(get_current_user))
     Returns:
         dict: Confirmation du succès de la suppression.
     """
-    try:
-        result = await video_service.delete_video_by_id(video_id)
-        if result.get("message") == "Video not found":
-            raise HTTPException(status_code=404, detail="Vidéo non trouvée")
-        return result
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error deleting video: {e}")
-        raise HTTPException(status_code=500, detail="An error occurred while deleting the video")
+    result = await video_service.delete_video_by_id(video_id)
+    if result.get("message") == "Video not found":
+        raise HTTPException(status_code=404, detail="Vidéo non trouvée")
+    return result
