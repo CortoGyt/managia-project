@@ -10,6 +10,7 @@ from fastApiProject.app.api.dependencies import get_current_user
 from fastApiProject.app.core.config import settings
 from fastApiProject.app.core.logger import get_logger
 from fastApiProject.app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
+from fastApiProject.app.core.exceptions import AuthenticationException
 from fastApiProject.app.models.token import Token
 from fastApiProject.app.models.users_model import UserDisplay
 from fastApiProject.app.services.auth_service import AuthService
@@ -28,7 +29,11 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     Authenticate user and set HttpOnly cookie. Token also returned in body for backward compatibility.
     Frontend should use cookie with credentials: 'include'.
     """
-    user = auth_service.authenticate(form_data.username, form_data.password)
+    try:
+        user = auth_service.authenticate(form_data.username, form_data.password)
+    except AuthenticationException as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e.message))
+
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)

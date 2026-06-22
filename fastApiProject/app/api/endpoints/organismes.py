@@ -21,7 +21,7 @@ router = APIRouter()
 logger = get_logger(__name__)
 group_service = GroupService()
 
-@router.post("/", response_model=dict)
+@router.post("/", response_model=dict, status_code=201)
 async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Crée un nouvel organisme avec assignation optionnelle d'admin.

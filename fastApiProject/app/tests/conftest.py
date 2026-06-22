@@ -207,7 +207,7 @@ def setup_test_users(mongo_access_session):
             original_users_by_email[existing_user["email"]] = existing_user
 
         # 1. Create test organism (Option C: ObjectId in DB, strings in API)
-        mongo.organismes_collection.replace_one({"_id": ID_ORG_TEST}, {
+        result = mongo.organismes_collection.replace_one({"_id": ID_ORG_TEST}, {
             "_id": ID_ORG_TEST,
             "nom": "Test Organization",
             "adresse": "1 Test Street",
@@ -216,6 +216,8 @@ def setup_test_users(mongo_access_session):
             "contact": "test@test.org",
             "created_at": datetime.utcnow()
         }, upsert=True)
+        logger.info(f"✓ Created test organization: {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
+        print(f"✓ SETUP: Created test organization: {ID_ORG_TEST}", file=sys.stderr)
 
         # Keep deterministic group reference available for test users.
         mongo.group_collection.update_one(
@@ -699,3 +701,141 @@ def student_headers(login_tokens):
             "X-Organism-ID": str(ID_ORG_TEST)
         }
     return {}
+
+
+# ============================================================================
+# PHASE 3 ENDPOINT TEST FIXTURES (8 CRITICAL FIXTURES)
+# ============================================================================
+
+@pytest.fixture
+def authenticated_client(client, admin_headers):
+    """Return the test client with admin auth headers pre-applied."""
+    client.headers.update(admin_headers)
+    return client
+
+
+@pytest.fixture
+def authenticated_superadmin_client(client, superadmin_headers):
+    """Return the test client with superadmin auth headers pre-applied."""
+    client.headers.update(superadmin_headers)
+    return client
+
+
+@pytest.fixture
+def org_id_str():
+    """Return test organization ID as a string (for endpoint tests)."""
+    return str(ID_ORG_TEST)
+
+
+@pytest.fixture
+def valid_but_missing_objectid():
+    """Return a valid ObjectId that doesn't exist in the database."""
+    return str(ObjectId())
+
+
+@pytest.fixture
+def db_user_factory(mongo_access, doc_tracker):
+    """Factory to create test users in MongoDB, auto-cleaned up after test."""
+    def _create_user(email=None, roles=None, password="TestPassword123!", **kwargs):  # pragma: allowlist secret
+        email = email or f"testuser.{ObjectId()}@test.com"
+        roles = roles or ["Formé"]
+
+        user_data = {
+            "email": email,
+            "hashed_password": hash_password(password),
+            "is_active": True,
+            "is_configured": True,
+            "roles": roles,
+            "organization_id": ID_ORG_TEST,
+            "created_at": datetime.utcnow(),
+            **kwargs
+        }
+
+        result = mongo_access.users_collection.insert_one(user_data)
+        doc_tracker.track("users", result.inserted_id)  # Enable auto-cleanup!
+
+        # Return the inserted document with ObjectId as-is (caller serializes if needed)
+        return mongo_access.users_collection.find_one({"_id": result.inserted_id})
+
+    return _create_user
+
+
+@pytest.fixture
+def db_group_factory(mongo_access, doc_tracker):
+    """Factory to create test groups in MongoDB, auto-cleaned up after test."""
+    def _create_group(name=None, organism_id=None, **kwargs):
+        name = name or f"test-group-{ObjectId()}"
+        organism_id = organism_id or ID_ORG_TEST
+
+        group_data = {
+            "name": name,
+            "organism_id": organism_id,
+            "created_at": datetime.utcnow(),
+            **kwargs
+        }
+
+        result = mongo_access.group_collection.insert_one(group_data)
+        doc_tracker.track("group", result.inserted_id)  # Enable auto-cleanup!
+
+        # Return the inserted document with ObjectId as-is
+        return mongo_access.group_collection.find_one({"_id": result.inserted_id})
+
+    return _create_group
+
+
+@pytest.fixture
+def db_session_factory(mongo_access, doc_tracker):
+    """Factory to create test sessions in MongoDB, auto-cleaned up after test."""
+    def _create_session(name=None, organism_id=None, **kwargs):
+        name = name or f"test-session-{ObjectId()}"
+        organism_id = organism_id or ID_ORG_TEST
+
+        session_data = {
+            "name": name,
+            "organism_id": organism_id,
+            "is_active": True,
+            "created_at": datetime.utcnow(),
+            **kwargs
+        }
+
+        result = mongo_access.sessions_collection.insert_one(session_data)
+        doc_tracker.track("sessions", result.inserted_id)  # Enable auto-cleanup! (use 'sessions' not 'session')
+
+        # Return the inserted document with ObjectId as-is
+        return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
+
+    return _create_session
+
+
+@pytest.fixture
+def csv_valid():
+    """Valid CSV content for user import with correct column names."""
+    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
+Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
+Python101,DUPONT,Jean,jean.dupont@test.com,BERNARD,Bob,bob.bernard@test.com
+Python102,SMITH,Marie,marie.smith@test.com,GARCIA,Carlos,carlos.garcia@test.com"""
+
+
+@pytest.fixture
+def csv_duplicates():
+    """CSV with duplicate student emails (should fail validation)."""
+    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
+Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
+Python101,SMITH,Marie,marie.smith@test.com,MARTIN,Alice,alice.martin@test.com
+Python102,JOHNSON,Bob,bob.johnson@test.com,GARCIA,Carlos,carlos.garcia@test.com"""
+
+
+@pytest.fixture
+def csv_bad_organisme():
+    """CSV with rows - note: organisme validation happens at confirm stage, not preview."""
+    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
+BadOrg,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
+BadOrg,SMITH,Marie,marie.smith@test.com,BERNARD,Bob,bob.bernard@test.com"""
+
+
+@pytest.fixture
+def csv_missing_password_field():
+    """CSV with missing required columns (simulates upload with wrong format)."""
+    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM
+Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN
+Python101,SMITH,Marie,marie.smith@test.com,BERNARD"""

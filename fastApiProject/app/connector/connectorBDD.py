@@ -1,6 +1,7 @@
 import json
 import os
 import threading
+import time
 from urllib.parse import quote_plus
 from pymongo import MongoClient
 from pymongo.collection import Collection
@@ -15,24 +16,72 @@ logger = get_logger(__name__)
 class MongoAccess:
     _instance = None
     _lock = threading.Lock()
+    _MAX_RETRY_ATTEMPTS = 30  # Max retries on connection failure
+    _RETRY_DELAY_SECONDS = 1  # Wait between retries
 
     def __new__(cls):
-        """Clean Singleton: Only one connection pool allowed (thread-safe)."""
+        """Clean Singleton: Only one connection pool allowed (thread-safe).
+
+        Includes production safeguards:
+        1. MONGO_HOST validation - raises error if missing/empty
+        2. Retry logic - retries connection for up to 30 seconds on failure
+        """
         if cls._instance is None:
             with cls._lock:
                 # Double-check pattern: check again inside lock
                 if cls._instance is None:
                     cls._instance = super(MongoAccess, cls).__new__(cls)
+
+                    # Production safeguard #1: MONGO_HOST must be explicitly set
+                    host = getattr(settings, "MONGO_HOST", None)
+                    if not host:
+                        error_msg = "MONGO_HOST environment variable is required but not set or empty. Check .env configuration."
+                        logger.error(error_msg)
+                        cls._instance = None
+                        raise ValueError(error_msg)
+
                     try:
                         # Build URI using Pydantic settings
                         user = quote_plus(settings.MONGO_DB_USERNAME)
                         password = quote_plus(settings.MONGO_DB_PASSWORD)
-                        host = getattr(settings, "MONGO_HOST", "mongodb")
                         db_name = settings.MONGO_DB_NAME
 
-                        uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin"
+                        uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin&directConnection=true"
 
-                        cls._instance.client = MongoClient(uri)
+                        # Production safeguard #2: Retry logic for MongoDB startup
+                        # Handles slow startup or transient connection issues in production
+                        client = None
+                        last_error = None
+
+                        for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
+                            try:
+                                client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+                                # Test connection with ping
+                                client.admin.command("ping")
+                                logger.info(f"✓ MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                break
+                            except Exception as e:
+                                last_error = e
+                                if attempt < cls._MAX_RETRY_ATTEMPTS:
+                                    logger.warning(
+                                        f"MongoDB connection attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS} failed. "
+                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s... (error: {type(e).__name__})"
+                                    )
+                                    time.sleep(cls._RETRY_DELAY_SECONDS)
+                                else:
+                                    logger.error(
+                                        f"MongoDB connection failed after {cls._MAX_RETRY_ATTEMPTS} attempts. "
+                                        f"Last error: {last_error}"
+                                    )
+
+                        if client is None:
+                            cls._instance = None
+                            raise RuntimeError(
+                                f"Failed to connect to MongoDB at {host} after {cls._MAX_RETRY_ATTEMPTS} attempts. "
+                                f"Last error: {last_error}"
+                            )
+
+                        cls._instance.client = client
                         cls._instance.db = cls._instance.client[db_name]
                         logger.info(f"Database ready: {db_name}")
                     except Exception as e:

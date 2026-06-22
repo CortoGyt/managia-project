@@ -45,7 +45,7 @@ class GroupService(ServiceBase):
         def _create_group_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
             # Validate organism exists
-            organism = self.db.organisme_db.find_one(
+            organism = self.db.organismes_db.find_one(
                 {"_id": ObjectId(group_data.organism_id)},
                 session=session_obj
             )
@@ -145,7 +145,7 @@ class GroupService(ServiceBase):
 
         Updates: name, membres
 
-        TRANSACTION: Wrapped for atomicity
+        TRANSACTION: Wrapped for atomicity with fallback
 
         Args:
             group_id: Group MongoDB ID
@@ -177,27 +177,32 @@ class GroupService(ServiceBase):
 
         update_dict["updated_at"] = datetime.utcnow()
 
+        def _update_group_logic(session_obj=None):
+            """Inner function that can execute with or without transaction."""
+            result = self.groups_col.find_one_and_update(
+                {"_id": obj_id},
+                {"$set": update_dict},
+                return_document=True,
+                session=session_obj
+            )
+
+            if not result:
+                raise HTTPException(status_code=404, detail="Group not found")
+
+            logger.info(f"Group updated: {group_id}")
+            return GroupDisplay(**{**result, "_id": str(result["_id"])})
+
         try:
+            # Try with transaction first
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    result = self.groups_col.find_one_and_update(
-                        {"_id": obj_id},
-                        {"$set": update_dict},
-                        return_document=True,
-                        session=session_obj
-                    )
-
-                    if not result:
-                        raise HTTPException(status_code=404, detail="Group not found")
-
-                    logger.info(f"Group updated: {group_id}")
-                    return GroupDisplay(**{**result, "_id": str(result["_id"])})
-
-        except HTTPException:
+                    return _update_group_logic(session_obj)
+        except Exception as tx_error:
+            # If transaction fails (e.g., no replica set), retry without transaction
+            if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                return _update_group_logic()
             raise
-        except Exception as e:
-            logger.exception(f"Error updating group {group_id}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to update group: {str(e)}")
 
     def delete_group(self, group_id: str) -> dict:
         """

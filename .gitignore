@@ -18,6 +18,8 @@ fastApiProject/.env.backup.*
 credentials.json
 .vscode/
 fastApiProject/test_init_collection.py
+PHASE_2_TEST_PLAN.md
+PHASE_3_ENDPOINT_TEST_SCOPE.md
 mongo-backup/
 logs/
 *.log
@@ -41,3 +43,6 @@ md_ressources/
 .env.prod
 .env.dev
 PHASE_2_TEST_PLAN.md
+PHASE_3_ENDPOINT_TEST_SCOPE.md
+PHASE_3_HAIKU_HANDOFF.md
+COMPLETE_JOURNEY_SUMMARY.md

@@ -160,7 +160,7 @@ class SessionService(ServiceBase):
 
         Updates: description, start_time, end_time, status
 
-        Transaction: Wrapped for atomicity
+        TRANSACTION: Wrapped for atomicity with fallback
 
         Args:
             session_id: Session MongoDB ID
@@ -193,27 +193,32 @@ class SessionService(ServiceBase):
 
         update_dict["updated_at"] = datetime.utcnow()
 
+        def _update_session_logic(session_obj=None):
+            """Inner function that can execute with or without transaction."""
+            result = self.sessions_col.find_one_and_update(
+                {"_id": obj_id},
+                {"$set": update_dict},
+                return_document=True,
+                session=session_obj
+            )
+
+            if not result:
+                raise HTTPException(status_code=404, detail="Session not found")
+
+            logger.info(f"Session updated: {session_id}")
+            return SessionDisplay(**self._serialize_doc(result))
+
         try:
+            # Try with transaction first
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    result = self.sessions_col.find_one_and_update(
-                        {"_id": obj_id},
-                        {"$set": update_dict},
-                        return_document=True,
-                        session=session_obj
-                    )
-
-                    if not result:
-                        raise HTTPException(status_code=404, detail="Session not found")
-
-                    logger.info(f"Session updated: {session_id}")
-                    return SessionDisplay(**self._serialize_doc(result))
-
-        except HTTPException:
+                    return _update_session_logic(session_obj)
+        except Exception as tx_error:
+            # If transaction fails (e.g., no replica set), retry without transaction
+            if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                return _update_session_logic()
             raise
-        except PyMongoError as e:
-            logger.exception(f"Error updating session {session_id}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to update session: {str(e)}")
 
     def delete_session(self, session_id: str) -> dict:
         """

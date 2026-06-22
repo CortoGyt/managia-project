@@ -1,10 +1,11 @@
-from fastapi import APIRouter, UploadFile, File, Body, Request, Security
+from fastapi import APIRouter, UploadFile, File, Body, Request, Security, HTTPException
 from typing import List
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from fastApiProject.app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from fastApiProject.app.api.dependencies import get_current_user
 from fastApiProject.app.services.csv_service import CsvService
+from fastApiProject.app.core.exceptions import ValidationException
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
@@ -14,11 +15,17 @@ csv_service = CsvService()
 @router.post("/process")
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(get_current_user)):
-    content = await file.read()
-    return csv_service.process_preview(file.filename, content)
+    try:
+        content = await file.read()
+        return csv_service.process_preview(file.filename, content)
+    except ValidationException as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/confirm")
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def confirm_csv_import(request: Request, data: List[dict] = Body(...), current_user=Security(get_current_user)):
-    return csv_service.confirm_import(data)
+    try:
+        return csv_service.confirm_import(data)
+    except ValidationException as e:
+        raise HTTPException(status_code=400, detail=str(e))

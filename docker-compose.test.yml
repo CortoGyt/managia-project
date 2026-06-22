@@ -6,13 +6,14 @@ services:
       - "27017:27017"
     volumes:
       - mongodb-data:/data/db
+      - ./mongo-keyfile:/etc/mongo-keyfile:ro
     env_file:
       - ./fastApiProject/.env
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
       - MONGO_INITDB_DATABASE=${MONGO_DB}
-    command: mongod --replSet rs0
+    command: mongod --replSet rs0 --keyFile /etc/mongo-keyfile
     networks:
       - backend-network
     healthcheck:
