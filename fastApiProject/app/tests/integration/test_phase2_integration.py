@@ -45,36 +45,72 @@ class TestObjectIdRoundTrip:
     async def test_group_api_objectid_serialization(self, authenticated_client, db_group_factory, org_id_str):
         """Create group via service, verify _id is string in API response."""
         from fastApiProject.app.services.group_service import GroupService
+        from fastApiProject.app.models.group_model import GroupCreate
 
         group_service = GroupService()
-        group_data = group_service.create_group(org_id=org_id_str, name="Test Group")
+        group_create = GroupCreate(name="Test Group", organism_id=org_id_str)
+        group_data = group_service.create_group(group_create)
+
+        # Convert Pydantic model to dict if needed for testing
+        if hasattr(group_data, 'model_dump'):
+            group_dict = group_data.model_dump()
+        else:
+            group_dict = group_data if isinstance(group_data, dict) else group_data.__dict__
 
         # Verify _id is string
-        assert isinstance(group_data["_id"], str), f"Group._id should be string, got {type(group_data['_id'])}"
-        assert not isinstance(group_data["_id"], ObjectId), "Group._id should not be ObjectId instance"
+        group_id = group_dict.get('_id') or group_dict.get('id')
+        assert isinstance(group_id, str), f"Group._id should be string, got {type(group_id)}"
+        assert not isinstance(group_id, ObjectId), "Group._id should not be ObjectId instance"
 
     @pytest.mark.asyncio
     async def test_session_api_objectid_serialization(self, authenticated_client, db_session_factory, org_id_str):
         """Create session via service, verify _id and related IDs are strings."""
         from fastApiProject.app.services.session_service import SessionService
+        from fastApiProject.app.services.group_service import GroupService
+        from fastApiProject.app.models.group_model import GroupCreate
+        from fastApiProject.app.models.session_model import SessionCreate
+        from datetime import datetime, timedelta
 
+        # First create a group (required for session)
+        group_service = GroupService()
+        group_create = GroupCreate(name="Test Group for Session", organism_id=org_id_str)
+        group = group_service.create_group(group_create)
+
+        # Handle both Pydantic model and dict returns
+        if hasattr(group, 'model_dump'):
+            group_dict = group.model_dump()
+        else:
+            group_dict = group if isinstance(group, dict) else group.__dict__
+        group_id = group_dict.get('_id') or group_dict.get('id')
+
+        # Now create a session with proper SessionCreate model
         session_service = SessionService()
-        session_data = {
-            "organisme_id": org_id_str,
-            "label": "Test Session",
-            "nom_responsable": "John Doe",
-            "email_responsable": "john@example.com"
-        }
+        start_time = datetime.utcnow()
+        session_create = SessionCreate(
+            session_name="Test Session",
+            description="Test session for ObjectId verification",
+            start_time=start_time,
+            formateur_name="John Doe",
+            organization_id=org_id_str,
+            group_id=group_id,
+            status="En cours"
+        )
+        created_session = session_service.create_session(session_create)
 
-        created_session = session_service.create_session(session_data)
+        # Convert Pydantic model to dict if needed
+        if hasattr(created_session, 'model_dump'):
+            session_dict = created_session.model_dump()
+        else:
+            session_dict = created_session if isinstance(created_session, dict) else created_session.__dict__
 
         # Verify _id is string
-        assert isinstance(created_session["_id"], str), f"Session._id should be string, got {type(created_session['_id'])}"
+        session_id = session_dict.get('_id') or session_dict.get('id')
+        assert isinstance(session_id, str), f"Session._id should be string, got {type(session_id)}"
 
-        # Verify organism_id is string
-        if "organisme_id" in created_session:
-            assert isinstance(created_session["organisme_id"], str), \
-                f"Session.organisme_id should be string, got {type(created_session['organisme_id'])}"
+        # Verify organization_id is string
+        if "organization_id" in session_dict:
+            assert isinstance(session_dict["organization_id"], str), \
+                f"Session.organization_id should be string, got {type(session_dict['organization_id'])}"
 
     @pytest.mark.asyncio
     async def test_serialization_preserves_arrays(self, authenticated_client, org_id_str):
@@ -105,47 +141,62 @@ class TestTransactionFallback:
     """
 
     @pytest.mark.asyncio
-    async def test_session_service_transaction_fallback(self, org_id_str):
+    async def test_session_service_transaction_fallback(self, mongo_access_session, org_id_str):
         """Verify session_service handles missing replica set gracefully."""
         from fastApiProject.app.services.session_service import SessionService
+        from fastApiProject.app.services.group_service import GroupService
         from fastApiProject.app.services.base.transaction_helper import TransactionHelper
+        from fastApiProject.app.models.group_model import GroupCreate
+        from fastApiProject.app.models.session_model import SessionCreate
+        from datetime import datetime
 
         session_service = SessionService()
-        helper = TransactionHelper()
+        helper = TransactionHelper(mongo_access_session.client)
 
         # Check replica set availability (don't fail if unavailable)
         try:
             is_replica = helper.is_replica_set_available()
             # If not replica set, should still work
             if not is_replica:
-                # Verify service still creates sessions
-                session_data = {
-                    "organisme_id": org_id_str,
-                    "label": "Fallback Test",
-                    "nom_responsable": "Test User",
-                    "email_responsable": "test@example.com"
-                }
-                result = session_service.create_session(session_data)
+                # Create a group first (required for session)
+                group_service = GroupService()
+                group_create = GroupCreate(name="Fallback Test Group", organism_id=org_id_str)
+                group = group_service.create_group(group_create)
+                group_id = group["_id"]
+
+                # Verify service still creates sessions without replica set
+                session_create = SessionCreate(
+                    session_name="Fallback Test",
+                    description="Testing fallback without replica set",
+                    start_time=datetime.utcnow(),
+                    formateur_name="Test User",
+                    organization_id=org_id_str,
+                    group_id=group_id,
+                    status="En cours"
+                )
+                result = session_service.create_session(session_create)
                 assert result is not None, "Session creation should succeed even without replica set"
         except Exception as e:
             # If replica set check fails, that's okay - test the fallback behavior
             pytest.skip(f"Replica set check failed: {e}")
 
     @pytest.mark.asyncio
-    async def test_group_service_transaction_fallback(self, org_id_str):
+    async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str):
         """Verify group_service handles missing replica set gracefully."""
         from fastApiProject.app.services.group_service import GroupService
         from fastApiProject.app.services.base.transaction_helper import TransactionHelper
+        from fastApiProject.app.models.group_model import GroupCreate
 
         group_service = GroupService()
-        helper = TransactionHelper()
+        helper = TransactionHelper(mongo_access_session.client)
 
         # Check replica set availability
         try:
             is_replica = helper.is_replica_set_available()
             # If not replica set, should still work
             if not is_replica:
-                result = group_service.create_group(org_id=org_id_str, name="Fallback Group")
+                group_create = GroupCreate(name="Fallback Group", organism_id=org_id_str)
+                result = group_service.create_group(group_create)
                 assert result is not None, "Group creation should succeed even without replica set"
         except Exception as e:
             pytest.skip(f"Replica set check failed: {e}")
