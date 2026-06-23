@@ -214,6 +214,7 @@ class SessionService(ServiceBase):
                 with session_obj.start_transaction():
                     return _update_session_logic(session_obj)
         except Exception as tx_error:
+            # INTENTIONAL: Broad exception catch for transaction fallback pattern
             # If transaction fails (e.g., no replica set), retry without transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")

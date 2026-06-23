@@ -60,7 +60,7 @@ class MongoAccess:
                                 client.admin.command("ping")
                                 logger.info(f"✓ MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
                                 break
-                            except Exception as e:
+                            except (ConnectionError, TimeoutError, OSError) as e:
                                 last_error = e
                                 if attempt < cls._MAX_RETRY_ATTEMPTS:
                                     logger.warning(
@@ -84,7 +84,7 @@ class MongoAccess:
                         cls._instance.client = client
                         cls._instance.db = cls._instance.client[db_name]
                         logger.info(f"Database ready: {db_name}")
-                    except Exception as e:
+                    except (ConnectionError, TimeoutError, OSError) as e:
                         logger.error(f"Database connection failed: {e}")
                         cls._instance = None  # Reset on failed init for retry
                         raise
@@ -174,7 +174,7 @@ class MongoAccess:
                     if docs_to_insert:
                         self.db[col_name].insert_many(docs_to_insert)
                         logger.info(f"Seeded {col_name}")
-            except Exception as e:
+            except (PyMongoError, ValueError, TypeError, KeyError) as e:
                 logger.error(f"Seeding error for {col_name}: {e}")
 
     def create_superadmin(self):

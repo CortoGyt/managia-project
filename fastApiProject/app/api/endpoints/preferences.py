@@ -55,9 +55,8 @@ async def get_org_preferences(
         result = await preferences_service.get_org_preferences(org_id)
         logger.info(f"Retrieved preferences for org {org_id}")
         return result
-    except Exception as e:
-        logger.error(f"Error fetching preferences for org {org_id}: {e}")
-        raise HTTPException(status_code=500, detail="Error fetching preferences")
+    except HTTPException:
+        raise
 
 
 @router.put("/{org_id}/preferences", tags=["preferences"])
@@ -96,6 +95,3 @@ async def update_org_preferences(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
-    except Exception as e:
-        logger.error(f"Error updating preferences for org {org_id}: {e}")
-        raise HTTPException(status_code=500, detail="Error updating preferences")

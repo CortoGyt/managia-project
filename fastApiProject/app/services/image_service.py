@@ -25,7 +25,7 @@ class ImageService(ServiceBase):
     def _count_tokens(self, text: str) -> int:
         try:
             return len(self._encoding.encode(text))
-        except Exception as e:
+        except (TypeError, AttributeError, ValueError) as e:
             logger.warning(f"tiktoken failed, falling back to word count: {e}")
             return len(text.split())
 

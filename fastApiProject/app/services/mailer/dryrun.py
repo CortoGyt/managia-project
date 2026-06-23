@@ -38,7 +38,7 @@ class DryRunMailer:
                 f.write(json.dumps(meta, indent=2))
                 f.write("\n-->\n")
                 f.write(html)
-        except Exception as e:
+        except (OSError, IOError, FileNotFoundError, PermissionError) as e:
             logger.error(f"[DryRunMailer] failed to write email to {path}: {e}")
             raise
 

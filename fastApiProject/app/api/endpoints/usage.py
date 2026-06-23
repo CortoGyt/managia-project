@@ -47,19 +47,15 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
     - Formateur: their group, users in their group
     - Formé: only themselves
     """
-    try:
-        logger.info(f"[USAGE OPTIONS] Fetching hierarchy options for user: {current_user.email}, roles: {current_user.roles}")
-        result = usage_crud.get_hierarchy_options(
-            current_user_email=current_user.email,
-            current_user_roles=current_user.roles,
-            current_user_organism_id=current_user.organism_id,
-            current_user_group_id=None  # Phase 1: Users now belong to groups via group.membres[], not direct field
-        )
-        logger.info(f"[USAGE OPTIONS] Found {len(result.get('available_filters', []))} filter options")
-        return result
-    except Exception as e:
-        logger.error(f"[USAGE OPTIONS] Error fetching options: {str(e)}", exc_info=True)
-        raise
+    logger.info(f"[USAGE OPTIONS] Fetching hierarchy options for user: {current_user.email}, roles: {current_user.roles}")
+    result = usage_crud.get_hierarchy_options(
+        current_user_email=current_user.email,
+        current_user_roles=current_user.roles,
+        current_user_organism_id=current_user.organism_id,
+        current_user_group_id=None  # Phase 1: Users now belong to groups via group.membres[], not direct field
+    )
+    logger.info(f"[USAGE OPTIONS] Found {len(result.get('available_filters', []))} filter options")
+    return result
 
 @router.get("/hierarchy-filtered", response_model=dict)
 async def get_usage_by_filter(
@@ -77,18 +73,14 @@ async def get_usage_by_filter(
 
     If no filter is specified, returns data scoped by the user's role hierarchy.
     """
-    try:
-        logger.info(f"[USAGE FILTERED] Filtering usage for {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")
-        result = usage_crud.get_usage_by_filter(
-            current_user_email=current_user.email,
-            current_user_roles=current_user.roles,
-            current_user_organism_id=current_user.organism_id,
-            current_user_group_id=None,  # Phase 1: Users now belong to groups via group.membres[], not direct field
-            filter_type=filter_type,
-            filter_id=filter_id
-        )
-        logger.info(f"[USAGE FILTERED] Found {len(result.get('details', []))} usage items")
-        return result
-    except Exception as e:
-        logger.error(f"[USAGE FILTERED] Error filtering usage: {str(e)}", exc_info=True)
-        raise
+    logger.info(f"[USAGE FILTERED] Filtering usage for {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")
+    result = usage_crud.get_usage_by_filter(
+        current_user_email=current_user.email,
+        current_user_roles=current_user.roles,
+        current_user_organism_id=current_user.organism_id,
+        current_user_group_id=None,  # Phase 1: Users now belong to groups via group.membres[], not direct field
+        filter_type=filter_type,
+        filter_id=filter_id
+    )
+    logger.info(f"[USAGE FILTERED] Found {len(result.get('details', []))} usage items")
+    return result
