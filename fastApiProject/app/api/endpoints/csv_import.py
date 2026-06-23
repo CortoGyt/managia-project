@@ -8,7 +8,7 @@ from fastApiProject.app.core.logger import get_logger
 from fastApiProject.app.core.audit import AuditAction, AuditResult, build_audit_log
 from fastApiProject.app.services.csv_service import CsvService
 from fastApiProject.app.models.csv_models import CSVImportResponse, CSVPreviewResponse
-from fastApiProject.app.core.exceptions import ValidationException
+from fastApiProject.app.core.exceptions import ValidationException, InvalidFileException
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
@@ -22,7 +22,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
     try:
         content = await file.read()
         return csv_service.process_preview(file.filename, content)
-    except ValidationException as e:
+    except (ValidationException, InvalidFileException) as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 

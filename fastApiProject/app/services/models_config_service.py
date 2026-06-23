@@ -12,49 +12,25 @@ from typing import List, Dict
 from fastApiProject.app.crud.model_crud import ModelCRUD
 from fastApiProject.app.core.logger import get_logger
 from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.core.exceptions import ValidationException, AppException
+from fastApiProject.app.core.exceptions import ValidationException, AppException, InvalidFileException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
-# Compute paths - use absolute paths to avoid issues with relative path resolution
+# Compute paths - use relative to module, no hardcoded fallbacks
 def _get_json_path():
-    """Get absolute path to models_config.json"""
-    # Try using __file__ from current module
-    try:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        json_path = os.path.join(root, 'connector', 'models_config.json')
-        if os.path.exists(json_path):
-            return json_path
-    except (OSError, FileNotFoundError):
-        pass
-
-    # Fallback: try from PYTHONPATH or known locations
-    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
-        json_path = os.path.join(base_path, 'app', 'connector', 'models_config.json')
-        if os.path.exists(json_path):
-            return json_path
-
-    # Return best guess
-    return os.path.join('/fastApiProject', 'app', 'connector', 'models_config.json')
+    """Get absolute path to models_config.json using __file__"""
+    # Use __file__ from current module to resolve relative to app root
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    json_path = os.path.join(root, 'connector', 'models_config.json')
+    return json_path
 
 def _get_sync_script():
-    """Get absolute path to sync_models_config.py"""
-    try:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
-        if os.path.exists(script):
-            return script
-    except (OSError, FileNotFoundError):
-        pass
-
-    # Fallback
-    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
-        script = os.path.join(base_path, 'scripts', 'sync_models_config.py')
-        if os.path.exists(script):
-            return script
-
-    return os.path.join('/fastApiProject', 'scripts', 'sync_models_config.py')
+    """Get absolute path to sync_models_config.py using __file__"""
+    # Use __file__ from current module to resolve relative to app root, then go up to scripts
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
+    return script
 
 JSON_PATH = _get_json_path()
 SYNC_SCRIPT = _get_sync_script()
