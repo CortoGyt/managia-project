@@ -11,8 +11,8 @@ import redis
 import redis.exceptions
 import json
 from typing import Optional, Any, Dict
-from fastApiProject.app.core.config import settings
-from fastApiProject.app.core.logger import get_logger
+from app.core.config import settings
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

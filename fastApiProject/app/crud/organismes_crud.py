@@ -3,8 +3,8 @@ from datetime import datetime
 from pymongo.results import DeleteResult
 import bson
 
-from fastApiProject.app.models.organismes_model import OrganismeUpdate
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.models.organismes_model import OrganismeUpdate
+from app.crud.base_crud import BaseCRUD
 
 
 class OrganismeCRUD(BaseCRUD):

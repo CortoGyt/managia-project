@@ -4,9 +4,9 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
-from fastApiProject.app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.core.logger import get_logger
+from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
+from app.services.base import ServiceBase
+from app.core.logger import get_logger
 from fastapi import HTTPException
 
 logger = get_logger(__name__)

@@ -12,8 +12,8 @@ from typing import Optional, Any, Dict
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.core.exceptions import AppException
+from app.core.logger import get_logger
+from app.core.exceptions import AppException
 
 logger = get_logger(__name__)
 

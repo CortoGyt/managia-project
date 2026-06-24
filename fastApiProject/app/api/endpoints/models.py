@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, status, Security
 
-from fastApiProject.app.api.dependencies import require_roles
-from fastApiProject.app.models.model_model import ModelConfigCreate
-from fastApiProject.app.services.model_service import ModelService
-from fastApiProject.app.core.logger import get_logger
+from app.api.dependencies import require_roles
+from app.models.model_model import ModelConfigCreate
+from app.services.model_service import ModelService
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()

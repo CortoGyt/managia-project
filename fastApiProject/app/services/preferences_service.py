@@ -5,11 +5,11 @@ Handles business logic for preference management.
 
 import json
 
-from fastApiProject.app.crud.preferences_crud import preferences_crud
-from fastApiProject.app.core.cache import cache
-from fastApiProject.app.core.config import load_model_config
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.core.logger import get_logger
+from app.crud.preferences_crud import preferences_crud
+from app.core.cache import cache
+from app.core.config import load_model_config
+from app.services.base import ServiceBase
+from app.core.logger import get_logger
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)

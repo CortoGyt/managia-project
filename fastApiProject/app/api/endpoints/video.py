@@ -5,16 +5,16 @@ from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from fastApiProject.app.api.dependencies import get_current_user, require_roles, validate_model_allowed
-from fastApiProject.app.core.rate_limit import RATE_LIMIT_DATA_OPS
-from fastApiProject.app.models.video_model import VideoRequest, VideoResponse
-from fastApiProject.app.services.video_service import VideoService
-from fastApiProject.app.connector.eden_client import EdenAIClient
-from fastApiProject.app.core.logger import get_logger
+from app.api.dependencies import get_current_user, require_roles, validate_model_allowed
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.models.video_model import VideoRequest, VideoResponse
+from app.services.video_service import VideoService
+from app.connector.eden_client import EdenAIClient
+from app.core.logger import get_logger
 
 # Imports Factory
-from fastApiProject.app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
-from fastApiProject.app.factory.domain.factory.ai_model_factory import AIModelFactory
+from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
+from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 logger = get_logger(__name__)
 router = APIRouter()

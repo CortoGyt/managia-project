@@ -5,14 +5,14 @@ Handles business logic and validation for organism management.
 
 from typing import List, Optional
 from fastapi import HTTPException
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.crud.organismes_crud import OrganismeCRUD
-from fastApiProject.app.crud.users_crud import UserCRUD
-from fastApiProject.app.models.organismes_model import Organisme, OrganismeUpdate
-from fastApiProject.app.models.admin_assignment_model import AdminAssignmentLink, AdminAssignmentCreate
-from fastApiProject.app.services.preferences_service import preferences_service
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.models.users_model import UserCreate
+from app.services.base import ServiceBase
+from app.crud.organismes_crud import OrganismeCRUD
+from app.crud.users_crud import UserCRUD
+from app.models.organismes_model import Organisme, OrganismeUpdate
+from app.models.admin_assignment_model import AdminAssignmentLink, AdminAssignmentCreate
+from app.services.preferences_service import preferences_service
+from app.core.logger import get_logger
+from app.models.users_model import UserCreate
 from pymongo.errors import PyMongoError
 from datetime import datetime
 

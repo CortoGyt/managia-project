@@ -2,10 +2,10 @@ from typing import Any, Dict, Optional, List
 from fastapi import UploadFile
 
 
-from fastApiProject.app.crud.image_crud import ImageCRUD
-from fastApiProject.app.connector.eden_client import EdenAIClient
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.core.logger import get_logger
+from app.crud.image_crud import ImageCRUD
+from app.connector.eden_client import EdenAIClient
+from app.services.base import ServiceBase
+from app.core.logger import get_logger
 from pymongo.errors import PyMongoError
 import tiktoken
 from datetime import datetime, timezone

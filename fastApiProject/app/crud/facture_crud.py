@@ -1,7 +1,7 @@
 import bson
 from datetime import datetime
-from fastApiProject.app.crud.base_crud import BaseCRUD
-from fastApiProject.app.crud.organismes_crud import OrganismeCRUD
+from app.crud.base_crud import BaseCRUD
+from app.crud.organismes_crud import OrganismeCRUD
 
 class FactureCRUD(BaseCRUD):
 

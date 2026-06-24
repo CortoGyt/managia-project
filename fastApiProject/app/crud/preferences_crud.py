@@ -5,11 +5,11 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
-from fastApiProject.app.crud.base_crud import BaseCRUD
-from fastApiProject.app.core.cache import cache
-from fastApiProject.app.core.config import load_model_config
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.utils.id_utils import to_object_id, ensure_string_id
+from app.crud.base_crud import BaseCRUD
+from app.core.cache import cache
+from app.core.config import load_model_config
+from app.core.logger import get_logger
+from app.utils.id_utils import to_object_id, ensure_string_id
 
 logger = get_logger(__name__)
 

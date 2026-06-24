@@ -3,9 +3,9 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException, Security
 from bson import ObjectId
 
-from fastApiProject.app.api.dependencies import get_current_user, require_roles
-from fastApiProject.app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
-from fastApiProject.app.services.session_service import SessionService
+from app.api.dependencies import get_current_user, require_roles
+from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
+from app.services.session_service import SessionService
 
 
 router = APIRouter()

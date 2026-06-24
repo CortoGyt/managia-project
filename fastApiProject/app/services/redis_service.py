@@ -10,14 +10,14 @@ import json
 from datetime import datetime
 import redis.exceptions
 
-from fastApiProject.app.core.redis_client import (
+from app.core.redis_client import (
     cache_import_preview, get_import_preview, delete_import_preview,
     cache_set, cache_get, cache_delete, cache_exists,
     redis_health_check, get_redis
 )
-from fastApiProject.app.core.config import settings
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.models.redis_models import ImportPreviewData
+from app.core.config import settings
+from app.core.logger import get_logger
+from app.models.redis_models import ImportPreviewData
 
 logger = get_logger(__name__)
 

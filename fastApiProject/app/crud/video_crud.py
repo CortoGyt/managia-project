@@ -3,7 +3,7 @@ from typing import List, Dict, Any
 from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.crud.base_crud import BaseCRUD
 
 
 class VideoCRUD(BaseCRUD):

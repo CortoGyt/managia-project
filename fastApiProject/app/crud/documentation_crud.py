@@ -1,7 +1,7 @@
 from typing import List
 
-from fastApiProject.app.crud.base_crud import BaseCRUD
-from fastApiProject.app.models.documentation_model import DocDisplay
+from app.crud.base_crud import BaseCRUD
+from app.models.documentation_model import DocDisplay
 
 
 class DocumentationCRUD(BaseCRUD):

@@ -3,9 +3,9 @@ from datetime import timedelta
 
 from fastapi import HTTPException
 
-from fastApiProject.app.auth.oauth2 import create_session_token
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.services.mailer.dryrun import DryRunMailer
+from app.auth.oauth2 import create_session_token
+from app.core.logger import get_logger
+from app.services.mailer.dryrun import DryRunMailer
 
 logger = get_logger(__name__)
 

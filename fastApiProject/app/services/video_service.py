@@ -1,10 +1,10 @@
 import tiktoken
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
-from fastApiProject.app.connector.eden_client import EdenAIClient
-from fastApiProject.app.crud.video_crud import VideoCRUD
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.core.logger import get_logger
+from app.connector.eden_client import EdenAIClient
+from app.crud.video_crud import VideoCRUD
+from app.services.base import ServiceBase
+from app.core.logger import get_logger
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)

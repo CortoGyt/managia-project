@@ -1,7 +1,7 @@
 from typing import List
 
-from fastApiProject.app.models.session_model import SessionBase, SessionUpdate
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.models.session_model import SessionBase, SessionUpdate
+from app.crud.base_crud import BaseCRUD
 
 
 class SessionCRUD(BaseCRUD):

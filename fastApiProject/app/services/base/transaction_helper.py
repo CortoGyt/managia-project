@@ -7,7 +7,7 @@ if replica set is not available. Detects replica set status once and caches resu
 from pymongo.errors import OperationFailure, ConfigurationError, PyMongoError
 from fastapi import HTTPException
 
-from fastApiProject.app.core.logger import get_logger
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

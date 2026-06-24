@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Security
 
-from fastApiProject.app.api.dependencies import require_roles
-from fastApiProject.app.models.mail_model import InviteRequest
-from fastApiProject.app.services.mail_service import MailService
+from app.api.dependencies import require_roles
+from app.models.mail_model import InviteRequest
+from app.services.mail_service import MailService
 
 router = APIRouter()
 mail_service = MailService()

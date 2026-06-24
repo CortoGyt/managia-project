@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, status, Security
 from fastapi.responses import JSONResponse
-from fastApiProject.app.api.dependencies import get_current_user, require_roles
-from fastApiProject.app.services.user_service import UserService
-from fastApiProject.app.models.users_model import UserCreate, UserDisplay, UserUpdate
-from fastApiProject.app.core.logger import get_logger
+from app.api.dependencies import get_current_user, require_roles
+from app.services.user_service import UserService
+from app.models.users_model import UserCreate, UserDisplay, UserUpdate
+from app.core.logger import get_logger
 from typing import List
 import json
 

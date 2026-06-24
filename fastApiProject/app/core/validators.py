@@ -4,7 +4,7 @@ Validateurs et utilitaires pour l'input validation.
 
 import re
 from typing import Optional
-from fastApiProject.app.core.constants import EMAIL_REGEX, PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH
+from app.core.constants import EMAIL_REGEX, PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH
 
 
 def validate_email(email: str) -> bool:

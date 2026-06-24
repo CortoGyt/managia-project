@@ -2,9 +2,9 @@ import uuid
 from typing import List
 from fastapi import APIRouter, Security, Form, HTTPException
 
-from fastApiProject.app.api.dependencies import get_current_user, require_roles
-from fastApiProject.app.models.comments_model import CommentModelDisplay, CommentModel
-from fastApiProject.app.crud.comments_crud import CommentaireCRUD
+from app.api.dependencies import get_current_user, require_roles
+from app.models.comments_model import CommentModelDisplay, CommentModel
+from app.crud.comments_crud import CommentaireCRUD
 
 router = APIRouter()
 crud = CommentaireCRUD()

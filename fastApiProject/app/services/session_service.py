@@ -2,9 +2,9 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 from pymongo.errors import PyMongoError
 
-from fastApiProject.app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
-from fastApiProject.app.services.base import ServiceBase, TransactionHelper
-from fastApiProject.app.core.logger import get_logger
+from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
+from app.services.base import ServiceBase, TransactionHelper
+from app.core.logger import get_logger
 from fastapi import HTTPException
 
 logger = get_logger(__name__)

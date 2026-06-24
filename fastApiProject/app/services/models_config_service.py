@@ -9,10 +9,10 @@ import json
 import os
 import subprocess
 from typing import List, Dict
-from fastApiProject.app.crud.model_crud import ModelCRUD
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.core.exceptions import ValidationException, AppException
+from app.crud.model_crud import ModelCRUD
+from app.core.logger import get_logger
+from app.services.base import ServiceBase
+from app.core.exceptions import ValidationException, AppException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)

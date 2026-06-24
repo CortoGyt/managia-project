@@ -3,7 +3,7 @@ from bson import ObjectId
 from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
+from app.connector.connectorBDD import MongoAccess
 
 
 class BaseCRUD:

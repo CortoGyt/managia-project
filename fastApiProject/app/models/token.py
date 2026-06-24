@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from fastApiProject.app.models.users_model import UserDisplay
+from app.models.users_model import UserDisplay
 
 
 class Token(BaseModel):

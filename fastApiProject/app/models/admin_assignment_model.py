@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, Literal
-from fastApiProject.app.core.validators import validate_password
+from app.core.validators import validate_password
 
 
 class AdminAssignmentLink(BaseModel):

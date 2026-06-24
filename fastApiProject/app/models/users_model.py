@@ -1,12 +1,12 @@
 from bson import ObjectId
 from pydantic import BaseModel, Field, SecretStr, ConfigDict, field_validator, EmailStr
 from typing import Optional, List
-from fastApiProject.app.core.logger import get_logger
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 
-from fastApiProject.app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
-from fastApiProject.app.core.validators import validate_password
+from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
+from app.core.validators import validate_password
 
 ROLES = load_roles(ROLES_FILEPATH)
 DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)

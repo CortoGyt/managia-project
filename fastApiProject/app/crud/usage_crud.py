@@ -1,5 +1,5 @@
 from bson.errors import InvalidId
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.crud.base_crud import BaseCRUD
 from typing import List, Dict, Any
 
 class UsageCRUD(BaseCRUD):

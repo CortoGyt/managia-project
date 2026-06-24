@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from typing import Optional, List
-from fastApiProject.app.models.admin_assignment_model import AdminAssignment
+from app.models.admin_assignment_model import AdminAssignment
 
 
 class Organisme(BaseModel):

@@ -4,7 +4,7 @@ from typing import Optional
 from dotenv import dotenv_values
 from pydantic import SecretStr, ConfigDict
 from pydantic_settings import BaseSettings
-from fastApiProject.app.core.logger import get_logger
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

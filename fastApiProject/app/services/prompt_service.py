@@ -5,10 +5,10 @@ import base64
 import asyncio
 from pymongo.errors import PyMongoError
 
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.crud.prompt_crud import PromptCRUD
-from fastApiProject.app.connector.eden_client import EdenAIClient
-from fastApiProject.app.core.logger import get_logger
+from app.services.base import ServiceBase
+from app.crud.prompt_crud import PromptCRUD
+from app.connector.eden_client import EdenAIClient
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

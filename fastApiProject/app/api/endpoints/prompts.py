@@ -1,14 +1,14 @@
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query, Request
-from fastApiProject.app.api.dependencies import require_roles, validate_model_allowed
-from fastApiProject.app.core.exceptions import AppException
-from fastApiProject.app.core.config import settings
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.services.prompt_service import PromptService
-from fastApiProject.app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
-from fastApiProject.app.connector.eden_client import EdenAIClient
-from fastApiProject.app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
-from fastApiProject.app.factory.domain.factory.ai_model_factory import AIModelFactory
+from app.api.dependencies import require_roles, validate_model_allowed
+from app.core.exceptions import AppException
+from app.core.config import settings
+from app.core.logger import get_logger
+from app.services.prompt_service import PromptService
+from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
+from app.connector.eden_client import EdenAIClient
+from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
+from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 router = APIRouter()
 logger = get_logger(__name__)

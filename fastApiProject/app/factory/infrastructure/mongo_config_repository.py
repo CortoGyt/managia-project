@@ -1,7 +1,7 @@
 import bson
 from typing import Optional, Dict, Any
-from fastApiProject.app.factory.domain.ports.model_config_repository import ModelConfigRepository
-from fastApiProject.app.crud.model_crud import ModelCRUD
+from app.factory.domain.ports.model_config_repository import ModelConfigRepository
+from app.crud.model_crud import ModelCRUD
 
 class MongoModelConfigRepository(ModelConfigRepository):
     def __init__(self):

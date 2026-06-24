@@ -5,14 +5,14 @@ from pydantic import ValidationError
 from pymongo.errors import PyMongoError
 from fastapi import HTTPException
 
-from fastApiProject.app.services.base import ServiceBase
-from fastApiProject.app.auth.oauth2 import create_session_token
-from fastApiProject.app.crud.users_crud import UserCRUD
-from fastApiProject.app.core.exceptions import ResourceNotFoundException
-from fastApiProject.app.models.users_model import UserCreate, UserDisplay, UserUpdate
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.services.mailer import DryRunMailer
-from fastApiProject.app.utils.id_utils import to_object_id
+from app.services.base import ServiceBase
+from app.auth.oauth2 import create_session_token
+from app.crud.users_crud import UserCRUD
+from app.core.exceptions import ResourceNotFoundException
+from app.models.users_model import UserCreate, UserDisplay, UserUpdate
+from app.core.logger import get_logger
+from app.services.mailer import DryRunMailer
+from app.utils.id_utils import to_object_id
 
 logger = get_logger(__name__)
 

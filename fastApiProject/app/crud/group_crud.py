@@ -1,7 +1,7 @@
 from typing import List
 from datetime import datetime
 
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.crud.base_crud import BaseCRUD
 
 
 class GroupCRUD(BaseCRUD):

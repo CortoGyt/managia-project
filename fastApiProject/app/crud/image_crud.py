@@ -4,8 +4,8 @@ from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 from typing import List, Dict, Any
 
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.core.logger import get_logger
+from app.crud.base_crud import BaseCRUD
 
 logger = get_logger(__name__)
 

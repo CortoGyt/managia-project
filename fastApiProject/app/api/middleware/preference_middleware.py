@@ -4,11 +4,11 @@ from starlette.middleware.base import BaseHTTPMiddleware
 import re
 from jose import jwt, JWTError
 
-from fastApiProject.app.crud.preferences_crud import preferences_crud
-from fastApiProject.app.crud.organismes_crud import OrganismeCRUD
-from fastApiProject.app.api.dependencies import get_user_roles_from_email
-from fastApiProject.app.core.config import settings, load_model_config
-from fastApiProject.app.core.logger import get_logger
+from app.crud.preferences_crud import preferences_crud
+from app.crud.organismes_crud import OrganismeCRUD
+from app.api.dependencies import get_user_roles_from_email
+from app.core.config import settings, load_model_config
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

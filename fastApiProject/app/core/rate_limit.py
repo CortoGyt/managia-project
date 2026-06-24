@@ -76,7 +76,7 @@ To apply rate limiting to an endpoint in a router:
 from fastapi import APIRouter, Depends
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from fastApiProject.app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
+from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
 
 # In your router file:
 limiter = Limiter(key_func=get_remote_address)

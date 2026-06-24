@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
-from fastApiProject.app.services.auth_service import AuthService
+from app.services.auth_service import AuthService
 
 router = APIRouter()
 auth_service = AuthService()

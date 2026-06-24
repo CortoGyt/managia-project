@@ -6,8 +6,8 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException
 
-from fastApiProject.app.connector.connectorBDD import MongoAccess
-from fastApiProject.app.core.logger import get_logger
+from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

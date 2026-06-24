@@ -1,4 +1,4 @@
-from fastApiProject.app.crud.base_crud import BaseCRUD
+from app.crud.base_crud import BaseCRUD
 from datetime import datetime
 
 class ModelCRUD(BaseCRUD):
