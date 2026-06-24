@@ -182,12 +182,6 @@ def org_id_str():
     return str(ID_ORG_TEST)
 
 
-@pytest.fixture
-def valid_but_missing_objectid():
-    """Return a valid ObjectId that doesn't exist in the database."""
-    return str(ObjectId())
-
-
 # ============================================================================
 # FACTORY FIXTURES (Auto-cleanup via doc_tracker)
 # ============================================================================
@@ -264,62 +258,3 @@ def db_session_factory(mongo_access, doc_tracker):
         return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
 
     return _create_session
-
-
-# ============================================================================
-# CSV TEST DATA FIXTURES
-# ============================================================================
-
-@pytest.fixture
-def csv_valid():
-    """Valid CSV content for user import with correct column names."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
-Python101,DUPONT,Jean,jean.dupont@test.com,BERNARD,Bob,bob.bernard@test.com
-Python102,SMITH,Marie,marie.smith@test.com,GARCIA,Carlos,carlos.garcia@test.com"""
-
-
-@pytest.fixture
-def csv_duplicates():
-    """CSV with duplicate student emails (should fail validation)."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
-Python101,SMITH,Marie,marie.smith@test.com,MARTIN,Alice,alice.martin@test.com
-Python102,JOHNSON,Bob,bob.johnson@test.com,GARCIA,Carlos,carlos.garcia@test.com"""
-
-
-@pytest.fixture
-def csv_bad_organisme():
-    """CSV with rows - note: organisme validation happens at confirm stage, not preview."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-BadOrg,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
-BadOrg,SMITH,Marie,marie.smith@test.com,BERNARD,Bob,bob.bernard@test.com"""
-
-
-@pytest.fixture
-def csv_missing_password_field():
-    """CSV with missing required columns (simulates upload with wrong format)."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM
-Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN
-Python101,SMITH,Marie,marie.smith@test.com,BERNARD"""
-
-
-# ============================================================================
-# PREFERENCES FIXTURES (use global constants from root)
-# ============================================================================
-
-@pytest.fixture
-def test_org_id():
-    """Generate a test organization ID as ObjectId (Option C)."""
-    return ObjectId()
-
-
-@pytest.fixture
-def test_preference_doc(test_org_id):
-    """Create a test preference document with organism_id as ObjectId (Option C)."""
-    return {
-        "organism_id": test_org_id,  # Store as ObjectId
-        "allowed_models": ["mistral-small", "gpt-4o-mini"],
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
-    }
