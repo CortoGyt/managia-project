@@ -10,6 +10,7 @@ except ImportError:
 
 import os
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Depends
 from fastapi.openapi.utils import get_openapi
@@ -43,13 +44,22 @@ limiter = Limiter(key_func=get_remote_address)
 load_dotenv()
 
 # Initialize FastAPI app
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Run startup tasks using FastAPI lifespan API."""
+    app.state.model_crud = ModelCRUD()
+    logger.info("✓ ModelCRUD singleton initialized at startup")
+    yield
+
+
 app = FastAPI(
     title="Manag'IA API",
     version="1.0.0",
     description="API for AI Education Suite",
     root_path="/api",
     openapi_url="/openapi.json",
-    docs_url="/docs"
+    docs_url="/docs",
+    lifespan=lifespan,
 )
 
 # Attach rate limiter to app
@@ -58,13 +68,6 @@ app.add_exception_handler(RateLimitExceeded, lambda request, exc: JSONResponse(
     status_code=429,
     content={"detail": f"Rate limit exceeded: {exc.detail}"}
 ))
-
-# Initialize ModelCRUD singleton at startup
-@app.on_event("startup")
-async def startup_model_crud():
-    """Initialize ModelCRUD singleton once at app startup."""
-    app.state.model_crud = ModelCRUD()
-    logger.info("✓ ModelCRUD singleton initialized at startup")
 
 # --- Global exception handlers for consistent error handling ---
 app.add_exception_handler(AppException, app_exception_handler)

@@ -215,7 +215,7 @@ class TestToggleModel:
         finally:
             client.app.dependency_overrides.clear()
 
-    @patch('app.api.endpoints.admin.admin_service')
+    @patch('fastApiProject.app.api.endpoints.admin.admin_service')
     def test_toggle_model_sync_error(self, mock_service, client, superadmin_dependency):
         """Test error during sync process"""
         mock_service.toggle_model.side_effect = AppException(

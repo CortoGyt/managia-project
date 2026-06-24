@@ -105,19 +105,36 @@ class CsvService(ServiceBase):
                     existing_eleves[existing["email"]] = existing
                 logger.debug(f"Found {len(existing_eleves)} existing eleves from batch query")
 
-            # Start MongoDB transaction for atomicity
-            with client.start_session() as session:
-                with session.start_transaction():
+            try:
+                # Start MongoDB transaction for atomicity
+                with client.start_session() as session:
+                    with session.start_transaction():
+                        for groupe, group_data in groups_dict.items():
+                            logger.debug("Processing group '%s' with formateur=%s eleves=%d",
+                                       groupe,
+                                       bool(group_data.get("formateur")),
+                                       len(group_data.get("eleves", [])),
+                            )
+                            self._process_group(
+                                groupe, group_data, users_col, group_col,
+                                existing_eleves, summary, session
+                            )
+            except Exception as tx_error:
+                # If transaction fails (e.g., no replica set), retry without transaction.
+                if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                    logger.warning("Transaction failed, retrying without transaction: %s", tx_error)
                     for groupe, group_data in groups_dict.items():
-                        logger.debug("Processing group '%s' with formateur=%s eleves=%d",
+                        logger.debug("Processing group '%s' with formateur=%s eleves=%d (no transaction)",
                                    groupe,
                                    bool(group_data.get("formateur")),
                                    len(group_data.get("eleves", [])),
                         )
                         self._process_group(
                             groupe, group_data, users_col, group_col,
-                            existing_eleves, summary, session
+                            existing_eleves, summary, None
                         )
+                else:
+                    raise
 
             logger.info(
                 "CSV import completed: users=%d groups=%d errors=%d emails_sent=%d",

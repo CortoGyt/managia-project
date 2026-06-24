@@ -226,10 +226,13 @@ class TestBareExceptRegression:
         This test documents the baseline and accepts it.
         """
         import subprocess
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parents[4]
 
         result = subprocess.run(
             ["grep", "-r", "except Exception", "fastApiProject/app", "--include=*.py"],
-            cwd="/home/managia/AI-Education-Suite",
+            cwd=str(repo_root),
             capture_output=True,
             text=True
         )
@@ -255,11 +258,14 @@ class TestBareExceptRegression:
     def test_specific_exception_types_used(self):
         """Verify services use specific exception types."""
         import subprocess
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parents[4]
 
         # Sample check: redis_service should use RedisError, not Exception
         result = subprocess.run(
             ["grep", "-A2", "except", "fastApiProject/app/services/redis_service.py"],
-            cwd="/home/managia/AI-Education-Suite",
+            cwd=str(repo_root),
             capture_output=True,
             text=True
         )

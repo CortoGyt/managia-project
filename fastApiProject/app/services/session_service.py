@@ -237,22 +237,32 @@ class SessionService(ServiceBase):
 
         obj_id = self._parse_id(session_id, "session_id")
 
+        def _delete_session_logic(session_obj=None):
+            """Inner function that can execute with or without transaction."""
+            result = self.sessions_col.delete_one({"_id": obj_id}, session=session_obj)
+
+            if result.deleted_count == 0:
+                raise HTTPException(status_code=404, detail="Session not found")
+
+            logger.info(f"Session deleted: {session_id}")
+            return {"message": f"Session {session_id} deleted successfully"}
+
         try:
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    result = self.sessions_col.delete_one({"_id": obj_id}, session=session_obj)
-
-                    if result.deleted_count == 0:
-                        raise HTTPException(status_code=404, detail="Session not found")
-
-                    logger.info(f"Session deleted: {session_id}")
-                    return {"message": f"Session {session_id} deleted successfully"}
+                    return _delete_session_logic(session_obj)
 
         except HTTPException:
             raise
-        except PyMongoError as e:
-            logger.exception(f"Error deleting session {session_id}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
+        except Exception as tx_error:
+            # If transaction fails (e.g., no replica set), retry without transaction.
+            if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                return _delete_session_logic()
+            if isinstance(tx_error, PyMongoError):
+                logger.exception(f"Error deleting session {session_id}: {tx_error}")
+                raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(tx_error)}")
+            raise
 
     def mark_session_complete(self, session_id: str) -> SessionDisplay:
         """
