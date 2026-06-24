@@ -1,5 +1,3 @@
-# Caveman start image service layer. Copy prompt_service.py structure. Empty class, ready for migration.
-
 from typing import Any, Dict, Optional, List
 from fastapi import UploadFile
 

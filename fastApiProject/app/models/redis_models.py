@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_serializer
 from typing import List, Optional
 from datetime import datetime
 
@@ -10,7 +10,12 @@ class ImportPreviewData(BaseModel):
     Cached for 1 hour with key: `import:{import_id}`
     Contains everything needed to create session/group/users
     """
-    model_config = ConfigDict(json_encoders={datetime: lambda v: v.isoformat()})
+    model_config = ConfigDict()
+
+    @field_serializer('start_time', 'timestamp')
+    def serialize_datetime(self, value: datetime) -> str:
+        """Serialize datetime fields to ISO format for JSON."""
+        return value.isoformat() if value else None
 
     # Session metadata
     session_name: str = Field(..., description="Session name")

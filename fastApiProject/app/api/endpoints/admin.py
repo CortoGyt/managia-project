@@ -19,12 +19,16 @@ from fastApiProject.app.core.exceptions import AppException, ValidationException
 logger = get_logger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])
 
-admin_service = AdminService()
+
+def get_admin_service() -> AdminService:
+    """Dependency injection for AdminService."""
+    return AdminService()
 
 
 @router.get("/models-config", response_model=List[dict])
 async def get_models_config(
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin"))
+    current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
+    admin_service: AdminService = Depends(get_admin_service)
 ):
     """
     Get all models configuration (active and inactive).
@@ -54,7 +58,8 @@ async def get_models_config(
 @router.post("/models-config/toggle", response_model=dict)
 async def toggle_model(
     payload: dict,
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin"))
+    current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
+    admin_service: AdminService = Depends(get_admin_service)
 ):
     """
     Toggle a model's active/inactive state and trigger sync.
