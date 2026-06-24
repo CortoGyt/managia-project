@@ -1,4 +1,5 @@
 import io
+import os
 from datetime import datetime
 from typing import List
 import csv
@@ -105,7 +106,23 @@ class CsvService(ServiceBase):
                     existing_eleves[existing["email"]] = existing
                 logger.debug(f"Found {len(existing_eleves)} existing eleves from batch query")
 
+            # Keep a clean snapshot in case a transaction attempt fails and we retry
+            # without transactions. This prevents transaction-attempt errors from
+            # leaking into the retry summary.
+            base_summary = {
+                "users": summary["users"],
+                "groups": summary["groups"],
+                "errors": list(summary["errors"]),
+                "emails_sent": summary["emails_sent"],
+            }
+            base_existing_eleves = dict(existing_eleves)
+
+            disable_transactions = os.getenv("DISABLE_TRANSACTIONS", "").strip().lower() in ("1", "true", "yes")
+
             try:
+                if disable_transactions:
+                    raise RuntimeError("Transactions disabled by DISABLE_TRANSACTIONS")
+
                 # Start MongoDB transaction for atomicity
                 with client.start_session() as session:
                     with session.start_transaction():
@@ -121,8 +138,18 @@ class CsvService(ServiceBase):
                             )
             except Exception as tx_error:
                 # If transaction fails (e.g., no replica set), retry without transaction.
-                if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                if disable_transactions or "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                     logger.warning("Transaction failed, retrying without transaction: %s", tx_error)
+
+                    # Reset in-memory state to avoid carrying transient transaction
+                    # attempt errors/counters into the non-transaction retry.
+                    summary["users"] = base_summary["users"]
+                    summary["groups"] = base_summary["groups"]
+                    summary["errors"] = list(base_summary["errors"])
+                    summary["emails_sent"] = base_summary["emails_sent"]
+                    existing_eleves.clear()
+                    existing_eleves.update(base_existing_eleves)
+
                     for groupe, group_data in groups_dict.items():
                         logger.debug("Processing group '%s' with formateur=%s eleves=%d (no transaction)",
                                    groupe,

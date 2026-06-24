@@ -162,7 +162,15 @@ class TestTransactionFallback:
                 group_service = GroupService()
                 group_create = GroupCreate(name="Fallback Test Group", organism_id=org_id_str)
                 group = group_service.create_group(group_create)
-                group_id = group["_id"]
+                if hasattr(group, "model_dump"):
+                    group_dict = group.model_dump()
+                    group_id = group_dict.get("_id") or group_dict.get("id")
+                elif isinstance(group, dict):
+                    group_id = group.get("_id") or group.get("id")
+                else:
+                    group_id = getattr(group, "_id", None) or getattr(group, "id", None)
+
+                assert group_id is not None, "Group creation should return an ID"
 
                 # Verify service still creates sessions without replica set
                 session_create = SessionCreate(

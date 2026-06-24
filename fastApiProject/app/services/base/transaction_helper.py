@@ -4,7 +4,7 @@ TransactionHelper: Reusable transaction wrapper for services needing atomicity.
 Handles MongoDB transactions with automatic fallback to non-transactional mode
 if replica set is not available. Detects replica set status once and caches result.
 """
-from pymongo.errors import OperationFailure, ConfigurationError
+from pymongo.errors import OperationFailure, ConfigurationError, PyMongoError
 from fastapi import HTTPException
 
 from fastApiProject.app.core.logger import get_logger
@@ -103,6 +103,14 @@ class TransactionHelper:
             self._has_replica_set = False
 
         return self._has_replica_set
+
+    def is_replica_set_available(self) -> bool:
+        """Public compatibility wrapper for replica set capability checks.
+
+        Some integration tests and older call sites use this public method name.
+        Keep it to avoid skip-only behavior caused by attribute errors.
+        """
+        return self._detect_replica_set()
 
     def run_in_transaction(self, fn, fallback: bool = True):
         """Run a function inside an optional transaction.

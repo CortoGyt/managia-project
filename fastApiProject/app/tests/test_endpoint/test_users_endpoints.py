@@ -50,13 +50,26 @@ class TestUserLifecycle:
         assert response.status_code == 200
         assert response.json()["email"] == email
 
-    def test_update_user_flow(self, client, login_tokens, superadmin_credentials):
-        """Test updating user roles and handle common API limitations."""
+    def test_update_user_flow(self, client, login_tokens, doc_tracker):
+        """Test updating user roles on an isolated test user."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        email = superadmin_credentials["email"]
+
+        create_email = f"update_me_{int(datetime.now().timestamp())}@example.com"
+        create_payload = {
+            "email": create_email,
+            "hashed_password": "SecurePassword123!",
+            "roles": ["Formé"],
+            "organism_id": str(ID_ORG_TEST)
+        }
+        create_resp = client.post("/users/management/create", json=create_payload, headers=headers)
+        assert create_resp.status_code in [200, 201], f"Expected 200/201, got {create_resp.status_code}: {create_resp.text}"
+        created = create_resp.json()
+        created_id = created.get("id") or created.get("_id")
+        if created_id:
+            doc_tracker.track("users", created_id)
 
         update_payload = {"roles": ["Admin", "Formateur"]}
-        response = client.put(f"/users/management/update/{email}", json=update_payload, headers=headers)
+        response = client.put(f"/users/management/update/{create_email}", json=update_payload, headers=headers)
 
         # Some APIs return 204 No Content on update, others 200 OK with the object
         assert response.status_code in [200, 204]
