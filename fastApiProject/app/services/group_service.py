@@ -144,6 +144,15 @@ class GroupService(ServiceBase):
         groups = list(self.groups_col.find(query))
         return [GroupDisplay(**{**g, "_id": str(g["_id"])}) for g in groups]
 
+    def list_groups(self, organism_id: str) -> List[GroupDisplay]:
+        """Compatibility wrapper used by organismes endpoint."""
+        return self.get_all_groups(organism_id)
+
+    def delete_group_by_name(self, organism_id: str, group_name: str) -> bool:
+        """Delete group by organization and name. Returns True if deleted."""
+        result = self.groups_col.delete_one({"organism_id": organism_id, "name": group_name})
+        return result.deleted_count > 0
+
     def update_group(self, group_id: str, update_data: GroupUpdate) -> GroupDisplay:
         """
         Update group fields (immutable: organism_id).

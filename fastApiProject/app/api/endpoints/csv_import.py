@@ -22,7 +22,9 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
     try:
         content = await file.read()
         return csv_service.process_preview(file.filename, content)
-    except (ValidationException, InvalidFileException) as e:
+    except InvalidFileException as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ValidationException as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 

@@ -3,6 +3,7 @@ from datetime import timedelta
 from typing import List, Optional
 from pydantic import ValidationError
 from pymongo.errors import PyMongoError
+from fastapi import HTTPException
 
 from fastApiProject.app.services.base import ServiceBase
 from fastApiProject.app.auth.oauth2 import create_session_token

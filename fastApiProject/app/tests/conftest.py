@@ -541,6 +541,52 @@ def _mock_mail_send(monkeypatch, request):
         pass
     yield
 
+@pytest.fixture(scope="session", autouse=True)
+def setup_edenai_mock_env():
+    """Set a fake EdenAI API key to prevent real HTTP calls to edenai.com."""
+    original_key = os.environ.get("EDENAI_API_KEY")
+    os.environ["EDENAI_API_KEY"] = "test-key-fake-not-real-prevents-real-calls"  # pragma: allowlist secret
+    yield
+    if original_key is not None:
+        os.environ["EDENAI_API_KEY"] = original_key
+    else:
+        os.environ.pop("EDENAI_API_KEY", None)
+
+@pytest.fixture
+def mock_edenai(monkeypatch):
+    """Mock EdenAI to prevent real API calls and credit usage.
+
+    Usage: Add 'mock_edenai' as a fixture parameter to any test that needs it.
+    """
+    from unittest.mock import AsyncMock, MagicMock
+
+    # Mock response from EdenAI
+    mock_response = {
+        "openai": {
+            "generated_text": "Mock response from OpenAI",
+            "status": "success",
+            "usage": {"total_tokens": 10},
+            "cost": 0.0
+        }
+    }
+
+    # Create async mock for edenai_post_with_retry
+    async_mock = AsyncMock(return_value=mock_response)
+
+    # Patch the function at the module level where it's imported
+    try:
+        from fastApiProject.app.connector import eden_client
+        monkeypatch.setattr(
+            eden_client,
+            "edenai_post_with_retry",
+            async_mock,
+            raising=False
+        )
+    except ImportError:
+        pass
+
+    yield async_mock
+
 @pytest.fixture(scope="session")
 def login_tokens(setup_test_users):
     """Logs in all test users once. Uses a throwaway client to avoid polluting the shared client with auth cookies."""

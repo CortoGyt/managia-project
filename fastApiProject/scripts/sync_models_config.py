@@ -2,16 +2,11 @@
 import json
 import os
 import sys
-
-# Resolve ROOT first, add to path BEFORE importing app modules
-ROOT = os.path.dirname(os.path.dirname(__file__))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
-
 from app.connector.connectorBDD import MongoAccess
 
 # docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/sync_models_config.py --apply
 
+ROOT = os.path.dirname(os.path.dirname(__file__))
 JSON_PATH = os.path.join(ROOT, 'app', 'connector', 'models_config.json')
 
 def main(dry_run=True):

@@ -319,7 +319,7 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    deleted = group_service.delete_group(org_id, group_name)
+    deleted = group_service.delete_group_by_name(org_id, group_name)
     if not deleted:
         raise HTTPException(status_code=404, detail="Groupe non trouvé")
 

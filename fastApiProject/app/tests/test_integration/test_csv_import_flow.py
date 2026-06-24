@@ -47,10 +47,15 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     assert resp_confirm.status_code == 200, resp_confirm.text
     confirm_data = resp_confirm.json()
     assert confirm_data.get("success") is True
-    details = confirm_data.get("details") or {}
-    # Expect at least one error about missing formateur
-    errors = details.get("errors") or []
-    assert any("n'existe pas" in e or "n'existe pas" in e for e in errors), f"Expected missing formateur error, got {errors}"
+    # Expect at least one structured error about missing formateur
+    errors = confirm_data.get("errors") or []
+    error_messages = []
+    for e in errors:
+        if isinstance(e, dict):
+            error_messages.append(str(e.get("error_message", "")))
+        else:
+            error_messages.append(str(e))
+    assert any("Formateur does not exist" in msg for msg in error_messages), f"Expected missing formateur error, got {error_messages}"
 
     # Create the missing formateur directly in the database (bypass management API
     # which may enforce organization restrictions in some environments).
@@ -71,11 +76,15 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     assert resp_confirm2.status_code == 200, resp_confirm2.text
     confirm2 = resp_confirm2.json()
     assert confirm2.get("success") is True
-    details2 = confirm2.get("details") or {}
     # The import should have created the user and the group. Email sending may
     # fail in CI (no mail provider or invalid keys) — accept mail-related errors.
-    assert details2.get("users", 0) >= 1
-    non_mail_errors = [e for e in (details2.get("errors") or []) if "Mail" not in e and "invite" not in e and "send" not in e]
+    assert confirm2.get("users", 0) >= 1
+    errors2 = confirm2.get("errors") or []
+    non_mail_errors = []
+    for e in errors2:
+        msg = e.get("error_message", "") if isinstance(e, dict) else str(e)
+        if "Mail" not in msg and "invite" not in msg and "send" not in msg:
+            non_mail_errors.append(msg)
     assert not any(non_mail_errors), f"Unexpected non-mail errors: {non_mail_errors}"
 
     # Verify eleve exists in DB and belongs to the organisation

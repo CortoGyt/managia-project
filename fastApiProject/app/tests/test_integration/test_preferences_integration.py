@@ -16,11 +16,12 @@ class TestPreferencesIntegration:
     def test_full_workflow(self, client, headers_superadmin, test_org_id, mongo_access):
         """Test complete workflow: create org, set preferences, use model."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
+        selected_models = ["mistral-small", "gpt-4o-mini"]
 
         # 1. Set preferences for org
         response = client.put(
             f"/organismes/{test_org_id}/preferences",
-            json={"allowed_models": ["mistral-small", "gemini-2.0-flash"]},
+            json={"allowed_models": selected_models},
             headers=headers_superadmin
         )
         assert response.status_code == 200
@@ -32,7 +33,7 @@ class TestPreferencesIntegration:
         )
         assert response.status_code == 200
         data = response.json()
-        assert set(data["allowed_models"]) == {"mistral-small", "gemini-2.0-flash"}
+        assert set(data["allowed_models"]) == set(selected_models)
 
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
