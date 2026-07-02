@@ -23,15 +23,15 @@ class TestVideoFlow:
             return DummyModel()
 
         monkeypatch.setattr(
-            "fastApiProject.app.connector.eden_client.EdenAIClient.call_factory_model",
+            "app.connector.eden_client.EdenAIClient.call_factory_model",
             mock_call
         )
         monkeypatch.setattr(
-            "fastApiProject.app.connector.eden_client.EdenAIClient.wait_for_video",
+            "app.connector.eden_client.EdenAIClient.wait_for_video",
             mock_wait
         )
         monkeypatch.setattr(
-            "fastApiProject.app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
+            "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
             mock_factory_create
         )
 

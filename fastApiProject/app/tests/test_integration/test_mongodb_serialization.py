@@ -33,7 +33,7 @@ class TestObjectIdRoundTrip:
         user_data = db_user_factory()
 
         # Retrieve via UserCRUD (simulates service layer)
-        from fastApiProject.app.crud.users_crud import UserCRUD
+        from app.crud.users_crud import UserCRUD
         user_crud = UserCRUD()
         user = user_crud.get_user_by_email(email=user_data["email"])
 
@@ -44,8 +44,8 @@ class TestObjectIdRoundTrip:
     @pytest.mark.asyncio
     async def test_group_api_objectid_serialization(self, authenticated_client, db_group_factory, org_id_str):
         """Create group via service, verify _id is string in API response."""
-        from fastApiProject.app.services.group_service import GroupService
-        from fastApiProject.app.models.group_model import GroupCreate
+        from app.services.group_service import GroupService
+        from app.models.group_model import GroupCreate
 
         group_service = GroupService()
         group_create = GroupCreate(name="Test Group", organism_id=org_id_str)
@@ -65,10 +65,10 @@ class TestObjectIdRoundTrip:
     @pytest.mark.asyncio
     async def test_session_api_objectid_serialization(self, authenticated_client, db_session_factory, org_id_str):
         """Create session via service, verify _id and related IDs are strings."""
-        from fastApiProject.app.services.session_service import SessionService
-        from fastApiProject.app.services.group_service import GroupService
-        from fastApiProject.app.models.group_model import GroupCreate
-        from fastApiProject.app.models.session_model import SessionCreate
+        from app.services.session_service import SessionService
+        from app.services.group_service import GroupService
+        from app.models.group_model import GroupCreate
+        from app.models.session_model import SessionCreate
         from datetime import datetime, timedelta
 
         # First create a group (required for session)
@@ -115,7 +115,7 @@ class TestObjectIdRoundTrip:
     @pytest.mark.asyncio
     async def test_serialization_preserves_arrays(self, authenticated_client, org_id_str):
         """Verify array fields like admin_ids, membre_ids contain strings not ObjectIds."""
-        from fastApiProject.app.crud.group_crud import GroupCRUD
+        from app.crud.group_crud import GroupCRUD
 
         group_crud = GroupCRUD()
         group = group_crud.add_group(organism_id=org_id_str, name="Array Test")
@@ -143,11 +143,11 @@ class TestTransactionFallback:
     @pytest.mark.asyncio
     async def test_session_service_transaction_fallback(self, mongo_access_session, org_id_str):
         """Verify session_service handles missing replica set gracefully."""
-        from fastApiProject.app.services.session_service import SessionService
-        from fastApiProject.app.services.group_service import GroupService
-        from fastApiProject.app.services.base.transaction_helper import TransactionHelper
-        from fastApiProject.app.models.group_model import GroupCreate
-        from fastApiProject.app.models.session_model import SessionCreate
+        from app.services.session_service import SessionService
+        from app.services.group_service import GroupService
+        from app.services.base.transaction_helper import TransactionHelper
+        from app.models.group_model import GroupCreate
+        from app.models.session_model import SessionCreate
         from datetime import datetime
 
         session_service = SessionService()
@@ -191,9 +191,9 @@ class TestTransactionFallback:
     @pytest.mark.asyncio
     async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str):
         """Verify group_service handles missing replica set gracefully."""
-        from fastApiProject.app.services.group_service import GroupService
-        from fastApiProject.app.services.base.transaction_helper import TransactionHelper
-        from fastApiProject.app.models.group_model import GroupCreate
+        from app.services.group_service import GroupService
+        from app.services.base.transaction_helper import TransactionHelper
+        from app.models.group_model import GroupCreate
 
         group_service = GroupService()
         helper = TransactionHelper(mongo_access_session.client)
@@ -295,7 +295,7 @@ class TestServiceBaseInheritance:
 
     def test_all_services_are_servicebase_subclasses(self):
         """Verify all 17 services inherit from ServiceBase."""
-        from fastApiProject.app.services.base.service_base import ServiceBase
+        from app.services.base.service_base import ServiceBase
 
         service_modules = [
             'user_service',
@@ -320,7 +320,7 @@ class TestServiceBaseInheritance:
         failures = []
         for module_name in service_modules:
             try:
-                module = __import__(f'fastApiProject.app.services.{module_name}', fromlist=[module_name])
+                module = __import__(f'app.services.{module_name}', fromlist=[module_name])
                 # Find the service class (usually matches module name in PascalCase)
                 for attr_name in dir(module):
                     attr = getattr(module, attr_name)
@@ -341,10 +341,10 @@ class TestServiceBaseInheritance:
 
     def test_all_services_initialize_super(self):
         """Verify all service instances have db and client attributes initialized."""
-        from fastApiProject.app.services.user_service import UserService
-        from fastApiProject.app.services.group_service import GroupService
-        from fastApiProject.app.services.session_service import SessionService
-        from fastApiProject.app.services.preferences_service import PreferencesService
+        from app.services.user_service import UserService
+        from app.services.group_service import GroupService
+        from app.services.session_service import SessionService
+        from app.services.preferences_service import PreferencesService
 
         # Services that don't require dependency injection
         service_classes = [
@@ -381,10 +381,10 @@ class TestServiceBaseInheritance:
 
     def test_crud_classes_inherit_basecrud(self):
         """Verify all CRUD classes inherit from BaseCRUD and call super().__init__()."""
-        from fastApiProject.app.crud.base_crud import BaseCRUD
-        from fastApiProject.app.crud.users_crud import UserCRUD
-        from fastApiProject.app.crud.group_crud import GroupCRUD
-        from fastApiProject.app.crud.sessions_crud import SessionCRUD
+        from app.crud.base_crud import BaseCRUD
+        from app.crud.users_crud import UserCRUD
+        from app.crud.group_crud import GroupCRUD
+        from app.crud.sessions_crud import SessionCRUD
 
         crud_classes = [
             UserCRUD,

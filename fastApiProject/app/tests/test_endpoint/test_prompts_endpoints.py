@@ -41,7 +41,7 @@ class TestPromptsEndpoints:
         }
 
         # 1. CREATE
-        with patch("fastApiProject.app.connector.eden_client.EdenAIClient.call_factory_model", return_value=mock_eden_res):
+        with patch("app.connector.eden_client.EdenAIClient.call_factory_model", return_value=mock_eden_res):
             create_resp = client.post(
                 f"/prompts/create_prompt/{model_id}?page=test",
                 data={"user_prompt": "Hello AI"},

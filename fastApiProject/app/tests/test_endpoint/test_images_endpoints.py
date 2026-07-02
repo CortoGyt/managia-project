@@ -16,7 +16,7 @@ class TestImageFlow:
 
         # We patch the factory method because EdenAIClient uses it for all AI calls
         monkeypatch.setattr(
-            "fastApiProject.app.connector.eden_client.EdenAIClient.call_factory_model",
+            "app.connector.eden_client.EdenAIClient.call_factory_model",
             mock_call
         )
 
