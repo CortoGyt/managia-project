@@ -15,8 +15,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from fastApiProject.app.core.exceptions import AppException, ValidationException
-from fastApiProject.app.services.models_config_service import ModelsConfigService
+from app.core.exceptions import AppException, ValidationException
+from app.services.models_config_service import ModelsConfigService
 
 
 @pytest.fixture
@@ -190,7 +190,7 @@ class TestUpdateJsonConfig:
             temp_path = file_handle.name
 
         try:
-            with patch("fastApiProject.app.services.models_config_service.JSON_PATH", temp_path):
+            with patch("app.services.models_config_service.JSON_PATH", temp_path):
                 service._update_json_config("gpt-4o-mini", False)
 
             with open(temp_path, "r", encoding="utf-8") as file_handle:
@@ -203,7 +203,7 @@ class TestUpdateJsonConfig:
 
     def test_update_json_config_not_found(self, service):
         """Test when JSON path doesn't exist."""
-        with patch("fastApiProject.app.services.models_config_service.JSON_PATH", "/nonexistent/path.json"):
+        with patch("app.services.models_config_service.JSON_PATH", "/nonexistent/path.json"):
             with pytest.raises(AppException) as exc_info:
                 service._update_json_config("gpt-4o-mini", False)
 
@@ -218,7 +218,7 @@ class TestUpdateJsonConfig:
             temp_path = file_handle.name
 
         try:
-            with patch("fastApiProject.app.services.models_config_service.JSON_PATH", temp_path):
+            with patch("app.services.models_config_service.JSON_PATH", temp_path):
                 with pytest.raises(ValidationException) as exc_info:
                     service._update_json_config("gpt-4o-mini", False)
 
@@ -233,7 +233,7 @@ class TestUpdateJsonConfig:
             temp_path = file_handle.name
 
         try:
-            with patch("fastApiProject.app.services.models_config_service.JSON_PATH", temp_path):
+            with patch("app.services.models_config_service.JSON_PATH", temp_path):
                 with pytest.raises(AppException) as exc_info:
                     service._update_json_config("gpt-4o-mini", False)
 
@@ -258,7 +258,7 @@ class TestTriggerSync:
 
         mock_run.assert_called_once()
 
-    @patch("fastApiProject.app.services.models_config_service.SYNC_SCRIPT", "/nonexistent/script.py")
+    @patch("app.services.models_config_service.SYNC_SCRIPT", "/nonexistent/script.py")
     def test_trigger_sync_script_not_found(self, service):
         """Test when sync script doesn't exist."""
         with pytest.raises(AppException) as exc_info:

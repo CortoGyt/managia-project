@@ -43,7 +43,7 @@ class TestPromptComparisons:
             return mock_response
 
         monkeypatch.setattr(
-            "fastApiProject.app.connector.eden_client.edenai_post_with_retry",
+            "app.connector.eden_client.edenai_post_with_retry",
             mock_edenai_post
         )
 
