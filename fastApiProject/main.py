@@ -10,6 +10,7 @@ except ImportError:
 
 import os
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Depends
 from fastapi.openapi.utils import get_openapi
@@ -25,10 +26,12 @@ from app.core.logger import get_logger
 from app.core.logger import request_id_var
 from app.core.exceptions import AppException
 from app.core.error_handler import app_exception_handler, validation_exception_handler
+from app.crud.model_crud import ModelCRUD
+from app.api.middleware import PreferenceMiddleware
 from app.api.endpoints import (
     users, users_management, sessions, prompts, login, documentation, pdf_maker, mails, comments,
-    image, video, facture_pdf_maker, organismes, models, usage,
-    csv_import, finalize_auth, stats, admin
+    image, video, facture_pdf_maker, organismes, models, usage, preferences,
+    csv_import, finalize_auth, stats, admin, groups
 )
 
 # Initialize logger
@@ -41,13 +44,22 @@ limiter = Limiter(key_func=get_remote_address)
 load_dotenv()
 
 # Initialize FastAPI app
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Run startup tasks using FastAPI lifespan API."""
+    app.state.model_crud = ModelCRUD()
+    logger.info("✓ ModelCRUD singleton initialized at startup")
+    yield
+
+
 app = FastAPI(
     title="Manag'IA API",
     version="1.0.0",
     description="API for AI Education Suite",
     root_path="/api",
     openapi_url="/openapi.json",
-    docs_url="/docs"
+    docs_url="/docs",
+    lifespan=lifespan,
 )
 
 # Attach rate limiter to app
@@ -88,14 +100,18 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["authorization", "content-type"],
+    allow_headers=["authorization", "content-type", "x-organism-id"],
     max_age=3600,
 )
+
+# --- Preference Middleware (org validation + model loading) ---
+app.add_middleware(PreferenceMiddleware)
 
 # --- Register routers ---
 app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(users_management.router, prefix="/users", tags=["users"])
 app.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
+app.include_router(groups.router, prefix="/groups", tags=["groups"])
 app.include_router(prompts.router, prefix="/prompts", tags=["prompts"])
 app.include_router(login.router, prefix="/auth", tags=["auth"])
 app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
@@ -106,7 +122,8 @@ app.include_router(mails.router, prefix="/mail", tags=["mail"])
 app.include_router(image.router, prefix="/images", tags=["images"])
 app.include_router(video.router, prefix="/videos", tags=["videos"])
 app.include_router(facture_pdf_maker.router, prefix="/invoices", tags=["invoices"])
-app.include_router(organismes.router, prefix="/organisations", tags=["organisations"])
+app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
+app.include_router(preferences.router, prefix="/organismes", tags=["preferences"])
 app.include_router(models.router, prefix="/models", tags=["models"])
 app.include_router(usage.router, prefix="/usage", tags=["usage"])
 app.include_router(csv_import.router, prefix="/users/import", tags=["import"])

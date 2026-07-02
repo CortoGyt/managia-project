@@ -1,13 +1,39 @@
 from typing import Optional
 from bson import ObjectId
 from pymongo.collection import Collection
+from pymongo.errors import PyMongoError
+
+from app.connector.connectorBDD import MongoAccess
 
 
 class BaseCRUD:
+    """Base CRUD class - all subclasses inherit self.db and self.client from MongoAccess singleton.
+
+    REFACTORED: BaseCRUD is the ONLY place in CRUD layer where MongoAccess() is instantiated.
+    - __init__ calls MongoAccess() once (thread-safe singleton)
+    - All subclasses get self.db (database) and self.client (connection) automatically
+    - Subclasses set self.db = self.mongo_access.specific_collection in their __init__
+    """
+
+    def __init__(self):
+        """Initialize CRUD with MongoAccess singleton. Called by all subclasses via super().__init__()."""
+        self.mongo_access = MongoAccess()
+        self.client = self.mongo_access.client
+        # Subclasses will set self.db = self.mongo_access.collection_name in their __init__
+        # This ensures all CRUD classes use the same thread-safe connection pool
+
+    db: Collection  # Subclasses set this to their specific collection
+
     def _serialize(self, doc: Optional[dict]) -> Optional[dict]:
-        """Convert _id ObjectId to str in-place. Safe for None."""
-        if doc is not None and "_id" in doc:
-            doc["_id"] = str(doc["_id"])
+        """Convert ObjectId fields to str in-place. Safe for None."""
+        if doc is not None:
+            for field in ("_id", "organism_id", "group_id", "primary_admin_id"):
+                if field in doc and isinstance(doc[field], ObjectId):
+                    doc[field] = str(doc[field])
+            if "admin_ids" in doc and isinstance(doc["admin_ids"], list):
+                doc["admin_ids"] = [
+                    str(a) if isinstance(a, ObjectId) else a for a in doc["admin_ids"]
+                ]
         return doc
 
     def _serialize_list(self, docs: list) -> list:
@@ -15,13 +41,6 @@ class BaseCRUD:
         for doc in docs:
             self._serialize(doc)
         return docs
-
-    """
-    Generic MongoDB CRUD helpers.
-    Subclasses set self.db to a pymongo Collection in their __init__.
-    """
-
-    db: Collection
 
     def _get_by_id(self, doc_id: str) -> Optional[dict]:
         """Return one document by _id, or None."""

@@ -1,12 +1,13 @@
 import bson
 from datetime import datetime
-from app.connector.connectorBDD import MongoAccess
+from app.crud.base_crud import BaseCRUD
 from app.crud.organismes_crud import OrganismeCRUD
 
-class FactureCRUD:
+class FactureCRUD(BaseCRUD):
 
     def __init__(self):
-        self.db = MongoAccess().facture_collection
+        super().__init__()
+        self.db = self.mongo_access.facture_collection
         self.organisme_crud = OrganismeCRUD()
 
     def generate_facture_numero(self) -> str:

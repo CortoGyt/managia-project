@@ -1,16 +1,18 @@
 import os
 from datetime import timedelta
 from typing import List, Optional
-from bson import ObjectId
+from pydantic import ValidationError
+from pymongo.errors import PyMongoError
 from fastapi import HTTPException
 
+from app.services.base import ServiceBase
 from app.auth.oauth2 import create_session_token
-from app.connector.connectorBDD import MongoAccess
 from app.crud.users_crud import UserCRUD
 from app.core.exceptions import ResourceNotFoundException
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
 from app.services.mailer import DryRunMailer
+from app.utils.id_utils import to_object_id
 
 logger = get_logger(__name__)
 
@@ -32,8 +34,13 @@ ROLE_NORMALIZATION = {
 }
 
 
-class UserService:
+class UserService(ServiceBase):
+    """User management service.
+
+    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+    """
     def __init__(self):
+        super().__init__()
         self.crud = UserCRUD()
         # Choose provider: SES when AWS creds present, otherwise DryRunMailer
         if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
@@ -42,7 +49,7 @@ class UserService:
                 from app.services.mailer.ses import SESMailer
 
                 self.mailer = SESMailer()
-            except Exception:
+            except (ImportError, AttributeError, ModuleNotFoundError):
                 self.mailer = DryRunMailer()
         else:
             self.mailer = DryRunMailer()
@@ -55,22 +62,13 @@ class UserService:
         if not user:
             return None
 
-        user_copy = user.copy() if isinstance(user, dict) else dict(user)
+        # Serialize ObjectIDs to strings (handles _id, organism_id, and group_id)
+        user_copy = self._serialize_doc(user, extra_id_fields=["group_id"])
 
         # Skip incomplete documents
         if not user_copy.get("email") or not user_copy.get("hashed_password"):
             logger.warning(f"Skipping incomplete user doc: {user_copy.get('_id', 'unknown')}")
             return None
-
-        # _id → str
-        if "_id" in user_copy and user_copy["_id"]:
-            user_copy["_id"] = str(user_copy["_id"])
-        if "organism_id" in user_copy and user_copy["organism_id"]:
-            if isinstance(user_copy["organism_id"], ObjectId):
-                user_copy["organism_id"] = str(user_copy["organism_id"])
-        if "group_id" in user_copy and user_copy["group_id"]:
-            if isinstance(user_copy["group_id"], ObjectId):
-                user_copy["group_id"] = str(user_copy["group_id"])
 
         # Normalize roles
         if "roles" in user_copy and user_copy["roles"]:
@@ -81,7 +79,7 @@ class UserService:
 
         try:
             return UserDisplay(**user_copy)
-        except Exception as e:
+        except (ValueError, TypeError, ValidationError) as e:
             logger.warning(f"Failed to build UserDisplay: {e}")
             return None
 
@@ -204,7 +202,8 @@ class UserService:
     def _check_management_permission(self, current_user_obj: dict, target: dict, action: str = "manage") -> None:
         """
         Raise 403 if current user cannot perform action on target user.
-        target must have: organism_id, group_id, roles.
+        target must have: organism_id (ObjectId), group_id, roles.
+        All IDs are ObjectId at this point (converted at service entry).
         """
         target_roles = target.get("roles", ["Formé"])
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -249,21 +248,53 @@ class UserService:
 
             resp = self.mailer.send_email(to=email, subject="Configurer votre mot de passe - Bienvenue", html=html)
             logger.info(f"[UserService] Password reset email sent to {email}, resp={resp}")
-        except Exception as e:
+        except (RuntimeError, OSError, TypeError, ValueError) as e:
             logger.error(f"[UserService] Failed to send password reset email to {email}: {e}")
 
     def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
+        from app.crud.organismes_crud import OrganismeCRUD
+
         current_user_obj = self.crud.get_user_by_email(current_user_email)
         if not current_user_obj:
             raise HTTPException(status_code=404, detail="Current user not found")
+
+        # Convert string IDs from API to ObjectId for internal consistency
+        organism_id_obj = to_object_id(user_data.organism_id) if user_data.organism_id else None
+        group_id = getattr(user_data, "group_id", None)
 
         target_roles = user_data.roles if user_data.roles else ["Formé"]
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
             raise HTTPException(status_code=403, detail="Not authorized to create SuperAdmin users")
 
+        # SuperAdmin users don't require organization assignment
+        if "SuperAdmin" in target_roles:
+            user_data.organism_id = None
+            organism_id_obj = None
+        elif not organism_id_obj:
+            # If no organization provided, use current user's organization (if they have one)
+            if "SuperAdmin" in current_user_obj.get("roles", []):
+                # SuperAdmin creating non-SuperAdmin: org_id is optional
+                user_data.organism_id = None
+            else:
+                # Admin/Formateur creating user: must have org_id
+                current_org = current_user_obj.get("organism_id")
+                if not current_org:
+                    raise HTTPException(status_code=400, detail="Organization is required for this role")
+                organism_id_obj = to_object_id(current_org)
+                user_data.organism_id = str(organism_id_obj)
+        else:
+            # ✅ VALIDATE: Ensure the organization actually exists in the database
+            org_crud = OrganismeCRUD()
+            org = org_crud.get_organisme(str(organism_id_obj))
+            if not org:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Organization '{organism_id_obj}' does not exist. Cannot create user with invalid organization."
+                )
+
         self._check_management_permission(
             current_user_obj,
-            {"organism_id": user_data.organism_id, "group_id": getattr(user_data, "group_id", None), "roles": target_roles},
+            {"organism_id": organism_id_obj, "group_id": group_id, "roles": target_roles},
             "create",
         )
         self.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
@@ -344,7 +375,7 @@ class UserService:
 
         try:
             self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
-        except Exception as e:
+        except (RuntimeError, OSError, TypeError, ValueError) as e:
             logger.error(f"[UserService] Mail send request error for {user_email}: {e}")
             raise HTTPException(status_code=500, detail="Failed to send email")
 

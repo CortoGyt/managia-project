@@ -1,9 +1,9 @@
 from typing import List
 
 from fastapi import HTTPException
-from app.connector.connectorBDD import MongoAccess
-from app.models.comments_model import CommentModel, CommentModelDisplay
+from bson.errors import InvalidId
 from app.crud.base_crud import BaseCRUD
+from app.models.comments_model import CommentModel, CommentModelDisplay
 
 
 class CommentaireCRUD(BaseCRUD):
@@ -12,7 +12,8 @@ class CommentaireCRUD(BaseCRUD):
         """
         Initialise une nouvelle instance de la classe avec une connexion à la collection 'commentaire' de la base de données MongoDB.
         """
-        self.db = MongoAccess().commentaire_collection
+        super().__init__()
+        self.db = self.mongo_access.commentaire_collection
 
     def get_all_comments(self) -> List[CommentModel]:
         """
@@ -34,7 +35,7 @@ class CommentaireCRUD(BaseCRUD):
         from bson import ObjectId
         try:
             obj_id = ObjectId(id)
-        except Exception:
+        except (InvalidId, ValueError, TypeError) as e:
             raise HTTPException(status_code=400, detail="Invalid comment id format")
         comment = self.db.find_one({"_id": obj_id})
         if comment is None:

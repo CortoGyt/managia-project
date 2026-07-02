@@ -1,15 +1,25 @@
 import tiktoken
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
-from bson import ObjectId
 from app.connector.eden_client import EdenAIClient
 from app.crud.video_crud import VideoCRUD
+from app.services.base import ServiceBase
 from app.core.logger import get_logger
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
-class VideoService:
+class VideoService(ServiceBase):
+	"""Video service for video generation and polling.
+
+	REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+
+	Direct CRUD access:
+	- Uses self.crud.insert_video(), update_video_status(), etc. for straightforward operations
+	- VideoCRUD handles all document structure/serialization (no direct db access)
+	"""
 	def __init__(self, edenai_client: EdenAIClient):
+		super().__init__()
 		self.crud = VideoCRUD()
 		self.edenai_client = edenai_client
 
@@ -17,8 +27,8 @@ class VideoService:
 		try:
 			encoding = tiktoken.get_encoding("cl100k_base")
 			return len(encoding.encode(text))
-		except Exception as e:
-			logger.warning(f"tiktoken failed, falling back to word count: {e}")
+		except (AttributeError, TypeError, ImportError) as e:
+			logger.warning(f"tiktoken failed: {type(e).__name__} - {e}. Falling back to word count.")
 			return len(text.split())
 
 	@staticmethod
@@ -53,7 +63,7 @@ class VideoService:
 	async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str):
 		logger.info(f"!!! Background task started for public_id {public_id} !!!")
 		try:
-			target_id = ObjectId(db_id) if isinstance(db_id, str) else db_id
+			target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
 			final_url, final_cost = await self.edenai_client.wait_for_video(public_id, provider)
 			if final_url:
 				self.crud.update_video_status(target_id, final_url, final_cost, "COMPLETED")
@@ -61,13 +71,15 @@ class VideoService:
 			else:
 				self.crud.update_video_status(target_id, "FAILED", final_cost, "FAILED")
 				logger.warning(f"DB updated: video failed for {public_id}")
-		except Exception as e:
-			logger.error(f"Critical background task error: {e}")
+		except PyMongoError as e:
+			logger.error(f"MongoDB error in background task: {type(e).__name__} - {e}")
 			try:
-				target_id = ObjectId(db_id) if isinstance(db_id, str) else db_id
+				target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
 				self.crud.update_video_error(target_id, str(e))
-			except Exception as inner_e:
-				logger.error(f"Could not update error status in DB: {inner_e}")
+			except PyMongoError as inner_e:
+				logger.error(f"Could not update error status in DB: {type(inner_e).__name__} - {inner_e}")
+		except (TimeoutError, ValueError, RuntimeError, TypeError, KeyError) as e:
+			logger.error(f"Critical background task error: {type(e).__name__} - {e}")
 
 	async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
 		return await self.crud.get_videos_by_user(user_email)

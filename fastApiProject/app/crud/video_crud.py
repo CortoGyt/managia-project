@@ -1,13 +1,15 @@
 import bson
 from typing import List, Dict, Any
+from bson.errors import InvalidId
+from pymongo.errors import PyMongoError
 
-from app.connector.connectorBDD import MongoAccess
 from app.crud.base_crud import BaseCRUD
 
 
 class VideoCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().video_collection
+        super().__init__()
+        self.db = self.mongo_access.video_collection
 
     def insert_video(self, video_data: dict):
         return self.db.insert_one(video_data)
@@ -41,5 +43,7 @@ class VideoCRUD(BaseCRUD):
             if res.deleted_count == 1:
                 return {"message": "Video deleted successfully"}
             return {"message": "Video not found"}
-        except Exception as e:
+        except (InvalidId, ValueError, TypeError) as e:
+            raise RuntimeError(f"Invalid video id format: {e}") from e
+        except PyMongoError as e:
             raise RuntimeError(f"Failed to delete video: {e}") from e

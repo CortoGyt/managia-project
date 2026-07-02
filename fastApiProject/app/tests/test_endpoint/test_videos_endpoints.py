@@ -23,15 +23,15 @@ class TestVideoFlow:
             return DummyModel()
 
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model",
+            "fastApiProject.app.connector.eden_client.EdenAIClient.call_factory_model",
             mock_call
         )
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.wait_for_video",
+            "fastApiProject.app.connector.eden_client.EdenAIClient.wait_for_video",
             mock_wait
         )
         monkeypatch.setattr(
-            "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
+            "fastApiProject.app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
             mock_factory_create
         )
 
@@ -41,7 +41,7 @@ class TestVideoFlow:
 
         payload = {
             "prompt": "A test video prompt",
-            "model_id": "amazon/nova-reel"  # Use a model_id that exists in config
+            "model_id": "amazon-nova-reel-1-0"  # Use a model_id that exists in config
         }
         response = client.post("/videos/generate-video/", json=payload, headers=headers)
 

@@ -1,6 +1,7 @@
 from fastapi import HTTPException, status
+from pymongo.errors import PyMongoError
 
-from app.connector.connectorBDD import MongoAccess
+from app.services.base import ServiceBase
 from app.core.security import verify_sessions_token, hash_password
 from app.crud.users_crud import UserCRUD
 from app.core.exceptions import AuthenticationException, AuthorizationException
@@ -11,8 +12,13 @@ from app.models.users_model import UserInDB
 logger = get_logger(__name__)
 
 
-class AuthService:
+class AuthService(ServiceBase):
+    """Authentication service.
+
+    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+    """
     def __init__(self):
+        super().__init__()
         self.crud = UserCRUD()
 
     def authenticate(self, username: str, password: str) -> UserInDB:
@@ -55,14 +61,14 @@ class AuthService:
     def finalize_signup(self, token: str, password: str) -> dict:
         try:
             email = verify_sessions_token(token)
-        except Exception:
+        except (ValueError, KeyError, HTTPException):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Le lien d'activation est invalide ou a expiré.",
             )
 
-        db = MongoAccess().users_collection
-        user = db.find_one({"email": email})
+        users_col = self.get_collection("users")
+        user = users_col.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="Utilisateur non trouvé.")
 
@@ -72,7 +78,7 @@ class AuthService:
                 detail="Ce compte a déjà été configuré. Veuillez vous connecter normalement.",
             )
 
-        result = db.update_one(
+        result = users_col.update_one(
             {"email": email},
             {"$set": {"hashed_password": hash_password(password), "is_configured": True, "is_active": True}},
         )

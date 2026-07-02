@@ -10,6 +10,7 @@ import React, { useState, useEffect } from "react";
 import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 import FetchImages from "@/components/image/fetchimages";
 import { Card } from "@/components/ui/Card";
 import {
@@ -26,6 +27,7 @@ const ImageGeneratorPage = () => {
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const authFetch = useAuthFetch();
+    const { user: currentUser } = useUser();
 
     // États pour la gestion dynamique des modèles
     const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -46,10 +48,29 @@ const ImageGeneratorPage = () => {
                     { method: 'GET' }
                 );
                 if (result && result.data) {
-                    setAvailableModels(result.data);
+                    let models = result.data;
+
+                    // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+                    if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+                        try {
+                            const prefsResult = await authFetch<any>(
+                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                                { method: 'GET' }
+                            );
+                            if (prefsResult.success && prefsResult.data?.allowed_models) {
+                                models = models.filter((m: any) =>
+                                    prefsResult.data.allowed_models.includes(m.model_id)
+                                );
+                            }
+                        } catch (err) {
+                            console.error("Error fetching preferences:", err);
+                        }
+                    }
+
+                    setAvailableModels(models);
                     // On sélectionne le premier modèle par défaut s'il y en a
-                    if (result.data.length > 0) {
-                        setSelectedModel(result.data[0].model_id);
+                    if (models.length > 0) {
+                        setSelectedModel(models[0].model_id);
                     }
                 }
             } catch (error) {
@@ -58,10 +79,24 @@ const ImageGeneratorPage = () => {
             }
         };
         loadModels();
-    }, [authFetch]);
+    }, [authFetch, currentUser?.organism_id]);
 
     const generateImage = async (prompt: string) => {
         try {
+            console.log("🔍 [ImageGeneratorPage] generateImage Debug Info:");
+            console.log("  - currentUser.organism_id:", currentUser?.organism_id);
+            console.log("  - selectedModel:", selectedModel);
+            console.log("  - prompt:", prompt);
+
+            // ✅ Send org_id in X-Organism-ID header for backend validation
+            const headers: Record<string, string> = {
+                'Content-Type': 'application/json'
+            };
+            if (currentUser?.organism_id) {
+                headers['X-Organism-ID'] = currentUser.organism_id;
+                console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
+            }
+
             const result = await authFetch<any>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/generate-image/`,
                 {
@@ -70,6 +105,7 @@ const ImageGeneratorPage = () => {
                         prompt,
                         model_id: selectedModel
                     }),
+                    headers: headers,
                     timeout: 60000  // 60 secondes pour la génération d'image
                 }
             );

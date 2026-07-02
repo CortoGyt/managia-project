@@ -1,14 +1,10 @@
-import io
-from datetime import datetime, timedelta
+from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Security, Form, UploadFile, File
-from pydantic.v1 import validate_email
-from pydantic.v1.errors import EmailError
-import pandas as pd
+from fastapi import APIRouter, HTTPException, Security
 from bson import ObjectId
 
 from app.api.dependencies import get_current_user, require_roles
-from app.models.session_model import SessionBase, SessionDisplay, SessionUpdate
+from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
 from app.services.session_service import SessionService
 
 
@@ -18,49 +14,91 @@ session_service = SessionService()
 
 @router.post("/create_session", response_model=SessionDisplay, status_code=201)
 async def create_session(
-    session_name: str = Form(...),
-    description: str = Form(None),
-    formateur_name: str = Form(...),
-    start_time: str = Form(...),
-    file: UploadFile = File(None),
+    session_data: SessionCreate,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
-    # Delegate all logic to SessionService
-    # file.read() is async, so we read and wrap for sync service
-    file_obj = None
-    if file:
-        content = await file.read()
-        file.file.seek(0)
-        file_obj = file
-        file_obj.file = io.BytesIO(content)
-    return session_service.create_session(
-        session_name=session_name,
-        description=description,
-        formateur_name=formateur_name,
-        start_time=start_time,
-        file=file_obj,
-        current_user=current_user
-    )
+    """
+    Create a new session.
+
+    REQUIRED FIELDS in SessionCreate:
+    - session_name: str
+    - start_time: datetime (ISO format)
+    - formateur_name: str (trainer identifier)
+    - group_id: str (MongoDB ID linking to group_db)
+    - organization_id: str
+
+    OPTIONAL:
+    - description: str
+    - status: "En cours" or "Terminé" (default "En cours")
+    - end_time: datetime (defaults to start_time + 2 hours)
+
+    Note: Participants are derived from group_id.membres, not from file upload.
+    Use CSV import endpoint to add users to a group before creating sessions.
+    """
+    return session_service.create_session(session_data, formateur_id=str(current_user.id))
 
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
-async def read_all_session(current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
-    return session_service.get_all_sessions(
-        roles=current_user.roles,
-        formateur_id=str(current_user.id)
-    )
+async def read_all_sessions(
+    group_id: str = None,
+    status: str = None,
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+):
+    """
+    Get all sessions with optional filtering.
+
+    Query params:
+    - group_id: Filter by group (optional)
+    - status: Filter by status "En cours" or "Terminé" (optional)
+
+    Permissions:
+    - SuperAdmin/Admin: See all sessions
+    - Formateur: See all sessions
+    - Formé: See all sessions (via group membership)
+    """
+    return session_service.get_all_sessions(group_id=group_id, status=status)
 
 
 @router.get("/get/{session_id}", response_model=SessionDisplay)
-async def get_session(session_id: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
+async def get_session(
+    session_id: str,
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+):
+    """Get a single session by ID"""
     return session_service.get_session(session_id)
 
 
+@router.put("/update/{session_id}", response_model=SessionDisplay)
+async def update_session(
+    session_id: str,
+    session_update_data: SessionUpdate,
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+):
+    """
+    Update session fields (except immutable: session_name, group_id, formateur_name, organization_id).
+
+    Updatable fields:
+    - description: str
+    - start_time: datetime
+    - end_time: datetime
+    - status: "En cours" or "Terminé"
+    """
+    return session_service.update_session(session_id, session_update_data)
+
+
 @router.delete("/delete/{session_id}")
-async def delete_session(session_id: str, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
+async def delete_session(
+    session_id: str,
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+):
+    """Delete a session by ID"""
     return session_service.delete_session(session_id)
 
 
-@router.put("/update/{session_id}", response_model=SessionDisplay)
-async def update_session(session_id: str, session_update_data: SessionUpdate, current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))):
-    return session_service.update_session(session_id, session_update_data)
+@router.post("/mark_complete/{session_id}", response_model=SessionDisplay)
+async def mark_session_complete(
+    session_id: str,
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+):
+    """Mark a session as complete (status = 'Terminé')"""
+    return session_service.mark_session_complete(session_id)

@@ -1,13 +1,48 @@
 import os
 from typing import Optional
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from pydantic import SecretStr, ConfigDict
 from pydantic_settings import BaseSettings
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
-env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.env')
-load_dotenv(env_path)
+def _load_layered_env() -> None:
+    """Load layered env files without overriding real process env.
+
+    Priority (highest to lowest):
+    1) Existing process env (docker, shell exports, CI)
+    2) .env.<APP_ENV> (e.g. .env.dev / .env.prod)
+    3) Shared .env
+    """
+    project_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+    shared_env_path = os.path.join(project_root, '.env')
+
+    shared_values = {}
+    if os.path.exists(shared_env_path):
+        shared_values = dotenv_values(shared_env_path)
+
+    app_env = (os.getenv("APP_ENV") or shared_values.get("APP_ENV") or "dev").strip().lower()
+    specific_env_path = os.path.join(project_root, f'.env.{app_env}')
+
+    specific_values = {}
+    if os.path.exists(specific_env_path):
+        specific_values = dotenv_values(specific_env_path)
+
+    merged_values = {}
+    merged_values.update(shared_values)
+    merged_values.update(specific_values)
+
+    for key, value in merged_values.items():
+        if value is None:
+            continue
+        if key not in os.environ:
+            os.environ[key] = str(value)
+
+
+_load_layered_env()
 
 
 class Settings(BaseSettings):
@@ -47,6 +82,24 @@ class Settings(BaseSettings):
     MONGO_DB_NAME: str = os.getenv("MONGO_DB")
     MONGO_HOST: str = os.getenv("MONGO_HOST", "mongodb")
 
+    # Redis configuration for caching and import preview
+    REDIS_HOST: str = os.getenv("REDIS_HOST", "redis")
+    REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
+    REDIS_PASSWORD: Optional[str] = os.getenv("REDIS_PASSWORD")
+    REDIS_DB: int = int(os.getenv("REDIS_DB", "0"))
+
+    @property
+    def REDIS_URL(self) -> str:
+        """Build Redis connection URL"""
+        if self.REDIS_PASSWORD:
+            return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
+        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
+
+    # Redis cache TTLs (in seconds)
+    REDIS_IMPORT_PREVIEW_TTL: int = 3600  # 1 hour for CSV import preview data
+    REDIS_SESSION_CACHE_TTL: int = 300    # 5 minutes for session cache
+    REDIS_GROUP_CACHE_TTL: int = 300      # 5 minutes for group cache
+
     EDEN_API_KEY: Optional[str] = os.getenv("EDEN_API_KEY")
 
     SUPERADMIN_EMAIL: Optional[str] = os.getenv("SUPERADMIN_EMAIL")
@@ -78,3 +131,29 @@ if not _secret or _secret == "change_this_in_production":
 
 if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not settings.MONGO_DB_NAME:
     raise RuntimeError("MONGO_USERNAME, MONGO_PASSWORD, and MONGO_DB must be set in environment variables.")
+
+
+def load_model_config() -> dict:
+    """Load model configuration from models_config.json (with legacy fallback).
+
+    Returns sensible defaults if file not found (for tests/CI where models are
+    seeded directly into MongoDB).
+    """
+    import json
+
+    connector_dir = os.path.join(os.path.dirname(__file__), '..', 'connector')
+    preferred_path = os.path.join(connector_dir, 'models_config.json')
+    legacy_path = os.path.join(connector_dir, 'model_config.json')
+
+    config_path = preferred_path if os.path.exists(preferred_path) else legacy_path
+
+    if not os.path.exists(config_path):
+        # Return defaults for test/CI environments where models are seeded in MongoDB
+        logger.warning(
+            f"models_config.json not found at {preferred_path}. "
+            "Returning empty defaults (models should be available in MongoDB)."
+        )
+        return {"defaults": {}}
+
+    with open(config_path, 'r', encoding='utf-8') as f:
+        return json.load(f)

@@ -6,15 +6,17 @@ services:
       - "27017:27017"
     volumes:
       - /data/mongo:/data/db
+      - ./mongo-keyfile:/etc/mongo-keyfile:ro
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
       - MONGO_INITDB_DATABASE=${MONGO_DATABASE}
+    command: mongod --replSet rs0 --keyFile /etc/mongo-keyfile
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 3
+      interval: 5s
+      timeout: 10s
+      retries: 10
       start_period: 40s
     restart: unless-stopped
     logging:
@@ -43,6 +45,7 @@ services:
       - ./logs/fastapi:/app/logs
     depends_on:
       - mongodb
+      - redis
     networks:
       - backend-network
       - frontend-network
@@ -53,6 +56,22 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - backend-network
 
   reactapp:
     build:
@@ -119,3 +138,4 @@ networks:
 volumes:
   images:
   uptime-kuma-data:
+  redis_data:

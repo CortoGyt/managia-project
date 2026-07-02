@@ -1,6 +1,7 @@
 import pytest
 from datetime import datetime, timezone
 from bson import ObjectId
+from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
 
 @pytest.mark.sessions
 class TestSessionManagement:
@@ -11,14 +12,14 @@ class TestSessionManagement:
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         payload = {
             "session_name": "AI Workshop 2026",
-            "description": "Learning FastAPI and Gemini",
+            "description": "Learning FastAPI and LLMs",
             "formateur_name": "John Doe",
-            "start_time": datetime.now(timezone.utc).isoformat()
+            "start_time": datetime.now(timezone.utc).isoformat(),
+            "organization_id": str(ID_ORG_TEST),
+            "group_id": str(ID_GROUPE_TEST)
         }
 
-        # Note: Using data= if your endpoint uses Form fields,
-        # or json= if it expects a JSON body.
-        response = client.post("/sessions/create_session", data=payload, headers=headers)
+        response = client.post("/sessions/create_session", json=payload, headers=headers)
 
         assert response.status_code in [200, 201]
         data = response.json()
@@ -33,10 +34,12 @@ class TestSessionManagement:
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
         # 1. SETUP: Create the session
-        setup_res = client.post("/sessions/create_session", data={
+        setup_res = client.post("/sessions/create_session", json={
             "session_name": "Lifecycle Test",
             "formateur_name": "Tester",
-            "start_time": datetime.now(timezone.utc).isoformat()
+            "start_time": datetime.now(timezone.utc).isoformat(),
+            "organization_id": str(ID_ORG_TEST),
+            "group_id": str(ID_GROUPE_TEST)
         }, headers=headers)
 
         assert setup_res.status_code in [200, 201]

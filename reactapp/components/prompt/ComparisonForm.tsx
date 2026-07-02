@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 import { Message } from '@/types';
 
 const formSchema = z.object({
@@ -42,8 +43,9 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
   const authFetch = useAuthFetch();
+  const { user: currentUser } = useUser();
 
-  // Load available models
+  // Load available models - filter by org preferences (EXCEPT SuperAdmin)
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -52,7 +54,26 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         });
 
         if (result.success && result.data) {
-          setAvailableModels(result.data);
+          let models = result.data;
+
+          // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+          if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+            try {
+              const prefsResult = await authFetch<any>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                { method: 'GET' }
+              );
+              if (prefsResult.success && prefsResult.data?.allowed_models) {
+                models = models.filter((m: any) =>
+                  prefsResult.data.allowed_models.includes(m.model_id)
+                );
+              }
+            } catch (err) {
+              console.error("Error fetching preferences:", err);
+            }
+          }
+
+          setAvailableModels(models);
         } else {
           console.error("Erreur chargement modèles:", result.error);
         }
@@ -61,7 +82,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
     };
     loadModels();
-  }, [authFetch]);
+  }, [authFetch, currentUser?.organism_id, currentUser?.roles]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {
@@ -70,8 +91,15 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         return;
       }
 
+      console.log("🔍 [ComparisonForm] onSubmit Debug Info:");
+      console.log("  - currentUser.organism_id:", currentUser?.organism_id);
+      console.log("  - model1:", model1);
+      console.log("  - model2:", model2);
+
       const userMessage: Message = { role: 'user', content: values.user_prompt };
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/compare?model_id_1=${model1}&model_id_2=${model2}&page=${pageName}`;
+
+      console.log("  - API URL:", apiUrl);
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
@@ -79,9 +107,17 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         formData.append('file', values.file[0]);
       }
 
+      // ✅ Send org_id in X-Organism-ID header for backend validation
+      const headers: Record<string, string> = {};
+      if (currentUser?.organism_id) {
+        headers['X-Organism-ID'] = currentUser.organism_id;
+        console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
+      }
+
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
         body: formData,
+        headers: headers,
         timeout: 120000,
       });
 

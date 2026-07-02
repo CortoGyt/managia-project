@@ -1,20 +1,21 @@
-# Caveman start image service layer. Copy prompt_service.py structure. Empty class, ready for migration.
-
 from typing import Any, Dict, Optional, List
 from fastapi import UploadFile
 
 
 from app.crud.image_crud import ImageCRUD
 from app.connector.eden_client import EdenAIClient
+from app.services.base import ServiceBase
 from app.core.logger import get_logger
+from pymongo.errors import PyMongoError
 import tiktoken
 from datetime import datetime, timezone
 
 logger = get_logger(__name__)
 
 
-class ImageService:
+class ImageService(ServiceBase):
     def __init__(self, eden_client: EdenAIClient):
+        super().__init__()
         self.crud = ImageCRUD()
         self.eden_client = eden_client
         self._encoding = tiktoken.get_encoding("cl100k_base")
@@ -22,7 +23,7 @@ class ImageService:
     def _count_tokens(self, text: str) -> int:
         try:
             return len(self._encoding.encode(text))
-        except Exception as e:
+        except (TypeError, AttributeError, ValueError) as e:
             logger.warning(f"tiktoken failed, falling back to word count: {e}")
             return len(text.split())
 

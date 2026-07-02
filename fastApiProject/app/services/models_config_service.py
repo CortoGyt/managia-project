@@ -11,22 +11,63 @@ import subprocess
 from typing import List, Dict
 from app.crud.model_crud import ModelCRUD
 from app.core.logger import get_logger
+from app.services.base import ServiceBase
 from app.core.exceptions import ValidationException, AppException
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
-ROOT = os.path.dirname(os.path.dirname(__file__))
-JSON_PATH = os.path.join(ROOT, 'connector', 'models_config.json')
-SYNC_SCRIPT = os.path.join(ROOT, '..', 'scripts', 'sync_models_config.py')
+# Compute paths - use absolute paths to avoid issues with relative path resolution
+def _get_json_path():
+    """Get absolute path to models_config.json"""
+    # Try using __file__ from current module
+    try:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        json_path = os.path.join(root, 'connector', 'models_config.json')
+        if os.path.exists(json_path):
+            return json_path
+    except (OSError, FileNotFoundError):
+        pass
+
+    # Fallback: try from PYTHONPATH or known locations
+    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
+        json_path = os.path.join(base_path, 'app', 'connector', 'models_config.json')
+        if os.path.exists(json_path):
+            return json_path
+
+    # Return best guess
+    return os.path.join('/fastApiProject', 'app', 'connector', 'models_config.json')
+
+def _get_sync_script():
+    """Get absolute path to sync_models_config.py"""
+    try:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
+        if os.path.exists(script):
+            return script
+    except (OSError, FileNotFoundError):
+        pass
+
+    # Fallback
+    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
+        script = os.path.join(base_path, 'scripts', 'sync_models_config.py')
+        if os.path.exists(script):
+            return script
+
+    return os.path.join('/fastApiProject', 'scripts', 'sync_models_config.py')
+
+JSON_PATH = _get_json_path()
+SYNC_SCRIPT = _get_sync_script()
 
 
-class ModelsConfigService:
+class ModelsConfigService(ServiceBase):
     """
     Service for managing model configurations.
     Handles toggling model states and syncing with JSON config.
     """
 
     def __init__(self):
+        super().__init__()
         self.crud = ModelCRUD()
 
     def get_all_models(self) -> List[Dict]:
@@ -37,11 +78,17 @@ class ModelsConfigService:
         try:
             models = self.crud.list_all_models()
             return [self._format_model(m) for m in models]
-        except Exception as e:
+        except PyMongoError as e:
             logger.error(f"Error fetching all models: {str(e)}")
             raise AppException(
                 message="Failed to fetch models",
                 log_details=f"Error in get_all_models: {str(e)}"
+            )
+        except Exception as e:
+            logger.error(f"Unexpected error fetching all models: {str(e)}")
+            raise AppException(
+                message="Failed to fetch models",
+                log_details=f"Unexpected error in get_all_models: {str(e)}"
             )
 
     def toggle_model(self, model_id: str, is_active: bool) -> Dict:
@@ -76,7 +123,7 @@ class ModelsConfigService:
                     message="Failed to update model state in database",
                     log_details=f"Database update failed for model: {model_id}"
                 )
-        except Exception as e:
+        except PyMongoError as e:
             logger.error(f"Error updating model state: {str(e)}")
             raise AppException(
                 message="Failed to update model state",
@@ -86,7 +133,13 @@ class ModelsConfigService:
         # Update JSON config
         try:
             self._update_json_config(model_id, is_active)
-        except Exception as e:
+        except AppException as e:
+            logger.error(f"Error updating JSON config: {str(e)}")
+            raise AppException(
+                message="Failed to update configuration file",
+                log_details=str(e)
+            )
+        except (FileNotFoundError, IOError, OSError) as e:
             logger.error(f"Error updating JSON config: {str(e)}")
             raise AppException(
                 message="Failed to update configuration file",
@@ -96,7 +149,7 @@ class ModelsConfigService:
         # Trigger sync script
         try:
             self._trigger_sync()
-        except Exception as e:
+        except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
             logger.error(f"Error triggering sync: {str(e)}")
             # Don't fail - sync is secondary to DB update
             logger.warning(f"Sync may have failed for model {model_id}, but DB was updated")
@@ -136,10 +189,36 @@ class ModelsConfigService:
             with open(JSON_PATH, 'r', encoding='utf-8') as f:
                 data = json.load(f)
 
-            # Find and update model
+            logger.debug(f"Loaded JSON config, type: {type(data)}")
+
+            # Handle both array format and object format with "models" key
             found = False
-            for model in data:
-                if model.get('model_id') == model_id or model.get('model_path') == model_id:
+            models_list = []
+
+            if isinstance(data, list):
+                # Format: direct array of models
+                logger.debug(f"Config is array format with {len(data)} items")
+                models_list = data
+            elif isinstance(data, dict):
+                if 'models' in data:
+                    # Format: object with "models" key
+                    logger.debug(f"Config is dict with 'models' key, {len(data['models'])} models")
+                    models_list = data['models']
+                else:
+                    logger.error(f"Config dict has keys: {list(data.keys())}")
+                    raise ValidationException(
+                        message="Invalid configuration file structure",
+                        log_details=f"Config file dict should have 'models' key. Has keys: {list(data.keys())}"
+                    )
+            else:
+                raise ValidationException(
+                    message="Invalid configuration file structure",
+                    log_details=f"Config file should be array or object with 'models' key, got {type(data)}"
+                )
+
+            # Update model in the list
+            for model in models_list:
+                if isinstance(model, dict) and (model.get('model_id') == model_id or model.get('model_path') == model_id):
                     model['is_active'] = is_active
                     found = True
                     break
@@ -162,7 +241,7 @@ class ModelsConfigService:
                 message="Invalid configuration file format",
                 log_details=f"JSON decode error: {str(e)}"
             )
-        except Exception as e:
+        except (FileNotFoundError, IOError, OSError) as e:
             logger.error(f"Error updating JSON config: {str(e)}")
             raise
 
@@ -181,7 +260,9 @@ class ModelsConfigService:
             # Run sync script with --apply
             env = os.environ.copy()
             # PYTHONPATH must point to /fastApiProject for app imports
-            env['PYTHONPATH'] = ROOT
+            # Extract /fastApiProject from JSON_PATH which is /fastApiProject/app/connector/models_config.json
+            app_root = os.path.dirname(os.path.dirname(os.path.dirname(JSON_PATH)))  # Get /fastApiProject
+            env['PYTHONPATH'] = app_root
 
             result = subprocess.run(
                 ['python', SYNC_SCRIPT, '--apply'],
@@ -208,7 +289,7 @@ class ModelsConfigService:
                 message="Sync process timed out",
                 log_details="sync_models_config.py exceeded 30s timeout"
             )
-        except Exception as e:
+        except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
             logger.error(f"Error running sync script: {str(e)}")
             raise AppException(
                 message="Failed to trigger sync",

@@ -10,6 +10,7 @@ import React, { useState, useEffect } from "react";
 import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 import FetchVideos from "@/components/video/fetchvideo";
 import { Card } from "@/components/ui/Card";
 import {
@@ -26,6 +27,7 @@ const VideoGeneratorPage = () => {
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const authFetch = useAuthFetch();
+    const { user: currentUser } = useUser();
 
     // États pour les modèles vidéo dynamiques
     const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -47,10 +49,28 @@ const VideoGeneratorPage = () => {
                     { method: 'GET' }
                 );
                 if (result.success && result.data) {
-                    const data = result.data;
-                    setAvailableModels(data);
-                    if (data.length > 0) {
-                        setSelectedModel(data[0].model_id);
+                    let models = result.data;
+
+                    // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+                    if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+                        try {
+                            const prefsResult = await authFetch<any>(
+                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                                { method: 'GET' }
+                            );
+                            if (prefsResult.success && prefsResult.data?.allowed_models) {
+                                models = models.filter((m: any) =>
+                                    prefsResult.data.allowed_models.includes(m.model_id)
+                                );
+                            }
+                        } catch (err) {
+                            console.error("Error fetching preferences:", err);
+                        }
+                    }
+
+                    setAvailableModels(models);
+                    if (models.length > 0) {
+                        setSelectedModel(models[0].model_id);
                     }
                 } else {
                     throw new Error('Failed to fetch models');
@@ -60,10 +80,24 @@ const VideoGeneratorPage = () => {
             }
         };
         fetchModels();
-    }, [authFetch]);
+    }, [authFetch, currentUser?.organism_id]);
 
     const generateVideo = async (prompt: string) => {
         try {
+            console.log("🔍 [VideoGeneratorPage] generateVideo Debug Info:");
+            console.log("  - currentUser.organism_id:", currentUser?.organism_id);
+            console.log("  - selectedModel:", selectedModel);
+            console.log("  - prompt:", prompt);
+
+            // ✅ Send org_id in X-Organism-ID header for backend validation
+            const headers: Record<string, string> = {
+                'Content-Type': 'application/json'
+            };
+            if (currentUser?.organism_id) {
+                headers['X-Organism-ID'] = currentUser.organism_id;
+                console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
+            }
+
             // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
             const result = await authFetch<any>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/generate-video/`,
@@ -73,6 +107,7 @@ const VideoGeneratorPage = () => {
                         prompt,
                         model_id: selectedModel
                     }),
+                    headers: headers,
                     timeout: 120000  // 120 secondes pour la génération vidéo
                 }
             );

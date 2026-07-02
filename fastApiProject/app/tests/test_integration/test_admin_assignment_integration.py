@@ -1,0 +1,78 @@
+"""Integration tests for admin assignment during organisation creation."""
+
+import pytest
+
+from fastApiProject.app.core.security import hash_password
+from fastApiProject.app.crud.users_crud import UserCRUD
+from fastApiProject.app.models.admin_assignment_model import AdminAssignmentCreate
+from fastApiProject.app.models.users_model import UserCreate
+from fastApiProject.app.services.organisme_service import organisme_service
+
+
+@pytest.mark.integration
+class TestOrganismeAdminIntegration:
+    """Integration tests for admin assignment creation flows."""
+
+    @pytest.fixture
+    def admin_user(self, doc_tracker):
+        """Create admin user for testing."""
+        users_crud = UserCRUD()
+        admin_user = UserCreate(
+            email="integration.admin@test.com",
+            password="TestTest123",  # pragma: allowlist secret
+            roles=["Admin"],
+            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            is_active=True,
+        )
+        created = users_crud.create_user(admin_user)
+        admin_id = str(created["_id"])
+        doc_tracker.track("users", admin_id)
+        return admin_id
+
+    def test_create_org_with_linked_admin(self, admin_user, doc_tracker):
+        """Test creating org then linking existing admin in one flow."""
+        org_data = {
+            "nom": "Org With Linked Admin",
+            "adresse": "456 Oak Ave",
+            "ville": "Lyon",
+            "code_postal": "69000",
+            "contact": "contact@orglinked.com",
+        }
+
+        created_org = organisme_service.create_organisme(org_data)
+        org_id = created_org["_id"]
+        doc_tracker.track("organismes", org_id)
+
+        result = organisme_service._link_existing_admin(org_id, admin_user)
+
+        assert result["admin_ids"] == [admin_user]
+        assert result["primary_admin_id"] == admin_user
+
+    def test_create_org_with_new_admin(self, doc_tracker):
+        """Test creating org with new admin created inline."""
+        org_data = {
+            "nom": "Org With New Admin",
+            "adresse": "789 Pine Rd",
+            "ville": "Marseille",
+            "code_postal": "13000",
+            "contact": "contact@orgnew.com",
+        }
+
+        created_org = organisme_service.create_organisme(org_data)
+        org_id = created_org["_id"]
+        doc_tracker.track("organismes", org_id)
+
+        admin_data = AdminAssignmentCreate(
+            mode="create_new",
+            email="inline.admin@test.com",
+            password="InlinePass123!",  # pragma: allowlist secret
+            prenom="Pierre",
+            nom="Martin",
+        )
+
+        result = organisme_service._create_and_link_new_admin(org_id, admin_data)
+        new_admin_id = result["admin_ids"][0]
+        doc_tracker.track("users", new_admin_id)
+
+        assert len(result["admin_ids"]) == 1
+        assert result["primary_admin_id"] == new_admin_id

@@ -1,7 +1,7 @@
 import bson
 from typing import Optional
+from bson.errors import InvalidId
 
-from app.connector.connectorBDD import MongoAccess
 from app.crud.base_crud import BaseCRUD
 from app.models.prompt_model import PromptUpdate
 from app.core.logger import get_logger
@@ -15,7 +15,8 @@ MODEL_ID_MAPPING = {
 
 class PromptCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().prompt_collection
+        super().__init__()
+        self.db = self.mongo_access.prompt_collection
 
     def get_prompts_by_user_model_page(self, email: str, model_id: str, page: str):
         model_variants = MODEL_ID_MAPPING.get(model_id, [model_id])
@@ -34,7 +35,8 @@ class PromptCRUD(BaseCRUD):
     def get_prompt_by_id(self, prompt_id: str):
         try:
             prompt = self.db.find_one({"_id": bson.ObjectId(prompt_id)})
-        except Exception:
+        except (InvalidId, ValueError, TypeError):
+            # Fallback: try as string ID
             prompt = self.db.find_one({"_id": prompt_id})
         return self._serialize(prompt)
 
@@ -43,14 +45,16 @@ class PromptCRUD(BaseCRUD):
         if data:
             try:
                 self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": data})
-            except Exception:
+            except (InvalidId, ValueError, TypeError):
+                # Fallback: try as string ID
                 self.db.update_one({"_id": prompt_id}, {"$set": data})
         return self.get_prompt_by_id(prompt_id)
 
     def delete_prompt_by_id(self, prompt_id: str):
         try:
             return self.db.delete_one({"_id": bson.ObjectId(prompt_id)})
-        except Exception:
+        except (InvalidId, ValueError, TypeError):
+            # Fallback: try as string ID
             return self.db.delete_one({"_id": prompt_id})
 
     def get_comparisons_by_page(self, page: str):

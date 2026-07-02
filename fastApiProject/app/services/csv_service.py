@@ -1,30 +1,46 @@
 import io
+import os
 from datetime import datetime
 from typing import List
+import csv
 
 import pandas as pd
+from pymongo.errors import PyMongoError
 
 from app.connector.connectorBDD import MongoAccess
+from app.services.base import ServiceBase
 from app.services.mail_service import MailService
+from app.crud.users_crud import UserCRUD
+from app.models.users_model import UserCreate
+from app.models.csv_models import CSVError, CSVPreviewResponse, CSVImportResponse
 from app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
 from app.core.error_handler import log_file_operation
-from app.core.exceptions import InvalidFileException, ValidationException
+from app.core.exceptions import InvalidFileException, ValidationException, DuplicateResourceException, DatabaseException
 from app.core.logger import get_logger
 from app.core.validators import validate_email
 
 logger = get_logger(__name__)
 
 
-class CsvService:
-    # NOTE: CsvService accesses MongoDB directly (bypasses CRUD layer) because CSV import
-    # requires raw user creation (hashed_password="PENDING") and group upserts that don't
-    # map to existing CRUD methods. This is an intentional exception to the service→CRUD pattern.
+class CsvService(ServiceBase):
+    """CSV import service with transaction support.
+
+    REFACTORED: Now extends ServiceBase for MongoDB access and uses UserCRUD
+    for consistent user creation with validation, hashing, and deduplication.
+
+    Per-row exception handling is intentionally broad (catch all errors) so that
+    one bad CSV row doesn't abort the entire import batch. Error logging is
+    specific to diagnose failures.
+    """
     def __init__(self):
-        self.mongo_access = MongoAccess()
+        super().__init__()
+        self.user_crud = UserCRUD()
         # Mailer used to send invites for imported users (dry-run when no provider)
         try:
             self.mail_service = MailService()
         except Exception:
+            # INTENTIONAL: Broad catch for mail service initialization
+            # Proceed with import even if mail service is not configured
             self.mail_service = None
 
 
@@ -49,7 +65,14 @@ class CsvService:
 
 
     def confirm_import(self, data: List[dict]) -> dict:
-        """Persist previewed CSV data into MongoDB."""
+        """
+        Persist previewed CSV data into MongoDB with full transaction support.
+
+        CRITICAL: Uses MongoDB native transaction:
+        - If group or session creation fails, entire user batch is rolled back
+        - Prevents orphaned user records
+        - Requires Replica Set mode (--replSet rs0 in docker-compose)
+        """
         if not data:
             log_file_operation("import", error="empty_data")
             raise ValidationException(
@@ -58,22 +81,87 @@ class CsvService:
             )
 
         logger.info("Starting CSV confirm_import - rows=%d", len(data))
-        db = self.mongo_access.db
+        db = self.db
         users_col = db.users_db
         group_col = db.group_db
+        client = self.client
         summary = {"users": 0, "groups": 0, "errors": [], "emails_sent": 0}
 
         try:
             groups_dict = self._group_by_groupe(data, summary)
             logger.info("Grouped into %d groups", len(groups_dict))
 
-            for groupe, group_data in groups_dict.items():
-                logger.debug("Processing group '%s' with formateur=%s eleves=%d",
-                             groupe,
-                             bool(group_data.get("formateur")),
-                             len(group_data.get("eleves", [])),
-                )
-                self._process_group(groupe, group_data, users_col, group_col, summary)
+            # Extract all eleve emails to check existence (batch operation, not N+1)
+            all_eleve_emails = set()
+            for group_data in groups_dict.values():
+                for eleve_row in group_data.get("eleves", []):
+                    email = eleve_row.get("Eleve_Mail", "").strip().lower()
+                    if email:
+                        all_eleve_emails.add(email)
+
+            # Batch fetch existing eleves - SINGLE QUERY, not N+1
+            existing_eleves = {}
+            if all_eleve_emails:
+                for existing in users_col.find({"email": {"$in": list(all_eleve_emails)}}):
+                    existing_eleves[existing["email"]] = existing
+                logger.debug(f"Found {len(existing_eleves)} existing eleves from batch query")
+
+            # Keep a clean snapshot in case a transaction attempt fails and we retry
+            # without transactions. This prevents transaction-attempt errors from
+            # leaking into the retry summary.
+            base_summary = {
+                "users": summary["users"],
+                "groups": summary["groups"],
+                "errors": list(summary["errors"]),
+                "emails_sent": summary["emails_sent"],
+            }
+            base_existing_eleves = dict(existing_eleves)
+
+            disable_transactions = os.getenv("DISABLE_TRANSACTIONS", "").strip().lower() in ("1", "true", "yes")
+
+            try:
+                if disable_transactions:
+                    raise RuntimeError("Transactions disabled by DISABLE_TRANSACTIONS")
+
+                # Start MongoDB transaction for atomicity
+                with client.start_session() as session:
+                    with session.start_transaction():
+                        for groupe, group_data in groups_dict.items():
+                            logger.debug("Processing group '%s' with formateur=%s eleves=%d",
+                                       groupe,
+                                       bool(group_data.get("formateur")),
+                                       len(group_data.get("eleves", [])),
+                            )
+                            self._process_group(
+                                groupe, group_data, users_col, group_col,
+                                existing_eleves, summary, session
+                            )
+            except Exception as tx_error:
+                # If transaction fails (e.g., no replica set), retry without transaction.
+                if disable_transactions or "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
+                    logger.warning("Transaction failed, retrying without transaction: %s", tx_error)
+
+                    # Reset in-memory state to avoid carrying transient transaction
+                    # attempt errors/counters into the non-transaction retry.
+                    summary["users"] = base_summary["users"]
+                    summary["groups"] = base_summary["groups"]
+                    summary["errors"] = list(base_summary["errors"])
+                    summary["emails_sent"] = base_summary["emails_sent"]
+                    existing_eleves.clear()
+                    existing_eleves.update(base_existing_eleves)
+
+                    for groupe, group_data in groups_dict.items():
+                        logger.debug("Processing group '%s' with formateur=%s eleves=%d (no transaction)",
+                                   groupe,
+                                   bool(group_data.get("formateur")),
+                                   len(group_data.get("eleves", [])),
+                        )
+                        self._process_group(
+                            groupe, group_data, users_col, group_col,
+                            existing_eleves, summary, None
+                        )
+                else:
+                    raise
 
             logger.info(
                 "CSV import completed: users=%d groups=%d errors=%d emails_sent=%d",
@@ -81,10 +169,30 @@ class CsvService:
             )
 
         except Exception as e:
+            # INTENTIONAL: Broad catch for robustness during batch CSV import
+            # Ensures import can report errors without aborting entire batch
             logger.exception("Unhandled exception during CSV import: %s", e)
-            summary["errors"].append(f"unhandled_exception: {str(e)}")
+            summary["errors"].append(CSVError(
+                field="system",
+                error_message=f"Unhandled exception during import: {str(e)}"
+            ))
 
-        return {"success": True, "message": "Synchronisation terminée", "details": summary}
+        # Convert string errors to CSVError objects
+        csv_errors = []
+        for error_msg in summary.get("errors", []):
+            if isinstance(error_msg, CSVError):
+                csv_errors.append(error_msg)
+            else:
+                # Legacy: if somehow a string slips through, wrap it
+                csv_errors.append(CSVError(field="unknown", error_message=str(error_msg)))
+
+        return CSVImportResponse(
+            success=True,
+            users=summary["users"],
+            groups=summary["groups"],
+            emails_sent=summary["emails_sent"],
+            errors=csv_errors
+        )
 
 
     def _validate_file_format(self, filename: str) -> None:
@@ -105,26 +213,77 @@ class CsvService:
 
 
     def _parse_csv(self, filename: str, content: bytes) -> pd.DataFrame:
-        try:
-            return pd.read_csv(io.BytesIO(content), encoding="utf-8-sig")
-        except UnicodeDecodeError:
+        """
+        Parse CSV with intelligent encoding and separator detection.
+
+        Encoding strategy (CRITICAL for Excel French files):
+        1. Try UTF-8 first
+        2. Fallback to cp1252 (Latin-1) if UnicodeDecodeError
+
+        Separator detection:
+        1. Try to auto-detect comma vs semicolon
+        2. Fallback to comma if detection fails
+        """
+        # Try UTF-8 first, then fallback to cp1252
+        encodings = ["utf-8-sig", "utf-8", "cp1252", "latin-1"]
+        df = None
+
+        for encoding in encodings:
+            try:
+                logger.debug(f"Attempting to parse CSV with {encoding} encoding")
+
+                # Decode bytes to string
+                try:
+                    text = content.decode(encoding)
+                except UnicodeDecodeError as e:
+                    logger.debug(f"Encoding {encoding} failed: {e}")
+                    continue
+
+                # Auto-detect separator
+                sample = text[:1024]  # Sample first 1KB
+                sniffer = csv.Sniffer()
+                try:
+                    delimiter = sniffer.sniff(sample).delimiter
+                    logger.debug(f"Auto-detected delimiter: {repr(delimiter)}")
+                except csv.Error:
+                    logger.debug("Could not auto-detect delimiter, using comma")
+                    delimiter = ","
+
+                # Parse CSV with detected delimiter
+                df = pd.read_csv(io.BytesIO(content), encoding=encoding, delimiter=delimiter)
+                logger.info(f"Successfully parsed CSV with {encoding} encoding and delimiter {repr(delimiter)}")
+                return df
+
+            except pd.errors.EmptyDataError:
+                logger.warning(f"CSV appears empty with {encoding}")
+                continue
+            except pd.errors.ParserError as e:
+                logger.debug(f"Parser error with {encoding}: {e}")
+                continue
+            except Exception as e:
+                # INTENTIONAL: Broad catch for encoding detection fallback
+                # Try next encoding if unknown error occurs during parsing
+                logger.debug(f"Error parsing with {encoding}: {e}")
+                continue
+
+        # If all encodings failed
+        if df is None:
             log_file_operation("parse", filename, error="encoding_error")
             raise InvalidFileException(
-                "UTF-8 encoding required",
-                log_details=f"CSV encoding error - UTF-8 expected: {filename}",
+                "Could not parse CSV file - unsupported encoding. Please use UTF-8 or cp1252 (Windows Latin-1)",
+                log_details=f"CSV parsing failed for {filename} with all attempted encodings",
             )
-        except pd.errors.EmptyDataError:
+
+        # Handle empty CSV
+        if df.empty:
             log_file_operation("parse", filename, error="empty_file")
             raise InvalidFileException(
                 "CSV file is empty",
                 log_details=f"CSV is empty: {filename}",
             )
-        except pd.errors.ParserError as e:
-            log_file_operation("parse", filename, error="parser_error")
-            raise InvalidFileException(
-                "Invalid CSV format",
-                log_details=f"CSV parsing error: {str(e)[:200]}",
-            )
+
+        return df
+
 
     def _validate_columns(self, filename: str, df: pd.DataFrame) -> None:
         missing = [c for c in CSV_REQUIRED_COLUMNS if c not in df.columns]
@@ -203,7 +362,10 @@ class CsvService:
         for row in data:
             groupe = row.get("Groupe", "").strip()
             if not groupe:
-                summary["errors"].append("Groupe manquant dans une ligne")
+                summary["errors"].append(CSVError(
+                    field="Groupe",
+                    error_message="Group name is required"
+                ))
                 continue
             if groupe not in groups_dict:
                 groups_dict[groupe] = {"formateur": None, "eleves": []}
@@ -214,96 +376,174 @@ class CsvService:
                 groups_dict[groupe]["eleves"].append(row)
         return groups_dict
 
-    def _process_group(self, groupe: str, group_data: dict, users_col, group_col, summary: dict) -> None:
+    def _process_group(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session) -> None:
+        """
+        Process group with transaction support.
+
+        Uses existing_eleves cache to avoid N+1 queries.
+        All user inserts are atomic within transaction.
+        """
         try:
             logger.debug("_process_group start: %s", groupe)
             formateur_row = group_data["formateur"]
             eleves = group_data["eleves"]
 
             if not formateur_row:
-                summary["errors"].append(f"Groupe '{groupe}': pas de formateur trouvé")
+                summary["errors"].append(CSVError(
+                    field="Formateur",
+                    error_message="No formateur (instructor) found for group",
+                    row_context=f"Groupe: {groupe}"
+                ))
                 return
 
             formateur_email = formateur_row.get("Formateur_mail", "").strip().lower()
             if not validate_email(formateur_email):
-                summary["errors"].append(f"Groupe '{groupe}': email formateur invalide: {formateur_email}")
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message=f"Invalid email format",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
                 return
 
-            formateur = users_col.find_one({"email": formateur_email})
+            # Use session for transaction support
+            formateur = users_col.find_one({"email": formateur_email}, session=session)
             if not formateur:
-                summary["errors"].append(
-                    f"Groupe '{groupe}': formateur {formateur_email} n'existe pas. Veuillez créer le formateur d'abord."
-                )
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message=f"Formateur does not exist (create formateur first)",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
                 return
 
             org_id = formateur.get("organism_id")
             if not org_id:
-                summary["errors"].append(f"Groupe '{groupe}': formateur n'a pas d'organisme assigné")
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message=f"Formateur has no organization assigned",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
                 return
 
             group_user_ids = [str(formateur["_id"])]
 
             for eleve_row in eleves:
                 logger.debug("Processing eleve row for group %s: %s", groupe, eleve_row.get("Eleve_Mail"))
-                eleve_id = self._find_or_create_eleve(eleve_row, groupe, org_id, users_col, summary)
+                eleve_id = self._find_or_create_eleve(eleve_row, groupe, org_id, users_col, existing_eleves, summary, session)
                 if eleve_id:
                     group_user_ids.append(str(eleve_id))
 
-            self._upsert_group(groupe, org_id, group_user_ids, group_col, summary)
+            self._upsert_group(groupe, org_id, group_user_ids, group_col, summary, session)
 
         except Exception as e:
+            # INTENTIONAL: Broad catch for per-row group processing
+            # One bad group should not abort entire import batch
             logger.exception("Unexpected error processing groupe '%s': %s", groupe, e)
-            summary["errors"].append(f"Groupe '{groupe}': erreur inattendue: {str(e)}")
+            summary["errors"].append(CSVError(
+                field="Groupe",
+                error_message=f"Unexpected error during group processing",
+                row_context=f"Groupe: {groupe}, Error: {str(e)}"
+            ))
 
-    def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, summary: dict):
+
+    def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, existing_eleves: dict, summary: dict, session):
+        """
+        Find or create eleve using cached existing_eleves (no N+1).
+
+        Returns ObjectId of eleve or None on error.
+        """
         eleve_email = eleve_row.get("Eleve_Mail", "").strip().lower()
 
         if not eleve_email:
-            summary["errors"].append(f"Groupe '{groupe}': email élève manquant")
+            summary["errors"].append(CSVError(
+                field="Eleve_Mail",
+                error_message="Student email is required",
+                row_context=f"Groupe: {groupe}"
+            ))
             return None
 
         if not validate_email(eleve_email):
-            summary["errors"].append(f"Groupe '{groupe}': email élève invalide: {eleve_email}")
+            summary["errors"].append(CSVError(
+                field="Eleve_Mail",
+                error_message="Invalid email format",
+                row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+            ))
             return None
 
         try:
-            eleve = users_col.find_one({"email": eleve_email})
-            if not eleve:
-                new_eleve = {
-                    "email": eleve_email,
-                    "nom": eleve_row.get("Eleve_NOM", "").strip(),
-                    "prenom": eleve_row.get("Eleve_Prenom", "").strip(),
-                    "organism_id": str(org_id),
-                    "roles": ["Formé"],
-                    "is_active": True,
-                    "is_configured": False,
-                    "hashed_password": "PENDING",
-                    "created_at": datetime.utcnow(),
-                }
-                logger.debug("Inserting new eleve: %s (group=%s)", eleve_email, groupe)
-                res = users_col.insert_one(new_eleve)
+            # Check cache first (batch pre-fetch already done)
+            if eleve_email in existing_eleves:
+                logger.debug(f"Eleve {eleve_email} exists in cache, id={existing_eleves[eleve_email]['_id']}")
+                return existing_eleves[eleve_email]["_id"]
+
+            # Not in cache, create new eleve via UserCRUD for consistent validation
+            logger.debug("Creating new eleve: %s (group=%s) using UserCRUD", eleve_email, groupe)
+
+            try:
+                user_create = UserCreate(
+                    email=eleve_email,
+                    organism_id=str(org_id),
+                    roles=["Formé"],
+                )
+                created_user = self.user_crud.create_user(user_create)
                 summary["users"] += 1
+
+                # Cache the newly created eleve
+                existing_eleves[eleve_email] = created_user
+
                 # Attempt to send invite/reset link (dry-run if no mail provider configured)
                 try:
                     if self.mail_service:
                         self.mail_service.send_invite(eleve_email, session_name="password_reset")
                         summary["emails_sent"] += 1
                 except Exception as e:
+                    # INTENTIONAL: Broad catch for mail delivery
+                    # Non-blocking: mail failures should not abort user creation
                     logger.exception("Failed to send invite to %s: %s", eleve_email, e)
-                    # Non-blocking: record the failure in logs but do not treat
-                    # mail delivery issues as import errors. Admins can fix
-                    # mail configuration separately without blocking user/group
-                    # creation. Keep emails_sent unchanged.
+                    # Record the failure in logs but do not treat mail delivery issues
+                    # as import errors. Admins can fix mail configuration separately
+                    # without blocking user/group creation.
                     logger.warning("Invite sending failed for %s; continuing import (mail error: %s)", eleve_email, str(e))
-                return res.inserted_id
-            logger.debug("Eleve exists, id=%s", eleve.get("_id"))
-            return eleve["_id"]
+
+                return created_user["_id"]
+
+            except DuplicateResourceException as e:
+                logger.warning(f"Eleve {eleve_email} already exists (duplicate): {str(e)}")
+                summary["errors"].append(CSVError(
+                    field="Eleve_Mail",
+                    error_message="Student already exists",
+                    row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                ))
+                return None
+            except DatabaseException as e:
+                logger.error(f"Database error creating eleve {eleve_email}: {str(e)}")
+                summary["errors"].append(CSVError(
+                    field="Eleve_Mail",
+                    error_message=f"Database error creating student: {str(e)}",
+                    row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                ))
+                return None
+            except PyMongoError as e:
+                logger.error(f"MongoDB error creating eleve {eleve_email}: {str(e)}")
+                summary["errors"].append(CSVError(
+                    field="Eleve_Mail",
+                    error_message=f"MongoDB error creating student",
+                    row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                ))
+                return None
+
         except Exception as e:
+            # INTENTIONAL: Broad catch for per-row eleve creation
+            # One bad eleve record should not abort entire import batch
             logger.exception("Error creating/getting eleve %s for groupe %s: %s", eleve_email, groupe, e)
-            summary["errors"].append(f"Groupe '{groupe}': erreur création élève {eleve_email}: {str(e)}")
+            summary["errors"].append(CSVError(
+                field="Eleve_Mail",
+                error_message=f"Error creating student",
+                row_context=f"Groupe: {groupe}, Email: {eleve_email}, Error: {str(e)}"
+            ))
             return None
 
-    def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict) -> None:
+    def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
+        """Upsert group with transaction support."""
         try:
             result = group_col.update_one(
                 {"nom_identifiant": groupe},
@@ -315,6 +555,7 @@ class CsvService:
                     "$set": {"membres": group_user_ids},
                 },
                 upsert=True,
+                session=session,
             )
             if result.upserted_id:
                 summary["groups"] += 1
@@ -322,5 +563,11 @@ class CsvService:
             else:
                 logger.info(f"Updated group '{groupe}' with {len(group_user_ids)} members")
         except Exception as e:
+            # INTENTIONAL: Broad catch for per-row group upsert
+            # One bad group operation should not abort entire import batch
             logger.error(f"Error creating/updating group '{groupe}': {e}")
-            summary["errors"].append(f"Groupe '{groupe}': erreur groupe")
+            summary["errors"].append(CSVError(
+                field="Groupe",
+                error_message=f"Error creating/updating group",
+                row_context=f"Groupe: {groupe}, Error: {str(e)}"
+            ))

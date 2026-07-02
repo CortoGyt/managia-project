@@ -1,10 +1,11 @@
 from bson.errors import InvalidId
-from app.connector.connectorBDD import MongoAccess
+from app.crud.base_crud import BaseCRUD
 from typing import List, Dict, Any
 
-class UsageCRUD:
+class UsageCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().db # Accès à ta database globale
+        super().__init__()
+        self.db = self.mongo_access.db # Accès à la database globale
 
     def _get_all_users_emails(self) -> List[str]:
         """Get all user emails from the database."""

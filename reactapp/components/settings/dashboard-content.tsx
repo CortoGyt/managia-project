@@ -7,8 +7,10 @@ import General from '@/components/settings/dashboard/general';
 import CreateSessionForm from '@/components/settings/dashboard/Inscription-Form';
 import ActiveSessions from '@/components/settings/dashboard/fetchSessions';
 import Organizations from '@/components/settings/dashboard/organisations';
+import Support from '@/components/settings/dashboard/support';
 import Advanced from '@/components/settings/dashboard/advanced';
 import ModelsConfig from '@/components/settings/dashboard/models-config';
+import ModelAllocationSettings from '@/components/settings/dashboard/model-allocation';
 import { useUser } from '@/components/user/UserContext';
 import UsageContent from '@/components/settings/dashboard/usage';
 import UsersManagementContent from '@/components/settings/dashboard/users-management';
@@ -42,10 +44,14 @@ const Dashboard: React.FC = () => {
         return <ActiveSessions />;
       case 'organizations':
         return <Organizations />;
+      case 'support':
+        return <Support />;
       case 'advanced':
         return <Advanced />;
       case 'configuration-models':
         return <ModelsConfig />;
+      case 'model-allocation':
+        return <ModelAllocationSettings />;
       case 'usage':
         return <UsageContent />;
       case 'users-management':
@@ -53,13 +59,12 @@ const Dashboard: React.FC = () => {
       case 'general':
       default:
         return <General />;
-
     }
   };
 
   return (
-    <div className=" mx-2 grid w-full max-w-6xl items-start md:grid-cols-[180px_1fr] lg:grid-cols-[250px_1fr]">
-      <nav className=" grid gap-4 text-sm text-muted-foreground">
+    <div className="mx-2 grid w-full max-w-6xl items-start md:grid-cols-[180px_1fr] lg:grid-cols-[250px_1fr]">
+      <nav className="grid gap-4 text-sm text-muted-foreground">
         {user.roles.includes('SuperAdmin') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
@@ -67,8 +72,9 @@ const Dashboard: React.FC = () => {
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=organizations" className="hover:font-semibold">Gestion des Organismes</Link>
             <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles</Link>
+            <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}
@@ -79,7 +85,8 @@ const Dashboard: React.FC = () => {
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=support" className="hover:font-semibold">Support</Link>
+            <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}
@@ -90,7 +97,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=support" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}
@@ -98,7 +105,7 @@ const Dashboard: React.FC = () => {
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Support</Link>
+            <Link href="?section=support" className="hover:font-semibold">Support</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Advanced</Link>
           </>
         )}

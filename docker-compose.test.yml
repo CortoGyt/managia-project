@@ -6,16 +6,33 @@ services:
       - "27017:27017"
     volumes:
       - mongodb-data:/data/db
+      - ./mongo-keyfile:/etc/mongo-keyfile:ro
     env_file:
       - ./fastApiProject/.env
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
       - MONGO_INITDB_DATABASE=${MONGO_DB}
+    command: mongod --replSet rs0 --keyFile /etc/mongo-keyfile
     networks:
       - backend-network
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend-network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 2
@@ -39,6 +56,8 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - backend-network
       - frontend-network
@@ -49,6 +68,8 @@ services:
       - APP_ENV=dev
       - HTTPS_ENABLED=false
       - NODE_ENV=development
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
 
   reactapp:
     build:
@@ -77,4 +98,5 @@ networks:
 
 volumes:
   mongodb-data:
+  redis_data:
   images:

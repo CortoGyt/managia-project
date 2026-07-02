@@ -1,7 +1,7 @@
 import pytest
 import time
 import os
-from app.core.security import hash_password
+from fastApiProject.app.core.security import hash_password
 
 @pytest.mark.auth
 class TestLoginEndpoints:

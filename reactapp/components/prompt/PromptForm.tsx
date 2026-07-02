@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 import { Message } from '@/types';
 
 const formSchema = z.object({
@@ -42,8 +43,9 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
   const authFetch = useAuthFetch();
+  const { user: currentUser } = useUser();
 
-  // 1. Chargement des modèles sans sélection automatique forcée
+  // 1. Chargement des modèles avec filtering by org preferences (SAUF pour SuperAdmin)
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -53,7 +55,26 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         });
 
         if (result.success && result.data) {
-          setAvailableModels(result.data);
+          let models = result.data;
+
+          // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+          if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+            try {
+              const prefsResult = await authFetch<any>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                { method: 'GET' }
+              );
+              if (prefsResult.success && prefsResult.data?.allowed_models) {
+                models = models.filter((m: any) =>
+                  prefsResult.data.allowed_models.includes(m.model_id)
+                );
+              }
+            } catch (err) {
+              console.error("Error fetching preferences:", err);
+            }
+          }
+
+          setAvailableModels(models);
           // Note: On ne force plus onModelChange ici pour laisser le placeholder visible
         } else {
           console.error("Erreur chargement modèles:", result.error);
@@ -63,7 +84,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
     };
     loadModels();
-  }, [authFetch]);
+  }, [authFetch, currentUser?.organism_id, currentUser?.roles]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     try {
@@ -72,8 +93,16 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         return;
       }
 
+      console.log("🔍 [PromptForm] onSubmit Debug Info:");
+      console.log("  - currentUser.organism_id:", currentUser?.organism_id);
+      console.log("  - selectedModel:", selectedModel);
+      console.log("  - availableModels:", availableModels);
+      console.log("  - page:", pageName);
+
       const userMessage: Message = { role: 'user', content: values.user_prompt };
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/create_prompt/${selectedModel}?page=${pageName}`;
+
+      console.log("  - API URL:", apiUrl);
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
@@ -82,9 +111,17 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
 
       // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      // ✅ Also send org_id in X-Organism-ID header for backend validation
+      const headers: Record<string, string> = {};
+      if (currentUser?.organism_id) {
+        headers['X-Organism-ID'] = currentUser.organism_id;
+        console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
+      }
+
       const result = await authFetch<any>(apiUrl, {
         method: 'POST',
         body: formData,
+        headers: headers,
         timeout: 120000,
       });
 

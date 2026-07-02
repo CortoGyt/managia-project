@@ -8,7 +8,9 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+# Go to project root (two levels up from scripts/)
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+cd "$PROJECT_ROOT"
 
 APP_ENV="${1:-}"
 
@@ -32,8 +34,10 @@ if [[ "$APP_ENV" != "dev" && "$APP_ENV" != "prod" ]]; then
 fi
 
 # Check template exists
-if [[ ! -f "fastApiProject/.env.${APP_ENV}" ]]; then
-    echo " Template not found: fastApiProject/.env.${APP_ENV}"
+TEMPLATE_FILE="fastApiProject/.env.${APP_ENV}"
+if [[ ! -f "$TEMPLATE_FILE" ]]; then
+    echo "❌ Template not found: $TEMPLATE_FILE"
+    echo "   Working directory: $(pwd)"
     exit 1
 fi
 
@@ -45,7 +49,7 @@ if [[ -f "fastApiProject/.env" ]]; then
 fi
 
 # Copy template to .env
-cp "fastApiProject/.env.${APP_ENV}" "fastApiProject/.env"
+cp "$TEMPLATE_FILE" "fastApiProject/.env"
 echo "✓ Switched to APP_ENV=$APP_ENV"
 
 # Show key differences

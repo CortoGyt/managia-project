@@ -10,6 +10,8 @@ from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
+from app.core.exceptions import AuthenticationException
+from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.models.token import Token
 from app.models.users_model import UserDisplay
 from app.services.auth_service import AuthService
@@ -28,7 +30,21 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     Authenticate user and set HttpOnly cookie. Token also returned in body for backward compatibility.
     Frontend should use cookie with credentials: 'include'.
     """
-    user = auth_service.authenticate(form_data.username, form_data.password)
+    ip_address = request.client.host if request.client else "unknown"
+
+    try:
+        user = auth_service.authenticate(form_data.username, form_data.password)
+    except AuthenticationException as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_LOGIN_FAILED,
+            actor_email=form_data.username,
+            details={"ip": ip_address},
+            result=AuditResult.FAILURE,
+            error_reason=str(e.message)
+        )
+        logger.warning(audit_msg)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e.message))
+
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -46,7 +62,13 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
         samesite=settings.COOKIE_SAMESITE,
     )
 
-    logger.info(f"User {user_email} logged in successfully")
+    audit_msg = build_audit_log(
+        action=AuditAction.USER_LOGIN,
+        actor_email=user_email,
+        details={"ip": ip_address},
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/logout")
@@ -62,7 +84,12 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
     Returns:
         dict: Confirmation message
     """
-    logger.info(f"User {user.email} logged out")
+    audit_msg = build_audit_log(
+        action=AuditAction.USER_LOGOUT,
+        actor_email=user.email,
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
 
     response.delete_cookie(
         key="access_token",

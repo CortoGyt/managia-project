@@ -1,8 +1,9 @@
 from datetime import datetime, timezone, timedelta
 from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo.errors import PyMongoError
 from typing import List, Dict, Any
 
-from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
 
@@ -12,7 +13,8 @@ logger = get_logger(__name__)
 class ImageCRUD(BaseCRUD):
 
     def __init__(self):
-        self.db = MongoAccess().image_collection
+        super().__init__()
+        self.db = self.mongo_access.image_collection
 
     @staticmethod
     def is_image_valid(created_at: datetime) -> bool:
@@ -32,8 +34,8 @@ class ImageCRUD(BaseCRUD):
         try:
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
             return self._serialize_list(list(cursor))
-        except Exception as e:
-            logger.error(f"Error fetching images for user: {e}")
+        except PyMongoError as e:
+            logger.error(f"Error fetching images for user: {type(e).__name__}: {e}")
             return []
 
     async def delete_image_by_id(self, image_id: str) -> dict:
@@ -42,6 +44,9 @@ class ImageCRUD(BaseCRUD):
             if result.deleted_count == 1:
                 return {"message": "Image deleted", "deleted_count": 1}
             return {"message": "Image not found", "deleted_count": 0}
-        except Exception as e:
-            logger.error(f"Error deleting image: {e}")
+        except (InvalidId, ValueError, TypeError) as e:
+            logger.error(f"Invalid image id format: {type(e).__name__}: {e}")
+            return {"message": "Invalid image id format", "deleted_count": 0}
+        except PyMongoError as e:
+            logger.error(f"Error deleting image: {type(e).__name__}: {e}")
             return {"message": str(e), "deleted_count": 0}

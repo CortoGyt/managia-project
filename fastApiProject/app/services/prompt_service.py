@@ -3,14 +3,27 @@ from datetime import datetime, timezone
 from fastapi import UploadFile
 import base64
 import asyncio
+from pymongo.errors import PyMongoError
+
+from app.services.base import ServiceBase
 from app.crud.prompt_crud import PromptCRUD
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 
-class PromptService:
+class PromptService(ServiceBase):
+    """Prompt service for LLM interactions and comparisons.
+
+    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+
+    Direct DB access (create_prompt, create_comparison):
+    - Uses self.crud.db.insert_one() because PromptCRUD doesn't have create methods
+    - Simple document inserts don't require CRUD abstraction overhead
+    - Documents are built programmatically, not from user models
+    """
     def __init__(self, eden_client: EdenAIClient):
+        super().__init__()
         self.crud = PromptCRUD()
         self.eden_client = eden_client
         import tiktoken
@@ -20,8 +33,8 @@ class PromptService:
         """Simple token count using tiktoken, fallback to word count."""
         try:
             return len(self._encoding.encode(text))
-        except (AttributeError, TypeError) as e:
-            logger.warning(f"tiktoken failed, falling back to word count: {e}")
+        except (AttributeError, TypeError, ImportError) as e:
+            logger.warning(f"tiktoken failed: {type(e).__name__} - {e}. Falling back to word count.")
             return len(text.split())
 
     async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:
@@ -46,9 +59,14 @@ class PromptService:
         file_data = await self._process_file(file)
         tokens_in = self._count_tokens(user_prompt)
 
+        logger.info(f"🚀 [PromptService.create_prompt] Model: {model_instance.model}, Page: {page}")
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
+        logger.info(f"📨 [EdenAI Response] {model_instance.model}: {eden_res}")
+
         generated_response = eden_res.get("generated_response", "")
         tokens_out = self._count_tokens(generated_response)
+
+        logger.info(f"✓ [Token Count] in={tokens_in}, out={tokens_out}, response_len={len(generated_response)}")
 
         document = {
             "user_email": user_email,
@@ -65,9 +83,13 @@ class PromptService:
             "created_at": datetime.now(timezone.utc)
         }
 
-        result = self.crud.db.insert_one(document)
-        document["_id"] = str(result.inserted_id)
-        return document
+        try:
+            result = self.crud.db.insert_one(document)
+            document["_id"] = str(result.inserted_id)
+            return document
+        except PyMongoError as e:
+            logger.error(f"MongoDB error storing prompt for {user_email}: {type(e).__name__} - {e}")
+            raise
 
     async def create_comparison(
         self,
@@ -117,9 +139,13 @@ class PromptService:
             "created_at": datetime.now(timezone.utc)
         }
 
-        result = self.crud.db.insert_one(document)
-        document["_id"] = str(result.inserted_id)
-        return document
+        try:
+            result = self.crud.db.insert_one(document)
+            document["_id"] = str(result.inserted_id)
+            return document
+        except PyMongoError as e:
+            logger.error(f"MongoDB error storing comparison for {user_email}: {type(e).__name__} - {e}")
+            raise
 
     async def list_prompts_by_model_and_page(self, email: str, model_id: str, page: str) -> List[Dict[str, Any]]:
         prompts = self.crud.get_prompts_by_user_model_page(email, model_id, page)

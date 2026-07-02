@@ -3,6 +3,7 @@ from typing import Annotated, List, Optional
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
+from pydantic import ValidationError
 from app.core.config import settings
 from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
@@ -14,6 +15,22 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)
 
 user_crud = UserCRUD()
 logger = get_logger(__name__)
+
+
+def get_user_roles_from_email(email: str) -> List[str]:
+    """
+    Get user roles from email only. Used by middleware to check SuperAdmin status.
+    Returns empty list if user not found.
+    """
+    try:
+        user = user_crud.get_user_by_email(email=email)
+        if user:
+            return user.get("roles", [])
+    except Exception as e:
+        # INTENTIONAL: Broad catch for dependency robustness
+        # Gracefully return empty roles if user lookup fails
+        logger.error(f"Error fetching user roles for {email}: {e}")
+    return []
 
 
 def extract_token_from_request(
@@ -107,17 +124,34 @@ async def get_current_user(
         logger.warning(f"User not found for token: {token_data.email}")
         raise credentials_exception
 
+    logger.debug(f"🔍 [get_current_user] Raw user from DB:")
+    logger.debug(f"  - email: {user.get('email')}")
+    logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
+    logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
+    logger.debug(f"  - roles: {user.get('roles')}")
+
     # Convert ObjectId fields to strings for Pydantic validation
     if "_id" in user:
         user["_id"] = str(user["_id"])
     if "organism_id" in user and user["organism_id"]:
         user["organism_id"] = str(user["organism_id"])
-    if "group_id" in user and user["group_id"]:
-        user["group_id"] = str(user["group_id"])
+
+    # Remove group_id if present (Phase 1 refactoring: users no longer have direct group_id)
+    # Users belong to groups via group_db.membres relationship
+    if "group_id" in user:
+        del user["group_id"]
+
+    logger.debug(f"🔍 [get_current_user] After cleanup:")
+    logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
+    logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
 
     try:
-        return UserDisplay(**user)
-    except Exception as e:
+        result = UserDisplay(**user)
+        logger.debug(f"✓ UserDisplay created successfully:")
+        logger.debug(f"  - email: {result.email}")
+        logger.debug(f"  - organism_id: {result.organism_id}")
+        return result
+    except (ValidationError, TypeError) as e:
         logger.error(f"Error creating UserDisplay from database user: {e}")
         logger.debug(f"User data: {user}")
         raise credentials_exception
@@ -170,3 +204,87 @@ def require_roles(*roles: str):
     # treats require_roles("Admin") and require_roles("SuperAdmin") as distinct.
     role_checker.__name__ = f"require_roles_{'_'.join(roles)}"
     return role_checker
+
+
+def validate_model_allowed(request: Request, model_id: str) -> None:
+    """
+    Validate that the requested model is in the organization's allowed models list.
+
+    Args:
+        request (Request): FastAPI request object with state.allowed_models
+        model_id (str): The model ID to validate
+
+    Raises:
+        HTTPException: 403 if model not in allowed_models
+    """
+    from app.core.config import load_model_config
+    from app.connector.connectorBDD import MongoAccess
+
+    logger.info(f"🔍 [validate_model_allowed] Validating model: {model_id}")
+
+    allowed_models = getattr(request.state, "allowed_models", None)
+    org_id = getattr(request.state, "org_id", None)
+
+    logger.info(f"  - org_id from request.state: {org_id}")
+    logger.info(f"  - allowed_models from middleware: {allowed_models}")
+
+    # If middleware didn't set allowed_models, use defaults from config or DB
+    if allowed_models is None:
+        logger.warning("❌ No allowed_models in request.state, attempting fallback")
+        try:
+            logger.info("Attempting to load models from config file...")
+            config = load_model_config()
+            defaults = []
+            for model_list in config["defaults"].values():
+                defaults.extend(model_list)
+            allowed_models = defaults
+            logger.info(f"Loaded {len(allowed_models)} models from config: {allowed_models}")
+
+            # If config is empty, also try DB
+            if not allowed_models:
+                logger.warning("Config returned empty models list, falling back to DB...")
+                raise ValueError("Empty config")
+        except Exception as e:
+            # INTENTIONAL: Broad catch for config loading fallback
+            # Retry with DB if config loading fails unexpectedly
+            logger.warning(f"Could not load default models from config: {e}")
+            # Fallback: Try loading all active models from MongoDB via ModelCRUD singleton
+            try:
+                logger.info("Attempting to load active models from MongoDB...")
+                model_crud = request.app.state.model_crud
+                logger.info("ModelCRUD singleton retrieved, querying active models...")
+
+                # Query and immediately convert to list
+                models_list = model_crud.list_models()
+                logger.info(f"Found {len(models_list)} active model documents in DB")
+
+                allowed_models = [m.get("model_id") for m in models_list if m.get("model_id")]
+                logger.info(f"Extracted model_ids: {allowed_models}")
+
+                if allowed_models:
+                    logger.info(f"✓ Using active models from DB: {allowed_models}")
+                else:
+                    logger.error("No active models found in DB - allowed_models is empty!")
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Model validation unavailable (no models in DB)",
+                    )
+            except HTTPException:
+                raise
+            except Exception as db_e:
+                # INTENTIONAL: Broad catch for DB fallback error handling
+                # Log critical error but still provide meaningful HTTP response
+                logger.error(f"CRITICAL: Could not load models from DB: {db_e}", exc_info=True)
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Model validation unavailable (DB error)",
+                )
+
+    if model_id not in allowed_models:
+        logger.error(f"❌ [validate_model_allowed] Model '{model_id}' NOT in allowed_models: {allowed_models}")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Model '{model_id}' is not allowed",
+        )
+
+    logger.info(f"✓ [validate_model_allowed] Model '{model_id}' IS allowed")

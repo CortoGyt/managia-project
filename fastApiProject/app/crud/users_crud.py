@@ -1,22 +1,24 @@
 from fastapi import HTTPException
 import datetime
+from pymongo.errors import PyMongoError
 
-from app.connector.connectorBDD import MongoAccess
 from app.crud.base_crud import BaseCRUD
 from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
 from app.core.security import verify_password, hash_password
 from app.core.logger import get_logger
 from app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
 from app.core.error_handler import log_security_event, log_database_error
+from app.utils.id_utils import to_object_id
 
 logger = get_logger(__name__)
 
 class UserCRUD(BaseCRUD):
     def __init__(self):
-        self.db = MongoAccess().users_collection
+        super().__init__()
+        self.db = self.mongo_access.users_collection
 
     def create_user(self, user_data: UserCreate):
-        """Creates a user with normalized lowercase email."""
+        """Creates a user with normalized lowercase email and ObjectId for IDs."""
         normalized_email = user_data.email.lower()
 
         if self.db.find_one({"email": normalized_email}):
@@ -38,11 +40,17 @@ class UserCRUD(BaseCRUD):
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
             user_data_dict["roles"] = [DEFAULT_ROLE]
 
+        # Convert string IDs to ObjectId for MongoDB storage (Option C)
+        if user_data_dict.get("organism_id"):
+            user_data_dict["organism_id"] = to_object_id(user_data_dict["organism_id"])
+        if user_data_dict.get("group_id"):
+            user_data_dict["group_id"] = to_object_id(user_data_dict["group_id"])
+
         try:
             result = self.db.insert_one(user_data_dict)
             user_data_dict["_id"] = result.inserted_id
             return user_data_dict
-        except Exception as e:
+        except PyMongoError as e:
             log_database_error("insert", "users_db", error=str(type(e).__name__))
             raise DatabaseException(
                 "User creation failed",
@@ -61,6 +69,9 @@ class UserCRUD(BaseCRUD):
         if user.get('hashed_password') == "PENDING":
             logger.warning(f"Failed login: user {normalized_email} password PENDING")
             return None
+
+        logger.debug(f"🔐 PASSWORD CHECK - email: {normalized_email}, password_len: {len(password)}, password_repr: {repr(password)}")
+        logger.debug(f"🔐 HASH stored: {user['hashed_password']}")
 
         if not verify_password(password, user['hashed_password']):
             logger.warning(f"Failed login: invalid password for {normalized_email}")
@@ -83,7 +94,7 @@ class UserCRUD(BaseCRUD):
                 "User",
                 log_details=f"User not found by email: {normalized_email}"
             )
-        return user
+        return self._serialize(user)
 
     def update_user(self, email: str, user: UserUpdate) -> dict:
         """Updates user ensuring email remains lowercase if changed."""
@@ -118,10 +129,10 @@ class UserCRUD(BaseCRUD):
         self.db.update_one({"email": email.lower()}, {"$set": {"is_active": False}})
 
     def get_user(self, user_id: str) -> dict:
-        return self._get_by_id(user_id)
+        return self._serialize(self._get_by_id(user_id))
 
     def get_all_users(self):
-        return self._list()
+        return self._serialize_list(self._list())
 
     def delete_user(self, user_id: str) -> bool:
         deleted = self._delete(user_id)

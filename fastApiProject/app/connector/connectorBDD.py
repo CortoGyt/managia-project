@@ -1,5 +1,7 @@
 import json
 import os
+import threading
+import time
 from urllib.parse import quote_plus
 from pymongo import MongoClient
 from pymongo.collection import Collection
@@ -13,26 +15,79 @@ logger = get_logger(__name__)
 
 class MongoAccess:
     _instance = None
+    _lock = threading.Lock()
+    _MAX_RETRY_ATTEMPTS = 30  # Max retries on connection failure
+    _RETRY_DELAY_SECONDS = 1  # Wait between retries
 
     def __new__(cls):
-        """Clean Singleton: Only one connection pool allowed."""
+        """Clean Singleton: Only one connection pool allowed (thread-safe).
+
+        Includes production safeguards:
+        1. MONGO_HOST validation - raises error if missing/empty
+        2. Retry logic - retries connection for up to 30 seconds on failure
+        """
         if cls._instance is None:
-            cls._instance = super(MongoAccess, cls).__new__(cls)
-            try:
-                # Build URI using Pydantic settings
-                user = quote_plus(settings.MONGO_DB_USERNAME)
-                password = quote_plus(settings.MONGO_DB_PASSWORD)
-                host = getattr(settings, "MONGO_HOST", "mongodb")
-                db_name = settings.MONGO_DB_NAME
+            with cls._lock:
+                # Double-check pattern: check again inside lock
+                if cls._instance is None:
+                    cls._instance = super(MongoAccess, cls).__new__(cls)
 
-                uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin"
+                    # Production safeguard #1: MONGO_HOST must be explicitly set
+                    host = getattr(settings, "MONGO_HOST", None)
+                    if not host:
+                        error_msg = "MONGO_HOST environment variable is required but not set or empty. Check .env configuration."
+                        logger.error(error_msg)
+                        cls._instance = None
+                        raise ValueError(error_msg)
 
-                cls._instance.client = MongoClient(uri)
-                cls._instance.db = cls._instance.client[db_name]
-                logger.info(f"Database ready: {db_name}")
-            except Exception as e:
-                logger.error(f"Database connection failed: {e}")
-                raise
+                    try:
+                        # Build URI using Pydantic settings
+                        user = quote_plus(settings.MONGO_DB_USERNAME)
+                        password = quote_plus(settings.MONGO_DB_PASSWORD)
+                        db_name = settings.MONGO_DB_NAME
+
+                        uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin&directConnection=true"
+
+                        # Production safeguard #2: Retry logic for MongoDB startup
+                        # Handles slow startup or transient connection issues in production
+                        client = None
+                        last_error = None
+
+                        for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
+                            try:
+                                client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+                                # Test connection with ping
+                                client.admin.command("ping")
+                                logger.info(f"✓ MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                break
+                            except (ConnectionError, TimeoutError, OSError) as e:
+                                last_error = e
+                                if attempt < cls._MAX_RETRY_ATTEMPTS:
+                                    logger.warning(
+                                        f"MongoDB connection attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS} failed. "
+                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s... (error: {type(e).__name__})"
+                                    )
+                                    time.sleep(cls._RETRY_DELAY_SECONDS)
+                                else:
+                                    logger.error(
+                                        f"MongoDB connection failed after {cls._MAX_RETRY_ATTEMPTS} attempts. "
+                                        f"Last error: {last_error}"
+                                    )
+
+                        if client is None:
+                            cls._instance = None
+                            raise RuntimeError(
+                                f"Failed to connect to MongoDB at {host} after {cls._MAX_RETRY_ATTEMPTS} attempts. "
+                                f"Last error: {last_error}"
+                            )
+
+                        cls._instance.client = client
+                        cls._instance.db = cls._instance.client[db_name]
+                        logger.info(f"Database ready: {db_name}")
+                    except (ConnectionError, TimeoutError, OSError) as e:
+                        logger.error(f"Database connection failed: {e}")
+                        cls._instance = None  # Reset on failed init for retry
+                        raise
         return cls._instance
 
     # --- Properties: Standardized to '_collection' ---
@@ -96,6 +151,12 @@ class MongoAccess:
                 else:
                     self.db.create_collection(col_name)
 
+        # If seed-backed collections exist but are empty, reseed them.
+        for col_name, seed_file in seed_map.items():
+            if col_name in self.db.list_collection_names():
+                if self.db[col_name].count_documents({}) == 0:
+                    self._load_seed(col_name, seed_file)
+
         self.create_indexes()
 
     def _load_seed(self, col_name, filename):
@@ -104,10 +165,16 @@ class MongoAccess:
             try:
                 with open(path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
+                    docs_to_insert = []
                     if data and isinstance(data, list):
-                        self.db[col_name].insert_many(data)
+                        docs_to_insert = data
+                    elif isinstance(data, dict) and isinstance(data.get("models"), list):
+                        docs_to_insert = data.get("models", [])
+
+                    if docs_to_insert:
+                        self.db[col_name].insert_many(docs_to_insert)
                         logger.info(f"Seeded {col_name}")
-            except Exception as e:
+            except (PyMongoError, ValueError, TypeError, KeyError) as e:
                 logger.error(f"Seeding error for {col_name}: {e}")
 
     def create_superadmin(self):
@@ -127,6 +194,7 @@ class MongoAccess:
             self.users_collection.create_index("email", unique=True, sparse=True)
             self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.organismes_collection.create_index("name", unique=True, sparse=True)
+            self.preference_collection.create_index([("organism_id", 1)], unique=True)
             logger.info("Indexes synchronized.")
         except PyMongoError as e:
             logger.error(f"Index sync failed: {e}")

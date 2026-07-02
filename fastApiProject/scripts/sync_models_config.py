@@ -20,8 +20,24 @@ def main(dry_run=True):
     db = MongoAccess()
     col = db.models_config_collection
 
+    # Handle both array format and object format with "models" key
+    models_list = []
+    if isinstance(data, list):
+        # Direct array format
+        models_list = data
+    elif isinstance(data, dict) and 'models' in data:
+        # Object format with 'models' key
+        models_list = data['models']
+    else:
+        print(f"ERROR: Invalid JSON structure. Expected array or dict with 'models' key")
+        sys.exit(1)
+
     changes = 0
-    for m in data:
+    for m in models_list:
+        if not isinstance(m, dict):
+            print(f'Skipping non-dict entry: {m}')
+            continue
+
         model_id = m.get('model_id') or m.get('model_path')
         if not model_id:
             print('Skipping entry with no model_id')
@@ -39,7 +55,7 @@ def main(dry_run=True):
         else:
             print(f"No existing doc for {model_id}; skipping (no upsert)")
 
-    print(f"Processed {len(data)} entries, changes planned: {changes}")
+    print(f"Processed {len(models_list)} entries, changes planned: {changes}")
 
 if __name__ == '__main__':
     dry = True

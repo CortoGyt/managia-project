@@ -10,15 +10,17 @@ Coordinates:
 from typing import List, Dict, Any
 from app.services.models_config_service import ModelsConfigService
 from app.core.logger import get_logger
+from app.services.base import ServiceBase
 from app.core.exceptions import ValidationException
 
 logger = get_logger(__name__)
 
 
-class AdminService:
+class AdminService(ServiceBase):
     """Service for admin operations with validation and coordination."""
 
     def __init__(self):
+        super().__init__()
         """Initialize with models config service dependency."""
         self.models_config_service = ModelsConfigService()
 

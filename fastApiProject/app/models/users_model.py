@@ -1,12 +1,12 @@
-import re
-
 from bson import ObjectId
-from pydantic import BaseModel, Field, SecretStr, ConfigDict, model_validator, field_validator
+from pydantic import BaseModel, Field, SecretStr, ConfigDict, field_validator, EmailStr
 from typing import Optional, List
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
 from app.core.validators import validate_password
-from app.core.constants import EMAIL_REGEX
 
 ROLES = load_roles(ROLES_FILEPATH)
 DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
@@ -14,33 +14,51 @@ DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
 
 class UserBase(BaseModel):
     """
-    Base model for user data. Contains fields common to all user models.
+    ✅ CLEANED UP User model - Phase 1 Cleanup
+
+    CHANGES:
+    - ❌ REMOVED: group_id — users NO LONGER have direct group reference
+
+    REASON: Users can be in multiple groups (via group_db.membres[])
+    This is the multi-group foundation for future features.
+
+    MongoDB collection: users_db
     """
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
-    email: str = Field(..., description="User's email address (used as login identifier)")
+    email: EmailStr = Field(
+        ...,
+        description="User's email address (login identifier)",
+    )
     hashed_password: str = Field(..., description="Bcrypt-hashed password")
-    is_active: bool = Field(True, description="Whether the user account is active")
-    is_configured: bool = Field(False, description="Whether the user has completed account setup")
-    roles: List[str] = Field(default_factory=lambda: [DEFAULT_ROLE], description="List of roles assigned to the user")
-    organism_id: Optional[str] = Field(default=None, alias="organism", description="ID of the organisation the user belongs to")
-    group_id: Optional[str] = Field(None, description="ID of the group within the organisation (used for Formateur access control)")
+    is_active: bool = Field(True, description="Whether user account is active")
+    is_configured: bool = Field(False, description="Whether user completed setup")
+    roles: List[str] = Field(
+        default_factory=lambda: [DEFAULT_ROLE],
+        description="List of assigned roles"
+    )
+    organism_id: Optional[str] = Field(
+        default=None,
+        alias="organism",
+        description="Organization ID reference"
+    )
+    # ❌ group_id REMOVED — See comment above
 
-    @field_validator('email')
-    def validate_email_field(cls, value):
-        """
-        Validates that the email address is in a correct format.
-        Returns the email lowercased.
-        """
-        if not re.match(EMAIL_REGEX, value.lower()):
-            raise ValueError(f"{value} is not a valid email address")
-        return value.lower()
+    @field_validator('organism_id', mode='before')
+    def validate_organism_id(cls, value):
+        """Convert MongoDB ObjectId to string"""
+        logger.debug(f"[validate_organism_id] Input: {value} (type: {type(value).__name__})")
+        if value is None:
+            return None
+        if isinstance(value, ObjectId):
+            result = str(value)
+            logger.debug(f"  → Converted ObjectId to: {result}")
+            return result
+        return value
 
     @field_validator('roles')
     def validate_role(cls, value):
-        """
-        Validates that all roles are valid roles defined in auth_roles.json.
-        """
+        """Validate all roles exist in ROLES config"""
         if isinstance(value, list):
             for role in value:
                 if role not in ROLES:
@@ -53,19 +71,16 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     """
-    Model for user creation. Password is optional — when omitted the user is
-    created with status PENDING and must set their password via the reset link.
-    hashed_password defaults to 'PENDING' for all new users.
+    Model for user creation.
+    - password is optional (defaults to "PENDING" for CSV imports)
+    - User receives reset link to set their own password
     """
-    hashed_password: str = "PENDING"  # Default to PENDING - will be set for all new users
+    hashed_password: str = "PENDING"
     password: Optional[str] = None
 
     @field_validator('password')
     def validate_password_field(cls, value: str) -> str:
-        """
-        Validates that the password meets security requirements.
-        Returns the validated plain-text password (hashing happens in CRUD).
-        """
+        """Validate password meets security requirements"""
         if value is None:
             return value
         is_valid, error_message = validate_password(value)
@@ -76,32 +91,30 @@ class UserCreate(UserBase):
 
 class UserDisplay(UserBase):
     """
-    Model for displaying user information in API responses. Includes the user ID.
-    hashed_password is excluded from serialization.
+    Model for API responses.
+    - Includes user ID
+    - Excludes hashed_password from serialization
     """
     model_config = ConfigDict(
         populate_by_name=True,
         from_attributes=True,
+        serialize_by_name=True,
         json_schema_extra={
             "example": {
-                "email": "johndoe@example.com",
-                "is_active": False,
+                "email": "john@example.com",
+                "is_active": True,
                 "id": "507f1f77bcf86cd799439011",
-                "roles": ["SuperAdmin"]
+                "roles": ["Formé"],
+                "organism_id": "507f1f77bcf86cd799439010"
             }
         }
     )
 
-    # exclude=True = hashed_password never serialized in API responses
     hashed_password: str = Field(default="", exclude=True)
-
     id: Optional[str] = Field(default=None, alias="_id")
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
-        """
-        Converts a MongoDB ObjectId to string for API responses.
-        """
         if value is None:
             return None
         if isinstance(value, ObjectId):
@@ -110,22 +123,19 @@ class UserDisplay(UserBase):
 
 
 class UserInDB(UserBase):
-    """
-    Model for users as stored in the database. Includes the hashed password as SecretStr.
-    """
+    """Model for users as stored in database"""
     model_config = ConfigDict(
         populate_by_name=True,
         from_attributes=True,
         json_schema_extra={
             "example": {
-                "email": " email@mail.fr",
-                "is_active": False,
+                "email": "john@example.com",
+                "is_active": True,
                 "id": "507f1f77bcf86cd799439011",
-                "roles": ["SuperAdmin"],
-                "hashed_password": "hashed_password_here",
-                "organism_id" : "Isen Ouest"
-            },
-            "title": "UserInDB"
+                "roles": ["Formé"],
+                "hashed_password": "$2b$12$...",
+                "organism_id": "507f1f77bcf86cd799439010"
+            }
         }
     )
 
@@ -133,24 +143,24 @@ class UserInDB(UserBase):
 
 
 class UserUpdate(BaseModel):
-    """
-    Model for partial user updates. All fields are optional.
-    """
+    """Model for partial user updates"""
     model_config = ConfigDict(arbitrary_types_allowed=False)
 
     email: Optional[str] = None
     is_active: Optional[bool] = None
-    roles: Optional[list] = None
-    group_id: Optional[str] = None
+    is_configured: Optional[bool] = None
+    roles: Optional[List[str]] = None
+    # NOTE: organism_id is immutable
 
 
 class PasswordChange(BaseModel):
+    """Model for password change requests"""
     old_password: str
     new_password: str
     confirm_new_password: str
 
     @field_validator('new_password')
-    def validate_new_password(cls, value, info):
+    def validate_password_match(cls, value, info):
         if value != info.data.get('confirm_new_password'):
-            raise ValueError('Passwords do not match')
+            raise ValueError('New passwords do not match')
         return value

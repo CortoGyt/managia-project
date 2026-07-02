@@ -15,7 +15,7 @@ class TestOrganisationLifecycle:
             "code_postal": "75001",
             "contact": "admin@testorg.com"
         }
-        response = client.post("/organisations", json=org_data, headers=headers)
+        response = client.post("/organismes", json=org_data, headers=headers)
         if response.status_code in [200, 201]:
             data = response.json()
             self.test_org_id = data.get("id") or data.get("_id")
@@ -33,14 +33,14 @@ class TestOrganisationLifecycle:
             "nom": f"Org_{id(self)}",
             "adresse": "Street", "ville": "City", "code_postal": "123", "contact": "c@c.com"
         }
-        response = client.post("/organisations", json=new_org, headers=headers)
+        response = client.post("/organismes", json=new_org, headers=headers)
         assert response.status_code in [200, 201]
         doc_tracker.track("organismes", response.json().get("id") or response.json().get("_id"))
 
     def test_create_org_forbidden_for_trainer(self, client, login_tokens):
         """Verify trainers (formateurs) are blocked from creating organizations."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
-        response = client.post("/organisations", json={"nom": "Forbidden Org"}, headers=headers)
+        response = client.post("/organismes", json={"nom": "Forbidden Org"}, headers=headers)
         assert response.status_code in [403, 401]
 
     # --- RETRIEVAL & UPDATES ---
@@ -48,7 +48,7 @@ class TestOrganisationLifecycle:
     def test_get_all_organisations(self, client, login_tokens):
         """Ensure the list of organizations is accessible to staff."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        response = client.get("/organisations", headers=headers)
+        response = client.get("/organismes", headers=headers)
         assert response.status_code == 200
         assert isinstance(response.json(), list)
         assert len(response.json()) >= 1
@@ -58,7 +58,7 @@ class TestOrganisationLifecycle:
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         update_data = {"nom": "Revised Org Name", "ville": "Lyon"}
 
-        response = client.put(f"/organisations/{self.test_org_id}", json=update_data, headers=headers)
+        response = client.put(f"/organismes/{self.test_org_id}", json=update_data, headers=headers)
         assert response.status_code in [200, 204]
 
     # --- GROUP MANAGEMENT ---
@@ -69,20 +69,20 @@ class TestOrganisationLifecycle:
 
         # 1. Add Group
         group_res = client.post(
-            f"/organisations/{self.test_org_id}/groups",
-            json={"name": "Beta Group"},
+            f"/organismes/{self.test_org_id}/groups",
+            json={"name": "Beta Group", "organism_id": self.test_org_id},
             headers=headers
         )
         assert group_res.status_code in [200, 201]
 
         # 2. Get Groups
-        get_res = client.get(f"/organisations/{self.test_org_id}/groups", headers=headers)
+        get_res = client.get(f"/organismes/{self.test_org_id}/groups", headers=headers)
         assert get_res.status_code == 200
         assert any(g.get("name") == "Beta Group" for g in get_res.json())
 
         # 3. Delete Group
         del_res = client.delete(
-            f"/organisations/{self.test_org_id}/groups/Beta Group",
+            f"/organismes/{self.test_org_id}/groups/Beta Group",
             headers=headers
         )
         assert del_res.status_code in [200, 204]
@@ -93,5 +93,5 @@ class TestOrganisationLifecycle:
         """Ensure proper error handling for missing resources."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         fake_id = "507f1f77bcf86cd799439011"
-        response = client.delete(f"/organisations/{fake_id}", headers=headers)
+        response = client.delete(f"/organismes/{fake_id}", headers=headers)
         assert response.status_code == 404

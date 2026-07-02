@@ -15,9 +15,9 @@ def test_mailservice_send_invite(monkeypatch):
         called["html"] = html
         return {"dryrun_path": "/tmp/fake.html", "meta": {"to": to}}
 
-    monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
+    monkeypatch.setattr("fastApiProject.app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
 
-    from app.services.mail_service import MailService
+    from fastApiProject.app.services.mail_service import MailService
 
     svc = MailService()
     res = svc.send_invite("user@example.com", "TestSession")
@@ -42,9 +42,9 @@ def test_userservice_password_reset_calls_resend(monkeypatch):
         called["html"] = html
         return {"dryrun_path": "/tmp/fake.html", "meta": {"to": to}}
 
-    monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
+    monkeypatch.setattr("fastApiProject.app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
 
-    from app.services.user_service import UserService
+    from fastApiProject.app.services.user_service import UserService
 
     svc = UserService()
     svc._send_password_reset_email("resetme@example.com")

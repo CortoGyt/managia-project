@@ -1,10 +1,12 @@
 from typing import List
 from app.models.documentation_model import DocDisplay
-from app.crud.documentation_crud import DocCRUD
+from app.services.base import ServiceBase
+from app.crud.documentation_crud import DocumentationCRUD
 
-class DocumentationService:
+class DocumentationService(ServiceBase):
     def __init__(self):
-        self.crud = DocCRUD()
+        super().__init__()
+        self.crud = DocumentationCRUD()
 
     def get_all_docs(self) -> List[DocDisplay]:
         return self.crud.get_all_docs()
