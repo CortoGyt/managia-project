@@ -72,6 +72,8 @@ jobs:
             git stash
             git fetch --prune
             git pull origin prod
+            # Switch to prod environment (.env.prod → .env)
+            ./fastApiProject/scripts/switch-env.sh prod
             # Build with no cache to get fresh images
             docker compose build --no-cache
             # Recreate all containers on the same network
