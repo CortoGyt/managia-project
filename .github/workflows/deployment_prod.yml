@@ -70,7 +70,7 @@ jobs:
             cd ~/managia-project
             git fetch --prune
             git pull origin prod
-            docker compose up --build -d
+            docker compose up --build --no-cache -d
           EOF
 
       - name: Restart all services and recreate networks after deployment
