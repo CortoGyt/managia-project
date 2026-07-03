@@ -74,6 +74,7 @@ jobs:
             git pull origin prod
             # Build with no cache to get fresh images
             docker compose build --no-cache
-            # Start containers
+            # Recreate all containers on the same network
+            docker compose down
             docker compose up -d
           EOF
