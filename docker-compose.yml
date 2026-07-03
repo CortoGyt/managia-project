@@ -48,11 +48,6 @@ services:
       - frontend-network
     env_file:
       - ./fastApiProject/.env
-    environment:
-      # Ensure critical API keys are always passed
-      EDEN_API_KEY: ${EDEN_API_KEY:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      MAILGUN_API_KEY: ${MAILGUN_API_KEY:-}
     logging:
       driver: json-file
       options:
