@@ -1,98 +1,70 @@
 name: prod_deployment
 
 on:
-  push:
-    branches:
-      - "prod"
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
 
 jobs:
   deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'prod' }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
 
-      - name: Deploy application via SSH
+      - name: Build env file and deploy
         env:
           EDEN_API_KEY_PROD: ${{ secrets.EDEN_API_KEY }}
-          SECRET_KEY_PROD: ${{ secrets.SECRET_KEY_PROD }}  # pragma: allowlist secret
+          SECRET_KEY_PROD: ${{ secrets.SECRET_KEY_PROD }} # pragma: allowlist secret
           SUPERADMIN_EMAIL_PROD: ${{ secrets.SUPERADMIN_EMAIL }}
-          SUPERADMIN_PASSWORD_PROD: ${{ secrets.SUPERADMIN_PASSWORD }}
+          SUPERADMIN_PASSWORD_PROD: ${{ secrets.SUPERADMIN_PASSWORD }} # pragma: allowlist secret
         run: |
-          # Create .env.prod locally
-          cat > /tmp/env.prod << 'ENVFILE'
-          APP_ENV=prod
-          HTTPS_ENABLED=false
-          DEBUG=false
-          LOG_LEVEL=INFO
-          ALGORITHM=HS256
-          ACCESS_TOKEN_EXPIRE_MINUTES=300
-          MONGO_USERNAME=isen
-          MONGO_PASSWORD=supersecur
-          MONGO_DATABASE=managia
-          MONGO_DB=managia
-          MONGO_HOST=mongodb
-          MONGO_PORT=27017
-          REDIS_HOST=redis
-          REDIS_PORT=6379
-          ALLOWED_ORIGINS=http://16.192.3.43
-          NODE_ENV=production
-          ENVFILE
+          set -euo pipefail
 
-          # Append secrets
-          echo "SECRET_KEY=${SECRET_KEY_PROD}" >> /tmp/env.prod
-          echo "EDEN_API_KEY=${EDEN_API_KEY_PROD}" >> /tmp/env.prod
-          echo "SUPERADMIN_EMAIL=${SUPERADMIN_EMAIL_PROD}" >> /tmp/env.prod
-          echo "SUPERADMIN_PASSWORD=${SUPERADMIN_PASSWORD_PROD}" >> /tmp/env.prod
-
-          # Deploy via SSH
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
+            set -e
             cd ~/managia-project
             git stash
             git fetch --prune
             git pull origin prod
           DEPLOY
 
-          # Copy .env.prod to EC2
-          scp /tmp/env.prod ubuntu@${{ secrets.EC2_HOST }}:~/managia-project/fastApiProject/.env.prod
+          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} \
+            "cd ~/managia-project && \
+             cp fastApiProject/.env fastApiProject/.env.bak && \
+             sed -i '/^EDEN_API_KEY=/d;/^SECRET_KEY=/d;/^SUPERADMIN_EMAIL=/d;/^SUPERADMIN_PASSWORD=/d;/^APP_ENV=/d;/^NODE_ENV=/d;/^ALLOWED_ORIGINS=/d' fastApiProject/.env && \
+             printf 'APP_ENV=prod\nNODE_ENV=production\nALLOWED_ORIGINS=http://16.192.3.43\n' >> fastApiProject/.env && \
+             printf 'EDEN_API_KEY=%s\n' '${EDEN_API_KEY_PROD}' >> fastApiProject/.env && \
+             printf 'SECRET_KEY=%s\n' '${SECRET_KEY_PROD}' >> fastApiProject/.env && \
+             printf 'SUPERADMIN_EMAIL=%s\n' '${SUPERADMIN_EMAIL_PROD}' >> fastApiProject/.env && \
+             printf 'SUPERADMIN_PASSWORD=%s\n' '${SUPERADMIN_PASSWORD_PROD}' >> fastApiProject/.env"
 
-          # Complete deployment
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
+            set -e
             cd ~/managia-project
-            ./fastApiProject/scripts/switch-env.sh prod
-            if ! grep -q "^EDEN_API_KEY=" fastApiProject/.env; then
-              echo "ERROR: EDEN_API_KEY not loaded"
-              exit 1
-            fi
+            grep -q '^EDEN_API_KEY=' fastApiProject/.env
             docker compose build --no-cache
             docker compose down -v
             docker network prune -f
-            sleep 2
             docker compose up -d
           DEPLOY
 
       - name: Verify deployment and services
         run: |
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
+          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'VERIFY'
+            set -e
             cd ~/managia-project
-            echo "Waiting for services to stabilize..."
             sleep 10
-
-            echo "✓ Verifying services..."
             docker compose ps
-
-            echo "✓ Checking backend network..."
-            docker network inspect backend-network | grep -A10 "Containers" || echo "Warning: backend-network issue"
-
-            echo "✓ Testing API health endpoint..."
-            sleep 5
-            curl -v http://localhost/api/health || echo "Health check failed (services may still be starting)"
-
-            echo "✓ Deployment complete"
-          EOF
+            docker network inspect backend-network | grep -A10 'Containers' || true
+            curl -fsS http://localhost/api/health
+          VERIFY
