@@ -161,15 +161,18 @@ class UserService(ServiceBase):
             return self._format_many(filtered)
 
         if "Formateur" in roles:
-            group = current_user_obj.get("group_id")
-            if not group:
+            formateur_id = str(current_user_obj.get("_id", ""))
+            group_col = self.get_collection("group_db")
+            formateur_group = group_col.find_one({"membres": {"$in": [formateur_id]}})
+            if not formateur_group:
                 raise HTTPException(status_code=400, detail="Current user has no group assigned")
+            member_ids = set(formateur_group.get("membres", []))
             filtered = []
             for u in all_users:
-                same_group = u.get("group_id") == group
+                in_group = str(u.get("_id", "")) in member_ids
                 not_superadmin = "SuperAdmin" not in u.get("roles", [])
                 not_admin = "Admin" not in u.get("roles", [])
-                if same_group and not_superadmin and not_admin:
+                if in_group and not_superadmin and not_admin:
                     filtered.append(u)
             return self._format_many(filtered)
 
