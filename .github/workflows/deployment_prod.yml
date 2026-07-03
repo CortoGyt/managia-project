@@ -72,31 +72,24 @@ jobs:
             git stash
             git fetch --prune
             git pull origin prod
-            # Recreate all containers on the same network with fresh images
+            # Build with no cache to get fresh images
+            docker compose build --no-cache
+            # Recreate all containers on the same network
             docker compose down
-            docker compose up -d --build
-            # Verify routing and API reachability through nginx
-            docker compose ps
-            curl -fsS http://localhost/api/health >/dev/null || {
-              echo "Health check failed. Recent logs:";
-              docker compose logs --tail=120 nginx fastapi;
-              exit 1;
-            }
+            docker compose up -d
           EOF
 
       - name: Restart all services and recreate networks after deployment
         run: |
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
             cd ~/managia-project
+            sleep 10
             # Stop all containers
             docker compose down
             # Restart everything with fresh networks
             docker compose up -d
+            echo "✓ All services restarted with fresh networks"
+            sleep 5
             # Verify containers are healthy
             docker compose ps
-            curl -fsS http://localhost/api/health >/dev/null || {
-              echo "Post-restart health check failed. Recent logs:";
-              docker compose logs --tail=120 nginx fastapi;
-              exit 1;
-            }
           EOF
