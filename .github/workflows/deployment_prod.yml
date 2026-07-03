@@ -72,3 +72,18 @@ jobs:
             git pull origin prod
             docker compose up --build -d
           EOF
+
+      - name: Restart all services and recreate networks after deployment
+        run: |
+          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
+            cd ~/managia-project
+            sleep 10
+            # Stop all containers
+            docker compose down
+            # Restart everything with fresh networks
+            docker compose up -d
+            echo "✓ All services restarted with fresh networks"
+            sleep 5
+            # Verify containers are healthy
+            docker compose ps
+          EOF
