@@ -72,8 +72,31 @@ jobs:
             git stash
             git fetch --prune
             git pull origin prod
+
+            # Verify .env.prod exists and has API key
+            if [[ ! -f "fastApiProject/.env.prod" ]]; then
+              echo "ERROR: .env.prod not found!"
+              exit 1
+            fi
+
+            if ! grep -q "^EDEN_API_KEY=" fastApiProject/.env.prod; then
+              echo "ERROR: EDEN_API_KEY not in .env.prod!"
+              exit 1
+            fi
+
             # Switch to prod environment (.env.prod → .env)
             ./fastApiProject/scripts/switch-env.sh prod
+
+            # Verify .env was created and has the key
+            if ! grep -q "^EDEN_API_KEY=" fastApiProject/.env; then
+              echo "ERROR: EDEN_API_KEY not in .env after switch!"
+              echo "Contents of .env:"
+              cat fastApiProject/.env | head -100
+              exit 1
+            fi
+
+            echo "✓ Environment switched successfully"
+
             # Build with no cache to get fresh images
             docker compose build --no-cache
             # Recreate all containers on the same network
@@ -86,12 +109,26 @@ jobs:
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
             cd ~/managia-project
             sleep 10
-            # Stop all containers
-            docker compose down
-            # Restart everything with fresh networks
+            # Aggressive network rebuild
+            docker compose down -v
+            docker network prune -f
+            sleep 3
+            # Verify networks are cleaned
+            echo "Active networks before rebuild:"
+            docker network ls | grep -E "(backend|frontend)" || echo "Networks cleaned"
+            # Bring up fresh
             docker compose up -d
-            echo "✓ All services restarted with fresh networks"
             sleep 5
-            # Verify containers are healthy
+            echo "✓ Services restarted with fresh networks"
+            # Verify networks connected
+            echo "Verifying backend-network:"
+            docker network inspect backend-network | grep -A5 "Containers" || echo "Network issue"
+            echo "Verifying frontend-network:"
+            docker network inspect frontend-network | grep -A5 "Containers" || echo "Network issue"
+            # Check container status
             docker compose ps
+            # Test API health
+            sleep 5
+            echo "Testing API health endpoint..."
+            curl -v http://localhost/api/health || echo "Health check failed"
           EOF
