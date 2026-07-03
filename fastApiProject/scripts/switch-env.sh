@@ -41,16 +41,15 @@ if [[ ! -f "$TEMPLATE_FILE" ]]; then
     exit 1
 fi
 
-# Backup current .env
-if [[ -f "fastApiProject/.env" ]]; then
-    BACKUP_FILE="fastApiProject/.env.backup.$(date +%Y%m%d-%H%M%S)"
-    cp "fastApiProject/.env" "$BACKUP_FILE"
-    echo "✓ Backed up current .env to $BACKUP_FILE"
-fi
-
 # Copy template to .env
 cp "$TEMPLATE_FILE" "fastApiProject/.env"
 echo "✓ Switched to APP_ENV=$APP_ENV"
+
+# For dev: Fix MONGO_HOST to use 'mongodb' (Docker service name) instead of localhost
+if [[ "$APP_ENV" == "dev" ]]; then
+    sed -i 's/^MONGO_HOST=localhost/MONGO_HOST=mongodb/' "fastApiProject/.env"
+    echo "✓ Fixed MONGO_HOST for Docker: localhost → mongodb"
+fi
 
 # Show key differences
 echo ""
