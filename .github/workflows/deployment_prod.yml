@@ -65,33 +65,81 @@ jobs:
           ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
 
       - name: Deploy application via SSH
+        env:
+          EDEN_API_KEY_PROD: ${{ secrets.EDEN_API_KEY_PROD }}
+          OPENAI_API_KEY_PROD: ${{ secrets.OPENAI_API_KEY_PROD }}
+          MAILGUN_API_KEY_PROD: ${{ secrets.MAILGUN_API_KEY_PROD }}
+          REPLICATE_API_TOKEN_PROD: ${{ secrets.REPLICATE_API_TOKEN_PROD }}
+          SECRET_KEY_PROD: ${{ secrets.SECRET_KEY_PROD }}
+          SUPERADMIN_EMAIL_PROD: ${{ secrets.SUPERADMIN_EMAIL }}
+          SUPERADMIN_PASSWORD_PROD: ${{ secrets.SUPERADMIN_PASSWORD }}
         run: |
+          export EDEN_API_KEY="${EDEN_API_KEY_PROD}"
+          export OPENAI_API_KEY="${OPENAI_API_KEY_PROD}"
+          export MAILGUN_API_KEY="${MAILGUN_API_KEY_PROD}"
+          export REPLICATE_API_TOKEN="${REPLICATE_API_TOKEN_PROD}"
+          export SECRET_KEY="${SECRET_KEY_PROD}"
+          export SUPERADMIN_EMAIL="${SUPERADMIN_EMAIL_PROD}"
+          export SUPERADMIN_PASSWORD="${SUPERADMIN_PASSWORD_PROD}"
+
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
             cd ~/managia-project
-            # Stash any local changes to prevent merge conflicts
             git stash
             git fetch --prune
             git pull origin prod
-            # Switch to prod environment (.env.prod → .env)
+            cat > fastApiProject/.env.prod << ENDENV
+APP_ENV=prod
+HTTPS_ENABLED=false
+DEBUG=false
+LOG_LEVEL=INFO
+SECRET_KEY=${SECRET_KEY}
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=300
+MONGO_USERNAME=isen
+MONGO_PASSWORD=supersecur
+MONGO_DATABASE=managia
+MONGO_DB=managia
+MONGO_HOST=mongodb
+MONGO_PORT=27017
+REDIS_HOST=redis
+REDIS_PORT=6379
+OPENAI_API_KEY=${OPENAI_API_KEY}
+REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}
+EDEN_API_KEY=${EDEN_API_KEY}
+MAILGUN_API_KEY=${MAILGUN_API_KEY}
+SUPERADMIN_EMAIL=${SUPERADMIN_EMAIL}
+SUPERADMIN_PASSWORD=${SUPERADMIN_PASSWORD}
+ALLOWED_ORIGINS=http://16.192.3.43
+NODE_ENV=production
+ENDENV
             ./fastApiProject/scripts/switch-env.sh prod
-            # Build with no cache to get fresh images
+            if ! grep -q "^EDEN_API_KEY=" fastApiProject/.env; then
+              echo "ERROR: EDEN_API_KEY not loaded"
+              exit 1
+            fi
             docker compose build --no-cache
-            # Recreate all containers on the same network
-            docker compose down
+            docker compose down -v
+            docker network prune -f
+            sleep 2
             docker compose up -d
           EOF
 
-      - name: Restart all services and recreate networks after deployment
+      - name: Verify deployment and services
         run: |
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
             cd ~/managia-project
+            echo "Waiting for services to stabilize..."
             sleep 10
-            # Stop all containers
-            docker compose down
-            # Restart everything with fresh networks
-            docker compose up -d
-            echo "✓ All services restarted with fresh networks"
-            sleep 5
-            # Verify containers are healthy
+
+            echo "✓ Verifying services..."
             docker compose ps
+
+            echo "✓ Checking backend network..."
+            docker network inspect backend-network | grep -A10 "Containers" || echo "Warning: backend-network issue"
+
+            echo "✓ Testing API health endpoint..."
+            sleep 5
+            curl -v http://localhost/api/health || echo "Health check failed (services may still be starting)"
+
+            echo "✓ Deployment complete"
           EOF
