@@ -68,7 +68,12 @@ jobs:
         run: |
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'EOF'
             cd ~/managia-project
+            # Stash any local changes to prevent merge conflicts
+            git stash
             git fetch --prune
             git pull origin prod
-            docker compose up --build -d
+            # Build with no cache to get fresh images
+            docker compose build --no-cache
+            # Start containers
+            docker compose up -d
           EOF
