@@ -67,7 +67,7 @@ class AuthService(ServiceBase):
                 detail="Le lien d'activation est invalide ou a expiré.",
             )
 
-        users_col = self.get_collection("users")
+        users_col = self.get_collection("users_db")
         user = users_col.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="Utilisateur non trouvé.")

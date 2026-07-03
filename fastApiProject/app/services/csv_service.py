@@ -552,7 +552,7 @@ class CsvService(ServiceBase):
                         "organism_id": str(org_id),
                         "created_at": datetime.utcnow(),
                     },
-                    "$set": {"membres": group_user_ids},
+                    "$set": {"membres": group_user_ids, "name": groupe},
                 },
                 upsert=True,
                 session=session,
