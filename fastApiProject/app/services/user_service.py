@@ -181,6 +181,57 @@ class UserService(ServiceBase):
 
         raise HTTPException(status_code=403, detail="Not authorized to view users")
 
+    def get_accessible_users_enhanced(self, current_user_email: str) -> List['UserDisplayEnhanced']:
+        """
+        Return accessible users with enhanced details: organization name and group names.
+        Used for user management pages requiring richer context.
+        """
+        from app.models.users_model import UserDisplayEnhanced
+
+        # Get base accessible users
+        accessible_users = self.get_accessible_users(current_user_email)
+
+        # Collections for lookups
+        organismes_col = self.get_collection("organismes_db")
+        group_col = self.get_collection("group_db")
+        users_col = self.get_collection("users_db")
+
+        # Build map: user_id → group_names
+        user_groups_map = {}  # user_id (string) → [group_names]
+        for group in group_col.find({}):
+            group_name = group.get("nom_identifiant", group.get("name", "Unknown"))
+            for member_id in group.get("membres", []):
+                member_str = str(member_id)
+                if member_str not in user_groups_map:
+                    user_groups_map[member_str] = []
+                user_groups_map[member_str].append(group_name)
+
+        # Enhance each user with org name and group names
+        enhanced = []
+        for user in accessible_users:
+            user_dict = user.model_dump(by_alias=False)
+
+            # Fetch organization name
+            org_name = None
+            if user.organism_id:
+                org = organismes_col.find_one({"_id": to_object_id(user.organism_id)})
+                if org:
+                    org_name = org.get("nom", "Unknown Organization")
+
+            # Get group names for this user
+            group_names = user_groups_map.get(str(user.id), [])
+
+            # Create enhanced user
+            enhanced_user = UserDisplayEnhanced(
+                **user_dict,
+                organism_name=org_name,
+                group_names=group_names
+            )
+            enhanced.append(enhanced_user)
+
+        logger.debug(f"get_accessible_users_enhanced: Returned {len(enhanced)} users with organization and group details")
+        return enhanced
+
     # --- Write operations ---
 
     def create_user(self, user_data: UserCreate) -> UserDisplay:

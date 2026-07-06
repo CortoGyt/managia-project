@@ -139,6 +139,17 @@ const RegisterForm = () => {
               )}
             />
 
+            {/* Password requirements */}
+            <div className="p-3 rounded bg-blue-50 border border-blue-200">
+              <p className="text-sm font-semibold text-blue-900 mb-2">Le mot de passe doit contenir:</p>
+              <ul className="text-sm text-blue-800 space-y-1">
+                <li>✓ Au moins 6 caractères</li>
+                <li>✓ Au moins une lettre majuscule</li>
+                <li>✓ Au moins une lettre minuscule</li>
+                <li>✓ Au moins un chiffre</li>
+              </ul>
+            </div>
+
             <FormField
               control={form.control}
               name="confirmPassword"

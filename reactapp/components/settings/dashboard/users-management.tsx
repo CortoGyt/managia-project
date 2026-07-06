@@ -420,6 +420,8 @@ const UsersManagementContent: React.FC = () => {
                 <tr>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Email</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Roles</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Organization</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Groups</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Status</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Actions</th>
                 </tr>
@@ -463,6 +465,24 @@ const UsersManagementContent: React.FC = () => {
                             </span>
                           ))}
                         </div>
+                      )}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <p className="text-sm">{user.organism_name || "-"}</p>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      {user.group_names && user.group_names.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {user.group_names.map((group) => (
+                            <span key={group} className="inline-block px-2 py-1 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded">
+                              {group}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-500">-</p>
                       )}
                     </td>
 

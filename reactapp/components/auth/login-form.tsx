@@ -65,7 +65,7 @@ const LoginForm = () => {
         router.push("/dashboard");
       } else {
         const result = await response.json();
-        setError(result.message || "An error occurred. Please try again.");
+        setError(result.detail || result.message || "An error occurred. Please try again.");
       }
     } catch (err) {
       setError("An error occurred. Please try again.");
@@ -87,6 +87,11 @@ const LoginForm = () => {
           onSubmit={form.handleSubmit(handleSubmit)}
           className="space-y-6"
         >
+          {error && (
+            <div className="p-3 rounded bg-red-100 text-red-600 text-sm font-medium">
+              {error}
+            </div>
+          )}
           <div className="space-y-4">
             <FormField
               control={form.control}
@@ -114,6 +119,15 @@ const LoginForm = () => {
                 </FormItem>
               )}
             />
+
+            {/* Password requirements reference */}
+            <div className="p-2 rounded bg-gray-50 border border-gray-200">
+              <p className="text-xs font-semibold text-gray-700 mb-1">Password Requirements:</p>
+              <ul className="text-xs text-gray-600 space-y-0.5">
+                <li>• At least 6 characters</li>
+                <li>• One uppercase letter, one lowercase letter, one digit</li>
+              </ul>
+            </div>
           </div>
           <Button type="submit" className="w-full font-semibold bg-black hover:bg-gradient-to-r from-emerald-600 to-blue-500 text-slate-300 hover:text-black" disabled={loading}>
             {loading ? "Loading..." : "Login"}

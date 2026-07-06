@@ -42,6 +42,14 @@ class UserBase(BaseModel):
         alias="organism",
         description="Organization ID reference"
     )
+    prenom: Optional[str] = Field(
+        default=None,
+        description="User's first name"
+    )
+    nom: Optional[str] = Field(
+        default=None,
+        description="User's last name"
+    )
     # ❌ group_id REMOVED — See comment above
 
     @field_validator('organism_id', mode='before')
@@ -120,6 +128,25 @@ class UserDisplay(UserBase):
         if isinstance(value, ObjectId):
             return str(value)
         return value
+
+
+class UserDisplayEnhanced(UserDisplay):
+    """
+    Enhanced user response model with organization and group details.
+    Used for user management pages where additional context is needed.
+
+    Extends UserDisplay with:
+    - organism_name: Human-readable organization name
+    - group_names: List of human-readable group names (user can be in multiple groups)
+    """
+    organism_name: Optional[str] = Field(
+        default=None,
+        description="Organization name (from organismes collection)"
+    )
+    group_names: List[str] = Field(
+        default_factory=list,
+        description="List of group names user belongs to (from group_db collection)"
+    )
 
 
 class UserInDB(UserBase):

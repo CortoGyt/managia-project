@@ -73,7 +73,7 @@ class TestVideoFlow:
                 if v1 and v2:
                     assert v1 >= v2
 
-    def test_delete_video(self, client, login_tokens, mongo_access, formateur_credentials):
+    def test_delete_video(self, client, login_tokens, mongo_access, formateur_credentials, doc_tracker):
         """Manually insert a video doc and test its deletion."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -93,6 +93,7 @@ class TestVideoFlow:
 
         result = mongo_access.video_collection.insert_one(test_doc)
         video_id = str(result.inserted_id)
+        doc_tracker.track("video_db", result.inserted_id)
 
         response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]

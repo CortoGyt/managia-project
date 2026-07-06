@@ -1,5 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, Literal
+from datetime import datetime
 from app.core.validators import validate_password
 
 
@@ -54,4 +55,5 @@ class AdminDisplay(BaseModel):
     prenom: Optional[str] = None
     nom: Optional[str] = None
     is_active: bool
-    created_at: Optional[str] = None
+    is_primary: Optional[bool] = None
+    created_at: Optional[datetime] = None

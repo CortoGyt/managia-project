@@ -45,7 +45,13 @@ class CsvService(ServiceBase):
 
 
     def process_preview(self, filename: str, content: bytes) -> dict:
-        """Validate, parse and return a grouped preview of the CSV."""
+        """
+        Validate, parse and return a grouped preview of the CSV.
+
+        Validates that all formateurs exist in the database before returning preview.
+        If any formateurs are missing, returns validation report instead of preview.
+        This prevents silent skipping of students when formateur is not found.
+        """
         self._validate_file_format(filename)
         self._validate_file_size(filename, content)
         df = self._parse_csv(filename, content)
@@ -56,11 +62,32 @@ class CsvService(ServiceBase):
 
         logger.info(f"CSV processed successfully: {len(grouped_data)} rows, {invalid_count} invalid emails")
 
+        # Validate all formateurs exist in database
+        validation_result = self._validate_formateurs(grouped_data)
+
+        if not validation_result["success"]:
+            logger.warning(
+                f"CSV formateur validation failed: {validation_result['missing_count']} missing formateurs, "
+                f"{validation_result['affected_eleves']} affected students"
+            )
+            # Return validation report instead of preview
+            return {
+                "success": False,
+                "count": len(grouped_data),
+                "invalid_emails": invalid_count,
+                "preview": [],  # Empty preview when validation fails
+                "errors": [],
+                "formateurs_validation": validation_result["report"],
+            }
+
+        logger.info("All formateurs validated successfully")
         return {
             "success": True,
             "count": len(grouped_data),
             "invalid_emails": invalid_count,
             "preview": grouped_data,
+            "errors": [],
+            "formateurs_validation": None,
         }
 
 
@@ -355,6 +382,114 @@ class CsvService(ServiceBase):
                 })
 
         return grouped_data
+
+
+    def _validate_formateurs(self, grouped_data: List[dict]) -> dict:
+        """
+        Validate that all formateurs in the CSV exist in the users_db collection.
+
+        Returns dict with:
+        - success: bool
+        - missing_count: int
+        - affected_eleves: int
+        - report: FormateursValidationReport (if missing formateurs found)
+
+        Pattern: mirrors migration script dry-run validation before applying changes.
+        If any formateur missing, import is rejected at preview stage - nothing partial
+        reaches confirm stage.
+        """
+        from app.models.csv_models import (
+            FormateursValidationError,
+            FormateursValidationReport,
+            AffectedGroup,
+        )
+
+        # Extract unique formateur emails from grouped data
+        formateur_emails_to_groups: dict = {}  # email -> {groupe -> eleve_count}
+
+        for row in grouped_data:
+            if row.get("type") == "formateur":
+                formateur_email = row.get("Formateur_mail", "").strip().lower()
+                groupe = row.get("Groupe", "").strip()
+
+                if formateur_email and groupe:
+                    if formateur_email not in formateur_emails_to_groups:
+                        formateur_emails_to_groups[formateur_email] = {}
+                    if groupe not in formateur_emails_to_groups[formateur_email]:
+                        formateur_emails_to_groups[formateur_email][groupe] = 0
+
+        # Count eleves per groupe
+        eleves_per_groupe: dict = {}  # groupe -> count
+        for row in grouped_data:
+            if row.get("type") == "eleve":
+                groupe = row.get("Groupe", "").strip()
+                if groupe:
+                    eleves_per_groupe[groupe] = eleves_per_groupe.get(groupe, 0) + 1
+
+        # Batch-fetch formateurs from database
+        unique_emails = list(formateur_emails_to_groups.keys())
+        if not unique_emails:
+            # No formateurs in CSV
+            logger.debug("No formateurs found in CSV data")
+            return {"success": True, "missing_count": 0, "affected_eleves": 0, "report": None}
+
+        users_col = self.db.users_db
+        existing_formateurs = set()
+        for user in users_col.find({"email": {"$in": unique_emails}}):
+            existing_formateurs.add(user["email"].lower())
+
+        logger.debug(f"Found {len(existing_formateurs)} existing formateurs out of {len(unique_emails)}")
+
+        # Identify missing formateurs
+        missing_formateurs = []
+        total_affected_eleves = 0
+        total_affected_groups = 0
+
+        for formateur_email in unique_emails:
+            if formateur_email not in existing_formateurs:
+                # Formateur missing - collect affected groups and eleve count
+                groups_data = formateur_emails_to_groups[formateur_email]
+                affected_groups_list = []
+                formateur_total_eleves = 0
+
+                for groupe_name, _ in groups_data.items():
+                    eleve_count = eleves_per_groupe.get(groupe_name, 0)
+                    if eleve_count > 0:
+                        affected_groups_list.append(
+                            AffectedGroup(groupe_name=groupe_name, eleve_count=eleve_count)
+                        )
+                        formateur_total_eleves += eleve_count
+                        total_affected_groups += 1
+
+                if affected_groups_list:
+                    missing_formateurs.append(
+                        FormateursValidationError(
+                            formateur_email=formateur_email,
+                            affected_groups=affected_groups_list,
+                            total_eleves=formateur_total_eleves,
+                        )
+                    )
+                    total_affected_eleves += formateur_total_eleves
+
+        if missing_formateurs:
+            report = FormateursValidationReport(
+                missing_formateurs=missing_formateurs,
+                total_missing_formateurs=len(missing_formateurs),
+                total_affected_eleves=total_affected_eleves,
+                total_affected_groups=total_affected_groups,
+            )
+            logger.warning(
+                f"Formateur validation failed: {len(missing_formateurs)} missing, "
+                f"{total_affected_eleves} students in {total_affected_groups} groups affected"
+            )
+            return {
+                "success": False,
+                "missing_count": len(missing_formateurs),
+                "affected_eleves": total_affected_eleves,
+                "report": report,
+            }
+
+        return {"success": True, "missing_count": 0, "affected_eleves": 0, "report": None}
 
 
     def _group_by_groupe(self, data: List[dict], summary: dict) -> dict:
