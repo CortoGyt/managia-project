@@ -7,6 +7,9 @@ on:
 
 jobs:
   deploy:
+    # ⚠️ IMPORTANT: CD only triggers when CI passes ON PROD BRANCH
+    # - Condition checks: CI workflow succeeded AND head_branch is 'prod' (not dev/staging)
+    # - This prevents accidental prod deployments from dev branch pushes
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'prod' }}
     runs-on: ubuntu-latest
 
