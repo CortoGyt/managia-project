@@ -33,29 +33,16 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
         f"TEST-G1,DOE,John,{formateur_email},DUPONT,Jean,{eleve_email}\n"
     )
 
-    # Upload for preview
+    # Upload for preview - expect validation failure (formateur missing)
     files = {"file": ("test.csv", csv_content, "text/csv")}
     resp = client.post("/api/users/import/process", headers=headers_superadmin, files=files)
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert data.get("success") is True
-    preview = data.get("preview")
-    assert isinstance(preview, list) and len(preview) >= 1
-
-    # First confirm should report missing formateur error
-    resp_confirm = client.post("/api/users/import/confirm", headers=headers_superadmin, json=preview)
-    assert resp_confirm.status_code == 200, resp_confirm.text
-    confirm_data = resp_confirm.json()
-    assert confirm_data.get("success") is True
-    # Expect at least one structured error about missing formateur
-    errors = confirm_data.get("errors") or []
-    error_messages = []
-    for e in errors:
-        if isinstance(e, dict):
-            error_messages.append(str(e.get("error_message", "")))
-        else:
-            error_messages.append(str(e))
-    assert any("Formateur does not exist" in msg for msg in error_messages), f"Expected missing formateur error, got {error_messages}"
+    # Should fail validation because formateur doesn't exist
+    assert data.get("success") is False
+    validation_report = data.get("formateurs_validation")
+    assert validation_report is not None
+    assert validation_report.get("total_missing_formateurs", 0) >= 1
 
     # Create the missing formateur directly in the database (bypass management API
     # which may enforce organization restrictions in some environments).
@@ -71,7 +58,17 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     created_db = mongo_access.users_collection.find_one({"_id": res_user.inserted_id})
     assert created_db is not None
 
-    # Re-run confirm with same preview - should succeed and create eleve and group
+    # Re-upload CSV for preview now that formateur exists
+    files = {"file": ("test.csv", csv_content, "text/csv")}
+    resp2 = client.post("/api/users/import/process", headers=headers_superadmin, files=files)
+    assert resp2.status_code == 200, resp2.text
+    data2 = resp2.json()
+    # Should succeed now that formateur exists
+    assert data2.get("success") is True
+    preview = data2.get("preview")
+    assert isinstance(preview, list) and len(preview) >= 1
+
+    # Confirm import with the valid preview - should succeed and create eleve and group
     resp_confirm2 = client.post("/api/users/import/confirm", headers=headers_superadmin, json=preview)
     assert resp_confirm2.status_code == 200, resp_confirm2.text
     confirm2 = resp_confirm2.json()
