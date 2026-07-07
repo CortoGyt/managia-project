@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/darkmode/theme-provider';
 import { UserProvider } from '@/components/user/UserContext';
 import { LayoutProps } from '@/types';
 import { PromptProvider } from '@/src/hooks/PromptContext';
+import { QueryProvider } from '@/components/providers/QueryProvider';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -26,11 +27,13 @@ export default function RootLayout({ children }: LayoutProps) {
           enableSystem={true}
           disableTransitionOnChange
         >
-          <UserProvider>
-            <PromptProvider>
-              {children}
-            </PromptProvider>
-          </UserProvider>
+          <QueryProvider>
+            <UserProvider>
+              <PromptProvider>
+                {children}
+              </PromptProvider>
+            </UserProvider>
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>
