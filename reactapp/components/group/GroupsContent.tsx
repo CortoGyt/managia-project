@@ -44,13 +44,13 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
   return (
     <div className="w-full">
       {/* Tab Navigation */}
-      <div className="flex border-b bg-gray-50">
+      <div className="flex border-b bg-gray-50 dark:bg-gray-800 dark:border-gray-700">
         <button
           onClick={() => setActiveTab('list')}
           className={`px-4 py-2 font-medium text-sm transition-colors ${
             activeTab === 'list'
-              ? 'border-b-2 border-blue-500 text-blue-600'
-              : 'text-gray-700 hover:text-gray-900'
+              ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
+              : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
           }`}
         >
           Groups
@@ -59,8 +59,8 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
           onClick={() => setActiveTab('create')}
           className={`px-4 py-2 font-medium text-sm transition-colors ${
             activeTab === 'create'
-              ? 'border-b-2 border-blue-500 text-blue-600'
-              : 'text-gray-700 hover:text-gray-900'
+              ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
+              : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
           }`}
         >
           Create Group
@@ -74,8 +74,8 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
           disabled={!selectedGroupId}
           className={`px-4 py-2 font-medium text-sm transition-colors ${
             activeTab === 'edit'
-              ? 'border-b-2 border-blue-500 text-blue-600'
-              : 'text-gray-700 hover:text-gray-900 disabled:text-gray-400 disabled:cursor-not-allowed'
+              ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
+              : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed'
           }`}
         >
           Edit Group

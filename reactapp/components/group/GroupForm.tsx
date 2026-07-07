@@ -75,19 +75,19 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
   };
 
   if (isEditMode && isLoadingExisting) {
-    return <div className="p-4 text-center text-gray-600">Loading group...</div>;
+    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Loading group...</div>;
   }
 
   const errorMessage = error instanceof Error ? error.message : 'An error occurred';
 
   return (
-    <div className="p-4 max-w-md mx-auto">
-      <h2 className="text-xl font-bold mb-4">
+    <div className="p-4 max-w-md mx-auto dark:text-white">
+      <h2 className="text-xl font-bold mb-4 dark:text-white">
         {isEditMode ? 'Edit Group' : 'Create Group'}
       </h2>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-800 text-sm">
+        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded text-red-800 dark:text-red-300 text-sm">
           {errorMessage}
         </div>
       )}
@@ -95,7 +95,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Group Name */}
         <div>
-          <label htmlFor="name" className="block text-sm font-medium mb-1">
+          <label htmlFor="name" className="block text-sm font-medium mb-1 dark:text-gray-300">
             Group Name
           </label>
           <input
@@ -103,7 +103,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
             type="text"
             {...register('name')}
             placeholder="Enter group name"
-            className="w-full px-3 py-2 border rounded text-sm"
+            className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
             disabled={isSubmitting}
           />
           {errors.name && (
@@ -113,12 +113,12 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
 
         {/* Organization ID */}
         <div>
-          <label htmlFor="organism_id" className="block text-sm font-medium mb-1">
+          <label htmlFor="organism_id" className="block text-sm font-medium mb-1 dark:text-gray-300">
             Organization
           </label>
           {isEditMode ? (
             // Edit mode: read-only display
-            <div className="w-full px-3 py-2 border rounded text-sm bg-gray-100 text-gray-700">
+            <div className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
               {existingGroup?.organism_id || '—'}
             </div>
           ) : (
@@ -128,7 +128,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
               type="text"
               {...register('organism_id')}
               placeholder="Enter organization ID"
-              className="w-full px-3 py-2 border rounded text-sm"
+              className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
               disabled={isSubmitting}
             />
           )}
