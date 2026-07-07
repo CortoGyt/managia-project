@@ -108,11 +108,27 @@ const UsageContent: React.FC = () => {
         return groups;
     }, [filterOptions, filterState.organization]);
 
-    // Helper: Get filtered users based on selected group
+    // Helper: Get filtered users based on selected organization and group (cascading)
     const usersFiltered = useMemo(() => {
         if (!filterOptions?.available_filters) return [];
-        return filterOptions.available_filters.filter((f: any) => f.type === "user");
-    }, [filterOptions]);
+        let users = filterOptions.available_filters.filter((f: any) => f.type === "user");
+
+        // First filter: by organization (if selected)
+        if (filterState.organization) {
+            users = users.filter((u: any) => u.organism_id === filterState.organization);
+        }
+
+        // Second filter: by group (if selected)
+        // A user is in the group if their group_ids array includes the selected group
+        if (filterState.group) {
+            users = users.filter((u: any) => {
+                const groupIds = u.group_ids || [];
+                return groupIds.includes(filterState.group);
+            });
+        }
+
+        return users;
+    }, [filterOptions, filterState.organization, filterState.group]);
 
     const modelSummary = useMemo(() => {
         if (!usageData?.details) return [];
@@ -294,6 +310,7 @@ const UsageContent: React.FC = () => {
                                     <Select
                                         value={filterState.group || "_all"}
                                         onValueChange={(v) => setFilterState({
+                                            ...filterState,
                                             group: v === "_all" ? undefined : v,
                                             user: undefined
                                         })}
@@ -364,6 +381,7 @@ const UsageContent: React.FC = () => {
                                     <Select
                                         value={filterState.group || "_all"}
                                         onValueChange={(v) => setFilterState({
+                                            ...filterState,
                                             group: v === "_all" ? undefined : v,
                                             user: undefined
                                         })}
