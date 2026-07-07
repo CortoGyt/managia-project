@@ -58,7 +58,7 @@ const Dashboard: React.FC = () => {
       case 'users-management':
         return <UsersManagementContent />;
       case 'groups':
-        return <GroupsContent />;
+        return <GroupsContent organismId={undefined} />;
       case 'general':
       default:
         return <General />;

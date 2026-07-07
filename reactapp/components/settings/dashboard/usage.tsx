@@ -193,9 +193,9 @@ const UsageContent: React.FC = () => {
                                         🏢 Organization
                                     </label>
                                     <Select
-                                        value={filterState.organization || ""}
+                                        value={filterState.organization || "_all"}
                                         onValueChange={(v) => setFilterState({
-                                            organization: v || undefined,
+                                            organization: v === "_all" ? undefined : v,
                                             group: undefined,
                                             user: undefined
                                         })}
@@ -204,7 +204,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select organization..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Organizations</SelectItem>
+                                            <SelectItem value="_all">All Organizations</SelectItem>
                                             {organizations.map((org: any) => (
                                                 <SelectItem key={org.id} value={org.id}>
                                                     {org.name}
@@ -220,10 +220,10 @@ const UsageContent: React.FC = () => {
                                         👥 Group
                                     </label>
                                     <Select
-                                        value={filterState.group || ""}
+                                        value={filterState.group || "_all"}
                                         onValueChange={(v) => setFilterState({
                                             ...filterState,
-                                            group: v || undefined,
+                                            group: v === "_all" ? undefined : v,
                                             user: undefined
                                         })}
                                         disabled={groupsFiltered.length === 0}
@@ -232,7 +232,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select group..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Groups</SelectItem>
+                                            <SelectItem value="_all">All Groups</SelectItem>
                                             {groupsFiltered.map((group: any) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
@@ -248,10 +248,10 @@ const UsageContent: React.FC = () => {
                                         👤 User
                                     </label>
                                     <Select
-                                        value={filterState.user || ""}
+                                        value={filterState.user || "_all"}
                                         onValueChange={(v) => setFilterState({
                                             ...filterState,
-                                            user: v || undefined
+                                            user: v === "_all" ? undefined : v
                                         })}
                                         disabled={usersFiltered.length === 0}
                                     >
@@ -259,7 +259,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select user..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Users</SelectItem>
+                                            <SelectItem value="_all">All Users</SelectItem>
                                             {usersFiltered.map((u: any) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}
@@ -292,9 +292,9 @@ const UsageContent: React.FC = () => {
                                         👥 Group
                                     </label>
                                     <Select
-                                        value={filterState.group || ""}
+                                        value={filterState.group || "_all"}
                                         onValueChange={(v) => setFilterState({
-                                            group: v || undefined,
+                                            group: v === "_all" ? undefined : v,
                                             user: undefined
                                         })}
                                     >
@@ -302,7 +302,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select group..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Groups</SelectItem>
+                                            <SelectItem value="_all">All Groups</SelectItem>
                                             {groupsFiltered.map((group: any) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
@@ -318,10 +318,10 @@ const UsageContent: React.FC = () => {
                                         👤 User
                                     </label>
                                     <Select
-                                        value={filterState.user || ""}
+                                        value={filterState.user || "_all"}
                                         onValueChange={(v) => setFilterState({
                                             ...filterState,
-                                            user: v || undefined
+                                            user: v === "_all" ? undefined : v
                                         })}
                                         disabled={usersFiltered.length === 0}
                                     >
@@ -329,7 +329,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select user..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Users</SelectItem>
+                                            <SelectItem value="_all">All Users</SelectItem>
                                             {usersFiltered.map((u: any) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}
@@ -362,9 +362,9 @@ const UsageContent: React.FC = () => {
                                         👥 My Group
                                     </label>
                                     <Select
-                                        value={filterState.group || ""}
+                                        value={filterState.group || "_all"}
                                         onValueChange={(v) => setFilterState({
-                                            group: v || undefined,
+                                            group: v === "_all" ? undefined : v,
                                             user: undefined
                                         })}
                                     >
@@ -372,7 +372,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select group..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Groups</SelectItem>
+                                            <SelectItem value="_all">All Groups</SelectItem>
                                             {groupsFiltered.map((group: any) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
@@ -388,10 +388,10 @@ const UsageContent: React.FC = () => {
                                         👤 Select a User
                                     </label>
                                     <Select
-                                        value={filterState.user || ""}
+                                        value={filterState.user || "_all"}
                                         onValueChange={(v) => setFilterState({
                                             ...filterState,
-                                            user: v || undefined
+                                            user: v === "_all" ? undefined : v
                                         })}
                                         disabled={usersFiltered.length === 0}
                                     >
@@ -399,7 +399,7 @@ const UsageContent: React.FC = () => {
                                             <SelectValue placeholder="Select user..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Users</SelectItem>
+                                            <SelectItem value="_all">All Users</SelectItem>
                                             {usersFiltered.map((u: any) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}

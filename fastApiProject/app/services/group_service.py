@@ -142,7 +142,18 @@ class GroupService(ServiceBase):
             query["organism_id"] = organism_id
 
         groups = list(self.groups_col.find(query))
-        return [GroupDisplay(**{**g, "_id": str(g["_id"])}) for g in groups]
+        result = []
+        for g in groups:
+            try:
+                # Ensure all required fields are present
+                if 'name' not in g:
+                    logger.warning(f"Skipping group {g.get('_id')} - missing 'name' field")
+                    continue
+                result.append(GroupDisplay(**{**g, "_id": str(g["_id"])}))
+            except Exception as e:
+                logger.error(f"Error processing group {g.get('_id')}: {str(e)}")
+                continue
+        return result
 
     def list_groups(self, organism_id: str) -> List[GroupDisplay]:
         """Compatibility wrapper used by organismes endpoint."""
