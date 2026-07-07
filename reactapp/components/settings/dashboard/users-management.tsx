@@ -23,18 +23,28 @@ interface Organisme {
   ville?: string;
 }
 
+interface Group {
+  id: string;
+  name: string;
+  organism_id?: string;
+}
+
 const UsersManagementContent: React.FC = () => {
   const { user: currentUser } = useUser();
   const authFetch = useAuthFetch();
 
   const [users, setUsers] = useState<User[]>([]);
   const [organismes, setOrganismes] = useState<Organisme[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOrganismes, setIsLoadingOrganismes] = useState(false);
+  const [isLoadingGroups, setIsLoadingGroups] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [showGroupSuggestions, setShowGroupSuggestions] = useState(false);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -83,6 +93,32 @@ const UsersManagementContent: React.FC = () => {
     }
   }, [authFetch]);
 
+  const fetchGroups = useCallback(async (organizeId?: string) => {
+    try {
+      setIsLoadingGroups(true);
+      const endpoint = organizeId
+        ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/by-organism/${organizeId}`
+        : `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/`;
+
+      const result = await authFetch<any[]>(endpoint);
+
+      if (result.success && result.data) {
+        const groupList: Group[] = result.data.map((g: any) => ({
+          id: g.id || g._id,
+          name: g.name || g.nom_identifiant || g.id,
+          organism_id: g.organism_id,
+        }));
+        setGroups(groupList);
+      } else {
+        setGroups([]);
+      }
+    } catch {
+      setGroups([]);
+    } finally {
+      setIsLoadingGroups(false);
+    }
+  }, [authFetch]);
+
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
@@ -92,6 +128,17 @@ const UsersManagementContent: React.FC = () => {
       fetchOrganismes();
     }
   }, [currentUser, fetchOrganismes]);
+
+  useEffect(() => {
+    // Fetch groups when organization changes or when creating
+    if (formData.organism_id) {
+      fetchGroups(formData.organism_id);
+    } else if (!formData.organism_id && currentUser?.organism_id) {
+      fetchGroups(currentUser.organism_id);
+    } else {
+      fetchGroups();
+    }
+  }, [formData.organism_id, isCreating, fetchGroups]);
 
   useEffect(() => {
     if (!isCreating) return;
@@ -202,6 +249,8 @@ const UsersManagementContent: React.FC = () => {
       organism_id: "",
       group_id: "",
     });
+    setGroupSearch("");
+    setShowGroupSuggestions(false);
     setEditingId(null);
     setIsCreating(false);
   };
@@ -215,6 +264,8 @@ const UsersManagementContent: React.FC = () => {
       organism_id: user.organism_id || "",
       group_id: user.group_id || "",
     });
+    setGroupSearch("");
+    setShowGroupSuggestions(false);
   };
 
   const startCreate = () => {
@@ -357,14 +408,47 @@ const UsersManagementContent: React.FC = () => {
             </div>
 
             {["Formateur", "Formé"].includes(formData.roles[0]) && (
-              <div>
+              <div className="relative">
                 <label className="block text-sm font-medium mb-2">Group (optional)</label>
-                <Input
-                  placeholder="Group ID (can be assigned later)"
-                  value={formData.group_id}
-                  onChange={(e) => setFormData({ ...formData, group_id: e.target.value })}
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                />
+                <div className="relative">
+                  <Input
+                    placeholder="Type group name..."
+                    value={groupSearch}
+                    onChange={(e) => {
+                      setGroupSearch(e.target.value);
+                      setShowGroupSuggestions(true);
+                    }}
+                    onFocus={() => setShowGroupSuggestions(true)}
+                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                  />
+                  {showGroupSuggestions && groupSearch && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded shadow-lg max-h-48 overflow-y-auto z-10">
+                      {groups
+                        .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
+                        .map((group) => (
+                          <div
+                            key={group.id}
+                            onClick={() => {
+                              setFormData({ ...formData, group_id: group.id });
+                              setGroupSearch(group.name);
+                              setShowGroupSuggestions(false);
+                            }}
+                            className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer text-sm"
+                          >
+                            {group.name}
+                          </div>
+                        ))}
+                      {groups.filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
+                        <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">No groups found</div>
+                      )}
+                    </div>
+                  )}
+                  {formData.group_id && !groupSearch && (
+                    <div className="text-xs text-green-600 dark:text-green-400 mt-1">
+                      ✓ Group selected: {groups.find((g) => g.id === formData.group_id)?.name || formData.group_id}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -473,16 +557,55 @@ const UsersManagementContent: React.FC = () => {
                     </td>
 
                     <td className="px-6 py-4">
-                      {user.group_names && user.group_names.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {user.group_names.map((group) => (
-                            <span key={group} className="inline-block px-2 py-1 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded">
-                              {group}
-                            </span>
-                          ))}
+                      {editingId === user.email ? (
+                        <div className="relative">
+                          <Input
+                            placeholder="Type group name..."
+                            value={groupSearch}
+                            onChange={(e) => {
+                              setGroupSearch(e.target.value);
+                              setShowGroupSuggestions(true);
+                            }}
+                            onFocus={() => setShowGroupSuggestions(true)}
+                            className="dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+                          />
+                          {showGroupSuggestions && groupSearch && (
+                            <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded shadow-lg max-h-40 overflow-y-auto z-10">
+                              {groups
+                                .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
+                                .map((group) => (
+                                  <div
+                                    key={group.id}
+                                    onClick={() => {
+                                      setFormData({ ...formData, group_id: group.id });
+                                      setGroupSearch(group.name);
+                                      setShowGroupSuggestions(false);
+                                    }}
+                                    className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer text-sm"
+                                  >
+                                    {group.name}
+                                  </div>
+                                ))}
+                              {groups.filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
+                                <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">No groups found</div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ) : (
-                        <p className="text-sm text-gray-500">-</p>
+                        <>
+                          {user.group_names && user.group_names.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {user.group_names.map((group) => (
+                                <span key={group} className="inline-block px-2 py-1 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded">
+                                  {group}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-gray-500">-</p>
+                          )}
+                        </>
                       )}
                     </td>
 
