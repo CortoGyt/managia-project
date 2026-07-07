@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Users } from "lucide-react";
+import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -49,12 +49,6 @@ const routes: Route[] = [
         href: "/documentations",
         icon: Files,
         color: "text-pink-500",
-    },
-    {
-        label: "Groups",
-        href: "/groups",
-        icon: Users,
-        color: "text-green-500",
     },
     {
         label: "Settings",

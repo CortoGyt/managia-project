@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
-// import './globals.css';
+import './globals.css';
 import { ThemeProvider } from '@/components/darkmode/theme-provider';
 import { UserProvider } from '@/components/user/UserContext';
 import { LayoutProps } from '@/types';
