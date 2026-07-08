@@ -65,7 +65,7 @@ class AuthService(ServiceBase):
         is_valid, error_message = validate_password(password)
         if not is_valid:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=error_message,
             )
 

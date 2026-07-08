@@ -128,7 +128,7 @@ const RegisterForm = () => {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-black">Nouveau mot de passe</FormLabel>
+                  <FormLabel className="dark:text-gray-200">Nouveau mot de passe</FormLabel>
                   <FormControl>
                     <Input {...field} type="password" placeholder="******" disabled={loading} />
                   </FormControl>
@@ -153,7 +153,7 @@ const RegisterForm = () => {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-black">Confirmez le mot de passe</FormLabel>
+                  <FormLabel className="dark:text-gray-200">Confirmez le mot de passe</FormLabel>
                   <FormControl>
                     <Input {...field} type="password" placeholder="******" disabled={loading} />
                   </FormControl>

@@ -5,6 +5,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useGroupForm } from '@/hooks/useGroupForm';
+import { useOrganismes } from '@/hooks/useOrganismes';
+import { OrganismeSelect } from './OrganismeSelect';
 import { Group, CreateGroupPayload } from '@/types/group';
 
 const groupFormSchema = z.object({
@@ -23,6 +25,7 @@ interface GroupFormProps {
 
 export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, onGroupLoaded }) => {
   const isEditMode = mode === 'edit';
+  const { organismes, isLoading: isLoadingOrganismes } = useOrganismes();
   const {
     isEditMode: formIsEditMode,
     existingGroup,
@@ -37,6 +40,8 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
     handleSubmit,
     formState: { errors },
     reset,
+    watch,
+    setValue,
   } = useForm<GroupFormData>({
     resolver: zodResolver(groupFormSchema),
     defaultValues: {
@@ -44,6 +49,8 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
       organism_id: '',
     },
   });
+
+  const organism_id = watch('organism_id');
 
   // Prefill form in edit mode when group loads
   useEffect(() => {
@@ -116,19 +123,25 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
             Organization
           </label>
           {isEditMode ? (
-            // Edit mode: read-only display
+            // Edit mode: read-only display with org name
             <div className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-              {existingGroup?.organism_id || '—'}
+              {existingGroup
+                ? (() => {
+                    const org = organismes.find((o) => o._id === existingGroup.organism_id);
+                    return org
+                      ? `${org.nom} (${org._id})`
+                      : existingGroup.organism_id;
+                  })()
+                : '—'}
             </div>
           ) : (
-            // Create mode: editable input
-            <input
-              id="organism_id"
-              type="text"
-              {...register('organism_id')}
-              placeholder="Enter organization ID"
-              className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
-              disabled={isSubmitting}
+            // Create mode: searchable dropdown
+            <OrganismeSelect
+              organismes={organismes}
+              value={organism_id}
+              onChange={(value) => setValue('organism_id', value)}
+              isLoading={isLoadingOrganismes}
+              placeholder="Search and select organization..."
             />
           )}
           {errors.organism_id && !isEditMode && (
