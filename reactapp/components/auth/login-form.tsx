@@ -111,7 +111,7 @@ const LoginForm = () => {
                 <FormItem>
                   <FormLabel className="text-black font-semibold">Password</FormLabel>
                   <FormControl>
-                    <Input {...field} type="password" placeholder="******" className="text-black-input" />
+                    <Input {...field} type="password" placeholder="******" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
