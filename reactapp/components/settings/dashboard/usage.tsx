@@ -54,7 +54,7 @@ const UsageContent: React.FC = () => {
                     setFilterOptions(result.data);
                 }
             } catch (error) {
-                console.error("Error fetching hierarchy options:", error);
+
             }
         };
         fetchOptions();
@@ -82,7 +82,7 @@ const UsageContent: React.FC = () => {
                     setUsageData(result.data);
                 }
             } catch (error) {
-                console.error("Erreur récupération usage:", error);
+
             } finally {
                 setLoading(false);
             }

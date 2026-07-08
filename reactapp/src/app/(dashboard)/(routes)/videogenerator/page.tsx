@@ -64,7 +64,6 @@ const VideoGeneratorPage = () => {
                                 );
                             }
                         } catch (err) {
-                            console.error("Error fetching preferences:", err);
                         }
                     }
 
@@ -76,7 +75,6 @@ const VideoGeneratorPage = () => {
                     throw new Error('Failed to fetch models');
                 }
             } catch (error) {
-                console.error("Erreur modèles vidéo:", error);
             }
         };
         fetchModels();
@@ -84,18 +82,12 @@ const VideoGeneratorPage = () => {
 
     const generateVideo = async (prompt: string) => {
         try {
-            console.log("🔍 [VideoGeneratorPage] generateVideo Debug Info:");
-            console.log("  - currentUser.organism_id:", currentUser?.organism_id);
-            console.log("  - selectedModel:", selectedModel);
-            console.log("  - prompt:", prompt);
-
-            // ✅ Send org_id in X-Organism-ID header for backend validation
+            // Send org_id in X-Organism-ID header for backend validation
             const headers: Record<string, string> = {
                 'Content-Type': 'application/json'
             };
             if (currentUser?.organism_id) {
                 headers['X-Organism-ID'] = currentUser.organism_id;
-                console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
             }
 
             // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
@@ -112,20 +104,13 @@ const VideoGeneratorPage = () => {
                 }
             );
 
-            console.log("Full video response:", JSON.stringify(result, null, 2));
-            console.log("result.success:", result.success);
-            console.log("result.data:", result.data);
-
             if (!result.success) {
-                console.error("Erreur génération vidéo:", result.error);
                 throw new Error("Failed to generate video");
             }
 
             const data = result.data;
-            console.log("Video URL extracted:", data.video_url || data.public_id);
             return data.video_url || data.public_id; // Adapte selon ce que renvoie ton backend
         } catch (error) {
-            console.error("Error generating video:", error);
             setStatus("Erreur lors de la génération");
         }
     };
@@ -144,7 +129,6 @@ const VideoGeneratorPage = () => {
 
             // Attendre 1 seconde avant de rafraîchir pour que la vidéo soit bien sauvegardée
             setTimeout(() => {
-                console.log("Triggering video list refresh...");
                 setRefreshKey(prevKey => prevKey + 1);
             }, 1000);
         } else {

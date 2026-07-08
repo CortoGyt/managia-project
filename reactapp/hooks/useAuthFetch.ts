@@ -82,7 +82,6 @@ export function useAuthFetch() {
 
                     // Handle authentication errors
                     if (response.status === 401) {
-                        console.warn('Unauthorized - redirecting to login');
                         router.push('/sign-in');
                         return {
                             success: false,
@@ -114,7 +113,6 @@ export function useAuthFetch() {
                     // 5xx or 429 errors - retry
                     if (attempt < maxRetries) {
                         const delay = Math.pow(2, attempt - 1) * retryDelay;
-                        console.log(`Retry attempt ${attempt}/${maxRetries} after ${delay}ms`);
                         await new Promise(resolve => setTimeout(resolve, delay));
                         continue;
                     }
@@ -130,7 +128,6 @@ export function useAuthFetch() {
 
                     // Don't retry on abort (user cancelled or timeout)
                     if (lastError.name === 'AbortError') {
-                        console.error('Request timeout or cancelled');
                         return {
                             success: false,
                             error: 'Request timeout'
@@ -140,12 +137,10 @@ export function useAuthFetch() {
                     // Retry on network errors
                     if (attempt < maxRetries) {
                         const delay = Math.pow(2, attempt - 1) * retryDelay;
-                        console.log(`Network error, retrying in ${delay}ms...`);
                         await new Promise(resolve => setTimeout(resolve, delay));
                         continue;
                     }
 
-                    console.error(`Request failed after ${maxRetries} attempts:`, lastError);
                     return {
                         success: false,
                         error: lastError.message || 'Network error'

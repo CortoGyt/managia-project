@@ -57,7 +57,6 @@ const ModelsConfig = () => {
       setModels(grouped);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error loading models');
-      console.error('Error fetching models:', err);
     } finally {
       setLoading(false);
     }

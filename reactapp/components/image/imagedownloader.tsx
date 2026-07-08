@@ -41,7 +41,6 @@ const ImageDownloader: React.FC<ImageDownloaderProps> = ({ imageUrl }) => {
         };
 
         img.onerror = () => {
-            console.error("Erreur de chargement de l'image pour conversion");
             setIsConverting(false);
             // Fallback : ouvrir dans un nouvel onglet si le canvas échoue
             window.open(imageUrl, '_blank');

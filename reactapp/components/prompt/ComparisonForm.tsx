@@ -69,16 +69,16 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
                 );
               }
             } catch (err) {
-              console.error("Error fetching preferences:", err);
+              // Error fetching preferences - continue with all models
             }
           }
 
           setAvailableModels(models);
         } else {
-          console.error("Erreur chargement modèles:", result.error);
+          // Error loading models
         }
       } catch (err) {
-        console.error("Erreur chargement modèles:", err);
+        // Error loading models
       }
     };
     loadModels();
@@ -91,15 +91,8 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         return;
       }
 
-      console.log("🔍 [ComparisonForm] onSubmit Debug Info:");
-      console.log("  - currentUser.organism_id:", currentUser?.organism_id);
-      console.log("  - model1:", model1);
-      console.log("  - model2:", model2);
-
       const userMessage: Message = { role: 'user', content: values.user_prompt };
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/compare?model_id_1=${model1}&model_id_2=${model2}&page=${pageName}`;
-
-      console.log("  - API URL:", apiUrl);
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
@@ -111,7 +104,6 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       const headers: Record<string, string> = {};
       if (currentUser?.organism_id) {
         headers['X-Organism-ID'] = currentUser.organism_id;
-        console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
       }
 
       const result = await authFetch<any>(apiUrl, {
@@ -126,18 +118,15 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
 
       const data = result.data;
-      console.log('📨 Comparison API Response received:', data);
 
       if (data && data.responses) {
         onComparisonReceived(userMessage, data);
-      } else {
-        console.warn('⚠️ No responses in data:', data);
       }
 
       form.reset();
       setSelectedImage(null);
     } catch (error) {
-      console.error('❌ Erreur lors de la requête de comparaison', error);
+      // Error in comparison request
     }
   };
 

@@ -23,11 +23,9 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (result.success && result.data) {
         setUser(result.data);
       } else {
-        console.error('Failed to fetch user data:', result.error);
         setUser(null);
       }
     } catch (error) {
-      console.error('Error fetching user data', error);
       setUser(null); // Optionally reset user to null on error
     }
   }, [authFetch]);

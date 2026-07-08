@@ -21,8 +21,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
     const fetchVideos = async () => {
       try {
         setIsLoading(true);
-        console.log("Fetching videos... refreshKey:", refreshKey, "hasPending:", hasPending);
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        // Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<VideoResponse[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: "GET" }
@@ -35,13 +34,11 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
         if (isMounted) {
           // result.data is already an array of VideoResponse
           const finalData = Array.isArray(result.data) ? result.data : [];
-          console.log("Setting videos:", finalData.length, "videos");
           setVideos(finalData);
 
           // Vérifier s'il y a des vidéos en PENDING
           const pendingExists = finalData.some(video => video.video_url === "PENDING");
           setHasPending(pendingExists);
-          console.log("Has pending videos:", pendingExists);
 
           setError(null);
         }
@@ -67,10 +64,8 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
   useEffect(() => {
     if (!hasPending) return;
 
-    console.log("Starting polling interval for PENDING videos...");
     const interval = setInterval(async () => {
       try {
-        console.log("Polling for updated videos (PENDING)...");
         const result = await authFetch<VideoResponse[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: "GET" }
@@ -80,21 +75,17 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
           setVideos(result.data);
 
           const pendingExists = result.data.some(video => video.video_url === "PENDING");
-          console.log("Polling result - Has pending:", pendingExists);
 
           if (!pendingExists) {
             setHasPending(false);
-            console.log("No more PENDING videos, stopping polling");
           }
         }
       } catch (error) {
-        console.error("Error polling videos:", error);
       }
     }, 2000); // Poll toutes les 2 secondes
 
     return () => {
       clearInterval(interval);
-      console.log("Cleared polling interval");
     };
   }, [hasPending, authFetch]);
 

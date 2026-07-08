@@ -47,7 +47,6 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
       try {
         await removeMember(userId);
       } catch (err) {
-        console.error('Failed to remove member:', err);
       }
     }
   };
@@ -57,7 +56,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
       await addMember(userId);
       setSearchQuery(''); // Clear search after add
     } catch (err) {
-      console.error('Failed to add member:', err);
+      // Error adding member - handled by error state in parent
     }
   };
 

@@ -70,7 +70,6 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
         onSuccess(result);
       }
     } catch (err) {
-      console.error('Form submission failed:', err);
     }
   };
 

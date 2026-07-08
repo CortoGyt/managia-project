@@ -101,7 +101,6 @@ const ModelAllocationSettings: React.FC = () => {
       setModels(grouped);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading models");
-      console.error("Error fetching models:", err);
     }
   }, [authFetch]);
 
@@ -117,7 +116,6 @@ const ModelAllocationSettings: React.FC = () => {
         setOrganisations(result.data);
       }
     } catch (err) {
-      console.error("Error fetching organisations:", err);
     }
   }, [authFetch]);
 
@@ -133,7 +131,6 @@ const ModelAllocationSettings: React.FC = () => {
         setAllowedModels(result.data.allowed_models || []);
       }
     } catch (err) {
-      console.error("Error fetching preferences:", err);
       // Don't show error if preferences don't exist yet (first time setup)
       setAllowedModels([]);
     }
@@ -156,28 +153,17 @@ const ModelAllocationSettings: React.FC = () => {
         const currentOrgId = currentUser?.organism_id || localStorage.getItem("org_id");
         const isSuperAdmin = currentUser?.roles?.includes("SuperAdmin");
 
-        console.log("🔍 [ModelAllocation] Debug Info:");
-        console.log("  currentUser:", currentUser);
-        console.log("  organism_id from user:", currentUser?.organism_id);
-        console.log("  organism_id from localStorage:", localStorage.getItem("org_id"));
-        console.log("  resolved currentOrgId:", currentOrgId);
-        console.log("  isSuperAdmin:", isSuperAdmin);
-        console.log("  currentUser type:", typeof currentUser);
-        console.log("  currentUser roles:", currentUser?.roles);
-
         // For SuperAdmin: fetch all organisations
         if (isSuperAdmin) {
           await fetchOrganisations();
           // If SuperAdmin has an org, use it; otherwise set to null for dropdown selection
           if (currentOrgId) {
-            console.log("  ✓ SuperAdmin with org, setting:", currentOrgId);
             setSelectedOrgId(currentOrgId);
             setOrgId(currentOrgId);
             await fetchModels();
             await fetchPreferences(currentOrgId);
           } else {
             // SuperAdmin without org - need to select one from dropdown
-            console.log("  ℹ SuperAdmin without org, need to select");
             setSelectedOrgId(null);
             setOrgId(null);
             await fetchModels();
@@ -185,9 +171,7 @@ const ModelAllocationSettings: React.FC = () => {
           }
         } else {
           // Regular user - use their assigned org
-          console.log("  Regular user detected");
           if (!currentOrgId) {
-            console.error("  ❌ No organism_id found!");
             setError("Organization ID not found");
             setLoading(false);
             return;
@@ -219,7 +203,6 @@ const ModelAllocationSettings: React.FC = () => {
       // Fetch preferences for selected organisation
       await fetchPreferences(organisationId);
     } catch (err) {
-      console.error("Error selecting organisation:", err);
       setError("Failed to load preferences for selected organisation");
     }
   };
@@ -273,7 +256,6 @@ const ModelAllocationSettings: React.FC = () => {
       setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error saving preferences");
-      console.error("Error saving preferences:", err);
     } finally {
       setSaving(false);
     }

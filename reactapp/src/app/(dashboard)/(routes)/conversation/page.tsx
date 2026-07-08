@@ -53,7 +53,6 @@ const ConversationPage = () => {
           setAvailableModels(result.data);
         }
       } catch (err) {
-        console.error('Failed to fetch text models:', err);
       } finally {
         setIsLoading(false);
       }

@@ -58,7 +58,6 @@ const OrganisationsManagement: React.FC = () => {
       setSelectedOrgId((previous) => previous || organisations[0]?._id || "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading organismes");
-      console.error("Error fetching organismes:", err);
     } finally {
       setLoading(false);
     }
@@ -78,7 +77,6 @@ const OrganisationsManagement: React.FC = () => {
 
       setSelectedOrgAdmins(result.success && result.data ? result.data : []);
     } catch (err) {
-      console.error("Error fetching selected organisation admins:", err);
       setSelectedOrgAdmins([]);
     } finally {
       setLoadingSelectedOrgAdmins(false);
@@ -98,7 +96,6 @@ const OrganisationsManagement: React.FC = () => {
 
       setEligibleAdmins(result.data);
     } catch (err) {
-      console.error("Error fetching admins:", err);
       setEligibleAdmins([]);
     } finally {
       setLoadingAdmins(false);

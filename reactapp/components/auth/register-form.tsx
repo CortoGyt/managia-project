@@ -87,10 +87,8 @@ const RegisterForm = () => {
     }
 
     if (!token) {
-      console.log("RegisterForm - No token found, redirecting to /sign-in");
       router.push("/sign-in");
     } else {
-      console.log("RegisterForm - Token found, setting session token");
       setSessionToken(token);
     }
   }, [searchParams, router]);

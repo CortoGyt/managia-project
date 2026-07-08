@@ -30,7 +30,6 @@ const SettingsPageContent = () => {
         setUser(result.data);
         setLoading(false);
       } catch (error) {
-        console.error('Erreur lors de la récupération des données utilisateur', error);
         router.push('/sign-in');
       }
     };

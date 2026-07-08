@@ -52,7 +52,6 @@ const useFetchModelHistory = (
           }
         }
       } catch (err) {
-        console.error('Failed to fetch model info:', err);
       }
 
       // Fallback: use hardcoded mapping if API fails

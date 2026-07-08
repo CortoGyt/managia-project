@@ -30,7 +30,6 @@ export const GroupList: React.FC<GroupListProps> = ({
       try {
         await deleteGroup(groupId);
       } catch (err) {
-        console.error('Failed to delete group:', err);
       }
     }
   };

@@ -25,13 +25,6 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     if (!user) {
       fetchUserData();
-    } else {
-      console.log('[Dashboard] User loaded:', {
-        email: user.email,
-        roles: user.roles,
-        rolesType: typeof user.roles,
-        rolesIsArray: Array.isArray(user.roles)
-      });
     }
   }, [user, fetchUserData]);
 

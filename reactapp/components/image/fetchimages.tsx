@@ -25,8 +25,6 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
     if (!hasMounted) return
     let isMounted = true; // Track whether component is mounted
 
-    console.log("Fetching images... refreshKey:", refreshKey);
-
     const fetchImages = async () => {
       try {
         // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
@@ -35,19 +33,17 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
           { method: "GET" }
         );
 
-        console.log("Fetch result:", result);
+
 
         if (!result.success) {
           throw new Error(result.error || "Failed to fetch images");
         }
 
         if (isMounted) {  // Only set state if the component is still mounted
-          console.log("Setting images:", result.data?.length || 0, "images");
           setImages(result.data || []);
         }
       } catch (e: any) {
         if (isMounted) {
-          console.error("Error fetching images:", e);
           setError(e.message);
         }
       } finally {
