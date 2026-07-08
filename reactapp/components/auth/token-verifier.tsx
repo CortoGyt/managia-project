@@ -17,19 +17,9 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
     if (!token && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       token = params.get("session_token");
-      console.log("TokenVerifier - Fallback to window.location:", {
-        url: window.location.href,
-        token: token ? "Found" : "Not found",
-      });
-    } else if (typeof window !== "undefined") {
-      console.log("TokenVerifier - SearchParams check:", {
-        url: window.location.href,
-        token: token ? "Found from searchParams" : "Not found in searchParams",
-      });
     }
 
     if (token) {
-      console.log("TokenVerifier - Token found, proceeding");
       setIsReady(true);
       setHasChecked(true);
     } else {
@@ -37,7 +27,6 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
       setHasChecked(true);
       // Use a delay to ensure searchParams are fully ready before redirecting
       const timer = setTimeout(() => {
-        console.log("TokenVerifier - No token found, redirecting to /sign-in");
         router.push("/sign-in");
       }, 200);
       return () => clearTimeout(timer);

@@ -12,7 +12,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
         alert('Copied to clipboard!');
       },
       (err) => {
-        console.error('Failed to copy: ', err);
+        // Copy failed - clipboard unavailable
       }
     );
   };

@@ -64,7 +64,6 @@ const AddOrganismePage: React.FC = () => {
       setOrganismes(result.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading organismes");
-      console.error("Error fetching organismes:", err);
     } finally {
       setLoading(false);
     }

@@ -66,16 +66,17 @@ class TestPreferencesIntegration:
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_middleware_loads_preferences(self, test_org_id, mongo_access):
+    def test_middleware_loads_preferences(self, test_org_id, mongo_access, doc_tracker):
         """Test that middleware loads preferences into request context."""
         # Create preference for org
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
-        mongo_access.preference_collection.insert_one({
+        result = mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
             "allowed_models": ["mistral-small", "gpt-4o-mini"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
+        doc_tracker.track("preference", result.inserted_id)
 
         # Verify it exists
         pref = mongo_access.preference_collection.find_one({"organism_id": test_org_id})

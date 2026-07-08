@@ -70,17 +70,17 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
                 );
               }
             } catch (err) {
-              console.error("Error fetching preferences:", err);
+              // Error fetching preferences - continue with all models
             }
           }
 
           setAvailableModels(models);
           // Note: On ne force plus onModelChange ici pour laisser le placeholder visible
         } else {
-          console.error("Erreur chargement modèles:", result.error);
+          setAvailableModels([]);
         }
       } catch (err) {
-        console.error("Erreur chargement modèles:", err);
+        setAvailableModels([]);
       }
     };
     loadModels();
@@ -93,16 +93,8 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         return;
       }
 
-      console.log("🔍 [PromptForm] onSubmit Debug Info:");
-      console.log("  - currentUser.organism_id:", currentUser?.organism_id);
-      console.log("  - selectedModel:", selectedModel);
-      console.log("  - availableModels:", availableModels);
-      console.log("  - page:", pageName);
-
       const userMessage: Message = { role: 'user', content: values.user_prompt };
       const apiUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/create_prompt/${selectedModel}?page=${pageName}`;
-
-      console.log("  - API URL:", apiUrl);
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
@@ -110,12 +102,11 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         formData.append('file', values.file[0]);
       }
 
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-      // ✅ Also send org_id in X-Organism-ID header for backend validation
+      // Using useAuthFetch hook - token sent via HttpOnly cookie
+      // Also send org_id in X-Organism-ID header for backend validation
       const headers: Record<string, string> = {};
       if (currentUser?.organism_id) {
         headers['X-Organism-ID'] = currentUser.organism_id;
-        console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
       }
 
       const result = await authFetch<any>(apiUrl, {
@@ -130,8 +121,6 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
 
       const data = result.data;
-      console.log('📨 API Response received:', data);
-      console.log('Generated response field:', data?.generated_response);
 
       if (data && data.generated_response) {
         const apiResponseMessage: Message = {
@@ -139,16 +128,13 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
           content: data.generated_response,
           modelused: data.modelused,
         };
-        console.log('✅ Calling onMessageReceived with:', { userMessage, apiResponseMessage });
         onMessageReceived(userMessage, apiResponseMessage);
-      } else {
-        console.warn('⚠️ No generated_response in data:', data);
       }
 
       form.reset();
       setSelectedImage(null);
     } catch (error) {
-      console.error('❌ Erreur lors de la requête', error);
+      // Error in prompt request
     }
   };
 

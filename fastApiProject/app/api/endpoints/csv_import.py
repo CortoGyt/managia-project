@@ -1,5 +1,5 @@
 from fastapi import APIRouter, UploadFile, File, Body, Request, Security, HTTPException
-from typing import List
+from typing import List, Union
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
@@ -7,7 +7,7 @@ from app.api.dependencies import get_current_user
 from app.core.logger import get_logger
 from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.services.csv_service import CsvService
-from app.models.csv_models import CSVImportResponse, CSVPreviewResponse
+from app.models.csv_models import CSVImportResponse, CSVPreviewResponse, CSVPreviewResponseWithValidation
 from app.core.exceptions import ValidationException, InvalidFileException
 
 router = APIRouter()
@@ -16,12 +16,46 @@ csv_service = CsvService()
 logger = get_logger(__name__)
 
 
-@router.post("/process", response_model=CSVPreviewResponse)
+@router.post("/process", response_model=CSVPreviewResponseWithValidation)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(get_current_user)):
+    """
+    Process CSV for preview.
+
+    Validates that all formateurs exist in the database.
+    If any formateurs are missing, returns validation report (success=false) with details.
+    User must fix the CSV or add missing formateurs, then re-upload.
+    """
     try:
         content = await file.read()
-        return csv_service.process_preview(file.filename, content)
+        result = csv_service.process_preview(file.filename, content)
+
+        # Log formateur validation failures for audit trail
+        if not result.get("success"):
+            validation_report = result.get("formateurs_validation")
+            if validation_report:
+                audit_msg = build_audit_log(
+                    action=AuditAction.CSV_IMPORT_PROCESS,
+                    actor_email=current_user.email,
+                    details={
+                        "status": "formateur_validation_failed",
+                        "missing_formateurs": validation_report.total_missing_formateurs,
+                        "affected_eleves": validation_report.total_affected_eleves,
+                        "affected_groups": validation_report.total_affected_groups,
+                    },
+                    result=AuditResult.PARTIAL,
+                )
+                logger.info(audit_msg)
+        else:
+            audit_msg = build_audit_log(
+                action=AuditAction.CSV_IMPORT_PROCESS,
+                actor_email=current_user.email,
+                details={"rows_parsed": result.get("count")},
+                result=AuditResult.SUCCESS,
+            )
+            logger.info(audit_msg)
+
+        return result
     except InvalidFileException as e:
         raise HTTPException(status_code=400, detail=str(e))
     except ValidationException as e:

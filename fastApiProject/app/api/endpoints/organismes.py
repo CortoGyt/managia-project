@@ -337,7 +337,7 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
 
 # Admin Management Endpoints
 
-@router.get("/{org_id}/admins", response_model=List[dict])
+@router.get("/{org_id}/admins", response_model=List[AdminDisplay])
 async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Get all admins linked to an organisation.
@@ -347,7 +347,7 @@ async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_su
         user: Current superadmin user
 
     Returns:
-        List[dict]: Admin users with is_primary flag
+        List[AdminDisplay]: Admin users with prenom, nom, and is_primary flag
 
     Raises:
         HTTPException: If org not found or error occurs

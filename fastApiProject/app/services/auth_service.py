@@ -3,6 +3,7 @@ from pymongo.errors import PyMongoError
 
 from app.services.base import ServiceBase
 from app.core.security import verify_sessions_token, hash_password
+from app.core.validators import validate_password
 from app.crud.users_crud import UserCRUD
 from app.core.exceptions import AuthenticationException, AuthorizationException
 from app.core.error_handler import log_security_event
@@ -59,6 +60,15 @@ class AuthService(ServiceBase):
         return user
 
     def finalize_signup(self, token: str, password: str) -> dict:
+        # Validate password meets security requirements FIRST (before token validation)
+        # This way users get password error feedback immediately
+        is_valid, error_message = validate_password(password)
+        if not is_valid:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=error_message,
+            )
+
         try:
             email = verify_sessions_token(token)
         except (ValueError, KeyError, HTTPException):

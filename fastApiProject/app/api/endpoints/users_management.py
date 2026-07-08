@@ -42,7 +42,8 @@ async def debug_user_count(current_user: UserDisplay = Security(require_roles("S
 
 @router.get("/management/accessible")
 async def get_accessible_users(current_user: UserDisplay = Security(get_current_user)):
-    users = user_service.get_accessible_users(current_user.email)
+    """Get users accessible to current user with enhanced details (organization and groups)."""
+    users = user_service.get_accessible_users_enhanced(current_user.email)
     return JSONResponse(content=serialize_user_response(users))
 
 

@@ -18,18 +18,19 @@ class TestPreferencesEndpoints:
 
         assert response.status_code == 401
 
-    def test_get_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access):
+    def test_get_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access, doc_tracker):
         """Test GET preferences as superadmin."""
         # Clean up
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
         # Create a preference
-        mongo_access.preference_collection.insert_one({
+        result = mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
             "allowed_models": ["mistral-small", "gpt-4o-mini"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
+        doc_tracker.track("preference", result.inserted_id)
 
         response = client.get(
             f"/organismes/{test_org_id}/preferences",

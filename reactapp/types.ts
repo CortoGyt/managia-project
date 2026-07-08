@@ -85,7 +85,9 @@ export interface User {
   is_active: boolean; // Statut d'activation de l'utilisateur
   roles: string[]; // Rôle de l'utilisateur
   organism_id?: string; // Identifiant de l'organisation
+  organism_name?: string; // Nom de l'organisation
   group_id?: string; // Identifiant du groupe (subdivision de l'organisation)
+  group_names?: string[]; // Liste des noms des groupes auxquels appartient l'utilisateur
 }
 
 // Interface pour les propriétés du composant Session

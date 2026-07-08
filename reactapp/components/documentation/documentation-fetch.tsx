@@ -38,7 +38,6 @@ const useFetchDocumentation = (category: string) => {
           }
         }
       } catch (error) {
-        console.error('Fetch error:', error);
       }
     };
 

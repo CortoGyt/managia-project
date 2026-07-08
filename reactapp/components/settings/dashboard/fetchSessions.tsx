@@ -35,7 +35,7 @@ const ActiveSessions: React.FC = () => {
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
           method: 'GET',
         });
@@ -51,7 +51,7 @@ const ActiveSessions: React.FC = () => {
 
     const fetchSessions = async () => {
       try {
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -80,7 +80,7 @@ const ActiveSessions: React.FC = () => {
 
   const handleResendEmail = async (email: string, sessionName: string) => {
     try {
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      //  Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/mail/invites`,
         {
@@ -98,14 +98,13 @@ const ActiveSessions: React.FC = () => {
         alert(`Failed to resend invitation: ${result.error}`);
       }
     } catch (error) {
-      console.error("Error resending invitation:", error);
       alert("Failed to resend invitation. Please try again.");
     }
   };
   const handleDeleteSession = async (sessionId: string) => {
     if (confirm("Êtes-vous sûr de vouloir supprimer cette session ?")) {
       try {
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Using useAuthFetch hook - token sent via HttpOnly cookie
         const result = await authFetch<any>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/delete/${sessionId}`,
           { method: 'DELETE' }
@@ -120,7 +119,6 @@ const ActiveSessions: React.FC = () => {
         setSessions(prevSessions => prevSessions.filter(session => session._id !== sessionId));
         alert("Session supprimée avec succès");
       } catch (error) {
-        console.error("Erreur lors de la suppression de la session :", error);
         alert("Échec de la suppression. Veuillez réessayer.");
       }
     }

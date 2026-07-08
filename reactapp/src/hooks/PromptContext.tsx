@@ -36,7 +36,6 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       return [];
     } catch (err) {
-      console.error('Error fetching allowed models:', err);
       return [];
     }
   }, [authFetch]);
@@ -69,7 +68,6 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         else if (type === 'video') setActiveVideoModels(filteredModels);
       }
     } catch (err) {
-      console.error(`Erreur chargement modèles ${type}:`, err);
     }
   }, [authFetch, currentUser, fetchAllowedModels]);
 

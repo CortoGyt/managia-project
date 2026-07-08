@@ -123,7 +123,9 @@ export const useGroup = () => {
       setLoading(true);
       setError(null);
       try {
-        const updated = await groupService.addMember(groupId, userId);
+        await groupService.addMember(groupId, userId);
+        // Re-fetch group to get updated state (addMember now returns void)
+        const updated = await groupService.getGroup(groupId);
         setGroups((prev) =>
           prev.map((g) => (g._id === groupId ? updated : g))
         );
@@ -148,7 +150,9 @@ export const useGroup = () => {
       setLoading(true);
       setError(null);
       try {
-        const updated = await groupService.removeMember(groupId, userId);
+        await groupService.removeMember(groupId, userId);
+        // Re-fetch group to get updated state (removeMember now returns void)
+        const updated = await groupService.getGroup(groupId);
         setGroups((prev) =>
           prev.map((g) => (g._id === groupId ? updated : g))
         );

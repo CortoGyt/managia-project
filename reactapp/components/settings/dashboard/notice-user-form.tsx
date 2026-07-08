@@ -47,7 +47,6 @@ const NoticeUserForm: React.FC = () => {
       alert('Commentaire envoyé avec succès !');
       reset();
     } catch (error) {
-      console.error('Error submitting comment:', error);
       alert('Failed to submit comment');
     }
   };

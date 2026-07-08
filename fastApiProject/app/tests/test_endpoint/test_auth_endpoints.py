@@ -57,10 +57,10 @@ class TestLoginEndpoints:
             "is_configured": False,
             "roles": ["Admin"]
         }
-        # Insert/replace and track for cleanup in users_db
+        # Insert/replace and track for cleanup
         mongo_access.users_collection.replace_one({"email": email}, user_data, upsert=True)
         db_user = mongo_access.users_collection.find_one({"email": email})
-        doc_tracker.track("users_db", db_user["_id"])
+        doc_tracker.track("users", db_user["_id"])
         response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 

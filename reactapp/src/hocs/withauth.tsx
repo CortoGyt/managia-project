@@ -22,7 +22,6 @@ export default function withAuth<P extends WithAuthProps>(WrappedComponent: Comp
             Router.replace('/sign-in');
           }
         } catch (error) {
-          console.error('Token validation error:', error);
           Router.replace('/sign-in');
         }
       };

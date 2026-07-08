@@ -26,10 +26,10 @@ const LogoutButton = () => {
       });
 
       if (!response.ok) {
-        console.error('Logout failed:', response.status);
+        // Logout request failed
       }
     } catch (error) {
-      console.error('Error during logout:', error);
+      // Error during logout
     } finally {
       // Clear user context before redirecting
       setUser(null);

@@ -50,7 +50,7 @@ const ImageGeneratorPage = () => {
                 if (result && result.data) {
                     let models = result.data;
 
-                    // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
+                    // SuperAdmin sees ALL models, others see only their org's allowed models
                     if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
                         try {
                             const prefsResult = await authFetch<any>(
@@ -63,7 +63,6 @@ const ImageGeneratorPage = () => {
                                 );
                             }
                         } catch (err) {
-                            console.error("Error fetching preferences:", err);
                         }
                     }
 
@@ -74,7 +73,6 @@ const ImageGeneratorPage = () => {
                     }
                 }
             } catch (error) {
-                console.error("Erreur chargement modèles image:", error);
                 setStatus("Impossible de charger les modèles de génération");
             }
         };
@@ -83,18 +81,12 @@ const ImageGeneratorPage = () => {
 
     const generateImage = async (prompt: string) => {
         try {
-            console.log("🔍 [ImageGeneratorPage] generateImage Debug Info:");
-            console.log("  - currentUser.organism_id:", currentUser?.organism_id);
-            console.log("  - selectedModel:", selectedModel);
-            console.log("  - prompt:", prompt);
-
-            // ✅ Send org_id in X-Organism-ID header for backend validation
+            // Send org_id in X-Organism-ID header for backend validation
             const headers: Record<string, string> = {
                 'Content-Type': 'application/json'
             };
             if (currentUser?.organism_id) {
                 headers['X-Organism-ID'] = currentUser.organism_id;
-                console.log("  - Sending X-Organism-ID header:", currentUser.organism_id);
             }
 
             const result = await authFetch<any>(
@@ -110,20 +102,12 @@ const ImageGeneratorPage = () => {
                 }
             );
 
-            console.log("Full response:", JSON.stringify(result, null, 2));
-            console.log("result.success:", result.success);
-            console.log("result.data:", result.data);
-            console.log("result.data?.image_url:", result.data?.image_url);
-
             if (result.success && result.data?.image_url) {
                 return result.data.image_url;
             } else {
-                console.error("Détails erreur backend - complet:", result);
-                console.error("Vérifier si image_url existe:", result.data?.image_url);
-                throw new Error(`Failed to generate image. Response: ${JSON.stringify(result)}`);
+                throw new Error(`Failed to generate image`);
             }
         } catch (error) {
-            console.error("Error generating image:", error);
             return null;
         }
     };
@@ -146,7 +130,6 @@ const ImageGeneratorPage = () => {
 
             // Attendre 1 seconde antes de rafraîchir pour que l'image soit bien sauvegardée
             setTimeout(() => {
-                console.log("Triggering image list refresh...");
                 setRefreshKey(prevKey => prevKey + 1);
             }, 1000);
         } else {

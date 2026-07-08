@@ -45,7 +45,6 @@ const CreateSessionForm = () => {
           setError("Vous n'avez pas les permissions nécessaires pour créer une session.");
         }
       } catch (error) {
-        console.error('Error fetching user details:', error);
         setError("Erreur lors de la récupération des informations de l'utilisateur.");
       }
     };
@@ -65,7 +64,7 @@ const CreateSessionForm = () => {
     }
 
     try {
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      //  Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/create_session`, {
         method: 'POST',
         body: formData,
@@ -84,7 +83,6 @@ const CreateSessionForm = () => {
       setStartTime('');
       setFile(null);
     } catch (error) {
-      console.error('Error creating session:', error);
       alert('Échec de la création de la session');
     }
   };

@@ -21,13 +21,26 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 
+interface FilterState {
+    organization?: string;
+    group?: string;
+    user?: string;
+}
+
 const UsageContent: React.FC = () => {
     const [usageData, setUsageData] = useState<any>(null);
     const [filterOptions, setFilterOptions] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-    const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
+    const [filterState, setFilterState] = useState<FilterState>({});
     const authFetch = useAuthFetch();
     const { user } = useUser();
+
+    // Helper: Get current user's role
+    const userRole = user?.roles?.[0] || 'Formé';
+    const isSuperAdmin = user?.roles?.includes('SuperAdmin');
+    const isAdmin = user?.roles?.includes('Admin');
+    const isFormateur = user?.roles?.includes('Formateur') || user?.roles?.includes('Formateur-int') || user?.roles?.includes('Formateur-ext');
+    const isFormed = user?.roles?.includes('Formé');
 
     // Fetch available filter options
     useEffect(() => {
@@ -41,7 +54,7 @@ const UsageContent: React.FC = () => {
                     setFilterOptions(result.data);
                 }
             } catch (error) {
-                console.error("Error fetching hierarchy options:", error);
+
             }
         };
         fetchOptions();
@@ -55,9 +68,13 @@ const UsageContent: React.FC = () => {
 
                 let url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy`;
 
-                if (selectedFilter) {
-                    const [filterType, filterId] = selectedFilter.split(":");
-                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=${filterType}&filter_id=${encodeURIComponent(filterId)}`;
+                // Build filter from cascade state
+                if (filterState.user) {
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=user&filter_id=${encodeURIComponent(filterState.user)}`;
+                } else if (filterState.group) {
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=group&filter_id=${encodeURIComponent(filterState.group)}`;
+                } else if (filterState.organization) {
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=organization&filter_id=${encodeURIComponent(filterState.organization)}`;
                 }
 
                 const result = await authFetch<any>(url, { method: 'GET' });
@@ -65,13 +82,53 @@ const UsageContent: React.FC = () => {
                     setUsageData(result.data);
                 }
             } catch (error) {
-                console.error("Erreur récupération usage:", error);
+
             } finally {
                 setLoading(false);
             }
         };
         fetchUsage();
-    }, [authFetch, selectedFilter]);
+    }, [authFetch, filterState]);
+
+    // Helper: Get filtered organizations (for SuperAdmin)
+    const organizations = useMemo(() =>
+        filterOptions?.available_filters?.filter((f: any) => f.type === "organization") || [],
+        [filterOptions]
+    );
+
+    // Helper: Get filtered groups based on selected organization
+    const groupsFiltered = useMemo(() => {
+        if (!filterOptions?.available_filters) return [];
+        let groups = filterOptions.available_filters.filter((f: any) => f.type === "group");
+
+        // If organization selected, filter by that org
+        if (filterState.organization) {
+            groups = groups.filter((g: any) => g.organism_id === filterState.organization);
+        }
+        return groups;
+    }, [filterOptions, filterState.organization]);
+
+    // Helper: Get filtered users based on selected organization and group (cascading)
+    const usersFiltered = useMemo(() => {
+        if (!filterOptions?.available_filters) return [];
+        let users = filterOptions.available_filters.filter((f: any) => f.type === "user");
+
+        // First filter: by organization (if selected)
+        if (filterState.organization) {
+            users = users.filter((u: any) => u.organism_id === filterState.organization);
+        }
+
+        // Second filter: by group (if selected)
+        // A user is in the group if their group_ids array includes the selected group
+        if (filterState.group) {
+            users = users.filter((u: any) => {
+                const groupIds = u.group_ids || [];
+                return groupIds.includes(filterState.group);
+            });
+        }
+
+        return users;
+    }, [filterOptions, filterState.organization, filterState.group]);
 
     const modelSummary = useMemo(() => {
         if (!usageData?.details) return [];
@@ -132,70 +189,264 @@ const UsageContent: React.FC = () => {
 
             {/* ACCESS LEVEL & FILTER SELECTOR */}
             <div className={`p-4 rounded-lg border-2 border-dashed ${accessInfo.bg}`}>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                            <AccessIcon className={`w-5 h-5 ${accessInfo.color}`} />
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center gap-3">
+                        <AccessIcon className={`w-5 h-5 ${accessInfo.color}`} />
+                        <div>
                             <span className={`font-bold text-sm ${accessInfo.color}`}>{accessInfo.label} Access</span>
+                            <p className="text-xs text-muted-foreground">{accessInfo.desc}</p>
                         </div>
-                        <p className="text-sm text-muted-foreground">{accessInfo.desc}</p>
                     </div>
 
-                    <div className="text-xs text-muted-foreground min-w-[150px] text-right">
-                        {!filterOptions ? "⏳ Loading options..." :
-                            filterOptions.available_filters?.length === 0 ? "ℹ️ No filters available" :
-                                `✓ ${filterOptions.available_filters?.length || 0} filters`}
-                    </div>
+                    {/* ROLE-BASED CASCADING FILTERS */}
+                    {isSuperAdmin && filterOptions?.available_filters && (
+                        <div className="space-y-3 pt-3 border-t">
+                            {/* SuperAdmin: Organization → Group → User */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                {/* Organization Selector */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        🏢 Organization
+                                    </label>
+                                    <Select
+                                        value={filterState.organization || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            organization: v === "_all" ? undefined : v,
+                                            group: undefined,
+                                            user: undefined
+                                        })}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select organization..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Organizations</SelectItem>
+                                            {organizations.map((org: any) => (
+                                                <SelectItem key={org.id} value={org.id}>
+                                                    {org.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
 
-                    {filterOptions && filterOptions.available_filters && filterOptions.available_filters.length > 0 && (
-                        <div className="min-w-[250px] flex gap-2 items-end">
-                            <div className="flex-1">
-                                <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                    View Usage For:
-                                </label>
-                                <Select value={selectedFilter || ""} onValueChange={(v) => setSelectedFilter(v || null)}>
-                                    <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                                        <SelectValue placeholder="Select entity..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {filterOptions.available_filters.some((f: any) => f.type === "organization") && (
-                                            filterOptions.available_filters
-                                                .filter((f: any) => f.type === "organization")
-                                                .map((org: any) => (
-                                                    <SelectItem key={`org-${org.id}`} value={`organization:${org.id}`}>
-                                                        🏢 {org.name}
-                                                    </SelectItem>
-                                                ))
-                                        )}
-                                        {filterOptions.available_filters.some((f: any) => f.type === "group") && (
-                                            filterOptions.available_filters
-                                                .filter((f: any) => f.type === "group")
-                                                .map((group: any) => (
-                                                    <SelectItem key={`group-${group.id}`} value={`group:${group.id}`}>
-                                                        👥 {group.name}
-                                                    </SelectItem>
-                                                ))
-                                        )}
-                                        {filterOptions.available_filters.some((f: any) => f.type === "user") && (
-                                            filterOptions.available_filters
-                                                .filter((f: any) => f.type === "user")
-                                                .map((u: any) => (
-                                                    <SelectItem key={`user-${u.id}`} value={`user:${u.id}`}>
-                                                        👤 {u.name}
-                                                    </SelectItem>
-                                                ))
-                                        )}
-                                    </SelectContent>
-                                </Select>
+                                {/* Group Selector */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        👥 Group
+                                    </label>
+                                    <Select
+                                        value={filterState.group || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            ...filterState,
+                                            group: v === "_all" ? undefined : v,
+                                            user: undefined
+                                        })}
+                                        disabled={groupsFiltered.length === 0}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select group..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Groups</SelectItem>
+                                            {groupsFiltered.map((group: any) => (
+                                                <SelectItem key={group.id} value={group.id}>
+                                                    {group.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* User Selector */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        👤 User
+                                    </label>
+                                    <Select
+                                        value={filterState.user || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            ...filterState,
+                                            user: v === "_all" ? undefined : v
+                                        })}
+                                        disabled={usersFiltered.length === 0}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select user..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Users</SelectItem>
+                                            {usersFiltered.map((u: any) => (
+                                                <SelectItem key={u.id} value={u.id}>
+                                                    {u.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
-                            {selectedFilter && (
+
+                            {/* Reset Button */}
+                            {(filterState.organization || filterState.group || filterState.user) && (
                                 <button
-                                    onClick={() => setSelectedFilter(null)}
-                                    className="px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
+                                    onClick={() => setFilterState({})}
+                                    className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                                 >
-                                    Reset
+                                    Reset Filters
                                 </button>
                             )}
+                        </div>
+                    )}
+
+                    {isAdmin && filterOptions?.available_filters && (
+                        <div className="space-y-3 pt-3 border-t">
+                            {/* Admin: Group → User */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {/* Group Selector */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        👥 Group
+                                    </label>
+                                    <Select
+                                        value={filterState.group || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            ...filterState,
+                                            group: v === "_all" ? undefined : v,
+                                            user: undefined
+                                        })}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select group..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Groups</SelectItem>
+                                            {groupsFiltered.map((group: any) => (
+                                                <SelectItem key={group.id} value={group.id}>
+                                                    {group.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* User Selector */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        👤 User
+                                    </label>
+                                    <Select
+                                        value={filterState.user || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            ...filterState,
+                                            user: v === "_all" ? undefined : v
+                                        })}
+                                        disabled={usersFiltered.length === 0}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select user..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Users</SelectItem>
+                                            {usersFiltered.map((u: any) => (
+                                                <SelectItem key={u.id} value={u.id}>
+                                                    {u.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {/* Reset Button */}
+                            {(filterState.group || filterState.user) && (
+                                <button
+                                    onClick={() => setFilterState({})}
+                                    className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                                >
+                                    Reset Filters
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {isFormateur && filterOptions?.available_filters && (
+                        <div className="space-y-3 pt-3 border-t">
+                            {/* Formateur: Group → User */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {/* Group Selector (their group only) */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        👥 My Group
+                                    </label>
+                                    <Select
+                                        value={filterState.group || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            ...filterState,
+                                            group: v === "_all" ? undefined : v,
+                                            user: undefined
+                                        })}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select group..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Groups</SelectItem>
+                                            {groupsFiltered.map((group: any) => (
+                                                <SelectItem key={group.id} value={group.id}>
+                                                    {group.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* User Selector */}
+                                <div>
+                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                        👤 Select a User
+                                    </label>
+                                    <Select
+                                        value={filterState.user || "_all"}
+                                        onValueChange={(v) => setFilterState({
+                                            ...filterState,
+                                            user: v === "_all" ? undefined : v
+                                        })}
+                                        disabled={usersFiltered.length === 0}
+                                    >
+                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                            <SelectValue placeholder="Select user..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="_all">All Users</SelectItem>
+                                            {usersFiltered.map((u: any) => (
+                                                <SelectItem key={u.id} value={u.id}>
+                                                    {u.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {/* Reset Button */}
+                            {(filterState.group || filterState.user) && (
+                                <button
+                                    onClick={() => setFilterState({})}
+                                    className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                                >
+                                    Reset Filters
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {isFormed && (
+                        <div className="pt-3 border-t">
+                            <div className="p-3 bg-green-50 dark:bg-green-900/10 rounded border border-green-200 dark:border-green-800/30">
+                                <p className="text-xs text-green-900 dark:text-green-100">
+                                    <span className="font-semibold">👤 Your Usage:</span> Showing your personal consumption only
+                                </p>
+                            </div>
                         </div>
                     )}
                 </div>
