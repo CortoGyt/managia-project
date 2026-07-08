@@ -69,6 +69,8 @@ export function useGroupMembers(groupId: string, organismId: string) {
       onSuccess: () => {
         // Refetch member IDs when a new member is added
         queryClient.invalidateQueries(['groupMemberIds', groupId]);
+        // Invalidate group list so member count updates
+        queryClient.invalidateQueries(['groups', organismId]);
       },
     }
   );
@@ -80,6 +82,8 @@ export function useGroupMembers(groupId: string, organismId: string) {
       onSuccess: () => {
         // Refetch member IDs when a member is removed
         queryClient.invalidateQueries(['groupMemberIds', groupId]);
+        // Invalidate group list so member count updates
+        queryClient.invalidateQueries(['groups', organismId]);
       },
     }
   );

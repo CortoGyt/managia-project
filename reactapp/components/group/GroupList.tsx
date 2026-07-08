@@ -8,20 +8,17 @@ import { Group } from '@/types/group';
 
 interface GroupListProps {
   organismId?: string;
-  onEditGroup: (groupId: string) => void;
   onManageMembers: (groupId: string) => void;
 }
 
 export const GroupList: React.FC<GroupListProps> = ({
   organismId,
-  onEditGroup,
   onManageMembers,
 }) => {
   const { groups, isLoading, error } = useGroups(organismId);
   const { deleteGroup, isDeleting } = useDeleteGroup();
   const { user } = useUser();
 
-  const canEdit = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
   const canDelete = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
   const canManageMembers = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
 
@@ -72,14 +69,6 @@ export const GroupList: React.FC<GroupListProps> = ({
                 <td className="px-4 py-3 text-sm dark:text-gray-300">{group.membres?.length || 0}</td>
                 <td className="px-4 py-3 text-sm">
                   <div className="flex gap-2">
-                    {canEdit && (
-                      <button
-                        onClick={() => onEditGroup(group.id)}
-                        className="px-2 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600"
-                      >
-                        Edit
-                      </button>
-                    )}
                     {canManageMembers && (
                       <button
                         onClick={() => onManageMembers(group.id)}

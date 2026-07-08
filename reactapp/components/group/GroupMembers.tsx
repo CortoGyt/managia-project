@@ -152,6 +152,9 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                 className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
                 disabled={isAdding}
               />
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Only users from the same organization can be added to this group.
+              </p>
             </div>
 
             {/* Member Dropdown Select */}
