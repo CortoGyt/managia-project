@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GroupList } from './GroupList';
 import { GroupForm } from './GroupForm';
 import { GroupMembers } from './GroupMembers';
-import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Group } from '@/types/group';
 
 interface GroupsContentProps {
@@ -16,6 +16,15 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
   const [isManageSheetOpen, setIsManageSheetOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Auto-dismiss success message after 4 seconds
+  useEffect(() => {
+    if (successMessage) {
+      const timeout = setTimeout(() => setSuccessMessage(null), 4000);
+      return () => clearTimeout(timeout);
+    }
+  }, [successMessage]);
 
   const handleManageMembers = (groupId: string) => {
     setSelectedGroupId(groupId);
@@ -31,6 +40,8 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
   const handleCreateSuccess = (group: Group) => {
     setSelectedGroup(group);
     setSelectedGroupId(group.id);
+    setSuccessMessage(`Group "${group.name}" created successfully!`);
+    setActiveTab('list');
   };
 
   const handleFormSuccess = (group: Group) => {
@@ -39,6 +50,13 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
 
   return (
     <div className="w-full">
+      {/* Success Message */}
+      {successMessage && (
+        <div className="mb-4 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900 rounded text-green-800 dark:text-green-300 text-sm">
+          {successMessage}
+        </div>
+      )}
+
       {/* Tab Navigation */}
       <div className="flex border-b bg-gray-50 dark:bg-gray-800 dark:border-gray-700">
         <button
@@ -81,7 +99,7 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
       <Sheet open={isManageSheetOpen} onOpenChange={setIsManageSheetOpen}>
         <SheetContent side="right" className="w-full max-w-4xl sm:max-w-2xl overflow-y-auto">
           <SheetHeader>
-            <h2 className="text-lg font-semibold">Manage Group</h2>
+            <SheetTitle>Manage Group</SheetTitle>
           </SheetHeader>
           {selectedGroupId && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
