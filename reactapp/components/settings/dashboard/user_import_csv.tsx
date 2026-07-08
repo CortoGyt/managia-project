@@ -26,7 +26,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
         let mounted = true;
         (async () => {
             try {
-                const res: any = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organisations`, { method: 'GET' });
+                const res: any = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes`, { method: 'GET' });
                 // Accept both { organisations: [...] } or an array directly
                 const payload = res && res.data && (res.data.organisations ?? res.data);
                 const orgs = Array.isArray(payload) ? payload : (Array.isArray(res) ? res : []);

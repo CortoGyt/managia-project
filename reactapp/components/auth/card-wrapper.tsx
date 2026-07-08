@@ -15,7 +15,7 @@ import {CardWrapperProps} from "@/types";
 
 const CardWrapper = ({label, title, backButtonHref, backButtonLabel, children}: CardWrapperProps) => {
   return (
-    <Card className="w-[500px] shadow-md bg-white">
+    <Card className="w-[500px] shadow-md bg-white dark:bg-gray-900">
         <CardHeader className={''}>
             <Image
                       alt="Logo"
