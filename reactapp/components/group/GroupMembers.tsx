@@ -23,6 +23,8 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
 
   const { user } = useUser();
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Check if current user can manage members
   const canManageMembers =
@@ -47,6 +49,40 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
       try {
         await removeMember(userId);
       } catch (err) {
+      }
+    }
+  };
+
+  const handleToggleMember = (memberId: string) => {
+    const newSelected = new Set(selectedMembers);
+    if (newSelected.has(memberId)) {
+      newSelected.delete(memberId);
+    } else {
+      newSelected.add(memberId);
+    }
+    setSelectedMembers(newSelected);
+  };
+
+  const handleSelectAll = () => {
+    if (members && selectedMembers.size === members.length) {
+      setSelectedMembers(new Set());
+    } else if (members) {
+      setSelectedMembers(new Set(members.map((m) => m.id)));
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedMembers.size === 0) return;
+    const count = selectedMembers.size;
+    if (window.confirm(`Remove ${count} member${count > 1 ? 's' : ''} from this group?`)) {
+      setIsDeleting(true);
+      try {
+        await Promise.all(Array.from(selectedMembers).map((memberId) => removeMember(memberId)));
+        setSelectedMembers(new Set());
+      } catch (err) {
+        // Error handled by component
+      } finally {
+        setIsDeleting(false);
       }
     }
   };
@@ -78,12 +114,34 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
 
       {/* Current Members Section */}
       <div className="mb-6">
-        <h4 className="font-semibold text-sm mb-3 dark:text-gray-300">Current Members</h4>
+        <div className="flex items-center justify-between mb-3">
+          <h4 className="font-semibold text-sm dark:text-gray-300">Current Members ({members?.length || 0})</h4>
+          {canManageMembers && selectedMembers.size > 0 && (
+            <button
+              onClick={handleBulkDelete}
+              disabled={isDeleting}
+              className="px-3 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50 flex items-center gap-2"
+            >
+              {isDeleting ? 'Deleting...' : `Delete Selected (${selectedMembers.size})`}
+            </button>
+          )}
+        </div>
         {members && members.length > 0 ? (
           <div className="border dark:border-gray-700 rounded overflow-hidden">
             <table className="w-full text-sm dark:bg-gray-900">
               <thead className="bg-gray-100 dark:bg-gray-800 border-b dark:border-gray-700">
                 <tr>
+                  {canManageMembers && (
+                    <th className="px-3 py-2 text-center w-10 dark:text-gray-200">
+                      <input
+                        type="checkbox"
+                        checked={members.length > 0 && selectedMembers.size === members.length}
+                        onChange={handleSelectAll}
+                        className="rounded"
+                        aria-label="Select all members"
+                      />
+                    </th>
+                  )}
                   <th className="px-3 py-2 text-left dark:text-gray-200">Name</th>
                   <th className="px-3 py-2 text-left dark:text-gray-200">Email</th>
                   <th className="px-3 py-2 text-left dark:text-gray-200">Roles</th>
@@ -92,9 +150,25 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
               </thead>
               <tbody>
                 {members.map((member) => (
-                  <tr key={member.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
+                  <tr
+                    key={member.id}
+                    className={`border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 ${
+                      selectedMembers.has(member.id) ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+                    }`}
+                  >
+                    {canManageMembers && (
+                      <td className="px-3 py-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedMembers.has(member.id)}
+                          onChange={() => handleToggleMember(member.id)}
+                          className="rounded"
+                          aria-label={`Select ${member.name}`}
+                        />
+                      </td>
+                    )}
                     <td className="px-3 py-2 dark:text-gray-300">{member.name}</td>
-                    <td className="px-3 py-2 text-gray-600 dark:text-gray-400">{member.email}</td>
+                    <td className="px-3 py-2 text-gray-600 dark:text-gray-400 truncate" title={member.email}>{member.email}</td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
                         {member.roles && member.roles.length > 0 ? (

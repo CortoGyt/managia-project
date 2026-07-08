@@ -97,12 +97,12 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
 
       {/* Manage Members Sheet */}
       <Sheet open={isManageSheetOpen} onOpenChange={setIsManageSheetOpen}>
-        <SheetContent side="right" className="w-full max-w-4xl sm:max-w-2xl overflow-y-auto">
+        <SheetContent side="right" className="w-full max-w-xl overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Manage Group</SheetTitle>
           </SheetHeader>
           {selectedGroupId && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            <div className="flex flex-col gap-6 mt-6">
               <GroupForm
                 mode="edit"
                 groupId={selectedGroupId}
