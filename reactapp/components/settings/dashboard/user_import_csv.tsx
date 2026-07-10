@@ -5,40 +5,27 @@ import { Upload, FileText, CheckCircle2, AlertCircle, X, Loader2, Download, Tabl
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import CreateFormateurModal from "@/components/modals/CreateFormateurModal";
 
 interface UserImportCSVProps {
     onImportComplete?: () => void;
     // for tests: allow injecting preview data so UI renders create button without uploading file
     initialPreviewData?: any[];
+    // Organization context for creating missing formateurs
+    organism_id?: string;
 }
 
-const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVProps) => {
+const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: UserImportCSVProps) => {
     const [file, setFile] = useState<File | null>(null);
-    const [status, setStatus] = useState<'idle' | 'uploading' | 'preview' | 'confirming' | 'success' | 'error'>('idle');
+    const [status, setStatus] = useState<'idle' | 'uploading' | 'preview' | 'confirming' | 'success' | 'error' | 'missing_formateurs'>('idle');
     const [message, setMessage] = useState("");
     const [previewData, setPreviewData] = useState<any[]>(initialPreviewData || []);
+    const [formateurs_validation, setFormateurs_validation] = useState<any>(null);
     const authFetch = useAuthFetch();
 
-    // Organisations for selector when creating a formateur
-    // backend may return { organisations: [...] } or a raw array; accept any shape
-    const [organisations, setOrganisations] = useState<any[]>([]);
-    useEffect(() => {
-        let mounted = true;
-        (async () => {
-            try {
-                const res: any = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes`, { method: 'GET' });
-                // Accept both { organisations: [...] } or an array directly
-                const payload = res && res.data && (res.data.organisations ?? res.data);
-                const orgs = Array.isArray(payload) ? payload : (Array.isArray(res) ? res : []);
-                if (mounted && res && res.success && Array.isArray(orgs)) {
-                    setOrganisations(orgs);
-                }
-            } catch (e) {
-                // ignore failures silently (UI will show empty select)
-            }
-        })();
-        return () => { mounted = false; };
-    }, [authFetch]);
+    // Modal state for CreateFormateurModal
+    const [showFormateurModal, setShowFormateurModal] = useState(false);
+    const [selectedMissingFormateur, setSelectedMissingFormateur] = useState<any>(null);
 
     const downloadTemplate = () => {
         const headers = "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail";
@@ -75,6 +62,13 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                 method: 'POST',
                 body: formData,
             });
+
+            // Check if formateurs validation failed (missing formateurs)
+            if (result.data?.formateurs_validation?.missing_formateurs?.length > 0) {
+                setFormateurs_validation(result.data.formateurs_validation);
+                setStatus('missing_formateurs');
+                return;
+            }
 
             if (!result.success || !result.data) {
                 throw new Error(result.error || "Erreur d'analyse");
@@ -126,52 +120,13 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
     const reset = () => {
         setFile(null);
         setPreviewData([]);
+        setFormateurs_validation(null);
         setStatus('idle');
         setMessage("");
+        setShowFormateurModal(false);
+        setSelectedMissingFormateur(null);
     };
 
-    // Inline create formateur state
-    const [showCreateForm, setShowCreateForm] = useState(false);
-    const [createFormData, setCreateFormData] = useState({
-        email: '',
-        organism_id: '',
-        group_id: '',
-        is_active: true,
-        roles: ['Formateur'] as string[],
-    });
-
-    const handleOpenCreateForm = (email: string, suggestedGroup?: string) => {
-        setCreateFormData({ ...createFormData, email, group_id: suggestedGroup || '' });
-        setShowCreateForm(true);
-    };
-
-    const handleCreateFormateur = async () => {
-        if (!createFormData.email || !createFormData.organism_id) {
-            setMessage('Email et organisme requis pour créer formateur');
-            return;
-        }
-        try {
-            const result = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/create`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    email: createFormData.email,
-                    roles: createFormData.roles,
-                    is_active: createFormData.is_active,
-                    organism_id: createFormData.organism_id,
-                    group_id: createFormData.group_id || null,
-                }),
-            });
-
-            if (result.success) {
-                setMessage('Formateur créé avec succès. Relancez la confirmation.');
-                setShowCreateForm(false);
-            } else {
-                setMessage(result.error || 'Erreur création formateur');
-            }
-        } catch (err: any) {
-            setMessage(err.message || 'Erreur création formateur');
-        }
-    };
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500 pb-10">
@@ -217,6 +172,66 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                     )}
                     {status === 'error' && <p className="text-destructive text-sm flex items-center gap-2 font-medium"><AlertCircle className="w-4 h-4"/> {message}</p>}
                 </Card>
+            ) : status === 'missing_formateurs' ? (
+                <div className="space-y-4">
+                    <Card className="p-6 border-orange-500/30 bg-orange-500/5">
+                        <div className="flex items-start gap-3">
+                            <AlertCircle className="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0" />
+                            <div>
+                                <h3 className="font-semibold text-orange-900 dark:text-orange-100">Formateurs manquants</h3>
+                                <p className="text-sm text-orange-800 dark:text-orange-200 mt-1">
+                                    {formateurs_validation?.total_missing_formateurs} formateur(s) n&apos;existe(nt) pas dans la base de données. Créez-les avant de continuer l&apos;importation.
+                                </p>
+                            </div>
+                        </div>
+                    </Card>
+
+                    <div className="border rounded-xl bg-card text-card-foreground shadow-sm overflow-x-auto">
+                        <table className="w-full text-sm text-left border-collapse">
+                            <thead className="bg-muted border-b">
+                                <tr>
+                                    <th className="p-4 font-bold text-muted-foreground">Email Formateur</th>
+                                    <th className="p-4 font-bold text-muted-foreground">Groupes Affectés</th>
+                                    <th className="p-4 font-bold text-muted-foreground">Total Élèves</th>
+                                    <th className="p-4 font-bold text-muted-foreground">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {formateurs_validation?.missing_formateurs?.map((missing: any, idx: number) => (
+                                    <tr key={idx} className="hover:bg-muted/30 transition-colors">
+                                        <td className="p-4 font-mono text-sm">{missing.formateur_email}</td>
+                                        <td className="p-4 text-sm">
+                                            <div className="space-y-1">
+                                                {missing.affected_groups?.map((group: any, gIdx: number) => (
+                                                    <div key={gIdx} className="text-muted-foreground">
+                                                        {group.groupe_name} ({group.eleve_count} élève{group.eleve_count !== 1 ? 's' : ''})
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </td>
+                                        <td className="p-4 font-semibold text-center">{missing.total_eleves}</td>
+                                        <td className="p-4 text-center">
+                                            <Button
+                                                size="sm"
+                                                className="bg-blue-600 hover:bg-blue-700 text-white"
+                                                onClick={() => {
+                                                    setSelectedMissingFormateur(missing);
+                                                    setShowFormateurModal(true);
+                                                }}
+                                            >
+                                                Créer Formateur
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div className="flex gap-3 justify-between">
+                        <Button variant="ghost" onClick={reset}>Annuler</Button>
+                    </div>
+                </div>
             ) : status === 'preview' || status === 'confirming' ? (
                 <div className="space-y-4">
                     <div className="flex justify-between items-center bg-blue-500/10 p-4 rounded-lg border border-blue-500/20">
@@ -268,21 +283,8 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                                                     </td>
                                                     <td className="p-3"><span className="text-orange-600 dark:text-orange-400 font-medium">Formateur</span></td>
                                                     <td className={`p-3 font-mono ${formateur.formateur_email_error ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
-                                                        <div className="flex items-center justify-between">
-                                                            <div>
-                                                                {formateur.Formateur_mail}
-                                                                {formateur.formateur_email_error && " ⚠️ format invalide"}
-                                                            </div>
-                                                            <div>
-                                                                {/* Create formateur inline action */}
-                                                                <button
-                                                                    className="ml-4 text-sm text-blue-600 hover:underline"
-                                                                    onClick={() => handleOpenCreateForm(formateur.Formateur_mail, groupName)}
-                                                                >
-                                                                    Create formateur
-                                                                </button>
-                                                            </div>
-                                                        </div>
+                                                        {formateur.Formateur_mail}
+                                                        {formateur.formateur_email_error && " ⚠️ format invalide"}
                                                     </td>
                                                 </tr>
                                             )}
@@ -305,25 +307,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                             </tbody>
                         </table>
                     </div>
-                    {showCreateForm && (
-                        <Card className="p-4 mt-4 border">
-                            <h3 className="font-semibold mb-2">Create Formateur</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <input className="p-2 border" value={createFormData.email} onChange={e => setCreateFormData({...createFormData, email: e.target.value})} placeholder="email" />
-                                <select aria-label="organisation-select" className="p-2 border" value={createFormData.organism_id} onChange={e => setCreateFormData({...createFormData, organism_id: e.target.value})}>
-                                    <option value="">Choisir un organisme</option>
-                                    {organisations.map(o => (
-                                        <option key={o._id || o._id} value={o._id || o._id}>{o.nom || o.name || o._id}</option>
-                                    ))}
-                                </select>
-                                <input className="p-2 border" value={createFormData.group_id} onChange={e => setCreateFormData({...createFormData, group_id: e.target.value})} placeholder="group id (optional)" />
-                            </div>
-                            <div className="flex gap-2 justify-end mt-3">
-                                <Button variant="outline" onClick={() => setShowCreateForm(false)}>Cancel</Button>
-                                <Button onClick={handleCreateFormateur} className="bg-blue-600 text-white">Create</Button>
-                            </div>
-                        </Card>
-                    )}
+
                 </div>
             ) : (
                 <Card className="p-20 text-center space-y-4 bg-card text-card-foreground">
@@ -332,6 +316,23 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData }: UserImportCSVPr
                     <p className="text-muted-foreground">{message}</p>
                     <Button onClick={reset} variant="outline">Terminer</Button>
                 </Card>
+            )}
+
+            {/* Modal for creating missing formateur - overlay rendered at top level, outside status conditionals */}
+            {showFormateurModal && selectedMissingFormateur && (
+                <CreateFormateurModal
+                    email={selectedMissingFormateur.formateur_email}
+                    name={selectedMissingFormateur.formateur_email.split('@')[0]}
+                    organism_id={organism_id}
+                    onSuccess={() => {
+                        setShowFormateurModal(false);
+                        handleInitialUpload(); // Phase 3: Re-validate CSV with same file, auto-detects if all formateurs now exist
+                    }}
+                    onClose={() => {
+                        setShowFormateurModal(false);
+                        setSelectedMissingFormateur(null);
+                    }}
+                />
             )}
         </div>
     );

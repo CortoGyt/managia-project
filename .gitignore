@@ -48,6 +48,9 @@ md_ressources/
 .env.prod
 .env.dev
 PHASE_2_TEST_PLAN.md
+# Test CSV files and scratch artifacts
+test_*.csv
+test-results/
 PHASE_3_ENDPOINT_TEST_SCOPE.md
 PHASE_3_HAIKU_HANDOFF.md
 COMPLETE_JOURNEY_SUMMARY.md

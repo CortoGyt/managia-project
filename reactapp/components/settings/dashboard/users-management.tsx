@@ -314,7 +314,9 @@ const UsersManagementContent: React.FC = () => {
       {showImportCSV && (
         <Card className="p-6 mb-8 bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 border-green-200 dark:border-green-700">
           <h2 className="text-2xl font-bold mb-4">Import Users from CSV</h2>
-          <UserImportCSV onImportComplete={() => {
+          <UserImportCSV
+            organism_id={currentUser?.organism_id}
+            onImportComplete={() => {
             fetchUsers();
             setShowImportCSV(false);
           }} />

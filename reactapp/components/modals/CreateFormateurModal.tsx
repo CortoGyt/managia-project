@@ -1,0 +1,200 @@
+"use client";
+
+import React, { useState, useCallback } from "react";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { AlertCircle, X } from "lucide-react";
+
+interface CreateFormateurModalProps {
+  email: string;
+  name: string;
+  organism_id: string | undefined;
+  onSuccess: () => void;
+  onClose: () => void;
+}
+
+const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
+  email,
+  name,
+  organism_id,
+  onSuccess,
+  onClose,
+}) => {
+  const authFetch = useAuthFetch();
+
+  const [formattedName, setFormattedName] = useState(name);
+  const [selectedRole, setSelectedRole] = useState("Formateur");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const hasOrgContext = organism_id && organism_id.trim() !== "";
+
+  const handleSubmit = useCallback(async () => {
+    if (!hasOrgContext) {
+      setError("No organization context available");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const response = await authFetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/create`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email,
+            roles: [selectedRole],
+            is_active: true,
+            organism_id,
+            group_id: null,
+          }),
+        }
+      );
+
+      if (response.success) {
+        setIsSuccess(true);
+        // Brief success state before calling callback
+        setTimeout(() => {
+          onSuccess();
+        }, 800);
+      } else {
+        setError(response.error || "Failed to create formateur");
+      }
+    } catch (err: any) {
+      setError(err.message || "Error creating formateur");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [email, selectedRole, organism_id, hasOrgContext, authFetch, onSuccess]);
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <Card className="w-full max-w-md mx-4 p-6">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-lg font-semibold">Créer Formateur</h2>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {isSuccess ? (
+          <div className="text-center py-6">
+            <div className="text-green-600 dark:text-green-400 mb-2">✓</div>
+            <p className="text-sm text-green-700 dark:text-green-300">
+              Formateur créé avec succès
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Email (read-only) */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1">Email</label>
+              <Input
+                type="email"
+                value={email}
+                disabled
+                className="bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+              />
+            </div>
+
+            {/* Name (editable) */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1">Nom</label>
+              <Input
+                type="text"
+                value={formattedName}
+                onChange={(e) => setFormattedName(e.target.value)}
+                placeholder="Nom du formateur"
+              />
+            </div>
+
+            {/* Organization (read-only display) */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1">
+                Organisation
+              </label>
+              {hasOrgContext ? (
+                <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-700 dark:text-gray-300">
+                  {organism_id}
+                </div>
+              ) : (
+                <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-500 dark:text-gray-400">
+                  No organization context
+                </div>
+              )}
+            </div>
+
+            {/* Role (editable select) */}
+            <div className="mb-6">
+              <label className="block text-sm font-medium mb-1">Rôle</label>
+              <Select value={selectedRole} onValueChange={setSelectedRole}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Formateur">Formateur</SelectItem>
+                  <SelectItem value="Formé">Formé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Defensive message if no org context */}
+            {!hasOrgContext && (
+              <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md flex gap-2">
+                <AlertCircle size={16} className="text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-yellow-700 dark:text-yellow-300">
+                  No organization context available — this user needs an organization
+                  assigned before a formateur can be created here.
+                </p>
+              </div>
+            )}
+
+            {/* Error message */}
+            {error && (
+              <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md flex gap-2">
+                <AlertCircle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+              </div>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={onClose}
+                disabled={isSubmitting}
+              >
+                Annuler
+              </Button>
+              <Button
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white"
+              >
+                {isSubmitting ? "En cours..." : "Créer"}
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+};
+
+export default CreateFormateurModal;
