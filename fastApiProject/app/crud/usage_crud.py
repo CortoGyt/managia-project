@@ -244,15 +244,15 @@ class UsageCRUD(BaseCRUD):
             # Get all users with organization info
             users = list(self.db.users_db.find({}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
 
-            # Build a map of user email -> groups they belong to
-            email_to_groups = {}
+            # Build a map of user ID -> groups they belong to
+            user_id_to_groups = {}
             all_groups = list(self.db.group_db.find({}, {"_id": 1, "membres": 1}))
             for group in all_groups:
-                member_emails = group.get("membres", [])
-                for member_id in member_emails:
-                    if member_id not in email_to_groups:
-                        email_to_groups[member_id] = []
-                    email_to_groups[member_id].append(str(group["_id"]))
+                member_ids = group.get("membres", [])
+                for member_id in member_ids:
+                    if member_id not in user_id_to_groups:
+                        user_id_to_groups[member_id] = []
+                    user_id_to_groups[member_id].append(str(group["_id"]))
 
             users_list = [
                 {
@@ -261,7 +261,7 @@ class UsageCRUD(BaseCRUD):
                     "name": user.get("email", "Unknown"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
-                    "group_ids": email_to_groups.get(user["email"], [])
+                    "group_ids": user_id_to_groups.get(str(user.get("_id")), [])
                 }
                 for user in users
             ]
@@ -294,15 +294,15 @@ class UsageCRUD(BaseCRUD):
             # Get all users in their organization
             users = list(self.db["users_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
 
-            # Build a map of user email -> groups they belong to (only in this org)
-            email_to_groups = {}
+            # Build a map of user ID -> groups they belong to (only in this org)
+            user_id_to_groups = {}
             org_groups = list(self.db.group_db.find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "membres": 1}))
             for group in org_groups:
-                member_emails = group.get("membres", [])
-                for member_id in member_emails:
-                    if member_id not in email_to_groups:
-                        email_to_groups[member_id] = []
-                    email_to_groups[member_id].append(str(group["_id"]))
+                member_ids = group.get("membres", [])
+                for member_id in member_ids:
+                    if member_id not in user_id_to_groups:
+                        user_id_to_groups[member_id] = []
+                    user_id_to_groups[member_id].append(str(group["_id"]))
 
             users_list = [
                 {
@@ -311,7 +311,7 @@ class UsageCRUD(BaseCRUD):
                     "name": user.get("email", "Unknown"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
-                    "group_ids": email_to_groups.get(user["email"], [])
+                    "group_ids": user_id_to_groups.get(str(user.get("_id")), [])
                 }
                 for user in users
             ]
