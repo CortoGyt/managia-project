@@ -256,8 +256,9 @@ class UserService(ServiceBase):
     def _check_management_permission(self, current_user_obj: dict, target: dict, action: str = "manage") -> None:
         """
         Raise 403 if current user cannot perform action on target user.
-        target must have: organism_id (ObjectId), group_id, roles.
-        All IDs are ObjectId at this point (converted at service entry).
+        Performs type-safe comparisons: normalizes both sides to strings before comparing IDs.
+        target may have: organism_id (ObjectId or string), group_id (ObjectId or string), roles.
+        current_user_obj has: organism_id, group_id, roles (already serialized to strings).
         """
         target_roles = target.get("roles", ["Formé"])
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -267,12 +268,18 @@ class UserService(ServiceBase):
             return
 
         if "Admin" in current_user_obj.get("roles", []):
-            if target.get("organism_id") != current_user_obj.get("organism_id"):
+            # Normalize both sides to strings for safe comparison (target may have ObjectId or string)
+            target_org = str(target.get("organism_id")) if target.get("organism_id") else None
+            current_org = str(current_user_obj.get("organism_id")) if current_user_obj.get("organism_id") else None
+            if target_org != current_org:
                 raise HTTPException(status_code=403, detail=f"Can only {action} users in your organization")
             return
 
         if "Formateur" in current_user_obj.get("roles", []):
-            if target.get("group_id") != current_user_obj.get("group_id"):
+            # Normalize both sides to strings for safe comparison (target may have ObjectId or string)
+            target_group = str(target.get("group_id")) if target.get("group_id") else None
+            current_group = str(current_user_obj.get("group_id")) if current_user_obj.get("group_id") else None
+            if target_group != current_group:
                 raise HTTPException(status_code=403, detail=f"Can only {action} users in your group")
             return
 
