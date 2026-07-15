@@ -88,7 +88,7 @@ async def create_managed_user(
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)
-        return JSONResponse(content=serialize_user_response(user))
+        return JSONResponse(content=serialize_user_response(user), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         audit_msg = build_audit_log(
             action=AuditAction.USER_CREATE,
