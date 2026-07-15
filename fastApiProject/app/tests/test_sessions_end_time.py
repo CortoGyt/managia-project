@@ -1,13 +1,13 @@
 """
-Phase 1b Tests: End-Time Validation
+Session End-Time Validation Tests
 
-Tests for the Phase 1b implementation of required end_time field with
-bi-directional validation (client and server).
+Tests for end_time field validation with bi-directional validation 
+(client and server).
 
 Requirements tested:
 1. end_time is required (no longer optional with +2h default)
 2. end_time must be > start_time (strictly after, not equal)
-3. Server rejects end_time <= start_time with 400 Bad Request
+3. Server rejects end_time <= start_time with 422 Unprocessable Entity
 4. Client-side validation prevents submission of invalid times
 5. Error messages are user-friendly
 """
@@ -27,9 +27,8 @@ def formateur_id(setup_test_users):
 
 
 @pytest.mark.sessions
-@pytest.mark.phase1b
 class TestEndTimeValidation:
-    """Tests for Phase 1b end_time required field and validation."""
+    """Tests for end_time required field and validation."""
 
     def test_create_session_with_valid_end_time_greater_than_start_time(
         self, client, login_tokens, formateur_id, doc_tracker
@@ -48,7 +47,7 @@ class TestEndTimeValidation:
         end = datetime(2025, 1, 20, 11, 0, 0, tzinfo=timezone.utc)
 
         payload = {
-            "session_name": "Phase1b Valid End Time Test",
+            "session_name": "Valid End Time Test",
             "description": "2-hour session",
             "formateur_id": formateur_id,
             "start_time": start.isoformat(),
@@ -64,7 +63,7 @@ class TestEndTimeValidation:
         data = response.json()
 
         # Verify end_time is stored correctly
-        assert data["session_name"] == "Phase1b Valid End Time Test"
+        assert data["session_name"] == "Valid End Time Test"
         assert data["end_time"] is not None
 
         # Track for cleanup
@@ -88,7 +87,7 @@ class TestEndTimeValidation:
         same_time = datetime(2025, 1, 21, 10, 0, 0, tzinfo=timezone.utc)
 
         payload = {
-            "session_name": "Phase1b End Time Equal to Start Time",
+            "session_name": "End Time Equal to Start Time",
             "description": "Invalid: end_time = start_time",
             "formateur_id": formateur_id,
             "start_time": same_time.isoformat(),
@@ -129,7 +128,7 @@ class TestEndTimeValidation:
         end = datetime(2025, 1, 22, 12, 0, 0, tzinfo=timezone.utc)  # 2 hours BEFORE start
 
         payload = {
-            "session_name": "Phase1b End Time Before Start Time",
+            "session_name": "End Time Before Start Time",
             "description": "Invalid: end_time < start_time",
             "formateur_id": formateur_id,
             "start_time": start.isoformat(),
@@ -168,7 +167,7 @@ class TestEndTimeValidation:
         start = datetime(2025, 1, 23, 9, 0, 0, tzinfo=timezone.utc)
 
         payload = {
-            "session_name": "Phase1b Missing End Time",
+            "session_name": "Missing End Time",
             "description": "Missing required end_time field",
             "formateur_id": formateur_id,
             "start_time": start.isoformat(),
@@ -200,7 +199,7 @@ class TestEndTimeValidation:
         end = datetime(2025, 2, 4, 17, 0, 0, tzinfo=timezone.utc)  # 3.5 days later
 
         payload = {
-            "session_name": "Phase1b Multi-Day Workshop",
+            "session_name": "Multi-Day Workshop",
             "description": "3-day intensive workshop",
             "formateur_id": formateur_id,
             "start_time": start.isoformat(),
@@ -216,7 +215,7 @@ class TestEndTimeValidation:
             f"Expected 201, got {response.status_code}: {response.text}"
 
         data = response.json()
-        assert data["session_name"] == "Phase1b Multi-Day Workshop"
+        assert data["session_name"] == "Multi-Day Workshop"
 
         session_id = data.get("id") or data.get("_id")
         doc_tracker.track("sessions", session_id)
@@ -238,7 +237,7 @@ class TestEndTimeValidation:
         end = datetime(2025, 2, 5, 10, 30, 46, tzinfo=timezone.utc)  # 1 second later
 
         payload = {
-            "session_name": "Phase1b 1-Second Session",
+            "session_name": "1-Second Session",
             "description": "Minimal duration session",
             "formateur_id": formateur_id,
             "start_time": start.isoformat(),
@@ -254,7 +253,7 @@ class TestEndTimeValidation:
             f"Expected 201, got {response.status_code}: {response.text}"
 
         data = response.json()
-        assert data["session_name"] == "Phase1b 1-Second Session"
+        assert data["session_name"] == "1-Second Session"
 
         session_id = data.get("id") or data.get("_id")
         doc_tracker.track("sessions", session_id)
