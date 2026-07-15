@@ -24,7 +24,7 @@ const formatDateTime = (dateTimeString: string | number | Date) => {
 const ActiveSessions: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [filteredSessions, setFilteredSessions] = useState<Session[]>([]);
-  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [users, setUsers] = useState<{ email: string }[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ const ActiveSessions: React.FC = () => {
           method: 'GET',
         });
         if (result.success && result.data) {
-          setCurrentUserEmail(result.data.email);
+          setCurrentUserId(result.data.id);
         } else {
           throw new Error('Failed to fetch current user');
         }
@@ -72,11 +72,11 @@ const ActiveSessions: React.FC = () => {
   }, [authFetch]);
 
   useEffect(() => {
-    if (currentUserEmail) {
-      const userSessions = sessions.filter(session => session.formateur_name === currentUserEmail);
+    if (currentUserId) {
+      const userSessions = sessions.filter(session => session.formateur_id === currentUserId);
       setFilteredSessions(userSessions);
     }
-  }, [sessions, currentUserEmail]);
+  }, [sessions, currentUserId]);
 
   const handleResendEmail = async (email: string, sessionName: string) => {
     try {

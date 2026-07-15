@@ -98,6 +98,7 @@ export interface Session {
   description: string;
   start_time: string;
   end_time: string;
+  formateur_id: string;
   formateur_name: string;
   emails: string[];
 }
