@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { useDropzone } from 'react-dropzone';
 import { Card, CardTitle, CardHeader, CardContent, CardFooter } from "@/components/ui/Card";
 import { Button } from '../../ui/button';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
@@ -16,18 +15,12 @@ const CreateSessionForm = () => {
   const [endTime, setEndTime] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
   const [organizationId, setOrganizationId] = useState<string>('');
-  const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formaturs, setFormaturs] = useState<any[]>([]);
   const [formateursLoading, setFormateursLoading] = useState(false);
   const authFetch = useAuthFetch();
   const { user } = useUser();
   const { groups, isLoading: groupsLoading } = useGroups(user?.organism_id);
-
-  const onDrop = (acceptedFiles: File[]) => {
-    const file = acceptedFiles[0];
-    setFile(file);
-  };
 
   const handleGroupSelect = (groupId: string) => {
     setSelectedGroupId(groupId);
@@ -37,8 +30,6 @@ const CreateSessionForm = () => {
       setOrganizationId(selectedGroup.organism_id);
     }
   };
-
-  const { getRootProps, getInputProps } = useDropzone({ onDrop });
 
   // Récupérer les formaturs disponibles
   useEffect(() => {
@@ -166,7 +157,6 @@ const CreateSessionForm = () => {
       setEndTime('');
       setSelectedGroupId('');
       setOrganizationId('');
-      setFile(null);
       setError(null);
 
       // Log the payload for verification
@@ -267,14 +257,6 @@ const CreateSessionForm = () => {
             />
             {startTime && endTime && new Date(endTime) <= new Date(startTime) && (
               <p className="text-orange-500 mx-2 text-sm">La date de fin doit être après la date de début.</p>
-            )}
-          </div>
-          <div {...getRootProps()} style={{ border: '1px solid #ccc', cursor: 'pointer', position: 'relative' }} className="items-center rounded-lg shadow p-2 m-2">
-            <input {...getInputProps()} />
-            {file ? (
-              <p>File: {file.name}</p>
-            ) : (
-              <div className="text-center">Déposez un fichier .CSV ou .TXT ici,<br />ou cliquez pour en sélectionner un.</div>
             )}
           </div>
           <div className="flex justify-center w-full ">
