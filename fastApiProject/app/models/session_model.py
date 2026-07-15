@@ -8,22 +8,31 @@ from bson import ObjectId
 
 class SessionBase(BaseModel):
     """
-    REFACTORED Session model - Phase 1 Cleanup
+    REFACTORED Session model - Phase 1.5 Refactor
 
-    CHANGES:
+    CHANGES (from previous version):
     - REMOVED: participants (List[str]) - derive from group_id instead
     - REMOVED: emails (List[str]) - derive from group_id instead
-    - REMOVED: formateur_id - use formateur_name as reference
+    - REINTRODUCED: formateur_id (str) - reference to user._id (required on creation)
+    - UPDATED: formateur_name now Optional, server-side derived from formateur_id user record
     - ADDED: group_id (required) - single link to group with all members
     - ADDED: status ("En cours" / "Terminé") - track session lifecycle
 
     MongoDB collection: session_db
+
+    IMMUTABLE FIELDS (after creation):
+    - session_name
+    - group_id
+    - formateur_id
+    - formateur_name (frozen at creation time)
+    - organization_id
     """
     session_name: str = Field(..., min_length=1, description="Session name")
     description: Optional[str] = Field(None, description="Optional session description")
     start_time: datetime = Field(..., description="Session start timestamp")
-    end_time: Optional[datetime] = Field(None, description="Session end (defaults to start + 2h)")
-    formateur_name: str = Field(..., description="Trainer email (display name)")
+    end_time: Optional[datetime] = Field(None, description="Session end (defaults to start_time + 2h)")
+    formateur_id: str = Field(..., description="Reference to user._id (Formateur role required)")
+    formateur_name: Optional[str] = Field(None, description="Cached trainer display name (server-derived from formateur_id)")
     organization_id: str = Field(..., description="Organization ID")
     group_id: str = Field(..., description="Group ID linking to group_db.membres")
     status: str = Field(
@@ -83,6 +92,7 @@ class SessionUpdate(BaseModel):
     # NOTE: These fields are IMMUTABLE after creation
     # - session_name
     # - group_id
+    # - formateur_id
     # - formateur_name
     # - organization_id
 

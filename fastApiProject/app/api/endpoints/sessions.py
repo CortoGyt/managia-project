@@ -23,7 +23,7 @@ async def create_session(
     REQUIRED FIELDS in SessionCreate:
     - session_name: str
     - start_time: datetime (ISO format)
-    - formateur_name: str (trainer identifier)
+    - formateur_id: str (MongoDB user ID, user must have Formateur role)
     - group_id: str (MongoDB ID linking to group_db)
     - organization_id: str
 
@@ -31,6 +31,7 @@ async def create_session(
     - description: str
     - status: "En cours" or "Terminé" (default "En cours")
     - end_time: datetime (defaults to start_time + 2 hours)
+    - formateur_name: str (IGNORED - server derives this from formateur_id user record)
 
     Note: Participants are derived from group_id.membres, not from file upload.
     Use CSV import endpoint to add users to a group before creating sessions.

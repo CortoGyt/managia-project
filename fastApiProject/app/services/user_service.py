@@ -232,6 +232,61 @@ class UserService(ServiceBase):
         logger.debug(f"get_accessible_users_enhanced: Returned {len(enhanced)} users with organization and group details")
         return enhanced
 
+    def get_formaturs_by_organism(self, current_user: 'UserDisplay', organism_id: str = None) -> List[UserDisplay]:
+        """
+        Get all users with Formateur role, optionally filtered by organism_id.
+
+        Access control:
+        - SuperAdmin: can fetch from any organization (or all if no organism_id specified)
+        - Admin: can fetch from their own organization (organism_id param ignored)
+        - Formateur: can fetch from their own organization (organism_id param ignored)
+
+        Returns: List of UserDisplay objects with Formateur role
+        """
+        from app.models.users_model import UserDisplay
+
+        roles = current_user.roles or []
+        current_org = current_user.organism_id
+
+        logger.info(f"[get_formaturs_by_organism] current_user: {current_user.email}, roles: {roles}, requested_org: {organism_id}")
+
+        # Determine which organization to filter by
+        if "SuperAdmin" in roles:
+            # SuperAdmin can access any org, or all if no org specified
+            target_org = organism_id
+            logger.debug(f"  SuperAdmin access: target_org = {target_org}")
+        elif "Admin" in roles or "Formateur" in roles:
+            # Admin and Formateur can only access their own org
+            target_org = current_org
+            if organism_id and organism_id != current_org:
+                logger.warning(f"  {roles[0]} {current_user.email} attempted to access different org {organism_id}, using their own {current_org}")
+            logger.debug(f"  {roles[0]} access: target_org = {target_org}")
+        else:
+            raise HTTPException(status_code=403, detail="Not authorized to fetch formaturs")
+
+        # Fetch all users
+        all_users = self.crud.get_all_users()
+
+        # Filter: has Formateur role, matches target_org (if specified)
+        filtered = []
+        for user in all_users:
+            has_formateur_role = "Formateur" in user.get("roles", [])
+            if not has_formateur_role:
+                continue
+
+            # If target_org specified, must match it
+            if target_org:
+                user_org = user.get("organism_id")
+                if user_org != target_org:
+                    continue
+
+            formatted_user = self._format_user(user)
+            if formatted_user:
+                filtered.append(formatted_user)
+
+        logger.info(f"  → Returned {len(filtered)} formaturs")
+        return filtered
+
     # --- Write operations ---
 
     def create_user(self, user_data: UserCreate) -> UserDisplay:

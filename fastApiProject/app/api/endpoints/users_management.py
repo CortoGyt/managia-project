@@ -47,6 +47,24 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
     return JSONResponse(content=serialize_user_response(users))
 
 
+@router.get("/management/formaturs", response_model=List[UserDisplay])
+async def get_formaturs(
+    organism_id: str = None,
+    current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+):
+    """
+    Get all users with Formateur role, optionally filtered by organism_id.
+
+    - SuperAdmin: can fetch formaturs from any organization (or all if no organism_id)
+    - Admin: can fetch formaturs from their own organization (organism_id param ignored, uses their own)
+    - Formateur: can fetch formaturs from their own organization (organism_id param ignored)
+
+    Returns: List of UserDisplay objects with Formateur role
+    """
+    formaturs = user_service.get_formaturs_by_organism(current_user, organism_id)
+    return JSONResponse(content=serialize_user_response(formaturs))
+
+
 @router.post("/management/create", status_code=status.HTTP_201_CREATED)
 async def create_managed_user(
     user_data: UserCreate,

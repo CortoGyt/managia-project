@@ -14,8 +14,8 @@ class SessionService(ServiceBase):
     """
 
     CRITICAL CHANGES:
-    - Removed file-based participant/email extraction (moved to CSV import)
-    - Removed formateur_id field (not used after Phase 1 refactor)
+    - Reintroduced formateur_id (Phase 1.5): reference to user._id with Formateur role
+    - formateur_name is now cached, server-derived from formateur_id (never client-submitted)
     - Made group_id REQUIRED (single link to all participants)
     - Added transaction support for atomicity
     - Added idempotence checks (prevent duplicate sessions)
@@ -29,6 +29,7 @@ class SessionService(ServiceBase):
         super().__init__()
         self.sessions_col = self.get_collection("sessions_db")
         self.groups_col = self.get_collection("group_db")
+        self.users_col = self.get_collection("users_db")
         self.tx_helper = TransactionHelper(self.client)
 
     def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None) -> SessionDisplay:
@@ -36,24 +37,66 @@ class SessionService(ServiceBase):
         Create session with validation and idempotence.
 
         VALIDATION:
+        - formateur_id must exist in users_db and have role "Formateur"
         - group_id must exist in group_db
-        - Prevent duplicate: session_name + formateur_name + group_id must be unique
+        - Prevent duplicate: session_name + formateur_id + group_id must be unique
+
+        FORMATEUR NAME HANDLING:
+        - Ignores client-submitted formateur_name (if any)
+        - Looks up actual user record by formateur_id
+        - Derives display name from user's prenom/nom or falls back to email
+        - Stores derived name in session (read-only cache)
 
         TRANSACTION:
         - Wrapped in MongoDB transaction for atomicity (with fallback if replica set unavailable)
-        - If group validation or insert fails, rolls back
+        - If any validation or insert fails, rolls back
 
         Args:
-            session_data: SessionCreate model (group_id required)
-            formateur_id: Optional user ID for audit (not stored, for reference)
+            session_data: SessionCreate model (formateur_id required, formateur_name ignored)
+            formateur_id: Optional user ID for audit (not used; formateur_id comes from session_data)
 
         Returns:
             SessionDisplay with created session ID
         """
-        logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}")
+        logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}, formateur {session_data.formateur_id}")
 
         def _create_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
+            # Validate formateur exists and has Formateur role
+            formateur = self.users_col.find_one(
+                {"_id": self._parse_id(session_data.formateur_id, "formateur_id")},
+                session=session_obj
+            )
+            if not formateur:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Formateur user '{session_data.formateur_id}' not found"
+                )
+
+            # Check if user has Formateur role
+            roles = formateur.get("roles", [])
+            if "Formateur" not in roles:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"User '{session_data.formateur_id}' does not have Formateur role. Has roles: {roles}"
+                )
+
+            # Derive formateur_name from user record
+            prenom = formateur.get("prenom", "").strip()
+            nom = formateur.get("nom", "").strip()
+            email = formateur.get("email", "").strip()
+
+            if prenom and nom:
+                derived_name = f"{prenom} {nom}"
+            elif prenom:
+                derived_name = prenom
+            elif nom:
+                derived_name = nom
+            else:
+                derived_name = email
+
+            logger.info(f"Derived formateur_name: {derived_name} from user {session_data.formateur_id}")
+
             # Validate group exists
             group = self.groups_col.find_one(
                 {"_id": self._parse_id(session_data.group_id, "group_id")},
@@ -65,11 +108,11 @@ class SessionService(ServiceBase):
                     detail=f"Group '{session_data.group_id}' not found"
                 )
 
-            # Idempotence check: prevent duplicate sessions
+            # Idempotence check: prevent duplicate sessions (use formateur_id now, not name)
             existing = self.sessions_col.find_one(
                 {
                     "session_name": session_data.session_name,
-                    "formateur_name": session_data.formateur_name,
+                    "formateur_id": session_data.formateur_id,
                     "group_id": session_data.group_id,
                 },
                 session=session_obj
@@ -77,7 +120,7 @@ class SessionService(ServiceBase):
             if existing:
                 logger.warning(
                     f"Session already exists (idempotent): {session_data.session_name} "
-                    f"formateur={session_data.formateur_name} group={session_data.group_id}"
+                    f"formateur={session_data.formateur_id} group={session_data.group_id}"
                 )
                 return SessionDisplay(**self._serialize_doc(existing))
 
@@ -87,7 +130,8 @@ class SessionService(ServiceBase):
                 "description": session_data.description,
                 "start_time": session_data.start_time,
                 "end_time": session_data.end_time,
-                "formateur_name": session_data.formateur_name,
+                "formateur_id": session_data.formateur_id,
+                "formateur_name": derived_name,
                 "organization_id": session_data.organization_id,
                 "group_id": session_data.group_id,
                 "status": session_data.status,
