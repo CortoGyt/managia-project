@@ -23,6 +23,7 @@ async def create_session(
     REQUIRED FIELDS in SessionCreate:
     - session_name: str
     - start_time: datetime (ISO format)
+    - end_time: datetime (ISO format, must be > start_time)
     - formateur_id: str (MongoDB user ID, user must have Formateur role)
     - group_id: str (MongoDB ID linking to group_db)
     - organization_id: str
@@ -30,11 +31,17 @@ async def create_session(
     OPTIONAL:
     - description: str
     - status: "En cours" or "Terminé" (default "En cours")
-    - end_time: datetime (defaults to start_time + 2 hours)
     - formateur_name: str (IGNORED - server derives this from formateur_id user record)
+
+    IMMUTABLE FIELDS (after creation):
+    - session_name, group_id, formateur_id, formateur_name, organization_id, start_time, end_time
 
     Note: Participants are derived from group_id.membres, not from file upload.
     Use CSV import endpoint to add users to a group before creating sessions.
+
+    Validation:
+    - end_time must be strictly > start_time (checked at Pydantic level and service level)
+    - formateur_id must reference an existing user with Formateur role in the same organization
     """
     return session_service.create_session(session_data, formateur_id=str(current_user.id))
 
