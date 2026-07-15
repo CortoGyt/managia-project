@@ -5,6 +5,7 @@ from pymongo.errors import PyMongoError
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
 from app.services.base import ServiceBase, TransactionHelper
 from app.core.logger import get_logger
+from app.core.exceptions import ValidationException
 from fastapi import HTTPException
 
 logger = get_logger(__name__)
@@ -62,6 +63,13 @@ class SessionService(ServiceBase):
 
         def _create_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
+            # Validate end_time > start_time
+            if session_data.end_time <= session_data.start_time:
+                raise ValidationException(
+                    message=f"Session end time must be after start time. Got start={session_data.start_time}, end={session_data.end_time}",
+                    log_details=f"Invalid session times: start_time={session_data.start_time}, end_time={session_data.end_time}"
+                )
+
             # Validate formateur exists and has Formateur role
             formateur = self.users_col.find_one(
                 {"_id": self._parse_id(session_data.formateur_id, "formateur_id")},
@@ -150,12 +158,19 @@ class SessionService(ServiceBase):
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
                     return _create_session_logic(session_obj)
+        except ValidationException as ve:
+            # Convert ValidationException to HTTPException
+            logger.warning(f"Validation error during session creation: {ve.log_details}")
+            raise ve.to_http_exception()
         except PyMongoError as tx_error:
             # If transaction fails (e.g., no replica set), retry without transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
                 try:
                     return _create_session_logic(None)
+                except ValidationException as ve:
+                    logger.warning(f"Validation error during session creation: {ve.log_details}")
+                    raise ve.to_http_exception()
                 except HTTPException:
                     raise
                 except PyMongoError as e:

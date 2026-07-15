@@ -13,6 +13,7 @@ const CreateSessionForm = () => {
   const [description, setDescription] = useState('');
   const [selectedFormateurId, setSelectedFormateurId] = useState<string>('');
   const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
   const [organizationId, setOrganizationId] = useState<string>('');
   const [file, setFile] = useState<File | null>(null);
@@ -111,12 +112,32 @@ const CreateSessionForm = () => {
       return;
     }
 
+    // Validate that start_time and end_time are provided
+    if (!startTime) {
+      setError("Veuillez sélectionner une date et heure de début.");
+      return;
+    }
+
+    if (!endTime) {
+      setError("Veuillez sélectionner une date et heure de fin.");
+      return;
+    }
+
+    // Validate that end_time > start_time
+    const startDate = new Date(startTime);
+    const endDate = new Date(endTime);
+    if (endDate <= startDate) {
+      setError("La date de fin doit être après la date de début.");
+      return;
+    }
+
     // Build JSON payload
     const payload = {
       session_name: sessionName,
       description: description || undefined,
       formateur_id: selectedFormateurId,
       start_time: startTime,
+      end_time: endTime,
       group_id: selectedGroupId,
       organization_id: organizationId,
     };
@@ -142,6 +163,7 @@ const CreateSessionForm = () => {
       setDescription('');
       setSelectedFormateurId('');
       setStartTime('');
+      setEndTime('');
       setSelectedGroupId('');
       setOrganizationId('');
       setFile(null);
@@ -233,6 +255,19 @@ const CreateSessionForm = () => {
               onChange={(e) => setStartTime(e.target.value)}
               required
             />
+          </div>
+          <div>
+            <label className={'mx-2'}>Date et heure de fin <span className="text-red-500">*</span></label>
+            <input
+              className="border-black/10 rounded-lg p-2 m-2 bg-gray-500 text-white dark:bg-white dark:text-black"
+              type="datetime-local"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              required
+            />
+            {startTime && endTime && new Date(endTime) <= new Date(startTime) && (
+              <p className="text-orange-500 mx-2 text-sm">La date de fin doit être après la date de début.</p>
+            )}
           </div>
           <div {...getRootProps()} style={{ border: '1px solid #ccc', cursor: 'pointer', position: 'relative' }} className="items-center rounded-lg shadow p-2 m-2">
             <input {...getInputProps()} />

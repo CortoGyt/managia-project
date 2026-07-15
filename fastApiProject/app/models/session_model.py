@@ -8,7 +8,7 @@ from bson import ObjectId
 
 class SessionBase(BaseModel):
     """
-    REFACTORED Session model - Phase 1.5 Refactor
+    REFACTORED Session model - Phase 1b Update
 
     CHANGES (from previous version):
     - REMOVED: participants (List[str]) - derive from group_id instead
@@ -17,6 +17,7 @@ class SessionBase(BaseModel):
     - UPDATED: formateur_name now Optional, server-side derived from formateur_id user record
     - ADDED: group_id (required) - single link to group with all members
     - ADDED: status ("En cours" / "Terminé") - track session lifecycle
+    - UPDATED: end_time now REQUIRED (user-set, not auto-derived), server validates end_time > start_time
 
     MongoDB collection: session_db
 
@@ -26,11 +27,13 @@ class SessionBase(BaseModel):
     - formateur_id
     - formateur_name (frozen at creation time)
     - organization_id
+    - start_time
+    - end_time (frozen at creation time)
     """
     session_name: str = Field(..., min_length=1, description="Session name")
     description: Optional[str] = Field(None, description="Optional session description")
     start_time: datetime = Field(..., description="Session start timestamp")
-    end_time: Optional[datetime] = Field(None, description="Session end (defaults to start_time + 2h)")
+    end_time: datetime = Field(..., description="Session end timestamp (must be > start_time)")
     formateur_id: str = Field(..., description="Reference to user._id (Formateur role required)")
     formateur_name: Optional[str] = Field(None, description="Cached trainer display name (server-derived from formateur_id)")
     organization_id: str = Field(..., description="Organization ID")
@@ -40,13 +43,6 @@ class SessionBase(BaseModel):
         pattern="^(En cours|Terminé)$",
         description="Session status: 'En cours' or 'Terminé'"
     )
-
-    @model_validator(mode='after')
-    def set_default_end_time(self):
-        """If end_time not provided, set to start_time + 2 hours"""
-        if self.end_time is None and self.start_time:
-            self.end_time = self.start_time + timedelta(hours=2)
-        return self
 
     @field_validator('group_id')
     def validate_group_id(cls, value):
@@ -61,6 +57,14 @@ class SessionBase(BaseModel):
         if value not in ["En cours", "Terminé"]:
             raise ValueError("Status must be 'En cours' or 'Terminé'")
         return value
+
+    @model_validator(mode='after')
+    def validate_end_time_after_start_time(self):
+        """end_time must be strictly after start_time"""
+        if self.end_time and self.start_time:
+            if self.end_time <= self.start_time:
+                raise ValueError(f"end_time ({self.end_time}) must be strictly after start_time ({self.start_time})")
+        return self
 
 
 class SessionCreate(SessionBase):
