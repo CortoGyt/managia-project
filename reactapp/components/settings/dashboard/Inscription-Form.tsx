@@ -11,12 +11,14 @@ import { useUser } from "@/components/user/UserContext";
 const CreateSessionForm = () => {
   const [sessionName, setSessionName] = useState('');
   const [description, setDescription] = useState('');
-  const [instructorName, setInstructorName] = useState(''); // Rempli automatiquement avec l'email du formateur
+  const [selectedFormateurId, setSelectedFormateurId] = useState<string>('');
   const [startTime, setStartTime] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
   const [organizationId, setOrganizationId] = useState<string>('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formaturs, setFormaturs] = useState<any[]>([]);
+  const [formateursLoading, setFormateursLoading] = useState(false);
   const authFetch = useAuthFetch();
   const { user } = useUser();
   const { groups, isLoading: groupsLoading } = useGroups(user?.organism_id);
@@ -37,6 +39,32 @@ const CreateSessionForm = () => {
 
   const { getRootProps, getInputProps } = useDropzone({ onDrop });
 
+  // Récupérer les formaturs disponibles
+  useEffect(() => {
+    const fetchFormaturs = async () => {
+      try {
+        setFormateursLoading(true);
+        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs`, {
+          method: 'GET',
+        });
+
+        if (result.success && result.data) {
+          setFormaturs(result.data);
+        } else {
+          console.warn('Failed to fetch formaturs');
+        }
+      } catch (err) {
+        console.error('Error fetching formaturs:', err);
+      } finally {
+        setFormateursLoading(false);
+      }
+    };
+
+    if (user) {
+      fetchFormaturs();
+    }
+  }, [user, authFetch]);
+
   // Récupérer l'email de l'utilisateur authentifié
   useEffect(() => {
     const fetchUserDetails = async () => {
@@ -51,13 +79,10 @@ const CreateSessionForm = () => {
         }
 
         const data = result.data;
-        const roles = data.roles;
 
-        // Make sure user is formateur, admin or superadmin
-        if (roles.includes('Formateur') || roles.includes('Admin') || roles.includes('SuperAdmin')) {
-          setInstructorName(data.email); // Remplit automatiquement l'email du formateur
-        } else {
-          setError("Vous n'avez pas les permissions nécessaires pour créer une session.");
+        // Pre-select current user if they are a formateur
+        if (data.id && data.roles.includes('Formateur')) {
+          setSelectedFormateurId(data.id);
         }
       } catch (error) {
         setError("Erreur lors de la récupération des informations de l'utilisateur.");
@@ -70,7 +95,12 @@ const CreateSessionForm = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    // Validate that a group is selected
+    // Validate that a formateur is selected
+    if (!selectedFormateurId) {
+      setError("Veuillez sélectionner un formateur.");
+      return;
+    }
+
     if (!selectedGroupId) {
       setError("Veuillez sélectionner un groupe.");
       return;
@@ -81,11 +111,11 @@ const CreateSessionForm = () => {
       return;
     }
 
-    // Build JSON payload instead of FormData
+    // Build JSON payload
     const payload = {
       session_name: sessionName,
       description: description || undefined,
-      formateur_name: instructorName,
+      formateur_id: selectedFormateurId,
       start_time: startTime,
       group_id: selectedGroupId,
       organization_id: organizationId,
@@ -110,7 +140,7 @@ const CreateSessionForm = () => {
       // Réinitialiser les champs du formulaire
       setSessionName('');
       setDescription('');
-      setInstructorName(''); // Réinitialiser aussi l'instructeur
+      setSelectedFormateurId('');
       setStartTime('');
       setSelectedGroupId('');
       setOrganizationId('');
@@ -152,14 +182,26 @@ const CreateSessionForm = () => {
             />
           </div>
           <div className={'flex-grow sm:grid'}>
-            <label className={'mx-2'}>Formateur</label>
-            <input
-              className=" border rounded-lg p-2 m-2 dark:bg-white dark:text-black"
-              type="text"
-              value={instructorName}
-              readOnly // Empêche la modification manuelle
+            <label className={'mx-2'}>Formateur <span className="text-red-500">*</span></label>
+            <select
+              className="border rounded-lg p-2 m-2 dark:bg-white dark:text-black"
+              value={selectedFormateurId}
+              onChange={(e) => setSelectedFormateurId(e.target.value)}
               required
-            />
+              disabled={formateursLoading}
+            >
+              <option value="">
+                {formateursLoading ? 'Chargement des formateurs...' : 'Sélectionnez un formateur'}
+              </option>
+              {formaturs.map((formateur) => (
+                <option key={formateur.id} value={formateur.id}>
+                  {formateur.prenom && formateur.nom ? `${formateur.prenom} ${formateur.nom}` : formateur.email}
+                </option>
+              ))}
+            </select>
+            {formaturs.length === 0 && !formateursLoading && (
+              <p className="text-orange-500 mx-2 text-sm">Aucun formateur disponible dans votre organisation.</p>
+            )}
           </div>
           <div className={'flex-grow sm:grid'}>
             <label className={'mx-2'}>Groupe <span className="text-red-500">*</span></label>
