@@ -75,9 +75,10 @@ class TestEndTimeValidation:
         self, client, login_tokens, formateur_id
     ):
         """
-        FAIL: Creating a session where end_time == start_time should return 400.
+        FAIL: Creating a session where end_time == start_time should return 422.
 
         This violates the rule: end_time must be STRICTLY > start_time.
+        Returns 422 Unprocessable Entity (Pydantic model_validator layer).
         """
         if not formateur_id:
             pytest.skip("Formateur user not available")
@@ -98,25 +99,26 @@ class TestEndTimeValidation:
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should be rejected
-        assert response.status_code == 400, \
-            f"Expected 400 Bad Request, got {response.status_code}: {response.text}"
+        # Should be rejected with 422 Unprocessable Entity
+        assert response.status_code == 422, \
+            f"Expected 422 Unprocessable Entity, got {response.status_code}: {response.text}"
 
         data = response.json()
-        assert "detail" in data
-        error_msg = data["detail"].lower()
+        assert data.get("error") == "validation_error"
+        error_msg = str(data).lower()
 
-        # Error message should mention end_time and start_time
-        assert any(keyword in error_msg for keyword in ["end_time", "end time", "start time"]), \
-            f"Error message should reference end_time validation: {data['detail']}"
+        # Error message should mention end_time validation
+        assert "end_time" in error_msg or "end time" in error_msg, \
+            f"Error message should reference end_time validation: {data}"
 
     def test_create_session_with_end_time_before_start_time_rejected(
         self, client, login_tokens, formateur_id
     ):
         """
-        FAIL: Creating a session where end_time < start_time should return 400.
+        FAIL: Creating a session where end_time < start_time should return 422.
 
         This is clearly invalid: session ending before it starts.
+        Returns 422 Unprocessable Entity (Pydantic model_validator layer).
         """
         if not formateur_id:
             pytest.skip("Formateur user not available")
@@ -138,17 +140,17 @@ class TestEndTimeValidation:
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should be rejected
-        assert response.status_code == 400, \
-            f"Expected 400 Bad Request, got {response.status_code}: {response.text}"
+        # Should be rejected with 422 Unprocessable Entity
+        assert response.status_code == 422, \
+            f"Expected 422 Unprocessable Entity, got {response.status_code}: {response.text}"
 
         data = response.json()
-        assert "detail" in data
-        error_msg = data["detail"].lower()
+        assert data.get("error") == "validation_error"
+        error_msg = str(data).lower()
 
-        # Error message should be clear
-        assert any(keyword in error_msg for keyword in ["end_time", "end time", "after", "before"]), \
-            f"Error message should clarify the time ordering issue: {data['detail']}"
+        # Error message should be clear about the time ordering
+        assert "end_time" in error_msg or "end time" in error_msg, \
+            f"Error message should clarify the time ordering issue: {data}"
 
     def test_create_session_without_end_time_rejected(
         self, client, login_tokens, formateur_id
