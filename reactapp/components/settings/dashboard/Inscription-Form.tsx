@@ -5,19 +5,34 @@ import { useDropzone } from 'react-dropzone';
 import { Card, CardTitle, CardHeader, CardContent, CardFooter } from "@/components/ui/Card";
 import { Button } from '../../ui/button';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useGroups } from "@/hooks/useGroups";
+import { useUser } from "@/components/user/UserContext";
 
 const CreateSessionForm = () => {
   const [sessionName, setSessionName] = useState('');
   const [description, setDescription] = useState('');
   const [instructorName, setInstructorName] = useState(''); // Rempli automatiquement avec l'email du formateur
   const [startTime, setStartTime] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState<string>('');
+  const [organizationId, setOrganizationId] = useState<string>('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const authFetch = useAuthFetch();
+  const { user } = useUser();
+  const { groups, isLoading: groupsLoading } = useGroups(user?.organism_id);
 
   const onDrop = (acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
     setFile(file);
+  };
+
+  const handleGroupSelect = (groupId: string) => {
+    setSelectedGroupId(groupId);
+    // Auto-derive organization_id from selected group's organism_id
+    const selectedGroup = groups.find((g) => g.id === groupId);
+    if (selectedGroup) {
+      setOrganizationId(selectedGroup.organism_id);
+    }
   };
 
   const { getRootProps, getInputProps } = useDropzone({ onDrop });
@@ -54,24 +69,40 @@ const CreateSessionForm = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const formData = new FormData();
-    formData.append('session_name', sessionName);
-    formData.append('description', description);
-    formData.append('formateur_name', instructorName);
-    formData.append('start_time', startTime);
-    if (file) {
-      formData.append('file', file);
+
+    // Validate that a group is selected
+    if (!selectedGroupId) {
+      setError("Veuillez sélectionner un groupe.");
+      return;
     }
+
+    if (!organizationId) {
+      setError("Erreur: L'ID de l'organisation n'a pas pu être déterminé.");
+      return;
+    }
+
+    // Build JSON payload instead of FormData
+    const payload = {
+      session_name: sessionName,
+      description: description || undefined,
+      formateur_name: instructorName,
+      start_time: startTime,
+      group_id: selectedGroupId,
+      organization_id: organizationId,
+    };
 
     try {
       //  Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/create_session`, {
         method: 'POST',
-        body: formData,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
       });
 
       if (!result.success) {
-        throw new Error('Failed to create session');
+        throw new Error(result.error || 'Failed to create session');
       }
 
       alert('Session créée avec succès !');
@@ -81,9 +112,17 @@ const CreateSessionForm = () => {
       setDescription('');
       setInstructorName(''); // Réinitialiser aussi l'instructeur
       setStartTime('');
+      setSelectedGroupId('');
+      setOrganizationId('');
       setFile(null);
+      setError(null);
+
+      // Log the payload for verification
+      console.log('✓ Session created with payload:', payload);
     } catch (error) {
-      alert('Échec de la création de la session');
+      const errorMsg = error instanceof Error ? error.message : 'Échec de la création de la session';
+      setError(errorMsg);
+      console.error('✗ Session creation failed:', errorMsg);
     }
   };
 
@@ -121,6 +160,27 @@ const CreateSessionForm = () => {
               readOnly // Empêche la modification manuelle
               required
             />
+          </div>
+          <div className={'flex-grow sm:grid'}>
+            <label className={'mx-2'}>Groupe <span className="text-red-500">*</span></label>
+            <select
+              className="border rounded-lg p-2 m-2 dark:bg-white dark:text-black"
+              value={selectedGroupId}
+              onChange={(e) => handleGroupSelect(e.target.value)}
+              required
+            >
+              <option value="">
+                {groupsLoading ? 'Chargement des groupes...' : 'Sélectionnez un groupe'}
+              </option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+            {groups.length === 0 && !groupsLoading && (
+              <p className="text-orange-500 mx-2 text-sm">Aucun groupe disponible. Veuillez d&apos;abord créer un groupe.</p>
+            )}
           </div>
           <div>
             <label className={'mx-2'}>Date et heure de début</label>
