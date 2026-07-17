@@ -24,12 +24,9 @@ class TestOrganisationLifecycle:
             # Track auto-created preference using ObjectId conversion
             from app.utils.id_utils import to_object_id
             org_id_obj = to_object_id(self.test_org_id)
-            print(f"[FIXTURE] Converted org_id to ObjectId: {org_id_obj}")
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
-            print(f"[FIXTURE] Preference found: {bool(pref)}")
             if pref:
                 doc_tracker.track("preference", pref["_id"])
-                print(f"[FIXTURE] Tracked preference: {pref['_id']}")
         else:
             # Fallback if already exists or creation failed
             self.test_org_id = "000000000000000000000000"
@@ -46,21 +43,12 @@ class TestOrganisationLifecycle:
         response = client.post("/organismes", json=new_org, headers=headers)
         assert response.status_code in [200, 201]
         org_id = response.json().get("id") or response.json().get("_id")
-        print(f"\n=== DIAGNOSTIC TRACE ===")
-        print(f"1. org_id from response: type={type(org_id).__name__}, value={org_id}")
-
-        # Convert org_id to ObjectId (same as preferences_crud.py line 56)
-        from app.utils.id_utils import to_object_id
-        org_id_obj = to_object_id(org_id)
-        print(f"2. org_id converted to ObjectId: {org_id_obj}")
-
         doc_tracker.track("organismes", org_id)
 
-        # Query for auto-created preference using ObjectId (as stored in DB)
+        # Track auto-created preference using ObjectId conversion
+        from app.utils.id_utils import to_object_id
+        org_id_obj = to_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
-        print(f"3. preference found: {bool(pref)}")
-        print(f"=== END DIAGNOSTIC ===\n")
-
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
