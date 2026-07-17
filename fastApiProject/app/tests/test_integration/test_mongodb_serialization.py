@@ -42,7 +42,7 @@ class TestObjectIdRoundTrip:
         assert not isinstance(user["_id"], ObjectId), "User._id should not be ObjectId instance"
 
     @pytest.mark.asyncio
-    async def test_group_api_objectid_serialization(self, authenticated_client, db_group_factory, org_id_str):
+    async def test_group_api_objectid_serialization(self, authenticated_client, db_group_factory, org_id_str, doc_tracker):
         """Create group via service, verify _id is string in API response."""
         from app.services.group_service import GroupService
         from app.models.group_model import GroupCreate
@@ -57,13 +57,18 @@ class TestObjectIdRoundTrip:
         else:
             group_dict = group_data if isinstance(group_data, dict) else group_data.__dict__
 
+        # Track the created group before verification
+        group_id_for_tracking = group_dict.get('_id') or group_dict.get('id')
+        if group_id_for_tracking:
+            doc_tracker.track("group", group_id_for_tracking)
+
         # Verify _id is string
         group_id = group_dict.get('_id') or group_dict.get('id')
         assert isinstance(group_id, str), f"Group._id should be string, got {type(group_id)}"
         assert not isinstance(group_id, ObjectId), "Group._id should not be ObjectId instance"
 
     @pytest.mark.asyncio
-    async def test_session_api_objectid_serialization(self, authenticated_client, db_session_factory, org_id_str):
+    async def test_session_api_objectid_serialization(self, authenticated_client, db_session_factory, org_id_str, mongo_access, doc_tracker):
         """Create session via service, verify _id and related IDs are strings."""
         from app.services.session_service import SessionService
         from app.services.group_service import GroupService
@@ -83,13 +88,25 @@ class TestObjectIdRoundTrip:
             group_dict = group if isinstance(group, dict) else group.__dict__
         group_id = group_dict.get('_id') or group_dict.get('id')
 
+        # Track the created group
+        if group_id:
+            doc_tracker.track("group", group_id)
+
         # Now create a session with proper SessionCreate model
         session_service = SessionService()
         start_time = datetime.utcnow()
+        end_time = start_time + timedelta(hours=2)
+
+        # Get a valid formateur_id from the database
+        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+
         session_create = SessionCreate(
             session_name="Test Session",
             description="Test session for ObjectId verification",
             start_time=start_time,
+            end_time=end_time,
+            formateur_id=formateur_id,
             formateur_name="John Doe",
             organization_id=org_id_str,
             group_id=group_id,
@@ -102,6 +119,11 @@ class TestObjectIdRoundTrip:
             session_dict = created_session.model_dump()
         else:
             session_dict = created_session if isinstance(created_session, dict) else created_session.__dict__
+
+        # Track the created session
+        session_id = session_dict.get('_id') or session_dict.get('id')
+        if session_id:
+            doc_tracker.track("sessions", session_id)
 
         # Verify _id is string
         session_id = session_dict.get('_id') or session_dict.get('id')
@@ -141,7 +163,7 @@ class TestTransactionFallback:
     """
 
     @pytest.mark.asyncio
-    async def test_session_service_transaction_fallback(self, mongo_access_session, org_id_str):
+    async def test_session_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
         """Verify session_service handles missing replica set gracefully."""
         from app.services.session_service import SessionService
         from app.services.group_service import GroupService
@@ -162,6 +184,14 @@ class TestTransactionFallback:
                 group_service = GroupService()
                 group_create = GroupCreate(name="Fallback Test Group", organism_id=org_id_str)
                 group = group_service.create_group(group_create)
+
+                # Extract and track group ID
+                if hasattr(group, "model_dump"):
+                    group_dict = group.model_dump()
+                    _group_id = group_dict.get("_id") or group_dict.get("id")
+                    if _group_id:
+                        doc_tracker.track("group", _group_id)
+
                 if hasattr(group, "model_dump"):
                     group_dict = group.model_dump()
                     group_id = group_dict.get("_id") or group_dict.get("id")
@@ -183,6 +213,19 @@ class TestTransactionFallback:
                     status="En cours"
                 )
                 result = session_service.create_session(session_create)
+
+                # Extract and track session ID
+                if hasattr(result, 'model_dump'):
+                    result_dict = result.model_dump()
+                    _result_id = result_dict.get('_id') or result_dict.get('id')
+                    if _result_id:
+                        doc_tracker.track("sessions", _result_id)
+                else:
+                    result_dict = result if isinstance(result, dict) else result.__dict__
+                    _result_id = result_dict.get('_id') or result_dict.get('id')
+                    if _result_id:
+                        doc_tracker.track("sessions", _result_id)
+
                 assert result is not None, "Session creation should succeed even without replica set"
         except Exception as e:
             # If replica set check fails, that's okay - test the fallback behavior

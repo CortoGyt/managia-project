@@ -24,6 +24,7 @@ See PHASE_3_ENDPOINT_TEST_SCOPE.md for detailed scope.
 import pytest
 from fastapi.testclient import TestClient
 from datetime import datetime
+from app.utils.id_utils import to_object_id
 
 
 # =============================================================================
@@ -115,17 +116,28 @@ class TestSessionEndpoints:
     Verify serialization and error handling work end-to-end.
     """
 
-    def test_create_session_returns_string_ids(self, authenticated_client, db_group_factory, org_id_str):
+    def test_create_session_returns_string_ids(self, authenticated_client, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """POST /sessions/create_session should return session with _id as string."""
+        from datetime import datetime, timedelta
+
         # First create a test group
         created_group = db_group_factory(name="Test Group for Session", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
+
+        # Get a valid formateur_id
+        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+
+        start = datetime.utcnow()
+        end = start + timedelta(hours=2)
 
         response = authenticated_client.post(
             "/sessions/create_session",
             json={
                 "session_name": "Test Session Phase 3",
-                "start_time": "2026-06-19T10:00:00",
+                "start_time": start.isoformat(),
+                "end_time": end.isoformat(),
+                "formateur_id": formateur_id,
                 "formateur_name": "Test Formateur",
                 "group_id": group_id_str,
                 "organization_id": org_id_str
@@ -133,18 +145,32 @@ class TestSessionEndpoints:
         )
         assert response.status_code == 201, f"Expected 201, got {response.status_code}: {response.text}"
         data = response.json()
+        session_id = data.get("_id") or data.get("id")
+        if session_id:
+            doc_tracker.track("sessions", session_id)
         assert isinstance(data["_id"], str), f"Expected _id to be string, got {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Expected 24-char ObjectId string, got {len(data['_id'])}"
 
-    def test_get_session_by_id_returns_string_ids(self, authenticated_client, db_session_factory, db_group_factory, org_id_str):
+    def test_get_session_by_id_returns_string_ids(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """GET /sessions/get/{session_id} should return all IDs as strings."""
+        from datetime import datetime, timedelta
+
         # Create a test group first
         created_group = db_group_factory(name="Test Group 2", organism_id=org_id_str)
+
+        # Get a valid formateur_id
+        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+
+        start = datetime.utcnow()
+        end = start + timedelta(hours=2)
 
         # Create a test session with correct fields
         session_data = {
             "session_name": "Test Session Get",
-            "start_time": datetime.utcnow(),
+            "start_time": start,
+            "end_time": end,
+            "formateur_id": formateur_id,
             "formateur_name": "Test Formateur",
             "organization_id": org_id_str,
             "group_id": str(created_group["_id"]),
@@ -152,6 +178,7 @@ class TestSessionEndpoints:
         }
         created_session = db_session_factory(**session_data)
         session_id_str = str(created_session["_id"])
+        doc_tracker.track("sessions", session_id_str)
 
         response = authenticated_client.get(f"/sessions/get/{session_id_str}")
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
@@ -163,15 +190,26 @@ class TestSessionEndpoints:
         response = authenticated_client.get("/sessions/get/not-a-valid-objectid")
         assert response.status_code == 400, f"Expected 400, got {response.status_code}: {response.text}"
 
-    def test_update_session_with_invalid_organism_id_returns_400(self, authenticated_client, db_session_factory, db_group_factory, org_id_str):
+    def test_update_session_with_invalid_organism_id_returns_400(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """PUT /sessions/update/{sid} with valid data should succeed."""
+        from datetime import datetime, timedelta
+
         # Create a test group first
         created_group = db_group_factory(name="Test Group 3", organism_id=org_id_str)
+
+        # Get a valid formateur_id
+        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+
+        start = datetime.utcnow()
+        end = start + timedelta(hours=2)
 
         # Create a test session with correct fields
         session_data = {
             "session_name": "Test Session Update",
-            "start_time": datetime.utcnow(),
+            "start_time": start,
+            "end_time": end,
+            "formateur_id": formateur_id,
             "formateur_name": "Test Formateur",
             "organization_id": org_id_str,
             "group_id": str(created_group["_id"]),
@@ -179,6 +217,7 @@ class TestSessionEndpoints:
         }
         created_session = db_session_factory(**session_data)
         session_id_str = str(created_session["_id"])
+        doc_tracker.track("sessions", session_id_str)
 
         # Test that valid updates work (status change)
         response = authenticated_client.put(
@@ -344,7 +383,7 @@ class TestOrganismeEndpoints:
     Requires SuperAdmin permission.
     """
 
-    def test_create_organisme_returns_string_id(self, authenticated_superadmin_client):
+    def test_create_organisme_returns_string_id(self, authenticated_superadmin_client, mongo_access, doc_tracker):
         """POST /organismes should return organisme with _id as string."""
         response = authenticated_superadmin_client.post(
             "/organismes",
@@ -360,6 +399,16 @@ class TestOrganismeEndpoints:
         data = response.json()
         assert isinstance(data["_id"], str), f"Expected _id to be string, got {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Expected 24-char ObjectId string, got {len(data['_id'])}"
+
+        # Track created org and its preference
+        org_id = data["_id"]
+        doc_tracker.track("organismes", org_id)
+
+        # Track preference if it was auto-created
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
 
     def test_invalid_organisme_id_returns_400_not_500(self, authenticated_superadmin_client):
         """GET /organismes/invalid-objectid should return 400, not 500."""

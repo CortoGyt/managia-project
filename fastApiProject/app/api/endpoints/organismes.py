@@ -128,6 +128,13 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
                 # Log rollback error but don't interrupt main error handling
                 logger.error(f"Rollback failed for org {created_org_id}")
 
+            try:
+                await preferences_service.delete_org_preferences(created_org_id)
+                logger.warning(f"Rolled back preferences for org {created_org_id} after admin assignment validation failure")
+            except Exception:
+                # Log rollback error but don't interrupt main error handling
+                logger.error(f"Rollback failed for preferences of org {created_org_id}")
+
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_CREATE,
             actor_email=user.email,

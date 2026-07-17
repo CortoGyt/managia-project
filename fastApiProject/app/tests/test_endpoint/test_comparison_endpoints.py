@@ -66,8 +66,8 @@ class TestPromptComparisons:
         response = client.post("/prompts/compare", params=params, data=form_data, headers=superadmin_headers)
         res_json = response.json()
 
-        if "comparison_id" in res_json:
-            doc_tracker.track("prompt", res_json["comparison_id"])
+        if "id" in res_json:
+            doc_tracker.track("prompt", res_json["id"])
 
         return res_json.get("comparison_id")
 
@@ -91,7 +91,7 @@ class TestPromptComparisons:
         # Verify at least one response contains mocked text (not empty)
         assert any("Mock response" in str(r.get("generated_response", "")) for r in res["responses"])
 
-        doc_tracker.track("prompt", res["comparison_id"])
+        doc_tracker.track("prompt", res["id"])
 
     def test_get_comparison_not_found(self, client, superadmin_headers):
         """Verify 404 for non-existent UUID."""

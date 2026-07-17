@@ -37,7 +37,7 @@ class TestImageFlow:
         # Extract ID for cleanup tracking
         image_id = data.get("id") or data.get("_id")
         assert image_id is not None
-        doc_tracker.track("images", image_id)
+        doc_tracker.track("image", image_id)
 
     def test_get_user_images_integrity(self, client, login_tokens):
         """Verify the user can retrieve their generated images list."""

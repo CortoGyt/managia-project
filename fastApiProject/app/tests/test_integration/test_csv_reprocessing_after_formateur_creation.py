@@ -89,7 +89,7 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
         "/api/users/management/create",
         json=create_formateur_data
     )
-    assert resp_create.status_code == 200, f"Failed to create formateur: {resp_create.text}"
+    assert resp_create.status_code == 201, f"Failed to create formateur: {resp_create.text}"
     print(f"✓ Created formateur: {formateur1_email}")
 
     # === RE-VALIDATE CSV ===
@@ -162,7 +162,7 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
         "organism_id": ORG_ID_STRING
     }
     resp_create = authenticated_client.post("/api/users/management/create", json=create_data)
-    assert resp_create.status_code == 200
+    assert resp_create.status_code == 201
     print(f"✓ Pre-created formateur: {formateur_email}")
 
     # Upload CSV - should go straight to preview (no missing formateurs)

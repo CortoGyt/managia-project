@@ -5,6 +5,7 @@ Tests all CRUD operations, validation, security, and default preferences creatio
 
 import pytest
 from fastApiProject.app.models.organismes_model import Organisme, OrganismeUpdate
+from app.utils.id_utils import to_object_id
 
 
 @pytest.mark.organismes
@@ -34,7 +35,7 @@ class TestOrganismeCRUD:
 
     # --- CREATE TESTS ---
 
-    def test_create_organisme_success(self, client, valid_org_data, superadmin_headers, doc_tracker):
+    def test_create_organisme_success(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
         """Verify superadmin can create new organization."""
         response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
 
@@ -51,6 +52,11 @@ class TestOrganismeCRUD:
         org_id = data.get("_id") or data.get("id")
         if org_id:
             doc_tracker.track("organismes", org_id)
+            # Track auto-created preference for this org
+            org_id_obj = to_object_id(org_id)
+            pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+            if pref:
+                doc_tracker.track("preference", pref["_id"])
 
     def test_create_organisme_missing_field(self, client, valid_org_data, superadmin_headers):
         """Verify validation fails when required fields are missing."""
@@ -78,7 +84,7 @@ class TestOrganismeCRUD:
         response = client.post("/organismes/", json=valid_org_data)
         assert response.status_code in [403, 401]
 
-    def test_create_organisme_auto_creates_preferences(self, client, valid_org_data, superadmin_headers, doc_tracker):
+    def test_create_organisme_auto_creates_preferences(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
         """Verify default preferences are created for new organization."""
         response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert response.status_code in [200, 201]
@@ -86,6 +92,11 @@ class TestOrganismeCRUD:
         org_id = response.json().get("_id") or response.json().get("id")
         if org_id:
             doc_tracker.track("organismes", org_id)
+            # Track auto-created preference for this org
+            org_id_obj = to_object_id(org_id)
+            pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+            if pref:
+                doc_tracker.track("preference", pref["_id"])
 
             # Verify preferences exist
             pref_response = client.get(
@@ -118,7 +129,17 @@ class TestOrganismeCRUD:
             },
         }
 
+        # DIAGNOSTIC: Capture preference count before POST
+        pref_before = mongo_access.preference_collection.count_documents({})
+        print(f"\n[DIAGNOSTIC] Preference count BEFORE POST /organismes/: {pref_before}")
+
         response = client.post("/organismes/", json=payload, headers=superadmin_headers)
+
+        # DIAGNOSTIC: Capture preference count after POST
+        pref_after = mongo_access.preference_collection.count_documents({})
+        print(f"[DIAGNOSTIC] Preference count AFTER POST /organismes/: {pref_after}")
+        print(f"[DIAGNOSTIC] Delta: {pref_after - pref_before:+d}")
+
         assert response.status_code == 400
 
         created_org = mongo_access.organismes_collection.find_one({"nom": org_name})
@@ -126,7 +147,7 @@ class TestOrganismeCRUD:
 
     # --- READ/LIST TESTS ---
 
-    def test_list_organismes_success(self, client, superadmin_headers, valid_org_data, doc_tracker):
+    def test_list_organismes_success(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Verify superadmin can list all organisations."""
         # Create one first
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -134,6 +155,11 @@ class TestOrganismeCRUD:
             org_id = create_response.json().get("_id") or create_response.json().get("id")
             if org_id:
                 doc_tracker.track("organismes", org_id)
+                # Track auto-created preference for this org
+                org_id_obj = to_object_id(org_id)
+                pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+                if pref:
+                    doc_tracker.track("preference", pref["_id"])
 
         # List all
         response = client.get("/organismes/", headers=superadmin_headers)
@@ -154,7 +180,7 @@ class TestOrganismeCRUD:
         response = client.get("/organismes/", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
-    def test_get_organisme_by_id(self, client, superadmin_headers, valid_org_data, doc_tracker):
+    def test_get_organisme_by_id(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Verify superadmin can fetch specific organisation by ID."""
         # Create org
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -165,6 +191,11 @@ class TestOrganismeCRUD:
             pytest.skip("Failed to create org")
 
         doc_tracker.track("organismes", org_id)
+        # Track auto-created preference for this org
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
 
         # Fetch it
         response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
@@ -181,7 +212,7 @@ class TestOrganismeCRUD:
 
     # --- UPDATE TESTS ---
 
-    def test_update_organisme_partial(self, client, superadmin_headers, valid_org_data, doc_tracker):
+    def test_update_organisme_partial(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Verify partial update of organisation."""
         # Create org
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -192,6 +223,11 @@ class TestOrganismeCRUD:
             pytest.skip("Failed to create org")
 
         doc_tracker.track("organismes", org_id)
+        # Track auto-created preference for this org
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
 
         # Update only some fields
         update_data = {
@@ -207,7 +243,7 @@ class TestOrganismeCRUD:
         # Other fields should remain unchanged
         assert updated_org.get("adresse") == valid_org_data["adresse"]
 
-    def test_update_organisme_full(self, client, superadmin_headers, valid_org_data, doc_tracker):
+    def test_update_organisme_full(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Verify full update of organisation."""
         # Create org
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -218,6 +254,11 @@ class TestOrganismeCRUD:
             pytest.skip("Failed to create org")
 
         doc_tracker.track("organismes", org_id)
+        # Track auto-created preference for this org
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
 
         # Update all fields
         update_data = {
@@ -234,7 +275,7 @@ class TestOrganismeCRUD:
         for key, value in update_data.items():
             assert updated_org.get(key) == value
 
-    def test_update_organisme_invalid_email(self, client, superadmin_headers, valid_org_data, doc_tracker):
+    def test_update_organisme_invalid_email(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Verify validation fails on invalid email during update."""
         # Create org
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -245,6 +286,11 @@ class TestOrganismeCRUD:
             pytest.skip("Failed to create org")
 
         doc_tracker.track("organismes", org_id)
+        # Track auto-created preference for this org
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
 
         # Try to update with invalid email
         response = client.put(
@@ -279,7 +325,7 @@ class TestOrganismeCRUD:
 
     # --- DELETE TESTS ---
 
-    def test_delete_organisme_success(self, client, superadmin_headers, valid_org_data, doc_tracker):
+    def test_delete_organisme_success(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Verify superadmin can delete organisation."""
         # Create org
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -288,6 +334,13 @@ class TestOrganismeCRUD:
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         if not org_id:
             pytest.skip("Failed to create org")
+
+        doc_tracker.track("organismes", org_id)
+        # Track auto-created preference for this org
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
 
         # Delete it
         response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)

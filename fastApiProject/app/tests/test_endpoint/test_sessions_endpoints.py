@@ -1,5 +1,5 @@
 import pytest
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from bson import ObjectId
 from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
 
@@ -7,14 +7,23 @@ from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
 class TestSessionManagement:
     """Tests for the session lifecycle: scheduling, listing, and modification."""
 
-    def test_create_session_success(self, client, login_tokens, doc_tracker):
+    def test_create_session_success(self, client, login_tokens, doc_tracker, mongo_access):
         """Verify a formateur can create a valid training session."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        # Get formateur ID from database
+        formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+
+        start = datetime.now(timezone.utc)
+        end = start + timedelta(hours=2)
+
         payload = {
             "session_name": "AI Workshop 2026",
             "description": "Learning FastAPI and LLMs",
             "formateur_name": "John Doe",
-            "start_time": datetime.now(timezone.utc).isoformat(),
+            "start_time": start.isoformat(),
+            "end_time": end.isoformat(),
+            "formateur_id": formateur_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST)
         }
@@ -29,15 +38,24 @@ class TestSessionManagement:
         doc_tracker.track("sessions", session_id)
         assert data["session_name"] == "AI Workshop 2026"
 
-    def test_get_session_lifecycle(self, client, login_tokens, doc_tracker):
+    def test_get_session_lifecycle(self, client, login_tokens, doc_tracker, mongo_access):
         """Integration test for Get, Update, and Delete on a specific session."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+
+        # Get formateur ID from database
+        formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+
+        start = datetime.now(timezone.utc)
+        end = start + timedelta(hours=2)
 
         # 1. SETUP: Create the session
         setup_res = client.post("/sessions/create_session", json={
             "session_name": "Lifecycle Test",
             "formateur_name": "Tester",
-            "start_time": datetime.now(timezone.utc).isoformat(),
+            "start_time": start.isoformat(),
+            "end_time": end.isoformat(),
+            "formateur_id": formateur_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST)
         }, headers=headers)

@@ -11,7 +11,7 @@ from bson import ObjectId
 class TestPreferencesFactory:
     """Test suite for factory model validation with preferences."""
 
-    def test_factory_rejects_disallowed_model(self, client, test_org_id, mongo_access):
+    def test_factory_rejects_disallowed_model(self, client, test_org_id, mongo_access, doc_tracker):
         """Test that factory.create() fails for models not in allowed_models."""
         # Create test org in database
         org = {
@@ -25,6 +25,7 @@ class TestPreferencesFactory:
         result = mongo_access.organismes_collection.insert_one(org)
         test_org_id_str = str(result.inserted_id)
         test_org_id_obj = result.inserted_id
+        doc_tracker.track("organismes", test_org_id_obj)
 
         # Set up org with only mistral-small allowed (store organism_id as ObjectId)
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id_obj})
@@ -34,7 +35,8 @@ class TestPreferencesFactory:
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         }
-        mongo_access.preference_collection.insert_one(pref_doc)
+        pref_result = mongo_access.preference_collection.insert_one(pref_doc)
+        doc_tracker.track("preference", pref_result.inserted_id)
 
         # Update user's organism_id to match test org (use ObjectId)
         mongo_access.users_collection.update_one(
@@ -70,7 +72,7 @@ class TestPreferencesFactory:
             {"$set": {"organism_id": ObjectId("69c2ab6efc63cb82d941e919")}}
         )
 
-    def test_factory_allows_whitelisted_model(self, mongo_access, test_org_id):
+    def test_factory_allows_whitelisted_model(self, mongo_access, test_org_id, doc_tracker):
         """Test that factory.create() succeeds for allowed models."""
         # Create test org in database
         org = {
@@ -83,15 +85,17 @@ class TestPreferencesFactory:
         }
         result = mongo_access.organismes_collection.insert_one(org)
         test_org_id_obj = result.inserted_id
+        doc_tracker.track("organismes", test_org_id_obj)
 
         # Set up org with mistral-small allowed (store organism_id as ObjectId)
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id_obj})
-        mongo_access.preference_collection.insert_one({
+        pref_result = mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id_obj,  # Store as ObjectId (Option C)
             "allowed_models": ["mistral-small"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
+        doc_tracker.track("preference", pref_result.inserted_id)
 
         # Verify preference was created
         pref = mongo_access.preference_collection.find_one({"organism_id": test_org_id_obj})

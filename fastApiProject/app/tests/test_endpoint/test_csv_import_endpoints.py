@@ -37,18 +37,19 @@ class TestCSVImport:
         res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
-    def test_csv_normalization_logic(self, client, login_tokens, mongo_access):
+    def test_csv_normalization_logic(self, client, login_tokens, mongo_access, doc_tracker):
         """Verify that the API cleans up messy input (whitespace/casing)."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
         # Create a formateur to satisfy validation
         formateur_email = "jean@test.com"
         mongo_access.users_collection.delete_one({"email": formateur_email})
-        mongo_access.users_collection.insert_one({
+        result = mongo_access.users_collection.insert_one({
             "email": formateur_email,
             "roles": ["Formateur"],
             "is_active": True,
         })
+        doc_tracker.track("users", result.inserted_id)
 
         messy_csv = (
             "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"

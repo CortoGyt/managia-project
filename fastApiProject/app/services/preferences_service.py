@@ -144,6 +144,26 @@ class PreferencesService(ServiceBase):
             logger.error(f"Error creating default preferences for org {org_id}: {e}")
             raise
 
+    async def delete_org_preferences(self, org_id: str) -> bool:
+        """
+        Delete preference document for organization.
+
+        Args:
+            org_id: Organization ID
+
+        Returns:
+            bool: True if a document was deleted, False otherwise
+        """
+        try:
+            deleted = self.crud.delete_preference(org_id)
+            self.cache.invalidate(org_id)
+            if deleted:
+                logger.info(f"Deleted preferences for org {org_id}")
+            return deleted
+        except PyMongoError as e:
+            logger.error(f"Error deleting preferences for org {org_id}: {e}")
+            return False
+
 
 # Singleton instance
 preferences_service = PreferencesService()

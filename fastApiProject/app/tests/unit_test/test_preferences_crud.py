@@ -30,17 +30,18 @@ class TestPreferencesCRUD:
         # Cleanup
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_update_preference(self, mongo_access, test_org_id):
+    def test_update_preference(self, mongo_access, test_org_id, doc_tracker):
         """Test updating an existing preference document."""
         # Create initial preference
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
         initial_models = ["mistral"]
-        mongo_access.preference_collection.insert_one({
+        pref_result = mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
             "allowed_models": initial_models,
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
+        doc_tracker.track("preference", pref_result.inserted_id)
 
         # Update preference
         updated_models = ["mistral-small", "gpt-4o-mini", "dall-e-3"]

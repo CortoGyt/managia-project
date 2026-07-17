@@ -49,7 +49,7 @@ class TestVideoFlow:
         data = response.json()
         video_id = data.get("id") or data.get("_id")
         assert video_id is not None
-        doc_tracker.track("video_db", video_id)
+        doc_tracker.track("video", video_id)
 
     def test_get_videos_filtered_and_sorted(self, client, login_tokens, formateur_credentials):
         """Verify email filtering and created_at sorting logic."""
@@ -93,7 +93,7 @@ class TestVideoFlow:
 
         result = mongo_access.video_collection.insert_one(test_doc)
         video_id = str(result.inserted_id)
-        doc_tracker.track("video_db", result.inserted_id)
+        doc_tracker.track("video", result.inserted_id)
 
         response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]

@@ -52,11 +52,21 @@ class DocumentTracker:
             self.tracked_docs[collection_name].append(doc_id)
 
     def cleanup(self, mongo_access: MongoAccess) -> None:
+        import logging
+        log = logging.getLogger("conftest")
+        log.info(f"=== CLEANUP START === tracked_docs={self.tracked_docs}")
+
         for collection_name, doc_ids in self.tracked_docs.items():
             if not doc_ids:
+                log.info(f"  Skipping {collection_name}: no docs to clean")
                 continue
+
             collection = getattr(mongo_access, f"{collection_name}_collection", None)
-            if collection is not None:
+            attr_name = f"{collection_name}_collection"
+            log.info(f"  Looking for attribute: {attr_name}")
+            log.info(f"  Got collection: {collection is not None} (type: {type(collection).__name__ if collection is not None else 'None'})")
+
+            if collection is not None:  # PyMongo Collections don't support bool()
                 # Convert IDs intelligently: ObjectIds stay as-is, strings stay as strings
                 # This handles both MongoDB ObjectIds and UUID strings
                 cleaned_ids = []
@@ -67,21 +77,40 @@ class DocumentTracker:
                         # Try to convert if it looks like hex (MongoDB ObjectId)
                         if len(doc_id) == 24 and all(c in '0123456789abcdefABCDEF' for c in doc_id):
                             try:
-                                cleaned_ids.append(ObjectId(doc_id))
-                            except Exception:
-                                cleaned_ids.append(doc_id)  # Use string as-is if conversion fails
+                                converted = ObjectId(doc_id)
+                                cleaned_ids.append(converted)
+                                log.info(f"    Converted string '{doc_id}' to ObjectId: {converted}")
+                            except Exception as e:
+                                log.warning(f"    Failed to convert '{doc_id}': {e}, using as string")
+                                cleaned_ids.append(doc_id)
                         else:
-                            cleaned_ids.append(doc_id)  # Use UUID or other string as-is
+                            log.info(f"    String '{doc_id}' doesn't look like ObjectId hex, keeping as string")
+                            cleaned_ids.append(doc_id)
                     else:
+                        log.info(f"    Unknown type {type(doc_id).__name__}: {doc_id}")
                         cleaned_ids.append(doc_id)
+
+                log.info(f"  Final cleaned_ids for {collection_name}: {len(cleaned_ids)} IDs (types: {[type(x).__name__ for x in cleaned_ids]})")
 
                 if cleaned_ids:
                     try:
-                        collection.delete_many({"_id": {"$in": cleaned_ids}})
+                        query = {"_id": {"$in": cleaned_ids}}
+                        log.info(f"  Executing delete_many with {len(cleaned_ids)} IDs")
+                        result = collection.delete_many(query)
+                        log.info(f"  Delete result: deleted_count={result.deleted_count}")
+
+                        # VERIFY the delete actually worked
+                        remaining = collection.count_documents(query)
+                        log.info(f"  Verification: {remaining} documents still match the query")
+                        if remaining > 0:
+                            log.error(f"   WARNING: Delete reported success but {remaining} docs still exist!")
                     except Exception as e:
-                        # Log but don't fail if cleanup has issues
-                        import logging
-                        logging.getLogger("conftest").warning(f"Failed to cleanup {collection_name}: {e}")
+                        log.warning(f"  Failed to cleanup {collection_name}: {e}", exc_info=True)
+            else:
+                log.warning(f"  Collection property '{attr_name}' not found on {type(mongo_access).__name__}")
+
+        self.tracked_docs.clear()
+        log.info(f"=== CLEANUP END === tracked_docs cleared")
 
         self.tracked_docs.clear()
 

@@ -17,7 +17,15 @@ from app.crud.usage_crud import UsageCRUD
 class TestUsageCRUDGroupFiltering:
     """Integration tests for group member filtering in get_hierarchy_options."""
 
-    def test_admin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session):
+You still didn't paste raw diff output — I need the literal `git diff` text, not a
+prose description of it. Paste it now, unedited, for test_organisations_endpoints.py
+specifically.
+
+Also: you said "no changes to query logic" but also described adding "tracking logic
+that tries both string and ObjectId queries" — that IS a logic change to the test,
+not a print statement. Show me the exact lines 51-54 via the diff, not a description,
+so I can see whether this is inert debug output or an actual behavioral fix you added
+without approval.    def test_admin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
         """
         Admin calls get_hierarchy_options: returned users should have
         group_ids populated via user ID (not email).
@@ -26,7 +34,6 @@ class TestUsageCRUDGroupFiltering:
         causing empty group_ids list and greyed-out user selector on frontend.
         """
         crud = UsageCRUD()  # Uses MongoAccess singleton
-        db = crud.db
 
         # Setup: Create org, admin, regular users, and group with members
         org_id = ObjectId()
@@ -36,7 +43,8 @@ class TestUsageCRUDGroupFiltering:
         user2_id = ObjectId()
 
         org = {"_id": org_id, "nom": "Test Org"}
-        db["organismes_db"].insert_one(org)
+        mongo_access_session.organismes_collection.insert_one(org)
+        doc_tracker.track("organismes", org_id)
 
         # Create admin user
         admin = {
@@ -45,7 +53,8 @@ class TestUsageCRUDGroupFiltering:
             "roles": ["Admin"],
             "organism_id": org_id
         }
-        db["users_db"].insert_one(admin)
+        mongo_access_session.users_collection.insert_one(admin)
+        doc_tracker.track("users", admin_id)
 
         # Create regular users in the same org
         user1 = {
@@ -60,7 +69,9 @@ class TestUsageCRUDGroupFiltering:
             "roles": ["Formé"],
             "organism_id": org_id
         }
-        db["users_db"].insert_many([user1, user2])
+        mongo_access_session.users_collection.insert_many([user1, user2])
+        doc_tracker.track("users", user1_id)
+        doc_tracker.track("users", user2_id)
 
         # Create group with these users as members (stored by ID, not email)
         group = {
@@ -69,7 +80,8 @@ class TestUsageCRUDGroupFiltering:
             "organism_id": org_id,
             "membres": [str(user1_id), str(user2_id)]  # CRITICAL: stored as IDs
         }
-        db["group_db"].insert_one(group)
+        mongo_access_session.group_collection.insert_one(group)
+        doc_tracker.track("group", group_id)
 
         # Admin calls get_hierarchy_options
         result = crud.get_hierarchy_options(
@@ -108,20 +120,20 @@ class TestUsageCRUDGroupFiltering:
         assert str(group_id) in user2_entry["group_ids"], \
             f"group {group_id} not in user2 group_ids"
 
-    def test_superadmin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session):
+    def test_superadmin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
         """
         SuperAdmin calls get_hierarchy_options: same validation as Admin,
         across all orgs/groups.
         """
         crud = UsageCRUD()  # Uses MongoAccess singleton
-        db = crud.db
 
         org_id = ObjectId()
         group_id = ObjectId()
         user_id = ObjectId()
 
         org = {"_id": org_id, "nom": "Org"}
-        db["organismes_db"].insert_one(org)
+        mongo_access_session.organismes_collection.insert_one(org)
+        doc_tracker.track("organismes", org_id)
 
         user = {
             "_id": user_id,
@@ -129,7 +141,8 @@ class TestUsageCRUDGroupFiltering:
             "roles": ["Formé"],
             "organism_id": org_id
         }
-        db["users_db"].insert_one(user)
+        mongo_access_session.users_collection.insert_one(user)
+        doc_tracker.track("users", user_id)
 
         group = {
             "_id": group_id,
@@ -137,7 +150,8 @@ class TestUsageCRUDGroupFiltering:
             "organism_id": org_id,
             "membres": [str(user_id)]
         }
-        db["group_db"].insert_one(group)
+        mongo_access_session.group_collection.insert_one(group)
+        doc_tracker.track("group", group_id)
 
         result = crud.get_hierarchy_options(
             current_user_email="superadmin@site.com",

@@ -77,6 +77,27 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Error creating/updating preference for org {org_id}: {type(e).__name__}: {e}")
             return None
 
+    def delete_preference(self, org_id: str) -> bool:
+        """Delete preference document for organization.
+
+        Args:
+            org_id: Organization ID as string
+
+        Returns:
+            True if a document was deleted, False otherwise
+        """
+        try:
+            # Convert org_id to ObjectId for consistent database queries
+            org_id_obj = to_object_id(org_id)
+            result = self.db.delete_one({"organism_id": org_id_obj})
+            return result.deleted_count > 0
+        except ValueError as e:
+            logger.error(f"Invalid org_id format {org_id}: {e}")
+            return False
+        except PyMongoError as e:
+            logger.error(f"Error deleting preference for org {org_id}: {type(e).__name__}: {e}")
+            return False
+
     async def get_allowed_models_for_org(self, org_id: str) -> List[str]:
         """Get allowed models (cache → DB → defaults)."""
         # 1. Try cache first

@@ -18,9 +18,9 @@ class TestCommentCreation:
         assert response.status_code in [200, 201]
         data = response.json()
 
-        # Track for cleanup in commentaire_db
+        # Track for cleanup in commentaire collection
         comment_id = data.get("_id") or data.get("id")
-        doc_tracker.track("commentaire_db", comment_id)
+        doc_tracker.track("commentaire", comment_id)
 
     def test_create_comment_invalid_rating_boundaries(self, client, login_tokens):
         """Verify that ratings outside 1-5 are rejected with 422."""
@@ -90,8 +90,8 @@ class TestCommentDeletion:
         )
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        # Track for cleanup in commentaire_db (in case delete fails)
-        doc_tracker.track("commentaire_db", comment_id)
+        # Track for cleanup in commentaire collection (in case delete fails)
+        doc_tracker.track("commentaire", comment_id)
 
         # 2. Delete the comment
         del_res = client.delete(

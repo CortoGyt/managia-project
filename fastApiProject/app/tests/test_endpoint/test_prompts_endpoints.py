@@ -52,7 +52,7 @@ class TestPromptsEndpoints:
             prompt_id = prompt_data["id"]
 
             # Track for cleanup in case test fails halfway
-            doc_tracker.track("prompts", prompt_id)
+            doc_tracker.track("prompt", prompt_id)
 
         # ------------------------
 

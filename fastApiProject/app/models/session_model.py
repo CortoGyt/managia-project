@@ -73,8 +73,12 @@ class SessionCreate(SessionBase):
 
 
 class SessionDisplay(SessionBase):
-    """Model for API responses - includes _id"""
+    """Model for API responses - includes _id, with optional legacy fields for backward compatibility"""
     id: str = Field(default="", alias="_id")
+
+    # Override required fields to Optional for backward compatibility with legacy documents
+    formateur_id: Optional[str] = Field(None, description="Reference to user._id (Formateur role required)")
+    end_time: Optional[datetime] = Field(None, description="Session end timestamp (must be > start_time)")
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
