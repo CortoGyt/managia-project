@@ -29,6 +29,7 @@ class SessionBase(BaseModel):
     - organization_id
     - start_time
     - end_time (frozen at creation time)
+    - model_allocation (frozen at creation time)
     """
     session_name: str = Field(..., min_length=1, description="Session name")
     description: Optional[str] = Field(None, description="Optional session description")
@@ -38,6 +39,10 @@ class SessionBase(BaseModel):
     formateur_name: Optional[str] = Field(None, description="Cached trainer display name (server-derived from formateur_id)")
     organization_id: str = Field(..., description="Organization ID")
     group_id: str = Field(..., description="Group ID linking to group_db.membres")
+    model_allocation: List[str] = Field(
+        default_factory=list,
+        description="AI model IDs allocated to this session (cumulative across overlapping sessions)"
+    )
     status: str = Field(
         default="En cours",
         pattern="^(En cours|Terminé)$",
@@ -103,6 +108,7 @@ class SessionUpdate(BaseModel):
     # - formateur_id
     # - formateur_name
     # - organization_id
+    # - model_allocation
 
 
 class SessionInDB(SessionBase):
