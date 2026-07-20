@@ -362,8 +362,9 @@ class TestSessionVisibilityScoping:
     ):
         """
         VERIFY: Formateur sees only sessions where formateur_id == their user_id.
-        - Formateur_1 sees only A1 (not A2 even though in same org)
-        - Formateur_1 does NOT see C1 (cross-org attempt)
+        - Formateur_1 sees A1 and C1 (both assigned to formateur_1)
+        - Formateur_1 does NOT see A2 (assigned to formateur_2) or B1 (assigned to formateur_3)
+        - Formateur visibility is PERSONAL (formateur_id == user.id), not org-scoped
         """
         # Get formateur_1 token
         formateur_1_email = "test.formateur@test.com"
@@ -375,7 +376,11 @@ class TestSessionVisibilityScoping:
         # For test simplicity, use direct token generation or login endpoint
         # Let's use the existing test.formateur token from setup
         from app.auth.oauth2 import create_session_token
-        token = create_session_token(formateur_1_email, "Formateur")
+        token = create_session_token(
+            email=formateur_1_email,
+            session_name="Formateur Session",
+            expires_delta=timedelta(days=1)
+        )
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -389,13 +394,13 @@ class TestSessionVisibilityScoping:
 
         session_names = {s["session_name"] for s in sessions}
 
-        # Should see A1 (their session)
+        # Should see A1 and C1 (both where formateur_id == formateur_1)
         assert "Session A1 (formateur_1, org_a)" in session_names
+        assert "Session C1 (formateur_1, org_c)" in session_names
 
-        # Should NOT see A2, B1, C1
+        # Should NOT see A2 (formateur_2) or B1 (formateur_3)
         assert "Session A2 (formateur_2, org_a)" not in session_names
         assert "Session B1 (formateur_3, org_b)" not in session_names
-        assert "Session C1 (formateur_1, org_c)" not in session_names
 
     def test_forme_sees_only_group_membership_sessions(
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
@@ -410,7 +415,11 @@ class TestSessionVisibilityScoping:
         from app.auth.oauth2 import create_session_token
 
         forme_a_email = "test.forme.a@test.org"
-        token = create_session_token(forme_a_email, "Formé")
+        token = create_session_token(
+            email=forme_a_email,
+            session_name="Formé Session",
+            expires_delta=timedelta(days=1)
+        )
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -497,7 +506,11 @@ class TestSessionVisibilityScoping:
         from app.auth.oauth2 import create_session_token
 
         admin_b_email = "test.admin.b@test.org"
-        token = create_session_token(admin_b_email, "Admin")
+        token = create_session_token(
+            email=admin_b_email,
+            session_name="Admin Session",
+            expires_delta=timedelta(days=1)
+        )
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -529,7 +542,11 @@ class TestSessionVisibilityScoping:
         from app.auth.oauth2 import create_session_token
 
         formateur_2_email = "test.formateur2@test.org"
-        token = create_session_token(formateur_2_email, "Formateur")
+        token = create_session_token(
+            email=formateur_2_email,
+            session_name="Formateur Session",
+            expires_delta=timedelta(days=1)
+        )
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
