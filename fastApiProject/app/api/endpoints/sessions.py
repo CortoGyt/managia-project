@@ -53,18 +53,19 @@ async def read_all_sessions(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
-    Get all sessions with optional filtering.
+    Get all sessions with optional filtering and role-based visibility.
 
-    Query params:
+    PHASE 1-SCOPING:
+    - SuperAdmin: See all sessions
+    - Admin: See only sessions in their organization_id
+    - Formateur: See only their own assigned sessions (formateur_id == current_user.id)
+    - Formé: See only sessions for groups they're members of (group.membres)
+
+    Query params (applied after visibility filtering):
     - group_id: Filter by group (optional)
     - status: Filter by status "En cours" or "Terminé" (optional)
-
-    Permissions:
-    - SuperAdmin/Admin: See all sessions
-    - Formateur: See all sessions
-    - Formé: See all sessions (via group membership)
     """
-    return session_service.get_all_sessions(group_id=group_id, status=status)
+    return session_service.get_all_sessions(current_user, group_id=group_id, status=status)
 
 
 @router.get("/get/{session_id}", response_model=SessionDisplay)
@@ -72,8 +73,19 @@ async def get_session(
     session_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
-    """Get a single session by ID"""
-    return session_service.get_session(session_id)
+    """
+    Get a single session by ID with role-based visibility check.
+
+    PHASE 1-SCOPING:
+    - SuperAdmin: Can fetch any session
+    - Admin: Can fetch only sessions in their organization_id
+    - Formateur: Can fetch only their own assigned sessions
+    - Formé: Can fetch only sessions for groups they're members of
+
+    Returns 404 if session doesn't exist OR if not visible to current_user.
+    (No 403 to prevent information leakage.)
+    """
+    return session_service.get_session(current_user, session_id)
 
 
 @router.put("/update/{session_id}", response_model=SessionDisplay)

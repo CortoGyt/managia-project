@@ -183,34 +183,151 @@ class SessionService(ServiceBase):
                 logger.exception(f"Error creating session: {tx_error}")
             raise HTTPException(status_code=500, detail=f"Failed to create session: {str(tx_error)}")
 
-    def get_session(self, session_id: str) -> SessionDisplay:
-        """Get single session by ID"""
-        obj_id = self._parse_id(session_id, "session_id")
-
-        session = self.sessions_col.find_one({"_id": obj_id})
-        if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
-
-        return SessionDisplay(**self._serialize_doc(session))
-
-    def get_all_sessions(self, group_id: Optional[str] = None, status: Optional[str] = None) -> List[SessionDisplay]:
+    def _get_visible_session_query(self, current_user) -> dict:
         """
-        Get sessions with optional filtering.
+        Build a MongoDB query filter based on user role for session visibility.
+
+        Access control (PHASE 1-SCOPING):
+        - SuperAdmin: sees all sessions (no filter)
+        - Admin: sees only sessions in their organization_id
+        - Formateur: sees only sessions where formateur_id == current_user.id
+        - Formé: sees only sessions where user is in group.membres for that session's group_id
 
         Args:
-            group_id: Filter by group_id
-            status: Filter by status ("En cours" or "Terminé")
+            current_user: UserDisplay object with roles, id, organism_id
 
         Returns:
-            List of SessionDisplay objects
+            MongoDB query dict (empty = unrestricted, specific query = filtered)
         """
-        query = {}
+        from app.models.users_model import UserDisplay
+
+        roles = current_user.roles or []
+        user_id = str(current_user.id)
+        org_id = str(current_user.organism_id) if current_user.organism_id else None
+
+        logger.debug(
+            f"[_get_visible_session_query] user={current_user.email}, roles={roles}, "
+            f"id={user_id}, org={org_id}"
+        )
+
+        if "SuperAdmin" in roles:
+            logger.debug("  → SuperAdmin: no filter (sees all)")
+            return {}
+
+        if "Admin" in roles:
+            logger.debug(f"  → Admin: filter by organization_id={org_id}")
+            return {"organization_id": org_id}
+
+        if "Formateur" in roles:
+            logger.debug(f"  → Formateur: filter by formateur_id={user_id}")
+            return {"formateur_id": user_id}
+
+        if "Formé" in roles:
+            # Formé sees sessions for groups where they're a member
+            # Fetch all groups where current_user is in membres
+            groups = list(
+                self.groups_col.find(
+                    {"membres": {"$in": [user_id]}},
+                    {"_id": 1}
+                )
+            )
+            group_ids = [str(g["_id"]) for g in groups]
+            logger.debug(
+                f"  → Formé: filter by group_ids (user in {len(groups)} groups): {group_ids}"
+            )
+            if not group_ids:
+                # Formé not in any group: empty query matches nothing
+                return {"_id": {"$exists": False}}
+            return {"group_id": {"$in": group_ids}}
+
+        logger.warning(f"  → Unknown roles: {roles}, denying access (empty result)")
+        return {"_id": {"$exists": False}}
+
+    def get_session(self, current_user, session_id: str) -> SessionDisplay:
+        """
+        Get single session by ID with role-based visibility check.
+
+        Returns 404 if:
+        - Session doesn't exist, OR
+        - Session exists but current_user doesn't have permission to see it
+
+        This prevents information leakage (no 403 vs 404 distinction).
+
+        Args:
+            current_user: UserDisplay object (includes roles, id, organism_id)
+            session_id: Session MongoDB ID
+
+        Returns:
+            SessionDisplay if visible
+            Raises HTTPException(404) if not found or not visible
+        """
+        obj_id = self._parse_id(session_id, "session_id")
+        roles = current_user.roles or []
+
+        # Build visibility query
+        visibility_query = self._get_visible_session_query(current_user)
+
+        # Combine with session_id filter
+        query = {"_id": obj_id, **visibility_query}
+
+        logger.info(
+            f"[get_session] user={current_user.email}, roles={roles}, "
+            f"session_id={session_id}, query={query}"
+        )
+
+        session = self.sessions_col.find_one(query)
+        if not session:
+            logger.info(f"  → Session not found or not visible to user")
+            raise HTTPException(status_code=404, detail="Session not found")
+
+        logger.info(f"  → Session found and visible")
+        return SessionDisplay(**self._serialize_doc(session))
+
+    def get_all_sessions(
+        self, current_user, group_id: Optional[str] = None, status: Optional[str] = None
+    ) -> List[SessionDisplay]:
+        """
+        Get sessions with role-based visibility and optional filtering.
+
+        PHASE 1-SCOPING: Visibility rules applied based on user role:
+        - SuperAdmin: sees all sessions (org/formateur filters ignored)
+        - Admin: sees only sessions in their organization_id
+        - Formateur: sees only sessions where formateur_id == current_user.id
+        - Formé: sees only sessions where user is in group.membres
+
+        Query params:
+        - group_id: Additional filter (respects visibility rules)
+        - status: Additional filter (respects visibility rules)
+
+        Args:
+            current_user: UserDisplay object (includes roles, id, organism_id)
+            group_id: Optional filter by group_id
+            status: Optional filter by status ("En cours" or "Terminé")
+
+        Returns:
+            List of SessionDisplay objects (filtered by visibility + optional params)
+        """
+        roles = current_user.roles or []
+
+        logger.info(
+            f"[get_all_sessions] user={current_user.email}, roles={roles}, "
+            f"group_id={group_id}, status={status}"
+        )
+
+        # Start with visibility-based query
+        query = self._get_visible_session_query(current_user)
+
+        # Apply optional filters
         if group_id:
             query["group_id"] = group_id
         if status:
             query["status"] = status
 
+        logger.debug(f"  → Final query: {query}")
+
         sessions = list(self.sessions_col.find(query))
+        logger.info(f"  → Returned {len(sessions)} sessions")
+
         return [SessionDisplay(**self._serialize_doc(s)) for s in sessions]
 
     def update_session(self, session_id: str, update_data: SessionUpdate) -> SessionDisplay:
