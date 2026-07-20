@@ -135,12 +135,13 @@ class TestObjectIdRoundTrip:
                 f"Session.organization_id should be string, got {type(session_dict['organization_id'])}"
 
     @pytest.mark.asyncio
-    async def test_serialization_preserves_arrays(self, authenticated_client, org_id_str):
+    async def test_serialization_preserves_arrays(self, authenticated_client, org_id_str, doc_tracker):
         """Verify array fields like admin_ids, membre_ids contain strings not ObjectIds."""
         from app.crud.group_crud import GroupCRUD
 
         group_crud = GroupCRUD()
         group = group_crud.add_group(organism_id=org_id_str, name="Array Test")
+        doc_tracker.track("group", group["_id"])
 
         # If arrays are present, verify they contain strings
         if "admin_ids" in group and group["admin_ids"]:
@@ -232,7 +233,7 @@ class TestTransactionFallback:
             pytest.skip(f"Replica set check failed: {e}")
 
     @pytest.mark.asyncio
-    async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str):
+    async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
         """Verify group_service handles missing replica set gracefully."""
         from app.services.group_service import GroupService
         from app.services.base.transaction_helper import TransactionHelper
@@ -241,7 +242,10 @@ class TestTransactionFallback:
         group_service = GroupService()
         helper = TransactionHelper(mongo_access_session.client)
 
-        # Check replica set availability
+        group_created = False
+        result = None
+
+        # Try/except only wraps replica-set check and group creation
         try:
             is_replica = helper.is_replica_set_available()
             # If not replica set, should still work
@@ -249,8 +253,22 @@ class TestTransactionFallback:
                 group_create = GroupCreate(name="Fallback Group", organism_id=org_id_str)
                 result = group_service.create_group(group_create)
                 assert result is not None, "Group creation should succeed even without replica set"
+                group_created = True
         except Exception as e:
             pytest.skip(f"Replica set check failed: {e}")
+
+        # Track OUTSIDE try/except - so extraction failures are real test failures, not skips
+        if group_created:
+            # Convert Pydantic to dict and extract ID with defensive check
+            if hasattr(result, 'model_dump'):
+                result_dict = result.model_dump()
+                group_id = result_dict.get('_id') or result_dict.get('id')
+            else:
+                group_id = result.get('_id') or result.get('id')
+
+            # Defensive: fail loudly if ID extraction fails
+            assert group_id is not None, f"Could not extract group_id from result: {result}"
+            doc_tracker.track("group", group_id)
 
 
 class TestBareExceptRegression:

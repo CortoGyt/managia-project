@@ -43,7 +43,7 @@ class TestGroupEndpoints:
     - Transaction fallback works (operations complete without errors)
     """
 
-    def test_create_group_returns_string_id(self, authenticated_client, org_id_str):
+    def test_create_group_returns_string_id(self, authenticated_client, org_id_str, doc_tracker):
         """POST /groups should return group with _id as string."""
         response = authenticated_client.post(
             "/groups/create",
@@ -56,6 +56,7 @@ class TestGroupEndpoints:
         data = response.json()
         assert isinstance(data["_id"], str), f"Expected _id to be string, got {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Expected 24-char ObjectId string, got {len(data['_id'])}"
+        doc_tracker.track("group", data["_id"])
 
     def test_get_group_by_id_returns_string_id(self, authenticated_client, db_group_factory, org_id_str):
         """GET /groups/{group_id} should return group with string _id."""
