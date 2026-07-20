@@ -24,7 +24,7 @@ from fastApiProject.app.connector.connectorBDD import MongoAccess
 
 
 @pytest.fixture
-def setup_multi_org_sessions(mongo_access):
+def setup_multi_org_sessions(mongo_access, doc_tracker):
     """
     Create multi-org, multi-formateur test data for visibility verification.
 
@@ -76,6 +76,8 @@ def setup_multi_org_sessions(mongo_access):
                 "created_at": datetime.utcnow()
             }
         ])
+        doc_tracker.track("organismes", org_b_id)
+        doc_tracker.track("organismes", org_c_id)
         created_docs["orgs"].extend([org_b_id, org_c_id])
 
         # 2. Create test users for each org
@@ -96,6 +98,7 @@ def setup_multi_org_sessions(mongo_access):
             "organism_id": ID_ORG_TEST,  # Still org_a
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("users", formateur_2_id)
         created_docs["users"].append({"email": formateur_2_email, "id": formateur_2_id})
 
         # Formateur for org_b
@@ -110,6 +113,7 @@ def setup_multi_org_sessions(mongo_access):
             "organism_id": org_b_id,  # org_b
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("users", formateur_3_id)
         created_docs["users"].append({"email": formateur_3_email, "id": formateur_3_id})
 
         # Admin for org_b
@@ -124,6 +128,7 @@ def setup_multi_org_sessions(mongo_access):
             "organism_id": org_b_id,
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("users", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
         # Formé user for group_a
@@ -138,6 +143,7 @@ def setup_multi_org_sessions(mongo_access):
             "organism_id": ID_ORG_TEST,
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("users", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
         # Formé user for group_b
@@ -152,6 +158,7 @@ def setup_multi_org_sessions(mongo_access):
             "organism_id": org_b_id,
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("users", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
         # 3. Create groups with members
@@ -177,6 +184,7 @@ def setup_multi_org_sessions(mongo_access):
             "membres": [str(forme_b_id)],
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("group", group_b_id)
         created_docs["groups"].append(group_b_id)
 
         # Create group_c (cross-org test)
@@ -187,6 +195,7 @@ def setup_multi_org_sessions(mongo_access):
             "membres": [str(forme_a_id)],  # forme_a crosses to group_c
             "created_at": datetime.utcnow()
         })
+        doc_tracker.track("group", group_c_id)
         created_docs["groups"].append(group_c_id)
 
         # 4. Create sessions
@@ -253,6 +262,8 @@ def setup_multi_org_sessions(mongo_access):
         ]
 
         mongo.sessions_collection.insert_many(sessions)
+        for session in sessions:
+            doc_tracker.track("sessions", session["_id"])
         created_docs["sessions"].extend([s["_id"] for s in sessions])
 
         yield {
@@ -282,16 +293,12 @@ def setup_multi_org_sessions(mongo_access):
             }
         }
 
-    finally:
-        # Cleanup
-        for session_id in created_docs["sessions"]:
-            mongo.sessions_collection.delete_one({"_id": session_id})
-        for group_id in created_docs["groups"]:
-            mongo.group_collection.delete_one({"_id": group_id})
-        for user_doc in created_docs["users"]:
-            mongo.users_collection.delete_one({"email": user_doc["email"]})
-        for org_id in created_docs["orgs"]:
-            mongo.organismes_collection.delete_one({"_id": org_id})
+    except Exception as e:
+        # If anything goes wrong during setup, log it but don't fail the fixture
+        # doc_tracker cleanup will still work to remove any partially-created docs
+        import sys
+        print(f"Error in setup_multi_org_sessions: {e}", file=sys.stderr)
+        raise
 
 
 @pytest.mark.sessions

@@ -170,6 +170,31 @@ def db_user_factory(mongo_access, doc_tracker):
 
 
 @pytest.fixture
+def db_organisme_factory(mongo_access, doc_tracker):
+    """Factory to create test organismes in MongoDB, auto-cleaned up after test."""
+    def _create_organisme(nom=None, **kwargs):
+        nom = nom or f"Test Org {ObjectId()}"
+
+        organisme_data = {
+            "nom": nom,
+            "adresse": "1 Test Street",
+            "ville": "Test City",
+            "code_postal": "00000",
+            "contact": "test@test.org",
+            "created_at": datetime.utcnow(),
+            **kwargs
+        }
+
+        result = mongo_access.organismes_collection.insert_one(organisme_data)
+        doc_tracker.track("organismes", result.inserted_id)  # Enable auto-cleanup!
+
+        # Return the inserted document with ObjectId as-is
+        return mongo_access.organismes_collection.find_one({"_id": result.inserted_id})
+
+    return _create_organisme
+
+
+@pytest.fixture
 def db_group_factory(mongo_access, doc_tracker):
     """Factory to create test groups in MongoDB, auto-cleaned up after test."""
     def _create_group(name=None, organism_id=None, **kwargs):

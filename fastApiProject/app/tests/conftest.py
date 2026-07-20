@@ -42,10 +42,44 @@ ID_GROUPE_TEST = ObjectId()
 # ============================================================================
 
 class DocumentTracker:
+    # Valid MongoAccess collection names (without _collection suffix or _db suffix)
+    VALID_COLLECTIONS = {
+        "users",
+        "sessions",
+        "prompt",
+        "video",
+        "image",
+        "documentation",
+        "organismes",
+        "models_config",
+        "preference",
+        "commentaire",
+        "facture",
+        "group",
+        "session_templates",
+    }
+
     def __init__(self):
         self.tracked_docs: Dict[str, List[ObjectId]] = {}
 
     def track(self, collection_name: str, doc_id: ObjectId) -> None:
+        """
+        Track a document for cleanup. Validates collection name against known MongoAccess properties.
+
+        Raises ValueError immediately if collection_name doesn't match MongoAccess properties,
+        turning this class of bug into an instant test failure.
+        """
+        # VALIDATION: Check collection name against known set
+        if collection_name not in self.VALID_COLLECTIONS:
+            invalid_msg = (
+                f"❌ INVALID COLLECTION NAME IN TRACKING: '{collection_name}'\n"
+                f"   Valid collections: {sorted(self.VALID_COLLECTIONS)}\n"
+                f"   This is likely a bug: collection names should match MongoAccess properties without '_db' suffix.\n"
+                f"   Examples: track('users', id) NOT track('users_db', id)\n"
+                f"             track('organismes', id) NOT track('organismes_db', id)"
+            )
+            raise ValueError(invalid_msg)
+
         if collection_name not in self.tracked_docs:
             self.tracked_docs[collection_name] = []
         if doc_id not in self.tracked_docs[collection_name]:

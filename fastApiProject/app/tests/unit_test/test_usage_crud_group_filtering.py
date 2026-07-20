@@ -17,15 +17,7 @@ from app.crud.usage_crud import UsageCRUD
 class TestUsageCRUDGroupFiltering:
     """Integration tests for group member filtering in get_hierarchy_options."""
 
-You still didn't paste raw diff output — I need the literal `git diff` text, not a
-prose description of it. Paste it now, unedited, for test_organisations_endpoints.py
-specifically.
-
-Also: you said "no changes to query logic" but also described adding "tracking logic
-that tries both string and ObjectId queries" — that IS a logic change to the test,
-not a print statement. Show me the exact lines 51-54 via the diff, not a description,
-so I can see whether this is inert debug output or an actual behavioral fix you added
-without approval.    def test_admin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
+    def test_admin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
         """
         Admin calls get_hierarchy_options: returned users should have
         group_ids populated via user ID (not email).

@@ -481,3 +481,9 @@ class TestFormateursValidationReValidationFlow:
         assert resp3_json.get("success") is True
         assert resp3_json.get("users", 0) >= 3, "Should have created 3 students"
         print(" Import succeeded: 3 students created")
+
+        # Track the created students for cleanup
+        for student_email in [student1_email, student2_email, student3_email]:
+            student_doc = mongo_access.users_collection.find_one({"email": student_email})
+            if student_doc:
+                doc_tracker.track('users', student_doc['_id'])

@@ -92,6 +92,11 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     assert resp_create.status_code == 201, f"Failed to create formateur: {resp_create.text}"
     print(f"✓ Created formateur: {formateur1_email}")
 
+    # Track the created formateur for cleanup
+    formateur_doc = mongo_access.users_collection.find_one({"email": formateur1_email})
+    if formateur_doc:
+        doc_tracker.track('users', formateur_doc['_id'])
+
     # === RE-VALIDATE CSV ===
     print("\n=== PHASE 3 TEST: Re-validate CSV after creating formateur ===")
     files2 = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
@@ -164,6 +169,11 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
     resp_create = authenticated_client.post("/api/users/management/create", json=create_data)
     assert resp_create.status_code == 201
     print(f"✓ Pre-created formateur: {formateur_email}")
+
+    # Track the created formateur for cleanup
+    formateur_doc = mongo_access.users_collection.find_one({"email": formateur_email})
+    if formateur_doc:
+        doc_tracker.track('users', formateur_doc['_id'])
 
     # Upload CSV - should go straight to preview (no missing formateurs)
     print("\n=== PHASE 3 FULL SUCCESS TEST: Upload CSV ===")

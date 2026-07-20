@@ -96,6 +96,9 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     bob_in_db = mongo_access.users_collection.find_one({"email": bob_email})
     assert alice_in_db is not None, "Alice should exist in DB after first import"
     assert bob_in_db is not None, "Bob should exist in DB after first import"
+    # Track created users for cleanup
+    doc_tracker.track("users", alice_in_db['_id'])
+    doc_tracker.track("users", bob_in_db['_id'])
     print(f"✓ Both students created in DB: Alice={alice_in_db['_id']}, Bob={bob_in_db['_id']}")
 
     # ========== STEP 2: SECOND IMPORT - Same CSV, should detect duplicates ==========
