@@ -1,7 +1,7 @@
 """
 Session End-Time Validation Tests
 
-Tests for end_time field validation with bi-directional validation 
+Tests for end_time field validation with bi-directional validation
 (client and server).
 
 Requirements tested:
@@ -71,7 +71,7 @@ class TestEndTimeValidation:
         doc_tracker.track("sessions", session_id)
 
     def test_create_session_with_end_time_equal_to_start_time_rejected(
-        self, client, login_tokens, formateur_id
+        self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
         FAIL: Creating a session where end_time == start_time should return 422.
@@ -110,8 +110,13 @@ class TestEndTimeValidation:
         assert "end_time" in error_msg or "end time" in error_msg, \
             f"Error message should reference end_time validation: {data}"
 
+        # Track any created docs for cleanup (defensive)
+        if response.status_code == 201:
+            session_id = data.get("id") or data.get("_id")
+            doc_tracker.track("sessions", session_id)
+
     def test_create_session_with_end_time_before_start_time_rejected(
-        self, client, login_tokens, formateur_id
+        self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
         FAIL: Creating a session where end_time < start_time should return 422.
@@ -151,8 +156,13 @@ class TestEndTimeValidation:
         assert "end_time" in error_msg or "end time" in error_msg, \
             f"Error message should clarify the time ordering issue: {data}"
 
+        # Track any created docs for cleanup (defensive)
+        if response.status_code == 201:
+            session_id = data.get("id") or data.get("_id")
+            doc_tracker.track("sessions", session_id)
+
     def test_create_session_without_end_time_rejected(
-        self, client, login_tokens, formateur_id
+        self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
         FAIL: Creating a session without end_time should return 400 (or 422 for validation).
@@ -181,6 +191,12 @@ class TestEndTimeValidation:
         # Should be rejected - missing required field
         assert response.status_code in [400, 422], \
             f"Expected 400 or 422 for missing end_time, got {response.status_code}: {response.text}"
+
+        # Track any created docs for cleanup (defensive)
+        if response.status_code == 201:
+            data = response.json()
+            session_id = data.get("id") or data.get("_id")
+            doc_tracker.track("sessions", session_id)
 
     def test_create_session_with_very_long_session_duration(
         self, client, login_tokens, formateur_id, doc_tracker
