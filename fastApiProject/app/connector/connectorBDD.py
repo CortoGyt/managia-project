@@ -115,6 +115,8 @@ class MongoAccess:
     def facture_collection(self) -> Collection: return self.db["facture_db"]
     @property
     def group_collection(self) -> Collection: return self.db["group_db"]
+    @property
+    def session_templates_collection(self) -> Collection: return self.db["session_templates_db"]
 
     # --- Legacy Bridge ---
     def __getattr__(self, name):
@@ -137,7 +139,7 @@ class MongoAccess:
 
         existing = self.db.list_collection_names()
         required = list(seed_map.keys()) + [
-            "users_db", "sessions_db", "prompt_db", "image_db",
+            "users_db", "sessions_db", "session_templates_db", "prompt_db", "image_db",
             "video_db", "commentaire_db", "facture_db", "preference_db",
             "group_db"
         ]

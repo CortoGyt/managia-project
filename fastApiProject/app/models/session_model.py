@@ -18,6 +18,7 @@ class SessionBase(BaseModel):
     - ADDED: group_id (required) - single link to group with all members
     - ADDED: status ("En cours" / "Terminé") - track session lifecycle
     - UPDATED: end_time now REQUIRED (user-set, not auto-derived), server validates end_time > start_time
+    - ADDED: source_template_id (optional) - reference to SessionTemplate if cloned (immutable)
 
     MongoDB collection: session_db
 
@@ -30,6 +31,7 @@ class SessionBase(BaseModel):
     - start_time
     - end_time (frozen at creation time)
     - model_allocation (frozen at creation time)
+    - source_template_id (frozen at creation time)
     """
     session_name: str = Field(..., min_length=1, description="Session name")
     description: Optional[str] = Field(None, description="Optional session description")
@@ -42,6 +44,10 @@ class SessionBase(BaseModel):
     model_allocation: List[str] = Field(
         default_factory=list,
         description="AI model IDs allocated to this session (cumulative across overlapping sessions)"
+    )
+    source_template_id: Optional[str] = Field(
+        None,
+        description="Reference to SessionTemplate._id if cloned from a template (immutable)"
     )
     status: str = Field(
         default="En cours",
