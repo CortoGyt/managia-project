@@ -243,7 +243,7 @@ class TestSessionTemplateServiceRead:
         with pytest.raises(HTTPException) as exc:
             service.get_template(other_template.id, admin_user)
 
-        assert exc.value.status_code == 403
+        assert exc.value.status_code == 404
 
     def test_get_global_template_visible_to_all_admins(self, service, global_template, admin_user, superadmin_user, doc_tracker):
         """Admin can READ global templates"""
@@ -391,7 +391,7 @@ class TestSessionTemplateServiceDelete:
         with pytest.raises(HTTPException) as exc:
             service.delete_template(template.id, other_admin_user)
 
-        assert exc.value.status_code == 403
+        assert exc.value.status_code == 404
 
     def test_admin_cannot_delete_global_template(self, service, global_template, admin_user, superadmin_user, doc_tracker):
         """Admin cannot DELETE global templates (org_id=None) — SuperAdmin-only"""

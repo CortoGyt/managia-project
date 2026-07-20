@@ -214,8 +214,8 @@ class SessionTemplateService:
             # Org-specific template: only that org or SuperAdmin
             logger.info(f"Retrieved template from org {template_org}: {template_id}")
         else:
-            # Different org, not SuperAdmin
-            raise HTTPException(status_code=403, detail="Not authorized to access this template")
+            # Different org, not SuperAdmin - return 404 to not leak existence
+            raise HTTPException(status_code=404, detail="Template not found")
 
         return SessionTemplateDisplay(**template)
 
@@ -269,7 +269,7 @@ class SessionTemplateService:
 
         # Admin can only mutate their own org's templates
         if "Admin" in roles and "SuperAdmin" not in roles and template_org != current_org:
-            raise HTTPException(status_code=403, detail="Not authorized to update this template")
+            raise HTTPException(status_code=404, detail="Template not found")
 
         logger.info(f"Updating template: {template_id}")
 
@@ -323,7 +323,7 @@ class SessionTemplateService:
 
         # Admin can only delete their own org's templates
         if "Admin" in roles and "SuperAdmin" not in roles and template_org != current_org:
-            raise HTTPException(status_code=403, detail="Not authorized to delete this template")
+            raise HTTPException(status_code=404, detail="Template not found")
 
         logger.info(f"Deleting template: {template_id}")
 

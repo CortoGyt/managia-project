@@ -142,6 +142,8 @@ class SessionService(ServiceBase):
                 "formateur_name": derived_name,
                 "organization_id": session_data.organization_id,
                 "group_id": session_data.group_id,
+                "model_allocation": session_data.model_allocation,
+                "source_template_id": session_data.source_template_id,
                 "status": session_data.status,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow(),
