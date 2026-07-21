@@ -276,12 +276,6 @@ def setup_test_users(mongo_access_session):
             "test.forme@test.com"
         ]
 
-        original_org_doc = mongo.organismes_collection.find_one({"_id": ID_ORG_TEST})
-        original_group_doc = mongo.group_collection.find_one({"_id": ID_GROUPE_TEST})
-        original_users_by_email = {}
-        for existing_user in mongo.users_collection.find({"email": {"$in": test_emails}}):
-            original_users_by_email[existing_user["email"]] = existing_user
-
         # 1. Create test organism (Option C: ObjectId in DB, strings in API)
         result = mongo.organismes_collection.replace_one({"_id": ID_ORG_TEST}, {
             "_id": ID_ORG_TEST,
@@ -340,40 +334,14 @@ def setup_test_users(mongo_access_session):
 
         yield created_users
 
-        if original_org_doc:
-            restore_org = dict(original_org_doc)
-            restore_org.pop("_id", None)
-            mongo.organismes_collection.update_one(
-                {"_id": ID_ORG_TEST},
-                {"$set": restore_org},
-                upsert=True,
-            )
-        else:
+        # Cleanup: Delete exactly what we created (unconditional, no snapshot comparison)
+        try:
             mongo.organismes_collection.delete_one({"_id": ID_ORG_TEST})
-
-        for email in test_emails:
-            original_user = original_users_by_email.get(email)
-            if original_user:
-                restore_user = dict(original_user)
-                restore_user.pop("_id", None)
-                mongo.users_collection.update_one(
-                    {"email": email},
-                    {"$set": restore_user},
-                    upsert=True,
-                )
-            else:
+            for email in test_emails:
                 mongo.users_collection.delete_one({"email": email})
-
-        if original_group_doc:
-            restore_group = dict(original_group_doc)
-            restore_group.pop("_id", None)
-            mongo.group_collection.update_one(
-                {"_id": ID_GROUPE_TEST},
-                {"$set": restore_group},
-                upsert=True,
-            )
-        else:
             mongo.group_collection.delete_one({"_id": ID_GROUPE_TEST})
+        except Exception as e:
+            logger.error(f"Failed to cleanup test fixtures (users/org/group): {e}")
     except Exception as e:
         # Log and continue — some test runs (smoke only) may not have Mongo available
         logger.warning(f"Skipping DB test setup: {e}")
@@ -496,11 +464,6 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
     ]
     test_model_ids = [m["model_id"] for m in TEST_MODELS]
 
-    # Capture original models before seeding (for cleanup)
-    original_models_by_id = {}
-    for existing_model in mongo.models_config_collection.find({"model_id": {"$in": [m["model_id"] for m in TEST_MODELS]}}):
-        original_models_by_id[existing_model["model_id"]] = existing_model
-
     try:
         # Ensure test models exist in models_config_collection
         for model in TEST_MODELS:
@@ -532,11 +495,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
         logger.warning(f"Failed to query models, using fallback: {e}")
         allowed_model_ids = test_model_ids
 
-    original_prefs = None
     try:
-        # Check if preferences already exist for the test org
-        original_prefs = mongo.preference_collection.find_one({"organism_id": ID_ORG_TEST})
-
         # Create/update preferences with all active models allowed
         mongo.preference_collection.update_one(
             {"organism_id": ID_ORG_TEST},
@@ -564,36 +523,16 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
     # Always yield, even if preferences setup failed
     yield
 
-    # Cleanup: Restore original preferences if they existed, otherwise remove test preferences
+    # Cleanup: Delete exactly what we created (unconditional, no snapshot comparison)
     try:
-        if original_prefs:
-            restore_prefs = dict(original_prefs)
-            restore_prefs.pop("_id", None)
-            mongo.preference_collection.update_one(
-                {"organism_id": ID_ORG_TEST},
-                {"$set": restore_prefs},
-                upsert=True,
-            )
-        else:
-            mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
+        mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
     except Exception as e:
         logger.error(f"Failed to cleanup preferences: {e}")
 
-    # Cleanup: Restore original models if they existed, otherwise remove test models
     try:
         for model in TEST_MODELS:
             model_id = model["model_id"]
-            original_model = original_models_by_id.get(model_id)
-            if original_model:
-                restore_model = dict(original_model)
-                restore_model.pop("_id", None)
-                mongo.models_config_collection.update_one(
-                    {"model_id": model_id},
-                    {"$set": restore_model},
-                    upsert=True,
-                )
-            else:
-                mongo.models_config_collection.delete_one({"model_id": model_id})
+            mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
         logger.error(f"Failed to cleanup models_config: {e}")
 
