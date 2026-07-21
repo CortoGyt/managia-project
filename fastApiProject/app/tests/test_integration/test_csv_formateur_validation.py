@@ -13,6 +13,7 @@ import json
 import pytest
 from datetime import datetime
 from bson import ObjectId
+from app.tests.conftest import track_users_by_email
 
 
 class TestFormateursValidationInPreview:
@@ -386,6 +387,14 @@ class TestFormateursValidationReValidationFlow:
         # At least one user created (the eleve)
         assert resp3_json.get("users", 0) >= 1, "Should have created at least one user (eleve)"
 
+        # Track group created during import (scoped by name + organism_id)
+        group_docs = list(mongo_access.group_db.find({"name": "TestGroup", "organism_id": str(org_id)}))
+        assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
+        doc_tracker.track("group", group_docs[0]["_id"])
+
+        # Track eleve created via API for cleanup
+        track_users_by_email(mongo_access, doc_tracker, [eleve_email])
+
         # Verify eleve was created in DB
         eleve_check = mongo_access.users_collection.find_one({"email": eleve_email})
         assert eleve_check is not None, "Eleve should be created in database"
@@ -482,8 +491,10 @@ class TestFormateursValidationReValidationFlow:
         assert resp3_json.get("users", 0) >= 3, "Should have created 3 students"
         print(" Import succeeded: 3 students created")
 
+        # Track group created during import (scoped by name + organism_id)
+        group_docs = list(mongo_access.group_db.find({"name": "SingleGroup", "organism_id": str(org_id)}))
+        assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
+        doc_tracker.track("group", group_docs[0]["_id"])
+
         # Track the created students for cleanup
-        for student_email in [student1_email, student2_email, student3_email]:
-            student_doc = mongo_access.users_collection.find_one({"email": student_email})
-            if student_doc:
-                doc_tracker.track('users', student_doc['_id'])
+        track_users_by_email(mongo_access, doc_tracker, [student1_email, student2_email, student3_email])

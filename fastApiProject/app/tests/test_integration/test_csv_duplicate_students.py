@@ -9,6 +9,7 @@ import io
 from datetime import datetime
 from bson import ObjectId
 import pytest
+from app.tests.conftest import track_users_by_email
 
 
 @pytest.fixture
@@ -91,14 +92,20 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     # Should create at least 2 students (formateur may or may not be created depending on flow)
     assert confirm_data1.get("users", 0) >= 2, f"Expected at least 2 users created, got {confirm_data1.get('users')}"
 
+    # Track group created during import (scoped by name + organism_id to avoid orphans)
+    org_id = ObjectId("6a324fb524b5c03531c00591")
+    group_docs = list(mongo_access.group_db.find({"name": "TestGroup", "organism_id": str(org_id)}))
+    assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
+    doc_tracker.track("group", group_docs[0]["_id"])
+
+    # Track all created users for cleanup (includes formateur + students)
+    track_users_by_email(mongo_access, doc_tracker, [formateur_email, alice_email, bob_email])
+
     # Verify students exist in DB
     alice_in_db = mongo_access.users_collection.find_one({"email": alice_email})
     bob_in_db = mongo_access.users_collection.find_one({"email": bob_email})
     assert alice_in_db is not None, "Alice should exist in DB after first import"
     assert bob_in_db is not None, "Bob should exist in DB after first import"
-    # Track created users for cleanup
-    doc_tracker.track("users", alice_in_db['_id'])
-    doc_tracker.track("users", bob_in_db['_id'])
     print(f"✓ Both students created in DB: Alice={alice_in_db['_id']}, Bob={bob_in_db['_id']}")
 
     # ========== STEP 2: SECOND IMPORT - Same CSV, should detect duplicates ==========

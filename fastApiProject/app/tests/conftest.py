@@ -148,6 +148,19 @@ class DocumentTracker:
 
         self.tracked_docs.clear()
 
+def track_users_by_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker, emails: list) -> None:
+    """
+    Helper function to track users by email for cleanup.
+    Use this after API endpoints create users (e.g., CSV import, user management).
+
+    Example:
+        track_users_by_email(mongo_access, doc_tracker, ["alice@test.com", "bob@test.com"])
+    """
+    for email in emails:
+        user_doc = mongo_access.users_collection.find_one({"email": email})
+        if user_doc and user_doc.get("_id"):
+            doc_tracker.track("users", user_doc["_id"])
+
 # ============================================================================
 # SESSION-SCOPED FIXTURES (Run ONCE per test session)
 # ============================================================================
@@ -483,6 +496,11 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
     ]
     test_model_ids = [m["model_id"] for m in TEST_MODELS]
 
+    # Capture original models before seeding (for cleanup)
+    original_models_by_id = {}
+    for existing_model in mongo.models_config_collection.find({"model_id": {"$in": [m["model_id"] for m in TEST_MODELS]}}):
+        original_models_by_id[existing_model["model_id"]] = existing_model
+
     try:
         # Ensure test models exist in models_config_collection
         for model in TEST_MODELS:
@@ -560,6 +578,24 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
             mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
     except Exception as e:
         logger.error(f"Failed to cleanup preferences: {e}")
+
+    # Cleanup: Restore original models if they existed, otherwise remove test models
+    try:
+        for model in TEST_MODELS:
+            model_id = model["model_id"]
+            original_model = original_models_by_id.get(model_id)
+            if original_model:
+                restore_model = dict(original_model)
+                restore_model.pop("_id", None)
+                mongo.models_config_collection.update_one(
+                    {"model_id": model_id},
+                    {"$set": restore_model},
+                    upsert=True,
+                )
+            else:
+                mongo.models_config_collection.delete_one({"model_id": model_id})
+    except Exception as e:
+        logger.error(f"Failed to cleanup models_config: {e}")
 
 @pytest.fixture
 def client():
