@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle2, Zap } from 'lucide-react';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
+import { useUser } from '@/components/user/UserContext';
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 
@@ -10,28 +11,40 @@ interface Model {
   model_id: string;
   display_name: string;
   type: 'text' | 'image' | 'video';
-  description: string;
-  provider: string;
+  description?: string;
+  provider?: string;
   is_active: boolean;
+  disabled_reason?: string;
+  disabled_by?: string;
+  disabled_at?: string;
 }
 
-interface ModelsByType {
-  [key: string]: Model[];
+interface DisableDialogState {
+  modelId: string;
+  isOpen: boolean;
+  reason: string;
+  loading: boolean;
 }
 
 const ModelsConfig = () => {
-  const [models, setModels] = useState<ModelsByType>({});
+  const { user: currentUser } = useUser();
+  const [models, setModels] = useState<Model[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [disableDialog, setDisableDialog] = useState<DisableDialogState>({
+    modelId: '',
+    isOpen: false,
+    reason: '',
+    loading: false,
+  });
   const authFetch = useAuthFetch();
 
   const fetchModels = async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await authFetch(
+      const result = await authFetch<Model[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/models-config`,
         { method: 'GET' }
       );
@@ -40,21 +53,7 @@ const ModelsConfig = () => {
         throw new Error(result.error || 'Failed to fetch models');
       }
 
-      // Group models by type
-      const grouped: ModelsByType = {
-        text: [],
-        image: [],
-        video: [],
-      };
-
-      const models = Array.isArray(result.data) ? result.data : [];
-      models.forEach((model: Model) => {
-        if (grouped[model.type]) {
-          grouped[model.type].push(model);
-        }
-      });
-
-      setModels(grouped);
+      setModels(Array.isArray(result.data) ? result.data : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error loading models');
     } finally {
@@ -64,27 +63,48 @@ const ModelsConfig = () => {
 
   useEffect(() => {
     fetchModels();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleModel = async (modelId: string, newState: boolean) => {
-    // Optimistic update
-    const updatedModels = { ...models };
-    for (const type in updatedModels) {
-      updatedModels[type] = updatedModels[type].map(m =>
-        m.model_id === modelId ? { ...m, is_active: newState } : m
-      );
+  const handleToggleModel = (model: Model) => {
+    if (model.is_active) {
+      setDisableDialog({
+        modelId: model.model_id,
+        isOpen: true,
+        reason: '',
+        loading: false,
+      });
+    } else {
+      performToggle(model.model_id, true, '');
     }
-    setModels(updatedModels);
+  };
 
-    setSyncing(true);
-    setSyncStatus('idle');
+  const handleConfirmDisable = () => {
+    if (!disableDialog.reason.trim()) {
+      setError('Please provide a reason for disabling this model');
+      return;
+    }
+    performToggle(disableDialog.modelId, false, disableDialog.reason);
+  };
+
+  const performToggle = async (
+    modelId: string,
+    isActive: boolean,
+    reason: string
+  ) => {
     try {
-      const result = await authFetch(
+      setDisableDialog((prev) => ({ ...prev, loading: true }));
+      setError(null);
+      setSuccessMessage(null);
+
+      const result = await authFetch<Model>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/admin/models-config/toggle`,
         {
           method: 'POST',
-          body: JSON.stringify({ model_id: modelId, is_active: newState }),
+          body: JSON.stringify({
+            model_id: modelId,
+            is_active: isActive,
+            disabled_reason: reason,
+          }),
         }
       );
 
@@ -92,101 +112,239 @@ const ModelsConfig = () => {
         throw new Error(result.error || 'Failed to update model');
       }
 
-      setSyncStatus('success');
-      setTimeout(() => setSyncStatus('idle'), 3000);
+      setModels((prev) =>
+        prev.map((m) =>
+          m.model_id === modelId
+            ? {
+                ...m,
+                is_active: isActive,
+                disabled_reason: isActive ? undefined : reason,
+                disabled_by: isActive ? undefined : currentUser?.email,
+                disabled_at: isActive ? undefined : new Date().toISOString(),
+              }
+            : m
+        )
+      );
+
+      setSuccessMessage(
+        `Model ${isActive ? 'enabled' : 'disabled'} successfully`
+      );
+      setTimeout(() => setSuccessMessage(null), 5000);
+
+      setDisableDialog({
+        modelId: '',
+        isOpen: false,
+        reason: '',
+        loading: false,
+      });
     } catch (err) {
-      // Revert on error
-      await fetchModels();
-      setError(err instanceof Error ? err.message : 'Error updating model');
-      setSyncStatus('error');
+      const errorMsg =
+        err instanceof Error ? err.message : 'Error toggling model';
+      setError(errorMsg);
     } finally {
-      setSyncing(false);
+      setDisableDialog((prev) => ({ ...prev, loading: false }));
     }
+  };
+
+  const handleCloseDialog = () => {
+    setDisableDialog({
+      modelId: '',
+      isOpen: false,
+      reason: '',
+      loading: false,
+    });
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-        <span className="ml-2 text-gray-600 dark:text-gray-400">Chargement des modèles...</span>
-      </div>
+      <Card className="p-6">
+        <div className="flex items-center justify-center gap-2">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          <p>Loading model configuration...</p>
+        </div>
+      </Card>
     );
   }
+
+  const activeModels = models.filter((m) => m.is_active);
+  const inactiveModels = models.filter((m) => !m.is_active);
 
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-black dark:text-white">
-          Configuration des Modèles d&apos;IA
-        </h3>
+        <h2 className="text-2xl font-bold">Configuration des Modèles d&apos;IA</h2>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Activez ou désactivez les modèles disponibles pour la génération de contenu
+          Activez ou désactivez les modèles disponibles. SuperAdmin only.
         </p>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-          <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
-          <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
-        </div>
-      )}
-
-      {syncStatus === 'success' && (
-        <div className="flex items-center gap-2 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
-          <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
-          <span className="text-sm text-green-600 dark:text-green-400">Configuration sauvegardée</span>
-        </div>
-      )}
-
-      {/* Models by Type */}
-      {['text', 'image', 'video'].map((type) => (
-        <div key={type} className="space-y-3">
-          <h4 className="font-semibold text-black dark:text-white capitalize">
-            {type === 'text' && 'Modèles Texte'}
-            {type === 'image' && 'Modèles Image'}
-            {type === 'video' && 'Modèles Vidéo'}
-          </h4>
-
-          {models[type] && models[type].length > 0 ? (
-            <div className="space-y-2">
-              {models[type].map((model) => (
-                <Card
-                  key={model.model_id}
-                  className="p-4 bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 flex items-start justify-between"
-                >
-                  <div className="flex-1">
-                    <h5 className="font-medium text-black dark:text-white">
-                      {model.display_name}
-                    </h5>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                      {model.description}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                      Provider: {model.provider}
-                    </p>
-                  </div>
-                  <label className="flex items-center gap-2 cursor-pointer ml-4">
-                    <input
-                      type="checkbox"
-                      checked={model.is_active}
-                      onChange={(e) => toggleModel(model.model_id, e.target.checked)}
-                      disabled={syncing}
-                      className="w-5 h-5 cursor-pointer"
-                    />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {model.is_active ? 'Actif' : 'Inactif'}
-                    </span>
-                  </label>
-                </Card>
-              ))}
+        <Card className="p-4 border-red-200 bg-red-50">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-semibold text-red-900">Error</p>
+              <p className="text-sm text-red-800">{error}</p>
             </div>
-          ) : (
-            <p className="text-sm text-gray-500 dark:text-gray-400 p-4">
-              Aucun modèle disponible
-            </p>
-          )}
+          </div>
+        </Card>
+      )}
+
+      {successMessage && (
+        <Card className="p-4 border-green-200 bg-green-50">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-semibold text-green-900">Success</p>
+              <p className="text-sm text-green-800">{successMessage}</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <Card className="p-6 space-y-4">
+        <div className="flex items-center gap-2 mb-4">
+          <Zap className="h-5 w-5 text-green-600" />
+          <h3 className="font-bold text-lg">Active Models ({activeModels.length})</h3>
         </div>
-      ))}
+
+        {activeModels.length > 0 ? (
+          <div className="space-y-3">
+            {activeModels.map((model) => (
+              <div
+                key={model.model_id}
+                className="flex items-center justify-between p-4 border rounded-lg bg-green-50/30 border-green-200/50 hover:bg-green-50/50 transition-colors"
+              >
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold">{model.display_name}</p>
+                    <span className="text-xs bg-green-600/10 text-green-700 px-2 py-1 rounded-full border border-green-200">
+                      {model.type}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    {model.description || model.provider}
+                  </p>
+                </div>
+                <Button
+                  onClick={() => handleToggleModel(model)}
+                  variant="outline"
+                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                >
+                  Disable
+                </Button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-center py-6 text-gray-600 dark:text-gray-400">
+            No active models
+          </p>
+        )}
+      </Card>
+
+      {inactiveModels.length > 0 && (
+        <Card className="p-6 space-y-4">
+          <h3 className="font-bold text-lg">Disabled Models ({inactiveModels.length})</h3>
+
+          <div className="space-y-3">
+            {inactiveModels.map((model) => (
+              <div
+                key={model.model_id}
+                className="flex items-center justify-between p-4 border rounded-lg bg-red-50/30 border-red-200/50 hover:bg-red-50/50 transition-colors"
+              >
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-gray-600">{model.display_name}</p>
+                    <span className="text-xs bg-red-600/10 text-red-700 px-2 py-1 rounded-full border border-red-200">
+                      {model.type}
+                    </span>
+                    <span className="text-xs bg-gray-600/10 text-gray-600 px-2 py-1 rounded-full">
+                      Disabled
+                    </span>
+                  </div>
+                  {model.disabled_reason && (
+                    <p className="text-sm text-red-700 mt-2">
+                      <strong>Reason:</strong> {model.disabled_reason}
+                    </p>
+                  )}
+                  {model.disabled_by && (
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                      Disabled by {model.disabled_by}
+                      {model.disabled_at && ` on ${new Date(model.disabled_at).toLocaleDateString()}`}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  onClick={() => handleToggleModel(model)}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  Re-enable
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {disableDialog.isOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <Card className="w-full max-w-md p-6 space-y-4">
+            <div>
+              <h3 className="font-bold text-lg">Disable Model</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                You are about to disable this model. Provide a reason for this action.
+              </p>
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold block mb-2">
+                Reason for Disabling <span className="text-red-600">*</span>
+              </label>
+              <textarea
+                value={disableDialog.reason}
+                onChange={(e) =>
+                  setDisableDialog((prev) => ({
+                    ...prev,
+                    reason: e.target.value,
+                  }))
+                }
+                placeholder="e.g., EdenAI no longer supports this model, performance issues, etc."
+                className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-white text-black placeholder:text-gray-500"
+                rows={4}
+                disabled={disableDialog.loading}
+              />
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                {disableDialog.reason.length} characters
+              </p>
+            </div>
+
+            <div className="flex gap-3 justify-end pt-4">
+              <Button
+                variant="outline"
+                onClick={handleCloseDialog}
+                disabled={disableDialog.loading}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleConfirmDisable}
+                disabled={!disableDialog.reason.trim() || disableDialog.loading}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {disableDialog.loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Disabling...
+                  </>
+                ) : (
+                  "Confirm Disable"
+                )}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 };

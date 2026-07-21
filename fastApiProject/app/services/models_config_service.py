@@ -9,7 +9,9 @@ import json
 import os
 import subprocess
 from typing import List, Dict
+from datetime import datetime
 from app.crud.model_crud import ModelCRUD
+from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 from app.services.base import ServiceBase
 from app.core.exceptions import ValidationException, AppException
@@ -69,6 +71,7 @@ class ModelsConfigService(ServiceBase):
     def __init__(self):
         super().__init__()
         self.crud = ModelCRUD()
+        self.mongo_access = MongoAccess()
 
     def get_all_models(self) -> List[Dict]:
         """
@@ -91,19 +94,30 @@ class ModelsConfigService(ServiceBase):
                 log_details=f"Unexpected error in get_all_models: {str(e)}"
             )
 
-    def toggle_model(self, model_id: str, is_active: bool) -> Dict:
+    def toggle_model(
+        self,
+        model_id: str,
+        is_active: bool,
+        disabled_reason: str = None,
+        disabled_by: str = None
+    ) -> Dict:
         """
         Toggle model active/inactive state and trigger sync.
+
+        If disabling (is_active=False), checks that no active/future sessions
+        currently allocate this model.
 
         Args:
             model_id: Model ID to toggle
             is_active: New state (True = active, False = inactive)
+            disabled_reason: Required if is_active is False; reason for disabling
+            disabled_by: User email performing the action (for audit)
 
         Returns:
             Updated model dict
 
         Raises:
-            ValidationException: If model_id not found
+            ValidationException: If model_id not found, or if model is in use by active sessions
             AppException: If sync fails
         """
         # Check model exists
@@ -115,9 +129,29 @@ class ModelsConfigService(ServiceBase):
                 log_details=f"Attempted to toggle non-existent model: {model_id}"
             )
 
+        # If disabling, check for active sessions using this model
+        if not is_active:
+            active_sessions = self._find_sessions_using_model(model_id)
+            if active_sessions:
+                session_ids = [str(s.get("_id", "?")) for s in active_sessions[:3]]
+                logger.warning(
+                    f"Cannot disable model {model_id}: in use by {len(active_sessions)} session(s). "
+                    f"Examples: {', '.join(session_ids)}"
+                )
+                raise ValidationException(
+                    message=f"Cannot disable model '{model_id}': actively allocated to {len(active_sessions)} current/future session(s)",
+                    log_details=f"Model {model_id} in use by sessions: {', '.join(session_ids)}"
+                )
+
         # Update in DB
         try:
-            success = self.crud.update_model_active_state(model_id, is_active)
+            success = self.crud.update_model_active_state(
+                model_id,
+                is_active,
+                disabled_reason=disabled_reason if not is_active else None,
+                disabled_by=disabled_by if not is_active else None,
+                disabled_at=datetime.utcnow() if not is_active else None
+            )
             if not success:
                 raise AppException(
                     message="Failed to update model state in database",
@@ -168,7 +202,53 @@ class ModelsConfigService(ServiceBase):
             "provider": model.get("provider", ""),
             "is_active": model.get("is_active", False),
             "endpoint": model.get("endpoint", ""),
+            "disabled_reason": model.get("disabled_reason"),
+            "disabled_by": model.get("disabled_by"),
+            "disabled_at": model.get("disabled_at"),
         }
+
+    def _find_sessions_using_model(self, model_id: str) -> List[Dict]:
+        """
+        Find all active/future sessions that have allocated this model.
+
+        Queries sessions_collection for:
+        - model_allocation contains model_id
+        - status = "En cours" (active sessions)
+        - start_time <= now (started or starting soon)
+
+        Args:
+            model_id: Model ID to search for
+
+        Returns:
+            List of session documents using this model
+
+        Raises:
+            AppException: If database query fails
+        """
+        try:
+            now = datetime.utcnow()
+            query = {
+                "model_allocation": model_id,
+                "status": "En cours",
+                "start_time": {"$lte": now}
+            }
+
+            sessions = list(self.mongo_access.sessions_collection.find(query))
+            logger.debug(f"Found {len(sessions)} active sessions using model {model_id}")
+            return sessions
+
+        except PyMongoError as e:
+            logger.error(f"Error querying sessions for model {model_id}: {str(e)}")
+            raise AppException(
+                message="Failed to check session usage",
+                log_details=f"Database error checking sessions: {str(e)}"
+            )
+        except Exception as e:
+            logger.error(f"Unexpected error checking session usage: {str(e)}")
+            raise AppException(
+                message="Failed to check session usage",
+                log_details=f"Unexpected error: {str(e)}"
+            )
 
     def _update_json_config(self, model_id: str, is_active: bool):
         """

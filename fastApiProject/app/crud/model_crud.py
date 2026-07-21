@@ -38,10 +38,59 @@ class ModelCRUD(BaseCRUD):
         """Get a model by model_id"""
         return self.collection.find_one({"model_id": model_id})
 
-    def update_model_active_state(self, model_id: str, is_active: bool):
-        """Update is_active state for a model"""
-        result = self.collection.update_one(
-            {"model_id": model_id},
-            {"$set": {"is_active": is_active, "updated_at": datetime.now().isoformat()}}
-        )
+    def update_model_active_state(
+        self,
+        model_id: str,
+        is_active: bool,
+        disabled_reason: str = None,
+        disabled_by: str = None,
+        disabled_at: datetime = None
+    ):
+        """
+        Update is_active state for a model.
+
+        Args:
+            model_id: Model ID to update
+            is_active: New active state
+            disabled_reason: Reason for disabling (if is_active=False)
+            disabled_by: User email who disabled (if is_active=False)
+            disabled_at: Timestamp of disable action (if is_active=False)
+
+        Returns:
+            bool: True if update succeeded
+        """
+        update_dict = {
+            "is_active": is_active,
+            "updated_at": datetime.now().isoformat()
+        }
+
+        # Add disable metadata if disabling
+        if not is_active:
+            if disabled_reason:
+                update_dict["disabled_reason"] = disabled_reason
+            if disabled_by:
+                update_dict["disabled_by"] = disabled_by
+            if disabled_at:
+                update_dict["disabled_at"] = disabled_at.isoformat()
+        else:
+            # Clear disable metadata if re-enabling
+            update_dict["$unset"] = {
+                "disabled_reason": "",
+                "disabled_by": "",
+                "disabled_at": ""
+            }
+
+        if "$unset" in update_dict:
+            result = self.collection.update_one(
+                {"model_id": model_id},
+                {
+                    "$set": {k: v for k, v in update_dict.items() if k != "$unset"},
+                    "$unset": update_dict["$unset"]
+                }
+            )
+        else:
+            result = self.collection.update_one(
+                {"model_id": model_id},
+                {"$set": update_dict}
+            )
         return result.modified_count > 0

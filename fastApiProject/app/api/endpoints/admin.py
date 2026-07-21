@@ -69,13 +69,15 @@ async def toggle_model(
     Request body:
     {
         "model_id": "gpt-4o-mini",
-        "is_active": true
+        "is_active": true,
+        "disabled_reason": "EdenAI no longer supports this model"  (required if is_active=false)
     }
 
-    Returns updated model config.
+    Returns updated model config with disable metadata.
     """
     model_id = payload.get("model_id")
     is_active = payload.get("is_active")
+    disabled_reason = payload.get("disabled_reason")
 
     if not model_id or is_active is None:
         raise HTTPException(
@@ -87,7 +89,8 @@ async def toggle_model(
         result = admin_service.toggle_model(
             model_id=model_id,
             is_active=is_active,
-            user_email=current_user.email
+            user_email=current_user.email,
+            disabled_reason=disabled_reason
         )
 
         # Audit log for model toggle
@@ -95,7 +98,7 @@ async def toggle_model(
             action=AuditAction.ADMIN_MODEL_TOGGLE,
             actor_email=current_user.email,
             target=model_id,
-            details={"new_state": "enabled" if is_active else "disabled"},
+            details={"new_state": "enabled" if is_active else "disabled", "reason": disabled_reason},
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)

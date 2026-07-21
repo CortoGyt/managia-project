@@ -125,6 +125,7 @@ def create_indexes(mongo_access, dry_run=True):
             ("users", "email", {"unique": True, "sparse": True}),
             ("sessions", [("group_id", 1), ("status", 1)]),
             ("sessions", [("organization_id", 1), ("start_time", -1)]),
+            ("sessions", [("model_allocation", 1), ("start_time", -1), ("status", 1)]),
             ("group", "organization_id"),
         ]
 
@@ -143,6 +144,9 @@ def create_indexes(mongo_access, dry_run=True):
 
         mongo_access.sessions_collection.create_index([("organization_id", 1), ("start_time", -1)])
         log("INDEXES: Created (organization_id, start_time) index on sessions_db")
+
+        mongo_access.sessions_collection.create_index([("model_allocation", 1), ("start_time", -1), ("status", 1)])
+        log("INDEXES: Created (model_allocation, start_time, status) index on sessions_db")
 
         mongo_access.group_collection.create_index("organization_id")
         log("INDEXES: Created organization_id index on group_db")

@@ -69,6 +69,8 @@ const ModelAllocationSettings: React.FC = () => {
   const [showOrgDropdown, setShowOrgDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [allowedModels, setAllowedModels] = useState<string[]>([]);
+  const [disableWarningVisible, setDisableWarningVisible] = useState(true);
+  const [modelConflictWarning, setModelConflictWarning] = useState<string | null>(null);
 
   // Fetch all models by type
   const fetchModels = useCallback(async () => {
@@ -419,6 +421,46 @@ const ModelAllocationSettings: React.FC = () => {
             <div>
               <p className="font-semibold text-green-900">Success</p>
               <p className="text-sm text-green-800">{successMessage}</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Model Discontinuation Warning Banner */}
+      {disableWarningVisible && (
+        <Card className="p-4 border-amber-200 bg-amber-50">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+            <div className="flex-1">
+              <p className="font-semibold text-amber-900">
+                EdenAI Model Updates
+              </p>
+              <p className="text-sm text-amber-800 mt-1">
+                Some models may become unavailable due to EdenAI provider changes. Check with your administrator if a model allocation fails at runtime. Disabled models cannot be allocated to new sessions.
+              </p>
+            </div>
+            <button
+              onClick={() => setDisableWarningVisible(false)}
+              className="text-amber-600 hover:text-amber-700 font-semibold text-sm mt-0.5"
+            >
+              ✕
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {/* Session Conflict Warning - Shows if allocating models actively in use */}
+      {modelConflictWarning && (
+        <Card className="p-4 border-orange-200 bg-orange-50">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-orange-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-semibold text-orange-900">
+                Active Session Conflict
+              </p>
+              <p className="text-sm text-orange-800 mt-1">
+                {modelConflictWarning}
+              </p>
             </div>
           </div>
         </Card>
