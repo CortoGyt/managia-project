@@ -12,7 +12,7 @@ from app.crud.session_templates_crud import SessionTemplateCRUD
 from app.services.session_service import SessionService
 from app.core.logger import get_logger
 from app.core.exceptions import ValidationException
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 logger = get_logger(__name__)
 
@@ -375,6 +375,19 @@ class SessionTemplateService:
             f"user: {current_user.email}, group: {clone_request.group_id}, "
             f"formateur: {clone_request.formateur_id}, start_time: {clone_request.start_time}"
         )
+
+        # ROLE CHECK: Only SuperAdmin, Admin, Formateur can clone templates
+        allowed_roles = {"SuperAdmin", "Admin", "Formateur"}
+        user_roles = set(current_user.roles or [])
+        if not user_roles.intersection(allowed_roles):
+            logger.warning(
+                f"[clone_template_into_session] Access denied for user {current_user.email} with roles {user_roles}. "
+                f"Only {allowed_roles} can clone templates."
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access Denied: Only SuperAdmin, Admin, and Formateur roles can clone templates.",
+            )
 
         # Step 1: Fetch template with visibility check
         template = self.get_template(template_id, current_user)
