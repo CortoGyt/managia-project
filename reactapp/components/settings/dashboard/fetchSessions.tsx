@@ -25,6 +25,9 @@ const ActiveSessions: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [filteredSessions, setFilteredSessions] = useState<Session[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
+  const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [users, setUsers] = useState<{ email: string }[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +44,33 @@ const ActiveSessions: React.FC = () => {
         });
         if (result.success && result.data) {
           setCurrentUserId(result.data.id);
+          setCurrentUserRoles(result.data.roles || []);
         } else {
           throw new Error('Failed to fetch current user');
         }
       } catch (err) {
         setError('Failed to fetch current user details');
+      }
+    };
+
+    const fetchOrganizations = async () => {
+      try {
+        //  Using useAuthFetch hook - token sent via HttpOnly cookie
+        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
+          method: 'GET',
+        });
+        if (result.success && result.data) {
+          const orgs = result.data.map((org: any) => ({
+            id: org._id || org.id,
+            name: org.nom || org.name || 'Sans nom'
+          }));
+          setOrganizations(orgs);
+          if (orgs.length > 0) {
+            setSelectedOrgId(orgs[0].id);
+          }
+        }
+      } catch (err) {
+        // No error needed; orgs optional for non-superadmin
       }
     };
 
@@ -68,15 +93,27 @@ const ActiveSessions: React.FC = () => {
       }
     };
 
-    fetchCurrentUser().then(() => fetchSessions());
+    fetchCurrentUser().then(() => {
+      fetchSessions();
+      fetchOrganizations();
+    });
   }, [authFetch]);
 
   useEffect(() => {
-    if (currentUserId) {
+    if (currentUserRoles.includes('SuperAdmin')) {
+      // SuperAdmin: filter by selected org
+      if (selectedOrgId) {
+        const orgSessions = sessions.filter(session => session.organization_id === selectedOrgId);
+        setFilteredSessions(orgSessions);
+      } else {
+        setFilteredSessions([]);
+      }
+    } else if (currentUserId) {
+      // Other roles: filter by formateur_id
       const userSessions = sessions.filter(session => session.formateur_id === currentUserId);
       setFilteredSessions(userSessions);
     }
-  }, [sessions, currentUserId]);
+  }, [sessions, currentUserId, currentUserRoles, selectedOrgId]);
 
   const handleResendEmail = async (email: string, sessionName: string) => {
     try {
@@ -145,6 +182,25 @@ const ActiveSessions: React.FC = () => {
   return (
     <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
       <h2 className=" items-center text-2xl mb-4 p-2 border-b-2 border-black">Sessions Actives</h2>
+
+      {currentUserRoles.includes('SuperAdmin') && organizations.length > 0 && (
+        <div className="mb-4 flex items-center gap-2">
+          <label htmlFor="org-select" className="font-semibold">Organisme:</label>
+          <select
+            id="org-select"
+            value={selectedOrgId || ''}
+            onChange={(e) => setSelectedOrgId(e.target.value)}
+            className="border border-gray-300 rounded px-3 py-2 bg-white text-black"
+          >
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <Accordion type="single" collapsible>
         {filteredSessions.map((session) => (
           <AccordionItem key={session._id} value={session._id}>

@@ -26,12 +26,12 @@ export const OrganismeSelect: React.FC<OrganismeSelectProps> = ({
 
   // Filter organisations based on search input (case-insensitive substring match)
   const filtered = organismes.filter((org) =>
-    org.nom.toLowerCase().includes(searchInput.toLowerCase())
+    (org.nom || org.name || 'Sans nom').toLowerCase().includes(searchInput.toLowerCase())
   );
 
   // Get the display text for the selected value
   const selectedOrg = organismes.find((org) => org._id === value);
-  const displayText = selectedOrg ? `${selectedOrg.nom} (${selectedOrg._id})` : '';
+  const displayText = selectedOrg ? `${selectedOrg.nom || selectedOrg.name || 'Sans nom'} (${selectedOrg._id})` : '';
 
   // Close dropdown when clicking outside
   useEffect(() => {

@@ -101,6 +101,24 @@ export interface Session {
   formateur_id: string;
   formateur_name: string;
   emails: string[];
+  organization_id?: string;
+  group_id?: string;
+  model_allocation?: string[];
+  source_template_id?: string;
+  status?: string;
+}
+
+// Interface pour les templates de session
+export interface SessionTemplate {
+  _id: string;
+  name: string;
+  description?: string;
+  template_type: 'video_course' | 'text_course' | 'image_course';
+  model_allocation: string[];
+  default_duration: number;
+  organization_id?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 
