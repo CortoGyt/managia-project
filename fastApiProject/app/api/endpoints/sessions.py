@@ -1,11 +1,13 @@
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Security, status
+from fastapi import APIRouter, HTTPException, Security, status, Query
 from bson import ObjectId
 
 from app.api.dependencies import get_current_user, require_roles
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
 from app.services.session_service import SessionService
+from app.services.model_rights_resolver import resolve_model_rights
+from app.connector.connectorBDD import MongoAccess
 
 
 router = APIRouter()
@@ -147,3 +149,105 @@ async def mark_session_complete(
 ):
     """Mark a session as complete (status = 'Terminé')"""
     return session_service.mark_session_complete(session_id)
+
+
+@router.get("/model-rights", tags=["model-rights"])
+async def get_model_rights(
+    user_id: str = Query(None, description="User MongoDB ID. Defaults to current user."),
+    timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
+    current_user=Security(get_current_user)
+):
+    """
+    Resolve accessible AI models for a user at a given timestamp.
+
+    Based on the model rights resolver:
+    - Finds sessions overlapping the timestamp
+    - Filters to sessions where user is a group member
+    - Returns union of model_allocation from matching sessions
+
+    Query params:
+    - user_id (optional): User MongoDB ID. Defaults to current user.
+    - timestamp (optional): ISO-8601 datetime. Defaults to current time.
+
+    Returns:
+    - List of model IDs accessible to the user at that timestamp
+
+    Auth:
+    - Any authenticated user can query their own rights
+    - Admin/SuperAdmin can query other users' rights (Admin limited to same org)
+    - Formateur/Formé cannot query other users' rights
+    """
+    try:
+        # Default to current user if not provided
+        if not user_id:
+            user_id = current_user.id
+
+        # Authorization: Only SuperAdmin/Admin can query other users' rights
+        if user_id != current_user.id:
+            # Check if user has permission to view other user's rights
+            if "SuperAdmin" not in current_user.roles and "Admin" not in current_user.roles:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only Admin or SuperAdmin can query other users' model rights"
+                )
+
+            # If Admin (not SuperAdmin), verify target user belongs to same org
+            if "Admin" in current_user.roles and "SuperAdmin" not in current_user.roles:
+                # Fetch target user to check organism_id
+                mongo = MongoAccess()
+                db = mongo.db
+                users_col = db["users_db"]
+                target_user = users_col.find_one({"_id": ObjectId(user_id)})
+
+                if not target_user:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail=f"User {user_id} not found"
+                    )
+
+                # Check organization match
+                target_org = target_user.get("organism_id")
+                current_org = current_user.organism_id
+
+                if str(target_org) != str(current_org):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Cannot query model rights for users in different organizations"
+                    )
+
+        # Parse timestamp if provided, otherwise use current time
+        if timestamp:
+            # Handle both ISO format with and without timezone info
+            try:
+                ts = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            except ValueError:
+                ts = datetime.fromisoformat(timestamp)
+        else:
+            ts = datetime.utcnow()
+
+        # Get MongoDB database from connector
+        mongo = MongoAccess()
+        db = mongo.db
+
+        # Call resolve_model_rights function
+        model_ids = resolve_model_rights(
+            user_id=user_id,
+            timestamp=ts,
+            db_client=db
+        )
+
+        # Return as JSON list
+        return {"model_ids": sorted(list(model_ids))}
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid timestamp format: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error resolving model rights: {str(e)}"
+        )
