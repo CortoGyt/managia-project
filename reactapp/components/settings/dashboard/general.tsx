@@ -1,5 +1,6 @@
 import React, {useEffect} from 'react';
 import {useUser} from "@/components/user/UserContext";
+import ModelRightsDisplay from "@/components/settings/dashboard/ModelRightsDisplay";
 
 
 interface GeneralProps {
@@ -67,7 +68,12 @@ const General: React.FC = ({role}: GeneralProps) => {
         }
     };
 
-    return <div>{user ? renderContent(user.roles[0]) : 'Loading...'}</div>;
+    return <div>{user ? (
+        <>
+            {renderContent(user.roles[0])}
+            <ModelRightsDisplay />
+        </>
+    ) : 'Loading...'}</div>;
 };
 
 export default General;
