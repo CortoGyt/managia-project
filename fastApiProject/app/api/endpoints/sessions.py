@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Security
+from fastapi import APIRouter, HTTPException, Security, status
 from bson import ObjectId
 
 from app.api.dependencies import get_current_user, require_roles
@@ -36,6 +36,11 @@ async def create_session(
     IMMUTABLE FIELDS (after creation):
     - session_name, group_id, formateur_id, formateur_name, organization_id, start_time, end_time
 
+    ORG-SCOPING:
+    - SuperAdmin: can create in any organization
+    - Admin: can create ONLY in own organization (organism_id)
+    - Formateur: NOT ALLOWED (use /clone_template_to_session instead)
+
     Note: Participants are derived from group_id.membres, not from file upload.
     Use CSV import endpoint to add users to a group before creating sessions.
 
@@ -43,7 +48,11 @@ async def create_session(
     - end_time must be strictly > start_time (checked at Pydantic level and service level)
     - formateur_id must reference an existing user with Formateur role in the same organization
     """
-    return session_service.create_session(session_data, formateur_id=str(current_user.id))
+    return session_service.create_session(
+        session_data,
+        current_user=current_user,
+        formateur_id=str(current_user.id)
+    )
 
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
@@ -102,8 +111,17 @@ async def update_session(
     - start_time: datetime
     - end_time: datetime
     - status: "En cours" or "Terminé"
+
+    ORG-SCOPING:
+    - SuperAdmin: can update any session
+    - Admin: can update ONLY sessions in own organization
+    - Formateur: can update ONLY own sessions (formateur_id == current_user.id)
     """
-    return session_service.update_session(session_id, session_update_data)
+    return session_service.update_session(
+        session_id,
+        session_update_data,
+        current_user=current_user
+    )
 
 
 @router.delete("/delete/{session_id}")
@@ -111,8 +129,15 @@ async def delete_session(
     session_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
-    """Delete a session by ID"""
-    return session_service.delete_session(session_id)
+    """
+    Delete a session by ID.
+
+    ORG-SCOPING:
+    - SuperAdmin: can delete any session
+    - Admin: can delete ONLY sessions in own organization
+    - Formateur: can delete ONLY own sessions (formateur_id == current_user.id)
+    """
+    return session_service.delete_session(session_id, current_user=current_user)
 
 
 @router.post("/mark_complete/{session_id}", response_model=SessionDisplay)

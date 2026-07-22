@@ -429,7 +429,13 @@ class SessionTemplateService:
             f"start={session_create.start_time}, end={session_create.end_time}"
         )
 
-        # Step 6: Call create_session (reuses all validation)
+        # Step 6: Call create_session WITHOUT current_user parameter
+        # INTENTIONAL: We deliberately omit current_user here so that Formateur clones bypass the
+        # create_session() RBAC check that normally rejects Formateur direct creation (403).
+        # This is the ONLY way Formateur can create sessions - via template cloning.
+        # The authorization was already verified in Step 1 (get_template with visibility check),
+        # and we explicitly set organization_id=current_user.organism_id above (line 423).
+        # Do NOT add current_user parameter here without carefully reviewing the clone flow.
         session = self.session_service.create_session(session_create, formateur_id=str(current_user.id))
         logger.info(f"Session created from template clone: {session.id}")
 
