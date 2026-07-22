@@ -22,6 +22,24 @@ services:
       timeout: 10s
       retries: 10
 
+  mongo-init:
+    image: mongo:latest
+    container_name: mongo-init
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./fastApiProject/scripts/init-mongodb-replica.sh:/init-mongodb-replica.sh:ro
+    environment:
+      - MONGO_USERNAME=${MONGO_USERNAME}
+      - MONGO_PASSWORD=${MONGO_PASSWORD}
+    command: bash /init-mongodb-replica.sh
+    restart: on-failure
+    networks:
+      - backend-network
+    env_file:
+      - ./fastApiProject/.env
+
   redis:
     image: redis:7-alpine
     container_name: redis
@@ -54,8 +72,8 @@ services:
       - images:/images
       - /home/managia/llamatest/llama.cpp/models:/models
     depends_on:
-      mongodb:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:

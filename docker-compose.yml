@@ -30,6 +30,27 @@ services:
     networks:
       - backend-network
 
+  mongo-init:
+    image: mongo
+    container_name: mongo-init
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./fastApiProject/scripts/init-mongodb-replica.sh:/init-mongodb-replica.sh:ro
+    environment:
+      - MONGO_USERNAME=${MONGO_USERNAME}
+      - MONGO_PASSWORD=${MONGO_PASSWORD}
+    command: bash /init-mongodb-replica.sh
+    restart: on-failure
+    networks:
+      - backend-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   fastapi:
     build:
       context: ./fastApiProject
@@ -41,7 +62,7 @@ services:
       - images:/images
       - ./logs/fastapi:/app/logs
     depends_on:
-      - mongodb
+      - mongo-init
       - redis
     networks:
       - backend-network

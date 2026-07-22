@@ -81,6 +81,42 @@ class MongoAccess:
                                 f"Last error: {last_error}"
                             )
 
+                        # Verify PRIMARY status before proceeding (replica set readiness)
+                        # This prevents NotPrimaryError when initializing collections/indexes
+                        primary_verified = False
+                        for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
+                            try:
+                                status = client.admin.command("replSetGetStatus")
+                                # Check if node is PRIMARY
+                                if status.get("members", []):
+                                    for member in status["members"]:
+                                        if member.get("stateStr") == "PRIMARY":
+                                            primary_verified = True
+                                            logger.info(f"✓ MongoDB PRIMARY detected on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                            break
+                                if primary_verified:
+                                    break
+                                if attempt < cls._MAX_RETRY_ATTEMPTS:
+                                    logger.debug(
+                                        f"PRIMARY not ready (attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}). "
+                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s..."
+                                    )
+                                    time.sleep(cls._RETRY_DELAY_SECONDS)
+                            except PyMongoError as e:
+                                # replSetGetStatus may fail with PyMongoError if replica set not initialized yet
+                                # Narrow catch: only PyMongoError (NotFound, ServerSelectionTimeout, etc.)
+                                if attempt < cls._MAX_RETRY_ATTEMPTS:
+                                    logger.debug(
+                                        f"Replica set check failed (attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}): {type(e).__name__}. "
+                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s..."
+                                    )
+                                    time.sleep(cls._RETRY_DELAY_SECONDS)
+                                else:
+                                    logger.warning(
+                                        f"Could not verify PRIMARY status after {cls._MAX_RETRY_ATTEMPTS} attempts. "
+                                        f"Proceeding with caution. Last error: {type(e).__name__}"
+                                    )
+
                         cls._instance.client = client
                         cls._instance.db = cls._instance.client[db_name]
                         logger.info(f"Database ready: {db_name}")
@@ -130,14 +166,38 @@ class MongoAccess:
         return self.db
 
     def initialize_db(self):
-        """Systematic initialization: Collection -> Seeding -> Indexes."""
+        """Systematic initialization: Collection -> Seeding -> Indexes.
+
+        Retries on NotPrimaryError to handle replica set election delays.
+        """
         seed_map = {
             "documentation_db": "doc_link.json",
             "models_config_db": "models_config.json",
             "organismes_db": "organismes_seed.json"
         }
 
-        existing = self.db.list_collection_names()
+        # Retry logic for replica set election timing
+        # Catches NotPrimaryError specifically when replica set is still electing
+        max_retries = 30
+        retry_delay = 1
+
+        for attempt in range(1, max_retries + 1):
+            try:
+                existing = self.db.list_collection_names()
+                break  # Success, exit retry loop
+            except PyMongoError as e:
+                # PyMongoError includes NotPrimaryError, ServerSelectionTimeoutError, etc.
+                # Narrow catch: replica set timing errors are PyMongoError subclasses
+                from pymongo.errors import NotPrimaryError
+                if isinstance(e, NotPrimaryError) and attempt < max_retries:
+                    logger.debug(
+                        f"NotPrimaryError during initialize_db (attempt {attempt}/{max_retries}). "
+                        f"Retrying in {retry_delay}s..."
+                    )
+                    time.sleep(retry_delay)
+                else:
+                    # Not a NotPrimaryError or final attempt
+                    raise
         required = list(seed_map.keys()) + [
             "users_db", "sessions_db", "session_templates_db", "prompt_db", "image_db",
             "video_db", "commentaire_db", "facture_db", "preference_db",
