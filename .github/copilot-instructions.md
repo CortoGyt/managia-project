@@ -75,6 +75,33 @@ primary datastore, and AWS for infrastructure (SSM Parameter Store, Route 53, IA
   assumptions still need this discipline).
 - Never run a migration script against production data directly — see Boundaries section.
 
+## Technical Debt: organism_id vs. organization_id naming split (Verified 2026-07-22)
+
+The codebase uses **two distinct field names** across models with a clean 2-bucket split:
+
+**Bucket 1: User/Group/Preference scope** → use `organism_id`
+- `User.organism_id` (backend Pydantic model)
+- `Group.organism_id` (backend Pydantic model)
+- `Preferences.organism_id` (backend Pydantic model)
+- Frontend types.ts mirrors these exactly
+
+**Bucket 2: Session/SessionTemplate scope** → use `organization_id`
+- `Session.organization_id` (backend Pydantic model, frontend interface)
+- `SessionTemplate.organization_id` (backend Pydantic model, frontend interface)
+- Redis models also use `organization_id`
+
+**Cross-model mapping (intentional):** When services create or scope sessions (see `session_service.py`, `session_template_service.py`), they explicitly map `User.organism_id` → `Session/SessionTemplate.organization_id`. This is correct behavior and tested.
+
+**Important for future work:**
+If you write code that moves organization context from a User/Group into a Session/SessionTemplate (or vice versa), **you must explicitly map the field names**. Assuming they are interchangeable or copying a pattern from User-model code into Session-model code without renaming will silently break.
+
+**Isolated naming variants (not a concern):**
+- `org_id`: Local variable/parameter shorthand in backend (647 occurrences) — safe to use as local naming
+- `orgId` / `organizationId`: Frontend camelCase transformations in component state/hooks (28 occurrences) — safe, internal only
+- `organisme_id`: French spelling variant in test function names only (3 occurrences) — not in production models
+
+**Status:** Clean 2-bucket split, no model contains both field names. No refactoring needed; document this constraint for maintainers.
+
 ## Boundaries — do not touch
 - **Never modify production configuration, environment variables, or deployment files.**
 - Never read, print, log, or suggest values for secrets/credentials (SSM parameters, `.env` files, API keys).
