@@ -90,9 +90,9 @@ class SessionService(ServiceBase):
                 )
 
             # Derive formateur_name from user record
-            prenom = formateur.get("prenom", "").strip()
-            nom = formateur.get("nom", "").strip()
-            email = formateur.get("email", "").strip()
+            prenom = (formateur.get("prenom") or "").strip()
+            nom = (formateur.get("nom") or "").strip()
+            email = (formateur.get("email") or "").strip()
 
             if prenom and nom:
                 derived_name = f"{prenom} {nom}"

@@ -462,7 +462,7 @@ class GroupService(ServiceBase):
             {
                 "id": str(u["_id"]),
                 "email": u.get("email"),
-                "name": f"{u.get('prenom', '')} {u.get('nom', '')}".strip(),
+                "name": f"{(u.get('prenom') or '')} {(u.get('nom') or '')}".strip() or u.get("email", "Unknown"),
                 "roles": u.get("roles", [])
             }
             for u in users
