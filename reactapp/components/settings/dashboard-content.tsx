@@ -14,6 +14,7 @@ import ModelAllocationSettings from '@/components/settings/dashboard/model-alloc
 import TemplatesManagement from '@/components/settings/dashboard/templates-management';
 import SuperAdminSessionsManagement from '@/components/settings/dashboard/SuperAdminSessionsManagement';
 import AdminSessionsManagement from '@/components/settings/dashboard/AdminSessionsManagement';
+import FormateurSessionsManagement from '@/components/settings/dashboard/FormateurSessionsManagement';
 import { useUser } from '@/components/user/UserContext';
 import UsageContent from '@/components/settings/dashboard/usage';
 import UsersManagementContent from '@/components/settings/dashboard/users-management';
@@ -43,6 +44,8 @@ const Dashboard: React.FC = () => {
         return <SuperAdminSessionsManagement />;
       case 'sessions-management-admin':
         return <AdminSessionsManagement />;
+      case 'sessions-management-formateur':
+        return <FormateurSessionsManagement />;
       case 'organizations':
         return <Organizations />;
       case 'templates':
@@ -104,8 +107,8 @@ const Dashboard: React.FC = () => {
         {user.roles.includes('Formateur') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
-            <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
+            <Link href="?section=sessions-management-formateur" className="hover:font-semibold">Gestion Sessions</Link>
+            <Link href="?section=sessions" className="hover:font-semibold">Toutes les Sessions</Link>
             <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
