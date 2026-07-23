@@ -15,12 +15,6 @@ interface Organization {
   nom?: string;
 }
 
-interface ModelOption {
-  id: string;
-  name: string;
-  model_type?: string;
-}
-
 const formatDateTime = (dateTimeString: string | number | Date) => {
   const options = {
     year: 'numeric',
@@ -38,13 +32,11 @@ const SuperAdminSessionsManagement: React.FC = () => {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
   const [formaturs, setFormaturs] = useState<any[]>([]);
-  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<Session | null>(null);
   const [isEditSheetOpen, setIsEditSheetOpen] = useState(false);
-  const [selectedModelsForCreate, setSelectedModelsForCreate] = useState<string[]>([]);
 
   const authFetch = useAuthFetch();
   const { user } = useUser();
@@ -61,7 +53,6 @@ const SuperAdminSessionsManagement: React.FC = () => {
     organization_id: '',
     start_time: '',
     end_time: '',
-    model_allocation: [] as string[],
   });
 
   // Form state for edit
@@ -121,29 +112,6 @@ const SuperAdminSessionsManagement: React.FC = () => {
     }
   }, [user, authFetch]);
 
-  // Fetch available models
-  useEffect(() => {
-    const fetchModels = async () => {
-      try {
-        const result = await authFetch<any[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
-          { method: 'GET' }
-        );
-        if (result.success && result.data) {
-          const models = result.data.map((m: any) => ({
-            id: m._id || m.id,
-            name: m.model_name || m.name
-          }));
-          setAvailableModels(models);
-        }
-      } catch (err) {
-        console.error('Failed to fetch models:', err);
-      }
-    };
-
-    fetchModels();
-  }, [authFetch]);
-
   // Fetch sessions
   useEffect(() => {
     const fetchSessions = async () => {
@@ -200,7 +168,6 @@ const SuperAdminSessionsManagement: React.FC = () => {
         end_time: createForm.end_time,
         group_id: createForm.group_id,
         organization_id: selectedOrgId,
-        model_allocation: selectedModelsForCreate,
       };
 
       const result = await authFetch<any>(
@@ -223,9 +190,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
           organization_id: '',
           start_time: '',
           end_time: '',
-          model_allocation: [],
         });
-        setSelectedModelsForCreate([]);
         setError(null);
         // Refetch sessions
         const refetch = await authFetch<Session[]>(
@@ -459,36 +424,6 @@ const SuperAdminSessionsManagement: React.FC = () => {
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
                 required
               />
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-2">Modèles IA</label>
-              <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
-                {availableModels.length === 0 ? (
-                  <p className="text-gray-500 text-sm">Aucun modèle disponible</p>
-                ) : (
-                  availableModels.map((model) => (
-                    <div key={model.id} className="flex items-center">
-                      <input
-                        type="checkbox"
-                        id={`model-create-${model.id}`}
-                        checked={selectedModelsForCreate.includes(model.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedModelsForCreate([...selectedModelsForCreate, model.id]);
-                          } else {
-                            setSelectedModelsForCreate(selectedModelsForCreate.filter((m) => m !== model.id));
-                          }
-                        }}
-                        className="mr-2"
-                      />
-                      <label htmlFor={`model-create-${model.id}`} className="text-sm cursor-pointer">
-                        {model.name}
-                      </label>
-                    </div>
-                  ))
-                )}
-              </div>
             </div>
 
             <p className="text-sm text-gray-600 p-2 border-l-2 border-blue-500">

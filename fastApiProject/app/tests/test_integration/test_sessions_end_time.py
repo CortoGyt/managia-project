@@ -41,8 +41,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        # Use SuperAdmin to create (Formateur must use template clone endpoint)
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
         start = datetime(2025, 1, 20, 9, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 1, 20, 11, 0, 0, tzinfo=timezone.utc)
@@ -210,8 +209,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        # Use SuperAdmin to create (Formateur must use template clone endpoint)
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
         start = datetime(2025, 2, 1, 9, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 2, 4, 17, 0, 0, tzinfo=timezone.utc)  # 3.5 days later
@@ -249,8 +247,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        # Use SuperAdmin to create (Formateur must use template clone endpoint)
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
         start = datetime(2025, 2, 5, 10, 30, 45, tzinfo=timezone.utc)
         end = datetime(2025, 2, 5, 10, 30, 46, tzinfo=timezone.utc)  # 1 second later

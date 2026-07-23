@@ -11,7 +11,7 @@ Overlap rule: Two sessions overlap if start_a <= end_b AND start_b <= end_a
 Union rule: Rights = cumulative set of model_allocation across all overlapping sessions
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Set, Dict, Optional
 from bson import ObjectId
 
@@ -31,8 +31,8 @@ def sessions_overlapping_pure(
     (using closed-open interval semantics: includes start, excludes end for consistency)
 
     Args:
-        timestamp: Query timestamp (naive datetime)
-        sessions: List of session dicts with 'start_time' and 'end_time' keys
+        timestamp: Query timestamp (timezone-aware UTC datetime)
+        sessions: List of session dicts with 'start_time' and 'end_time' keys (from MongoDB, timezone-aware UTC)
 
     Returns:
         List of sessions overlapping the timestamp (empty list if none)
@@ -40,6 +40,7 @@ def sessions_overlapping_pure(
     Notes:
         - No DB calls
         - Assumes all sessions have valid start_time and end_time (required fields from Phase 1b)
+        - All datetimes must be timezone-aware UTC to ensure consistent comparison
         - Pure logic only — independently unit-testable
     """
     overlapping = []
@@ -49,6 +50,14 @@ def sessions_overlapping_pure(
 
         if start is None or end is None:
             continue
+
+        # Ensure all datetimes are timezone-aware UTC before comparison
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
 
         # Overlap check: timestamp falls within [start_time, end_time)
         if start <= timestamp < end:

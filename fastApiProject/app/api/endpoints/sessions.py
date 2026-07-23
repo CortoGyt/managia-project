@@ -153,7 +153,7 @@ async def mark_session_complete(
 
 @router.get("/model-rights", tags=["model-rights"])
 async def get_model_rights(
-    user_id: str = Query(None, description="User MongoDB ID. Defaults to current user."),
+    user_id: str = Query(..., description="User MongoDB ID"),
     timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
     current_user=Security(get_current_user)
 ):
@@ -166,55 +166,16 @@ async def get_model_rights(
     - Returns union of model_allocation from matching sessions
 
     Query params:
-    - user_id (optional): User MongoDB ID. Defaults to current user.
+    - user_id (required): User MongoDB ID
     - timestamp (optional): ISO-8601 datetime. Defaults to current time.
 
     Returns:
     - List of model IDs accessible to the user at that timestamp
 
     Auth:
-    - Any authenticated user can query their own rights
-    - Admin/SuperAdmin can query other users' rights (Admin limited to same org)
-    - Formateur/Formé cannot query other users' rights
+    - Any authenticated user can query rights (no specific role requirement)
     """
     try:
-        # Default to current user if not provided
-        if not user_id:
-            user_id = current_user.id
-
-        # Authorization: Only SuperAdmin/Admin can query other users' rights
-        if user_id != current_user.id:
-            # Check if user has permission to view other user's rights
-            if "SuperAdmin" not in current_user.roles and "Admin" not in current_user.roles:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only Admin or SuperAdmin can query other users' model rights"
-                )
-
-            # If Admin (not SuperAdmin), verify target user belongs to same org
-            if "Admin" in current_user.roles and "SuperAdmin" not in current_user.roles:
-                # Fetch target user to check organism_id
-                mongo = MongoAccess()
-                db = mongo.db
-                users_col = db["users_db"]
-                target_user = users_col.find_one({"_id": ObjectId(user_id)})
-
-                if not target_user:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"User {user_id} not found"
-                    )
-
-                # Check organization match
-                target_org = target_user.get("organism_id")
-                current_org = current_user.organism_id
-
-                if str(target_org) != str(current_org):
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Cannot query model rights for users in different organizations"
-                    )
-
         # Parse timestamp if provided, otherwise use current time
         if timestamp:
             # Handle both ISO format with and without timezone info
@@ -227,7 +188,7 @@ async def get_model_rights(
 
         # Get MongoDB database from connector
         mongo = MongoAccess()
-        db = mongo.db
+        db = mongo.db  # Get the database object, not the client
 
         # Call resolve_model_rights function
         model_ids = resolve_model_rights(
@@ -239,8 +200,6 @@ async def get_model_rights(
         # Return as JSON list
         return {"model_ids": sorted(list(model_ids))}
 
-    except HTTPException:
-        raise
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

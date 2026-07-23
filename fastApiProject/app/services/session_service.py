@@ -6,7 +6,7 @@ from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdat
 from app.services.base import ServiceBase, TransactionHelper
 from app.core.logger import get_logger
 from app.core.exceptions import ValidationException
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 
 logger = get_logger(__name__)
 
@@ -33,7 +33,7 @@ class SessionService(ServiceBase):
         self.users_col = self.get_collection("users_db")
         self.tx_helper = TransactionHelper(self.client)
 
-    def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None, current_user=None) -> SessionDisplay:
+    def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None) -> SessionDisplay:
         """
         Create session with validation and idempotence.
 
@@ -48,11 +48,6 @@ class SessionService(ServiceBase):
         - Derives display name from user's prenom/nom or falls back to email
         - Stores derived name in session (read-only cache)
 
-        ORG-SCOPING ENFORCEMENT:
-        - If current_user is Admin (and not SuperAdmin): force session.organization_id = current_user.organism_id
-        - If current_user is Formateur (and not Admin/SuperAdmin): raise 403 Forbidden (use template clone)
-        - If current_user is SuperAdmin: allow any organization_id from session_data
-
         TRANSACTION:
         - Wrapped in MongoDB transaction for atomicity (with fallback if replica set unavailable)
         - If any validation or insert fails, rolls back
@@ -60,34 +55,11 @@ class SessionService(ServiceBase):
         Args:
             session_data: SessionCreate model (formateur_id required, formateur_name ignored)
             formateur_id: Optional user ID for audit (not used; formateur_id comes from session_data)
-            current_user: Optional UserDisplay for RBAC enforcement
 
         Returns:
             SessionDisplay with created session ID
         """
         logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}, formateur {session_data.formateur_id}")
-
-        # ORG-SCOPING ENFORCEMENT (NEW)
-        if current_user:
-            roles = set(current_user.roles or [])
-
-            # Formateur cannot create sessions directly
-            if "Formateur" in roles and "Admin" not in roles and "SuperAdmin" not in roles:
-                logger.warning(
-                    f"[create_session] Access denied: Formateur {current_user.email} cannot create sessions directly. "
-                    f"Must use /clone_template_to_session instead."
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Formateur role cannot create sessions directly. Use /clone_template_to_session to clone a template."
-                )
-
-            # Admin cannot create sessions in other organizations
-            if "Admin" in roles and "SuperAdmin" not in roles:
-                session_data.organization_id = current_user.organism_id
-                logger.info(
-                    f"[create_session] Admin {current_user.email} creating session in own org {current_user.organism_id}"
-                )
 
         def _create_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
@@ -360,23 +332,17 @@ class SessionService(ServiceBase):
 
         return [SessionDisplay(**self._serialize_doc(s)) for s in sessions]
 
-    def update_session(self, session_id: str, update_data: SessionUpdate, current_user=None) -> SessionDisplay:
+    def update_session(self, session_id: str, update_data: SessionUpdate) -> SessionDisplay:
         """
         Update session fields (immutable fields: session_name, group_id, formateur_name, organization_id).
 
         Updates: description, start_time, end_time, status
-
-        ORG-SCOPING ENFORCEMENT:
-        - SuperAdmin: can update any session
-        - Admin: can update only sessions where organization_id == current_user.organism_id (403 if mismatch)
-        - Formateur: can update only sessions where formateur_id == current_user.id (403 if mismatch)
 
         TRANSACTION: Wrapped for atomicity with fallback
 
         Args:
             session_id: Session MongoDB ID
             update_data: SessionUpdate model with optional fields
-            current_user: Optional UserDisplay for RBAC enforcement
 
         Returns:
             Updated SessionDisplay
@@ -384,40 +350,6 @@ class SessionService(ServiceBase):
         logger.info(f"Updating session: {session_id}")
 
         obj_id = self._parse_id(session_id, "session_id")
-
-        # Fetch the session first (for org-scoping check)
-        session = self.sessions_col.find_one({"_id": obj_id})
-        if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
-
-        # ORG-SCOPING CHECK (NEW)
-        if current_user:
-            roles = set(current_user.roles or [])
-
-            if "SuperAdmin" not in roles:
-                if "Admin" in roles:
-                    # Admin can only update own-org sessions
-                    if session.get("organization_id") != str(current_user.organism_id):
-                        logger.warning(
-                            f"[update_session] Access denied: Admin {current_user.email} "
-                            f"cannot update session from org {session.get('organization_id')}"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Admin can only update sessions in their own organization"
-                        )
-
-                elif "Formateur" in roles:
-                    # Formateur can only update own sessions
-                    if session.get("formateur_id") != str(current_user.id):
-                        logger.warning(
-                            f"[update_session] Access denied: Formateur {current_user.email} "
-                            f"cannot update session by {session.get('formateur_id')}"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Formateur can only update their own sessions"
-                        )
 
         # Build update dict with only provided fields
         update_dict = {}
@@ -467,20 +399,14 @@ class SessionService(ServiceBase):
                 return _update_session_logic()
             raise
 
-    def delete_session(self, session_id: str, current_user=None) -> dict:
+    def delete_session(self, session_id: str) -> dict:
         """
         Delete session by ID.
-
-        ORG-SCOPING ENFORCEMENT:
-        - SuperAdmin: can delete any session
-        - Admin: can delete only sessions where organization_id == current_user.organism_id
-        - Formateur: can delete only sessions where formateur_id == current_user.id
 
         Transaction: Wrapped for atomicity
 
         Args:
             session_id: Session MongoDB ID
-            current_user: Optional UserDisplay for RBAC enforcement
 
         Returns:
             Confirmation dict
@@ -488,40 +414,6 @@ class SessionService(ServiceBase):
         logger.info(f"Deleting session: {session_id}")
 
         obj_id = self._parse_id(session_id, "session_id")
-
-        # Fetch the session first (for org-scoping check)
-        session = self.sessions_col.find_one({"_id": obj_id})
-        if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
-
-        # ORG-SCOPING CHECK (NEW)
-        if current_user:
-            roles = set(current_user.roles or [])
-
-            if "SuperAdmin" not in roles:
-                if "Admin" in roles:
-                    # Admin can only delete own-org sessions
-                    if session.get("organization_id") != str(current_user.organism_id):
-                        logger.warning(
-                            f"[delete_session] Access denied: Admin {current_user.email} "
-                            f"cannot delete session from org {session.get('organization_id')}"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Admin can only delete sessions in their own organization"
-                        )
-
-                elif "Formateur" in roles:
-                    # Formateur can only delete own sessions
-                    if session.get("formateur_id") != str(current_user.id):
-                        logger.warning(
-                            f"[delete_session] Access denied: Formateur {current_user.email} "
-                            f"cannot delete session by {session.get('formateur_id')}"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Formateur can only delete their own sessions"
-                        )
 
         def _delete_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
