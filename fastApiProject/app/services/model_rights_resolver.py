@@ -105,15 +105,19 @@ def resolve_model_rights(
     # Step 1: Fetch all sessions
     try:
         all_sessions = list(sessions_col.find({}))
+        logger.info(f"DEBUG: Fetched {len(all_sessions)} total sessions")
+        for s in all_sessions:
+            logger.info(f"  - {s.get('session_name')}: {s.get('start_time')} to {s.get('end_time')}")
     except Exception as e:
         logger.exception(f"Error fetching sessions for rights resolution: {e}")
         raise
 
     # Step 2: Apply pure overlap logic
     overlapping_sessions = sessions_overlapping_pure(timestamp, all_sessions)
+    logger.info(f"DEBUG: After overlap filter: {len(overlapping_sessions)} sessions")
 
     if not overlapping_sessions:
-        logger.debug(
+        logger.info(
             f"User {user_id}: no overlapping sessions at {timestamp}"
         )
         return set()
@@ -122,7 +126,9 @@ def resolve_model_rights(
     user_accessible_sessions = []
     for session in overlapping_sessions:
         group_id = session.get("group_id")
+        logger.info(f"DEBUG: Checking group for session {session.get('session_name')}, group_id={group_id}")
         if not group_id:
+            logger.info(f"  No group_id, skipping")
             continue
 
         # Convert group_id to ObjectId for lookup if needed
@@ -137,19 +143,25 @@ def resolve_model_rights(
             continue
 
         group = groups_col.find_one({"_id": group_id_obj})
+        logger.info(f"  Group found: {group is not None}")
         if not group:
-            logger.debug(f"Group {group_id} not found")
+            logger.info(f"  Group {group_id} not found, skipping")
             continue
 
         # Check if user is in group membres
         membres = group.get("membres", [])
+        user_in_group = user_id in membres
+        logger.info(f"  User {user_id} in group? {user_in_group} (membres: {membres})")
         if user_id not in membres:
-            logger.debug(
-                f"User {user_id} not in group {group_id} (membres: {membres})"
+            logger.info(
+                f"  User {user_id} not in group {group_id}, skipping"
             )
             continue
 
+        logger.info(f"  ✓ User IS in group, adding session")
         user_accessible_sessions.append(session)
+
+    logger.info(f"DEBUG: After group filter: {len(user_accessible_sessions)} sessions")
 
     if not user_accessible_sessions:
         logger.debug(
