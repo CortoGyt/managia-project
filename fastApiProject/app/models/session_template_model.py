@@ -71,13 +71,13 @@ class SessionTemplateDisplay(SessionTemplateBase):
 
 class SessionTemplateUpdate(BaseModel):
     """Model for partial template updates - all fields optional except immutables"""
-    model_config = ConfigDict(arbitrary_types_allowed=True, protected_namespaces=())
+    model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=True, protected_namespaces=())
 
     description: Optional[str] = Field(None, max_length=1000)
     model_allocation: Optional[List[str]] = None
     default_duration: Optional[int] = Field(None, gt=0)
 
-    # NOTE: These fields are IMMUTABLE after creation
+    # NOTE: These fields are IMMUTABLE after creation and will be rejected if sent:
     # - name
     # - template_type
     # - organization_id

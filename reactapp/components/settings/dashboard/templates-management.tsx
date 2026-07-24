@@ -548,6 +548,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
   onClose,
   isSuperAdmin = false,
 }) => {
+  const isEditing = !!template;
   const [name, setName] = useState(template?.name || '');
   const [description, setDescription] = useState(template?.description || '');
   const [templateType, setTemplateType] = useState(template?.template_type || 'video_course');
@@ -572,13 +573,19 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
     if (!validate()) return;
 
     try {
-      await onSubmit({
+      const payload: any = {
         name: name.trim(),
         description: description.trim() || undefined,
-        template_type: templateType,
         default_duration: defaultDuration,
         model_allocation: selectedModels,
-      });
+      };
+
+      // Only include template_type when creating (not editing, since it's immutable)
+      if (!isEditing) {
+        payload.template_type = templateType;
+      }
+
+      await onSubmit(payload);
       onClose();
     } catch (err) {
       // Error handled by parent; do not close modal on failure
@@ -616,11 +623,13 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
           value={templateType}
           onChange={(e) => setTemplateType(e.target.value as 'video_course' | 'text_course' | 'image_course')}
           className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
+          disabled={isEditing}
         >
           <option value="video_course">Cours Vidéo</option>
           <option value="text_course">Cours Texte</option>
           <option value="image_course">Cours Image</option>
         </select>
+        {isEditing && <p className="text-xs text-gray-500 mt-1">Le type de template ne peut pas être modifié après la création</p>}
       </div>
 
       <div>
