@@ -33,6 +33,8 @@ class SessionBase(BaseModel):
     - model_allocation (frozen at creation time)
     - source_template_id (frozen at creation time)
     """
+    model_config = ConfigDict(protected_namespaces=())
+
     session_name: str = Field(..., min_length=1, description="Session name")
     description: Optional[str] = Field(None, description="Optional session description")
     start_time: datetime = Field(..., description="Session start timestamp")
