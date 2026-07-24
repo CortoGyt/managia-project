@@ -21,7 +21,7 @@ class GroupBase(BaseModel):
     organism_id: str = Field(..., description="Organization ID")
     membres: List[str] = Field(default_factory=list, description="List of user IDs")
 
-    @field_validator('organism_id')
+    @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
         """Ensure organism_id is string"""
         if isinstance(value, ObjectId):
