@@ -5,6 +5,7 @@ from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
+from app.models.users_model import UserDisplay
 from app.services.base import ServiceBase
 from app.core.logger import get_logger
 from fastapi import HTTPException
@@ -25,6 +26,53 @@ class GroupService(ServiceBase):
         # Collection references set up via self.db (inherited from ServiceBase)
         self.groups_col = self.db.group_db
         self.users_col = self.db.users_db
+
+    def _get_visible_group_query(self, current_user: Optional[UserDisplay]) -> dict:
+        """
+        Build a MongoDB query filter based on user role for group visibility.
+
+        Access control (PHASE 1 - WAVE A SCOPING):
+        - SuperAdmin: sees all groups (no filter)
+        - Admin: sees only groups in their organization_id
+        - Formé: sees only groups where they appear in membres
+        - Other/Unknown: deny access (empty result set)
+
+        Args:
+            current_user: UserDisplay object with roles, id, organism_id
+
+        Returns:
+            MongoDB query dict (empty = unrestricted, specific query = filtered)
+        """
+        if not current_user:
+            logger.warning("[_get_visible_group_query] No current_user provided, denying access")
+            return {"_id": {"$exists": False}}
+
+        roles = current_user.roles or []
+        user_id = str(current_user.id) if current_user.id else None
+        org_id = str(current_user.organism_id) if current_user.organism_id else None
+
+        logger.debug(
+            f"[_get_visible_group_query] user={current_user.email}, roles={roles}, "
+            f"id={user_id}, org={org_id}"
+        )
+
+        if "SuperAdmin" in roles:
+            logger.debug("  → SuperAdmin: no filter (sees all groups)")
+            return {}
+
+        if "Admin" in roles:
+            logger.debug(f"  → Admin: filter by organization_id={org_id}")
+            return {"organism_id": org_id}
+
+        if "Formé" in roles:
+            logger.debug(f"  → Formé: filter by groupe membership (user in membres list)")
+            if not user_id:
+                logger.warning("  → Formé has no user ID, denying access")
+                return {"_id": {"$exists": False}}
+            return {"membres": {"$in": [user_id]}}
+
+        logger.warning(f"  → Unknown roles: {roles}, denying access (empty result)")
+        return {"_id": {"$exists": False}}
 
     def create_group(self, group_data: GroupCreate) -> GroupDisplay:
         """
@@ -114,32 +162,84 @@ class GroupService(ServiceBase):
         group_data = GroupCreate(organism_id=organism_id, name=name)
         return self.create_group(group_data)
 
-    def get_group(self, group_id: str) -> GroupDisplay:
-        """Get single group by ID"""
+    def get_group(self, group_id: str, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
+        """Get single group by ID with role-based visibility check.
+
+        Returns 404 if:
+        - Group doesn't exist, OR
+        - Group exists but current_user doesn't have permission to see it
+
+        This prevents information leakage (no 403 vs 404 distinction).
+        """
         try:
             obj_id = ObjectId(group_id)
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
-        group = self.groups_col.find_one({"_id": obj_id})
+        roles = current_user.roles or [] if current_user else []
+
+        # Build visibility query
+        visibility_query = self._get_visible_group_query(current_user)
+
+        # Combine: group ID + visibility constraints
+        query = {"_id": obj_id, **visibility_query}
+
+        logger.info(
+            f"[get_group] user={current_user.email if current_user else 'none'}, roles={roles}, "
+            f"group_id={group_id}"
+        )
+
+        group = self.groups_col.find_one(query)
         if not group:
+            logger.info(f"  → Group not found or not visible to user")
             raise HTTPException(status_code=404, detail="Group not found")
 
+        logger.info(f"  → Group found and visible")
         return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
-    def get_all_groups(self, organism_id: Optional[str] = None) -> List[GroupDisplay]:
+    def get_all_groups(self, organism_id: Optional[str] = None, current_user: Optional[UserDisplay] = None) -> List[GroupDisplay]:
         """
-        Get groups with optional organism filtering.
+        Get groups with optional organism filtering and role-based visibility.
+
+        PHASE 1 - WAVE A SCOPING:
+        - SuperAdmin: sees all groups
+        - Admin: sees only groups in their organization (organism_id param is overridden silently)
+        - Formé: sees only groups where they are listed as a member
 
         Args:
-            organism_id: Filter by organism_id
+            organism_id: Filter by organization_id (optional, Admin overrides if different)
+            current_user: UserDisplay for RBAC (visibility filtering)
 
         Returns:
-            List of GroupDisplay objects
+            List of GroupDisplay objects (filtered by visibility + optional org filter)
         """
+        roles = current_user.roles or [] if current_user else []
+        current_org = str(current_user.organism_id) if current_user and current_user.organism_id else None
+
+        logger.info(
+            f"[get_all_groups] user={current_user.email if current_user else 'none'}, "
+            f"roles={roles}, requested_organism_id={organism_id}"
+        )
+
+        # ADMIN ORG-OVERRIDE: Match get_formaturs_by_organism pattern
+        if current_user and "Admin" in roles and "SuperAdmin" not in roles:
+            if organism_id and organism_id != current_org:
+                logger.warning(
+                    f"  Admin {current_user.email} attempted to access different org {organism_id}, "
+                    f"using their own {current_org}"
+                )
+            organism_id = current_org
+
+        # Build visibility query
+        visibility_query = self._get_visible_group_query(current_user)
+
+        # Combine filters
         query = {}
         if organism_id:
             query["organism_id"] = organism_id
+        query.update(visibility_query)  # Add visibility constraints
+
+        logger.debug(f"  → Final query: {query}")
 
         groups = list(self.groups_col.find(query))
         result = []
@@ -153,11 +253,12 @@ class GroupService(ServiceBase):
             except Exception as e:
                 logger.error(f"Error processing group {g.get('_id')}: {str(e)}")
                 continue
+        logger.info(f"  → Returned {len(result)} groups")
         return result
 
-    def list_groups(self, organism_id: str) -> List[GroupDisplay]:
+    def list_groups(self, organism_id: str, current_user: Optional[UserDisplay] = None) -> List[GroupDisplay]:
         """Compatibility wrapper used by organismes endpoint."""
-        return self.get_all_groups(organism_id)
+        return self.get_all_groups(organism_id, current_user=current_user)
 
     def delete_group_by_name(self, organism_id: str, group_name: str) -> bool:
         """Delete group by organization and name. Returns True if deleted."""
@@ -394,14 +495,19 @@ class GroupService(ServiceBase):
             logger.exception(f"Error removing member from group: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to remove member: {str(e)}")
 
-    def get_members(self, group_id: str) -> dict:
+    def get_members(self, group_id: str, current_user: Optional[UserDisplay] = None) -> dict:
         """
-        Get all members of a group.
+        Get all members of a group with role-based visibility check.
 
         Returns member IDs as strings.
 
+        Returns 404 if:
+        - Group doesn't exist, OR
+        - Group exists but current_user doesn't have permission to see it
+
         Args:
             group_id: Group MongoDB ID
+            current_user: UserDisplay for RBAC
 
         Returns:
             Dict with group_id and membres list
@@ -411,23 +517,43 @@ class GroupService(ServiceBase):
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
-        group = self.groups_col.find_one({"_id": obj_id}, {"membres": 1})
+        roles = current_user.roles or [] if current_user else []
+
+        # Build visibility query
+        visibility_query = self._get_visible_group_query(current_user)
+
+        # Combined query: group ID + visibility
+        query = {"_id": obj_id, **visibility_query}
+
+        logger.info(
+            f"[get_members] user={current_user.email if current_user else 'none'}, roles={roles}, "
+            f"group_id={group_id}"
+        )
+
+        group = self.groups_col.find_one(query, {"membres": 1})
         if not group:
+            logger.info(f"  → Group not found or not visible to user")
             raise HTTPException(status_code=404, detail="Group not found")
 
+        logger.info(f"  → Group found and visible")
         return {
             "group_id": str(obj_id),
             "membres": group.get("membres", [])
         }
 
-    def list_members(self, group_id: str) -> List[dict]:
+    def list_members(self, group_id: str, current_user: Optional[UserDisplay] = None) -> List[dict]:
         """
-        Get all members of a group with user details.
+        Get all members of a group with user details and role-based visibility check.
 
         Returns list of user documents (minimal fields).
 
+        Returns 404 if:
+        - Group doesn't exist, OR
+        - Group exists but current_user doesn't have permission to see it
+
         Args:
             group_id: Group MongoDB ID
+            current_user: UserDisplay for RBAC
 
         Returns:
             List of user objects with _id, email, name fields
@@ -437,10 +563,25 @@ class GroupService(ServiceBase):
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
-        group = self.groups_col.find_one({"_id": obj_id}, {"membres": 1})
+        roles = current_user.roles or [] if current_user else []
+
+        # Build visibility query
+        visibility_query = self._get_visible_group_query(current_user)
+
+        # Combined query: group ID + visibility
+        query = {"_id": obj_id, **visibility_query}
+
+        logger.info(
+            f"[list_members] user={current_user.email if current_user else 'none'}, roles={roles}, "
+            f"group_id={group_id}"
+        )
+
+        group = self.groups_col.find_one(query, {"membres": 1})
         if not group:
+            logger.info(f"  → Group not found or not visible to user")
             raise HTTPException(status_code=404, detail="Group not found")
 
+        logger.info(f"  → Group found and visible")
         membre_ids = group.get("membres", [])
         if not membre_ids:
             return []

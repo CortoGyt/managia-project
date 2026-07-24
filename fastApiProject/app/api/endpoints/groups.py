@@ -37,7 +37,7 @@ async def list_groups(
     Query params:
     - organism_id: Filter by organization (optional)
     """
-    return group_service.get_all_groups(organism_id=organism_id)
+    return group_service.get_all_groups(organism_id=organism_id, current_user=current_user)
 
 
 @router.get("/{group_id}", response_model=GroupDisplay)
@@ -46,7 +46,7 @@ async def get_group(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """Get a single group by ID"""
-    return group_service.get_group(group_id)
+    return group_service.get_group(group_id, current_user=current_user)
 
 
 @router.put("/{group_id}", response_model=GroupDisplay)
@@ -124,7 +124,7 @@ async def get_members(
     - group_id: str
     - membres: List[str] - User IDs as strings
     """
-    return group_service.get_members(group_id)
+    return group_service.get_members(group_id, current_user=current_user)
 
 
 @router.get("/{group_id}/members/details", response_model=list)
@@ -141,4 +141,4 @@ async def list_members_with_details(
     - name: str - Full name (prenom + nom)
     - roles: List[str] - User roles
     """
-    return group_service.list_members(group_id)
+    return group_service.list_members(group_id, current_user=current_user)

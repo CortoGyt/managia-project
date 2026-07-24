@@ -315,7 +315,7 @@ async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_super
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    return group_service.list_groups(org_id)
+    return group_service.list_groups(org_id, user)
 
 @router.delete("/{org_id}/groups/{group_name}", status_code=204)
 async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends(get_current_superadmin)):
