@@ -59,3 +59,5 @@ mongo-keyfile
 mongo-dump/
 fastApiProject/temp_batch_signup/
 *.tsbuildinfo
+
+task.md
