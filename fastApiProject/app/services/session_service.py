@@ -130,7 +130,7 @@ class SessionService(ServiceBase):
                     f"Session already exists (idempotent): {session_data.session_name} "
                     f"formateur={session_data.formateur_id} group={session_data.group_id}"
                 )
-                return SessionDisplay(**self._serialize_doc(existing))
+                return SessionDisplay(**self._serialize_doc(existing, extra_id_fields=["group_id", "organization_id"]))
 
             # Create session document
             session_doc = {
@@ -283,7 +283,7 @@ class SessionService(ServiceBase):
             raise HTTPException(status_code=404, detail="Session not found")
 
         logger.info(f"  → Session found and visible")
-        return SessionDisplay(**self._serialize_doc(session))
+        return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id"]))
 
     def get_all_sessions(
         self, current_user, group_id: Optional[str] = None, status: Optional[str] = None
@@ -330,7 +330,7 @@ class SessionService(ServiceBase):
         sessions = list(self.sessions_col.find(query))
         logger.info(f"  → Returned {len(sessions)} sessions")
 
-        return [SessionDisplay(**self._serialize_doc(s)) for s in sessions]
+        return [SessionDisplay(**self._serialize_doc(s, extra_id_fields=["group_id", "organization_id"])) for s in sessions]
 
     def update_session(self, session_id: str, update_data: SessionUpdate) -> SessionDisplay:
         """
@@ -367,7 +367,7 @@ class SessionService(ServiceBase):
             session = self.sessions_col.find_one({"_id": obj_id})
             if not session:
                 raise HTTPException(status_code=404, detail="Session not found")
-            return SessionDisplay(**{**session, "_id": str(session["_id"])})
+            return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id"]))
 
         update_dict["updated_at"] = datetime.utcnow()
 
@@ -384,7 +384,7 @@ class SessionService(ServiceBase):
                 raise HTTPException(status_code=404, detail="Session not found")
 
             logger.info(f"Session updated: {session_id}")
-            return SessionDisplay(**self._serialize_doc(result))
+            return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id"]))
 
         try:
             # Try with transaction first
@@ -479,7 +479,7 @@ class SessionService(ServiceBase):
                         raise HTTPException(status_code=404, detail="Session not found")
 
                     logger.info(f"Session marked complete: {session_id}")
-                    return SessionDisplay(**self._serialize_doc(result))
+                    return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id"]))
 
         except HTTPException:
             raise
