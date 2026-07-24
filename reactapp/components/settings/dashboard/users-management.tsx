@@ -97,8 +97,8 @@ const UsersManagementContent: React.FC = () => {
     try {
       setIsLoadingGroups(true);
       const endpoint = organizeId
-        ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/by-organism/${organizeId}`
-        : `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/`;
+        ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all?organism_id=${organizeId}`
+        : `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all`;
 
       const result = await authFetch<any[]>(endpoint);
 
