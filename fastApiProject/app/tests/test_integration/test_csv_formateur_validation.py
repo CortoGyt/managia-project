@@ -48,6 +48,8 @@ class TestFormateursValidationInPreview:
 
         formateur1 = {
             "email": formateur1_email,
+            "nom": "DUPONT",
+            "prenom": "Jean",
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
@@ -55,6 +57,8 @@ class TestFormateursValidationInPreview:
         }
         formateur2 = {
             "email": formateur2_email,
+            "nom": "MARTIN",
+            "prenom": "Marie",
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
@@ -116,6 +120,8 @@ class TestFormateursValidationInPreview:
         existing_formateur_email = "existing@example.com"
         formateur_doc = {
             "email": existing_formateur_email,
+            "nom": "EXISTING",
+            "prenom": "Existing",
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
@@ -344,6 +350,8 @@ class TestFormateursValidationReValidationFlow:
         print("\n=== STEP 2: Create missing formateur in database ===")
         formateur_doc = {
             "email": missing_formateur_email,
+            "nom": "NEWPROF",
+            "prenom": "John",
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
@@ -458,6 +466,8 @@ class TestFormateursValidationReValidationFlow:
         print("\n=== STEP 2: Add formateur ===")
         formateur_doc = {
             "email": missing_prof,
+            "nom": "PROF",
+            "prenom": "John",
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,

@@ -58,6 +58,8 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
         # Formateur is missing, we need to create them first
         formateur_doc = {
             "email": formateur_email,
+            "nom": "FORMATEUR",
+            "prenom": "Test",
             "hashed_password": "pending",  # pragma: allowlist secret
             "is_active": True,
             "is_configured": True,
@@ -174,6 +176,8 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
     # Create formateur
     formateur_doc = {
         "email": formateur_email,
+        "nom": "FORMATEUR",
+        "prenom": "Test",
         "hashed_password": "pending",  # pragma: allowlist secret
         "is_active": True,
         "is_configured": True,

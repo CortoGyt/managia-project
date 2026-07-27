@@ -151,6 +151,8 @@ def db_user_factory(mongo_access, doc_tracker):
 
         user_data = {
             "email": email,
+            "nom": "Test",
+            "prenom": "User",
             "hashed_password": hash_password(password),
             "is_active": True,
             "is_configured": True,

@@ -52,6 +52,8 @@ class TestLoginEndpoints:
         email = "unconfigured@test.com"
         user_data = {
             "email": email,
+            "nom": "Test",
+            "prenom": "Unconfigured",
             "hashed_password": hash_password("any_password"),
             "is_active": True,
             "is_configured": False,

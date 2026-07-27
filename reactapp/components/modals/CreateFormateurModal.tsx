@@ -31,7 +31,8 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
 }) => {
   const authFetch = useAuthFetch();
 
-  const [formattedName, setFormattedName] = useState(name);
+  const [nom, setNom] = useState("");
+  const [prenom, setPrenom] = useState("");
   const [selectedRole, setSelectedRole] = useState("Formateur");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +43,16 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
   const handleSubmit = useCallback(async () => {
     if (!hasOrgContext) {
       setError("No organization context available");
+      return;
+    }
+
+    if (!nom.trim()) {
+      setError("Nom is required");
+      return;
+    }
+
+    if (!prenom.trim()) {
+      setError("Prénom is required");
       return;
     }
 
@@ -59,6 +70,8 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
             is_active: true,
             organism_id,
             group_id: null,
+            nom: nom.trim(),
+            prenom: prenom.trim(),
           }),
         }
       );
@@ -77,7 +90,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
     } finally {
       setIsSubmitting(false);
     }
-  }, [email, selectedRole, organism_id, hasOrgContext, authFetch, onSuccess]);
+  }, [email, nom, prenom, selectedRole, organism_id, hasOrgContext, authFetch, onSuccess]);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -113,14 +126,25 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               />
             </div>
 
-            {/* Name (editable) */}
+            {/* Nom (required) */}
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-1">Nom</label>
+              <label className="block text-sm font-medium mb-1">Nom <span className="text-red-500">*</span></label>
               <Input
                 type="text"
-                value={formattedName}
-                onChange={(e) => setFormattedName(e.target.value)}
+                value={nom}
+                onChange={(e) => setNom(e.target.value)}
                 placeholder="Nom du formateur"
+              />
+            </div>
+
+            {/* Prénom (required) */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1">Prénom <span className="text-red-500">*</span></label>
+              <Input
+                type="text"
+                value={prenom}
+                onChange={(e) => setPrenom(e.target.value)}
+                placeholder="Prénom du formateur"
               />
             </div>
 

@@ -81,6 +81,8 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     print("\n=== PHASE 3 TEST: Create first formateur ===")
     create_formateur_data = {
         "email": formateur1_email,
+        "nom": "Test",
+        "prenom": "Formateur1",
         "roles": ["Formateur"],
         "is_active": True,
         "organism_id": ORG_ID_STRING
@@ -162,6 +164,8 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
     print("\n=== PHASE 3 FULL SUCCESS TEST: Pre-create formateur ===")
     create_data = {
         "email": formateur_email,
+        "nom": "Test",
+        "prenom": "Formateur",
         "roles": ["Formateur"],
         "is_active": True,
         "organism_id": ORG_ID_STRING

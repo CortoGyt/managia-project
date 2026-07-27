@@ -227,22 +227,18 @@ class OrganismeService(ServiceBase):
         """
         try:
             # Create user with Admin role
+            # AdminAssignmentCreate now guarantees prenom and nom exist
             user_create = UserCreate(
                 email=admin_data.email,
+                prenom=admin_data.prenom,
+                nom=admin_data.nom,
                 roles=["Admin"],
                 organism_id=org_id,
                 password=admin_data.password
             )
 
-            # Add custom fields if provided
-            user_dict = user_create.model_dump()
-            if admin_data.prenom:
-                user_dict["prenom"] = admin_data.prenom
-            if admin_data.nom:
-                user_dict["nom"] = admin_data.nom
-
             # Create user
-            created_user = self.users_crud.create_user(UserCreate(**user_dict))
+            created_user = self.users_crud.create_user(user_create)
             new_admin_id = str(created_user.get("_id"))
 
             logger.info(f"New admin created: {new_admin_id} for email {admin_data.email}")

@@ -42,13 +42,13 @@ class UserBase(BaseModel):
         alias="organism",
         description="Organization ID reference"
     )
-    prenom: Optional[str] = Field(
-        default=None,
-        description="User's first name"
+    prenom: str = Field(
+        ...,
+        description="User's first name (required)"
     )
-    nom: Optional[str] = Field(
-        default=None,
-        description="User's last name"
+    nom: str = Field(
+        ...,
+        description="User's last name (required)"
     )
     # ❌ group_id REMOVED — See comment above
 

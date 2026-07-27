@@ -41,6 +41,8 @@ class TestAdminAssignmentModels:
             mode="create_new",
             email="newadmin@example.com",
             password="weak",  # pragma: allowlist secret
+            prenom="Jean",
+            nom="Dupont",
         )
 
         with pytest.raises(ValueError):

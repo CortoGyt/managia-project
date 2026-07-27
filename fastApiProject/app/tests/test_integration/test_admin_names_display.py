@@ -21,7 +21,7 @@ class TestAdminNamesDisplay:
         """
         users_crud = UserCRUD()
 
-        # Create admin user for the org with NO prenom/nom initially
+        # Create admin user for the org with prenom/nom (now required)
         unique_email = f"admin.no.names.{uuid.uuid4().hex[:8]}@test.com"
         admin_user = UserCreate(
             email=unique_email,
@@ -29,6 +29,8 @@ class TestAdminNamesDisplay:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),
             is_active=True,
+            nom="TestNom",
+            prenom="TestPrenom",
         )
         created_admin = users_crud.create_user(admin_user)
         admin_id = str(created_admin["_id"])

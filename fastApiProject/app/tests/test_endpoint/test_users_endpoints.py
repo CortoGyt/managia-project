@@ -16,6 +16,8 @@ class TestUserLifecycle:
 
         user_data = {
             "email": unique_email,
+            "nom": "Test",
+            "prenom": "User",
             "hashed_password": "SecurePassword123!",
             "roles": ["Formé"],
             "organism_id": str(ID_ORG_TEST)
@@ -33,7 +35,7 @@ class TestUserLifecycle:
 
     def test_rbac_restrictions(self, client, login_tokens):
         """Verify that Students and Trainers cannot create users."""
-        user_data = {"email": "illegal@example.com", "roles": ["Admin"]}
+        user_data = {"email": "illegal@example.com", "nom": "Test", "prenom": "User", "roles": ["Admin"]}
 
         for role in ["student", "formateur"]:
             headers = {"Authorization": f"Bearer {login_tokens[role]}"}
@@ -57,6 +59,8 @@ class TestUserLifecycle:
         create_email = f"update_me_{int(datetime.now().timestamp())}@example.com"
         create_payload = {
             "email": create_email,
+            "nom": "Test",
+            "prenom": "Update",
             "hashed_password": "SecurePassword123!",
             "roles": ["Formé"],
             "organism_id": str(ID_ORG_TEST)
@@ -89,6 +93,8 @@ class TestUserLifecycle:
         unique_email = f"delete_me_{int(datetime.now().timestamp())}@example.com"
         user_data = {
             "email": unique_email,
+            "nom": "Test",
+            "prenom": "Delete",
             "hashed_password": "SecurePassword123!",
             "roles": ["Formé"],
             "organism_id": str(ID_ORG_TEST)
@@ -110,7 +116,7 @@ class TestUserLifecycle:
     def test_create_user_invalid_email(self, client, login_tokens):
         """Test Pydantic validation for email formats."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        bad_data = {"email": "not-an-email", "roles": ["Formé"]}
+        bad_data = {"email": "not-an-email", "nom": "Test", "prenom": "User", "roles": ["Formé"]}
 
         response = client.post("/users/management/create", json=bad_data, headers=headers)
         assert response.status_code == 422
@@ -122,6 +128,8 @@ class TestUserLifecycle:
 
         user_data = {
             "email": unique_email,
+            "nom": "Test",
+            "prenom": "SuperAdmin",
             "hashed_password": "SecurePassword123!",
             "roles": ["SuperAdmin"],
         }
@@ -141,6 +149,8 @@ class TestUserLifecycle:
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         user_data = {
             "email": f"missing_org_{int(datetime.now().timestamp())}@example.com",
+            "nom": "Test",
+            "prenom": "MissingOrg",
             "hashed_password": "SecurePassword123!",
             "roles": ["Formé"],
         }

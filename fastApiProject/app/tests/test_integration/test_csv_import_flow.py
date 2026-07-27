@@ -48,6 +48,8 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     # which may enforce organization restrictions in some environments).
     formateur_doc = {
         "email": formateur_email,
+        "nom": "FORMATEUR",
+        "prenom": "Test",
         "roles": ["Formateur"],
         "is_active": True,
         "organism_id": ObjectId(org_id),

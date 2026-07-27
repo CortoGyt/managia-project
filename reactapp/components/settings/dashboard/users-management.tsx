@@ -48,6 +48,8 @@ const UsersManagementContent: React.FC = () => {
 
   const [formData, setFormData] = useState({
     email: "",
+    nom: "",
+    prenom: "",
     roles: ["Formé"],
     is_active: true,
     organism_id: "",
@@ -157,6 +159,16 @@ const UsersManagementContent: React.FC = () => {
       return;
     }
 
+    if (!formData.nom || !formData.nom.trim()) {
+      alert("Nom (last name) is required");
+      return;
+    }
+
+    if (!formData.prenom || !formData.prenom.trim()) {
+      alert("Prénom (first name) is required");
+      return;
+    }
+
     if (!isSuperAdminCreation && !formData.organism_id) {
       alert("Organization is required for this role");
       return;
@@ -173,6 +185,8 @@ const UsersManagementContent: React.FC = () => {
           method: "POST",
           body: JSON.stringify({
             email: formData.email,
+            nom: formData.nom.trim(),
+            prenom: formData.prenom.trim(),
             roles: formData.roles,
             is_active: formData.is_active,
             organism_id: isSuperAdminCreation ? null : formData.organism_id,
@@ -244,6 +258,8 @@ const UsersManagementContent: React.FC = () => {
   const resetForm = () => {
     setFormData({
       email: "",
+      nom: "",
+      prenom: "",
       roles: ["Formé"],
       is_active: true,
       organism_id: "",
@@ -259,6 +275,8 @@ const UsersManagementContent: React.FC = () => {
     setEditingId(user.email);
     setFormData({
       email: user.email,
+      nom: user.nom || "",
+      prenom: user.prenom || "",
       roles: user.roles || ["Formé"],
       is_active: user.is_active,
       organism_id: user.organism_id || "",
@@ -340,6 +358,28 @@ const UsersManagementContent: React.FC = () => {
                 placeholder="user@example.com"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Nom (Last Name) <span className="text-red-500">*</span></label>
+              <Input
+                type="text"
+                placeholder="Surname"
+                value={formData.nom}
+                onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
+                className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Prénom (First Name) <span className="text-red-500">*</span></label>
+              <Input
+                type="text"
+                placeholder="Given name"
+                value={formData.prenom}
+                onChange={(e) => setFormData({ ...formData, prenom: e.target.value })}
                 className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
               />
             </div>

@@ -25,8 +25,8 @@ class AdminAssignmentCreate(BaseModel):
     mode: Literal["create_new"]
     email: EmailStr
     password: Optional[str] = None
-    prenom: Optional[str] = None
-    nom: Optional[str] = None
+    prenom: str = Field(..., description="Admin's first name (required)")
+    nom: str = Field(..., description="Admin's last name (required)")
 
     def validate_password_strength(self):
         """Validate password meets security requirements."""

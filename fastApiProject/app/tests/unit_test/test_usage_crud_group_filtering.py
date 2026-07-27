@@ -42,6 +42,8 @@ class TestUsageCRUDGroupFiltering:
         admin = {
             "_id": admin_id,
             "email": "admin@testorg.com",
+            "nom": "Admin",
+            "prenom": "Test",
             "roles": ["Admin"],
             "organism_id": org_id
         }
@@ -52,12 +54,16 @@ class TestUsageCRUDGroupFiltering:
         user1 = {
             "_id": user1_id,
             "email": "user1@testorg.com",
+            "nom": "User1",
+            "prenom": "Test",
             "roles": ["Formé"],
             "organism_id": org_id
         }
         user2 = {
             "_id": user2_id,
             "email": "user2@testorg.com",
+            "nom": "User2",
+            "prenom": "Test",
             "roles": ["Formé"],
             "organism_id": org_id
         }
@@ -130,6 +136,8 @@ class TestUsageCRUDGroupFiltering:
         user = {
             "_id": user_id,
             "email": "user@org.com",
+            "nom": "User",
+            "prenom": "Test",
             "roles": ["Formé"],
             "organism_id": org_id
         }
