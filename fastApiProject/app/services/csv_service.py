@@ -614,10 +614,14 @@ class CsvService(ServiceBase):
             logger.debug("Creating new eleve: %s (group=%s) using UserCRUD", eleve_email, groupe)
 
             try:
+                nom = (eleve_row.get("Eleve_NOM") or "").strip()
+                prenom = (eleve_row.get("Eleve_Prenom") or "").strip()
                 user_create = UserCreate(
                     email=eleve_email,
                     organism_id=str(org_id),
                     roles=["Formé"],
+                    nom=nom,
+                    prenom=prenom,
                 )
                 created_user = self.user_crud.create_user(user_create)
                 summary["users"] += 1
