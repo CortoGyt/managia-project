@@ -316,6 +316,8 @@ def setup_test_users(mongo_access_session):
                 "hashed_password": hash_password("testtest"),
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": user["roles"][0],  # Use role as prenom for easy identification
                 "roles": user["roles"],
                 # Store organism_id as ObjectId (None for SuperAdmin, ID_ORG_TEST for others)
                 "organism_id": user.get("organization_id"),

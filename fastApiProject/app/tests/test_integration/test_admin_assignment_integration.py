@@ -23,6 +23,8 @@ class TestOrganismeAdminIntegration:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created = users_crud.create_user(admin_user)
         admin_id = str(created["_id"])

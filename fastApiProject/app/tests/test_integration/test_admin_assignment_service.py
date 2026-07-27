@@ -25,6 +25,8 @@ class TestOrganismeAdminService:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created_admin = users_crud.create_user(admin_user)
         admin_id = str(created_admin["_id"])
@@ -76,6 +78,8 @@ class TestOrganismeAdminService:
             roles=["Formé"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="User",
         )
         created_user = users_crud.create_user(user)
         non_admin_id = str(created_user["_id"])
@@ -116,6 +120,8 @@ class TestOrganismeAdminService:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
@@ -151,6 +157,8 @@ class TestOrganismeAdminService:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
@@ -187,6 +195,8 @@ class TestOrganismeAdminService:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
@@ -222,6 +232,8 @@ class TestOrganismeAdminService:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
@@ -247,6 +259,8 @@ class TestOrganismeAdminService:
             roles=["Admin"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="Admin",
         )
         created_admin = users_crud.create_user(admin_user)
         doc_tracker.track("users", str(created_admin["_id"]))
@@ -257,6 +271,8 @@ class TestOrganismeAdminService:
             roles=["Formé"],
             hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
             is_active=True,
+            nom="Test",
+            prenom="User",
         )
         created_forme = users_crud.create_user(forme_user)
         doc_tracker.track("users", str(created_forme["_id"]))

@@ -92,6 +92,8 @@ class TestGroupRBACWaveA:
                 "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": "AdminA",
                 "roles": ["Admin"],
                 "organism_id": ID_ORG_TEST,
                 "created_at": datetime.utcnow()
@@ -107,6 +109,8 @@ class TestGroupRBACWaveA:
                 "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": "AdminB",
                 "roles": ["Admin"],
                 "organism_id": org_b_id,
                 "created_at": datetime.utcnow()
@@ -122,6 +126,8 @@ class TestGroupRBACWaveA:
                 "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": "FormeA1",
                 "roles": ["Formé"],
                 "organism_id": ID_ORG_TEST,
                 "created_at": datetime.utcnow()
@@ -136,6 +142,8 @@ class TestGroupRBACWaveA:
                 "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": "FormeA2",
                 "roles": ["Formé"],
                 "organism_id": ID_ORG_TEST,
                 "created_at": datetime.utcnow()
@@ -151,6 +159,8 @@ class TestGroupRBACWaveA:
                 "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": "FormeB1",
                 "roles": ["Formé"],
                 "organism_id": org_b_id,
                 "created_at": datetime.utcnow()
@@ -166,6 +176,8 @@ class TestGroupRBACWaveA:
                 "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
+                "nom": "Test",
+                "prenom": "FormeC1",
                 "roles": ["Formé"],
                 "organism_id": org_c_id,
                 "created_at": datetime.utcnow()

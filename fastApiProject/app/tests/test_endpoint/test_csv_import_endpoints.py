@@ -46,6 +46,8 @@ class TestCSVImport:
         mongo_access.users_collection.delete_one({"email": formateur_email})
         result = mongo_access.users_collection.insert_one({
             "email": formateur_email,
+            "nom": "DUPONT",
+            "prenom": "Jean",
             "roles": ["Formateur"],
             "is_active": True,
         })

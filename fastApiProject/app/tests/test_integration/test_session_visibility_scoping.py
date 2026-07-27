@@ -94,6 +94,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "email": formateur_2_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
             "is_active": True,
+            "nom": "Test",
+            "prenom": "Formateur2",
             "roles": ["Formateur"],
             "organism_id": ID_ORG_TEST,  # Still org_a
             "created_at": datetime.utcnow()
@@ -109,6 +111,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "email": formateur_3_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
             "is_active": True,
+            "nom": "Test",
+            "prenom": "Formateur3",
             "roles": ["Formateur"],
             "organism_id": org_b_id,  # org_b
             "created_at": datetime.utcnow()
@@ -124,6 +128,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "email": admin_b_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
             "is_active": True,
+            "nom": "Test",
+            "prenom": "AdminB",
             "roles": ["Admin"],
             "organism_id": org_b_id,
             "created_at": datetime.utcnow()
@@ -139,6 +145,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "email": forme_a_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
             "is_active": True,
+            "nom": "Test",
+            "prenom": "FormeA",
             "roles": ["Formé"],
             "organism_id": ID_ORG_TEST,
             "created_at": datetime.utcnow()
@@ -154,6 +162,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "email": forme_b_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
             "is_active": True,
+            "nom": "Test",
+            "prenom": "FormeB",
             "roles": ["Formé"],
             "organism_id": org_b_id,
             "created_at": datetime.utcnow()
