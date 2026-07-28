@@ -109,6 +109,7 @@ class UserDisplay(UserBase):
     - Includes user ID
     - Excludes hashed_password from serialization
     - matricule is optional (handles legacy users without matricule field)
+    - prenom and nom are optional (handles legacy users without name fields)
     """
     model_config = ConfigDict(
         populate_by_name=True,
@@ -127,6 +128,8 @@ class UserDisplay(UserBase):
 
     hashed_password: str = Field(default="", exclude=True)
     id: Optional[str] = Field(default=None, alias="_id")
+    prenom: Optional[str] = None
+    nom: Optional[str] = None
     matricule: Optional[str] = None
 
     @field_validator('id', mode='before')
