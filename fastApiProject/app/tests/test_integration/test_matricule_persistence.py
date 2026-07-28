@@ -159,3 +159,120 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
         print(f"✓ Error correctly identifies matricule as the duplicate field")
 
     print(f"\n✓✓✓ TEST PASSED: Unique index correctly rejects duplicate matricule")
+
+
+def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_superadmin, doc_tracker):
+    """
+    Test: A legacy user without matricule field doesn't break anything.
+
+    Verifies that:
+    - A document with missing matricule field can coexist (sparse index allows it)
+    - UserDisplay/serialize_user_response handles missing matricule gracefully
+    - GET endpoint returns 200 with matricule: null in response
+    - No collision with the unique index
+
+    Uses a dedicated test-only document (not touching real legacy records).
+    """
+    # Create test organisation
+    org = {
+        "nom": "LegacyNullMatriculeTest Org",
+        "adresse": "3 Rue Test",
+        "ville": "Testville",
+        "code_postal": "00000",
+        "contact": "contact@test.org",
+        "org_code": "LEGACYNULL",
+        "created_at": datetime.utcnow()
+    }
+    res_org = mongo_access.organismes_collection.insert_one(org)
+    org_id = str(res_org.inserted_id)
+    doc_tracker.track('organismes', res_org.inserted_id)
+
+    # Create a legacy user document WITHOUT matricule field (simulating pre-feature data)
+    # Note: not matricule: null, but the key doesn't exist at all
+    legacy_user_doc = {
+        "email": "legacy.test.user@example.com",
+        "prenom": "Legacy",
+        "nom": "User",
+        "organism_id": ObjectId(org_id),
+        "roles": ["Formateur"],
+        "hashed_password": "PENDING",  # pragma: allowlist secret
+        "is_active": True,
+        "is_configured": False,
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow()
+        # NOTE: NO matricule field at all — simulating legacy document
+    }
+
+    # Insert directly into MongoDB (bypassing API to simulate legacy data)
+    result = mongo_access.users_collection.insert_one(legacy_user_doc)
+    legacy_user_id = result.inserted_id
+    doc_tracker.track('users', legacy_user_id)
+    print(f"✓ Created legacy user document without matricule field: {legacy_user_id}")
+
+    # Test 1: Sparse index doesn't collide with missing matricule
+    # (If we can insert without error, sparse index is working correctly)
+    print(f"✓ Document inserted successfully - sparse index permits missing matricule field")
+
+    # Test 2: Query database to confirm no matricule field exists
+    db_user = mongo_access.users_collection.find_one({"_id": legacy_user_id})
+    assert db_user is not None, "Legacy user should exist in database"
+    assert "matricule" not in db_user, "Document should NOT have matricule key at all"
+    print(f"✓ Database confirms: no matricule field in legacy document")
+
+    # Test 3: UserDisplay/serialize_user_response handles missing matricule gracefully
+    from app.models.users_model import UserDisplay
+    from app.api.endpoints.users import serialize_user_response
+
+    # Attempt to create a UserDisplay object from the DB document
+    # This tests that the Pydantic model can handle missing matricule field
+    try:
+        user_display = UserDisplay(**db_user)
+        print(f"✓ UserDisplay created successfully from legacy document (no matricule field)")
+    except Exception as e:
+        raise AssertionError(f"UserDisplay failed to handle missing matricule: {e}")
+
+    # Serialize it to dict
+    user_display_dict = serialize_user_response(user_display)
+    print(f"✓ serialize_user_response executed without error")
+
+    # Verify matricule is None in serialized response
+    assert "matricule" in user_display_dict, "Response should include matricule key"
+    assert user_display_dict["matricule"] is None, f"Matricule should be null, got {user_display_dict['matricule']}"
+    print(f"✓ Serialized response includes matricule: null")
+
+    # Test 4: GET endpoint returns 200 with matricule: null
+    response = client.get(
+        f"/users/by-email?email={legacy_user_doc['email']}",
+        headers=headers_superadmin
+    )
+    assert response.status_code == 200, f"GET endpoint failed with {response.status_code}: {response.text}"
+    response_json = response.json()
+    print(f"✓ GET endpoint returned HTTP 200")
+
+    assert "matricule" in response_json, "Response should include matricule field"
+    assert response_json["matricule"] is None, f"Matricule should be null in API response, got {response_json['matricule']}"
+    print(f"✓ API response includes matricule: null")
+
+    # Test 5: Verify no error when listing users (which may include this legacy user)
+    # This tests the scenario where a user list contains both new users with matricules
+    # and legacy users without
+    list_response = client.get(
+        "/users/",
+        headers=headers_superadmin
+    )
+    assert list_response.status_code == 200, f"User list endpoint failed with {list_response.status_code}"
+
+    # Verify legacy user appears in the list response
+    list_data = list_response.json()
+    assert isinstance(list_data, list), f"Expected list response, got {type(list_data)}"
+    legacy_in_list = any(u["email"] == legacy_user_doc["email"] for u in list_data)
+    assert legacy_in_list, f"Legacy user {legacy_user_doc['email']} not found in list response"
+    print(f"✓ User list endpoint returned HTTP 200 (includes legacy user in response)")
+
+    # Find our legacy user in the response and verify matricule is null
+    legacy_in_response = next((u for u in list_data if u["email"] == legacy_user_doc["email"]), None)
+    assert legacy_in_response is not None, "Legacy user should be in list response"
+    assert legacy_in_response["matricule"] is None, f"Legacy user matricule should be null, got {legacy_in_response['matricule']}"
+    print(f"✓ Legacy user confirmed in list response with matricule: null")
+
+    print(f"\n✓✓✓ TEST PASSED: Legacy user without matricule doesn't break UserDisplay or endpoints")
