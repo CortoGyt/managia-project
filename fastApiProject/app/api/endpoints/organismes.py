@@ -72,7 +72,8 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             "adresse": org_create.adresse,
             "ville": org_create.ville,
             "code_postal": org_create.code_postal,
-            "contact": org_create.contact
+            "contact": org_create.contact,
+            "org_code": org_create.org_code
         }
 
         result = organisme_service.create_organisme(org_data)

@@ -27,6 +27,7 @@ class OrganismeCRUD(BaseCRUD):
             "ville": org_data["ville"],
             "code_postal": org_data["code_postal"],
             "contact": org_data["contact"],
+            "org_code": org_data["org_code"],
             "created_at": datetime.now().isoformat()
         }
         inserted = self._insert(document)

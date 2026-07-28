@@ -20,7 +20,8 @@ class TestOrganismeCRUD:
             "adresse": "123 Test Street",
             "ville": "Paris",
             "code_postal": "75001",
-            "contact": "test@testorg.com"
+            "contact": "test@testorg.com",
+            "org_code": "TESTORG"
         }
 
     @pytest.fixture
@@ -120,6 +121,7 @@ class TestOrganismeCRUD:
             "ville": "Paris",
             "code_postal": "75001",
             "contact": "invalid-admin@testorg.com",
+            "org_code": "TESTORG",
             "admin_assignment": {
                 "mode": "create_new",
                 "email": "invalid-admin-user@testorg.com",

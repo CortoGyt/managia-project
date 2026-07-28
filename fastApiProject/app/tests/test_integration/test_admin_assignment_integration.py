@@ -39,6 +39,7 @@ class TestOrganismeAdminIntegration:
             "ville": "Lyon",
             "code_postal": "69000",
             "contact": "contact@orglinked.com",
+            "org_code": "TESTORG",
         }
 
         created_org = organisme_service.create_organisme(org_data)
@@ -58,6 +59,7 @@ class TestOrganismeAdminIntegration:
             "ville": "Marseille",
             "code_postal": "13000",
             "contact": "contact@orgnew.com",
+            "org_code": "TESTORG",
         }
 
         created_org = organisme_service.create_organisme(org_data)

@@ -20,6 +20,7 @@ class TestPreferencesFactory:
             "ville": "Test City",
             "code_postal": "00000",
             "contact": "test@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.now(timezone.utc),
         }
         result = mongo_access.organismes_collection.insert_one(org)
@@ -81,6 +82,7 @@ class TestPreferencesFactory:
             "ville": "Test City",
             "code_postal": "00000",
             "contact": "test@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.now(timezone.utc),
         }
         result = mongo_access.organismes_collection.insert_one(org)

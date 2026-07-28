@@ -13,7 +13,8 @@ class TestOrganisationLifecycle:
             "adresse": "101 Root Street",
             "ville": "Paris",
             "code_postal": "75001",
-            "contact": "admin@testorg.com"
+            "contact": "admin@testorg.com",
+            "org_code": "TESTORG"
         }
         response = client.post("/organismes", json=org_data, headers=headers)
         if response.status_code in [200, 201]:
@@ -38,7 +39,8 @@ class TestOrganisationLifecycle:
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         new_org = {
             "nom": f"Org_{id(self)}",
-            "adresse": "Street", "ville": "City", "code_postal": "123", "contact": "c@c.com"
+            "adresse": "Street", "ville": "City", "code_postal": "123", "contact": "c@c.com",
+            "org_code": "TESTORG"
         }
         response = client.post("/organismes", json=new_org, headers=headers)
         assert response.status_code in [200, 201]

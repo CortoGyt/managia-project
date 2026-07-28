@@ -24,6 +24,10 @@ def superadmin_dependency():
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
+Paste the diff for test_multi_endpoints_integration.py (the org_code
+addition to test_create_organisme_returns_string_id's payload).        prenom="Super",
+        nom="Admin",
+        matricule="TEST-ADMIN-001",
         roles=["SuperAdmin"],
         is_active=True,
         is_configured=True
@@ -44,6 +48,9 @@ def superadmin_user():
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
+        prenom="Super",
+        nom="Admin",
+        matricule="TEST-SUPER-001",
         roles=["SuperAdmin"],
         is_active=True,
         is_configured=True
@@ -56,6 +63,9 @@ def admin_user():
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
+        prenom="Admin",
+        nom="User",
+        matricule="TEST-ADMIN-002",
         roles=["Admin"],
         is_active=True,
         is_configured=True

@@ -38,6 +38,7 @@ class TestOrganismeAdminService:
             "ville": "Paris",
             "code_postal": "75001",
             "contact": "admin@testorg.com",
+            "org_code": "TESTORG",
         }
         created_org = organisme_service.create_organisme(org_data)
         org_id = created_org["_id"]

@@ -54,6 +54,7 @@ class TestLoginEndpoints:
             "email": email,
             "nom": "Test",
             "prenom": "Unconfigured",
+            "matricule": "TEST-UNCFG-001",
             "hashed_password": hash_password("any_password"),
             "is_active": True,
             "is_configured": False,

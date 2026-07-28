@@ -43,7 +43,8 @@ class TestAdminNamesDisplay:
             "adresse": "123 Test St",
             "ville": "TestCity",
             "code_postal": "12345",
-            "contact": "test@test.com"
+            "contact": "test@test.com",
+            "org_code": "TESTORG"
         }
         created_org = organisme_service.create_organisme(org_data)
         org_id = str(created_org["_id"])
@@ -99,7 +100,8 @@ class TestAdminNamesDisplay:
             "adresse": "456 Test Ave",
             "ville": "TestCity2",
             "code_postal": "54321",
-            "contact": "test2@test.com"
+            "contact": "test2@test.com",
+            "org_code": "TESTORG"
         }
         created_org = organisme_service.create_organisme(org_data)
         org_id = str(created_org["_id"])
