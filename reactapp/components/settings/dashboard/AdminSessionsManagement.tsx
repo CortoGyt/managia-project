@@ -339,7 +339,7 @@ const AdminSessionsManagement: React.FC = () => {
                 <option value="">Sélectionner un formateur</option>
                 {formaturs.map((fmt) => (
                   <option key={fmt.id} value={fmt.id}>
-                    {fmt.prenom} {fmt.nom}
+                    {fmt.prenom} {fmt.nom}{fmt.matricule ? ` (${fmt.matricule})` : ''}
                   </option>
                 ))}
               </select>

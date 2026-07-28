@@ -207,7 +207,9 @@ const CreateSessionForm = () => {
               </option>
               {formaturs.map((formateur) => (
                 <option key={formateur.id} value={formateur.id}>
-                  {formateur.prenom && formateur.nom ? `${formateur.prenom} ${formateur.nom}` : formateur.email}
+                  {formateur.prenom && formateur.nom
+                    ? `${formateur.prenom} ${formateur.nom}${formateur.matricule ? ` (${formateur.matricule})` : ''}`
+                    : formateur.email}
                 </option>
               ))}
             </select>

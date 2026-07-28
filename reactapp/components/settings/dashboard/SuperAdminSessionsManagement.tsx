@@ -381,7 +381,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
                 <option value="">Sélectionnez un formateur</option>
                 {formaturs.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.prenom && f.nom ? `${f.prenom} ${f.nom}` : f.email}
+                    {f.prenom && f.nom ? `${f.prenom} ${f.nom}${f.matricule ? ` (${f.matricule})` : ''}` : f.email}
                   </option>
                 ))}
               </select>

@@ -82,6 +82,9 @@ export interface User {
   _id: string; // Identifiant unique de l'utilisateur
   id?: string; // Identifiant unique de l'utilisateur (alternative)
   email: string; // Adresse e-mail de l'utilisateur
+  prenom?: string | null; // Prénom de l'utilisateur (optional for legacy users)
+  nom?: string | null; // Nom de l'utilisateur (optional for legacy users)
+  matricule?: string | null; // Matricule unique de l'utilisateur (server-generated, optional for legacy users)
   is_active: boolean; // Statut d'activation de l'utilisateur
   roles: string[]; // Rôle de l'utilisateur
   organism_id?: string; // Identifiant de l'organisation
