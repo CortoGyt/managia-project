@@ -6,7 +6,7 @@ from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdat
 from app.services.base import ServiceBase, TransactionHelper
 from app.core.logger import get_logger
 from app.core.exceptions import ValidationException
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 logger = get_logger(__name__)
 
@@ -33,7 +33,7 @@ class SessionService(ServiceBase):
         self.users_col = self.get_collection("users_db")
         self.tx_helper = TransactionHelper(self.client)
 
-    def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None) -> SessionDisplay:
+    def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None, current_user=None) -> SessionDisplay:
         """
         Create session with validation and idempotence.
 
@@ -48,18 +48,46 @@ class SessionService(ServiceBase):
         - Derives display name from user's prenom/nom or falls back to email
         - Stores derived name in session (read-only cache)
 
+        ORG-SCOPING ENFORCEMENT:
+        - If current_user is Admin (and not SuperAdmin): force session.organization_id = current_user.organism_id
+        - If current_user is Formateur (and not Admin/SuperAdmin): raise 403 Forbidden (use template clone)
+        - If current_user is SuperAdmin: allow any organization_id from session_data
+
         TRANSACTION:
         - Wrapped in MongoDB transaction for atomicity (with fallback if replica set unavailable)
         - If any validation or insert fails, rolls back
 
         Args:
             session_data: SessionCreate model (formateur_id required, formateur_name ignored)
-            formateur_id: Optional user ID for audit (not used; formateur_id comes from session_data)
+            formateur_id: DEPRECATED (unused; formateur_id comes from session_data)
+            current_user: Optional UserDisplay for RBAC enforcement
 
         Returns:
             SessionDisplay with created session ID
         """
         logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}, formateur {session_data.formateur_id}")
+
+        # ORG-SCOPING ENFORCEMENT (NEW)
+        if current_user:
+            roles = set(current_user.roles or [])
+
+            # Formateur cannot create sessions directly
+            if "Formateur" in roles and "Admin" not in roles and "SuperAdmin" not in roles:
+                logger.warning(
+                    f"[create_session] Access denied: Formateur {current_user.email} cannot create sessions directly. "
+                    f"Must use /clone_template_to_session instead."
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Formateur role cannot create sessions directly. Use /clone_template_to_session to clone a template."
+                )
+
+            # Admin cannot create sessions in other organizations
+            if "Admin" in roles and "SuperAdmin" not in roles:
+                session_data.organization_id = current_user.organism_id
+                logger.info(
+                    f"[create_session] Admin {current_user.email} creating session in own org {current_user.organism_id}"
+                )
 
         def _create_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
