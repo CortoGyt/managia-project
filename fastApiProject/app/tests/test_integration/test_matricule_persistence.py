@@ -276,3 +276,115 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     print(f"✓ Legacy user confirmed in list response with matricule: null")
 
     print(f"\n✓✓✓ TEST PASSED: Legacy user without matricule doesn't break UserDisplay or endpoints")
+
+
+def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, monkeypatch):
+    """
+    Test: DuplicateKeyError on matricule is caught and converted to 409 Conflict.
+
+    Verifies that when a user creation attempts to insert a document with a duplicate
+    matricule (unique index violation), the DuplicateKeyError is caught at the CRUD layer
+    and converted to DuplicateResourceException with HTTP 409, not a raw 500 error.
+
+    This tests the service layer directly since the atomic counter design prevents
+    generating the same matricule twice in normal operation.
+    """
+    from app.crud.users_crud import UserCRUD
+    from app.models.users_model import UserCreate
+    from app.core.exceptions import DuplicateResourceException
+    from fastapi import status
+
+    # Create test organisation
+    org = {
+        "nom": "DuplicateMatriculeTest Org",
+        "adresse": "1 Rue Test",
+        "ville": "Testville",
+        "code_postal": "00000",
+        "contact": "contact@test.org",
+        "org_code": "DUPMAT",
+        "created_at": datetime.utcnow()
+    }
+    res_org = mongo_access.organismes_collection.insert_one(org)
+    org_id = str(res_org.inserted_id)
+    doc_tracker.track('organismes', res_org.inserted_id)
+    print(f"✓ Created test org: {org_id}")
+
+    # Mock generate_matricule to always return the same value
+    # This simulates a collision scenario (in production, the atomic counter prevents this)
+    fixed_matricule = "DUPMAT-MC-999"
+    monkeypatch.setattr(
+        "app.crud.users_crud.generate_matricule",
+        lambda org_code, prenom, nom: fixed_matricule
+    )
+    print(f"✓ Mocked generate_matricule to return fixed value: {fixed_matricule}")
+
+    # Create first user with the mocked matricule
+    user_crud = UserCRUD()
+    user1_data = UserCreate(
+        email="duptest.user1@example.com",
+        prenom="Duplicate",
+        nom="Collision",
+        organism_id=org_id,
+        password="SecurePass123!"  # pragma: allowlist secret
+    )
+    result1 = user_crud.create_user(user1_data)
+    doc_tracker.track('users', result1["_id"])
+    assert result1["matricule"] == fixed_matricule, f"Expected matricule {fixed_matricule}, got {result1['matricule']}"
+    print(f"✓ Created first user with matricule: {fixed_matricule}")
+
+    # Verify the document is in the database
+    db_doc1 = mongo_access.users_collection.find_one({"email": "duptest.user1@example.com"})
+    assert db_doc1 is not None, "First user should exist in database"
+    assert db_doc1["matricule"] == fixed_matricule, "Database document should have the matricule"
+    print(f"✓ Verified first user persisted in database with matricule: {db_doc1['matricule']}")
+
+    # Attempt to create second user with the same mocked matricule
+    # This should trigger DuplicateKeyError from the unique index
+    user2_data = UserCreate(
+        email="duptest.user2@example.com",
+        prenom="Different",
+        nom="Person",
+        organism_id=org_id,
+        password="SecurePass123!"  # pragma: allowlist secret
+    )
+
+    # Catch the DuplicateResourceException and verify its properties
+    exception_caught = None
+    try:
+        result2 = user_crud.create_user(user2_data)
+        assert False, "Should have raised DuplicateResourceException for duplicate matricule"
+    except DuplicateResourceException as e:
+        exception_caught = e
+        print(f"✓ DuplicateResourceException caught as expected")
+
+    # Verify the exception has the correct HTTP status code (409)
+    assert exception_caught.status_code == status.HTTP_409_CONFLICT, \
+        f"Expected status 409, got {exception_caught.status_code}"
+    print(f"✓ Exception status code is 409 Conflict")
+
+    # Verify the user-facing message is specific to matricule (not generic)
+    assert exception_caught.message == "Matricule already exists", \
+        f"Expected message 'Matricule already exists', got '{exception_caught.message}'"
+    print(f"✓ User-facing message: '{exception_caught.message}'")
+
+    # Verify the server-side log details include the actual matricule value
+    assert fixed_matricule in exception_caught.log_details, \
+        f"Log details should include matricule {fixed_matricule}, got: {exception_caught.log_details}"
+    assert "duptest.user2@example.com" in exception_caught.log_details, \
+        f"Log details should include email, got: {exception_caught.log_details}"
+    print(f"✓ Server-side log details include matricule and email for tracing")
+
+    # Verify HTTPException conversion (what the API would return to client)
+    http_exc = exception_caught.to_http_exception()
+    assert http_exc.status_code == status.HTTP_409_CONFLICT, \
+        f"HTTPException should have status 409, got {http_exc.status_code}"
+    assert http_exc.detail == "Matricule already exists", \
+        f"HTTPException detail should be 'Matricule already exists', got '{http_exc.detail}'"
+    print(f"✓ HTTPException conversion correct (status=409, detail='Matricule already exists')")
+
+    # Verify second user was NOT created in database
+    db_doc2 = mongo_access.users_collection.find_one({"email": "duptest.user2@example.com"})
+    assert db_doc2 is None, "Second user should NOT exist in database (creation failed)"
+    print(f"✓ Verified second user was NOT persisted (creation correctly rejected)")
+
+    print(f"\n✓✓✓ TEST PASSED: Duplicate matricule returns 409 Conflict (not 500)")

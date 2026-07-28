@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 import datetime
-from pymongo.errors import PyMongoError
+from pymongo.errors import PyMongoError, DuplicateKeyError
 
 from app.crud.base_crud import BaseCRUD
 from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
@@ -80,6 +80,13 @@ class UserCRUD(BaseCRUD):
             result = self.db.insert_one(user_data_dict)
             user_data_dict["_id"] = result.inserted_id
             return user_data_dict
+        except DuplicateKeyError as e:
+            # Catch duplicate matricule (unique index violation on matricule field)
+            log_database_error("insert", "users_db", error="duplicate_matricule")
+            raise DuplicateResourceException(
+                "Matricule",
+                log_details=f"Duplicate matricule {matricule} during user creation for email {normalized_email}: {str(e)}"
+            )
         except PyMongoError as e:
             log_database_error("insert", "users_db", error=str(type(e).__name__))
             raise DatabaseException(
