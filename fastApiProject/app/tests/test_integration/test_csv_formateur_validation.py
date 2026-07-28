@@ -329,8 +329,11 @@ class TestFormateursValidationReValidationFlow:
         missing_formateur_email = "eventually.added@example.com"
         eleve_email = "student@example.com"
 
-        # Ensure formateur doesn't exist yet
-        mongo_access.users_collection.delete_many({"email": missing_formateur_email})
+        # Ensure formateur and eleve don't exist from previous test runs
+        mongo_access.users_collection.delete_many({"email": {"$in": [missing_formateur_email, eleve_email]}})
+
+        # Ensure group doesn't exist from previous test runs (any org, to catch stale data)
+        mongo_access.group_collection.delete_many({"name": "TestGroup"})
 
         # CSV with missing formateur
         csv_content = (
@@ -405,7 +408,7 @@ class TestFormateursValidationReValidationFlow:
         assert resp3_json.get("users", 0) >= 1, "Should have created at least one user (eleve)"
 
         # Track group created during import (scoped by name + organism_id)
-        group_docs = list(mongo_access.group_db.find({"name": "TestGroup", "organism_id": str(org_id)}))
+        group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(org_id)}))
         assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
         doc_tracker.track("group", group_docs[0]["_id"])
 
