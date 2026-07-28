@@ -304,10 +304,10 @@ def setup_test_users(mongo_access_session):
 
         # 2. Create test users
         test_users = [
-            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"], "organization_id": None},
-            {"email": "test.admin@test.com", "roles": ["Admin"], "organization_id": ID_ORG_TEST},
-            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST},
-            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST},
+            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"], "organization_id": None, "matricule": "TEST-SA-001"},
+            {"email": "test.admin@test.com", "roles": ["Admin"], "organization_id": ID_ORG_TEST, "matricule": "TEST-AD-001"},
+            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST, "matricule": "TEST-FO-001"},
+            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST, "matricule": "TEST-FM-001"},
         ]
 
         created_users = {}
@@ -322,7 +322,7 @@ def setup_test_users(mongo_access_session):
                 "roles": user["roles"],
                 # Store organism_id as ObjectId (None for SuperAdmin, ID_ORG_TEST for others)
                 "organism_id": user.get("organization_id"),
-                "matricule": "TEST-XX-001",  # Phase 3: Added to fixture
+                "matricule": user.get("matricule"),  # Distinct per role from test_users
                 "created_at": datetime.utcnow()
             }
             if "group_id" in user:
