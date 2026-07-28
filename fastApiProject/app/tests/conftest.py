@@ -284,6 +284,7 @@ def setup_test_users(mongo_access_session):
             "ville": "Test City",
             "code_postal": "00000",
             "contact": "test@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }, upsert=True)
         logger.info(f"✓ Created test organization: {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
@@ -321,6 +322,7 @@ def setup_test_users(mongo_access_session):
                 "roles": user["roles"],
                 # Store organism_id as ObjectId (None for SuperAdmin, ID_ORG_TEST for others)
                 "organism_id": user.get("organization_id"),
+                "matricule": "TEST-XX-001",  # Phase 3: Added to fixture
                 "created_at": datetime.utcnow()
             }
             if "group_id" in user:
