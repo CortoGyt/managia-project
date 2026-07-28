@@ -24,8 +24,7 @@ def superadmin_dependency():
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
-Paste the diff for test_multi_endpoints_integration.py (the org_code
-addition to test_create_organisme_returns_string_id's payload).        prenom="Super",
+        prenom="Super",
         nom="Admin",
         matricule="TEST-ADMIN-001",
         roles=["SuperAdmin"],
