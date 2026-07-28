@@ -171,7 +171,8 @@ class TestTransactionFallback:
         from app.services.base.transaction_helper import TransactionHelper
         from app.models.group_model import GroupCreate
         from app.models.session_model import SessionCreate
-        from datetime import datetime
+        from datetime import datetime, timedelta
+        from pymongo.errors import OperationFailure, ServerSelectionTimeoutError
 
         session_service = SessionService()
         helper = TransactionHelper(mongo_access_session.client)
@@ -203,11 +204,20 @@ class TestTransactionFallback:
 
                 assert group_id is not None, "Group creation should return an ID"
 
+                # Get a valid formateur_id from the database
+                formateur_user = mongo_access_session.users_db.find_one({"roles": "Formateur"}) or mongo_access_session.users_db.find_one({})
+                formateur_id = str(formateur_user["_id"]) if formateur_user else str(ObjectId())
+
                 # Verify service still creates sessions without replica set
+                start_time = datetime.utcnow()
+                end_time = start_time + timedelta(hours=2)
+
                 session_create = SessionCreate(
                     session_name="Fallback Test",
                     description="Testing fallback without replica set",
-                    start_time=datetime.utcnow(),
+                    start_time=start_time,
+                    end_time=end_time,
+                    formateur_id=formateur_id,
                     formateur_name="Test User",
                     organization_id=org_id_str,
                     group_id=group_id,
@@ -228,9 +238,9 @@ class TestTransactionFallback:
                         doc_tracker.track("sessions", _result_id)
 
                 assert result is not None, "Session creation should succeed even without replica set"
-        except Exception as e:
-            # If replica set check fails, that's okay - test the fallback behavior
-            pytest.skip(f"Replica set check failed: {e}")
+        except (OperationFailure, ServerSelectionTimeoutError) as e:
+            # Replica set check or connection failed — skip this test
+            pytest.skip(f"Replica set unavailable or connection failed: {e}")
 
     @pytest.mark.asyncio
     async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):

@@ -55,6 +55,17 @@ class TestGroupRBACWaveA:
         }
 
         try:
+            # 0. Clean up any stale test users with hardcoded emails (from prior test runs)
+            stale_emails = [
+                "test.groups.admin.a@test.org",
+                "test.groups.admin.b@test.org",
+                "test.groups.forme.a1@test.org",
+                "test.groups.forme.a2@test.org",
+                "test.groups.forme.b1@test.org",
+                "test.groups.forme.c1@test.org",
+            ]
+            mongo.users_collection.delete_many({"email": {"$in": stale_emails}})
+
             # 1. Create organizations ORG_B and ORG_C
             org_b_id = ObjectId()
             org_c_id = ObjectId()
