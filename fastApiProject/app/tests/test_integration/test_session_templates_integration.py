@@ -41,6 +41,9 @@ def superadmin_user(org_id):
     return UserDisplay(
         id=str(ObjectId()),
         email="superadmin@test.com",
+        prenom="Super",
+        nom="Admin",
+        matricule="SA-001",
         is_active=True,
         roles=["SuperAdmin"],
         organism_id=org_id,
@@ -53,6 +56,9 @@ def admin_user(org_id):
     return UserDisplay(
         id=str(ObjectId()),
         email="admin@test.com",
+        prenom="Admin",
+        nom="User",
+        matricule="ADM-001",
         is_active=True,
         roles=["Admin"],
         organism_id=org_id,
@@ -65,6 +71,9 @@ def other_admin_user(other_org_id):
     return UserDisplay(
         id=str(ObjectId()),
         email="other_admin@test.com",
+        prenom="Other",
+        nom="Admin",
+        matricule="ADM-002",
         is_active=True,
         roles=["Admin"],
         organism_id=other_org_id,
@@ -77,6 +86,9 @@ def formateur_user(org_id):
     return UserDisplay(
         id=str(ObjectId()),
         email="formateur@test.com",
+        prenom="Form",
+        nom="Ateur",
+        matricule="FMT-001",
         is_active=True,
         roles=["Formateur"],
         organism_id=org_id,

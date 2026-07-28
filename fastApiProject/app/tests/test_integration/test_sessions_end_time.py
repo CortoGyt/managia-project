@@ -41,7 +41,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 20, 9, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 1, 20, 11, 0, 0, tzinfo=timezone.utc)
@@ -82,7 +82,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         same_time = datetime(2025, 1, 21, 10, 0, 0, tzinfo=timezone.utc)
 
@@ -127,7 +127,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 22, 14, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 1, 22, 12, 0, 0, tzinfo=timezone.utc)  # 2 hours BEFORE start
@@ -172,7 +172,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 23, 9, 0, 0, tzinfo=timezone.utc)
 
@@ -209,7 +209,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 2, 1, 9, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 2, 4, 17, 0, 0, tzinfo=timezone.utc)  # 3.5 days later
@@ -247,7 +247,7 @@ class TestEndTimeValidation:
         if not formateur_id:
             pytest.skip("Formateur user not available")
 
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 2, 5, 10, 30, 45, tzinfo=timezone.utc)
         end = datetime(2025, 2, 5, 10, 30, 46, tzinfo=timezone.utc)  # 1 second later
