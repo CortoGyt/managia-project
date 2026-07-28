@@ -393,7 +393,8 @@ class TestOrganismeEndpoints:
                 "adresse": "123 Test St",
                 "ville": "Test City",
                 "code_postal": "12345",
-                "contact": "test@test.org"
+                "contact": "test@test.org",
+                "org_code": "TESTORG"
             }
         )
         assert response.status_code == 201, f"Expected 201, got {response.status_code}: {response.text}"
