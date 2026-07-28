@@ -108,6 +108,7 @@ class UserDisplay(UserBase):
     Model for API responses.
     - Includes user ID
     - Excludes hashed_password from serialization
+    - matricule is optional (handles legacy users without matricule field)
     """
     model_config = ConfigDict(
         populate_by_name=True,
@@ -126,6 +127,7 @@ class UserDisplay(UserBase):
 
     hashed_password: str = Field(default="", exclude=True)
     id: Optional[str] = Field(default=None, alias="_id")
+    matricule: Optional[str] = None
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
