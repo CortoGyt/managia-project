@@ -17,7 +17,7 @@ class UserBase(BaseModel):
     ✅ CLEANED UP User model - Phase 1 Cleanup
 
     CHANGES:
-    - ❌ REMOVED: group_id — users NO LONGER have direct group reference
+    - ❌ REMOVED: group_id users NO LONGER have direct group reference
 
     REASON: Users can be in multiple groups (via group_db.membres[])
     This is the multi-group foundation for future features.
@@ -50,6 +50,10 @@ class UserBase(BaseModel):
         ...,
         description="User's last name (required)"
     )
+    matricule: str = Field(
+        ...,
+        description="Unique user matricule (server-generated, format: ORG_CODE-INITIALS-###)"
+    )
     # ❌ group_id REMOVED — See comment above
 
     @field_validator('organism_id', mode='before')
@@ -81,10 +85,12 @@ class UserCreate(UserBase):
     """
     Model for user creation.
     - password is optional (defaults to "PENDING" for CSV imports)
+    - matricule is optional at input (None), will be server-generated in UserCRUD.create_user()
     - User receives reset link to set their own password
     """
     hashed_password: str = "PENDING"
     password: Optional[str] = None
+    matricule: Optional[str] = None  # Override to make not required at construction; server-generated only
 
     @field_validator('password')
     def validate_password_field(cls, value: str) -> str:

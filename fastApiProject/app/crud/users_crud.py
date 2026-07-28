@@ -9,6 +9,7 @@ from app.core.logger import get_logger
 from app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
 from app.core.error_handler import log_security_event, log_database_error
 from app.utils.id_utils import to_object_id
+from app.utils.counter_utils import generate_matricule
 
 logger = get_logger(__name__)
 
@@ -45,6 +46,35 @@ class UserCRUD(BaseCRUD):
             user_data_dict["organism_id"] = to_object_id(user_data_dict["organism_id"])
         if user_data_dict.get("group_id"):
             user_data_dict["group_id"] = to_object_id(user_data_dict["group_id"])
+
+        # Generate matricule based on org_code and user initials
+        if not user_data_dict.get("organism_id"):
+            # SuperAdmin case: no organization (None or empty string)
+            org_code = "SYSADMIN"
+        else:
+            # Fetch organisme to get org_code
+            organism_id = user_data_dict["organism_id"]
+            organisme_col = self.mongo_access.db["organismes_db"]
+            organisme_doc = organisme_col.find_one({"_id": organism_id})
+
+            if not organisme_doc:
+                log_database_error("lookup", "organismes_db", error="organisme_not_found")
+                raise ResourceNotFoundException(
+                    "Organisme",
+                    log_details=f"Organisme not found for ID: {organism_id}"
+                )
+
+            org_code = organisme_doc.get("org_code")
+            if not org_code:
+                log_database_error("lookup", "organismes_db", error="org_code_missing")
+                raise ValueError(f"Organisme {organism_id} has no org_code")
+
+        # Generate matricule (uses atomic counter for sequence number)
+        prenom = user_data_dict.get("prenom", "")
+        nom = user_data_dict.get("nom", "")
+        matricule = generate_matricule(org_code, prenom, nom)
+        user_data_dict["matricule"] = matricule
+        logger.info(f"Generated matricule {matricule} for user {normalized_email} at org {org_code}")
 
         try:
             result = self.db.insert_one(user_data_dict)

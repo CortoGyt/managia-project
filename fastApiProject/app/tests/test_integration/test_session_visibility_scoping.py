@@ -64,6 +64,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "ville": "Test City B",
                 "code_postal": "00001",
                 "contact": "testb@test.org",
+                "org_code": "TESTORG",
                 "created_at": datetime.utcnow()
             },
             {
@@ -73,6 +74,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "ville": "Test City C",
                 "code_postal": "00002",
                 "contact": "testc@test.org",
+                "org_code": "TESTORG",
                 "created_at": datetime.utcnow()
             }
         ])
@@ -98,6 +100,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "prenom": "Formateur2",
             "roles": ["Formateur"],
             "organism_id": ID_ORG_TEST,  # Still org_a
+            "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow()
         })
         doc_tracker.track("users", formateur_2_id)
@@ -115,6 +118,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "prenom": "Formateur3",
             "roles": ["Formateur"],
             "organism_id": org_b_id,  # org_b
+            "matricule": "TEST-XX-002",
             "created_at": datetime.utcnow()
         })
         doc_tracker.track("users", formateur_3_id)
@@ -132,6 +136,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "prenom": "AdminB",
             "roles": ["Admin"],
             "organism_id": org_b_id,
+            "matricule": "TEST-XX-003",
             "created_at": datetime.utcnow()
         })
         doc_tracker.track("users", admin_b_id)
@@ -149,6 +154,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "prenom": "FormeA",
             "roles": ["Formé"],
             "organism_id": ID_ORG_TEST,
+            "matricule": "TEST-XX-004",
             "created_at": datetime.utcnow()
         })
         doc_tracker.track("users", forme_a_id)
@@ -166,6 +172,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "prenom": "FormeB",
             "roles": ["Formé"],
             "organism_id": org_b_id,
+            "matricule": "TEST-XX-005",
             "created_at": datetime.utcnow()
         })
         doc_tracker.track("users", forme_b_id)

@@ -15,6 +15,7 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
         "ville": "Testville",
         "code_postal": "00000",
         "contact": "contact@test.org",
+        "org_code": "TESTORG",
         "created_at": datetime.utcnow()
     }
     res = mongo_access.organismes_collection.insert_one(org)
@@ -53,6 +54,7 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
         "roles": ["Formateur"],
         "is_active": True,
         "organism_id": ObjectId(org_id),
+        "matricule": "TEST-XX-001",
         "created_at": datetime.utcnow(),
     }
     res_user = mongo_access.users_collection.insert_one(formateur_doc)

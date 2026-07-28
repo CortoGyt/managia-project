@@ -67,6 +67,7 @@ class TestGroupRBACWaveA:
                     "ville": "Test City B",
                     "code_postal": "00001",
                     "contact": "testb@test.org",
+                    "org_code": "TESTORG",
                     "created_at": datetime.utcnow()
                 },
                 {
@@ -76,6 +77,7 @@ class TestGroupRBACWaveA:
                     "ville": "Test City C",
                     "code_postal": "00002",
                     "contact": "testc@test.org",
+                    "org_code": "TESTORG",
                     "created_at": datetime.utcnow()
                 }
             ])
@@ -96,6 +98,7 @@ class TestGroupRBACWaveA:
                 "prenom": "AdminA",
                 "roles": ["Admin"],
                 "organism_id": ID_ORG_TEST,
+                "matricule": "TEST-XX-001",
                 "created_at": datetime.utcnow()
             })
             doc_tracker.track("users", admin_a_id)
@@ -113,6 +116,7 @@ class TestGroupRBACWaveA:
                 "prenom": "AdminB",
                 "roles": ["Admin"],
                 "organism_id": org_b_id,
+                "matricule": "TEST-XX-002",
                 "created_at": datetime.utcnow()
             })
             doc_tracker.track("users", admin_b_id)
@@ -130,6 +134,7 @@ class TestGroupRBACWaveA:
                 "prenom": "FormeA1",
                 "roles": ["Formé"],
                 "organism_id": ID_ORG_TEST,
+                "matricule": "TEST-XX-003",
                 "created_at": datetime.utcnow()
             })
             doc_tracker.track("users", forme_a_1_id)
@@ -146,6 +151,7 @@ class TestGroupRBACWaveA:
                 "prenom": "FormeA2",
                 "roles": ["Formé"],
                 "organism_id": ID_ORG_TEST,
+                "matricule": "TEST-XX-004",
                 "created_at": datetime.utcnow()
             })
             doc_tracker.track("users", forme_a_2_id)
@@ -163,6 +169,7 @@ class TestGroupRBACWaveA:
                 "prenom": "FormeB1",
                 "roles": ["Formé"],
                 "organism_id": org_b_id,
+                "matricule": "TEST-XX-005",
                 "created_at": datetime.utcnow()
             })
             doc_tracker.track("users", forme_b_1_id)
@@ -180,6 +187,7 @@ class TestGroupRBACWaveA:
                 "prenom": "FormeC1",
                 "roles": ["Formé"],
                 "organism_id": org_c_id,
+                "matricule": "TEST-XX-006",
                 "created_at": datetime.utcnow()
             })
             doc_tracker.track("users", forme_c_1_id)

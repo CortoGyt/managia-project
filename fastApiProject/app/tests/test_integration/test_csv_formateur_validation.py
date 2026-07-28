@@ -36,6 +36,7 @@ class TestFormateursValidationInPreview:
             "ville": "Testville",
             "code_postal": "00000",
             "contact": "contact@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
@@ -53,6 +54,7 @@ class TestFormateursValidationInPreview:
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
+            "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
         formateur2 = {
@@ -62,6 +64,7 @@ class TestFormateursValidationInPreview:
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
+            "matricule": "TEST-XX-002",
             "created_at": datetime.utcnow(),
         }
 
@@ -110,6 +113,7 @@ class TestFormateursValidationInPreview:
             "ville": "Testville",
             "code_postal": "00000",
             "contact": "contact@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
@@ -125,6 +129,7 @@ class TestFormateursValidationInPreview:
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
+            "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
         res = mongo_access.users_collection.insert_one(formateur_doc)
@@ -199,6 +204,7 @@ class TestFormateursValidationInPreview:
             "ville": "Testville",
             "code_postal": "00000",
             "contact": "contact@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
@@ -250,6 +256,7 @@ class TestFormateursValidationInPreview:
             "ville": "Testville",
             "code_postal": "00000",
             "contact": "contact@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
@@ -312,6 +319,7 @@ class TestFormateursValidationReValidationFlow:
             "ville": "Testville",
             "code_postal": "00000",
             "contact": "contact@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
@@ -355,6 +363,7 @@ class TestFormateursValidationReValidationFlow:
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
+            "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
         res_formateur = mongo_access.users_collection.insert_one(formateur_doc)
@@ -427,6 +436,7 @@ class TestFormateursValidationReValidationFlow:
             "ville": "Testville",
             "code_postal": "00000",
             "contact": "contact@test.org",
+            "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
@@ -471,6 +481,7 @@ class TestFormateursValidationReValidationFlow:
             "roles": ["Formateur"],
             "is_active": True,
             "organism_id": org_id,
+            "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
         res1 = mongo_access.users_collection.insert_one(formateur_doc)

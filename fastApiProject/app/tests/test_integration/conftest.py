@@ -145,9 +145,10 @@ def org_id_str():
 @pytest.fixture
 def db_user_factory(mongo_access, doc_tracker):
     """Factory to create test users in MongoDB, auto-cleaned up after test."""
-    def _create_user(email=None, roles=None, password="TestPassword123!", **kwargs):  # pragma: allowlist secret
+    def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
         roles = roles or ["Formé"]
+        matricule = matricule or "TEST-XX-001"
 
         user_data = {
             "email": email,
@@ -158,6 +159,7 @@ def db_user_factory(mongo_access, doc_tracker):
             "is_configured": True,
             "roles": roles,
             "organization_id": ID_ORG_TEST,
+            "matricule": matricule,
             "created_at": datetime.utcnow(),
             **kwargs
         }
@@ -174,8 +176,9 @@ def db_user_factory(mongo_access, doc_tracker):
 @pytest.fixture
 def db_organisme_factory(mongo_access, doc_tracker):
     """Factory to create test organismes in MongoDB, auto-cleaned up after test."""
-    def _create_organisme(nom=None, **kwargs):
+    def _create_organisme(nom=None, org_code=None, **kwargs):
         nom = nom or f"Test Org {ObjectId()}"
+        org_code = org_code or "TESTORG"
 
         organisme_data = {
             "nom": nom,
@@ -183,6 +186,7 @@ def db_organisme_factory(mongo_access, doc_tracker):
             "ville": "Test City",
             "code_postal": "00000",
             "contact": "test@test.org",
+            "org_code": org_code,
             "created_at": datetime.utcnow(),
             **kwargs
         }

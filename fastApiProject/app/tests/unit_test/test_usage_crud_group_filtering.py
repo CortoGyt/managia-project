@@ -34,7 +34,7 @@ class TestUsageCRUDGroupFiltering:
         user1_id = ObjectId()
         user2_id = ObjectId()
 
-        org = {"_id": org_id, "nom": "Test Org"}
+        org = {"_id": org_id, "nom": "Test Org", "org_code": "TESTORG"}
         mongo_access_session.organismes_collection.insert_one(org)
         doc_tracker.track("organismes", org_id)
 
@@ -45,7 +45,8 @@ class TestUsageCRUDGroupFiltering:
             "nom": "Admin",
             "prenom": "Test",
             "roles": ["Admin"],
-            "organism_id": org_id
+            "organism_id": org_id,
+            "matricule": "TEST-XX-001"
         }
         mongo_access_session.users_collection.insert_one(admin)
         doc_tracker.track("users", admin_id)
@@ -57,7 +58,8 @@ class TestUsageCRUDGroupFiltering:
             "nom": "User1",
             "prenom": "Test",
             "roles": ["Formé"],
-            "organism_id": org_id
+            "organism_id": org_id,
+            "matricule": "TEST-XX-002"
         }
         user2 = {
             "_id": user2_id,
@@ -65,7 +67,8 @@ class TestUsageCRUDGroupFiltering:
             "nom": "User2",
             "prenom": "Test",
             "roles": ["Formé"],
-            "organism_id": org_id
+            "organism_id": org_id,
+            "matricule": "TEST-XX-003"
         }
         mongo_access_session.users_collection.insert_many([user1, user2])
         doc_tracker.track("users", user1_id)
@@ -129,7 +132,7 @@ class TestUsageCRUDGroupFiltering:
         group_id = ObjectId()
         user_id = ObjectId()
 
-        org = {"_id": org_id, "nom": "Org"}
+        org = {"_id": org_id, "nom": "Org", "org_code": "TESTORG"}
         mongo_access_session.organismes_collection.insert_one(org)
         doc_tracker.track("organismes", org_id)
 
@@ -139,7 +142,8 @@ class TestUsageCRUDGroupFiltering:
             "nom": "User",
             "prenom": "Test",
             "roles": ["Formé"],
-            "organism_id": org_id
+            "organism_id": org_id,
+            "matricule": "TEST-XX-001"
         }
         mongo_access_session.users_collection.insert_one(user)
         doc_tracker.track("users", user_id)

@@ -189,9 +189,10 @@ def org_id_str():
 @pytest.fixture
 def db_user_factory(mongo_access, doc_tracker):
     """Factory to create test users in MongoDB, auto-cleaned up after test."""
-    def _create_user(email=None, roles=None, password="TestPassword123!", **kwargs):  # pragma: allowlist secret
+    def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
         roles = roles or ["Formé"]
+        matricule = matricule or "TEST-XX-001"
 
         user_data = {
             "email": email,
@@ -202,6 +203,7 @@ def db_user_factory(mongo_access, doc_tracker):
             "is_configured": True,
             "roles": roles,
             "organization_id": ID_ORG_TEST,
+            "matricule": matricule,
             "created_at": datetime.utcnow(),
             **kwargs
         }

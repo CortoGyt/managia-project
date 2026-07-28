@@ -9,7 +9,7 @@ import io
 from datetime import datetime
 from bson import ObjectId
 import pytest
-from app.tests.conftest import track_users_by_email
+from app.tests.conftest import track_users_by_email, ID_ORG_TEST
 
 
 @pytest.fixture
@@ -40,10 +40,13 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     alice_email = "alice@example.com"
     bob_email = "bob@example.com"
 
-    # Clean up any existing users
+    # Clean up any existing users and groups from previous tests
     mongo_access.users_collection.delete_many(
         {"email": {"$in": [formateur_email, alice_email, bob_email]}}
     )
+    # Delete all TestGroups (scoped delete is sufficient going forward, but blanket
+    # delete clears any orphaned groups with different org_ids from earlier runs)
+    mongo_access.group_collection.delete_many({"name": "TestGroup"})
 
     # ========== STEP 1: FIRST IMPORT - Should succeed ==========
     print("\n=== STEP 1: First CSV import (should succeed) ===")
@@ -64,8 +67,8 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
             "is_active": True,
             "is_configured": True,
             "roles": ["Formateur"],
-            "organism_id": ObjectId("6a324fb524b5c03531c00591"),
-            "group_id": ObjectId("6a324fb524b5c03531c00591"),
+            "organism_id": ID_ORG_TEST,
+            "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
         result = mongo_access.users_collection.insert_one(formateur_doc)
@@ -95,9 +98,9 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     assert confirm_data1.get("users", 0) >= 2, f"Expected at least 2 users created, got {confirm_data1.get('users')}"
 
     # Track group created during import (scoped by name + organism_id to avoid orphans)
-    org_id = ObjectId("6a324fb524b5c03531c00591")
-    group_docs = list(mongo_access.group_db.find({"name": "TestGroup", "organism_id": str(org_id)}))
-    assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
+    # Use ID_ORG_TEST which is the authenticated_client's organization
+    group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
+    assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}"
     doc_tracker.track("group", group_docs[0]["_id"])
 
     # Track all created users for cleanup (includes formateur + students)
@@ -172,6 +175,9 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
     mongo_access.users_collection.delete_many(
         {"email": {"$in": [formateur_email, dup_email]}}
     )
+    # Delete all TestGroups (scoped delete is sufficient going forward, but blanket
+    # delete clears any orphaned groups with different org_ids from earlier runs)
+    mongo_access.group_collection.delete_many({"name": "TestGroup"})
 
     # Create formateur
     formateur_doc = {
@@ -182,8 +188,8 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
         "is_active": True,
         "is_configured": True,
         "roles": ["Formateur"],
-        "organism_id": ObjectId("6a324fb524b5c03531c00591"),
-        "group_id": ObjectId("6a324fb524b5c03531c00591"),
+        "organism_id": ID_ORG_TEST,
+        "matricule": "TEST-XX-001",
         "created_at": datetime.utcnow(),
     }
     result = mongo_access.users_collection.insert_one(formateur_doc)
