@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Dict, List, Any
 
 from fastapi import APIRouter, HTTPException, Security, status, Query
 from bson import ObjectId
@@ -7,7 +8,46 @@ from app.api.dependencies import get_current_user, require_roles
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
 from app.services.session_service import SessionService
 from app.services.model_rights_resolver import resolve_model_rights
+from app.services.model_service import ModelService
 from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
+
+
+def group_models_by_type(enriched_models: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Pure function: Group models by type, omit empty type keys.
+
+    Args:
+        enriched_models: List of dicts, each with keys:
+            - model_id (str)
+            - type (str: 'text', 'image', or 'video')
+            - display_name (str)
+            - (any other fields passed through unchanged)
+
+    Returns:
+        Dict mapping type to list of models. Example:
+            {
+                "text": [
+                    {"model_id": "gpt-4o-mini", "display_name": "GPT-4o Mini"},
+                    {"model_id": "mistral-small", "display_name": "Mistral Small"}
+                ],
+                "video": [
+                    {"model_id": "amazon-nova-reel-1-0", "display_name": "Amazon Nova Reel 1.0"}
+                ]
+            }
+
+        Empty types are omitted (e.g., if no image models, "image" key absent).
+        If enriched_models is empty, returns {} (empty dict, not None).
+    """
+    grouped = {}
+    for model in enriched_models:
+        model_type = model.get("type", "text")
+        if model_type not in grouped:
+            grouped[model_type] = []
+        grouped[model_type].append(model)
+    return grouped
 
 
 router = APIRouter()
@@ -209,4 +249,111 @@ async def get_model_rights(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error resolving model rights: {str(e)}"
+        )
+
+
+@router.get("/available-models", tags=["model-rights"])
+async def get_available_models(
+    timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
+    current_user=Security(get_current_user)
+) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Resolve available AI models for the authenticated user at a given timestamp, grouped by type.
+
+    Workflow:
+    1. Parse timestamp (default to now)
+    2. Call resolve_model_rights() for current user to get Set[str] of accessible model_ids
+    3. Batch-query models_config_db to get {model_id, type, display_name} for each
+    4. Call group_models_by_type() to organize into type-keyed structure
+    5. Return grouped dict with empty types omitted
+
+    Query params:
+    - timestamp (optional): ISO-8601 datetime. Defaults to current time.
+
+    Returns:
+    - Dict with type keys ("text", "image", "video"), each mapping to list of
+      {model_id, display_name} objects. Empty types omitted.
+      If no models resolved, returns empty dict {}.
+      Example response:
+      {
+        "text": [
+          {"model_id": "gpt-4o-mini", "display_name": "GPT-4o Mini"},
+          {"model_id": "mistral-small", "display_name": "Mistral Small"}
+        ],
+        "video": [
+          {"model_id": "amazon-nova-reel-1-0", "display_name": "Amazon Nova Reel 1.0"}
+        ]
+      }
+
+    Auth:
+    - Authenticated user (current_user is required)
+    - Returns models accessible to the calling user only (not queryable for other users)
+
+    Raises:
+    - HTTPException 400 if timestamp format invalid
+    - HTTPException 500 if DB query fails
+    """
+    try:
+        # Parse timestamp if provided, otherwise use current time
+        if timestamp:
+            # Handle both ISO format with and without timezone info
+            try:
+                ts = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            except ValueError:
+                ts = datetime.fromisoformat(timestamp)
+        else:
+            ts = datetime.utcnow()
+
+        # Get MongoDB database from connector
+        mongo = MongoAccess()
+        db = mongo.db
+
+        # Resolve model rights for current user
+        user_id = str(current_user.id)
+        model_ids = resolve_model_rights(
+            user_id=user_id,
+            timestamp=ts,
+            db_client=db
+        )
+
+        # Early exit if no models
+        if not model_ids:
+            return {}
+
+        # Get all active models with type/display_name filled from FALLBACK_MODELS
+        model_service = ModelService()
+        all_active_models = model_service.get_active_models()
+
+        # Filter to only those in model_ids, and validate type with logging
+        enriched_models = []
+        for model in all_active_models:
+            if model.get("model_id") in model_ids:
+                model_type = model.get("type")
+
+                # Log warning if type is missing or unexpected
+                if not model_type or model_type not in ("text", "image", "video"):
+                    logger.warning(
+                        f"Model {model.get('model_id')}: type field missing or invalid "
+                        f"(got {repr(model_type)}), defaulting to 'text'"
+                    )
+                    model_type = "text"
+
+                enriched_models.append({
+                    "model_id": model.get("model_id"),
+                    "type": model_type,
+                    "display_name": model.get("display_name", model.get("model_id"))
+                })
+
+        # Group and return
+        return group_models_by_type(enriched_models)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid timestamp format: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error resolving available models: {str(e)}"
         )

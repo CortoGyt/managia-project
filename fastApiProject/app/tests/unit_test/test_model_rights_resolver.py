@@ -475,3 +475,71 @@ class TestResolveModelRights:
 
         result = resolve_model_rights(user_id, timestamp, mock_db_client)
         assert result == set()
+
+
+@pytest.mark.unit
+class TestGroupModelsByType:
+    """Unit tests for the group_models_by_type() pure function (no DB calls, no fixtures)"""
+
+    def test_group_models_by_type_normal_grouping(self):
+        """Test grouping with models of different types."""
+        from app.api.endpoints.sessions import group_models_by_type
+
+        enriched_models = [
+            {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
+            {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"},
+            {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"},
+            {"model_id": "amazon-nova-reel-1-0", "type": "video", "display_name": "Amazon Nova Reel 1.0"}
+        ]
+
+        result = group_models_by_type(enriched_models)
+
+        assert "text" in result
+        assert "image" in result
+        assert "video" in result
+        assert len(result["text"]) == 2
+        assert len(result["image"]) == 1
+        assert len(result["video"]) == 1
+        assert result["text"][0]["model_id"] == "gpt-4o-mini"
+        assert result["image"][0]["model_id"] == "dall-e-3"
+
+    def test_group_models_by_type_empty_input(self):
+        """Test that empty input returns empty dict."""
+        from app.api.endpoints.sessions import group_models_by_type
+
+        result = group_models_by_type([])
+
+        assert result == {}
+        assert isinstance(result, dict)
+
+    def test_group_models_by_type_single_type(self):
+        """Test input with only one type returns single-key dict."""
+        from app.api.endpoints.sessions import group_models_by_type
+
+        enriched_models = [
+            {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
+            {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"}
+        ]
+
+        result = group_models_by_type(enriched_models)
+
+        assert len(result) == 1
+        assert "text" in result
+        assert len(result["text"]) == 2
+
+    def test_group_models_by_type_omits_empty_types(self):
+        """Test that types with no models are omitted from result."""
+        from app.api.endpoints.sessions import group_models_by_type
+
+        enriched_models = [
+            {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
+            {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"}
+        ]
+
+        result = group_models_by_type(enriched_models)
+
+        # Result should have text and image, but NOT video
+        assert "text" in result
+        assert "image" in result
+        assert "video" not in result
+        assert len(result) == 2
