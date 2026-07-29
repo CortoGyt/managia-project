@@ -8,6 +8,7 @@ import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Came
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
+import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 
 const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
@@ -17,6 +18,7 @@ interface Route {
     icon: any;
     color: string;
     adminOnly?: boolean;
+    requiredModelType?: 'text' | 'image' | 'video';
 }
 
 const routes: Route[] = [
@@ -31,18 +33,21 @@ const routes: Route[] = [
         href: "/conversation",
         icon: MessageSquare,
         color: "text-violet-500",
+        requiredModelType: 'text',
     },
     {
         label: "Image Generator",
         href: "/imagegenerator",
         icon: Camera,
         color: "text-blue-500",
+        requiredModelType: 'image',
     },
     {
         label: "Video Generator",
         href: "/videogenerator",
         icon: Clapperboard,
         color: "text-orange-500",
+        requiredModelType: 'video',
     },
     {
         label: "Docs",
@@ -62,6 +67,10 @@ const Sidebar = () => {
     const pathname = usePathname();
     const [mounted, setMounted] = useState(false);
     const { user } = useUser();
+    const { availableModels, hasFetched } = useAvailableModels();
+
+    // DIAGNOSTIC: Log context values every render
+    console.log('[Sidebar] availableModels:', availableModels, 'hasFetched:', hasFetched);
 
     useEffect(() => {
         setMounted(true);
@@ -71,11 +80,27 @@ const Sidebar = () => {
 
     // Filter routes based on user role
     const visibleRoutes = routes.filter(route => {
+        // Admin-only check (unchanged)
         if (route.adminOnly) {
             return user?.roles?.some(role =>
                 ["SuperAdmin", "Admin", "Formateur"].includes(role)
             );
         }
+
+        // Model-type check (new logic)
+        // Only hide if we've successfully fetched AND the type is confirmed unavailable
+        if (route.requiredModelType) {
+            // If fetch not yet successful (loading or error), show the route
+            if (!hasFetched) {
+                console.log(`  [${route.label}] hasFetched=false, showing route (loading state)`);
+                return true;
+            }
+            // After successful fetch, only show if that model type is available
+            const isAvailable = route.requiredModelType in availableModels;
+            console.log(`  [${route.label}] requires '${route.requiredModelType}', available=${isAvailable}, availableModels keys:`, Object.keys(availableModels));
+            return isAvailable;
+        }
+
         return true;
     });
 

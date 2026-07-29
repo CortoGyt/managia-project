@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/darkmode/theme-provider';
 import { UserProvider } from '@/components/user/UserContext';
+import { AvailableModelsProvider } from '@/components/providers/AvailableModelsContext';
 import { LayoutProps } from '@/types';
 import { PromptProvider } from '@/src/hooks/PromptContext';
 import { QueryProvider } from '@/components/providers/QueryProvider';
@@ -29,9 +30,11 @@ export default function RootLayout({ children }: LayoutProps) {
         >
           <QueryProvider>
             <UserProvider>
-              <PromptProvider>
-                {children}
-              </PromptProvider>
+              <AvailableModelsProvider>
+                <PromptProvider>
+                  {children}
+                </PromptProvider>
+              </AvailableModelsProvider>
             </UserProvider>
           </QueryProvider>
         </ThemeProvider>
