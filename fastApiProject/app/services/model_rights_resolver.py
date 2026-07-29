@@ -134,7 +134,6 @@ def resolve_model_rights(
         # Convert group_id to ObjectId for lookup if needed
         try:
             if isinstance(group_id, str):
-                from bson import ObjectId
                 group_id_obj = ObjectId(group_id)
             else:
                 group_id_obj = group_id
@@ -150,8 +149,7 @@ def resolve_model_rights(
 
         # Check if user is in group membres
         membres = group.get("membres", [])
-        user_in_group = user_id in membres
-        logger.info(f"  User {user_id} in group? {user_in_group} (membres: {membres})")
+        logger.info(f"  User {user_id} in group? {user_id in membres} (membres: {membres})")
         if user_id not in membres:
             logger.info(
                 f"  User {user_id} not in group {group_id}, skipping"
