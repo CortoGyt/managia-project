@@ -102,6 +102,23 @@ If you write code that moves organization context from a User/Group into a Sessi
 
 **Status:** Clean 2-bucket split, no model contains both field names. No refactoring needed; document this constraint for maintainers.
 
+## Real user data and credentials — always confirm first
+
+- **Never write to `users_db` (or any collection touching real, non-synthetic accounts) without
+  pasting the exact command/query for explicit approval first** — this applies even during
+  debugging, "quick tests," manual verification, or read-only-seeming investigation tasks. If a
+  verification or debugging step seems to require creating, resetting, or logging in as a real
+  account, STOP and propose the exact operation instead of running it.
+- This rule has no "seems trivial" exception. A one-off password reset, a login attempt via script,
+  or a "let me just check by doing X" action all require the same approval step as a full migration.
+- If a task is scoped as investigation/verification only, treat any write operation discovered to be
+  necessary as an explicit trigger to stop and ask — do not silently expand scope to "make the
+  verification work."
+- When reporting on database state (current values, what changed, timelines), always distinguish
+  clearly between what you personally executed in this session (with the exact command) versus what
+  you're inferring from evidence — never blend the two into a single narrative without flagging which
+  is which.
+
 ## Boundaries — do not touch
 - **Never modify production configuration, environment variables, or deployment files.**
 - Never read, print, log, or suggest values for secrets/credentials (SSM parameters, `.env` files, API keys).
