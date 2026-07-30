@@ -6,7 +6,6 @@ import Link from 'next/link';
 import General from '@/components/settings/dashboard/general';
 import CreateSessionForm from '@/components/settings/dashboard/Inscription-Form';
 import ActiveSessions from '@/components/settings/dashboard/fetchSessions';
-import Organizations from '@/components/settings/dashboard/organisations';
 import Support from '@/components/settings/dashboard/support';
 import Advanced from '@/components/settings/dashboard/advanced';
 import ModelsConfig from '@/components/settings/dashboard/models-config';
@@ -42,8 +41,6 @@ const Dashboard: React.FC = () => {
         return <SuperAdminSessionsManagement />;
       case 'sessions-management-admin':
         return <AdminSessionsManagement />;
-      case 'organizations':
-        return <Organizations />;
       case 'templates':
         return <TemplatesManagement />;
       case 'support':
@@ -77,7 +74,7 @@ const Dashboard: React.FC = () => {
             <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
-            <Link href="?section=organizations" className="hover:font-semibold">Gestion des Organismes</Link>
+            <Link href="/organizations" className="hover:font-semibold">Gestion des Organismes</Link>
             <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles</Link>
             <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
