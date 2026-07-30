@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Download, Users, Building2, Users2 } from "lucide-react";
+import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders } from 'lucide-react';
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -81,6 +81,13 @@ const routes: Route[] = [
         href: "/groups",
         icon: Users2,
         color: "text-purple-500",
+        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
+    },
+    {
+        label: "Gestion des Modèles",
+        href: "/models",
+        icon: Sliders,
+        color: "text-indigo-500",
         allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
 ];

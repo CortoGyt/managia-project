@@ -62,8 +62,14 @@ const ModelsConfig = () => {
   };
 
   useEffect(() => {
-    fetchModels();
-  }, []);
+    if (currentUser?.roles?.includes("SuperAdmin")) {
+      fetchModels();
+    }
+  }, [currentUser]);
+
+  if (!currentUser || !["SuperAdmin"].includes(currentUser.roles?.[0])) {
+    return null;
+  }
 
   const handleToggleModel = (model: Model) => {
     if (model.is_active) {
