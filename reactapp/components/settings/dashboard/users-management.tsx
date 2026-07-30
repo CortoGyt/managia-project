@@ -45,6 +45,7 @@ const UsersManagementContent: React.FC = () => {
   const [showImportCSV, setShowImportCSV] = useState(false);
   const [groupSearch, setGroupSearch] = useState("");
   const [showGroupSuggestions, setShowGroupSuggestions] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
 
   const [formData, setFormData] = useState({
     email: "",
@@ -540,6 +541,15 @@ const UsersManagementContent: React.FC = () => {
 
       {!showImportCSV && !isLoading && users.length > 0 && (
         <Card className="overflow-hidden">
+          <div className="p-4 border-b">
+            <Input
+              type="text"
+              placeholder="Rechercher (email, nom, prénom, matricule)"
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+            />
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-100 dark:bg-gray-900 border-b">
@@ -554,7 +564,17 @@ const UsersManagementContent: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {users.map((user) => (
+                {(() => {
+                  const filteredUsers = users.filter(user => {
+                    const query = userSearch.toLowerCase();
+                    return (
+                      user.email?.toLowerCase().includes(query) ||
+                      user.nom?.toLowerCase().includes(query) ||
+                      user.prenom?.toLowerCase().includes(query) ||
+                      user.matricule?.toLowerCase().includes(query)
+                    );
+                  });
+                  return filteredUsers.map((user) => (
                   <tr key={user.email} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800">
                     <td className="px-6 py-4">
                       {editingId === user.email ? (
@@ -707,7 +727,8 @@ const UsersManagementContent: React.FC = () => {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  ));
+                })()}
               </tbody>
             </table>
           </div>
