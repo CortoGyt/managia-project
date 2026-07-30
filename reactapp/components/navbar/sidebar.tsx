@@ -23,7 +23,7 @@ interface Route {
 
 const routes: Route[] = [
     {
-        label: "Dashboard",
+        label: "Accueil",
         href: "/dashboard",
         icon: LayoutDashboardIcon,
         color: "text-sky-500",
