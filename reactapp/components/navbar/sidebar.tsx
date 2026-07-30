@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Download } from "lucide-react";
+import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Download, Users, Building2, Users2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -18,7 +18,7 @@ interface Route {
     href: string;
     icon: any;
     color: string;
-    adminOnly?: boolean;
+    allowedRoles?: string[];
     requiredModelType?: 'text' | 'image' | 'video';
 }
 
@@ -62,6 +62,27 @@ const routes: Route[] = [
         icon: Settings,
         color: "text-red-500",
     },
+    {
+        label: "Gestion Utilisateurs",
+        href: "/users",
+        icon: Users,
+        color: "text-cyan-500",
+        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
+    },
+    {
+        label: "Gestion des Organismes",
+        href: "/organizations",
+        icon: Building2,
+        color: "text-emerald-500",
+        allowedRoles: ["SuperAdmin"],
+    },
+    {
+        label: "Gestion des Groupes",
+        href: "/groups",
+        icon: Users2,
+        color: "text-purple-500",
+        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
+    },
 ];
 
 const Sidebar = () => {
@@ -88,10 +109,10 @@ const Sidebar = () => {
 
     // Filter routes based on user role
     const visibleRoutes = routes.filter(route => {
-        // Admin-only check (unchanged)
-        if (route.adminOnly) {
+        // Role-based check
+        if (route.allowedRoles) {
             return user?.roles?.some(role =>
-                ["SuperAdmin", "Admin", "Formateur"].includes(role)
+                route.allowedRoles!.includes(role)
             );
         }
 
