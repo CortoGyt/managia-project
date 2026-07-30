@@ -76,7 +76,7 @@ def superadmin_user(org_id, doc_tracker):
         "is_active": True,
         "roles": ["SuperAdmin"],
         "organism_id": org_id,
-        "matricule": "TEST-XX-001",
+        "matricule": f"TEST-{ObjectId()}",
         "created_at": datetime.utcnow(),
     }
     result = mongo.users_db.insert_one(user_data)
@@ -116,7 +116,7 @@ def formateur_user(org_id, doc_tracker):
         "is_active": True,
         "roles": ["Formateur"],
         "organism_id": org_id,
-        "matricule": "TEST-XX-001",
+        "matricule": f"TEST-{ObjectId()}",
         "created_at": datetime.utcnow(),
     }
     result = mongo.users_db.insert_one(user_data)
@@ -136,7 +136,7 @@ def formateur_other_org(other_org_id, doc_tracker):
         "is_active": True,
         "roles": ["Formateur"],
         "organism_id": other_org_id,
-        "matricule": "TEST-XX-001",
+        "matricule": f"TEST-{ObjectId()}",
         "created_at": datetime.utcnow(),
     }
     result = mongo.users_db.insert_one(user_data)
@@ -156,7 +156,7 @@ def forme_user(org_id, doc_tracker):
         "is_active": True,
         "roles": ["Formé"],
         "organism_id": org_id,
-        "matricule": "TEST-XX-001",
+        "matricule": f"TEST-{ObjectId()}",
         "created_at": datetime.utcnow(),
     }
     result = mongo.users_db.insert_one(user_data)

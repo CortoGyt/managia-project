@@ -148,7 +148,7 @@ def db_user_factory(mongo_access, doc_tracker):
     def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
         roles = roles or ["Formé"]
-        matricule = matricule or "TEST-XX-001"
+        matricule = matricule or f"TEST-{ObjectId()}"
 
         user_data = {
             "email": email,
