@@ -545,6 +545,7 @@ const UsersManagementContent: React.FC = () => {
               <thead className="bg-gray-100 dark:bg-gray-900 border-b">
                 <tr>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Email</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Matricule</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Roles</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Organization</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Groups</th>
@@ -561,6 +562,10 @@ const UsersManagementContent: React.FC = () => {
                       ) : (
                         <p className="text-sm font-medium">{user.email}</p>
                       )}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <p className="text-sm">{user.matricule || "-"}</p>
                     </td>
 
                     <td className="px-6 py-4">
