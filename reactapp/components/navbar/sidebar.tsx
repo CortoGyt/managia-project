@@ -4,11 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
+import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Download } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
+import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
 
 const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
@@ -68,6 +69,10 @@ const Sidebar = () => {
     const [mounted, setMounted] = useState(false);
     const { user } = useUser();
     const { availableModels, hasFetched } = useAvailableModels();
+    const [isModalOpen, setIsModalOpen] = useState(false);
+
+    const handleDownloadClick = () => setIsModalOpen(true);
+    const handleCloseModal = () => setIsModalOpen(false);
 
     // DIAGNOSTIC: Log context values every render
     console.log('[Sidebar] availableModels:', availableModels, 'hasFetched:', hasFetched);
@@ -151,8 +156,18 @@ const Sidebar = () => {
                         <span className={pathname === route.href ? "text-black  dark:text-white" : "text-white dark:text-black"}>{route.label}</span>
                     </Link>
                     ))}
+                    <button
+                        onClick={handleDownloadClick}
+                        className={cn(
+                            "group flex items-center p-3 w-full hover:text-black font-medium cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-200 transition"
+                        )}
+                    >
+                        <Download className="w-5 h-5 mr-2 text-green-500" />
+                        <span className="text-white dark:text-black">Télécharger mes prompts</span>
+                    </button>
                 </div>
             </div>
+            <PromptDownloadModal isOpen={isModalOpen} onRequestClose={handleCloseModal} onDownloadOnly={handleCloseModal} />
         </div>
     );
 };
