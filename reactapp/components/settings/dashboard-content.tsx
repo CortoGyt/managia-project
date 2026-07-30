@@ -16,7 +16,6 @@ import SuperAdminSessionsManagement from '@/components/settings/dashboard/SuperA
 import AdminSessionsManagement from '@/components/settings/dashboard/AdminSessionsManagement';
 import { useUser } from '@/components/user/UserContext';
 import UsageContent from '@/components/settings/dashboard/usage';
-import UsersManagementContent from '@/components/settings/dashboard/users-management';
 import { GroupsContent } from '@/components/group/GroupsContent';
 
 const Dashboard: React.FC = () => {
@@ -57,8 +56,6 @@ const Dashboard: React.FC = () => {
         return <ModelAllocationSettings />;
       case 'usage':
         return <UsageContent />;
-      case 'users-management':
-        return <UsersManagementContent />;
       case 'groups':
         return <GroupsContent organismId={undefined} />;
       case 'general':
@@ -77,7 +74,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=sessions-management" className="hover:font-semibold">Gestion Sessions</Link>
             <Link href="?section=templates" className="hover:font-semibold">Gestion des Templates</Link>
-            <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=organizations" className="hover:font-semibold">Gestion des Organismes</Link>
@@ -93,7 +90,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=sessions-management-admin" className="hover:font-semibold">Gestion Sessions</Link>
             <Link href="?section=templates" className="hover:font-semibold">Gestion des Templates</Link>
-            <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=support" className="hover:font-semibold">Support</Link>
@@ -106,7 +103,7 @@ const Dashboard: React.FC = () => {
             <Link href="?section=general" className="hover:font-semibold">General</Link>
             <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
-            <Link href="?section=users-management" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=support" className="hover:font-semibold">Support</Link>
