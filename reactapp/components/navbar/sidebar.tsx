@@ -78,6 +78,9 @@ const Sidebar = () => {
 
     if (!mounted) return null;
 
+    // DIAGNOSTIC: Log user object for SuperAdmin bypass verification
+    console.log('[Sidebar] user:', user, 'roles:', user?.roles);
+
     // Filter routes based on user role
     const visibleRoutes = routes.filter(route => {
         // Admin-only check (unchanged)
@@ -90,6 +93,11 @@ const Sidebar = () => {
         // Model-type check (new logic)
         // Only hide if we've successfully fetched AND the type is confirmed unavailable
         if (route.requiredModelType) {
+            // SuperAdmin always sees these links, bypass model-type gating
+            if (user?.roles?.includes('SuperAdmin')) {
+                console.log(`  [${route.label}] SuperAdmin, bypassing model-type check`);
+                return true;
+            }
             // If fetch not yet successful (loading or error), show the route
             if (!hasFetched) {
                 console.log(`  [${route.label}] hasFetched=false, showing route (loading state)`);
