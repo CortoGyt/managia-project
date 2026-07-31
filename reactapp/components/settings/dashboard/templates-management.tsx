@@ -574,14 +574,14 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
 
     try {
       const payload: any = {
-        name: name.trim(),
         description: description.trim() || undefined,
         default_duration: defaultDuration,
         model_allocation: selectedModels,
       };
 
-      // Only include template_type when creating (not editing, since it's immutable)
+      // Only include immutable fields when creating (not editing, since they're immutable)
       if (!isEditing) {
+        payload.name = name.trim();
         payload.template_type = templateType;
       }
 
