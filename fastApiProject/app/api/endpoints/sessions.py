@@ -230,11 +230,26 @@ async def get_model_rights(
         mongo = MongoAccess()
         db = mongo.db  # Get the database object, not the client
 
-        # Call resolve_model_rights function
+        # Lookup the SUBJECT user (not the caller) from the database
+        from bson import ObjectId
+        users_col = db["users_db"]
+        try:
+            subject_user = users_col.find_one({"_id": ObjectId(user_id)})
+        except Exception:
+            # Invalid ObjectId format or DB error
+            subject_user = None
+
+        # Extract subject user's roles and org_id, or use None if not found
+        subject_roles = subject_user.get("roles") if subject_user else None
+        subject_org_id = str(subject_user.get("organism_id")) if (subject_user and subject_user.get("organism_id")) else None
+
+        # Call resolve_model_rights with SUBJECT's roles/org, not caller's
         model_ids = resolve_model_rights(
             user_id=user_id,
             timestamp=ts,
-            db_client=db
+            db_client=db,
+            user_roles=subject_roles,
+            user_org_id=subject_org_id
         )
 
         # Return as JSON list
@@ -313,7 +328,9 @@ async def get_available_models(
         model_ids = resolve_model_rights(
             user_id=user_id,
             timestamp=ts,
-            db_client=db
+            db_client=db,
+            user_roles=current_user.roles,
+            user_org_id=str(current_user.organism_id) if current_user.organism_id else None
         )
 
         # Early exit if no models
@@ -327,7 +344,7 @@ async def get_available_models(
         # Filter to only those in model_ids, and validate type with logging
         enriched_models = []
         for model in all_active_models:
-            if model.get("model_id") in model_ids:
+            if model.get("id") in model_ids:
                 model_type = model.get("type")
 
                 # Log warning if type is missing or unexpected

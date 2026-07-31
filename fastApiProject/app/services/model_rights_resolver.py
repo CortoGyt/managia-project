@@ -70,6 +70,8 @@ def resolve_model_rights(
     user_id: str,
     timestamp: datetime,
     db_client,
+    user_roles: Optional[List[str]] = None,
+    user_org_id: Optional[str] = None,
     sessions_col_name: str = "sessions_db",
     groups_col_name: str = "group_db"
 ) -> Set[str]:
@@ -79,7 +81,9 @@ def resolve_model_rights(
     Workflow:
     1. Fetch all sessions from DB (no filter yet)
     2. Apply pure overlap logic to find overlapping sessions
-    3. Filter overlapping sessions to only those where user is a group member
+    3. Filter overlapping sessions based on user role:
+       - Admin/SuperAdmin: filter by organization_id (bypass group membership)
+       - Formé/Formateur (or no role): filter by group membership
     4. Union all model_allocation arrays from matching sessions
     5. Return as set (no duplicates)
 
@@ -87,13 +91,16 @@ def resolve_model_rights(
         user_id: User MongoDB ID (string)
         timestamp: Query timestamp (naive datetime)
         db_client: MongoDB client connection
+        user_roles: Optional list of user roles (e.g., ["Admin", "Formateur"]) — if provided, enables role-based filtering
+        user_org_id: Optional user organization ID (string) — required for Admin filtering
         sessions_col_name: Collection name for sessions (default "sessions_db")
         groups_col_name: Collection name for groups (default "group_db")
 
     Returns:
         Set[str] of model IDs. Empty set if:
         - No overlapping sessions exist
-        - User is not a member of any overlapping session's group
+        - User is not a member of any overlapping session's group (for non-Admin users)
+        - User's organization does not match session organization (for Admin users)
         - Overlapping sessions have no model_allocation
 
     Raises:
@@ -122,48 +129,72 @@ def resolve_model_rights(
         )
         return set()
 
-    # Step 3: Filter to sessions where user is in the group
+    # Step 3: Role-based filtering (Admin/SuperAdmin vs group-based)
     user_accessible_sessions = []
-    for session in overlapping_sessions:
-        group_id = session.get("group_id")
-        logger.info(f"DEBUG: Checking group for session {session.get('session_name')}, group_id={group_id}")
-        if not group_id:
-            logger.info(f"  No group_id, skipping")
-            continue
 
-        # Convert group_id to ObjectId for lookup if needed
-        try:
-            if isinstance(group_id, str):
-                group_id_obj = ObjectId(group_id)
+    if user_roles and ("Admin" in user_roles or "SuperAdmin" in user_roles):
+        # Admin/SuperAdmin path: bypass group membership, use organization-level scope
+        logger.info(f"DEBUG: Admin/SuperAdmin path for user {user_id}")
+
+        for session in overlapping_sessions:
+            session_org_id = session.get("organization_id")
+            logger.info(f"DEBUG: Checking org for session {session.get('session_name')}, organization_id={session_org_id}")
+
+            if "Admin" in user_roles:
+                # Admin: must match organization_id (explicit string normalization)
+                if str(session_org_id) != str(user_org_id):
+                    logger.info(f"  Admin {user_id}: org_id mismatch (session={str(session_org_id)}, user={str(user_org_id)}), skipping")
+                    continue
+                logger.info(f"  ✓ Admin {user_id}: org_id match, adding session")
             else:
-                group_id_obj = group_id
-        except Exception:
-            logger.warning(f"Invalid group_id format: {group_id}")
-            continue
+                # SuperAdmin: no organization filter
+                logger.info(f"  ✓ SuperAdmin {user_id}: no org filter, adding session")
 
-        group = groups_col.find_one({"_id": group_id_obj})
-        logger.info(f"  Group found: {group is not None}")
-        if not group:
-            logger.info(f"  Group {group_id} not found, skipping")
-            continue
+            user_accessible_sessions.append(session)
+    else:
+        # Group membership path: original logic for Formé/Formateur users
+        logger.info(f"DEBUG: Group membership path for user {user_id}")
 
-        # Check if user is in group membres
-        membres = group.get("membres", [])
-        logger.info(f"  User {user_id} in group? {user_id in membres} (membres: {membres})")
-        if user_id not in membres:
-            logger.info(
-                f"  User {user_id} not in group {group_id}, skipping"
-            )
-            continue
+        for session in overlapping_sessions:
+            group_id = session.get("group_id")
+            logger.info(f"DEBUG: Checking group for session {session.get('session_name')}, group_id={group_id}")
+            if not group_id:
+                logger.info(f"  No group_id, skipping")
+                continue
 
-        logger.info(f"  ✓ User IS in group, adding session")
-        user_accessible_sessions.append(session)
+            # Convert group_id to ObjectId for lookup if needed
+            try:
+                if isinstance(group_id, str):
+                    group_id_obj = ObjectId(group_id)
+                else:
+                    group_id_obj = group_id
+            except Exception:
+                logger.warning(f"Invalid group_id format: {group_id}")
+                continue
 
-    logger.info(f"DEBUG: After group filter: {len(user_accessible_sessions)} sessions")
+            group = groups_col.find_one({"_id": group_id_obj})
+            logger.info(f"  Group found: {group is not None}")
+            if not group:
+                logger.info(f"  Group {group_id} not found, skipping")
+                continue
+
+            # Check if user is in group membres
+            membres = group.get("membres", [])
+            logger.info(f"  User {user_id} in group? {user_id in membres} (membres: {membres})")
+            if user_id not in membres:
+                logger.info(
+                    f"  User {user_id} not in group {group_id}, skipping"
+                )
+                continue
+
+            logger.info(f"  ✓ User IS in group, adding session")
+            user_accessible_sessions.append(session)
+
+    logger.info(f"DEBUG: After role-based filter: {len(user_accessible_sessions)} sessions")
 
     if not user_accessible_sessions:
         logger.debug(
-            f"User {user_id}: no overlapping sessions where user is a group member"
+            f"User {user_id}: no overlapping sessions after role-based filtering"
         )
         return set()
 

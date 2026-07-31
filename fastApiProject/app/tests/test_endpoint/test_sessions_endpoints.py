@@ -204,6 +204,16 @@ class TestModelRightsEndpoint:
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
+        # Get actual model IDs from database (test setup requires these models to exist)
+        text_model = mongo_access.models_config_collection.find_one({"model_id": "gpt-4o-mini"})
+        assert text_model is not None, "Test fixture requires gpt-4o-mini to exist in models_config"
+
+        image_model = mongo_access.models_config_collection.find_one({"model_id": "dall-e-3"})
+        assert image_model is not None, "Test fixture requires dall-e-3 to exist in models_config"
+
+        video_model = mongo_access.models_config_collection.find_one({"model_id": "amazon-nova-reel-1-0"})
+        assert video_model is not None, "Test fixture requires amazon-nova-reel-1-0 to exist in models_config"
+
         create_payload = {
             "session_name": "Available Models Test Session",
             "formateur_name": "Test Formateur",
@@ -212,7 +222,7 @@ class TestModelRightsEndpoint:
             "formateur_id": formateur_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": ["gpt-4o-mini", "dall-e-3", "amazon-nova-reel-1-0"]
+            "model_allocation": [str(text_model["_id"]), str(image_model["_id"]), str(video_model["_id"])]
         }
 
         create_res = client.post("/sessions/create_session", json=create_payload, headers=headers)
@@ -299,6 +309,10 @@ class TestModelRightsEndpoint:
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
+        # Get actual model IDs from database (test setup requires at least one text model to exist)
+        text_model = mongo_access.models_config_collection.find_one({"model_id": "gpt-4o-mini"})
+        assert text_model is not None, "Test fixture requires gpt-4o-mini to exist in models_config"
+
         session1_payload = {
             "session_name": "User1 Group Session",
             "formateur_name": "Formateur",
@@ -307,7 +321,7 @@ class TestModelRightsEndpoint:
             "formateur_id": user1_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": ["gpt-4o-mini", "mistral-small"]  # Only text models for user1
+            "model_allocation": [str(text_model["_id"])]  # Only text models for user1
         }
 
         create_res1 = client.post("/sessions/create_session", json=session1_payload, headers=headers)
@@ -346,6 +360,13 @@ class TestModelRightsEndpoint:
         doc_tracker.track("group", str(separate_group_id))
 
         # Create session for user2 in THEIR group with DIFFERENT models
+        # Get actual model IDs for user2 (image + video, no text)
+        image_model = mongo_access.models_config_collection.find_one({"model_id": "dall-e-3"})
+        assert image_model is not None, "Test fixture requires dall-e-3 to exist in models_config"
+
+        video_model = mongo_access.models_config_collection.find_one({"model_id": "amazon-nova-reel-1-0"})
+        assert video_model is not None, "Test fixture requires amazon-nova-reel-1-0 to exist in models_config"
+
         session2_payload = {
             "session_name": "User2 Separate Session",
             "formateur_name": "Formateur",
@@ -354,7 +375,7 @@ class TestModelRightsEndpoint:
             "formateur_id": user1_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(separate_group_id),  # Different group!
-            "model_allocation": ["dall-e-3", "amazon-nova-reel-1-0"]  # Image and video (NOT text)
+            "model_allocation": [str(image_model["_id"]), str(video_model["_id"])]  # Image and video (NOT text)
         }
 
         create_res2 = client.post("/sessions/create_session", json=session2_payload, headers=headers)
