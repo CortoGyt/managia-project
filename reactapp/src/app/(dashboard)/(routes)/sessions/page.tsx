@@ -21,6 +21,7 @@ const SessionsPageContent = () => {
 
   const isSuperAdmin = currentUser.roles?.includes("SuperAdmin");
   const isAdmin = currentUser.roles?.includes("Admin");
+  const isFormateur = currentUser.roles?.includes("Formateur");
 
   return (
     <div className="space-y-6">
@@ -38,17 +39,19 @@ const SessionsPageContent = () => {
           Sessions Actives
         </button>
 
-        {/* Always visible: Nouvelle Session */}
-        <button
-          onClick={() => setActiveTab("new")}
-          className={`px-4 py-2 font-semibold transition-colors ${
-            activeTab === "new"
-              ? "border-b-2 border-primary text-primary"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Nouvelle Session
-        </button>
+        {/* SuperAdmin or Admin only: Nouvelle Session */}
+        {(isSuperAdmin || isAdmin) && (
+          <button
+            onClick={() => setActiveTab("new")}
+            className={`px-4 py-2 font-semibold transition-colors ${
+              activeTab === "new"
+                ? "border-b-2 border-primary text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Nouvelle Session
+          </button>
+        )}
 
         {/* SuperAdmin or Admin only: Gestion des Sessions */}
         {(isSuperAdmin || isAdmin) && (
@@ -64,8 +67,8 @@ const SessionsPageContent = () => {
           </button>
         )}
 
-        {/* SuperAdmin or Admin only: Templates */}
-        {(isSuperAdmin || isAdmin) && (
+        {/* SuperAdmin, Admin, or Formateur: Templates */}
+        {(isSuperAdmin || isAdmin || isFormateur) && (
           <button
             onClick={() => setActiveTab("templates")}
             className={`px-4 py-2 font-semibold transition-colors ${
