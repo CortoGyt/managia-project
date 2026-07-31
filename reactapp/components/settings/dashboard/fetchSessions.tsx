@@ -26,6 +26,7 @@ const ActiveSessions: React.FC = () => {
   const [filteredSessions, setFilteredSessions] = useState<Session[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
+  const [currentUserOrgId, setCurrentUserOrgId] = useState<string | null>(null);
   const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [users, setUsers] = useState<{ email: string }[]>([]);
@@ -45,6 +46,7 @@ const ActiveSessions: React.FC = () => {
         if (result.success && result.data) {
           setCurrentUserId(result.data.id);
           setCurrentUserRoles(result.data.roles || []);
+          setCurrentUserOrgId(result.data.organism_id || null);
         } else {
           throw new Error('Failed to fetch current user');
         }
@@ -108,12 +110,16 @@ const ActiveSessions: React.FC = () => {
       } else {
         setFilteredSessions([]);
       }
+    } else if (currentUserRoles.includes('Admin')) {
+      // Admin: filter by their own organization
+      const orgSessions = sessions.filter(session => session.organization_id === currentUserOrgId);
+      setFilteredSessions(orgSessions);
     } else if (currentUserId) {
       // Other roles: filter by formateur_id
       const userSessions = sessions.filter(session => session.formateur_id === currentUserId);
       setFilteredSessions(userSessions);
     }
-  }, [sessions, currentUserId, currentUserRoles, selectedOrgId]);
+  }, [sessions, currentUserId, currentUserRoles, selectedOrgId, currentUserOrgId]);
 
   const handleResendEmail = async (email: string, sessionName: string) => {
     try {
