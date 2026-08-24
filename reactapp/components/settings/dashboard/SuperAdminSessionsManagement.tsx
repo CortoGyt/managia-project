@@ -15,6 +15,17 @@ interface Organization {
   nom?: string;
 }
 
+interface ModelOption {
+  id: string;
+  name: string;
+  model_type?: string;
+}
+
+interface OrgPreference {
+  organism_id: string;
+  allowed_models: string[];
+}
+
 const formatDateTime = (dateTimeString: string | number | Date) => {
   const options = {
     year: 'numeric',
@@ -37,12 +48,40 @@ const SuperAdminSessionsManagement: React.FC = () => {
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<Session | null>(null);
   const [isEditSheetOpen, setIsEditSheetOpen] = useState(false);
+  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
+  const [selectedModelsForCreate, setSelectedModelsForCreate] = useState<string[]>([]);
+  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
+  const [orgPreferencesLoading, setOrgPreferencesLoading] = useState(false);
 
   const authFetch = useAuthFetch();
   const { user } = useUser();
   const { groups } = useGroups(user?.organism_id);
 
   const isSuperAdmin = user?.roles?.includes('SuperAdmin');
+
+  // Fetch all active models (global, run once)
+  useEffect(() => {
+    const fetchModels = async () => {
+      try {
+        const result = await authFetch<any[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data) {
+          const models = result.data.map((m: any) => ({
+            id: m._id || m.id,
+            name: m.model_name || m.name,
+            model_type: m.type
+          }));
+          setAvailableModels(models);
+        }
+      } catch (err) {
+        console.error('Failed to fetch models:', err);
+      }
+    };
+
+    fetchModels();
+  }, [authFetch]);
 
   // Form state for create
   const [createForm, setCreateForm] = useState({
@@ -90,6 +129,43 @@ const SuperAdminSessionsManagement: React.FC = () => {
 
     fetchOrgs();
   }, [isSuperAdmin, authFetch, selectedOrgId]);
+
+  // Fetch org preferences and filter models when selectedOrgId changes
+  useEffect(() => {
+    if (!selectedOrgId) {
+      setOrgAllowedModels([]);
+      setSelectedModelsForCreate([]);
+      return;
+    }
+
+    const fetchOrgPreferences = async () => {
+      try {
+        setOrgPreferencesLoading(true);
+        const result = await authFetch<OrgPreference>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/${selectedOrgId}/preferences`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data && result.data.allowed_models) {
+          setOrgAllowedModels(result.data.allowed_models);
+          // Clear selected models that are no longer in the new org's allowed list
+          setSelectedModelsForCreate((prev) =>
+            prev.filter((modelId) => result.data.allowed_models.includes(modelId))
+          );
+        } else {
+          setOrgAllowedModels([]);
+          setSelectedModelsForCreate([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch org preferences:', err);
+        setOrgAllowedModels([]);
+        setSelectedModelsForCreate([]);
+      } finally {
+        setOrgPreferencesLoading(false);
+      }
+    };
+
+    fetchOrgPreferences();
+  }, [selectedOrgId, authFetch]);
 
   // Fetch formaturs
   useEffect(() => {
@@ -168,6 +244,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         end_time: createForm.end_time,
         group_id: createForm.group_id,
         organization_id: selectedOrgId,
+        model_allocation: selectedModelsForCreate,
       };
 
       const result = await authFetch<any>(
@@ -191,6 +268,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
           start_time: '',
           end_time: '',
         });
+        setSelectedModelsForCreate([]);
         setError(null);
         // Refetch sessions
         const refetch = await authFetch<Session[]>(
@@ -424,6 +502,48 @@ const SuperAdminSessionsManagement: React.FC = () => {
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
                 required
               />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-2">Modèles IA</label>
+              {orgPreferencesLoading ? (
+                <p className="text-gray-500 text-sm">Chargement des modèles disponibles...</p>
+              ) : orgAllowedModels.length === 0 ? (
+                <p className="text-gray-500 text-sm">Aucun modèle autorisé pour cet organisme</p>
+              ) : (
+                <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
+                  {availableModels
+                    .filter((model) => orgAllowedModels.includes(model.id))
+                    .length === 0 ? (
+                    <p className="text-gray-500 text-sm">Aucun modèle disponible</p>
+                  ) : (
+                    availableModels
+                      .filter((model) => orgAllowedModels.includes(model.id))
+                      .map((model) => (
+                        <div key={model.id} className="flex items-center">
+                          <input
+                            type="checkbox"
+                            id={`model-create-${model.id}`}
+                            checked={selectedModelsForCreate.includes(model.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedModelsForCreate([...selectedModelsForCreate, model.id]);
+                              } else {
+                                setSelectedModelsForCreate(
+                                  selectedModelsForCreate.filter((m) => m !== model.id)
+                                );
+                              }
+                            }}
+                            className="mr-2"
+                          />
+                          <label htmlFor={`model-create-${model.id}`} className="text-sm cursor-pointer">
+                            {model.name}
+                          </label>
+                        </div>
+                      ))
+                  )}
+                </div>
+              )}
             </div>
 
             <p className="text-sm text-gray-600 p-2 border-l-2 border-blue-500">
