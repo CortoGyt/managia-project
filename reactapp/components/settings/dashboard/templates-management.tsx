@@ -37,7 +37,6 @@ const TemplatesManagement: React.FC = () => {
 
   const isSuperAdmin = user?.roles?.includes('SuperAdmin');
   const isAdmin = user?.roles?.includes('Admin');
-  const isFormateur = user?.roles?.includes('Formateur');
   const canManage = isSuperAdmin || isAdmin;
 
   // Fetch orgs for SuperAdmin only
@@ -260,36 +259,34 @@ const TemplatesManagement: React.FC = () => {
                 </div>
               </div>
               <div className="flex gap-2">
-                {(canManage || isFormateur) && (
-                  <Sheet open={cloningTemplate?._id === template._id} onOpenChange={(open) => {
-                    if (!open) setCloningTemplate(null);
-                  }}>
-                    <SheetTrigger asChild>
-                      <Button
-                        className="bg-amber-600 text-white"
-                        onClick={() => setCloningTemplate(template)}
-                      >
-                        Créer une session
-                      </Button>
-                    </SheetTrigger>
-                    <SheetContent>
-                      <SheetHeader>
-                        <SheetTitle>Créer une session depuis un template</SheetTitle>
-                      </SheetHeader>
-                      {cloningTemplate && (
-                        <CloneTemplateForm
-                          template={cloningTemplate}
-                          userOrganismId={user?.organism_id}
-                          isSuperAdmin={isSuperAdmin}
-                          onSubmit={(cloneData) =>
-                            handleCloneTemplate(cloningTemplate._id, cloneData)
-                          }
-                          onClose={() => setCloningTemplate(null)}
-                        />
-                      )}
-                    </SheetContent>
-                  </Sheet>
-                )}
+                <Sheet open={cloningTemplate?._id === template._id} onOpenChange={(open) => {
+                  if (!open) setCloningTemplate(null);
+                }}>
+                  <SheetTrigger asChild>
+                    <Button
+                      className="bg-amber-600 text-white"
+                      onClick={() => setCloningTemplate(template)}
+                    >
+                      Créer une session
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent>
+                    <SheetHeader>
+                      <SheetTitle>Créer une session depuis un template</SheetTitle>
+                    </SheetHeader>
+                    {cloningTemplate && (
+                      <CloneTemplateForm
+                        template={cloningTemplate}
+                        userOrganismId={user?.organism_id}
+                        isSuperAdmin={isSuperAdmin}
+                        onSubmit={(cloneData) =>
+                          handleCloneTemplate(cloningTemplate._id, cloneData)
+                        }
+                        onClose={() => setCloningTemplate(null)}
+                      />
+                    )}
+                  </SheetContent>
+                </Sheet>
                 {canManage && (
                   <>
                     <Sheet open={editingTemplate?._id === template._id} onOpenChange={(open) => {

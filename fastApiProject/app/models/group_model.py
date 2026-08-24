@@ -23,7 +23,7 @@ class GroupBase(BaseModel):
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
-        """Ensure organism_id is string"""
+        """Ensure organization_id is string"""
         if isinstance(value, ObjectId):
             return str(value)
         return value

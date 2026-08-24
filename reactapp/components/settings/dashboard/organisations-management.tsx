@@ -240,7 +240,7 @@ const OrganisationsManagement: React.FC = () => {
 
   const startEdit = (org: Organisme) => {
     setFormData({
-      nom: org.nom || org.name || 'Sans nom',
+      nom: org.nom,
       adresse: org.adresse,
       ville: org.ville,
       code_postal: org.code_postal,

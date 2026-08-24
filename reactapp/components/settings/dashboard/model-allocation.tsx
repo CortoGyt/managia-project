@@ -30,8 +30,7 @@ interface PreferencesResponse {
 
 interface Organisme {
   _id: string;
-  nom?: string;
-  name?: string;
+  nom: string;
   adresse?: string;
   ville?: string;
 }
@@ -334,7 +333,7 @@ const ModelAllocationSettings: React.FC = () => {
                   {organisations
                     .filter(
                       (org) =>
-                        (org.nom || org.name || 'Sans nom')
+                        org.nom
                           .toLowerCase()
                           .includes(searchQuery.toLowerCase()) ||
                         org.adresse
@@ -351,7 +350,7 @@ const ModelAllocationSettings: React.FC = () => {
                             : ""
                         }`}
                       >
-                        <p className="text-sm font-medium">{org.nom || org.name || 'Sans nom'}</p>
+                        <p className="text-sm font-medium">{org.nom}</p>
                         {org.adresse && (
                           <p className="text-xs text-muted-foreground">{org.adresse}</p>
                         )}
@@ -363,7 +362,7 @@ const ModelAllocationSettings: React.FC = () => {
 
                   {organisations.filter(
                     (org) =>
-                      (org.nom || org.name || 'Sans nom')
+                      org.nom
                         .toLowerCase()
                         .includes(searchQuery.toLowerCase()) ||
                       org.adresse

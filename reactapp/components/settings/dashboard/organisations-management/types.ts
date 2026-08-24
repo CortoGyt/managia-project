@@ -9,8 +9,7 @@ export interface Admin {
 
 export interface Organisme {
   _id: string;
-  nom?: string;
-  name?: string;
+  nom: string;
   adresse: string;
   ville: string;
   code_postal: string;

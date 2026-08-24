@@ -111,19 +111,6 @@ export interface Session {
   status?: string;
 }
 
-// Interface pour les templates de session
-export interface SessionTemplate {
-  _id: string;
-  name: string;
-  description?: string;
-  template_type: 'video_course' | 'text_course' | 'image_course';
-  model_allocation: string[];
-  default_duration: number;
-  organization_id?: string;
-  created_at?: string;
-  updated_at?: string;
-}
-
 
 // Interface pour les propriétés du composant UserContextType
 export interface UserContextType {

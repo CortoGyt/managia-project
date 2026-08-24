@@ -131,6 +131,7 @@ const CreateSessionForm = () => {
       end_time: endTime,
       group_id: selectedGroupId,
       organization_id: organizationId,
+      model_allocation: [],
     };
 
     try {

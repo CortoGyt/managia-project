@@ -44,7 +44,7 @@ async def create_template(
     Returns:
         SessionTemplateDisplay with created template ID
     """
-    return template_service.create_template(template_data, current_user)
+    return await template_service.create_template(template_data, current_user)
 
 
 @router.get("/", response_model=list[SessionTemplateDisplay])
