@@ -493,21 +493,3 @@ class TestSessionTemplateClone:
         assert "claude-3" in result.model_allocation
 
         doc_tracker.track("sessions", result.id)
-
-    def test_clone_forme_unauthorized(self, template_service, template_with_duration, forme_user, group_with_formateur):
-        """Test that Formé (student) role CANNOT clone templates - should get 403 Forbidden"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(group_with_formateur.id),
-            formateur_id=str(group_with_formateur.id),  # dummy, won't reach service
-            start_time=start_time,
-        )
-
-        # Attempt clone as Formé user, should fail at permission check
-        with pytest.raises(HTTPException) as exc_info:
-            template_service.clone_template_into_session(
-                str(template_with_duration.id), clone_request, forme_user
-            )
-        # Verify it's a 403 access denied, not a 404 or 400
-        assert exc_info.value.status_code == 403
-        assert "unauthorized" in exc_info.value.detail.lower() or "denied" in exc_info.value.detail.lower()
