@@ -89,7 +89,7 @@ class TestGroupEndpoints:
         )
         assert response.status_code == 400, f"Expected 400, got {response.status_code}: {response.text}"
 
-_    def test_update_group_name_only_succeeds(self, authenticated_client, db_group_factory, org_id_str):
+    def test_update_group_name_only_succeeds(self, authenticated_client, db_group_factory, org_id_str):
         """PUT /groups/{gid} with valid name should succeed (organism_id immutable)."""
         created_group = db_group_factory(name="Test Group 4", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
