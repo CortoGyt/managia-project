@@ -89,7 +89,7 @@ class TestGroupEndpoints:
         )
         assert response.status_code == 400, f"Expected 400, got {response.status_code}: {response.text}"
 
-    def test_update_group_with_invalid_organism_id_returns_400(self, authenticated_client, db_group_factory, org_id_str):
+_    def test_update_group_name_only_succeeds(self, authenticated_client, db_group_factory, org_id_str):
         """PUT /groups/{gid} with valid name should succeed (organism_id immutable)."""
         created_group = db_group_factory(name="Test Group 4", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
@@ -103,6 +103,21 @@ class TestGroupEndpoints:
         data = response.json()
         assert data["name"] == "Updated Group Name"
         assert isinstance(data["_id"], str)
+
+    def test_update_group_with_organism_id_in_payload_rejected(self, authenticated_client, db_group_factory, org_id_str):
+        """PUT /groups/{gid} with organism_id in payload should be rejected (extra='forbid')."""
+        created_group = db_group_factory(name="Test Group 5", organism_id=org_id_str)
+        group_id_str = str(created_group["_id"])
+
+        # Test that attempting to change organism_id is rejected via extra='forbid'
+        response = authenticated_client.put(
+            f"/groups/{group_id_str}",
+            json={"name": "Updated Name", "organism_id": "different-org-id"}
+        )
+        # Pydantic extra='forbid' rejects unexpected fields with 422 Unprocessable Entity
+        assert response.status_code == 422, f"Expected 422, got {response.status_code}: {response.text}"
+        data = response.json()
+        assert data["error"] == "validation_error", f"Expected validation_error, got {data.get('error')}"
 
 
 # =============================================================================
