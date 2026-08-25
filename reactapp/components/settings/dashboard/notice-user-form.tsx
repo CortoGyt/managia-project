@@ -11,8 +11,11 @@ import { AiOutlineRobot } from 'react-icons/ai';
 import {CommentFormData, FormProps} from "@/types";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
+interface NoticeUserFormProps {
+  onSuccess?: () => void; // Callback fired after successful submission
+}
 
-const NoticeUserForm: React.FC = () => {
+const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
   const methods = useForm<CommentFormData>({
     defaultValues: {
       titre: '',
@@ -23,6 +26,7 @@ const NoticeUserForm: React.FC = () => {
 
   const { control, handleSubmit, reset } = methods;
   const authFetch = useAuthFetch();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const onSubmit = async (data: CommentFormData) => {
     const formData = new FormData();
@@ -31,6 +35,7 @@ const NoticeUserForm: React.FC = () => {
     formData.append('contenu', data.contenu);
 
     try {
+      setIsSubmitting(true);
       //  Using useAuthFetch hook - token sent via HttpOnly cookie
       const result = await authFetch<any>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
@@ -46,8 +51,15 @@ const NoticeUserForm: React.FC = () => {
 
       alert('Commentaire envoyé avec succès !');
       reset();
+
+      // Trigger parent callback to refresh comments list
+      if (onSuccess) {
+        onSuccess();
+      }
     } catch (error) {
       alert('Failed to submit comment');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

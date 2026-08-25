@@ -12,7 +12,11 @@ import {
 } from '@/components/ui/table';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
-const FetchComments: React.FC = () => {
+interface FetchCommentsProps {
+  refreshTrigger?: number; // Increment to trigger re-fetch
+}
+
+const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => {
   const [comments, setComments] = useState<CommentModelDisplay[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,26 +29,29 @@ const FetchComments: React.FC = () => {
   useEffect(() => {
     const loadComments = async () => {
       try {
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        // ✅ Using GET method (was incorrectly POST before)
         const result = await authFetch<CommentModelDisplay[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
-          { method: 'POST' }
+          { method: 'GET' }
         );
 
         if (result.success && result.data) {
           setComments(result.data);
+          setError(null);
         } else {
           throw new Error('Failed to fetch comments');
         }
       } catch (err) {
-        setError('Failed to fetch comments');
+        const errorMsg = err instanceof Error ? err.message : 'Failed to fetch comments';
+        setError(errorMsg);
+        setComments([]);
       } finally {
         setLoading(false);
       }
     };
 
     loadComments();
-  }, [page, filter, authFetch]);
+  }, [page, filter, authFetch, refreshTrigger]);
 
   const handleRatingFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFilter({

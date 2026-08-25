@@ -1,23 +1,29 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useUser } from '@/components/user/UserContext';
 import NoticeUserForm from '@/components/settings/dashboard/notice-user-form';
 import FetchComments from "@/components/settings/dashboard/fetchComment";
 
 const Support = () => {
   const { user: currentUser } = useUser();
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   if (!currentUser || !["Admin", "Formateur", "Formé"].includes(currentUser.roles?.[0])) {
     return null;
   }
 
+  const handleCommentSubmitted = () => {
+    // Increment trigger to cause FetchComments to refetch
+    setRefreshTrigger(prev => prev + 1);
+  };
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Support</h1>
       <div className="text-sm text-muted-foreground mb-4">
-        <NoticeUserForm />
+        <NoticeUserForm onSuccess={handleCommentSubmitted} />
       </div>
       <div className="mt-4 p-2">
-        <FetchComments/>
+        <FetchComments refreshTrigger={refreshTrigger} />
       </div>
     </div>
   );
