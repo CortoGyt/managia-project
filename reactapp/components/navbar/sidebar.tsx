@@ -95,7 +95,7 @@ const routes: Route[] = [
         href: "/support",
         icon: HelpCircle,
         color: "text-rose-500",
-        allowedRoles: ["Admin", "Formateur", "Formé"],
+        allowedRoles: ["Admin", "Formateur", "Formé", "SuperAdmin"],
     },
     {
         label: "Consommation & Coûts",
