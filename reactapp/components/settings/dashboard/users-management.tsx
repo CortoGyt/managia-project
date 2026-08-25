@@ -274,14 +274,16 @@ const UsersManagementContent: React.FC = () => {
 
   const startEdit = (user: User) => {
     setEditingId(user.email);
+    // Only initialize fields that are editable in update mode: roles, is_active, group_id
+    // nom, prenom, organism_id are immutable and are not rendered in table edit form
     setFormData({
-      email: user.email,
-      nom: user.nom || "",
-      prenom: user.prenom || "",
-      roles: user.roles || ["Formé"],
-      is_active: user.is_active,
-      organism_id: user.organism_id || "",
-      group_id: user.group_id || "",
+      email: user.email,  // Rendered as disabled input for context
+      nom: "",  // Not rendered in edit mode
+      prenom: "",  // Not rendered in edit mode
+      roles: user.roles || ["Formé"],  // Editable
+      is_active: user.is_active,  // Editable
+      organism_id: "",  // Not rendered in edit mode (shown as read-only text user.organism_name)
+      group_id: user.group_id || "",  // Editable
     });
     setGroupSearch("");
     setShowGroupSuggestions(false);
