@@ -597,9 +597,11 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          disabled={isEditing}
           className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
           placeholder="Ex: Video Course Template"
         />
+        {isEditing && <p className="text-xs text-gray-500 mt-1">Le nom du template ne peut pas être modifié après la création</p>}
         {errors.name && <p className="text-red-500 text-sm">{errors.name}</p>}
       </div>
 
