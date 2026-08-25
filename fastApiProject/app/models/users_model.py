@@ -182,13 +182,13 @@ class UserInDB(UserBase):
 
 class UserUpdate(BaseModel):
     """Model for partial user updates"""
-    model_config = ConfigDict(arbitrary_types_allowed=False)
+    model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=False)
 
     email: Optional[str] = None
     is_active: Optional[bool] = None
     is_configured: Optional[bool] = None
     roles: Optional[List[str]] = None
-    # NOTE: organism_id is immutable
+    # NOTE: organism_id, matricule, and id are immutable (not fields on this model)
 
 
 class PasswordChange(BaseModel):

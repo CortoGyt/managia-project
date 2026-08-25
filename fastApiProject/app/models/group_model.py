@@ -59,6 +59,8 @@ class GroupDisplay(GroupBase):
 
 class GroupUpdate(BaseModel):
     """Model for partial group updates"""
+    model_config = ConfigDict(extra='forbid')
+
     name: Optional[str] = Field(None, min_length=1)
     membres: Optional[List[str]] = None
 

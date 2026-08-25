@@ -45,8 +45,11 @@ class PromptDisplay(PromptBase):
 
 class PromptUpdate(BaseModel):
     """Model for partial prompt updates."""
+    model_config = ConfigDict(extra='forbid')
+
     user_prompt: Optional[str] = None
     generated_response: Optional[str] = None
+    # NOTE: Immutable fields (not on this model): id, user_email, modelused, page, type, image_name, cost, tokens_*, created_at
 
 
 class PromptRequest(BaseModel):

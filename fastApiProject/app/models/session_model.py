@@ -103,20 +103,21 @@ class SessionDisplay(SessionBase):
 
 class SessionUpdate(BaseModel):
     """Model for partial session updates - all fields optional"""
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=True)
 
     description: Optional[str] = None
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     status: Optional[str] = Field(None, pattern="^(En cours|Terminé)$")
 
-    # NOTE: These fields are IMMUTABLE after creation
+    # NOTE: These fields are IMMUTABLE after creation (not fields on this model)
     # - session_name
     # - group_id
     # - formateur_id
     # - formateur_name
     # - organization_id
     # - model_allocation
+    # - source_template_id
 
 
 class SessionInDB(SessionBase):
