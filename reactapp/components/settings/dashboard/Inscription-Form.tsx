@@ -7,6 +7,17 @@ import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useGroups } from "@/hooks/useGroups";
 import { useUser } from "@/components/user/UserContext";
 
+interface ModelOption {
+  id: string;
+  name: string;
+  model_type?: string;
+}
+
+interface OrgPreference {
+  organism_id: string;
+  allowed_models: string[];
+}
+
 const CreateSessionForm = () => {
   const [sessionName, setSessionName] = useState('');
   const [description, setDescription] = useState('');
@@ -18,6 +29,10 @@ const CreateSessionForm = () => {
   const [error, setError] = useState<string | null>(null);
   const [formaturs, setFormaturs] = useState<any[]>([]);
   const [formateursLoading, setFormateursLoading] = useState(false);
+  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
+  const [selectedModelsForCreate, setSelectedModelsForCreate] = useState<string[]>([]);
+  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
+  const [orgPreferencesLoading, setOrgPreferencesLoading] = useState(false);
   const authFetch = useAuthFetch();
   const { user } = useUser();
   const { groups, isLoading: groupsLoading } = useGroups(user?.organism_id);
@@ -30,6 +45,61 @@ const CreateSessionForm = () => {
       setOrganizationId(selectedGroup.organism_id);
     }
   };
+
+  // Fetch all active models (global, run once)
+  useEffect(() => {
+    const fetchModels = async () => {
+      try {
+        const result = await authFetch<any[]>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data) {
+          const models = result.data.map((m: any) => ({
+            id: m._id || m.id,
+            name: m.model_name || m.name,
+            model_type: m.type
+          }));
+          setAvailableModels(models);
+        }
+      } catch (err) {
+        console.error('Failed to fetch models:', err);
+      }
+    };
+
+    fetchModels();
+  }, [authFetch]);
+
+  // Fetch org preferences and filter models for current user's org
+  useEffect(() => {
+    if (!user?.organism_id) {
+      setOrgAllowedModels([]);
+      setSelectedModelsForCreate([]);
+      return;
+    }
+
+    const fetchOrgPreferences = async () => {
+      try {
+        setOrgPreferencesLoading(true);
+        const result = await authFetch<OrgPreference>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/${user.organism_id}/preferences`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data?.allowed_models) {
+          setOrgAllowedModels(result.data.allowed_models);
+        } else {
+          setOrgAllowedModels([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch org preferences:', err);
+        setOrgAllowedModels([]);
+      } finally {
+        setOrgPreferencesLoading(false);
+      }
+    };
+
+    fetchOrgPreferences();
+  }, [user?.organism_id, authFetch]);
 
   // Récupérer les formaturs disponibles
   useEffect(() => {
@@ -57,32 +127,12 @@ const CreateSessionForm = () => {
     }
   }, [user, authFetch]);
 
-  // Récupérer l'email de l'utilisateur authentifié
+  // Pre-select current user if they are a formateur (from UserContext, no extra fetch needed)
   useEffect(() => {
-    const fetchUserDetails = async () => {
-      try {
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
-        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
-          method: 'GET',
-        });
-
-        if (!result.success || !result.data) {
-          throw new Error('Failed to fetch user details');
-        }
-
-        const data = result.data;
-
-        // Pre-select current user if they are a formateur
-        if (data.id && data.roles.includes('Formateur')) {
-          setSelectedFormateurId(data.id);
-        }
-      } catch (error) {
-        setError("Erreur lors de la récupération des informations de l'utilisateur.");
-      }
-    };
-
-    fetchUserDetails();
-  }, [authFetch]);
+    if (user?.id && user?.roles?.includes('Formateur')) {
+      setSelectedFormateurId(user.id);
+    }
+  }, [user]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -131,7 +181,7 @@ const CreateSessionForm = () => {
       end_time: endTime,
       group_id: selectedGroupId,
       organization_id: organizationId,
-      model_allocation: [],
+      model_allocation: selectedModelsForCreate,
     };
 
     try {
@@ -158,6 +208,7 @@ const CreateSessionForm = () => {
       setEndTime('');
       setSelectedGroupId('');
       setOrganizationId('');
+      setSelectedModelsForCreate([]);
       setError(null);
 
       // Log the payload for verification
@@ -260,6 +311,47 @@ const CreateSessionForm = () => {
             />
             {startTime && endTime && new Date(endTime) <= new Date(startTime) && (
               <p className="text-orange-500 mx-2 text-sm">La date de fin doit être après la date de début.</p>
+            )}
+          </div>
+          <div>
+            <label className={'mx-2'}>Modèles IA</label>
+            {orgPreferencesLoading ? (
+              <p className="text-gray-500 text-sm mx-2">Chargement des modèles disponibles...</p>
+            ) : orgAllowedModels.length === 0 ? (
+              <p className="text-gray-500 text-sm mx-2">Aucun modèle autorisé pour votre organisme</p>
+            ) : (
+              <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white m-2">
+                {availableModels
+                  .filter((model) => orgAllowedModels.includes(model.id))
+                  .length === 0 ? (
+                  <p className="text-gray-500 text-sm">Aucun modèle disponible</p>
+                ) : (
+                  availableModels
+                    .filter((model) => orgAllowedModels.includes(model.id))
+                    .map((model) => (
+                      <div key={model.id} className="flex items-center">
+                        <input
+                          type="checkbox"
+                          id={`model-create-${model.id}`}
+                          checked={selectedModelsForCreate.includes(model.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedModelsForCreate([...selectedModelsForCreate, model.id]);
+                            } else {
+                              setSelectedModelsForCreate(
+                                selectedModelsForCreate.filter((m) => m !== model.id)
+                              );
+                            }
+                          }}
+                          className="mr-2"
+                        />
+                        <label htmlFor={`model-create-${model.id}`} className="text-sm cursor-pointer">
+                          {model.name}
+                        </label>
+                      </div>
+                    ))
+                )}
+              </div>
             )}
           </div>
           <div className="flex justify-center w-full ">
