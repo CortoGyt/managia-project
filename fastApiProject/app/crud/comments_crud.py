@@ -15,15 +15,39 @@ class CommentaireCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.commentaire_collection
 
-    def get_all_comments(self) -> List[CommentModel]:
+    def get_all_comments(self, current_user=None) -> List[CommentModel]:
         """
-        Récupère tous les commentaires de la base de données.
+        Récupère tous les commentaires de la base de données, scoped by user role.
+
+        Role-based scoping:
+        - SuperAdmin: All comments (no filter)
+        - Admin/Formateur: Comments from their organization (organism_id match)
+        - Formé: Only their own comments (user_email match)
+
+        Args:
+            current_user: Current authenticated user object
 
         Returns:
-            List[CommentModel]: Une liste de modèles de commentaires.
+            List[CommentModel]: Filtered list of comments based on user role and organization
         """
-        comments = self.db.find()
+        if not current_user:
+            return []
 
+        # Determine filter based on user role
+        if "SuperAdmin" in current_user.roles:
+            # SuperAdmin sees all comments
+            filter_query = {}
+        elif "Admin" in current_user.roles or "Formateur" in current_user.roles:
+            # Admin and Formateur see comments from their organization only
+            filter_query = {"organism_id": current_user.organism_id}
+        elif "Formé" in current_user.roles:
+            # Formé sees only their own comments
+            filter_query = {"user_email": current_user.email}
+        else:
+            # Unknown role, no access
+            return []
+
+        comments = self.db.find(filter_query)
         return [CommentModel(**comment) for comment in comments]
 
 

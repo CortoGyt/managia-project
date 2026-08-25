@@ -21,6 +21,7 @@ async def create_commentaire(
     try:
         commentaire_data = CommentModel(
             user_email=current_user.email,
+            organism_id=current_user.organism_id,
             titre=titre,
             rating=rating,
             contenu=contenu
@@ -34,11 +35,14 @@ async def create_commentaire(
 
 
 @router.get("/", response_model=List[CommentModelDisplay])
-async def read_commentaires(current_user=Security(require_roles("SuperAdmin"))):
+async def read_commentaires(current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
-    Returns CommentModelDisplay list to ensure ObjectIds are converted to strings.
+    Returns CommentModelDisplay list scoped by user role:
+    - SuperAdmin: all comments
+    - Admin/Formateur: comments from their organization
+    - Formé: only their own comments
     """
-    return crud.get_all_comments()
+    return crud.get_all_comments(current_user)
 
 
 @router.get("/{comments_id}", response_model=CommentModelDisplay)

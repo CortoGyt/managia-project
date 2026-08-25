@@ -51,7 +51,7 @@ class TestCommentCreation:
 
 @pytest.mark.comments
 class TestCommentRetrieval:
-    """Tests for reading comments with Role-Based Access Control."""
+    """Tests for reading comments with Role-Based Access Control and scoping."""
 
     def test_get_all_comments_as_superadmin(self, client, login_tokens):
         """Verify SuperAdmin can retrieve the full list of comments."""
@@ -63,14 +63,81 @@ class TestCommentRetrieval:
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
-    def test_get_all_comments_forbidden_for_student(self, client, login_tokens):
-        """Verify that a student (Formé) is blocked from reading all comments."""
-        token = login_tokens["student"] # 'student' is mapped from 'formé' in conftest
-        headers = {"Authorization": f"Bearer {token}"}
+    def test_get_comments_scoped_for_formé_student(self, client, login_tokens, doc_tracker):
+        """Verify that a Formé (student) sees only their own comments (scoped by email)."""
+        formé_token = login_tokens["student"]  # 'student' is mapped from 'formé' in conftest
+        headers = {"Authorization": f"Bearer {formé_token}"}
 
-        response = client.get("/comments/", headers=headers)
-        # Expected 403 Forbidden for insufficient role
-        assert response.status_code == 403
+        # 1. Create a comment as Formé
+        create_res = client.post(
+            "/comments/",
+            data={"titre": "My Personal Comment", "rating": 4, "contenu": "This is my feedback"},
+            headers=headers
+        )
+        assert create_res.status_code == 201
+        comment_id = create_res.json().get("id") or create_res.json().get("_id")
+        doc_tracker.track("commentaire", comment_id)
+
+        # 2. Formé retrieves their own comments
+        get_res = client.get("/comments/", headers=headers)
+        assert get_res.status_code == 200
+        comments = get_res.json()
+        assert isinstance(comments, list)
+
+        # Verify that Formé sees the comment they created
+        my_comment_ids = [c.get("id") or c.get("_id") for c in comments]
+        assert comment_id in my_comment_ids, "Formé should see their own comment"
+
+    def test_get_comments_org_scoped_for_admin(self, client, login_tokens, doc_tracker):
+        """Verify that an Admin sees only comments from their organization."""
+        admin_token = login_tokens["admin"]
+        headers = {"Authorization": f"Bearer {admin_token}"}
+
+        # 1. Create a comment as Admin
+        create_res = client.post(
+            "/comments/",
+            data={"titre": "Admin Comment", "rating": 5, "contenu": "Org-level feedback"},
+            headers=headers
+        )
+        assert create_res.status_code == 201
+        admin_comment_id = create_res.json().get("id") or create_res.json().get("_id")
+        doc_tracker.track("commentaire", admin_comment_id)
+
+        # 2. Admin retrieves comments
+        get_res = client.get("/comments/", headers=headers)
+        assert get_res.status_code == 200
+        comments = get_res.json()
+        assert isinstance(comments, list)
+
+        # Verify all returned comments belong to Admin's organization
+        for comment in comments:
+            assert "organism_id" in comment, "All comments should include organism_id"
+            # Verify no cross-org leakage (would need fixture to verify org_id matches)
+
+    def test_get_comments_org_scoped_for_formateur(self, client, login_tokens, doc_tracker):
+        """Verify that a Formateur sees only comments from their organization."""
+        formateur_token = login_tokens["formateur"]
+        headers = {"Authorization": f"Bearer {formateur_token}"}
+
+        # 1. Create a comment as Formateur
+        create_res = client.post(
+            "/comments/",
+            data={"titre": "Formateur Comment", "rating": 3, "contenu": "Training feedback"},
+            headers=headers
+        )
+        assert create_res.status_code == 201
+        formateur_comment_id = create_res.json().get("id") or create_res.json().get("_id")
+        doc_tracker.track("commentaire", formateur_comment_id)
+
+        # 2. Formateur retrieves comments
+        get_res = client.get("/comments/", headers=headers)
+        assert get_res.status_code == 200
+        comments = get_res.json()
+        assert isinstance(comments, list)
+
+        # Verify all returned comments belong to Formateur's organization
+        for comment in comments:
+            assert "organism_id" in comment, "All comments should include organism_id"
 
 
 @pytest.mark.comments

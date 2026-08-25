@@ -35,9 +35,17 @@ class CommentModel(BaseModel):
 
     id: Optional[PyObjectId] = Field(None, alias="_id")
     user_email: Optional[str] = Field(None, description="Email of the user who wrote the comment")
+    organism_id: str = Field(..., description="Organization ID")
     titre: str = Field(..., min_length=1, max_length=100, description="Comment title")
     rating: int = Field(..., ge=1, le=5, description="Rating from 1 (lowest) to 5 (highest)")
     contenu: str = Field(..., min_length=1, description="Body of the comment")
+
+    @field_validator('organism_id', mode='before')
+    def validate_organism_id(cls, value):
+        """Ensure organism_id is string"""
+        if isinstance(value, ObjectId):
+            return str(value)
+        return value
 
 
 class CommentModelDisplay(BaseModel):
@@ -45,6 +53,7 @@ class CommentModelDisplay(BaseModel):
 
     id: str = Field(..., alias="_id", description="MongoDB document ID")
     user_email: Optional[str] = Field(None, description="Email of the comment author")
+    organism_id: str = Field(..., description="Organization ID")
     titre: str = Field(..., description="Comment title")
     rating: int = Field(..., description="Rating from 1 to 5")
     contenu: str = Field(..., description="Body of the comment")
