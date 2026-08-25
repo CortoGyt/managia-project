@@ -146,10 +146,11 @@ const SuperAdminSessionsManagement: React.FC = () => {
           { method: 'GET' }
         );
         if (result.success && result.data && result.data.allowed_models) {
-          setOrgAllowedModels(result.data.allowed_models);
+          const allowedModels = result.data.allowed_models;
+          setOrgAllowedModels(allowedModels);
           // Clear selected models that are no longer in the new org's allowed list
           setSelectedModelsForCreate((prev) =>
-            prev.filter((modelId) => result.data.allowed_models.includes(modelId))
+            prev.filter((modelId) => allowedModels.includes(modelId))
           );
         } else {
           setOrgAllowedModels([]);
@@ -256,7 +257,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         }
       );
 
-      if (result.success) {
+      if (result.success && result.data) {
         alert('Session créée avec succès');
         setIsCreateSheetOpen(false);
         setCreateForm({
@@ -332,7 +333,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         }
       );
 
-      if (result.success) {
+      if (result.success && result.data) {
         alert('Session mise à jour');
         setIsEditSheetOpen(false);
         setEditingSession(null);
@@ -365,7 +366,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         { method: 'DELETE' }
       );
 
-      if (result.success) {
+      if (result.success && result.data) {
         alert('Session supprimée');
         // Refetch sessions
         const refetch = await authFetch<Session[]>(
