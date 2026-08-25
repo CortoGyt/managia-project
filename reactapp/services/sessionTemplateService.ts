@@ -5,7 +5,7 @@
  */
 
 import { API_BASE_URL } from '@/lib/constants';
-import { SessionTemplate } from '@/types';
+import { SessionTemplate, Session } from '@/types';
 
 export interface SessionTemplateCreateRequest {
   name: string;
@@ -20,6 +20,15 @@ export interface SessionTemplateUpdateRequest {
   description?: string;
   model_allocation?: string[];
   default_duration?: number;
+}
+
+export interface CloneSessionTemplateRequest {
+  group_id: string;
+  formateur_id: string;
+  start_time: string; // ISO string
+  end_time?: string;
+  session_name?: string;
+  description?: string;
 }
 
 export class SessionTemplateService {
@@ -120,6 +129,31 @@ export class SessionTemplateService {
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.detail || 'Failed to delete template');
+    }
+
+    return response.json();
+  }
+
+  /**
+   * Clone a session template into a real session instance
+   * Creates a new Session with template fields + instance-specific fields from the request
+   */
+  async cloneTemplate(
+    templateId: string,
+    data: CloneSessionTemplateRequest
+  ): Promise<Session> {
+    const response = await fetch(`${this.baseUrl}/${templateId}/clone`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || error.message || 'Failed to clone template');
     }
 
     return response.json();
