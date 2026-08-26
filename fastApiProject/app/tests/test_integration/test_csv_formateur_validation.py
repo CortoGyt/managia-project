@@ -589,7 +589,7 @@ class TestCrossOrgGroupCollisionRegression:
         # Org A students
         student_a1_email = "studentA1@crossorgtest.example"
         student_a2_email = "studentA2@crossorgtest.example"
-        
+
         student_a1 = {"email": student_a1_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
         student_a2 = {"email": student_a2_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
         student_a1_res = mongo_access.users_collection.insert_one(student_a1)
@@ -628,7 +628,7 @@ class TestCrossOrgGroupCollisionRegression:
         # Org B students
         student_b1_email = "studentB1@crossorgtest.example"
         student_b2_email = "studentB2@crossorgtest.example"
-        
+
         student_b1 = {"email": student_b1_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
         student_b2 = {"email": student_b2_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
         student_b1_res = mongo_access.users_collection.insert_one(student_b1)
