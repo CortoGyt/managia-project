@@ -522,3 +522,225 @@ class TestFormateursValidationReValidationFlow:
 
         # Track the created students for cleanup
         track_users_by_email(mongo_access, doc_tracker, [student1_email, student2_email, student3_email])
+
+
+class TestCrossOrgGroupCollisionRegression:
+    """
+    Regression test for bug fix: CSV service _upsert_group() query filter.
+
+    ISSUE: Previously, _upsert_group() only filtered by group name ("nom_identifiant"),
+    not by organization ("organism_id"). This allowed groups from different organizations
+    to collide during CSV import, silently overwriting one org's group with another's data.
+
+    FIX: Query filter now includes both name AND organism_id:
+         {"nom_identifiant": groupe, "organism_id": str(org_id)}
+
+    This ensures group names are unique per-organization, not globally.
+
+    TEST: Verifies that two orgs can have groups with the same name, and they remain
+    separate and uncorrupted after independent CSV imports.
+    """
+
+    def test_same_group_name_across_orgs_no_collision(
+        self, mongo_access, doc_tracker
+    ):
+        """
+        REGRESSION TEST: Two organizations import groups with the same name.
+        Both should create separate group documents scoped to their org.
+        Neither should overwrite the other's data.
+
+        Scenario:
+        - Create Org A, import CSV with "ClassA" containing members [A1, A2]
+        - Create Org B, import CSV with "ClassA" containing members [B1, B2]
+        - Verify Org A's "ClassA" still has ONLY [A1, A2] (not [B1, B2])
+        - Verify Org B's "ClassA" exists as separate doc with [B1, B2]
+        - Verify global query for "ClassA" returns 2+ documents from the two orgs
+        """
+        from app.services.csv_service import CsvService
+
+        # ===== ORG A SETUP =====
+        org_a = {
+            "nom": "Organization A - CrossOrgTest",
+            "adresse": "1 Rue A",
+            "ville": "City A",
+            "code_postal": "10000",
+            "contact": "admin@orga.test",
+            "org_code": "ORGA_TEST",
+            "created_at": datetime.utcnow()
+        }
+        org_a_res = mongo_access.organismes_collection.insert_one(org_a)
+        org_a_id = org_a_res.inserted_id
+        doc_tracker.track('organismes', org_a_id)
+
+        # Create formateur for Org A
+        formateur_a_email = "prof.a@crossorgtest.example"
+        formateur_a = {
+            "email": formateur_a_email,
+            "firstName": "Prof",
+            "lastName": "A",
+            "organism_id": str(org_a_id),
+            "roles": ["Formateur"],
+            "created_at": datetime.utcnow()
+        }
+        formateur_a_res = mongo_access.users_collection.insert_one(formateur_a)
+        formateur_a_id = str(formateur_a_res.inserted_id)
+        doc_tracker.track('users', formateur_a_res.inserted_id)
+
+        # Org A students
+        student_a1_email = "studentA1@crossorgtest.example"
+        student_a2_email = "studentA2@crossorgtest.example"
+        
+        student_a1 = {"email": student_a1_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
+        student_a2 = {"email": student_a2_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
+        student_a1_res = mongo_access.users_collection.insert_one(student_a1)
+        student_a2_res = mongo_access.users_collection.insert_one(student_a2)
+        doc_tracker.track('users', student_a1_res.inserted_id)
+        doc_tracker.track('users', student_a2_res.inserted_id)
+
+        # ===== ORG B SETUP =====
+        org_b = {
+            "nom": "Organization B - CrossOrgTest",
+            "adresse": "2 Rue B",
+            "ville": "City B",
+            "code_postal": "20000",
+            "contact": "admin@orgb.test",
+            "org_code": "ORGB_TEST",
+            "created_at": datetime.utcnow()
+        }
+        org_b_res = mongo_access.organismes_collection.insert_one(org_b)
+        org_b_id = org_b_res.inserted_id
+        doc_tracker.track('organismes', org_b_id)
+
+        # Create formateur for Org B
+        formateur_b_email = "prof.b@crossorgtest.example"
+        formateur_b = {
+            "email": formateur_b_email,
+            "firstName": "Prof",
+            "lastName": "B",
+            "organism_id": str(org_b_id),
+            "roles": ["Formateur"],
+            "created_at": datetime.utcnow()
+        }
+        formateur_b_res = mongo_access.users_collection.insert_one(formateur_b)
+        formateur_b_id = str(formateur_b_res.inserted_id)
+        doc_tracker.track('users', formateur_b_res.inserted_id)
+
+        # Org B students
+        student_b1_email = "studentB1@crossorgtest.example"
+        student_b2_email = "studentB2@crossorgtest.example"
+        
+        student_b1 = {"email": student_b1_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
+        student_b2 = {"email": student_b2_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
+        student_b1_res = mongo_access.users_collection.insert_one(student_b1)
+        student_b2_res = mongo_access.users_collection.insert_one(student_b2)
+        doc_tracker.track('users', student_b1_res.inserted_id)
+        doc_tracker.track('users', student_b2_res.inserted_id)
+
+        # ===== ORG A CSV IMPORT =====
+        print("\n=== ORG A: CSV Import with 'ClassA' ===")
+        csv_a_content = (
+            "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
+            f"ClassA,Prof,A,{formateur_a_email},StudentA,One,{student_a1_email}\n"
+            f"ClassA,Prof,A,{formateur_a_email},StudentA,Two,{student_a2_email}\n"
+        )
+
+        # Call CSV service directly
+        csv_service = CsvService()
+        preview_a = csv_service.process_preview("org_a_test.csv", csv_a_content.encode())
+        assert preview_a.get("success") is True, f"Org A process failed: {preview_a}"
+        print(f" ✓ Process: success, got {len(preview_a.get('preview', []))} rows")
+
+        # Add org_id to preview data for confirm_import
+        for row in preview_a.get("preview", []):
+            row["organism_id"] = str(org_a_id)
+
+        # Confirm Org A CSV
+        confirm_a = csv_service.confirm_import(preview_a.get("preview", []))
+        assert confirm_a.success is True, f"Org A confirm failed: {confirm_a}"
+        print(f" ✓ Confirm: {confirm_a.users} students created")
+
+        # Get Org A's ClassA group
+        group_a_docs = list(mongo_access.group_db.find({
+            "nom_identifiant": "ClassA",
+            "organism_id": str(org_a_id)
+        }))
+        assert len(group_a_docs) == 1, f"Org A: Expected 1 'ClassA' group, found {len(group_a_docs)}"
+        group_a = group_a_docs[0]
+        doc_tracker.track("group", group_a["_id"])
+        group_a_member_count = len(group_a.get("membres", []))
+        print(f" ✓ Group 'ClassA' created with {group_a_member_count} members")
+
+        # ===== ORG B CSV IMPORT =====
+        print("\n=== ORG B: CSV Import with same 'ClassA' ===")
+        csv_b_content = (
+            "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
+            f"ClassA,Prof,B,{formateur_b_email},StudentB,One,{student_b1_email}\n"
+            f"ClassA,Prof,B,{formateur_b_email},StudentB,Two,{student_b2_email}\n"
+        )
+
+        # Process Org B CSV
+        preview_b = csv_service.process_preview("org_b_test.csv", csv_b_content.encode())
+        assert preview_b.get("success") is True, f"Org B process failed: {preview_b}"
+        print(f" ✓ Process: success, got {len(preview_b.get('preview', []))} rows")
+
+        # Add org_id to preview data for confirm_import
+        for row in preview_b.get("preview", []):
+            row["organism_id"] = str(org_b_id)
+
+        # Confirm Org B CSV
+        confirm_b = csv_service.confirm_import(preview_b.get("preview", []))
+        assert confirm_b.success is True, f"Org B confirm failed: {confirm_b}"
+        print(f" ✓ Confirm: {confirm_b.users} students created")
+
+        # Get Org B's ClassA group
+        group_b_docs = list(mongo_access.group_db.find({
+            "nom_identifiant": "ClassA",
+            "organism_id": str(org_b_id)
+        }))
+        assert len(group_b_docs) == 1, f"Org B: Expected 1 'ClassA' group, found {len(group_b_docs)}"
+        group_b = group_b_docs[0]
+        doc_tracker.track("group", group_b["_id"])
+        group_b_member_count = len(group_b.get("membres", []))
+        print(f" ✓ Group 'ClassA' created with {group_b_member_count} members")
+
+        # ===== VERIFY NO COLLISION =====
+        print("\n=== COLLISION CHECK ===")
+
+        # 1. Org A's group should still have ORIGINAL members (not Org B's)
+        group_a_recheck = mongo_access.group_db.find_one({"_id": group_a["_id"]})
+        org_a_recheck_count = len(group_a_recheck.get("membres", []))
+        print(f" Org A's 'ClassA' members after Org B import: {org_a_recheck_count} (original: {group_a_member_count})")
+        assert org_a_recheck_count == group_a_member_count, \
+            f"Org A group CORRUPTED: member count changed from {group_a_member_count} to {org_a_recheck_count}"
+        print(f" ✓ Org A's group NOT corrupted")
+
+        # 2. Org B's group should have its own members
+        print(f" Org B's 'ClassA' members: {group_b_member_count}")
+        assert group_b_member_count > 0, f"Org B group empty"
+        print(f" ✓ Org B's group created successfully")
+
+        # 3. The two groups should have DIFFERENT ObjectIds (separate documents)
+        assert group_a["_id"] != group_b["_id"], \
+            f"COLLISION: Org A and Org B share SAME group _id: {group_a['_id']}"
+        print(f" ✓ Groups have different _ids: {group_a['_id']} != {group_b['_id']}")
+
+        # 4. The two groups should have DIFFERENT organism_ids
+        assert group_a.get("organism_id") == str(org_a_id), f"Org A group has wrong organism_id"
+        assert group_b.get("organism_id") == str(org_b_id), f"Org B group has wrong organism_id"
+        assert group_a.get("organism_id") != group_b.get("organism_id"), \
+            f"COLLISION: Groups have same organism_id"
+        print(f" ✓ Groups have different organism_ids")
+
+        # 5. Global query for "ClassA" should return documents from both orgs
+        all_class_a = list(mongo_access.group_db.find({"nom_identifiant": "ClassA"}))
+        found_orgs = set(g.get("organism_id") for g in all_class_a if g.get("nom_identifiant") == "ClassA")
+        print(f" Global search for 'ClassA': found {len(all_class_a)} documents")
+        assert str(org_a_id) in found_orgs, "Org A's 'ClassA' not in database"
+        assert str(org_b_id) in found_orgs, "Org B's 'ClassA' not in database"
+        print(f" ✓ Both orgs' 'ClassA' groups exist in database")
+
+        print("\n ✅ REGRESSION TEST PASSED: No cross-org collision detected")
+        print(f"   ✓ Org A's 'ClassA': {org_a_recheck_count} members (unchanged)")
+        print(f"   ✓ Org B's 'ClassA': {group_b_member_count} members (separate)")
+        print(f"   ✓ Both groups are separate documents with different org scopes")
+        print(f"   ✓ Bug fix confirmed: _upsert_group() query now properly scoped by (nom_identifiant, organism_id)")

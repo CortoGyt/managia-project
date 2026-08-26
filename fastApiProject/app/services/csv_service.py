@@ -685,7 +685,7 @@ class CsvService(ServiceBase):
         """Upsert group with transaction support."""
         try:
             result = group_col.update_one(
-                {"nom_identifiant": groupe},
+                {"nom_identifiant": groupe, "organism_id": str(org_id)},
                 {
                     "$setOnInsert": {
                         "organism_id": str(org_id),
