@@ -1,6 +1,7 @@
 from bson.errors import InvalidId
 from app.crud.base_crud import BaseCRUD
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
+from datetime import datetime
 
 class UsageCRUD(BaseCRUD):
     def __init__(self):
@@ -71,14 +72,42 @@ class UsageCRUD(BaseCRUD):
             "created_at": item.get("created_at")
         }
 
-    def _get_combined_usage(self, user_emails: List[str]) -> List[Dict[str, Any]]:
-        """Combine usage data from multiple users across all collections."""
+    def _get_combined_usage(
+        self,
+        user_emails: List[str],
+        period_start: Optional[datetime] = None,
+        period_end: Optional[datetime] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Combine usage data from multiple users across all collections.
+
+        Optionally filters by a date range (created_at field):
+        - period_start: inclusive lower bound (created_at >= period_start)
+        - period_end: exclusive upper bound (created_at < period_end)
+
+        Args:
+            user_emails: List of user emails to query
+            period_start: Optional datetime start (inclusive), None = no lower bound
+            period_end: Optional datetime end (exclusive), None = no upper bound
+
+        Returns:
+            List of formatted usage items (prompts, images, videos) sorted by date (newest first)
+        """
         combined = []
 
-        # Build query for multiple emails
+        # Build base email query
         email_query = {"user_email": {"$in": user_emails}} if user_emails else {}
 
-        # Fetch from all three collections
+        # Add date range filter if provided
+        if period_start or period_end:
+            date_filter = {}
+            if period_start:
+                date_filter["$gte"] = period_start
+            if period_end:
+                date_filter["$lt"] = period_end
+            email_query["created_at"] = date_filter
+
+        # Fetch from all three collections (same query, now with optional date filter)
         prompts = list(self.db.prompt_db.find(email_query))
         images = list(self.db.image_db.find(email_query))
         videos = list(self.db.video_db.find(email_query))
@@ -149,6 +178,39 @@ class UsageCRUD(BaseCRUD):
 
         # Trier par date la plus récente
         combined.sort(key=lambda x: x["created_at"], reverse=True)
+
+        total_cost = sum(item["cost"] for item in combined)
+
+        return {
+            "total_cost": round(total_cost, 4),
+            "total_requests": len(combined),
+            "details": combined
+        }
+
+    async def get_current_month_usage(self, email: str):
+        """
+        Get usage for the current calendar month (1st to 1st).
+
+        Returns the same response shape as get_all_user_usage(), but filtered
+        to only include records created in the current calendar month.
+
+        Args:
+            email: User's email address
+
+        Returns:
+            Dict with total_cost, total_requests, details (for current month only)
+        """
+        from app.utils.calendar_utils import get_current_calendar_month
+
+        # Get current calendar month boundaries (as dates)
+        month_start_date, month_end_date = get_current_calendar_month()
+
+        # Convert dates to datetime at midnight (beginning of day)
+        period_start = datetime.combine(month_start_date, datetime.min.time())
+        period_end = datetime.combine(month_end_date, datetime.min.time())
+
+        # Fetch combined usage for this month
+        combined = self._get_combined_usage([email], period_start, period_end)
 
         total_cost = sum(item["cost"] for item in combined)
 
