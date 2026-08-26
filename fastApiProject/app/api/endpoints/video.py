@@ -1,11 +1,11 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request, Body
+from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request, Body, Response
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user, require_roles, validate_model_allowed
+from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, check_budget
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.models.video_model import VideoRequest, VideoResponse
 from app.services.video_service import VideoService
@@ -67,9 +67,11 @@ async def get_videos(
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def generate_video_endpoint(
     request: Request,
+    response: Response,
     body: VideoRequest = Body(...),
     background_tasks: BackgroundTasks = None,
     current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
+    _ = Security(check_budget)
 ):
     """
     Lance la génération d'une vidéo de manière asynchrone.

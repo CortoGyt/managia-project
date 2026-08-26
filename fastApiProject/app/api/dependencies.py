@@ -1,6 +1,6 @@
 from typing import Annotated, List, Optional
 
-from fastapi import Depends, HTTPException, status, Request
+from fastapi import Depends, HTTPException, status, Request, Response
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from pydantic import ValidationError
@@ -288,3 +288,64 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         )
 
     logger.info(f"✓ [validate_model_allowed] Model '{model_id}' IS allowed")
+
+
+# ============================================================================
+# BUDGET ENFORCEMENT DEPENDENCY
+# ============================================================================
+
+# Hardcoded for now (single global tier). If multi-tier subscriptions are
+# introduced later, this should move to a per-org/per-user value stored
+# in preference_db (same pattern as allowed_models), not stay a constant.
+MONTHLY_BUDGET_CAP_EUR = 20.0
+
+
+async def check_budget(
+    response: Response,
+    current_user: UserDisplay = Depends(get_current_user),
+) -> UserDisplay:
+    """
+    Check if the user has exceeded their monthly budget.
+
+    If budget is exceeded, raises HTTP 402 (Payment Required).
+    If usage is >= 95% of cap (but under cap), sets warning headers:
+      - X-Budget-Warning: "true"
+      - X-Budget-Remaining: "<amount>"
+
+    Otherwise, allows through normally.
+
+    Args:
+        response: FastAPI Response object (to set headers)
+        current_user: Authenticated user (dependency)
+
+    Returns:
+        The authenticated user, if budget check passes
+
+    Raises:
+        HTTPException (402): If usage >= cap
+    """
+    from app.crud.usage_crud import UsageCRUD
+
+    usage_crud = UsageCRUD()
+    usage_data = await usage_crud.get_current_month_usage(current_user.email)
+    total_cost = usage_data.get("total_cost", 0.0)
+
+    logger.debug(f"🔍 [check_budget] User: {current_user.email}, Usage: €{total_cost}, Cap: €{MONTHLY_BUDGET_CAP_EUR}")
+
+    # Hard block if at or over budget
+    if total_cost >= MONTHLY_BUDGET_CAP_EUR:
+        logger.warning(f"❌ [check_budget] User {current_user.email} exceeded budget: €{total_cost} >= €{MONTHLY_BUDGET_CAP_EUR}")
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Monthly budget exceeded. Your usage this month is €{round(total_cost, 2)}, limit is €{MONTHLY_BUDGET_CAP_EUR}."
+        )
+
+    # Warning if at 95% of budget (but still under cap)
+    warning_threshold = 0.95 * MONTHLY_BUDGET_CAP_EUR
+    if total_cost >= warning_threshold:
+        remaining = MONTHLY_BUDGET_CAP_EUR - total_cost
+        logger.info(f"⚠️  [check_budget] User {current_user.email} at {round(100 * total_cost / MONTHLY_BUDGET_CAP_EUR, 1)}% of budget")
+        response.headers["X-Budget-Warning"] = "true"
+        response.headers["X-Budget-Remaining"] = str(round(remaining, 2))
+
+    return current_user

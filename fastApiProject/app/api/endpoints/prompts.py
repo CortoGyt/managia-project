@@ -1,6 +1,6 @@
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query, Request
-from app.api.dependencies import require_roles, validate_model_allowed
+from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query, Request, Response
+from app.api.dependencies import require_roles, validate_model_allowed, check_budget
 from app.core.exceptions import AppException
 from app.core.config import settings
 from app.core.logger import get_logger
@@ -48,12 +48,14 @@ async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES
 @router.post("/compare", response_model=ComparisonDisplay, status_code=201)
 async def create_comparison(
     request: Request,
+    response: Response,
     model_id_1: str = Query(...),
     model_id_2: str = Query(...),
     page: str = Query(...),
     user_prompt: str = Form(...),
     file: Optional[UploadFile] = None,
-    current_user = Security(require_roles(*ALLOWED_ROLES))
+    current_user = Security(require_roles(*ALLOWED_ROLES)),
+    _ = Security(check_budget)
 ):
     try:
         # Validate both models are allowed
@@ -81,11 +83,13 @@ async def create_comparison(
 @router.post("/create_prompt/{model_id}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)
 async def create_prompt_endpoint(
     request: Request,
+    response: Response,
     model_id: str,
     page: str = Query(...),
     user_prompt: str = Form(...),
     file: Optional[UploadFile] = None,
-    current_user = Security(require_roles(*ALLOWED_ROLES))
+    current_user = Security(require_roles(*ALLOWED_ROLES)),
+    _ = Security(check_budget)
 ):
     try:
         # Validate model is allowed

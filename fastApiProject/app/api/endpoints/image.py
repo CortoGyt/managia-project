@@ -1,11 +1,11 @@
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, HTTPException, Security, Request
+from fastapi import APIRouter, HTTPException, Security, Request, Response
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user, require_roles, validate_model_allowed
+from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, check_budget
 from app.models.image_model import ImageResponse, ImageRequest
 from app.services.image_service import ImageService
 from app.connector.eden_client import EdenAIClient
@@ -33,8 +33,10 @@ factory = AIModelFactory(config_repo)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def generate_image_endpoint(
     request: Request,
+    response: Response,
     body: ImageRequest,
-    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
+    _ = Security(check_budget)
 ):
     """
     Génère une nouvelle image via une IA spécifiée et enregistre le résultat.
