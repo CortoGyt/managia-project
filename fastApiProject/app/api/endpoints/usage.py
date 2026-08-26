@@ -19,6 +19,16 @@ async def get_my_usage(current_user = Security(get_current_user)):
     """
     return await usage_crud.get_all_user_usage(current_user.email)
 
+@router.get("/my-current-month", response_model=UserGlobalUsage)
+async def get_my_current_month_usage(current_user = Security(get_current_user)):
+    """
+    Returns the current calendar month's usage summary for the authenticated user.
+
+    Filters usage data to only include records created in the current calendar month
+    (1st to 1st), aggregating across all media types.
+    """
+    return await usage_crud.get_current_month_usage(current_user.email)
+
 @router.get("/hierarchy", response_model=dict)
 async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
     """
