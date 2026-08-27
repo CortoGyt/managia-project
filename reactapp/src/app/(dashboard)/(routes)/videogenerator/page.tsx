@@ -27,6 +27,7 @@ const VideoGeneratorPage = () => {
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
@@ -106,14 +107,15 @@ const VideoGeneratorPage = () => {
             );
 
             if (!result.success) {
-                throw new Error("Failed to generate video");
+                throw new Error(result.error || "Failed to generate video");
             }
 
             const data = result.data;
             return { videoUrl: data.video_url || data.public_id, headers: result.headers };
         } catch (error) {
-            setStatus("Erreur lors de la génération");
-            return { videoUrl: null };
+            const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de la vidéo.';
+            console.error('Video generation error:', error);
+            return { videoUrl: null, errorMessage };
         }
     };
 
@@ -123,11 +125,13 @@ const VideoGeneratorPage = () => {
         setIsLoading(true);
         setStatus("Génération de la vidéo en cours...");
         setBudgetWarning(null);
+        setError(null);
 
         const result = await generateVideo(values.prompt);
 
         if (result.videoUrl) {
             setStatus("Vidéo générée avec succès !");
+            setError(null);
             form.reset();
 
             // NOTE: Budget warning reflects budget status AT SUBMISSION TIME, not the eventual
@@ -148,7 +152,12 @@ const VideoGeneratorPage = () => {
                 setRefreshKey(prevKey => prevKey + 1);
             }, 1000);
         } else {
-            setStatus("Échec de la génération");
+            setStatus("");
+            if (result.errorMessage) {
+                setError(result.errorMessage);
+            } else {
+                setError("Échec de la génération");
+            }
         }
         setIsLoading(false);
     };
@@ -185,6 +194,13 @@ const VideoGeneratorPage = () => {
                 )}
 
                 {status && <p className="text-sm text-center mb-2 text-orange-500 font-bold">{status}</p>}
+
+                {/* ERROR DISPLAY */}
+                {error && (
+                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                        <p className="text-sm font-medium">{error}</p>
+                    </div>
+                )}
 
                 {/* BUDGET WARNING DISPLAY */}
                 {budgetWarning && (
