@@ -6,6 +6,7 @@ import { Button } from '../../ui/button';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useGroups } from "@/hooks/useGroups";
 import { useUser } from "@/components/user/UserContext";
+import { localDatetimeInputToISOString } from "@/lib/utils";
 
 interface ModelOption {
   id: string;
@@ -177,8 +178,8 @@ const CreateSessionForm = () => {
       session_name: sessionName,
       description: description || undefined,
       formateur_id: selectedFormateurId,
-      start_time: startTime,
-      end_time: endTime,
+      start_time: localDatetimeInputToISOString(startTime),
+      end_time: localDatetimeInputToISOString(endTime),
       group_id: selectedGroupId,
       organization_id: organizationId,
       model_allocation: selectedModelsForCreate,

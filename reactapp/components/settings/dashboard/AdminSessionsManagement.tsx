@@ -8,6 +8,7 @@ import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import { useGroups } from "@/hooks/useGroups";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { localDatetimeInputToISOString } from "@/lib/utils";
 
 interface ModelOption {
   id: string;
@@ -156,8 +157,8 @@ const AdminSessionsManagement: React.FC = () => {
         session_name: createForm.session_name,
         description: createForm.description || undefined,
         formateur_id: createForm.formateur_id,
-        start_time: createForm.start_time,
-        end_time: createForm.end_time,
+        start_time: localDatetimeInputToISOString(createForm.start_time),
+        end_time: localDatetimeInputToISOString(createForm.end_time),
         group_id: createForm.group_id,
         organization_id: user?.organism_id,
         model_allocation: selectedModelsForCreate,
@@ -217,8 +218,8 @@ const AdminSessionsManagement: React.FC = () => {
     try {
       const payload = {
         description: editForm.description !== '' ? editForm.description : undefined,
-        start_time: editForm.start_time || undefined,
-        end_time: editForm.end_time || undefined,
+        start_time: editForm.start_time ? localDatetimeInputToISOString(editForm.start_time) : undefined,
+        end_time: editForm.end_time ? localDatetimeInputToISOString(editForm.end_time) : undefined,
         status: editForm.status || undefined,
       };
 
