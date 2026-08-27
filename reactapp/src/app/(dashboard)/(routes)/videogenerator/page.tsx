@@ -26,6 +26,7 @@ const VideoGeneratorPage = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
@@ -109,9 +110,10 @@ const VideoGeneratorPage = () => {
             }
 
             const data = result.data;
-            return data.video_url || data.public_id; // Adapte selon ce que renvoie ton backend
+            return { videoUrl: data.video_url || data.public_id, headers: result.headers };
         } catch (error) {
             setStatus("Erreur lors de la génération");
+            return { videoUrl: null };
         }
     };
 
@@ -120,12 +122,26 @@ const VideoGeneratorPage = () => {
 
         setIsLoading(true);
         setStatus("Génération de la vidéo en cours...");
+        setBudgetWarning(null);
 
         const result = await generateVideo(values.prompt);
 
-        if (result) {
+        if (result.videoUrl) {
             setStatus("Vidéo générée avec succès !");
             form.reset();
+
+            // NOTE: Budget warning reflects budget status AT SUBMISSION TIME, not the eventual
+            // cost of this video (which resolves later via background polling). Since video
+            // generation is async/polled, the initial response includes pre-request budget usage.
+            // If a user submits multiple videos in quick succession before any resolve, each
+            // will show the same pre-request warning state (not accounting for pending videos).
+            const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
+            const budgetRemaining = result.headers?.['x-budget-remaining'];
+            if (isBudgetWarning && budgetRemaining) {
+                setBudgetWarning(`Attention : il vous reste €${budgetRemaining} de budget ce mois-ci.`);
+            } else {
+                setBudgetWarning(null);
+            }
 
             // Attendre 1 seconde avant de rafraîchir pour que la vidéo soit bien sauvegardée
             setTimeout(() => {
@@ -169,6 +185,13 @@ const VideoGeneratorPage = () => {
                 )}
 
                 {status && <p className="text-sm text-center mb-2 text-orange-500 font-bold">{status}</p>}
+
+                {/* BUDGET WARNING DISPLAY */}
+                {budgetWarning && (
+                    <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-4">
+                        <p className="text-sm font-medium">{budgetWarning}</p>
+                    </div>
+                )}
 
                 {availableModels.length === 0 && (
                     <div className="text-center p-4 mb-4 bg-orange-100 border border-orange-400 rounded-lg">
