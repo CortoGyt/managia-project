@@ -40,6 +40,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -89,6 +90,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     setError(null);
+    setBudgetWarning(null);
     try {
       if (!selectedModel) {
         alert('Veuillez sélectionner un modèle avant de générer.');
@@ -123,6 +125,15 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
 
       const data = result.data;
+
+      // Check for budget warning from response headers (success path with warning)
+      const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
+      const budgetRemaining = result.headers?.['x-budget-remaining'];
+      if (isBudgetWarning && budgetRemaining) {
+        setBudgetWarning(`Attention : il vous reste €${budgetRemaining} de budget ce mois-ci.`);
+      } else {
+        setBudgetWarning(null);
+      }
 
       if (data && data.generated_response) {
         const apiResponseMessage: Message = {
@@ -239,6 +250,13 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mt-3">
             <p className="text-sm font-medium">{error}</p>
+          </div>
+        )}
+
+        {/* BUDGET WARNING DISPLAY */}
+        {budgetWarning && (
+          <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mt-3">
+            <p className="text-sm font-medium">{budgetWarning}</p>
           </div>
         )}
       </form>
