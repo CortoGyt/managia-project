@@ -26,6 +26,7 @@ const ImageGeneratorPage = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
@@ -103,12 +104,12 @@ const ImageGeneratorPage = () => {
             );
 
             if (result.success && result.data?.image_url) {
-                return result.data.image_url;
+                return { imageUrl: result.data.image_url, headers: result.headers };
             } else {
                 throw new Error(`Failed to generate image`);
             }
         } catch (error) {
-            return null;
+            return { imageUrl: null };
         }
     };
 
@@ -120,13 +121,23 @@ const ImageGeneratorPage = () => {
 
         setIsLoading(true);
         setStatus("Génération de l'image en cours...");
+        setBudgetWarning(null);
 
-        const generatedImageUrl = await generateImage(values.prompt);
+        const result = await generateImage(values.prompt);
 
-        if (generatedImageUrl) {
+        if (result.imageUrl) {
             setStatus("");
             form.reset({ prompt: "" }); // Vide le champ après succès
             setUserInput("");
+
+            // Check for budget warning from response headers (success path with warning)
+            const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
+            const budgetRemaining = result.headers?.['x-budget-remaining'];
+            if (isBudgetWarning && budgetRemaining) {
+                setBudgetWarning(`Attention : il vous reste €${budgetRemaining} de budget ce mois-ci.`);
+            } else {
+                setBudgetWarning(null);
+            }
 
             // Attendre 1 seconde antes de rafraîchir pour que l'image soit bien sauvegardée
             setTimeout(() => {
@@ -172,6 +183,13 @@ const ImageGeneratorPage = () => {
                 )}
 
                 {status && <p className="text-sm text-center mb-2 font-medium text-blue-500">{status}</p>}
+
+                {/* BUDGET WARNING DISPLAY */}
+                {budgetWarning && (
+                    <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-4">
+                        <p className="text-sm font-medium">{budgetWarning}</p>
+                    </div>
+                )}
 
                 {availableModels.length === 0 && (
                     <div className="text-center p-4 mb-4 bg-red-100 border border-red-400 rounded-lg">
