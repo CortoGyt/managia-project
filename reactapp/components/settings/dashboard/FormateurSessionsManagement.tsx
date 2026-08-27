@@ -9,6 +9,7 @@ import { useGroups } from '@/hooks/useGroups';
 import { useUser } from "@/components/user/UserContext";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { isoStringToLocalDatetimeInputValue } from "@/lib/utils";
 
 interface GroupOption {
   id: string;
@@ -436,10 +437,10 @@ const EditSessionForm: React.FC<EditSessionFormProps> = ({
 }) => {
   const [description, setDescription] = useState(session.description || '');
   const [startTime, setStartTime] = useState(
-    new Date(session.start_time).toISOString().slice(0, 16)
+    isoStringToLocalDatetimeInputValue(session.start_time)
   );
   const [endTime, setEndTime] = useState(
-    new Date(session.end_time).toISOString().slice(0, 16)
+    isoStringToLocalDatetimeInputValue(session.end_time)
   );
   const [status, setStatus] = useState(session.status || 'À venir');
   const [errors, setErrors] = useState<Record<string, string>>({});
