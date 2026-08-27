@@ -27,6 +27,7 @@ const ImageGeneratorPage = () => {
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
@@ -106,10 +107,12 @@ const ImageGeneratorPage = () => {
             if (result.success && result.data?.image_url) {
                 return { imageUrl: result.data.image_url, headers: result.headers };
             } else {
-                throw new Error(`Failed to generate image`);
+                throw new Error(result.error || `Failed to generate image`);
             }
         } catch (error) {
-            return { imageUrl: null };
+            const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de l\'image.';
+            console.error('Image generation error:', error);
+            return { imageUrl: null, errorMessage };
         }
     };
 
@@ -122,11 +125,13 @@ const ImageGeneratorPage = () => {
         setIsLoading(true);
         setStatus("Génération de l'image en cours...");
         setBudgetWarning(null);
+        setError(null);
 
         const result = await generateImage(values.prompt);
 
         if (result.imageUrl) {
             setStatus("");
+            setError(null);
             form.reset({ prompt: "" }); // Vide le champ après succès
             setUserInput("");
 
@@ -144,7 +149,12 @@ const ImageGeneratorPage = () => {
                 setRefreshKey(prevKey => prevKey + 1);
             }, 1000);
         } else {
-            setStatus("Échec de la génération. Vérifiez vos crédits ou votre configuration.");
+            setStatus("");
+            if (result.errorMessage) {
+                setError(result.errorMessage);
+            } else {
+                setError("Échec de la génération. Vérifiez vos crédits ou votre configuration.");
+            }
         }
 
         setIsLoading(false);
@@ -183,6 +193,13 @@ const ImageGeneratorPage = () => {
                 )}
 
                 {status && <p className="text-sm text-center mb-2 font-medium text-blue-500">{status}</p>}
+
+                {/* ERROR DISPLAY */}
+                {error && (
+                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                        <p className="text-sm font-medium">{error}</p>
+                    </div>
+                )}
 
                 {/* BUDGET WARNING DISPLAY */}
                 {budgetWarning && (
