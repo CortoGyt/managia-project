@@ -101,6 +101,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["authorization", "content-type", "x-organism-id"],
+    expose_headers=["X-Budget-Warning", "X-Budget-Remaining", "X-Request-ID"],
     max_age=3600,
 )
 

@@ -18,6 +18,7 @@ interface FetchResponse<T> {
     data?: T;
     error?: string;
     status?: number;
+    headers?: Record<string, string>;
 }
 
 /**
@@ -80,13 +81,20 @@ export function useAuthFetch() {
 
                     clearTimeout(timeoutId);
 
+                    // Extract response headers for callers who need them
+                    // NOTE: Browser normalizes all header names to lowercase per HTTP spec.
+                    // Callers must read headers using lowercase keys: result.headers?.['x-budget-remaining']
+                    // NOT result.headers?.['X-Budget-Remaining'] — the latter will be undefined.
+                    const responseHeaders = Object.fromEntries(response.headers.entries());
+
                     // Handle authentication errors
                     if (response.status === 401) {
                         router.push('/sign-in');
                         return {
                             success: false,
                             error: 'Unauthorized',
-                            status: 401
+                            status: 401,
+                            headers: responseHeaders
                         };
                     }
 
@@ -96,7 +104,8 @@ export function useAuthFetch() {
                         return {
                             success: false,
                             error: errorData.detail || `HTTP ${response.status}`,
-                            status: response.status
+                            status: response.status,
+                            headers: responseHeaders
                         };
                     }
 
@@ -106,7 +115,8 @@ export function useAuthFetch() {
                         return {
                             success: true,
                             data,
-                            status: response.status
+                            status: response.status,
+                            headers: responseHeaders
                         };
                     }
 
@@ -120,7 +130,8 @@ export function useAuthFetch() {
                     return {
                         success: false,
                         error: `HTTP ${response.status}`,
-                        status: response.status
+                        status: response.status,
+                        headers: responseHeaders
                     };
 
                 } catch (error) {
