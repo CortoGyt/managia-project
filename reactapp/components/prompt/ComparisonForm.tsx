@@ -37,6 +37,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   });
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [model1, setModel1] = useState<string | null>(null);
   const [model2, setModel2] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
@@ -85,6 +86,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   }, [authFetch, currentUser?.organism_id, currentUser?.roles]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
+    setError(null);
     try {
       if (!model1 || !model2) {
         alert('Veuillez sélectionner deux modèles avant de comparer.');
@@ -126,7 +128,9 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       form.reset();
       setSelectedImage(null);
     } catch (error) {
-      // Error in comparison request
+      const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue. Veuillez réessayer.';
+      setError(errorMessage);
+      console.error('Comparison submission error:', error);
     }
   };
 
@@ -247,6 +251,12 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         {selectedImage && (
           <div className="bg-white p-2 rounded">
             <Image src={selectedImage} alt="Selected" width={100} height={100} className="rounded" />
+          </div>
+        )}
+        {/* ERROR MESSAGE DISPLAY */}
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            <p className="text-sm font-medium">{error}</p>
           </div>
         )}
       </form>

@@ -39,6 +39,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   });
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -87,6 +88,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   }, [authFetch, currentUser?.organism_id, currentUser?.roles]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
+    setError(null);
     try {
       if (!selectedModel) {
         alert('Veuillez sélectionner un modèle avant de générer.');
@@ -134,7 +136,9 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       form.reset();
       setSelectedImage(null);
     } catch (error) {
-      // Error in prompt request
+      const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue. Veuillez réessayer.';
+      setError(errorMessage);
+      console.error('Prompt submission error:', error);
     }
   };
 
@@ -230,6 +234,13 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
             {isLoading ? <Loader /> : "Generate"}
           </button>
         </div>
+
+        {/* ERROR MESSAGE DISPLAY */}
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mt-3">
+            <p className="text-sm font-medium">{error}</p>
+          </div>
+        )}
       </form>
     </Form>
   );
