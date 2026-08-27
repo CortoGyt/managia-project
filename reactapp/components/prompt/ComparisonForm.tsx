@@ -38,6 +38,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
   const [model1, setModel1] = useState<string | null>(null);
   const [model2, setModel2] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
@@ -87,6 +88,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     setError(null);
+    setBudgetWarning(null);
     try {
       if (!model1 || !model2) {
         alert('Veuillez sélectionner deux modèles avant de comparer.');
@@ -120,6 +122,19 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
 
       const data = result.data;
+
+      // Check for budget warning from response headers (success path with warning)
+      // NOTE: /compare endpoint makes TWO EdenAI API calls (one per model), so its per-request
+      // cost is typically higher than /create_prompt. The check_budget dependency's warning
+      // logic and thresholds remain identical — users simply hit this warning sooner given
+      // /compare's higher cost.
+      const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
+      const budgetRemaining = result.headers?.['x-budget-remaining'];
+      if (isBudgetWarning && budgetRemaining) {
+        setBudgetWarning(`Attention : il vous reste €${budgetRemaining} de budget ce mois-ci.`);
+      } else {
+        setBudgetWarning(null);
+      }
 
       if (data && data.responses) {
         onComparisonReceived(userMessage, data);
@@ -257,6 +272,12 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
             <p className="text-sm font-medium">{error}</p>
+          </div>
+        )}
+        {/* BUDGET WARNING DISPLAY */}
+        {budgetWarning && (
+          <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded">
+            <p className="text-sm font-medium">{budgetWarning}</p>
           </div>
         )}
       </form>
