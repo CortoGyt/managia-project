@@ -35,9 +35,41 @@ class TestVideoFlow:
             mock_factory_create
         )
 
-    def test_upload_video(self, client, login_tokens, doc_tracker):
+    def test_upload_video(self, client, login_tokens, mongo_access, doc_tracker):
         """Test uploading a video and tracking the DB record."""
+        from datetime import timedelta
+
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+
+        # Setup: Get formateur user ID and org from DB to create session
+        formateur_user = mongo_access.users_collection.find_one({"email": "test.formateur@test.com"})
+        assert formateur_user is not None, "Test user test.formateur@test.com not found"
+        formateur_id = formateur_user["_id"]
+        formateur_org_id = formateur_user["organism_id"]
+
+        # Create test group with formateur as member
+        group = mongo_access.group_collection.insert_one({
+            "name": "Test Group Videos",
+            "organism_id": formateur_org_id,
+            "membres": [str(formateur_id)],
+            "created_at": datetime.utcnow()
+        })
+        doc_tracker.track("group", group.inserted_id)
+
+        # Create session with amazon-nova-reel-1-0 in model_allocation
+        now = datetime.utcnow()
+        session = mongo_access.sessions_collection.insert_one({
+            "name": "Test Session Videos",
+            "start_time": now - timedelta(hours=1),
+            "end_time": now + timedelta(hours=1),
+            "group_id": group.inserted_id,
+            "organization_id": formateur_org_id,
+            "model_allocation": ["amazon-nova-reel-1-0"],
+            "status": "À venir",
+            "is_active": True,
+            "created_at": datetime.utcnow()
+        })
+        doc_tracker.track("sessions", session.inserted_id)
 
         payload = {
             "prompt": "A test video prompt",

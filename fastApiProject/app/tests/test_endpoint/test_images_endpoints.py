@@ -20,9 +20,42 @@ class TestImageFlow:
             mock_call
         )
 
-    def test_upload_image_as_student(self, client, login_tokens, doc_tracker):
+    def test_upload_image_as_student(self, client, login_tokens, mongo_access, doc_tracker):
         """Test generating/uploading an image via the endpoint."""
+        from datetime import datetime, timedelta
+        from bson import ObjectId
+
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
+
+        # Setup: Get student user ID and org from DB to create session
+        student_user = mongo_access.users_collection.find_one({"email": "test.forme@test.com"})
+        assert student_user is not None, "Test user test.forme@test.com not found"
+        student_id = student_user["_id"]
+        student_org_id = student_user["organism_id"]
+
+        # Create test group with student as member
+        group = mongo_access.group_collection.insert_one({
+            "name": "Test Group Images",
+            "organism_id": student_org_id,
+            "membres": [str(student_id)],
+            "created_at": datetime.utcnow()
+        })
+        doc_tracker.track("group", group.inserted_id)
+
+        # Create session with dall-e-3 in model_allocation
+        now = datetime.utcnow()
+        session = mongo_access.sessions_collection.insert_one({
+            "name": "Test Session Images",
+            "start_time": now - timedelta(hours=1),
+            "end_time": now + timedelta(hours=1),
+            "group_id": group.inserted_id,
+            "organization_id": student_org_id,
+            "model_allocation": ["dall-e-3"],
+            "status": "À venir",
+            "is_active": True,
+            "created_at": datetime.utcnow()
+        })
+        doc_tracker.track("sessions", session.inserted_id)
 
         # Use the actual image generation endpoint with a valid JSON payload
         payload = {

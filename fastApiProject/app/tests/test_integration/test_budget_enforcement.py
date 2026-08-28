@@ -332,6 +332,33 @@ async def test_budget_enforcement_sets_warning_headers_at_95_percent(
     auth_token = login_resp.json()["access_token"]
     auth_headers = {"Authorization": f"Bearer {auth_token}"}
 
+    # 3.5. Create test group and session for model rights validation
+    from datetime import timedelta
+    user_doc = mongo_access.users_collection.find_one({"email": user_email})
+    user_id = user_doc["_id"]
+
+    group = mongo_access.group_collection.insert_one({
+        "name": "Test Group Budget Warning",
+        "organism_id": org_id,
+        "membres": [str(user_id)],
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("group", group.inserted_id)
+
+    now_for_session = datetime.now(timezone.utc)
+    session = mongo_access.sessions_collection.insert_one({
+        "name": "Test Session Budget Warning",
+        "start_time": now_for_session - timedelta(hours=1),
+        "end_time": now_for_session + timedelta(hours=1),
+        "group_id": group.inserted_id,
+        "organization_id": org_id,
+        "model_allocation": ["gpt-4o-mini"],
+        "status": "À venir",
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("sessions", session.inserted_id)
+
     # 4. Seed usage data totaling €19.00 (95% of €20 cap, in warning zone)
     now = datetime.now(timezone.utc)
     prompt_doc = mongo_access.prompt_db.insert_one({
@@ -442,6 +469,33 @@ async def test_budget_enforcement_normal_case_no_headers(
     assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
     auth_token = login_resp.json()["access_token"]
     auth_headers = {"Authorization": f"Bearer {auth_token}"}
+
+    # 3.5. Create test group and session for model rights validation
+    from datetime import timedelta
+    user_doc = mongo_access.users_collection.find_one({"email": user_email})
+    user_id = user_doc["_id"]
+
+    group = mongo_access.group_collection.insert_one({
+        "name": "Test Group Budget Normal",
+        "organism_id": org_id,
+        "membres": [str(user_id)],
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("group", group.inserted_id)
+
+    now_for_session = datetime.now(timezone.utc)
+    session = mongo_access.sessions_collection.insert_one({
+        "name": "Test Session Budget Normal",
+        "start_time": now_for_session - timedelta(hours=1),
+        "end_time": now_for_session + timedelta(hours=1),
+        "group_id": group.inserted_id,
+        "organization_id": org_id,
+        "model_allocation": ["gpt-4o-mini"],
+        "status": "À venir",
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("sessions", session.inserted_id)
 
     # 4. Seed usage data totaling €2.00 (well under warning threshold of €19)
     now = datetime.now(timezone.utc)
