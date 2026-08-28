@@ -3,8 +3,15 @@ Shared pytest fixtures and configuration for API tests.
 Optimized for speed and reliable authentication in CI environments.
 """
 
-import pytest
+# ============================================================================
+# CRITICAL: Set APP_ENV=test BEFORE any imports
+# ============================================================================
+# This must run BEFORE importing config.py, so that config.py's module-level
+# _load_layered_env() will correctly load .env.test instead of base .env
 import os
+os.environ["APP_ENV"] = "test"
+
+import pytest
 import time
 from datetime import datetime, timedelta, timezone
 from starlette.testclient import TestClient
@@ -251,8 +258,61 @@ def _initialize_mongodb_replica_set(mongo_client):
         logger.error("  Transactions will NOT work in tests!")
         return False
 
+@pytest.fixture(scope="session")
+def wipe_test_database(mongo_access_session):
+    """
+    Session-scoped fixture that wipes the test database at the start of each test session.
+
+    Runs ONCE before any tests (when depended on by another fixture).
+    SAFETY: Hard assertion that target database name ends in '_test' prevents accidental
+    wipe of production databases (managia, testdb, etc.).
+
+    Workflow:
+    1. Initialize replica set for transaction support
+    2. Assert target database is a test-only database (_test suffix)
+    3. Drop entire database to guarantee clean slate
+    4. Log clearly what was done
+    """
+    mongo = mongo_access_session
+
+    # Step 1: Ensure replica set is ready
+    logger.info("→ Initializing replica set for test database isolation...")
+    replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
+    if not replica_set_ready:
+        logger.warning("⚠ Replica set initialization incomplete; proceeding anyway")
+    else:
+        logger.info("✓ MongoDB replica set ready")
+
+    # Step 2: Get the configured database name from environment
+    db_name = os.getenv("MONGO_DB", "unknown").strip()
+
+    # CRITICAL SAFETY CHECK: Refuse to wipe if database name doesn't indicate it's a test DB
+    if not db_name.endswith("_test"):
+        error_msg = (
+            f"SAFETY VIOLATION: Cannot wipe database '{db_name}' — "
+            f"only databases ending in '_test' are allowed. "
+            f"This prevents accidental deletion of production data. "
+            f"Current MONGO_DB env var: {os.getenv('MONGO_DB', 'NOT SET')}. "
+            f"Expected: managia_test or similar _test suffix."
+        )
+        logger.error(f"✗ {error_msg}")
+        raise ValueError(error_msg)
+
+    # Step 3: Explicit verification before wipe — Log the exact database name
+    logger.info(f"✓✓✓ DATABASE WIPE VERIFICATION: Target db_name = '{db_name}' (ends with '_test'? {db_name.endswith('_test')})")
+    # DO NOT PROCEED PAST THIS POINT UNTIL USER CONFIRMS THE LOGGED db_name VALUE
+
+    # Step 4: Drop the test database to guarantee clean slate
+    try:
+        logger.info(f"→ Wiping database '{db_name}' (test isolation)...")
+        mongo.client.drop_database(db_name)
+        logger.info(f"✓ Wiped '{db_name}' for clean test run — all collections dropped")
+    except Exception as e:
+        logger.error(f"✗ Failed to wipe database '{db_name}': {type(e).__name__}: {e}")
+        raise
+
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_users(mongo_access_session):
+def setup_test_users(mongo_access_session, wipe_test_database):
     """Creates the 4 test users once at the start of the session."""
     mongo = mongo_access_session
 
@@ -351,9 +411,12 @@ def setup_test_users(mongo_access_session):
         logger.warning(f"Skipping DB test setup: {e}")
         yield {}
 
-@pytest.fixture(scope="session", autouse=True)
-def setup_test_models(mongo_access_session):
-    """Seeds test models into models_config_collection once at session start."""
+@pytest.fixture(scope="session")
+def setup_test_models(wipe_test_database, mongo_access_session):
+    """Seeds test models into models_config_collection once at session start.
+
+    Depends on wipe_test_database to ensure the database is wiped first, then seeds complete models.
+    """
     try:
         mongo = mongo_access_session
 
@@ -428,6 +491,11 @@ def setup_test_models(mongo_access_session):
                 upsert=True
             )
 
+        # Verify models were inserted
+        inserted_count = mongo.models_config_collection.count_documents({"model_id": {"$in": model_ids}})
+        print(f"✓ setup_test_models seeded {inserted_count} models to DB", file=sys.stderr)
+        logger.info(f"setup_test_models: Seeded {inserted_count} models")
+
         yield test_models
 
         # Restore original docs if they existed before tests; otherwise remove test-only inserts.
@@ -445,12 +513,19 @@ def setup_test_models(mongo_access_session):
             else:
                 mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
-        logger.warning(f"Skipping test models setup: {e}")
-        yield []
+        print(f"✗ setup_test_models FAILED: {e}", file=sys.stderr)
+        import traceback
+        traceback.print_exc()
+        logger.error(f"setup_test_models failed: {e}")
+        raise
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_org_preferences(mongo_access_session, setup_test_users):
-    """Creates default preferences for the test organization with all models."""
+def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_test_models):
+    """Creates default preferences for the test organization with all models.
+
+    Depends on setup_test_models to ensure complete model documents (with type field)
+    are seeded before this fixture runs.
+    """
     import sys
     mongo = mongo_access_session
 
@@ -458,46 +533,23 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users):
     print("🔧 FIXTURE: setup_test_org_preferences STARTING", file=sys.stderr)
     print("="*80, file=sys.stderr)
 
-    # Define test models - these match what setup_test_models creates
-    TEST_MODELS = [
-        {"model_id": "gpt-4o-mini", "name": "GPT-4o Mini", "is_active": True},
-        {"model_id": "gemini-2.0-flash", "name": "Gemini 2.0 Flash", "is_active": True},
-        {"model_id": "mistral-small", "name": "Mistral Small", "is_active": True},
-        {"model_id": "dall-e-3", "name": "DALL-E 3", "is_active": True},
-        {"model_id": "amazon-nova-reel-1-0", "name": "Amazon Nova Reel 1.0", "is_active": True},
-    ]
-    test_model_ids = [m["model_id"] for m in TEST_MODELS]
-
     try:
-        # Ensure test models exist in models_config_collection
-        for model in TEST_MODELS:
-            mongo.models_config_collection.update_one(
-                {"model_id": model["model_id"]},
-                {"$set": model},
-                upsert=True
-            )
-        print(f"✓ Seeded {len(TEST_MODELS)} test models to MongoDB", file=sys.stderr)
-        logger.info(f"Seeded {len(TEST_MODELS)} test models")
-    except Exception as e:
-        print(f"✗ Failed to seed test models: {e}", file=sys.stderr)
-        logger.warning(f"Failed to seed test models: {e}")
-
-    try:
-        # Get all active models (either from setup_test_models or from our seed above)
+        # Get all active models (setup_test_models already seeded them)
+        # NOTE: setup_test_models is now a dependency, so complete models with 'type' field exist
         active_models = list(mongo.models_config_collection.find({"is_active": True}))
         allowed_model_ids = [model["model_id"] for model in active_models if model.get("model_id")]
         print(f"✓ Found {len(allowed_model_ids)} active models: {allowed_model_ids}", file=sys.stderr)
         logger.info(f"Found {len(allowed_model_ids)} active models in DB: {allowed_model_ids}")
 
-        # If query fails or returns nothing, use our test model IDs as fallback
+        # If query fails or returns nothing, this is an error - we should NOT have incomplete models
         if not allowed_model_ids:
-            print(f"⚠ No active models in DB, using fallback test_model_ids", file=sys.stderr)
-            logger.warning("No active models found in DB, using test model IDs as fallback")
-            allowed_model_ids = test_model_ids
+            print(f"✗ ERROR: No active models in DB after setup_test_models! Models were not seeded.", file=sys.stderr)
+            logger.error("No active models found in DB after setup_test_models dependency ran")
+            raise RuntimeError("setup_test_models failed to seed models")
     except Exception as e:
         print(f"✗ Failed to query models: {e}", file=sys.stderr)
-        logger.warning(f"Failed to query models, using fallback: {e}")
-        allowed_model_ids = test_model_ids
+        logger.error(f"Failed to query models: {e}")
+        raise
 
     try:
         # Create/update preferences with all active models allowed
