@@ -291,6 +291,92 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
 
 
 # ============================================================================
+# USER-LEVEL MODEL RIGHTS ENFORCEMENT (Session-based allocation)
+# ============================================================================
+
+async def validate_model_rights(
+    current_user: UserDisplay,
+    model_id: str,
+    db_client=None
+) -> None:
+    """
+    Enforce user-level session-based model rights (Option C).
+
+    LOGIC:
+    - Admin/SuperAdmin: Bypass entirely (org-level check is sufficient)
+    - Formé/Formateur: Must have model_id in their resolved session rights at current timestamp
+
+    Args:
+        current_user: Authenticated user (UserDisplay from Security dependency)
+        model_id: The model ID to validate
+        db_client: MongoDB client (optional, fetched from connector if not provided)
+
+    Raises:
+        HTTPException: 403 if non-Admin/SuperAdmin user lacks this model in resolved rights
+    """
+    # Step 1: Check role — Admin/SuperAdmin bypass
+    if "Admin" in current_user.roles or "SuperAdmin" in current_user.roles:
+        logger.info(
+            f"[validate_model_rights] User {current_user.email} is Admin/SuperAdmin, "
+            f"bypassing allocation check for model '{model_id}'"
+        )
+        return  # ← BYPASS FOR ADMIN/SUPERADMIN
+
+    # Step 2: For Formé/Formateur, resolve rights at current timestamp
+    logger.info(
+        f"[validate_model_rights] User {current_user.email} is Formé/Formateur, "
+        f"checking session allocation for model '{model_id}'"
+    )
+
+    from app.services.model_rights_resolver import resolve_model_rights
+    from app.connector.connectorBDD import MongoAccess
+    from datetime import datetime
+
+    if db_client is None:
+        mongo = MongoAccess()
+        db_client = mongo.db
+
+    try:
+        # Resolve rights at current timestamp
+        model_rights = resolve_model_rights(
+            user_id=str(current_user.id),
+            timestamp=datetime.utcnow(),
+            db_client=db_client,
+            user_roles=current_user.roles,
+            user_org_id=str(current_user.organism_id) if current_user.organism_id else None
+        )
+
+        # Step 3: Check if requested model is in resolved rights
+        if model_id not in model_rights:
+            available_str = ", ".join(sorted(model_rights)) if model_rights else "aucun"
+            logger.warning(
+                f"[validate_model_rights] User {current_user.email} requested model '{model_id}' "
+                f"but it's not in their resolved rights: {model_rights}"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Vous n'avez pas accès à ce modèle dans votre session actuelle. "
+                       f"Modèles disponibles: {available_str}"
+            )
+
+        logger.info(
+            f"[validate_model_rights] Model '{model_id}' IS in user's resolved rights"
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            f"[validate_model_rights] Error resolving model rights for {current_user.email}: {e}",
+            exc_info=True
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Erreur lors de la validation de l'accès au modèle"
+        )
+
+
+# ============================================================================
 # BUDGET ENFORCEMENT DEPENDENCY
 # ============================================================================
 

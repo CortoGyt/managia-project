@@ -1,6 +1,6 @@
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query, Request, Response
-from app.api.dependencies import require_roles, validate_model_allowed, check_budget
+from app.api.dependencies import require_roles, validate_model_allowed, validate_model_rights, check_budget
 from app.core.exceptions import AppException
 from app.core.config import settings
 from app.core.logger import get_logger
@@ -58,9 +58,13 @@ async def create_comparison(
     _ = Security(check_budget)
 ):
     try:
-        # Validate both models are allowed
+        # Validate model is allowed (org-level)
         validate_model_allowed(request, model_id_1)
         validate_model_allowed(request, model_id_2)
+
+        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        await validate_model_rights(current_user, model_id_1)
+        await validate_model_rights(current_user, model_id_2)
 
         # Awaiting factory (Async)
         model_instance_1 = await factory.create(model_id_1)
@@ -92,8 +96,11 @@ async def create_prompt_endpoint(
     _ = Security(check_budget)
 ):
     try:
-        # Validate model is allowed
+        # Validate model is allowed (org-level)
         validate_model_allowed(request, model_id)
+
+        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        await validate_model_rights(current_user, model_id)
 
         # Awaiting factory (Async)
         model_instance = await factory.create(model_id)

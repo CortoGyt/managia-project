@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, check_budget
+from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, validate_model_rights, check_budget
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.models.video_model import VideoRequest, VideoResponse
 from app.services.video_service import VideoService
@@ -96,8 +96,11 @@ async def generate_video_endpoint(
         VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
     try:
-        # Validate model is allowed for this org
+        # Validate model is allowed for this org (org-level)
         validate_model_allowed(request, body.model_id)
+
+        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        await validate_model_rights(current_user, body.model_id)
 
         # 1. Préparation du modèle via la Factory
         model_instance = await factory.create(body.model_id)

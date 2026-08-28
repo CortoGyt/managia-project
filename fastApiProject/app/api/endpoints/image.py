@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Security, Request, Response
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, check_budget
+from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, validate_model_rights, check_budget
 from app.models.image_model import ImageResponse, ImageRequest
 from app.services.image_service import ImageService
 from app.connector.eden_client import EdenAIClient
@@ -57,8 +57,11 @@ async def generate_image_endpoint(
         ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
     """
     try:
-        # Validate model is allowed for this org
+        # Validate model is allowed for this org (org-level)
         validate_model_allowed(request, body.model_id)
+
+        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        await validate_model_rights(current_user, body.model_id)
 
         # 1. La Factory crée l'instance du modèle
         model_instance = await factory.create(body.model_id)
