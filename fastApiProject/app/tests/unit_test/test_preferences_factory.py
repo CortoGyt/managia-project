@@ -13,6 +13,9 @@ class TestPreferencesFactory:
 
     def test_factory_rejects_disallowed_model(self, client, test_org_id, mongo_access, doc_tracker):
         """Test that factory.create() fails for models not in allowed_models."""
+        from uuid import uuid4
+        from app.core.security import hash_password
+
         # Create test org in database
         org = {
             "nom": "Test Organization",
@@ -39,16 +42,28 @@ class TestPreferencesFactory:
         pref_result = mongo_access.preference_collection.insert_one(pref_doc)
         doc_tracker.track("preference", pref_result.inserted_id)
 
-        # Update user's organism_id to match test org (use ObjectId)
-        mongo_access.users_collection.update_one(
-            {"email": "test.formateur@test.com"},
-            {"$set": {"organism_id": test_org_id_obj}}
-        )
+        # Create a DEDICATED test user (do not mutate the shared test.formateur@test.com)
+        unique_email = f"prefs.factory.test.{uuid4().hex[:8]}@test.com"
+        test_user = {
+            "email": unique_email,
+            "hashed_password": hash_password("testtest"),
+            "is_active": True,
+            "is_configured": True,
+            "nom": "Test",
+            "prenom": "PrefsFactory",
+            "roles": ["Formateur"],
+            "organism_id": test_org_id_obj,  # Assign to test org directly
+            "matricule": f"PREFS-FAC-{uuid4().hex[:6].upper()}",
+            "created_at": datetime.now(timezone.utc)
+        }
+        user_result = mongo_access.users_collection.insert_one(test_user)
+        user_id = user_result.inserted_id
+        doc_tracker.track("users", user_id)
 
         # Login and get token
         response = client.post(
             "/auth/token",
-            data={"username": "test.formateur@test.com", "password": "testtest"},  # pragma: allowlist secret
+            data={"username": unique_email, "password": "testtest"},  # pragma: allowlist secret
         )
         assert response.status_code == 200, f"Login failed: {response.json()}"
 
@@ -64,14 +79,6 @@ class TestPreferencesFactory:
 
         # Should fail with 403 Forbidden
         assert response.status_code == 403, f"Expected 403 but got {response.status_code}. Response: {response.json()}"
-
-        # Cleanup
-        mongo_access.preference_collection.delete_one({"organism_id": test_org_id_obj})
-        mongo_access.organismes_collection.delete_one({"_id": result.inserted_id})
-        mongo_access.users_collection.update_one(
-            {"email": "test.formateur@test.com"},
-            {"$set": {"organism_id": ObjectId("69c2ab6efc63cb82d941e919")}}
-        )
 
     def test_factory_allows_whitelisted_model(self, mongo_access, test_org_id, doc_tracker):
         """Test that factory.create() succeeds for allowed models."""
