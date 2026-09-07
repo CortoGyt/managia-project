@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 from typing import List
 
@@ -17,7 +18,10 @@ from app.factory.infrastructure.mongo_config_repository import MongoModelConfigR
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 router = APIRouter()
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(
+    key_func=get_remote_address,
+    enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
+)
 logger = get_logger(__name__)
 
 # Initialisation des composants

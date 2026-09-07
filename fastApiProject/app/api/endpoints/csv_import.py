@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, UploadFile, File, Body, Request, Security, HTTPException
 from typing import List, Union
 from slowapi import Limiter
@@ -11,7 +12,10 @@ from app.models.csv_models import CSVImportResponse, CSVPreviewResponse, CSVPrev
 from app.core.exceptions import ValidationException, InvalidFileException
 
 router = APIRouter()
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(
+    key_func=get_remote_address,
+    enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
+)
 csv_service = CsvService()
 logger = get_logger(__name__)
 

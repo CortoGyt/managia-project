@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -18,6 +19,10 @@ from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 logger = get_logger(__name__)
 router = APIRouter()
+limiter = Limiter(
+    key_func=get_remote_address,
+    enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
+)
 limiter = Limiter(key_func=get_remote_address)
 
 # Initialisation des composants

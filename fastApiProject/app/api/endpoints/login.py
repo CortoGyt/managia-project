@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
@@ -17,7 +18,10 @@ from app.models.users_model import UserDisplay
 from app.services.auth_service import AuthService
 
 router = APIRouter()
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(
+    key_func=get_remote_address,
+    enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
+)
 logger = get_logger(__name__)
 auth_service = AuthService()
 
