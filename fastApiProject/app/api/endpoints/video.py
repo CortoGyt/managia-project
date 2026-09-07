@@ -157,7 +157,7 @@ async def delete_video(video_id: str, current_user = Security(get_current_user))
     Returns:
         dict: Confirmation du succès de la suppression.
     """
-    result = await video_service.delete_video_by_id(video_id)
+    result = await video_service.delete_video_by_id(video_id, current_user)
     if result.get("message") == "Video not found":
         raise HTTPException(status_code=404, detail="Vidéo non trouvée")
     return result

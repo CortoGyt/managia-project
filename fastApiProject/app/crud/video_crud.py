@@ -1,5 +1,5 @@
 import bson
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
@@ -36,6 +36,9 @@ class VideoCRUD(BaseCRUD):
         sort_value = 1 if sort_direction.lower() == "asc" else -1
         cursor = self.db.find(query).sort(sort_by, sort_value)
         return self._serialize_list(list(cursor))
+
+    def get_video_by_id(self, video_id: str) -> Optional[dict]:
+        return self._serialize(self._get_by_id(video_id))
 
     async def delete_video_by_id(self, video_id: str) -> Dict[str, str]:
         try:
