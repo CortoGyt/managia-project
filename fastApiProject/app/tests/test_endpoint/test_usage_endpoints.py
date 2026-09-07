@@ -103,6 +103,10 @@ class TestUsageEndpoints:
         assert token_a, "Formateur token not available"
         assert token_b, "Student token not available"
 
+        # Anchor on day 1 of the current month so this test never depends on
+        # which month it actually runs in (a hardcoded month expires silently).
+        month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
         # Create usage records for User A (formateur) in current month
         # These records should appear when User A calls the endpoint
         user_a_records = [
@@ -112,7 +116,7 @@ class TestUsageEndpoints:
                 "cost": 1.5,
                 "tokens_in": 100,
                 "tokens_out": 50,
-                "created_at": datetime(2026, 8, 15, 10, 30, 0)  # Aug 15, current month
+                "created_at": month_start.replace(hour=10, minute=30)  # day 1, current month
             },
             {
                 "user_email": user_a_email,
@@ -120,7 +124,7 @@ class TestUsageEndpoints:
                 "cost": 2.0,
                 "tokens_in": 100,
                 "tokens_out": 0,
-                "created_at": datetime(2026, 8, 20, 14, 45, 0)  # Aug 20, current month
+                "created_at": month_start.replace(hour=14, minute=45)  # day 1, current month
             }
         ]
 
@@ -133,7 +137,7 @@ class TestUsageEndpoints:
                 "cost": 0.8,
                 "tokens_in": 50,
                 "tokens_out": 25,
-                "created_at": datetime(2026, 8, 18, 11, 0, 0)   # Aug 18, current month
+                "created_at": month_start.replace(hour=11, minute=0)  # day 1, current month
             },
             {
                 "user_email": user_b_email,
@@ -141,7 +145,7 @@ class TestUsageEndpoints:
                 "cost": 1.0,
                 "tokens_in": 75,
                 "tokens_out": 30,
-                "created_at": datetime(2026, 8, 22, 16, 30, 0)  # Aug 22, current month
+                "created_at": month_start.replace(hour=16, minute=30)  # day 1, current month
             }
         ]
 
