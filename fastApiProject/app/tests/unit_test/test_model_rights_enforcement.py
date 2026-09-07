@@ -463,7 +463,7 @@ class TestModelRightsCompareEndpoint:
         # Authenticate as Formé via /auth/token
         login_resp = client.post(
             "/auth/token",
-            data={"username": unique_email, "password": "testtest"} # pragma: allowlist secret
+            data={"username": unique_email, "password": "testtest"}  # pragma: allowlist secret
         )
         assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
         token = login_resp.json()["access_token"]
@@ -535,7 +535,7 @@ class TestModelRightsCompareEndpoint:
         # Authenticate as Formé via /auth/token
         login_resp = client.post(
             "/auth/token",
-            data={"username": unique_email, "password": "testtest"} # pragma: allowlist secret
+            data={"username": unique_email, "password": "testtest"}  # pragma: allowlist secret
         )
         assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
         token = login_resp.json()["access_token"]
