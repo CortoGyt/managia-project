@@ -122,21 +122,21 @@ async def create_prompt_endpoint(
 
 @router.get("/get/{id}", response_model=PromptDisplay)
 async def get_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    prompt = await prompt_service.get_prompt_by_id(id)
+    prompt = await prompt_service.get_prompt_by_id(id, current_user)
     if not prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
     return prompt
 
 @router.put("/update/{id}", response_model=PromptDisplay)
 async def update_prompt(id: str, prompt_update: PromptUpdate, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    updated = await prompt_service.update_prompt_by_id(id, prompt_update)
+    updated = await prompt_service.update_prompt_by_id(id, prompt_update, current_user)
     if not updated:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
     return updated
 
 @router.delete("/delete/{id}")
 async def delete_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    await prompt_service.delete_prompt_by_id(id)
+    await prompt_service.delete_prompt_by_id(id, current_user)
     return {"message": "Deleted"}
 
 # --- 4. COMPARISON LISTINGS ---
@@ -151,7 +151,7 @@ async def list_comparisons_page(page: str = Query(...), current_user = Security(
 
 @router.get("/comparisons/{id}", response_model=ComparisonDisplay)
 async def get_comparison(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    comparison = await prompt_service.get_comparison_by_id(id)
+    comparison = await prompt_service.get_comparison_by_id(id, current_user)
     if not comparison:
         raise HTTPException(status_code=404, detail="Comparison non trouvée")
     return comparison
