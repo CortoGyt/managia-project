@@ -116,7 +116,7 @@ class VideoService(ServiceBase):
 
 		raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
 
-	async def delete_video_by_id(self, video_id: str, current_user, current_user) -> Dict[str, str]:
+	async def delete_video_by_id(self, video_id: str, current_user) -> Dict[str, str]:
 		video = self.crud.get_video_by_id(video_id)
 		if not video:
 			return {"message": "Video not found"}
