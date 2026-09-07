@@ -1,6 +1,6 @@
 from typing import Any, Dict, Optional, List
 from datetime import datetime, timezone
-from fastapi import UploadFile
+from fastapi import UploadFile, HTTPException
 import base64
 import asyncio
 from pymongo.errors import PyMongoError
@@ -151,17 +151,57 @@ class PromptService(ServiceBase):
         prompts = self.crud.get_prompts_by_user_model_page(email, model_id, page)
         return self._sort_items(prompts)
 
-    async def get_prompt_by_id(self, id: str) -> Optional[Dict[str, Any]]:
-        return self.crud.get_prompt_by_id(id)
+    def _check_prompt_access(self, resource: dict, current_user, action: str = "access") -> None:
+        """
+        Raise 403 if current_user cannot perform action on this prompt/comparison.
+        SuperAdmin: bypass entirely.
+        Admin: allowed only if the resource owner is in the same organization.
+        Everyone else: owner only (resource["user_email"] == current_user.email).
+        """
+        if not current_user:
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+        owner_email = resource.get("user_email")
+        if owner_email == current_user.email:
+            return
+
+        roles = current_user.roles or []
+        if "SuperAdmin" in roles:
+            return
+
+        if "Admin" in roles:
+            from app.crud.users_crud import UserCRUD
+            owner = UserCRUD().get_user_by_email(owner_email)
+            owner_org = owner.get("organism_id") if owner else None
+            if owner_org and str(owner_org) == str(current_user.organism_id):
+                return
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+        raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+    async def get_prompt_by_id(self, id: str, current_user) -> Optional[Dict[str, Any]]:
+        prompt = self.crud.get_prompt_by_id(id)
+        if not prompt:
+            return None
+        self._check_prompt_access(prompt, current_user, "access")
+        return prompt
 
     async def list_prompts_user(self, user_email: str) -> List[Dict[str, Any]]:
         prompts = self.crud.get_prompts_by_user(user_email)
         return self._sort_items(prompts)
 
-    async def update_prompt_by_id(self, id: str, update_data: Any) -> Optional[Dict[str, Any]]:
+    async def update_prompt_by_id(self, id: str, update_data: Any, current_user) -> Optional[Dict[str, Any]]:
+        prompt = self.crud.get_prompt_by_id(id)
+        if not prompt:
+            return None
+        self._check_prompt_access(prompt, current_user, "update")
         return self.crud.update_prompt_by_id(id, update_data)
 
-    async def delete_prompt_by_id(self, id: str):
+    async def delete_prompt_by_id(self, id: str, current_user):
+        prompt = self.crud.get_prompt_by_id(id)
+        if not prompt:
+            return None
+        self._check_prompt_access(prompt, current_user, "delete")
         return self.crud.delete_prompt_by_id(id)
 
     async def list_comparisons_user(self, user_email: str) -> List[Dict[str, Any]]:
@@ -172,8 +212,12 @@ class PromptService(ServiceBase):
         comparisons = self.crud.get_comparisons_by_page(page)
         return self._sort_items(comparisons)
 
-    async def get_comparison_by_id(self, id: str) -> Optional[Dict[str, Any]]:
-        return self.crud.get_comparison_by_id(id)
+    async def get_comparison_by_id(self, id: str, current_user) -> Optional[Dict[str, Any]]:
+        comparison = self.crud.get_comparison_by_id(id)
+        if not comparison:
+            return None
+        self._check_prompt_access(comparison, current_user, "access")
+        return comparison
 
     def _sort_items(self, items: List[Dict]) -> List[Dict]:
         if not items:
