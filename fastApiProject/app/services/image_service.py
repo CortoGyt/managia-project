@@ -1,5 +1,5 @@
 from typing import Any, Dict, Optional, List
-from fastapi import UploadFile
+from fastapi import UploadFile, HTTPException
 
 
 from app.crud.image_crud import ImageCRUD
@@ -55,6 +55,37 @@ class ImageService(ServiceBase):
         # Wrap CRUD get_images_by_user
         return await self.crud.get_images_by_user(email)
 
-    async def delete_image_by_id(self, image_id: str) -> dict:
-        # Wrap CRUD delete_image_by_id
+    def _check_media_access(self, resource: dict, current_user, action: str = "access") -> None:
+        """
+        Raise 403 if current_user cannot perform action on this image.
+        SuperAdmin: bypass entirely.
+        Admin: allowed only if the resource owner is in the same organization.
+        Everyone else: owner only (resource["user_email"] == current_user.email).
+        """
+        if not current_user:
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+        owner_email = resource.get("user_email")
+        if owner_email == current_user.email:
+            return
+
+        roles = current_user.roles or []
+        if "SuperAdmin" in roles:
+            return
+
+        if "Admin" in roles:
+            from app.crud.users_crud import UserCRUD
+            owner = UserCRUD().get_user_by_email(owner_email)
+            owner_org = owner.get("organism_id") if owner else None
+            if owner_org and str(owner_org) == str(current_user.organism_id):
+                return
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+        raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+    async def delete_image_by_id(self, image_id: str, current_user) -> dict:
+        image = self.crud.get_image_by_id(image_id)
+        if not image:
+            return {"message": "Image not found", "deleted_count": 0}
+        self._check_media_access(image, current_user, "delete")
         return await self.crud.delete_image_by_id(image_id)

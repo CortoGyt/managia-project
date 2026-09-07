@@ -2,7 +2,7 @@ from datetime import datetime, timezone, timedelta
 from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
@@ -37,6 +37,9 @@ class ImageCRUD(BaseCRUD):
         except PyMongoError as e:
             logger.error(f"Error fetching images for user: {type(e).__name__}: {e}")
             return []
+
+    def get_image_by_id(self, image_id: str) -> Optional[dict]:
+        return self._serialize(self._get_by_id(image_id))
 
     async def delete_image_by_id(self, image_id: str) -> dict:
         try:
