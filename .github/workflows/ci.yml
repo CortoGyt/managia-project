@@ -15,7 +15,7 @@ jobs:
         env:
           MONGO_INITDB_ROOT_USERNAME: testuser
           MONGO_INITDB_ROOT_PASSWORD: testpass
-          MONGO_INITDB_DATABASE: testdb
+          MONGO_INITDB_DATABASE: managia_test
         options: >-
           --health-cmd "echo 'db.runCommand({ping:1}).ok' | mongosh localhost:27017/test --quiet"
           --health-interval 10s
@@ -46,7 +46,7 @@ jobs:
           PYTHONPATH: .
           MONGO_USERNAME: testuser
           MONGO_PASSWORD: testpass
-          MONGO_DB: testdb
+          MONGO_DB: managia_test
           MONGO_HOST: localhost
           SECRET_KEY: ci-secret-key
           EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
