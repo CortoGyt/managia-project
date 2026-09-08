@@ -62,7 +62,7 @@ async def update_group(
     - name: str - Group name
     - membres: List[str] - List of user IDs
     """
-    return group_service.update_group(group_id, group_update_data)
+    return group_service.update_group(group_id, group_update_data, current_user=current_user)
 
 
 @router.delete("/{group_id}")
@@ -71,7 +71,7 @@ async def delete_group(
     current_user=Security(require_roles("SuperAdmin", "Admin"))
 ):
     """Delete a group by ID"""
-    return group_service.delete_group(group_id)
+    return group_service.delete_group(group_id, current_user=current_user)
 
 
 # MEMBER MANAGEMENT
@@ -91,7 +91,7 @@ async def add_member(
     - group_id: Group MongoDB ID
     - user_id: User MongoDB ID
     """
-    return group_service.add_member(group_id, user_id)
+    return group_service.add_member(group_id, user_id, current_user=current_user)
 
 
 @router.delete("/{group_id}/members/{user_id}", response_model=GroupDisplay)
@@ -109,7 +109,7 @@ async def remove_member(
     - group_id: Group MongoDB ID
     - user_id: User MongoDB ID
     """
-    return group_service.remove_member(group_id, user_id)
+    return group_service.remove_member(group_id, user_id, current_user=current_user)
 
 
 @router.get("/{group_id}/members", response_model=dict)

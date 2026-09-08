@@ -64,6 +64,25 @@ class GroupService(ServiceBase):
             logger.debug(f"  → Admin: filter by organization_id={org_id}")
             return {"organism_id": org_id}
 
+        if "Formateur" in roles:
+            logger.debug(f"  → Formateur: filter by groups linked to their sessions (En cours or Terminé)")
+            if not user_id:
+                logger.warning("  → Formateur has no user ID, denying access")
+                return {"_id": {"$exists": False}}
+            group_ids = self._get_formateur_group_ids(user_id)
+            if not group_ids:
+                logger.debug("  → Formateur has no sessions, denying access")
+                return {"_id": {"$exists": False}}
+            obj_ids = []
+            for group_id in group_ids:
+                try:
+                    obj_ids.append(ObjectId(group_id))
+                except (InvalidId, TypeError):
+                    logger.warning(f"  → Invalid group_id found in session data: {group_id}")
+            if not obj_ids:
+                return {"_id": {"$exists": False}}
+            return {"_id": {"$in": obj_ids}}
+
         if "Formé" in roles:
             logger.debug(f"  → Formé: filter by groupe membership (user in membres list)")
             if not user_id:
@@ -73,6 +92,35 @@ class GroupService(ServiceBase):
 
         logger.warning(f"  → Unknown roles: {roles}, denying access (empty result)")
         return {"_id": {"$exists": False}}
+
+    def _get_formateur_group_ids(self, formateur_id: str) -> List[str]:
+        """
+        Return the distinct group_id values linked to this Formateur's sessions.
+        Access is permanent regardless of session status (En cours or Terminé) —
+        confirmed product decision.
+        """
+        sessions = self.db.sessions_db.find({"formateur_id": formateur_id}, {"group_id": 1})
+        group_ids = []
+        for session in sessions:
+            group_id = session.get("group_id")
+            if group_id and group_id not in group_ids:
+                group_ids.append(group_id)
+        return group_ids
+
+    def _scoped_id_query(self, obj_id: ObjectId, visibility_query: dict) -> dict:
+        """
+        Combine a specific document _id with a visibility filter.
+        Some visibility filters (the Formateur case above) use "_id" as their
+        own key. A naive {"_id": obj_id, **visibility_query} would let that key
+        silently overwrite the requested id instead of narrowing it. When both
+        sides use "_id", combine them with $and instead of merging the dict.
+        """
+        if "_id" in visibility_query:
+            return {"$and": [{"_id": obj_id}, visibility_query]}
+        combined = {"_id": obj_id}
+        for key, value in visibility_query.items():
+            combined[key] = value
+        return combined
 
     def create_group(self, group_data: GroupCreate) -> GroupDisplay:
         """
@@ -182,7 +230,7 @@ class GroupService(ServiceBase):
         visibility_query = self._get_visible_group_query(current_user)
 
         # Combine: group ID + visibility constraints
-        query = {"_id": obj_id, **visibility_query}
+        query = self._scoped_id_query(obj_id, visibility_query)
 
         logger.info(
             f"[get_group] user={current_user.email if current_user else 'none'}, roles={roles}, "
@@ -265,17 +313,22 @@ class GroupService(ServiceBase):
         result = self.groups_col.delete_one({"organism_id": organism_id, "name": group_name})
         return result.deleted_count > 0
 
-    def update_group(self, group_id: str, update_data: GroupUpdate) -> GroupDisplay:
+    def update_group(self, group_id: str, update_data: GroupUpdate, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
         """
         Update group fields (immutable: organism_id).
 
         Updates: name, membres
+
+        Access control: scoped the same way as get_group (SuperAdmin: any group,
+        Admin: own organism, Formateur: groups linked to their sessions). Out-of-scope
+        groups return 404, matching the group domain's no-leak convention.
 
         TRANSACTION: Wrapped for atomicity with fallback
 
         Args:
             group_id: Group MongoDB ID
             update_data: GroupUpdate model with optional fields
+            current_user: UserDisplay for RBAC scoping
 
         Returns:
             Updated GroupDisplay
@@ -287,6 +340,9 @@ class GroupService(ServiceBase):
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
+        visibility_query = self._get_visible_group_query(current_user)
+        scoped_query = self._scoped_id_query(obj_id, visibility_query)
+
         # Build update dict with only provided fields
         update_dict = {}
         if update_data.name is not None:
@@ -296,7 +352,7 @@ class GroupService(ServiceBase):
 
         if not update_dict:
             # No fields to update
-            group = self.groups_col.find_one({"_id": obj_id})
+            group = self.groups_col.find_one(scoped_query)
             if not group:
                 raise HTTPException(status_code=404, detail="Group not found")
             return GroupDisplay(**{**group, "_id": str(group["_id"])})
@@ -306,7 +362,7 @@ class GroupService(ServiceBase):
         def _update_group_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
             result = self.groups_col.find_one_and_update(
-                {"_id": obj_id},
+                scoped_query,
                 {"$set": update_dict},
                 return_document=True,
                 session=session_obj
@@ -330,14 +386,18 @@ class GroupService(ServiceBase):
                 return _update_group_logic()
             raise
 
-    def delete_group(self, group_id: str) -> dict:
+    def delete_group(self, group_id: str, current_user: Optional[UserDisplay] = None) -> dict:
         """
         Delete group by ID.
+
+        Access control: same scoping as get_group. A group outside current_user's
+        scope is reported as 404, not exposing whether it exists.
 
         TRANSACTION: Wrapped for atomicity
 
         Args:
             group_id: Group MongoDB ID
+            current_user: UserDisplay for RBAC scoping
 
         Returns:
             Confirmation dict
@@ -349,10 +409,13 @@ class GroupService(ServiceBase):
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group ID format")
 
+        visibility_query = self._get_visible_group_query(current_user)
+        scoped_query = self._scoped_id_query(obj_id, visibility_query)
+
         try:
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    result = self.groups_col.delete_one({"_id": obj_id}, session=session_obj)
+                    result = self.groups_col.delete_one(scoped_query, session=session_obj)
 
                     if result.deleted_count == 0:
                         raise HTTPException(status_code=404, detail="Group not found")
@@ -370,20 +433,24 @@ class GroupService(ServiceBase):
 
     # MEMBER MANAGEMENT
 
-    def add_member(self, group_id: str, user_id: str) -> GroupDisplay:
+    def add_member(self, group_id: str, user_id: str, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
         """
         Add user to group.
 
         VALIDATION:
-        - group_id must exist
+        - group_id must exist and be within current_user's scope
         - user_id must exist in users_db
         - Prevent duplicate: user already in group returns idempotent response
+
+        Access control: same scoping as get_group (SuperAdmin: any group, Admin:
+        own organism, Formateur: groups linked to their sessions).
 
         TRANSACTION: Wrapped for atomicity
 
         Args:
             group_id: Group MongoDB ID
             user_id: User MongoDB ID (string or ObjectId)
+            current_user: UserDisplay for RBAC scoping
 
         Returns:
             Updated GroupDisplay
@@ -397,12 +464,15 @@ class GroupService(ServiceBase):
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group or user ID format")
 
+        visibility_query = self._get_visible_group_query(current_user)
+        scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
+
         try:
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
-                    # Validate group exists
+                    # Validate group exists and is within current_user's scope
                     group = self.groups_col.find_one(
-                        {"_id": group_obj_id},
+                        scoped_query,
                         session=session_obj
                     )
                     if not group:
@@ -423,7 +493,7 @@ class GroupService(ServiceBase):
 
                     # Add member
                     result = self.groups_col.find_one_and_update(
-                        {"_id": group_obj_id},
+                        scoped_query,
                         {
                             "$push": {"membres": user_id_str},
                             "$set": {"updated_at": datetime.utcnow()}
@@ -443,17 +513,20 @@ class GroupService(ServiceBase):
             logger.exception(f"Error adding member to group: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to add member: {str(e)}")
 
-    def remove_member(self, group_id: str, user_id: str) -> GroupDisplay:
+    def remove_member(self, group_id: str, user_id: str, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
         """
         Remove user from group.
 
         Idempotence: If user not in group, returns current group state.
+
+        Access control: same scoping as get_group.
 
         TRANSACTION: Wrapped for atomicity
 
         Args:
             group_id: Group MongoDB ID
             user_id: User MongoDB ID (string or ObjectId)
+            current_user: UserDisplay for RBAC scoping
 
         Returns:
             Updated GroupDisplay
@@ -467,12 +540,15 @@ class GroupService(ServiceBase):
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Invalid group or user ID format")
 
+        visibility_query = self._get_visible_group_query(current_user)
+        scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
+
         try:
             with self.client.start_session() as session_obj:
                 with session_obj.start_transaction():
                     # Remove member
                     result = self.groups_col.find_one_and_update(
-                        {"_id": group_obj_id},
+                        scoped_query,
                         {
                             "$pull": {"membres": user_id_str},
                             "$set": {"updated_at": datetime.utcnow()}
@@ -523,7 +599,7 @@ class GroupService(ServiceBase):
         visibility_query = self._get_visible_group_query(current_user)
 
         # Combined query: group ID + visibility
-        query = {"_id": obj_id, **visibility_query}
+        query = self._scoped_id_query(obj_id, visibility_query)
 
         logger.info(
             f"[get_members] user={current_user.email if current_user else 'none'}, roles={roles}, "
@@ -569,7 +645,7 @@ class GroupService(ServiceBase):
         visibility_query = self._get_visible_group_query(current_user)
 
         # Combined query: group ID + visibility
-        query = {"_id": obj_id, **visibility_query}
+        query = self._scoped_id_query(obj_id, visibility_query)
 
         logger.info(
             f"[list_members] user={current_user.email if current_user else 'none'}, roles={roles}, "
@@ -601,12 +677,12 @@ class GroupService(ServiceBase):
             {"_id": 1, "email": 1, "nom": 1, "prenom": 1, "roles": 1}
         ))
 
-        return [
-            {
+        result = []
+        for u in users:
+            result.append({
                 "id": str(u["_id"]),
                 "email": u.get("email"),
                 "name": f"{(u.get('prenom') or '')} {(u.get('nom') or '')}".strip() or u.get("email", "Unknown"),
                 "roles": u.get("roles", [])
-            }
-            for u in users
-        ]
+            })
+        return result
