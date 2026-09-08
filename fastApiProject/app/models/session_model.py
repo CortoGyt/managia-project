@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -69,6 +69,23 @@ class SessionBase(BaseModel):
         """Status must be either 'En cours' or 'Terminé'"""
         if value not in ["En cours", "Terminé"]:
             raise ValueError("Status must be 'En cours' or 'Terminé'")
+        return value
+
+    @field_validator('start_time', 'end_time')
+    def ensure_utc_tzinfo(cls, value):
+        """
+        Attach UTC tzinfo to naive datetimes.
+
+        MongoDB (pymongo, not tz_aware) returns naive datetimes on read, even
+        though the stored instant is UTC. Without this, Pydantic serializes
+        them with no timezone marker, and the frontend's new Date(...) then
+        misreads the string as local time instead of UTC a confirmed
+        display offset bug (e.g. 11:30 entered, 9:30 shown).
+        Incoming values from JSON already carry a 'Z'/offset and parse as
+        tz-aware, so this is a no-op on creation and only matters on read.
+        """
+        if value and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
         return value
 
     @model_validator(mode='after')
