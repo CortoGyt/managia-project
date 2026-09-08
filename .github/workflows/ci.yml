@@ -52,4 +52,5 @@ jobs:
           EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
           SUPERADMIN_EMAIL: ${{ secrets.SUPERADMIN_EMAIL }}
           SUPERADMIN_PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
+          DISABLE_RATE_LIMIT: "true"
         run: pytest app/tests
