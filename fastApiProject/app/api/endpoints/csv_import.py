@@ -4,7 +4,7 @@ from typing import List, Union
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_roles
 from app.core.logger import get_logger
 from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.services.csv_service import CsvService
@@ -68,9 +68,9 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
 
 @router.post("/confirm", response_model=CSVImportResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def confirm_csv_import(request: Request, data: List[CSVRowData] = Body(...), current_user=Security(get_current_user)):
+async def confirm_csv_import(request: Request, data: List[CSVRowData] = Body(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
     try:
-        result = csv_service.confirm_import(data)
+        result = csv_service.confirm_import(data, current_user)
 
         # Audit log for CSV import confirmation (result is dict from service)
         errors_list = result.get("errors", []) if isinstance(result, dict) else result.errors
