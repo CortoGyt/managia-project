@@ -64,7 +64,7 @@ const ActiveSessions: React.FC = () => {
         if (result.success && result.data) {
           const orgs = result.data.map((org: any) => ({
             id: org._id || org.id,
-            name: org.name || org.organism_name
+            name: org.nom || org.name || 'Sans nom'
           }));
           setOrganizations(orgs);
           if (orgs.length > 0) {
