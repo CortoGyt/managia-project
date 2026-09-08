@@ -1,12 +1,12 @@
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bson import ObjectId
 
 
 class GroupBase(BaseModel):
     """
-    ✅ COMPLETE Group model
+    COMPLETE Group model
 
     MongoDB collection: group_db
 
@@ -54,6 +54,21 @@ class GroupDisplay(GroupBase):
     def validate_id(cls, value):
         if isinstance(value, ObjectId):
             return str(value)
+        return value
+
+    @field_validator('created_at', 'updated_at')
+    def ensure_utc_tzinfo(cls, value):
+        """
+        Attach UTC tzinfo to naive datetimes.
+
+        tz_aware=True on the Mongo client fixes reads (GET /groups/all), but
+        create_group returns the in-memory dict it just built (never re-read
+        from Mongo), so its datetime.utcnow() value stays naive there —
+        confirmed empirically: POST /groups/create response had no 'Z',
+        GET /groups/all right after did. Same fix as SessionBase.
+        """
+        if value and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
         return value
 
 

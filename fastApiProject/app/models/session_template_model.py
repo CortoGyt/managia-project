@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -67,6 +67,18 @@ class SessionTemplateDisplay(SessionTemplateBase):
         if isinstance(value, ObjectId):
             return str(value)
         return value or ""
+
+    @field_validator('created_at', 'updated_at')
+    def ensure_utc_tzinfo(cls, value):
+        """
+        Attach UTC tzinfo to naive datetimes — same fix as GroupDisplay/SessionBase.
+        Covers the create-response case where the in-memory dict (built with
+        datetime.utcnow()) is returned directly without a Mongo read round-trip,
+        which tz_aware=True on the client alone does not fix.
+        """
+        if value and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
 
 class SessionTemplateUpdate(BaseModel):

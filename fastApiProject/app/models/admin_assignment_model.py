@@ -1,6 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import Optional, Literal
-from datetime import datetime
+from datetime import datetime, timezone
 from app.core.validators import validate_password
 
 
@@ -57,3 +57,14 @@ class AdminDisplay(BaseModel):
     is_active: bool
     is_primary: Optional[bool] = None
     created_at: Optional[datetime] = None
+
+    @field_validator('created_at')
+    def ensure_utc_tzinfo(cls, value):
+        """
+        Attach UTC tzinfo to naive datetimes — same fix as GroupDisplay/
+        SessionBase/SessionTemplateDisplay. Confirmed via users_crud.py
+        writing datetime.utcnow() naive.
+        """
+        if value and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
