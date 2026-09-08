@@ -1,5 +1,8 @@
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query, Request, Response
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.api.dependencies import require_roles, validate_model_allowed, validate_model_rights, check_budget
 from app.core.exceptions import AppException
 from app.core.config import settings
@@ -10,7 +13,13 @@ from app.connector.eden_client import EdenAIClient
 from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
+import os
+
 router = APIRouter()
+limiter = Limiter(
+    key_func=get_remote_address,
+    enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
+)
 logger = get_logger(__name__)
 
 # Roles constant
@@ -46,6 +55,7 @@ async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES
 # --- 2. CREATION AND ACTION ROUTES ---
 
 @router.post("/compare", response_model=ComparisonDisplay, status_code=201)
+@limiter.limit(RATE_LIMIT_DATA_OPS)
 async def create_comparison(
     request: Request,
     response: Response,
@@ -85,6 +95,7 @@ async def create_comparison(
         raise
 
 @router.post("/create_prompt/{model_id}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)
+@limiter.limit(RATE_LIMIT_DATA_OPS)
 async def create_prompt_endpoint(
     request: Request,
     response: Response,

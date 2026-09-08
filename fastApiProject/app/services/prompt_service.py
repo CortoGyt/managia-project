@@ -9,6 +9,7 @@ from app.services.base import ServiceBase
 from app.crud.prompt_crud import PromptCRUD
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
+from app.core.constants import MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_PROMPT_TOKENS
 
 logger = get_logger(__name__)
 
@@ -37,10 +38,28 @@ class PromptService(ServiceBase):
             logger.warning(f"tiktoken failed: {type(e).__name__} - {e}. Falling back to word count.")
             return len(text.split())
 
+    def _validate_prompt_length(self, user_prompt: str) -> int:
+        """
+        Reject prompts over MAX_PROMPT_TOKENS before any external API call.
+        Returns tokens_in so callers don't have to count twice.
+        """
+        tokens_in = self._count_tokens(user_prompt)
+        if tokens_in > MAX_PROMPT_TOKENS:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Prompt too long: {tokens_in} tokens (max {MAX_PROMPT_TOKENS})"
+            )
+        return tokens_in
+
     async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:
         """Encode file as base64 for Vision models."""
         if file:
             content = await file.read()
+            if len(content) > MAX_FILE_SIZE_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File size exceeds maximum allowed ({MAX_FILE_SIZE_MB}MB)"
+                )
             return {
                 "image_base64": base64.b64encode(content).decode("utf-8"),
                 "image_name": file.filename
@@ -56,8 +75,8 @@ class PromptService(ServiceBase):
         file: Optional[UploadFile] = None
     ) -> Dict[str, Any]:
         """Full cycle: File -> EdenAI -> Tokens -> MongoDB."""
+        tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
-        tokens_in = self._count_tokens(user_prompt)
 
         logger.info(f"🚀 [PromptService.create_prompt] Model: {model_instance.model}, Page: {page}")
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
@@ -101,8 +120,8 @@ class PromptService(ServiceBase):
         file: Optional[UploadFile] = None
     ) -> Dict[str, Any]:
         """Parallel call to models and storage."""
+        tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
-        tokens_in = self._count_tokens(user_prompt)
         import uuid
         comparison_id = str(uuid.uuid4())
 
