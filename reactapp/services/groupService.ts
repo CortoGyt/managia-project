@@ -185,14 +185,13 @@ const groupServiceBase = {
   },
 
   /**
-   * USERS: Get all users (for member dropdown)
-   * Returns users with their details (id, email, name, roles, organism_id)
-   *
-   * CLIENT-SIDE FILTERING: Filter by organism_id before displaying in dropdown
-   * to avoid cross-org member adds (server-side validation coming in backend ticket)
+   * USERS: Get users accessible to the current user (for member dropdown)
+   * Returns users with their details (id, email, name, roles, organism_id),
+   * scoped server-side by role: SuperAdmin -> all, Admin -> own org,
+   * Formateur -> own group, Formé -> self only.
    */
   getAllUsers: async (): Promise<User[]> => {
-    const response = await fetch(`${USERS_URL}/`, {
+    const response = await fetch(`${USERS_URL}/management/accessible`, {
       method: 'GET',
       credentials: 'include',
     });
