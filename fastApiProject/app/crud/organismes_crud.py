@@ -1,5 +1,5 @@
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 from pymongo.results import DeleteResult
 import bson
 
@@ -28,7 +28,7 @@ class OrganismeCRUD(BaseCRUD):
             "code_postal": org_data["code_postal"],
             "contact": org_data["contact"],
             "org_code": org_data["org_code"],
-            "created_at": datetime.now().isoformat()
+            "created_at": datetime.now(timezone.utc)
         }
         inserted = self._insert(document)
         return self._convert_id(inserted)
