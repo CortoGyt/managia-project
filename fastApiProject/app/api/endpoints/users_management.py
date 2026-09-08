@@ -169,6 +169,35 @@ async def delete_managed_user(
         raise
 
 
+@router.post("/management/set_inactive/{user_email}", response_model=dict)
+async def set_managed_user_inactive(
+    user_email: str,
+    current_user: UserDisplay = Security(get_current_user),
+):
+    try:
+        result = user_service.managed_set_user_inactive(current_user.email, user_email)
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_UPDATE,
+            actor_email=current_user.email,
+            target=user_email,
+            details={"field_changed": "is_active", "new_value": False},
+            result=AuditResult.SUCCESS
+        )
+        logger.info(audit_msg)
+        return result
+    except Exception as e:
+        audit_msg = build_audit_log(
+            action=AuditAction.USER_UPDATE,
+            actor_email=current_user.email,
+            target=user_email,
+            details={"field_changed": "is_active"},
+            result=AuditResult.FAILURE,
+            error_reason=str(e)
+        )
+        logger.warning(audit_msg)
+        raise
+
+
 @router.get("/management/user/{user_email}")
 async def get_managed_user(
     user_email: str,

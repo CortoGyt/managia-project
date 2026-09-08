@@ -440,6 +440,18 @@ class UserService(ServiceBase):
         self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
         return self.update_user(user_email, user_data)
 
+    def managed_set_user_inactive(self, current_user_email: str, email: str) -> dict:
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        target_user = self._get_user_or_none(email)
+        if not target_user:
+            raise HTTPException(status_code=404, detail="User not found")
+        if email == current_user_email:
+            raise HTTPException(status_code=400, detail="Cannot deactivate your own account")
+        self._check_management_permission(current_user_obj, target_user, "deactivate")
+        self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+        self.set_user_inactive(email)
+        return {"message": "User set as inactive"}
+
     def managed_delete_user(self, current_user_email: str, user_email: str) -> dict:
         current_user_obj = self.crud.get_user_by_email(current_user_email)
         target_user = self._get_user_or_none(user_email)
