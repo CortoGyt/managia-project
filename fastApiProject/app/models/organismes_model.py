@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from typing import Optional, List
+from datetime import datetime
 from app.models.admin_assignment_model import AdminAssignment
 
 
@@ -16,7 +17,7 @@ class Organisme(BaseModel):
         ...,
         description="Unique organization code for matricule generation (e.g., ISEN, ESTACA)"
     )
-    created_at: Optional[str] = None
+    created_at: Optional[datetime] = None
     admin_ids: Optional[List[str]] = Field(default_factory=list, description="List of admin user IDs linked to this organisation")
     primary_admin_id: Optional[str] = Field(default=None, description="ObjectId of the primary admin for this organisation")
 
