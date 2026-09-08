@@ -7,10 +7,13 @@ EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
 PASSWORD_MIN_LENGTH = 6
 PASSWORD_MAX_LENGTH = 128
 
-# File uploads
+# File uploads (partagé entre  CSV import & AI prompt/comparison attachments)
 MAX_FILE_SIZE_MB = 10
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 ALLOWED_CSV_TYPES = ['text/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+
+# AI generation (prompts, comparisons) input validation
+MAX_PROMPT_TOKENS = 4000  # Conservative app-level cap, well below any model's actual context window
 
 # CSV Import
 CSV_REQUIRED_COLUMNS = [
