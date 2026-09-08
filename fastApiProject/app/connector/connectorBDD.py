@@ -55,7 +55,7 @@ class MongoAccess:
 
                         for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
                             try:
-                                client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+                                client = MongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True)
                                 # Test connection with ping
                                 client.admin.command("ping")
                                 logger.info(f"✓ MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")

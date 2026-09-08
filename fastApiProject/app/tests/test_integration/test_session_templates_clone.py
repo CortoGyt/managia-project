@@ -4,7 +4,7 @@ Tests cloning templates into real Session instances with org-scoping and validat
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 
 from app.models.session_template_model import (
@@ -217,7 +217,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test successful clone: creates session with template fields + request fields"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         clone_request = CloneSessionTemplateRequest(
             group_id=str(group_with_formateur.id),
             formateur_id=str(formateur_user.id),
@@ -256,7 +256,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test clone with explicit end_time overrides default_duration"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         explicit_end_time = start_time + timedelta(minutes=120)  # 2 hours, not 60
 
         clone_request = CloneSessionTemplateRequest(
@@ -280,7 +280,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test clone with custom session_name overrides template name"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         custom_name = "Custom Session Name"
 
         clone_request = CloneSessionTemplateRequest(
@@ -304,7 +304,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test clone with custom description overrides template description"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         custom_desc = "Custom description for this session"
 
         clone_request = CloneSessionTemplateRequest(
@@ -328,7 +328,7 @@ class TestSessionTemplateClone:
         self, template_service, formateur_user, group_with_formateur
     ):
         """Test clone fails if template not found"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         fake_template_id = str(ObjectId())
 
         clone_request = CloneSessionTemplateRequest(
@@ -348,7 +348,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, org_id, formateur_other_org, group_with_formateur
     ):
         """Test clone fails if template not visible (different org, not global)"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
 
         clone_request = CloneSessionTemplateRequest(
             group_id=str(group_with_formateur.id),
@@ -368,7 +368,7 @@ class TestSessionTemplateClone:
         self, template_service, global_template, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test clone succeeds when cloning global template from any org"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
 
         clone_request = CloneSessionTemplateRequest(
             group_id=str(group_with_formateur.id),
@@ -390,7 +390,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, doc_tracker
     ):
         """Test clone fails if group_id doesn't exist (delegated to create_session)"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         fake_group_id = str(ObjectId())
 
         clone_request = CloneSessionTemplateRequest(
@@ -412,7 +412,7 @@ class TestSessionTemplateClone:
     ):
         """Test clone fails if formateur_id doesn't exist (delegated to create_session)"""
         from pydantic import ValidationError
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         fake_formateur_id = str(ObjectId())
 
         clone_request = CloneSessionTemplateRequest(
@@ -434,7 +434,7 @@ class TestSessionTemplateClone:
     ):
         """Test clone fails if end_time <= start_time (caught at Pydantic validation level)"""
         from pydantic_core import ValidationError
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         invalid_end_time = start_time - timedelta(minutes=10)  # Before start
 
         clone_request = CloneSessionTemplateRequest(
@@ -453,7 +453,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test source_template_id is set at creation and cannot be None"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
 
         clone_request = CloneSessionTemplateRequest(
             group_id=str(group_with_formateur.id),
@@ -475,7 +475,7 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test cloned session has template's model_allocation"""
-        start_time = datetime.utcnow() + timedelta(hours=1)
+        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
 
         clone_request = CloneSessionTemplateRequest(
             group_id=str(group_with_formateur.id),
