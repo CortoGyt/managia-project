@@ -54,13 +54,13 @@ def extract_token_from_request(
     Raises:
         HTTPException: If no token found in either location
     """
-    # ✓ Priority 1: Check HttpOnly cookie (most secure)
+    # [OK] Priority 1: Check HttpOnly cookie (most secure)
     token_from_cookie = request.cookies.get("access_token")
     if token_from_cookie:
         logger.debug("Token extracted from HttpOnly cookie")
         return token_from_cookie
 
-    # ✓ Priority 2: Check Authorization header (for backward compatibility)
+    # [OK] Priority 2: Check Authorization header (for backward compatibility)
     if token_from_header:
         logger.debug("Token extracted from Authorization header")
         return token_from_header
@@ -124,7 +124,7 @@ async def get_current_user(
         logger.warning(f"User not found for token: {token_data.email}")
         raise credentials_exception
 
-    logger.debug(f"🔍 [get_current_user] Raw user from DB:")
+    logger.debug(f"[get_current_user] Raw user from DB:")
     logger.debug(f"  - email: {user.get('email')}")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
@@ -141,13 +141,13 @@ async def get_current_user(
     if "group_id" in user:
         del user["group_id"]
 
-    logger.debug(f"🔍 [get_current_user] After cleanup:")
+    logger.debug(f"[get_current_user] After cleanup:")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
 
     try:
         result = UserDisplay(**user)
-        logger.debug(f"✓ UserDisplay created successfully:")
+        logger.debug(f"[OK] UserDisplay created successfully:")
         logger.debug(f"  - email: {result.email}")
         logger.debug(f"  - organism_id: {result.organism_id}")
         return result
@@ -168,7 +168,12 @@ def check_user_role(current_user: UserDisplay, required_roles: List[str]):
     Raises:
         HTTPException: Si l'utilisateur n'a pas le rôle requis.
     """
-    if not any(role in current_user.roles for role in required_roles):
+    has_role = False
+    for role in required_roles:
+        if role in current_user.roles:
+            has_role = True
+            break
+    if not has_role:
         raise HTTPException(status_code=403, detail="Access Denied: Insufficient permissions")
 
 def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)):
@@ -193,7 +198,12 @@ def require_roles(*roles: str):
         A callable dependency that resolves to the authenticated UserDisplay or raises 403.
     """
     async def role_checker(current_user: UserDisplay = Depends(get_current_user)) -> UserDisplay:
-        if not any(role in current_user.roles for role in roles):
+        has_role = False
+        for role in roles:
+            if role in current_user.roles:
+                has_role = True
+                break
+        if not has_role:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access Denied: Insufficient permissions",
@@ -220,7 +230,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
     from app.core.config import load_model_config
     from app.connector.connectorBDD import MongoAccess
 
-    logger.info(f"🔍 [validate_model_allowed] Validating model: {model_id}")
+    logger.info(f"[validate_model_allowed] Validating model: {model_id}")
 
     allowed_models = getattr(request.state, "allowed_models", None)
     org_id = getattr(request.state, "org_id", None)
@@ -230,7 +240,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
 
     # If middleware didn't set allowed_models, use defaults from config or DB
     if allowed_models is None:
-        logger.warning("❌ No allowed_models in request.state, attempting fallback")
+        logger.warning("[ERROR] No allowed_models in request.state, attempting fallback")
         try:
             logger.info("Attempting to load models from config file...")
             config = load_model_config()
@@ -262,7 +272,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
                 logger.info(f"Extracted model_ids: {allowed_models}")
 
                 if allowed_models:
-                    logger.info(f"✓ Using active models from DB: {allowed_models}")
+                    logger.info(f"[OK] Using active models from DB: {allowed_models}")
                 else:
                     logger.error("No active models found in DB - allowed_models is empty!")
                     raise HTTPException(
@@ -281,13 +291,13 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
                 )
 
     if model_id not in allowed_models:
-        logger.error(f"❌ [validate_model_allowed] Model '{model_id}' NOT in allowed_models: {allowed_models}")
+        logger.error(f"[ERROR] [validate_model_allowed] Model '{model_id}' NOT in allowed_models: {allowed_models}")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Model '{model_id}' is not allowed",
         )
 
-    logger.info(f"✓ [validate_model_allowed] Model '{model_id}' IS allowed")
+    logger.info(f"[OK] [validate_model_allowed] Model '{model_id}' IS allowed")
 
 
 # ============================================================================
@@ -416,11 +426,11 @@ async def check_budget(
     usage_data = await usage_crud.get_current_month_usage(current_user.email)
     total_cost = usage_data.get("total_cost", 0.0)
 
-    logger.debug(f"🔍 [check_budget] User: {current_user.email}, Usage: €{total_cost}, Cap: €{MONTHLY_BUDGET_CAP_EUR}")
+    logger.debug(f"[INSPECT] [check_budget] User: {current_user.email}, Usage: €{total_cost}, Cap: €{MONTHLY_BUDGET_CAP_EUR}")
 
     # Hard block if at or over budget
     if total_cost >= MONTHLY_BUDGET_CAP_EUR:
-        logger.warning(f"❌ [check_budget] User {current_user.email} exceeded budget: €{total_cost} >= €{MONTHLY_BUDGET_CAP_EUR}")
+        logger.warning(f"[ERROR] [check_budget] User {current_user.email} exceeded budget: €{total_cost} >= €{MONTHLY_BUDGET_CAP_EUR}")
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=f"Monthly budget exceeded. Your usage this month is €{round(total_cost, 2)}, limit is €{MONTHLY_BUDGET_CAP_EUR}."
@@ -430,7 +440,7 @@ async def check_budget(
     warning_threshold = 0.95 * MONTHLY_BUDGET_CAP_EUR
     if total_cost >= warning_threshold:
         remaining = MONTHLY_BUDGET_CAP_EUR - total_cost
-        logger.info(f"⚠️  [check_budget] User {current_user.email} at {round(100 * total_cost / MONTHLY_BUDGET_CAP_EUR, 1)}% of budget")
+        logger.info(f"[WARNING]  [check_budget] User {current_user.email} at {round(100 * total_cost / MONTHLY_BUDGET_CAP_EUR, 1)}% of budget")
         response.headers["X-Budget-Warning"] = "true"
         response.headers["X-Budget-Remaining"] = str(round(remaining, 2))
 

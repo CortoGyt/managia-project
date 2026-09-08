@@ -48,7 +48,10 @@ class CommentaireCRUD(BaseCRUD):
             return []
 
         comments = self.db.find(filter_query)
-        return [CommentModel(**comment) for comment in comments]
+        result = []
+        for comment in comments:
+            result.append(CommentModel(**comment))
+        return result
 
 
 

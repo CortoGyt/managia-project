@@ -439,16 +439,16 @@ class TestOrganismeEndpoints:
 
 """
 Success Criteria (Phase 3 Complete):
-✅ All 20+ endpoint tests passing
-✅ Zero 500 errors on invalid input (all return 400 or 404 as appropriate)
-✅ All response _id fields are strings, never ObjectId objects
-✅ Error responses contain meaningful error messages
-✅ HTTP status codes correct (201 for create, 200 for get, 404 for missing, etc.)
+[OK] All 20+ endpoint tests passing
+[OK] Zero 500 errors on invalid input (all return 400 or 404 as appropriate)
+[OK] All response _id fields are strings, never ObjectId objects
+[OK] Error responses contain meaningful error messages
+[SUCCESS] HTTP status codes correct (201 for create, 200 for get, 404 for missing, etc.)
 
 Failure in Phase 3 means:
-❌ ObjectId serialization broken somewhere in the chain
-❌ Error handling not propagating correctly (InvalidId raised but not caught)
-❌ Some endpoint bypassed ServiceBase._parse_id validation
+[ERROR] ObjectId serialization broken somewhere in the chain
+[ERROR] Error handling not propagating correctly (InvalidId raised but not caught)
+[ERROR] Some endpoint bypassed ServiceBase._parse_id validation
 
 Next steps after Phase 3:
 - Phase 4: Load testing and performance baselines

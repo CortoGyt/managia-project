@@ -54,7 +54,7 @@ def test_new_user_creation_persists_matricule(client, mongo_access, headers_supe
     assert returned_matricule is not None, "Returned matricule is None"
     assert isinstance(returned_matricule, str), f"Matricule should be string, got {type(returned_matricule)}"
     assert returned_matricule.startswith("MATPRS-"), f"Matricule should start with MATPRS- prefix, got {returned_matricule}"
-    print(f"✓ API response includes matricule: {returned_matricule}")
+    print(f"[OK] API response includes matricule: {returned_matricule}")
 
     # Query database directly to verify matricule persisted
     user_from_db = mongo_access.users_collection.find_one({"email": test_email})
@@ -65,13 +65,13 @@ def test_new_user_creation_persists_matricule(client, mongo_access, headers_supe
     db_matricule = user_from_db["matricule"]
     assert db_matricule is not None, "Database matricule is None"
     assert isinstance(db_matricule, str), f"Database matricule should be string, got {type(db_matricule)}"
-    print(f"✓ Database document persisted matricule: {db_matricule}")
+    print(f"[OK] Database document persisted matricule: {db_matricule}")
 
     # Verify API response matricule matches database
     assert returned_matricule == db_matricule, f"Mismatch: API returned {returned_matricule}, DB has {db_matricule}"
-    print(f"✓ API response matricule matches database matricule")
+    print(f"[OK] API response matricule matches database matricule")
 
-    print(f"\n✓✓✓ TEST PASSED: New user creation persists matricule on document")
+    print(f"\n[OK] TEST PASSED: New user creation persists matricule on document")
 
 
 def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_superadmin, doc_tracker):
@@ -121,7 +121,7 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
     first_user_db = mongo_access.users_collection.find_one({"email": test_email_1})
     assert first_user_db is not None, "First user should exist in database after creation"
     doc_tracker.track('users', first_user_db['_id'])
-    print(f"✓ First user created with matricule: {first_user_matricule}")
+    print(f"[OK] First user created with matricule: {first_user_matricule}")
 
     # Now attempt to directly insert a document with the SAME matricule value
     # This bypasses the API generation logic and directly violates the unique index
@@ -138,7 +138,7 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
     }
 
     # Attempt direct insert that should trigger E11000
-    print(f"✓ Attempting to insert duplicate matricule: {first_user_matricule}")
+    print(f"[OK] Attempting to insert duplicate matricule: {first_user_matricule}")
     from pymongo.errors import DuplicateKeyError
     try:
         result = mongo_access.users_collection.insert_one(duplicate_user)
@@ -148,7 +148,7 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
     except DuplicateKeyError as e:
         # This is the expected error
         error_msg = str(e)
-        print(f"✓ Caught DuplicateKeyError as expected")
+        print(f"[OK] Caught DuplicateKeyError as expected")
         print(f"\n=== RAW EXCEPTION OUTPUT ===")
         print(f"{e.__class__.__name__}: {error_msg}")
         print(f"=== END RAW EXCEPTION OUTPUT ===\n")
@@ -156,9 +156,9 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
         # Verify error mentions the matricule field
         assert "matricule" in error_msg, f"Error should mention matricule field: {error_msg}"
         assert "E11000" in error_msg or "duplicate" in error_msg.lower(), f"Error should be a duplicate key error: {error_msg}"
-        print(f"✓ Error correctly identifies matricule as the duplicate field")
+        print(f"[OK] Error correctly identifies matricule as the duplicate field")
 
-    print(f"\n✓✓✓ TEST PASSED: Unique index correctly rejects duplicate matricule")
+    print(f"\n[OK] TEST PASSED: Unique index correctly rejects duplicate matricule")
 
 
 def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_superadmin, doc_tracker):
@@ -207,17 +207,17 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     result = mongo_access.users_collection.insert_one(legacy_user_doc)
     legacy_user_id = result.inserted_id
     doc_tracker.track('users', legacy_user_id)
-    print(f"✓ Created legacy user document without matricule field: {legacy_user_id}")
+    print(f"[OK] Created legacy user document without matricule field: {legacy_user_id}")
 
     # Test 1: Sparse index doesn't collide with missing matricule
     # (If we can insert without error, sparse index is working correctly)
-    print(f"✓ Document inserted successfully - sparse index permits missing matricule field")
+    print(f"[OK] Document inserted successfully - sparse index permits missing matricule field")
 
     # Test 2: Query database to confirm no matricule field exists
     db_user = mongo_access.users_collection.find_one({"_id": legacy_user_id})
     assert db_user is not None, "Legacy user should exist in database"
     assert "matricule" not in db_user, "Document should NOT have matricule key at all"
-    print(f"✓ Database confirms: no matricule field in legacy document")
+    print(f"[OK] Database confirms: no matricule field in legacy document")
 
     # Test 3: UserDisplay/serialize_user_response handles missing matricule gracefully
     from app.models.users_model import UserDisplay
@@ -227,18 +227,18 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     # This tests that the Pydantic model can handle missing matricule field
     try:
         user_display = UserDisplay(**db_user)
-        print(f"✓ UserDisplay created successfully from legacy document (no matricule field)")
+        print(f"[OK] UserDisplay created successfully from legacy document (no matricule field)")
     except Exception as e:
         raise AssertionError(f"UserDisplay failed to handle missing matricule: {e}")
 
     # Serialize it to dict
     user_display_dict = serialize_user_response(user_display)
-    print(f"✓ serialize_user_response executed without error")
+    print(f"[OK] serialize_user_response executed without error")
 
     # Verify matricule is None in serialized response
     assert "matricule" in user_display_dict, "Response should include matricule key"
     assert user_display_dict["matricule"] is None, f"Matricule should be null, got {user_display_dict['matricule']}"
-    print(f"✓ Serialized response includes matricule: null")
+    print(f"[OK] Serialized response includes matricule: null")
 
     # Test 4: GET endpoint returns 200 with matricule: null
     response = client.get(
@@ -247,11 +247,11 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     )
     assert response.status_code == 200, f"GET endpoint failed with {response.status_code}: {response.text}"
     response_json = response.json()
-    print(f"✓ GET endpoint returned HTTP 200")
+    print(f"[OK] GET endpoint returned HTTP 200")
 
     assert "matricule" in response_json, "Response should include matricule field"
     assert response_json["matricule"] is None, f"Matricule should be null in API response, got {response_json['matricule']}"
-    print(f"✓ API response includes matricule: null")
+    print(f"[OK] API response includes matricule: null")
 
     # Test 5: Verify no error when listing users (which may include this legacy user)
     # This tests the scenario where a user list contains both new users with matricules
@@ -267,15 +267,15 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     assert isinstance(list_data, list), f"Expected list response, got {type(list_data)}"
     legacy_in_list = any(u["email"] == legacy_user_doc["email"] for u in list_data)
     assert legacy_in_list, f"Legacy user {legacy_user_doc['email']} not found in list response"
-    print(f"✓ User list endpoint returned HTTP 200 (includes legacy user in response)")
+    print(f"[OK] User list endpoint returned HTTP 200 (includes legacy user in response)")
 
     # Find our legacy user in the response and verify matricule is null
     legacy_in_response = next((u for u in list_data if u["email"] == legacy_user_doc["email"]), None)
     assert legacy_in_response is not None, "Legacy user should be in list response"
     assert legacy_in_response["matricule"] is None, f"Legacy user matricule should be null, got {legacy_in_response['matricule']}"
-    print(f"✓ Legacy user confirmed in list response with matricule: null")
+    print(f"[OK] Legacy user confirmed in list response with matricule: null")
 
-    print(f"\n✓✓✓ TEST PASSED: Legacy user without matricule doesn't break UserDisplay or endpoints")
+    print(f"\n[OK][OK][OK] TEST PASSED: Legacy user without matricule doesn't break UserDisplay or endpoints")
 
 
 def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, monkeypatch):
@@ -307,7 +307,7 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
     doc_tracker.track('organismes', res_org.inserted_id)
-    print(f"✓ Created test org: {org_id}")
+    print(f"[OK] Created test org: {org_id}")
 
     # Mock generate_matricule to always return the same value
     # This simulates a collision scenario (in production, the atomic counter prevents this)
@@ -316,7 +316,7 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
         "app.crud.users_crud.generate_matricule",
         lambda org_code, prenom, nom: fixed_matricule
     )
-    print(f"✓ Mocked generate_matricule to return fixed value: {fixed_matricule}")
+    print(f"[OK] Mocked generate_matricule to return fixed value: {fixed_matricule}")
 
     # Create first user with the mocked matricule
     user_crud = UserCRUD()
@@ -330,13 +330,13 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
     result1 = user_crud.create_user(user1_data)
     doc_tracker.track('users', result1["_id"])
     assert result1["matricule"] == fixed_matricule, f"Expected matricule {fixed_matricule}, got {result1['matricule']}"
-    print(f"✓ Created first user with matricule: {fixed_matricule}")
+    print(f"[OK] Created first user with matricule: {fixed_matricule}")
 
     # Verify the document is in the database
     db_doc1 = mongo_access.users_collection.find_one({"email": "duptest.user1@example.com"})
     assert db_doc1 is not None, "First user should exist in database"
     assert db_doc1["matricule"] == fixed_matricule, "Database document should have the matricule"
-    print(f"✓ Verified first user persisted in database with matricule: {db_doc1['matricule']}")
+    print(f"[OK] Verified first user persisted in database with matricule: {db_doc1['matricule']}")
 
     # Attempt to create second user with the same mocked matricule
     # This should trigger DuplicateKeyError from the unique index
@@ -355,24 +355,24 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
         assert False, "Should have raised DuplicateResourceException for duplicate matricule"
     except DuplicateResourceException as e:
         exception_caught = e
-        print(f"✓ DuplicateResourceException caught as expected")
+        print(f"[OK] DuplicateResourceException caught as expected")
 
     # Verify the exception has the correct HTTP status code (409)
     assert exception_caught.status_code == status.HTTP_409_CONFLICT, \
         f"Expected status 409, got {exception_caught.status_code}"
-    print(f"✓ Exception status code is 409 Conflict")
+    print(f"[OK] Exception status code is 409 Conflict")
 
     # Verify the user-facing message is specific to matricule (not generic)
     assert exception_caught.message == "Matricule already exists", \
         f"Expected message 'Matricule already exists', got '{exception_caught.message}'"
-    print(f"✓ User-facing message: '{exception_caught.message}'")
+    print(f"[OK] User-facing message: '{exception_caught.message}'")
 
     # Verify the server-side log details include the actual matricule value
     assert fixed_matricule in exception_caught.log_details, \
         f"Log details should include matricule {fixed_matricule}, got: {exception_caught.log_details}"
     assert "duptest.user2@example.com" in exception_caught.log_details, \
         f"Log details should include email, got: {exception_caught.log_details}"
-    print(f"✓ Server-side log details include matricule and email for tracing")
+    print(f"[OK] Server-side log details include matricule and email for tracing")
 
     # Verify HTTPException conversion (what the API would return to client)
     http_exc = exception_caught.to_http_exception()
@@ -380,11 +380,11 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
         f"HTTPException should have status 409, got {http_exc.status_code}"
     assert http_exc.detail == "Matricule already exists", \
         f"HTTPException detail should be 'Matricule already exists', got '{http_exc.detail}'"
-    print(f"✓ HTTPException conversion correct (status=409, detail='Matricule already exists')")
+    print(f"[OK] HTTPException conversion correct (status=409, detail='Matricule already exists')")
 
     # Verify second user was NOT created in database
     db_doc2 = mongo_access.users_collection.find_one({"email": "duptest.user2@example.com"})
     assert db_doc2 is None, "Second user should NOT exist in database (creation failed)"
-    print(f"✓ Verified second user was NOT persisted (creation correctly rejected)")
+    print(f"[OK] Verified second user was NOT persisted (creation correctly rejected)")
 
-    print(f"\n✓✓✓ TEST PASSED: Duplicate matricule returns 409 Conflict (not 500)")
+    print(f"\n[OK][OK][OK] TEST PASSED: Duplicate matricule returns 409 Conflict (not 500)")

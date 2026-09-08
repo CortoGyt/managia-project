@@ -70,8 +70,9 @@ class TestCSVImport:
         assert "dupont" in data_str
 
     def test_confirm_import_requires_auth(self, client):
-        """Verify endpoint protection."""
-        response = client.post("/users/import/confirm", json=[{"email": "test@test.com"}])
+        """Verify endpoint protection. Empty (but valid) body so a 401 here
+        is unambiguously about auth, not about body shape validation."""
+        response = client.post("/users/import/confirm", json=[])
         assert response.status_code == 401
 
     @pytest.mark.performance

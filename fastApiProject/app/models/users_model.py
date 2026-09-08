@@ -14,10 +14,10 @@ DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
 
 class UserBase(BaseModel):
     """
-    ✅ CLEANED UP User model - Phase 1 Cleanup
+    CLEANED UP User model - Phase 1 Cleanup
 
     CHANGES:
-    - ❌ REMOVED: group_id users NO LONGER have direct group reference
+    - [ERROR] REMOVED: group_id users NO LONGER have direct group reference
 
     REASON: Users can be in multiple groups (via group_db.membres[])
     This is the multi-group foundation for future features.
@@ -54,7 +54,7 @@ class UserBase(BaseModel):
         ...,
         description="Unique user matricule (server-generated, format: ORG_CODE-INITIALS-###)"
     )
-    # ❌ group_id REMOVED — See comment above
+    # [ERROR] group_id REMOVED — See comment above
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):

@@ -74,7 +74,7 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     assert formateur1_email in missing_emails_1
     assert formateur2_email in missing_emails_1
 
-    print(f"✓ Initial upload: {len(missing_1)} formateurs missing")
+    print(f"[OK] Initial upload: {len(missing_1)} formateurs missing")
     print(f"  Missing: {missing_emails_1}")
 
     # === CREATE FIRST FORMATEUR ===
@@ -92,7 +92,7 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
         json=create_formateur_data
     )
     assert resp_create.status_code == 201, f"Failed to create formateur: {resp_create.text}"
-    print(f"✓ Created formateur: {formateur1_email}")
+    print(f"[OK] Created formateur: {formateur1_email}")
 
     # Track the created formateur for cleanup
     formateur_doc = mongo_access.users_collection.find_one({"email": formateur1_email})
@@ -118,7 +118,7 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     # bob should still be missing
     assert formateur2_email in missing_emails_2, f"bob should still be missing, but missing list is: {missing_emails_2}"
 
-    print(f"✓ After creating alice: {len(missing_2)} formateur(s) still missing")
+    print(f"[OK] After creating alice: {len(missing_2)} formateur(s) still missing")
     print(f"  Still missing: {missing_emails_2}")
 
     # === VERIFY PHASE 3 LOGIC ===
@@ -127,7 +127,7 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     # 2. Kept bob in missing list (still doesn't exist)
     # 3. Did NOT proceed to preview (because bob is still missing)
 
-    print("\n✅ PHASE 3 RE-VALIDATION TEST PASSED")
+    print("\n[OK] PHASE 3 RE-VALIDATION TEST PASSED")
     print("  CSV correctly re-validates after formateur creation")
     print(f"  Stage 1: {len(missing_1)} formateurs missing")
     print(f"  Stage 2: {len(missing_2)} formateurs missing (after creating 1)")
@@ -172,7 +172,7 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
     }
     resp_create = authenticated_client.post("/api/users/management/create", json=create_data)
     assert resp_create.status_code == 201
-    print(f"✓ Pre-created formateur: {formateur_email}")
+    print(f"[OK] Pre-created formateur: {formateur_email}")
 
     # Track the created formateur for cleanup
     formateur_doc = mongo_access.users_collection.find_one({"email": formateur_email})
@@ -193,15 +193,15 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
     # and we proceed directly to preview status
     if data.get("formateurs_validation") is None:
         # All formateurs validated successfully - should have preview data
-        print("✓ All formateurs validated (formateurs_validation is None)")
+        print("[OK] All formateurs validated (formateurs_validation is None)")
         assert "preview" in data, "Should have preview when all formateurs valid"
         assert len(data["preview"]) > 0, "Preview should have user data"
-        print(f"✓ CSV generated preview with {len(data['preview'])} users")
+        print(f"[OK] CSV generated preview with {len(data['preview'])} users")
     else:
         # There are missing formateurs
         missing = data.get("formateurs_validation", {}).get("missing_formateurs", [])
-        print(f"✗ Still have {len(missing)} missing formateurs: {[f.get('formateur_email') for f in missing]}")
+        print(f"[FAIL] Still have {len(missing)} missing formateurs: {[f.get('formateur_email') for f in missing]}")
         raise AssertionError("Expected all formateurs to be valid but found missing list")
-    print("\n✅ PHASE 3 FULL SUCCESS TEST PASSED")
+    print("\n[SUCCESS] PHASE 3 FULL SUCCESS TEST PASSED")
     print("  When all formateurs exist, CSV proceeds directly to preview")
     print("  No re-validation needed, user sees full import ready")

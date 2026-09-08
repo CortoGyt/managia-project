@@ -125,3 +125,18 @@ If you write code that moves organization context from a User/Group into a Sessi
 - Never generate or run AWS CLI commands that create/modify/delete production resources
   (e.g. Route 53 records, IAM roles/policies, prod SSM parameters) — propose the change as a diff/PR
   description instead, for a human to apply.
+
+## Avoid duplicate CRUD-by-ID endpoints
+
+- Before adding a new GET/PUT/DELETE/PATCH endpoint that takes a resource ID in its path
+  (e.g. `/{id}`, `/{email}`), **check whether a scoped equivalent already exists** —
+  in particular under `users_management.py` (the `/management/*` routes) for anything
+  user-related, or in the domain's own service file for other resources.
+- This codebase has a documented history of a secured, current_user-scoped endpoint being
+  built alongside an older, unscoped one that was never removed (`/update/{email}` and
+  `/by-email` in `users.py`, superseded by `/management/update/{user_email}` and
+  `/management/user/{user_email}` for months without being deleted). The old route stayed
+  reachable and vulnerable even though the frontend had already migrated away from it.
+- If you find yourself writing a new endpoint that duplicates the shape of an existing one,
+  stop and ask whether the existing one should be extended instead, or whether the old one
+  should be deleted as part of the same change.

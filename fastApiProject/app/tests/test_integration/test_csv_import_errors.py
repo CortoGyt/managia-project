@@ -29,12 +29,22 @@ class TestCSVErrorStructure:
         - Each error must have 'error_message' (description)
         - Each error should have 'row_context' (group/email context)
         """
-        # Create test data with missing formateur (invalid scenario)
+        # Create test data with missing formateur (invalid scenario).
+        # Full CSVRowData shape required now — the scenario under test is
+        # "formateur not found in DB" (a legitimate soft per-row error),
+        # not a malformed payload, so every field must be present.
         data = [
             {
                 "Groupe": "TestGroup",
+                "Formateur_NOM": "Unknown",
+                "Formateur_Prénom": "Person",
                 "Formateur_mail": "missing-formateur@test.com",  # Formateur doesn't exist
+                "Eleve_NOM": "Student",
+                "Eleve_Prenom": "Test",
                 "Eleve_Mail": "student@example.com",
+                "formateur_email_error": False,
+                "email_error": False,
+                "type": "formateur",
             }
         ]
 
@@ -70,49 +80,56 @@ class TestCSVErrorStructure:
         assert "Groupe" in error["row_context"], "row_context should include group information"
 
         print("\n=== ACCEPTANCE CRITERIA MET ===")
-        print("✅ Response contains 'errors' array (non-empty)")
-        print(f"✅ Error has 'field': {error['field']}")
-        print(f"✅ Error has 'error_message': {error['error_message']}")
-        print(f"✅ Error has 'row_context': {error['row_context']}")
+        print("[OK] Response contains 'errors' array (non-empty)")
+        print(f"[OK] Error has 'field': {error['field']}")
+        print(f"[OK] Error has 'error_message': {error['error_message']}")
+        print(f"[OK] Error has 'row_context': {error['row_context']}")
 
-    def test_csv_import_with_missing_group_returns_structured_error(
+    def test_csv_import_with_missing_group_returns_422(
         self, authenticated_client, doc_tracker
     ):
         """
-        POST /csv/confirm with missing group name should return CSVError
-        with field='Groupe'.
+        POST /csv/confirm with an empty Groupe is now rejected at the API
+        boundary (422) by CSVRowData's min_length=1 constraint, instead of
+        reaching csv_service.py as a soft per-row CSVError.
+
+        This is a deliberate behavior change: a real CSV processed through
+        /process can never produce a row with an empty Groupe (_group_rows
+        filters those out before they exist), so a request shaped like this
+        can only come from a malformed or hand-crafted payload bypassing
+        /process entirely — exactly the case that should fail the whole
+        batch outright, not be tolerated as a soft, per-row error.
         """
         data = [
             {
-                "Groupe": "",  # EMPTY/MISSING
+                "Groupe": "",  # EMPTY — now a 422, not a per-row CSVError
+                "Formateur_NOM": "Test",
+                "Formateur_Prénom": "Formateur",
                 "Formateur_mail": "formateur@example.com",
+                "Eleve_NOM": "Test",
+                "Eleve_Prenom": "Student",
                 "Eleve_Mail": "student@example.com",
+                "formateur_email_error": False,
+                "email_error": False,
+                "type": "formateur",
             }
         ]
 
         response = authenticated_client.post("/users/import/confirm", json=data)
 
-        assert response.status_code == 200
-        resp_json = response.json()
-
-        print("\n=== CSV IMPORT WITH MISSING GROUP ===")
-        print(json.dumps(resp_json, indent=2))
-
-        # Should have errors for missing group
-        assert "errors" in resp_json
-        assert len(resp_json["errors"]) > 0
-
-        # Find the Groupe error
-        groupe_error = next(
-            (e for e in resp_json["errors"] if e.get("field") == "Groupe"),
-            None
+        assert response.status_code == 422, (
+            f"Expected 422 (Pydantic rejects empty Groupe at the API boundary), "
+            f"got {response.status_code}: {response.text}"
         )
 
-        if groupe_error:
-            print("\n=== GROUPE ERROR DETAILS ===")
-            print(json.dumps(groupe_error, indent=2))
-            assert "error_message" in groupe_error
-            print(f"✅ Groupe error captured: {groupe_error['error_message']}")
+        resp_json = response.json()
+        print("\n=== CSV IMPORT WITH MISSING GROUP (422) ===")
+        print(json.dumps(resp_json, indent=2))
+
+        # FastAPI's validation error shape: {"detail": [{"loc": [...], "msg": ...}]}
+        assert "detail" in resp_json
+        detail_str = json.dumps(resp_json["detail"])
+        assert "Groupe" in detail_str, "Validation error should point at the Groupe field"
 
     def test_csv_import_response_model_structure(
         self, authenticated_client, doc_tracker
@@ -152,6 +169,6 @@ class TestCSVErrorStructure:
             assert isinstance(resp_json["errors"], list)
 
             print("\n=== STRUCTURE VERIFICATION ===")
-            print("✅ All required fields present")
-            print("✅ All field types correct")
-            print("✅ CSVImportResponse model validated by API")
+            print("[SUCCESS] All required fields present")
+            print("[SUCCESS] All field types correct")
+            print("[SUCCESS] CSVImportResponse model validated by API")

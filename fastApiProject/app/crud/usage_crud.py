@@ -11,7 +11,10 @@ class UsageCRUD(BaseCRUD):
     def _get_all_users_emails(self) -> List[str]:
         """Get all user emails from the database."""
         users = self.db.users_db.find({}, {"email": 1})
-        return [user["email"] for user in users]
+        result = []
+        for user in users:
+            result.append(user["email"])
+        return result
 
     def _get_users_by_organism(self, organism_id: str) -> List[str]:
         """Get all user emails in a specific organism."""
@@ -27,7 +30,10 @@ class UsageCRUD(BaseCRUD):
             {"organism_id": {"$in": [org_query_id, organism_id]}},
             {"email": 1}
         )
-        return [user["email"] for user in users]
+        result = []
+        for user in users:
+            result.append(user["email"])
+        return result
 
     def _get_users_by_group(self, group_id: str) -> List[str]:
         """Get all user emails in a specific group."""
@@ -55,7 +61,10 @@ class UsageCRUD(BaseCRUD):
             {"_id": {"$in": query_ids}},
             {"email": 1}
         )
-        return [user["email"] for user in users]
+        result = []
+        for user in users:
+            result.append(user["email"])
+        return result
 
     def _format_usage_item(self, item: Dict[str, Any], item_type: str) -> Dict[str, Any]:
         """Format a single usage item (prompt, image, or video)."""
@@ -179,7 +188,9 @@ class UsageCRUD(BaseCRUD):
         # Trier par date la plus récente
         combined.sort(key=lambda x: x["created_at"], reverse=True)
 
-        total_cost = sum(item["cost"] for item in combined)
+        total_cost = 0
+        for item in combined:
+            total_cost += item["cost"]
 
         return {
             "total_cost": round(total_cost, 4),
@@ -212,7 +223,9 @@ class UsageCRUD(BaseCRUD):
         # Fetch combined usage for this month
         combined = self._get_combined_usage([email], period_start, period_end)
 
-        total_cost = sum(item["cost"] for item in combined)
+        total_cost = 0
+        for item in combined:
+            total_cost += item["cost"]
 
         return {
             "total_cost": round(total_cost, 4),
@@ -265,9 +278,14 @@ class UsageCRUD(BaseCRUD):
             return "all_users"
         elif "Admin" in roles:
             return "organization"
-        elif any(role in roles for role in ["Formateur", "Formateur-int", "Formateur-ext"]):
-            return "group"
         else:
+            has_formateur_role = False
+            for role in ["Formateur", "Formateur-int", "Formateur-ext"]:
+                if role in roles:
+                    has_formateur_role = True
+                    break
+            if has_formateur_role:
+                return "group"
             return "personal"
 
     def get_hierarchy_options(self, current_user_email: str, current_user_roles: List[str], current_user_organism_id: str = None, current_user_group_id: str = None):
@@ -506,7 +524,9 @@ class UsageCRUD(BaseCRUD):
 
         # Fetch combined usage
         combined = self._get_combined_usage(target_emails)
-        total_cost = sum(item["cost"] for item in combined)
+        total_cost = 0
+        for item in combined:
+            total_cost += item["cost"]
 
         return {
             "total_cost": round(total_cost, 4),

@@ -1,7 +1,7 @@
 """
 Date utilities for consumption period boundary calculations.
 
-⚠️  NOT CURRENTLY USED IN PRODUCTION ⚠️
+[WARNING] NOT CURRENTLY USED IN PRODUCTION [WARNING]
 =====================================
 
 Built for a registration-anchored monthly consumption model (per-user billing

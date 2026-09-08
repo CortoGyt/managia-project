@@ -12,7 +12,7 @@ from app.services.base import ServiceBase
 from app.services.mail_service import MailService
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate
-from app.models.csv_models import CSVError, CSVPreviewResponse, CSVImportResponse
+from app.models.csv_models import CSVError, CSVPreviewResponse, CSVImportResponse, CSVRowData
 from app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
 from app.core.error_handler import log_file_operation
 from app.core.exceptions import InvalidFileException, ValidationException, DuplicateResourceException, DatabaseException
@@ -91,7 +91,7 @@ class CsvService(ServiceBase):
         }
 
 
-    def confirm_import(self, data: List[dict]) -> dict:
+    def confirm_import(self, data: List[CSVRowData], current_user=None) -> dict:
         """
         Persist previewed CSV data into MongoDB with full transaction support.
 
@@ -106,6 +106,19 @@ class CsvService(ServiceBase):
                 "Import data cannot be empty",
                 log_details="Empty data provided for import",
             )
+
+        # data is List[CSVRowData] when called through the HTTP endpoint (already
+        # validated by Pydantic — see csv_import.py). Direct/internal callers
+        # (e.g. tests re-using process_preview's raw output) may still pass
+        # plain dicts, so accept both rather than forcing every caller through
+        # CSVRowData explicitly.
+        normalized_data = []
+        for row in data:
+            if isinstance(row, CSVRowData):
+                normalized_data.append(row.model_dump())
+            else:
+                normalized_data.append(row)
+        data = normalized_data
 
         logger.info("Starting CSV confirm_import - rows=%d", len(data))
         db = self.db
@@ -161,7 +174,7 @@ class CsvService(ServiceBase):
                             )
                             self._process_group(
                                 groupe, group_data, users_col, group_col,
-                                existing_eleves, summary, session
+                                existing_eleves, summary, session, current_user
                             )
             except Exception as tx_error:
                 # If transaction fails (e.g., no replica set), retry without transaction.
@@ -185,7 +198,7 @@ class CsvService(ServiceBase):
                         )
                         self._process_group(
                             groupe, group_data, users_col, group_col,
-                            existing_eleves, summary, None
+                            existing_eleves, summary, None, current_user
                         )
                 else:
                     raise
@@ -313,7 +326,10 @@ class CsvService(ServiceBase):
 
 
     def _validate_columns(self, filename: str, df: pd.DataFrame) -> None:
-        missing = [c for c in CSV_REQUIRED_COLUMNS if c not in df.columns]
+        missing = []
+        for c in CSV_REQUIRED_COLUMNS:
+            if c not in df.columns:
+                missing.append(c)
         if missing:
             log_file_operation("validate", filename, error="missing_columns")
             raise ValidationException(
@@ -511,7 +527,7 @@ class CsvService(ServiceBase):
                 groups_dict[groupe]["eleves"].append(row)
         return groups_dict
 
-    def _process_group(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session) -> None:
+    def _process_group(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session, current_user=None) -> None:
         """
         Process group with transaction support.
 
@@ -558,6 +574,15 @@ class CsvService(ServiceBase):
                     row_context=f"Groupe: {groupe}, Email: {formateur_email}"
                 ))
                 return
+
+            if current_user and "SuperAdmin" not in (current_user.roles or []):
+                if str(org_id) != str(current_user.organism_id):
+                    summary["errors"].append(CSVError(
+                        field="Formateur_mail",
+                        error_message="Formateur belongs to a different organization",
+                        row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                    ))
+                    return
 
             group_user_ids = [str(formateur["_id"])]
 

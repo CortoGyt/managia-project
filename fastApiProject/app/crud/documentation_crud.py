@@ -10,7 +10,13 @@ class DocumentationCRUD(BaseCRUD):
         self.db = self.mongo_access.documentation_collection
 
     def get_all_docs(self) -> List[DocDisplay]:
-        return [DocDisplay(**doc) for doc in self.db.find()]
+        result = []
+        for doc in self.db.find():
+            result.append(DocDisplay(**doc))
+        return result
 
     def get_doc_by_categorie(self, categorie: str) -> List[DocDisplay]:
-        return [DocDisplay(**doc) for doc in self.db.find({"categorie": categorie})]
+        result = []
+        for doc in self.db.find({"categorie": categorie}):
+            result.append(DocDisplay(**doc))
+        return result

@@ -107,8 +107,8 @@ class UserCRUD(BaseCRUD):
             logger.warning(f"Failed login: user {normalized_email} password PENDING")
             return None
 
-        logger.debug(f"🔐 PASSWORD CHECK - email: {normalized_email}, password_len: {len(password)}, password_repr: {repr(password)}")
-        logger.debug(f"🔐 HASH stored: {user['hashed_password']}")
+        logger.debug(f"[AUTH] PASSWORD CHECK - email: {normalized_email}, password_len: {len(password)}, password_repr: {repr(password)}")
+        logger.debug(f"[AUTH] HASH stored: {user['hashed_password']}")
 
         if not verify_password(password, user['hashed_password']):
             logger.warning(f"Failed login: invalid password for {normalized_email}")

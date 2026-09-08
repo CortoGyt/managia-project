@@ -321,4 +321,4 @@ def test_session_qa_visibility_data_fixture_smoke(session_qa_visibility_data):
         assert state in query_timestamps, f"Missing query_timestamp for state: {state}"
         assert isinstance(query_timestamps[state], str), f"query_timestamps[{state}] should be ISO-8601 string"
 
-    print("\n✅ SMOKE TEST PASSED: session_qa_visibility_data fixture structure valid (with staggered timestamps)")
+    print("\n[OK] SMOKE TEST PASSED: session_qa_visibility_data fixture structure valid (with staggered timestamps)")

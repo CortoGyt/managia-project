@@ -20,7 +20,13 @@ def serialize_user_response(user):
     Handles single users or lists of users.
     """
     if isinstance(user, list):
-        return [u.model_dump(by_alias=False) if isinstance(u, UserDisplay) else u for u in user]
+        result = []
+        for u in user:
+            if isinstance(u, UserDisplay):
+                result.append(u.model_dump(by_alias=False))
+            else:
+                result.append(u)
+        return result
     elif isinstance(user, UserDisplay):
         return user.model_dump(by_alias=False)
     return user
@@ -38,7 +44,7 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
         UserDisplay: Les détails de l'utilisateur actuellement authentifié.
 
     """
-    logger.info(f"🔍 [users/me] Returning user: {current_user.email}")
+    logger.info(f"[users/me] Returning user: {current_user.email}")
     logger.info(f"  - roles: {current_user.roles}")
     logger.info(f"  - organism_id (raw): {current_user.organism_id} (type: {type(current_user.organism_id)})")
 

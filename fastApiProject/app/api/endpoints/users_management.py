@@ -27,7 +27,13 @@ def serialize_user_response(user):
     Handles single users or lists of users.
     """
     if isinstance(user, list):
-        return [u.model_dump(by_alias=False) if isinstance(u, UserDisplay) else u for u in user]
+        result = []
+        for u in user:
+            if isinstance(u, UserDisplay):
+                result.append(u.model_dump(by_alias=False))
+            else:
+                result.append(u)
+        return result
     elif isinstance(user, UserDisplay):
         return user.model_dump(by_alias=False)
     return user
@@ -111,7 +117,10 @@ async def update_managed_user(
     try:
         user = user_service.managed_update_user(current_user.email, user_email, user_data)
         # Capture which fields were updated
-        updated_fields = [k for k, v in user_data.model_dump(exclude_unset=True).items() if v is not None]
+        updated_fields = []
+        for k, v in user_data.model_dump(exclude_unset=True).items():
+            if v is not None:
+                updated_fields.append(k)
         audit_msg = build_audit_log(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,

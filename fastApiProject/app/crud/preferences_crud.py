@@ -125,7 +125,10 @@ class PreferenceCRUD(BaseCRUD):
             if not defaults:
                 try:
                     models = self.mongo_access.models_config_collection.find({"is_active": True})
-                    defaults = [m.get("model_id") for m in models if m.get("model_id")]
+                    defaults = []
+                    for m in models:
+                        if m.get("model_id"):
+                            defaults.append(m.get("model_id"))
                     logger.info(f"No defaults in config file, loaded {len(defaults)} active models from DB")
                 except PyMongoError as db_e:
                     logger.warning(f"Could not load models from DB: {type(db_e).__name__}: {db_e}")

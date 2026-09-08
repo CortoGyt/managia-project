@@ -20,10 +20,13 @@ async def create_facture_pdf(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
     facture_data: FactureCreate = None
 ):
+    lignes_list = []
+    for l in facture_data.lignes:
+        lignes_list.append(l.model_dump())
     facture, file_path = facture_service.create_and_generate_pdf(
         emetteur_id=current_user.organism_id,
         client_slug=facture_data.client_slug,
-        lignes=[l.model_dump() for l in facture_data.lignes],
+        lignes=lignes_list,
     )
     background_tasks.add_task(cleanup_file, file_path)
     return FileResponse(file_path, filename=f"facture_{facture['numero']}.pdf", media_type="application/pdf")

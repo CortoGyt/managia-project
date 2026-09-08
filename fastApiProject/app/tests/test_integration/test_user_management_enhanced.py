@@ -39,7 +39,7 @@ def test_enhanced_endpoint_returns_organism_and_group_fields(
         assert "group_names" in user, "Should have group_names field"
         assert isinstance(user["group_names"], list), "group_names should be a list"
 
-    print("\n✅ All users have enhanced fields:")
+    print("\n[OK] All users have enhanced fields:")
     print(f"   - organism_name: Present in all users")
     print(f"   - group_names: Present in all users (as list)")
 
@@ -75,4 +75,4 @@ def test_enhanced_endpoint_handles_null_organization_name(
         # group_names should always be list
         assert isinstance(user.get("group_names", []), list), "group_names should be list or missing"
 
-    print("✅ Null organization names are handled correctly")
+    print("[SUCCESS] Null organization names are handled correctly")

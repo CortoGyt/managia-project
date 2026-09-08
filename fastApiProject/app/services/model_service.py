@@ -78,11 +78,18 @@ class ModelService(ServiceBase):
 
     async def get_all_models(self) -> list:
         models = self.crud.list_models()
-        return [self._transform(m) for m in models]
+        result = []
+        for m in models:
+            result.append(self._transform(m))
+        return result
 
     def get_active_models(self) -> list:
         models = self.crud.list_models()
-        return [self._transform(m) for m in models if m.get("is_active", False)]
+        result = []
+        for m in models:
+            if m.get("is_active", False):
+                result.append(self._transform(m))
+        return result
 
     def get_active_models_by_type(self, model_type: str) -> list:
         models = self.crud.list_models()

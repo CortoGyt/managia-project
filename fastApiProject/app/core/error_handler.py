@@ -111,7 +111,10 @@ async def validation_exception_handler(
         )
 
         # Build user-friendly field error
-        field_path = " → ".join(str(loc) for loc in error['loc'])
+        loc_parts = []
+        for loc in error['loc']:
+            loc_parts.append(str(loc))
+        field_path = " → ".join(loc_parts)
         field_errors.append({
             "field": field_path,
             "message": error['msg'],
@@ -142,8 +145,11 @@ def log_security_event(event_type: str, user_identifier: str, **details):
         user_identifier: User identifier (email, username, or ID)
         **details: Additional non-sensitive context about the event
     """
+    detail_parts = []
+    for k, v in details.items():
+        detail_parts.append(f"{k}={v}")
     logger.warning(
-        f"Security event [{event_type}]: user_id_hash={hash(user_identifier) % 10000} | {' | '.join(f'{k}={v}' for k, v in details.items())}"
+        f"Security event [{event_type}]: user_id_hash={hash(user_identifier) % 10000} | {' | '.join(detail_parts)}"
     )
 
 
@@ -158,8 +164,11 @@ def log_database_error(operation: str, collection: str, **context):
         collection: Collection name
         **context: Additional context (timestamps, counts, etc.)
     """
+    context_parts = []
+    for k, v in context.items():
+        context_parts.append(f"{k}={v}")
     logger.error(
-        f"Database error: operation={operation}, collection={collection} | {' | '.join(f'{k}={v}' for k, v in context.items())}"
+        f"Database error: operation={operation}, collection={collection} | {' | '.join(context_parts)}"
     )
 
 
@@ -179,7 +188,8 @@ def log_file_operation(operation: str, filename: str = None, size: int = None, *
     if size:
         log_parts.append(f"size_bytes={size}")
 
-    log_parts.extend(f"{k}={v}" for k, v in context.items())
+    for k, v in context.items():
+        log_parts.append(f"{k}={v}")
 
     logger.info(f"File operation: {' | '.join(log_parts)}")
 

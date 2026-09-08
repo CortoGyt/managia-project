@@ -58,7 +58,7 @@ class MongoAccess:
                                 client = MongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True)
                                 # Test connection with ping
                                 client.admin.command("ping")
-                                logger.info(f"✓ MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                logger.info(f"[OK] MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
                                 break
                             except (ConnectionError, TimeoutError, OSError) as e:
                                 last_error = e
@@ -92,7 +92,7 @@ class MongoAccess:
                                     for member in status["members"]:
                                         if member.get("stateStr") == "PRIMARY":
                                             primary_verified = True
-                                            logger.info(f"✓ MongoDB PRIMARY detected on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                            logger.info(f"[OK] MongoDB PRIMARY detected on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
                                             break
                                 if primary_verified:
                                     break

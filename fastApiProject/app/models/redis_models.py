@@ -5,7 +5,7 @@ from datetime import datetime
 
 class ImportPreviewData(BaseModel):
     """
-    ✅ Temporary data cached in Redis during CSV import
+    Temporary data cached in Redis during CSV import
 
     Cached for 1 hour with key: `import:{import_id}`
     Contains everything needed to create session/group/users

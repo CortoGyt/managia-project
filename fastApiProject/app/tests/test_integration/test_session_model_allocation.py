@@ -44,7 +44,7 @@ class TestSessionModelAllocation:
 
         # Extract 1-2 model IDs
         selected_model_ids = [str(model["_id"]) for model in available_models[:2]]
-        print(f"\n✓ Selected {len(selected_model_ids)} models: {selected_model_ids}")
+        print(f"\n[OK] Selected {len(selected_model_ids)} models: {selected_model_ids}")
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
@@ -61,32 +61,32 @@ class TestSessionModelAllocation:
             "model_allocation": selected_model_ids,  # ← The key part: include models
         }
 
-        print(f"\n✓ Creating session with payload:")
+        print(f"\n[OK] Creating session with payload:")
         print(f"  - model_allocation: {payload['model_allocation']}")
 
         create_response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        print(f"\n✓ Create response status: {create_response.status_code}")
+        print(f"\n[OK] Create response status: {create_response.status_code}")
         assert create_response.status_code in [200, 201], f"Failed to create session: {create_response.text}"
 
         created_session = create_response.json()
         session_id = created_session.get("id") or created_session.get("_id")
 
-        print(f"✓ Created session ID: {session_id}")
-        print(f"✓ model_allocation in create response: {created_session.get('model_allocation')}")
+        print(f"[OK] Created session ID: {session_id}")
+        print(f"[OK] model_allocation in create response: {created_session.get('model_allocation')}")
 
         # Track for cleanup: convert string ID to ObjectId
         doc_tracker.track("sessions", _convert_to_objectid(session_id))
 
         # FETCH: Get the session back
         fetch_response = client.get(f"/sessions/get/{session_id}", headers=headers)
-        print(f"\n✓ Fetch response status: {fetch_response.status_code}")
+        print(f"\n[OK] Fetch response status: {fetch_response.status_code}")
         assert fetch_response.status_code == 200, f"Failed to fetch session: {fetch_response.text}"
 
         fetched_session = fetch_response.json()
         stored_models = fetched_session.get("model_allocation", [])
 
-        print(f"\n✓ model_allocation in fetched session: {stored_models}")
+        print(f"\n[OK] model_allocation in fetched session: {stored_models}")
         print(f"  Type: {type(stored_models)}")
         print(f"  Length: {len(stored_models) if isinstance(stored_models, list) else 'N/A'}")
 
@@ -97,9 +97,9 @@ class TestSessionModelAllocation:
         assert set(stored_models) == set(selected_model_ids), \
             f"Model IDs don't match. Expected {selected_model_ids}, got {stored_models}"
 
-        print(f"\n✅ SUCCESS: Session created with model_allocation {selected_model_ids}")
-        print(f"✅ SUCCESS: Fetched session has model_allocation {stored_models}")
-        print(f"✅ SUCCESS: Values match exactly")
+        print(f"\n[OK] SUCCESS: Session created with model_allocation {selected_model_ids}")
+        print(f"[SUCCESS] SUCCESS: Fetched session has model_allocation {stored_models}")
+        print(f"[SUCCESS] SUCCESS: Values match exactly")
 
     def test_create_session_without_model_allocation_defaults_to_empty_list(
         self, client, login_tokens, doc_tracker, mongo_access
@@ -129,15 +129,15 @@ class TestSessionModelAllocation:
             # NOTE: model_allocation intentionally omitted
         }
 
-        print(f"\n✓ Creating session WITHOUT model_allocation field")
+        print(f"\n[OK] Creating session WITHOUT model_allocation field")
 
         create_response = client.post("/sessions/create_session", json=payload, headers=headers)
         assert create_response.status_code in [200, 201]
 
         created_session = create_response.json()
         session_id = created_session.get("id") or created_session.get("_id")
-        print(f"✓ Created session ID: {session_id}")
-        print(f"✓ model_allocation in create response: {created_session.get('model_allocation')}")
+        print(f"[OK] Created session ID: {session_id}")
+        print(f"[OK] model_allocation in create response: {created_session.get('model_allocation')}")
 
         # Track for cleanup: convert string ID to ObjectId
         doc_tracker.track("sessions", _convert_to_objectid(session_id))
@@ -149,10 +149,10 @@ class TestSessionModelAllocation:
         fetched_session = fetch_response.json()
         stored_models = fetched_session.get("model_allocation", [])
 
-        print(f"✓ model_allocation in fetched session: {stored_models}")
+        print(f"[OK] model_allocation in fetched session: {stored_models}")
 
         # VERIFY: model_allocation defaults to empty list
         assert isinstance(stored_models, list), f"model_allocation should be a list, got {type(stored_models)}"
         assert stored_models == [], f"Expected empty list, got {stored_models}"
 
-        print(f"\n✅ SUCCESS: Session without model_allocation defaults to []")
+        print(f"\n[SUCCESS] SUCCESS: Session without model_allocation defaults to []")

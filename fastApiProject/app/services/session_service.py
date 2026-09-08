@@ -261,7 +261,9 @@ class SessionService(ServiceBase):
                     {"_id": 1}
                 )
             )
-            group_ids = [str(g["_id"]) for g in groups]
+            group_ids = []
+            for g in groups:
+                group_ids.append(str(g["_id"]))
             logger.debug(
                 f"  → Formé: filter by group_ids (user in {len(groups)} groups): {group_ids}"
             )
@@ -358,7 +360,10 @@ class SessionService(ServiceBase):
         sessions = list(self.sessions_col.find(query))
         logger.info(f"  → Returned {len(sessions)} sessions")
 
-        return [SessionDisplay(**self._serialize_doc(s, extra_id_fields=["group_id", "organization_id", "formateur_id"])) for s in sessions]
+        result = []
+        for s in sessions:
+            result.append(SessionDisplay(**self._serialize_doc(s, extra_id_fields=["group_id", "organization_id", "formateur_id"])))
+        return result
 
     def update_session(self, session_id: str, update_data: SessionUpdate, current_user=None) -> SessionDisplay:
         """

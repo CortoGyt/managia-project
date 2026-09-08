@@ -43,11 +43,11 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     ]
 
     async def dispatch(self, request: Request, call_next):
-        logger.info(f"🔍 [PreferenceMiddleware] Path: {request.url.path} | Method: {request.method}")
+        logger.info(f"[PreferenceMiddleware] Path: {request.url.path} | Method: {request.method}")
 
         # 1. Handle CORS preflight requests - let FastAPI CORS middleware handle them
         if request.method == "OPTIONS":
-            logger.info(f"✓ Skipping CORS preflight (OPTIONS) request")
+            logger.info(f"[OK] Skipping CORS preflight (OPTIONS) request")
             return await call_next(request)
 
         # Normalize path to remove /api prefix for route matching
@@ -57,7 +57,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         # 2. Skip docs/auth routes - these don't need org context
         for skip_route in self.SKIP_ROUTES:
             if normalized_path.startswith(skip_route):
-                logger.info(f"✓ Skipping {skip_route} route")
+                logger.info(f"[OK] Skipping {skip_route} route")
                 return await call_next(request)
 
         # 2. Check if route requires org context
@@ -65,7 +65,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         for protected_route in self.PROTECTED_ROUTES:
             if normalized_path.startswith(protected_route):
                 requires_org = True
-                logger.info(f"✓ Route requires org context: {protected_route}")
+                logger.info(f"[OK] Route requires org context: {protected_route}")
                 break
 
         if requires_org:
@@ -73,23 +73,23 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             email = self._extract_user_email_from_jwt(request)
             if email:
                 roles = get_user_roles_from_email(email)
-                logger.info(f"🔐 User email: {email}, roles: {roles}")
+                logger.info(f"[AUTH] User email: {email}, roles: {roles}")
 
                 if "SuperAdmin" in roles:
-                    logger.info(f"✓ SuperAdmin detected - bypassing org check, loading ALL models")
+                    logger.info(f"[OK] SuperAdmin detected - bypassing org check, loading ALL models")
                     request.state.org_id = "superadmin"
                     all_models = self._get_all_active_models(request)
                     request.state.allowed_models = all_models
-                    logger.info(f"✓ SuperAdmin allowed_models: {request.state.allowed_models}")
+                    logger.info(f"[OK] SuperAdmin allowed_models: {request.state.allowed_models}")
                     response = await call_next(request)
                     return response
 
             # Not SuperAdmin → require org_id
             org_id = self._extract_org_id(request)
-            logger.info(f"🔍 Extracted org_id: {org_id}")
+            logger.info(f"[INSPECT] Extracted org_id: {org_id}")
 
             if not org_id:
-                logger.error(f"❌ No org_id found for protected route {request.url.path}")
+                logger.error(f"[ERROR] No org_id found for protected route {request.url.path}")
                 return JSONResponse(
                     status_code=401,
                     content={"detail": "Missing Organization ID. Provide via X-Organism-ID header or org_id query param"}
@@ -100,7 +100,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 organisms_crud = OrganismeCRUD()
                 org = organisms_crud.get_organisme(org_id)
                 if not org:
-                    logger.error(f"❌ Organism not found: {org_id}")
+                    logger.error(f"[ERROR] Organism not found: {org_id}")
                     return JSONResponse(
                         status_code=404,
                         content={"detail": f"Organism '{org_id}' not found"}
@@ -108,17 +108,17 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
                 # 4. Get allowed models (cache → DB → defaults)
                 allowed_models = await preferences_crud.get_allowed_models_for_org(org_id)
-                logger.info(f"✓ Loaded allowed_models for {org_id}: {allowed_models}")
+                logger.info(f"[OK] Loaded allowed_models for {org_id}: {allowed_models}")
 
                 # 5. Add to request context
                 request.state.org_id = org_id
                 request.state.allowed_models = allowed_models
-                logger.info(f"✓ Set request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
+                logger.info(f"[OK] Set request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
 
             except Exception as e:
                 # INTENTIONAL: Broad catch for middleware robustness
                 # Ensures errors during org preference loading don't crash request handling
-                logger.error(f"❌ Middleware error for org {org_id}: {e}")
+                logger.error(f"[ERROR] Middleware error for org {org_id}: {e}")
                 return JSONResponse(
                     status_code=500,
                     content={"detail": "Internal server error during org validation"}
@@ -168,8 +168,11 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             # For SuperAdmin, query DB via ModelCRUD singleton for ALL active models (not limited to config)
             model_crud = request.app.state.model_crud
             models = model_crud.list_models()
-            all_models = [m.get("model_id") for m in models if m.get("model_id")]
-            logger.info(f"✓ Loaded {len(all_models)} active models from DB for SuperAdmin")
+            all_models = []
+            for m in models:
+                if m.get("model_id"):
+                    all_models.append(m.get("model_id"))
+            logger.info(f"[OK] Loaded {len(all_models)} active models from DB for SuperAdmin")
             return all_models
         except Exception as e:
             # INTENTIONAL: Broad catch for model loading fallback

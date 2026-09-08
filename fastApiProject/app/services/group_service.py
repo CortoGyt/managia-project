@@ -588,7 +588,9 @@ class GroupService(ServiceBase):
 
         # Convert string IDs to ObjectIds for query
         try:
-            obj_ids = [ObjectId(mid) for mid in membre_ids]
+            obj_ids = []
+            for mid in membre_ids:
+                obj_ids.append(ObjectId(mid))
         except (InvalidId, TypeError):
             logger.warning(f"Invalid user ID in groupe {group_id}: {membre_ids}")
             return []

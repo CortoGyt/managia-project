@@ -79,7 +79,7 @@ class DocumentTracker:
         # VALIDATION: Check collection name against known set
         if collection_name not in self.VALID_COLLECTIONS:
             invalid_msg = (
-                f"❌ INVALID COLLECTION NAME IN TRACKING: '{collection_name}'\n"
+                f"[ERROR] INVALID COLLECTION NAME IN TRACKING: '{collection_name}'\n"
                 f"   Valid collections: {sorted(self.VALID_COLLECTIONS)}\n"
                 f"   This is likely a bug: collection names should match MongoAccess properties without '_db' suffix.\n"
                 f"   Examples: track('users', id) NOT track('users_db', id)\n"
@@ -200,7 +200,7 @@ def _initialize_mongodb_replica_set(mongo_client):
     try:
         # Check if replica set is already initialized
         repl_status = mongo_client.admin.command("replSetGetStatus")
-        logger.info(f"✓ MongoDB replica set already initialized: {repl_status.get('set', 'unknown')}")
+        logger.info(f"[OK] MongoDB replica set already initialized: {repl_status.get('set', 'unknown')}")
         return True
     except Exception as init_check_err:
         logger.debug(f"Replica set not yet initialized: {init_check_err}")
@@ -215,7 +215,7 @@ def _initialize_mongodb_replica_set(mongo_client):
         for attempt in range(30):
             try:
                 mongo_client.admin.command("ping")
-                logger.info(f"✓ MongoDB ping successful on attempt {attempt + 1}")
+                logger.info(f"[OK] MongoDB ping successful on attempt {attempt + 1}")
                 break
             except Exception:
                 if attempt < 29:
@@ -246,15 +246,15 @@ def _initialize_mongodb_replica_set(mongo_client):
                         m.get('state') == 1 for m in repl_status.get('members', [])
                     )
                     if primary_ready:
-                        logger.info(f"✓ MongoDB replica set ready after {attempt + 1}s")
+                        logger.info(f"[OK] MongoDB replica set ready after {attempt + 1}s")
                         return True
             except Exception as wait_err:
                 logger.debug(f"  Waiting... attempt {attempt + 1}: {wait_err}")
 
-        logger.warning("⚠ Replica set may not be fully ready, but proceeding anyway")
+        logger.warning("[WARNING] Replica set may not be fully ready, but proceeding anyway")
         return True
     except Exception as e:
-        logger.error(f"✗ Failed to initialize replica set: {type(e).__name__}: {e}")
+        logger.error(f"[FAIL] Failed to initialize replica set: {type(e).__name__}: {e}")
         logger.error("  Transactions will NOT work in tests!")
         return False
 
@@ -279,9 +279,9 @@ def wipe_test_database(mongo_access_session):
     logger.info("→ Initializing replica set for test database isolation...")
     replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
     if not replica_set_ready:
-        logger.warning("⚠ Replica set initialization incomplete; proceeding anyway")
+        logger.warning("[WARNING] Replica set initialization incomplete; proceeding anyway")
     else:
-        logger.info("✓ MongoDB replica set ready")
+        logger.info("[OK] MongoDB replica set ready")
 
     # Step 2: Get the configured database name from environment
     db_name = os.getenv("MONGO_DB", "unknown").strip()
@@ -295,20 +295,20 @@ def wipe_test_database(mongo_access_session):
             f"Current MONGO_DB env var: {os.getenv('MONGO_DB', 'NOT SET')}. "
             f"Expected: managia_test or similar _test suffix."
         )
-        logger.error(f"✗ {error_msg}")
+        logger.error(f"[FAIL] {error_msg}")
         raise ValueError(error_msg)
 
     # Step 3: Explicit verification before wipe — Log the exact database name
-    logger.info(f"✓✓✓ DATABASE WIPE VERIFICATION: Target db_name = '{db_name}' (ends with '_test'? {db_name.endswith('_test')})")
+    logger.info(f"[OK] DATABASE WIPE VERIFICATION: Target db_name = '{db_name}' (ends with '_test'? {db_name.endswith('_test')})")
     # DO NOT PROCEED PAST THIS POINT UNTIL USER CONFIRMS THE LOGGED db_name VALUE
 
     # Step 4: Drop the test database to guarantee clean slate
     try:
         logger.info(f"→ Wiping database '{db_name}' (test isolation)...")
         mongo.client.drop_database(db_name)
-        logger.info(f"✓ Wiped '{db_name}' for clean test run — all collections dropped")
+        logger.info(f"[OK] Wiped '{db_name}' for clean test run — all collections dropped")
     except Exception as e:
-        logger.error(f"✗ Failed to wipe database '{db_name}': {type(e).__name__}: {e}")
+        logger.error(f"[FAIL] Failed to wipe database '{db_name}': {type(e).__name__}: {e}")
         raise
 
 @pytest.fixture(scope="session", autouse=True)
@@ -319,11 +319,11 @@ def setup_test_users(mongo_access_session, wipe_test_database):
     # Initialize replica set for transaction support (MUST complete before tests)
     replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
     if not replica_set_ready:
-        logger.warning("⚠ REPLICA SET NOT READY - Transactions will be DISABLED in tests")
+        logger.warning("[WARNING] REPLICA SET NOT READY - Transactions will be DISABLED in tests")
         # Mark globally that transactions are NOT available
         os.environ["DISABLE_TRANSACTIONS"] = "1"
     else:
-        logger.info("✓ REPLICA SET READY - Transactions ENABLED")
+        logger.info("[OK] REPLICA SET READY - Transactions ENABLED")
         os.environ.pop("DISABLE_TRANSACTIONS", None)
 
     # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
@@ -347,8 +347,8 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             "org_code": "TESTORG",
             "created_at": datetime.utcnow()
         }, upsert=True)
-        logger.info(f"✓ Created test organization: {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
-        print(f"✓ SETUP: Created test organization: {ID_ORG_TEST}", file=sys.stderr)
+        logger.info(f"[OK] Created test organization: {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
+        print(f"[OK] SETUP: Created test organization: {ID_ORG_TEST}", file=sys.stderr)
 
         # Keep deterministic group reference available for test users.
         mongo.group_collection.update_one(
@@ -493,7 +493,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
 
         # Verify models were inserted
         inserted_count = mongo.models_config_collection.count_documents({"model_id": {"$in": model_ids}})
-        print(f"✓ setup_test_models seeded {inserted_count} models to DB", file=sys.stderr)
+        print(f"[OK] setup_test_models seeded {inserted_count} models to DB", file=sys.stderr)
         logger.info(f"setup_test_models: Seeded {inserted_count} models")
 
         yield test_models
@@ -513,7 +513,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
             else:
                 mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
-        print(f"✗ setup_test_models FAILED: {e}", file=sys.stderr)
+        print(f"[FAIL] setup_test_models FAILED: {e}", file=sys.stderr)
         import traceback
         traceback.print_exc()
         logger.error(f"setup_test_models failed: {e}")
@@ -530,7 +530,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
     mongo = mongo_access_session
 
     print("\n" + "="*80, file=sys.stderr)
-    print("🔧 FIXTURE: setup_test_org_preferences STARTING", file=sys.stderr)
+    print("[FIXTURE] setup_test_org_preferences STARTING", file=sys.stderr)
     print("="*80, file=sys.stderr)
 
     try:
@@ -538,16 +538,16 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
         # NOTE: setup_test_models is now a dependency, so complete models with 'type' field exist
         active_models = list(mongo.models_config_collection.find({"is_active": True}))
         allowed_model_ids = [model["model_id"] for model in active_models if model.get("model_id")]
-        print(f"✓ Found {len(allowed_model_ids)} active models: {allowed_model_ids}", file=sys.stderr)
+        print(f"[OK] Found {len(allowed_model_ids)} active models: {allowed_model_ids}", file=sys.stderr)
         logger.info(f"Found {len(allowed_model_ids)} active models in DB: {allowed_model_ids}")
 
         # If query fails or returns nothing, this is an error - we should NOT have incomplete models
         if not allowed_model_ids:
-            print(f"✗ ERROR: No active models in DB after setup_test_models! Models were not seeded.", file=sys.stderr)
+            print(f"[FAIL] ERROR: No active models in DB after setup_test_models! Models were not seeded.", file=sys.stderr)
             logger.error("No active models found in DB after setup_test_models dependency ran")
             raise RuntimeError("setup_test_models failed to seed models")
     except Exception as e:
-        print(f"✗ Failed to query models: {e}", file=sys.stderr)
+        print(f"[FAIL] Failed to query models: {e}", file=sys.stderr)
         logger.error(f"Failed to query models: {e}")
         raise
 
@@ -565,15 +565,15 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
             },
             upsert=True
         )
-        print(f"✓ Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}", file=sys.stderr)
+        print(f"[OK] Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}", file=sys.stderr)
         logger.info(f"Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}")
     except Exception as e:
-        print(f"✗ Failed to setup preferences: {e}", file=sys.stderr)
+        print(f"[FAIL] Failed to setup preferences: {e}", file=sys.stderr)
         logger.error(f"Failed to setup preferences: {e}")
         # Ensure we have models even if creation fails
         logger.warning(f"Using fallback models directly: {allowed_model_ids}")
 
-    print("✓ FIXTURE: setup_test_org_preferences COMPLETE", file=sys.stderr)
+    print("[OK] FIXTURE: setup_test_org_preferences COMPLETE", file=sys.stderr)
     print("="*80 + "\n", file=sys.stderr)
 
     # Always yield, even if preferences setup failed

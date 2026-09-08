@@ -1,7 +1,37 @@
 """Pydantic models for CSV import/export operations."""
 
 from pydantic import BaseModel, Field
-from typing import List, Optional, Any
+from typing import List, Optional, Any, Literal
+
+
+class CSVRowData(BaseModel):
+    """
+    One row from a CSV import preview, as echoed back to POST /confirm.
+
+    Mirrors exactly the shape produced by CsvService._group_rows() (the
+    preview step). All fields are required so a malformed or hand-crafted
+    payload — a missing key, a typo'd column name, a client bug that skips
+    /process entirely — is rejected with a clear 422 at the API boundary,
+    instead of silently defaulting to "" via dict.get() deeper in
+    csv_service.py and creating users with blank names.
+
+    Deliberately NOT EmailStr on Formateur_mail/Eleve_Mail: depending on
+    "type", one of the two is legitimately empty (a "formateur" row's
+    Eleve_Mail is empty unless that same CSV row also carries a student).
+    Email format is already validated upstream via EMAIL_REGEX, surfaced
+    here through formateur_email_error/email_error — this model closes the
+    "wrong shape" gap, not a re-validation of email syntax.
+    """
+    Groupe: str = Field(..., min_length=1)
+    Formateur_NOM: str
+    Formateur_Prénom: str
+    Formateur_mail: str
+    Eleve_NOM: str
+    Eleve_Prenom: str
+    Eleve_Mail: str
+    formateur_email_error: bool
+    email_error: bool
+    type: Literal["formateur", "eleve"]
 
 
 class CSVError(BaseModel):

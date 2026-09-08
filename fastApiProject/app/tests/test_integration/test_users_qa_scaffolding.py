@@ -135,4 +135,4 @@ def test_matricule_disambiguation_users_fixture_smoke(matricule_disambiguation_u
     # Validate different emails (they were created with different emails)
     assert user1["email"] != user2["email"], "Emails should be different"
 
-    print("\n✅ SMOKE TEST PASSED: matricule_disambiguation_users fixture structure valid")
+    print("\n[OK] SMOKE TEST PASSED: matricule_disambiguation_users fixture structure valid")

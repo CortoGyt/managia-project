@@ -226,7 +226,10 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
             raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
         # Audit log for successful update
-        updated_fields = [k for k, v in update_data.model_dump(exclude_unset=True).items() if v is not None]
+        updated_fields = []
+        for k, v in update_data.model_dump(exclude_unset=True).items():
+            if v is not None:
+                updated_fields.append(k)
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_UPDATE,
             actor_email=user.email,

@@ -8,7 +8,7 @@ from app.api.dependencies import get_current_user
 from app.core.logger import get_logger
 from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.services.csv_service import CsvService
-from app.models.csv_models import CSVImportResponse, CSVPreviewResponse, CSVPreviewResponseWithValidation
+from app.models.csv_models import CSVImportResponse, CSVPreviewResponse, CSVPreviewResponseWithValidation, CSVRowData
 from app.core.exceptions import ValidationException, InvalidFileException
 
 router = APIRouter()
@@ -68,7 +68,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
 
 @router.post("/confirm", response_model=CSVImportResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def confirm_csv_import(request: Request, data: List[dict] = Body(...), current_user=Security(get_current_user)):
+async def confirm_csv_import(request: Request, data: List[CSVRowData] = Body(...), current_user=Security(get_current_user)):
     try:
         result = csv_service.confirm_import(data)
 

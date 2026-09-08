@@ -145,10 +145,10 @@ def resolve_model_rights(
                 if str(session_org_id) != str(user_org_id):
                     logger.info(f"  Admin {user_id}: org_id mismatch (session={str(session_org_id)}, user={str(user_org_id)}), skipping")
                     continue
-                logger.info(f"  ✓ Admin {user_id}: org_id match, adding session")
+                logger.info(f"  [OK] Admin {user_id}: org_id match, adding session")
             else:
                 # SuperAdmin: no organization filter
-                logger.info(f"  ✓ SuperAdmin {user_id}: no org filter, adding session")
+                logger.info(f"  [OK] SuperAdmin {user_id}: no org filter, adding session")
 
             user_accessible_sessions.append(session)
     else:
@@ -187,7 +187,7 @@ def resolve_model_rights(
                 )
                 continue
 
-            logger.info(f"  ✓ User IS in group, adding session")
+            logger.info(f"  [OK] User IS in group, adding session")
             user_accessible_sessions.append(session)
 
     logger.info(f"DEBUG: After role-based filter: {len(user_accessible_sessions)} sessions")

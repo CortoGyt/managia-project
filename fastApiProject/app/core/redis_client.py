@@ -259,12 +259,17 @@ def cache_mget(keys: list, prefix: str = "cache") -> Dict[str, Optional[str]]:
     """
     try:
         client = get_redis()
-        full_keys = [f"{prefix}:{k}" for k in keys]
+        full_keys = []
+        for k in keys:
+            full_keys.append(f"{prefix}:{k}")
         values = client.mget(full_keys)
         return dict(zip(keys, values))
     except (redis.exceptions.RedisError, ConnectionError) as e:
         logger.warning(f"Redis mget failed for keys={keys}: {type(e).__name__}: {e}")
-        return {k: None for k in keys}
+        result_dict = {}
+        for k in keys:
+            result_dict[k] = None
+        return result_dict
 
 
 def cache_mset(data: Dict[str, str], ttl: int = None, prefix: str = "cache") -> bool:

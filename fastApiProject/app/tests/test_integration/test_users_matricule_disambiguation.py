@@ -54,7 +54,7 @@ class TestFormateursEndpoint:
         # Verify they are distinct (different _id)
         assert user1_resp["id"] != user2_resp["id"], "Users should have different IDs despite same name"
 
-        print("\n✅ Both users appear as distinct entries in /formaturs response")
+        print("\n[OK] Both users appear as distinct entries in /formaturs response")
         print(f"   User 1 ID: {user1_resp['id']}")
         print(f"   User 2 ID: {user2_resp['id']}")
 
@@ -95,7 +95,7 @@ class TestFormateursEndpoint:
         assert user1_resp["matricule"] is not None, "User 1 matricule should not be null"
         assert user2_resp["matricule"] is not None, "User 2 matricule should not be null"
 
-        print("\n✅ Matricules correctly attributed per user in /formaturs:")
+        print("\n[OK] Matricules correctly attributed per user in /formaturs:")
         print(f"   User 1 ({user1_resp['email']}): matricule={user1_resp['matricule']}")
         print(f"   User 2 ({user2_resp['email']}): matricule={user2_resp['matricule']}")
 
@@ -135,7 +135,7 @@ class TestFormateursEndpoint:
         assert user1_resp["nom"] == user2_resp["nom"], "Users should have identical nom"
         assert user1_resp["prenom"] == user2_resp["prenom"], "Users should have identical prenom"
 
-        print("\n✅ Both users have identical nom/prenom (confirming duplicate-name scenario):")
+        print("\n[OK] Both users have identical nom/prenom (confirming duplicate-name scenario):")
         print(f"   User 1: {user1_resp['prenom']} {user1_resp['nom']}")
         print(f"   User 2: {user2_resp['prenom']} {user2_resp['nom']}")
 
@@ -182,7 +182,7 @@ class TestAccessibleUsersEndpoint:
         assert "organism_name" in user2_resp, "Should include organism_name"
         assert "group_names" in user2_resp, "Should include group_names"
 
-        print("\n✅ Both users appear as distinct entries in /accessible response")
+        print("\n[OK] Both users appear as distinct entries in /accessible response")
         print(f"   User 1 ID: {user1_resp['id']}")
         print(f"   User 2 ID: {user2_resp['id']}")
 
@@ -222,7 +222,7 @@ class TestAccessibleUsersEndpoint:
         assert user1_resp["matricule"] is not None, "User 1 matricule should not be null"
         assert user2_resp["matricule"] is not None, "User 2 matricule should not be null"
 
-        print("\n✅ Matricules correctly attributed per user in /accessible:")
+        print("\n[OK] Matricules correctly attributed per user in /accessible:")
         print(f"   User 1 ({user1_resp['email']}): matricule={user1_resp['matricule']}")
         print(f"   User 2 ({user2_resp['email']}): matricule={user2_resp['matricule']}")
 
@@ -262,7 +262,7 @@ class TestAccessibleUsersEndpoint:
         emails = {u["email"] for u in matching_users}
         assert len(emails) == 2, "Users should have different emails"
 
-        print("\n✅ Backend returns both users distinctly (precondition for frontend search):")
+        print("\n[OK] Backend returns both users distinctly (precondition for frontend search):")
         print(f"   Found {len(matching_users)} users")
         print(f"   Distinct emails: {emails}")
 
@@ -307,7 +307,7 @@ class TestMatriculeDataIntegrity:
         assert user1_fixture_id != user2_fixture_id, "Fixture should create distinct IDs"
         assert user1_resp["id"] != user2_resp["id"], "API should return distinct IDs"
 
-        print("\n✅ Both users have distinct _id values despite identical names:")
+        print("\n[SUCCESS] Both users have distinct _id values despite identical names:")
         print(f"   User 1 ID: {user1_resp['id']}")
         print(f"   User 2 ID: {user2_resp['id']}")
 
@@ -350,7 +350,7 @@ class TestMatriculeDataIntegrity:
             assert user1_resp["matricule"] is not None, f"User 1 matricule is null in {endpoint_name}"
             assert user2_resp["matricule"] is not None, f"User 2 matricule is null in {endpoint_name}"
 
-            print(f"\n✅ {endpoint_name} endpoint: both matricules present (not null/missing)")
+            print(f"\n[SUCCESS] {endpoint_name} endpoint: both matricules present (not null/missing)")
             print(f"   User 1 matricule: {user1_resp['matricule']}")
             print(f"   User 2 matricule: {user2_resp['matricule']}")
 
@@ -395,6 +395,6 @@ class TestMatriculeDataIntegrity:
         assert user2_resp["matricule"] != fixture_user1_matricule, \
             f"User 2 has User 1's matricule! Expected {fixture_user2_matricule}, got {user2_resp['matricule']}"
 
-        print("\n✅ Matricules are not swapped between users:")
-        print(f"   {fixture_user1_email} → {user1_resp['matricule']} ✓")
-        print(f"   {fixture_user2_email} → {user2_resp['matricule']} ✓")
+        print("\n[SUCCESS] Matricules are not swapped between users:")
+        print(f"   {fixture_user1_email} → {user1_resp['matricule']} [OK]")
+        print(f"   {fixture_user2_email} → {user2_resp['matricule']} [OK]")

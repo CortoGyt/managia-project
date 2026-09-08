@@ -177,7 +177,10 @@ class SessionTemplateService:
         templates = self.crud.get_all_templates(query)
         logger.info(f"  → Returned {len(templates)} templates")
 
-        return [SessionTemplateDisplay(**t) for t in templates]
+        result = []
+        for t in templates:
+            result.append(SessionTemplateDisplay(**t))
+        return result
 
     def get_template(self, template_id: str, current_user) -> SessionTemplateDisplay:
         """

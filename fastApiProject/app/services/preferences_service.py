@@ -77,14 +77,19 @@ class PreferencesService(ServiceBase):
         """
         try:
             config = load_model_config()
-            all_valid_models = set(model["model_id"] for model in config.get("models", []))
+            all_valid_models = set()
+            for model in config.get("models", []):
+                all_valid_models.add(model["model_id"])
 
             # If no models in config, try loading from database (for CI/test environments)
             if not all_valid_models:
                 try:
                     models_col = self.get_collection("models_config_db")
                     models = models_col.find({"is_active": True})
-                    all_valid_models = set(m.get("model_id") for m in models if m.get("model_id"))
+                    all_valid_models = set()
+                    for m in models:
+                        if m.get("model_id"):
+                            all_valid_models.add(m.get("model_id"))
                     logger.info(f"No models in config, loaded {len(all_valid_models)} active models from DB for validation")
                 except PyMongoError as db_e:
                     logger.warning(f"Could not load models from DB for validation: {type(db_e).__name__} - {db_e}")

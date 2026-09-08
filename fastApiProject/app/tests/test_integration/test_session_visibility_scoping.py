@@ -8,12 +8,12 @@ Tests for differential access control across user roles:
 - Formé: group membership scoping
 
 VERIFICATION MATRIX:
-✓ SuperAdmin sees all sessions across orgs
-✓ Admin sees only their org's sessions
-✓ Formateur sees only their assigned sessions
-✓ Formé sees only group membership sessions
-✓ Direct fetch out-of-scope → 404
-✓ SessionDisplay legacy fields (optional formateur_id, end_time) still work
+[OK] SuperAdmin sees all sessions across orgs
+[OK] Admin sees only their org's sessions
+[OK] Formateur sees only their assigned sessions
+[OK] Formé sees only group membership sessions
+[OK] Direct fetch out-of-scope → 404
+[OK] SessionDisplay legacy fields (optional formateur_id, end_time) still work
 """
 
 import pytest

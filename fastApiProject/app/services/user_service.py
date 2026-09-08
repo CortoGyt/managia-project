@@ -110,8 +110,16 @@ class UserService(ServiceBase):
         - Formateur (1):  manage Formateur (1), Formé (0)
         - Formé (0):      cannot manage anyone
         """
-        current_max = max((ROLE_HIERARCHY.get(r, -1) for r in current_roles), default=-1)
-        target_max = max((ROLE_HIERARCHY.get(r, -1) for r in target_roles), default=-1)
+        current_max = -1
+        for r in current_roles:
+            value = ROLE_HIERARCHY.get(r, -1)
+            if value > current_max:
+                current_max = value
+        target_max = -1
+        for r in target_roles:
+            value = ROLE_HIERARCHY.get(r, -1)
+            if value > target_max:
+                target_max = value
         if current_max < target_max:
             raise HTTPException(
                 status_code=403,
@@ -399,7 +407,7 @@ class UserService(ServiceBase):
                 organism_id_obj = to_object_id(current_org)
                 user_data.organism_id = str(organism_id_obj)
         else:
-            # ✅ VALIDATE: Ensure the organization actually exists in the database
+            # VALIDATE: Ensure the organization actually exists in the database
             org_crud = OrganismeCRUD()
             org = org_crud.get_organisme(str(organism_id_obj))
             if not org:

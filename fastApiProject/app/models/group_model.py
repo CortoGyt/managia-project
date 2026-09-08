@@ -34,7 +34,13 @@ class GroupBase(BaseModel):
         if value is None:
             return []
         if isinstance(value, list):
-            return [str(m) if isinstance(m, ObjectId) else m for m in value]
+            result = []
+            for m in value:
+                if isinstance(m, ObjectId):
+                    result.append(str(m))
+                else:
+                    result.append(m)
+            return result
         return value
 
 
@@ -84,7 +90,13 @@ class GroupUpdate(BaseModel):
         if value is None:
             return None
         if isinstance(value, list):
-            return [str(m) if isinstance(m, ObjectId) else m for m in value]
+            result = []
+            for m in value:
+                if isinstance(m, ObjectId):
+                    result.append(str(m))
+                else:
+                    result.append(m)
+            return result
         return value
 
 

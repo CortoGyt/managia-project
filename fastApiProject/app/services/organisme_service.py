@@ -109,7 +109,10 @@ class OrganismeService(ServiceBase):
         """
         try:
             # Filter out None values to only update provided fields
-            update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+            update_dict = {}
+            for k, v in update_data.model_dump().items():
+                if v is not None:
+                    update_dict[k] = v
 
             if not update_dict:
                 return self.get_organisme(org_id)

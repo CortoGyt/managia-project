@@ -86,7 +86,7 @@ class EdenAIClient:
 
         # --- LOGIQUE TEXTE (The part usually missing for empty strings) ---
         if "text" in class_name:
-            logger.info(f"🔍 TEXT MODEL - Provider: {provider}, Model: {ai_model_instance.model}")
+            logger.info(f"[TEXT_MODEL] Provider: {provider}, Model: {ai_model_instance.model}")
             logger.info(f"   Full EdenAI response keys: {list(data.keys())}")
 
             # Check if provider returned error
@@ -95,7 +95,7 @@ class EdenAIClient:
 
             if isinstance(provider_data, dict) and provider_data.get("error"):
                 error_msg = provider_data.get("error")
-                logger.error(f"   ❌ EdenAI ERROR from {provider}: {error_msg}")
+                logger.error(f"   [ERROR] EdenAI ERROR from {provider}: {error_msg}")
                 logger.error(f"   Full error response: {provider_data}")
                 return {
                     "generated_response": "",
@@ -112,14 +112,14 @@ class EdenAIClient:
                 logger.info(f"   Fallback to root generated_text: '{generated_text[:50] if generated_text else 'EMPTY'}'")
 
             if not generated_text:
-                logger.warning(f"   ⚠️ NO TEXT FOUND - Searching all keys in response...")
+                logger.warning(f"   [WARNING] NO TEXT FOUND - Searching all keys in response...")
                 for key, value in data.items():
                     if isinstance(value, dict):
                         logger.info(f"      Key '{key}' has keys: {list(value.keys())}")
                     elif isinstance(value, str) and value:
                         logger.info(f"      Key '{key}' has value: {value[:50]}")
 
-            logger.info(f"   ✓ Returning generated_response: '{generated_text[:80] if generated_text else 'EMPTY'}'")
+            logger.info(f"   [OK] Returning generated_response: '{generated_text[:80] if generated_text else 'EMPTY'}'")
             return {
                 "generated_response": generated_text,
                 "cost": extracted_cost

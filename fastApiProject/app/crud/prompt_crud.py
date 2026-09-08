@@ -41,7 +41,10 @@ class PromptCRUD(BaseCRUD):
         return self._serialize(prompt)
 
     def update_prompt_by_id(self, prompt_id: str, update_data: PromptUpdate):
-        data = {k: v for k, v in update_data.model_dump().items() if v is not None}
+        data = {}
+        for k, v in update_data.model_dump().items():
+            if v is not None:
+                data[k] = v
         if data:
             try:
                 self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": data})

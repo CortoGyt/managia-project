@@ -38,7 +38,9 @@ class FactureCRUD(BaseCRUD):
             raise ValueError(f"Client '{client_slug}' introuvable")
 
         numero = self.generate_facture_numero()
-        total_ht = sum(l.get("quantite", 0) * l.get("prix", 0) for l in lignes)
+        total_ht = 0
+        for l in lignes:
+            total_ht += l.get("quantite", 0) * l.get("prix", 0)
         tva = total_ht * 0.2  # TVA 20%
         total_ttc = total_ht + tva
 

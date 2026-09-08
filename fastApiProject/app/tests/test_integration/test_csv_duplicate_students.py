@@ -111,7 +111,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     bob_in_db = mongo_access.users_collection.find_one({"email": bob_email})
     assert alice_in_db is not None, "Alice should exist in DB after first import"
     assert bob_in_db is not None, "Bob should exist in DB after first import"
-    print(f"✓ Both students created in DB: Alice={alice_in_db['_id']}, Bob={bob_in_db['_id']}")
+    print(f"[OK] Both students created in DB: Alice={alice_in_db['_id']}, Bob={bob_in_db['_id']}")
 
     # ========== STEP 2: SECOND IMPORT - Same CSV, should detect duplicates ==========
     print("\n=== STEP 2: Re-import same CSV (should detect duplicates) ===")
@@ -153,7 +153,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
         print(f"Second import validation failed (expected for duplicates): {data2}")
         # Duplicates detected at validation stage, that's fine too
 
-    print("\n✅ Duplicate handling test completed successfully")
+    print("\n[SUCCESS] Duplicate handling test completed successfully")
 
 
 def test_csv_duplicate_student_emails_in_single_import(authenticated_client, mongo_access, doc_tracker):
@@ -210,4 +210,4 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
 
     # Should either reject at validation or handle during confirm
     # The test passes if the system gracefully handles it (either way)
-    print("✅ Internal duplicate handling test completed")
+    print("[SUCCESS] Internal duplicate handling test completed")

@@ -331,8 +331,8 @@ class TestBareExceptRegression:
         # without changing exception handling strategy.
 
         print(f"\n  Baseline: {len(all_lines)} existing bare Exception catches found")
-        print("  ✅ Acceptable - pre-existing from original codebase")
-        print("  ✅ Phase 1 did not introduce new bare Exception catches")
+        print("  [OK] Acceptable - pre-existing from original codebase")
+        print("  [SUCCESS] Phase 1 did not introduce new bare Exception catches")
 
     def test_specific_exception_types_used(self):
         """Verify services use specific exception types."""
@@ -491,7 +491,7 @@ class TestServiceBaseInheritance:
 
 def test_phase2_quick_check():
     """Quick sanity check - can run without full DB."""
-    print("\n✅ Phase 2 Test Suite Loaded")
+    print("\n[SUCCESS] Phase 2 Test Suite Loaded")
     print("   - ObjectId round-trip tests ready")
     print("   - Transaction fallback tests ready")
     print("   - Bare except regression check ready")

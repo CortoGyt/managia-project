@@ -81,10 +81,14 @@ class ModelCRUD(BaseCRUD):
             }
 
         if "$unset" in update_dict:
+            set_dict = {}
+            for k, v in update_dict.items():
+                if k != "$unset":
+                    set_dict[k] = v
             result = self.collection.update_one(
                 {"model_id": model_id},
                 {
-                    "$set": {k: v for k, v in update_dict.items() if k != "$unset"},
+                    "$set": set_dict,
                     "$unset": update_dict["$unset"]
                 }
             )

@@ -648,7 +648,7 @@ class TestCrossOrgGroupCollisionRegression:
         csv_service = CsvService()
         preview_a = csv_service.process_preview("org_a_test.csv", csv_a_content.encode())
         assert preview_a.get("success") is True, f"Org A process failed: {preview_a}"
-        print(f" ✓ Process: success, got {len(preview_a.get('preview', []))} rows")
+        print(f" [OK] Process: success, got {len(preview_a.get('preview', []))} rows")
 
         # Add org_id to preview data for confirm_import
         for row in preview_a.get("preview", []):
@@ -657,7 +657,7 @@ class TestCrossOrgGroupCollisionRegression:
         # Confirm Org A CSV
         confirm_a = csv_service.confirm_import(preview_a.get("preview", []))
         assert confirm_a.success is True, f"Org A confirm failed: {confirm_a}"
-        print(f" ✓ Confirm: {confirm_a.users} students created")
+        print(f" [OK] Confirm: {confirm_a.users} students created")
 
         # Get Org A's ClassA group
         group_a_docs = list(mongo_access.group_db.find({
@@ -668,7 +668,7 @@ class TestCrossOrgGroupCollisionRegression:
         group_a = group_a_docs[0]
         doc_tracker.track("group", group_a["_id"])
         group_a_member_count = len(group_a.get("membres", []))
-        print(f" ✓ Group 'ClassA' created with {group_a_member_count} members")
+        print(f" [OK] Group 'ClassA' created with {group_a_member_count} members")
 
         # ===== ORG B CSV IMPORT =====
         print("\n=== ORG B: CSV Import with same 'ClassA' ===")
@@ -681,7 +681,7 @@ class TestCrossOrgGroupCollisionRegression:
         # Process Org B CSV
         preview_b = csv_service.process_preview("org_b_test.csv", csv_b_content.encode())
         assert preview_b.get("success") is True, f"Org B process failed: {preview_b}"
-        print(f" ✓ Process: success, got {len(preview_b.get('preview', []))} rows")
+        print(f" [OK] Process: success, got {len(preview_b.get('preview', []))} rows")
 
         # Add org_id to preview data for confirm_import
         for row in preview_b.get("preview", []):
@@ -690,7 +690,7 @@ class TestCrossOrgGroupCollisionRegression:
         # Confirm Org B CSV
         confirm_b = csv_service.confirm_import(preview_b.get("preview", []))
         assert confirm_b.success is True, f"Org B confirm failed: {confirm_b}"
-        print(f" ✓ Confirm: {confirm_b.users} students created")
+        print(f" [OK] Confirm: {confirm_b.users} students created")
 
         # Get Org B's ClassA group
         group_b_docs = list(mongo_access.group_db.find({
@@ -701,7 +701,7 @@ class TestCrossOrgGroupCollisionRegression:
         group_b = group_b_docs[0]
         doc_tracker.track("group", group_b["_id"])
         group_b_member_count = len(group_b.get("membres", []))
-        print(f" ✓ Group 'ClassA' created with {group_b_member_count} members")
+        print(f" [OK] Group 'ClassA' created with {group_b_member_count} members")
 
         # ===== VERIFY NO COLLISION =====
         print("\n=== COLLISION CHECK ===")
@@ -712,24 +712,24 @@ class TestCrossOrgGroupCollisionRegression:
         print(f" Org A's 'ClassA' members after Org B import: {org_a_recheck_count} (original: {group_a_member_count})")
         assert org_a_recheck_count == group_a_member_count, \
             f"Org A group CORRUPTED: member count changed from {group_a_member_count} to {org_a_recheck_count}"
-        print(f" ✓ Org A's group NOT corrupted")
+        print(f" [OK] Org A's group NOT corrupted")
 
         # 2. Org B's group should have its own members
         print(f" Org B's 'ClassA' members: {group_b_member_count}")
         assert group_b_member_count > 0, f"Org B group empty"
-        print(f" ✓ Org B's group created successfully")
+        print(f" [OK] Org B's group created successfully")
 
         # 3. The two groups should have DIFFERENT ObjectIds (separate documents)
         assert group_a["_id"] != group_b["_id"], \
             f"COLLISION: Org A and Org B share SAME group _id: {group_a['_id']}"
-        print(f" ✓ Groups have different _ids: {group_a['_id']} != {group_b['_id']}")
+        print(f" [OK] Groups have different _ids: {group_a['_id']} != {group_b['_id']}")
 
         # 4. The two groups should have DIFFERENT organism_ids
         assert group_a.get("organism_id") == str(org_a_id), f"Org A group has wrong organism_id"
         assert group_b.get("organism_id") == str(org_b_id), f"Org B group has wrong organism_id"
         assert group_a.get("organism_id") != group_b.get("organism_id"), \
             f"COLLISION: Groups have same organism_id"
-        print(f" ✓ Groups have different organism_ids")
+        print(f" [OK] Groups have different organism_ids")
 
         # 5. Global query for "ClassA" should return documents from both orgs
         all_class_a = list(mongo_access.group_db.find({"nom_identifiant": "ClassA"}))
@@ -737,10 +737,10 @@ class TestCrossOrgGroupCollisionRegression:
         print(f" Global search for 'ClassA': found {len(all_class_a)} documents")
         assert str(org_a_id) in found_orgs, "Org A's 'ClassA' not in database"
         assert str(org_b_id) in found_orgs, "Org B's 'ClassA' not in database"
-        print(f" ✓ Both orgs' 'ClassA' groups exist in database")
+        print(f" [OK] Both orgs' 'ClassA' groups exist in database")
 
-        print("\n ✅ REGRESSION TEST PASSED: No cross-org collision detected")
-        print(f"   ✓ Org A's 'ClassA': {org_a_recheck_count} members (unchanged)")
-        print(f"   ✓ Org B's 'ClassA': {group_b_member_count} members (separate)")
-        print(f"   ✓ Both groups are separate documents with different org scopes")
-        print(f"   ✓ Bug fix confirmed: _upsert_group() query now properly scoped by (nom_identifiant, organism_id)")
+        print("\n [SUCCESS] REGRESSION TEST PASSED: No cross-org collision detected")
+        print(f"   [OK] Org A's 'ClassA': {org_a_recheck_count} members (unchanged)")
+        print(f"   [OK] Org B's 'ClassA': {group_b_member_count} members (separate)")
+        print(f"   [OK] Both groups are separate documents with different org scopes")
+        print(f"   [OK] Bug fix confirmed: _upsert_group() query now properly scoped by (nom_identifiant, organism_id)")

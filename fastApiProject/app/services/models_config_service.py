@@ -80,7 +80,10 @@ class ModelsConfigService(ServiceBase):
         """
         try:
             models = self.crud.list_all_models()
-            return [self._format_model(m) for m in models]
+            result = []
+            for m in models:
+                result.append(self._format_model(m))
+            return result
         except PyMongoError as e:
             logger.error(f"Error fetching all models: {str(e)}")
             raise AppException(
@@ -133,7 +136,9 @@ class ModelsConfigService(ServiceBase):
         if not is_active:
             active_sessions = self._find_sessions_using_model(model_id)
             if active_sessions:
-                session_ids = [str(s.get("_id", "?")) for s in active_sessions[:3]]
+                session_ids = []
+                for s in active_sessions[:3]:
+                    session_ids.append(str(s.get("_id", "?")))
                 logger.warning(
                     f"Cannot disable model {model_id}: in use by {len(active_sessions)} session(s). "
                     f"Examples: {', '.join(session_ids)}"
