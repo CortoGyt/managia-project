@@ -126,10 +126,31 @@ class TestCSVErrorStructure:
         print("\n=== CSV IMPORT WITH MISSING GROUP (422) ===")
         print(json.dumps(resp_json, indent=2))
 
-        # FastAPI's validation error shape: {"detail": [{"loc": [...], "msg": ...}]}
-        assert "detail" in resp_json
-        detail_str = json.dumps(resp_json["detail"])
-        assert "Groupe" in detail_str, "Validation error should point at the Groupe field"
+        # Verify new standardized error format from ERROR_HANDLING.md
+        assert resp_json["error"] == "validation_error", (
+            f"Expected error type 'validation_error', got {resp_json.get('error')}"
+        )
+        assert "message" in resp_json, "Response must contain 'message' field"
+        assert resp_json["status"] == 422, (
+            f"Expected status 422, got {resp_json.get('status')}"
+        )
+        assert "request_id" in resp_json, "Response must contain 'request_id' for tracing"
+
+        # Verify 'errors' array structure
+        assert "errors" in resp_json, "Response must contain 'errors' array"
+        assert isinstance(resp_json["errors"], list), "'errors' must be a list"
+        assert len(resp_json["errors"]) > 0, "'errors' must be non-empty"
+
+        # Verify each error contains required fields
+        error = resp_json["errors"][0]
+        assert "field" in error, "Each error must have 'field' key"
+        assert "message" in error, "Each error must have 'message' key"
+        assert "type" in error, "Each error must have 'type' key"
+
+        # Verify that 'field' references the Groupe column that failed validation
+        assert "Groupe" in error["field"], (
+            f"Expected 'Groupe' in field path, got {error['field']}"
+        )
 
     def test_csv_import_response_model_structure(
         self, authenticated_client, doc_tracker
