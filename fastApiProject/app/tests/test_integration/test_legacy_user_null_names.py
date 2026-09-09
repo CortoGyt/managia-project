@@ -102,9 +102,9 @@ def test_legacy_user_with_null_prenom_nom_no_break(client, mongo_access, headers
     assert response_json["matricule"] == "NULLNM-NN-001", f"matricule should be present"
     print(f"[OK] API response includes prenom: null, nom: null, matricule: NULLNM-NN-001")
 
-    # Test 4: User appears in /users/ list response (not silently dropped)
+    # Test 4: User appears in /users/management/accessible list response (not silently dropped)
     list_response = client.get(
-        "/users/",
+        "/users/management/accessible",
         headers=headers_superadmin
     )
     assert list_response.status_code == 200, f"User list endpoint failed with {list_response.status_code}"

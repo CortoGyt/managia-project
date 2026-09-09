@@ -257,7 +257,7 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     # This tests the scenario where a user list contains both new users with matricules
     # and legacy users without
     list_response = client.get(
-        "/users/",
+        "/users/management/accessible",
         headers=headers_superadmin
     )
     assert list_response.status_code == 200, f"User list endpoint failed with {list_response.status_code}"
