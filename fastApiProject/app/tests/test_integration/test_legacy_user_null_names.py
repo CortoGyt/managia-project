@@ -88,7 +88,7 @@ def test_legacy_user_with_null_prenom_nom_no_break(client, mongo_access, headers
 
     # Test 3: GET endpoint returns 200 with null names
     response = client.get(
-        f"/users/by-email?email={legacy_user_doc['email']}",
+        f"/users/management/user/{legacy_user_doc['email']}",
         headers=headers_superadmin
     )
     assert response.status_code == 200, f"GET endpoint failed with {response.status_code}: {response.text}"
