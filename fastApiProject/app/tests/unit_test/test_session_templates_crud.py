@@ -4,7 +4,7 @@ Tests pure CRUD layer without service logic or access control.
 """
 
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
 
 from app.models.session_template_model import (
@@ -189,10 +189,17 @@ class TestSessionTemplateCRUD:
         doc_tracker.track("session_templates", created["_id"])
 
         original_updated_at = created["updated_at"]
+        # Defensive tz-aware normalization
+        if original_updated_at.tzinfo is None:
+            original_updated_at = original_updated_at.replace(tzinfo=timezone.utc)
 
         time.sleep(0.1)  # Ensure timestamp difference
 
         update_data = SessionTemplateUpdate(description="New desc")
         updated = crud.update_template(str(created["_id"]), update_data)
 
-        assert updated["updated_at"] > original_updated_at
+        # Defensive tz-aware normalization
+        updated_at = updated["updated_at"]
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        assert updated_at > original_updated_at

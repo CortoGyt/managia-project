@@ -1,4 +1,5 @@
 from typing import List, Optional
+from datetime import datetime, timezone
 
 from app.models.session_template_model import SessionTemplateBase, SessionTemplateUpdate
 from app.crud.base_crud import BaseCRUD
@@ -13,10 +14,9 @@ class SessionTemplateCRUD(BaseCRUD):
 
     def create_template(self, template_data: SessionTemplateBase) -> dict:
         """Insert new template with timestamps"""
-        from datetime import datetime
         doc = template_data.model_dump(by_alias=False)
-        doc["created_at"] = datetime.utcnow()
-        doc["updated_at"] = datetime.utcnow()
+        doc["created_at"] = datetime.now(timezone.utc)
+        doc["updated_at"] = datetime.now(timezone.utc)
         return self._insert(doc)
 
     def get_all_templates(self, query: dict = None) -> List[dict]:
@@ -29,13 +29,12 @@ class SessionTemplateCRUD(BaseCRUD):
 
     def update_template(self, template_id: str, template_data: SessionTemplateUpdate) -> Optional[dict]:
         """Update template with only non-None fields"""
-        from datetime import datetime
         fields = {}
         for key, value in template_data.model_dump().items():
             if value is not None:
                 fields[key] = value
         # Always update the updated_at timestamp
-        fields["updated_at"] = datetime.utcnow()
+        fields["updated_at"] = datetime.now(timezone.utc)
         return self._update(template_id, fields)
 
     def delete_template(self, template_id: str) -> bool:
