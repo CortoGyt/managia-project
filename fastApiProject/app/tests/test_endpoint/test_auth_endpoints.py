@@ -84,8 +84,12 @@ class TestLoginEndpoints:
         assert response.status_code == 200
 
     @pytest.mark.performance
-    def test_multiple_login_attempts_rate_limited(self, client, superadmin_credentials):
-        """Verifies rate limiting triggers 429."""
+    def test_multiple_login_attempts_rate_limited(self, client, superadmin_credentials, enable_rate_limit_for_test):
+        """Verifies rate limiting triggers 429.
+
+        Requires enable_rate_limit_for_test fixture to override the global
+        DISABLE_RATE_LIMIT=1 setting and enable rate-limiting for this specific test.
+        """
         if os.getenv("CI") == "true" and os.getenv("SKIP_SLOW_TESTS") == "true":
             pytest.skip("Skipping rate limit test in CI")
 
@@ -100,8 +104,6 @@ class TestLoginEndpoints:
                 break
 
         assert rate_limited
-        # Cleanup: wait for bucket to refill so subsequent tests aren't blocked
-        time.sleep(65)
 
     def test_login_case_insensitive_email(self, client, superadmin_credentials):
         """Test that email login is case-insensitive."""

@@ -262,3 +262,28 @@ def db_session_factory(mongo_access, doc_tracker):
         return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
 
     return _create_session
+
+
+# ============================================================================
+# RATE-LIMITING TEST FIXTURE
+# ============================================================================
+
+@pytest.fixture
+def enable_rate_limit_for_test():
+    """Enable rate limiting for specific tests that need to verify rate-limit behavior.
+
+    Toggles the limiter.enabled attribute directly, since slowapi's Limiter
+    evaluates the `enabled` kwarg once at construction time — setting the
+    DISABLE_RATE_LIMIT env var after import has no effect on an already-built
+    Limiter instance.
+
+    Usage:
+        def test_rate_limited(self, client, enable_rate_limit_for_test):
+            # Rate limiting will be active for this test
+            ...
+    """
+    from app.api.endpoints.login import limiter
+    original_value = limiter.enabled
+    limiter.enabled = True
+    yield
+    limiter.enabled = original_value

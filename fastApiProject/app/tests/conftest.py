@@ -10,6 +10,7 @@ Optimized for speed and reliable authentication in CI environments.
 # _load_layered_env() will correctly load .env.test instead of base .env
 import os
 os.environ["APP_ENV"] = "test"
+os.environ["DISABLE_RATE_LIMIT"] = "1"  # Disable rate-limiting in tests by default
 
 import pytest
 import time
