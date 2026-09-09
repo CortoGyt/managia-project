@@ -324,7 +324,7 @@ async def validate_model_rights(
     Raises:
         HTTPException: 403 if non-Admin/SuperAdmin user lacks this model in resolved rights
     """
-    # Step 1: Check role — Admin/SuperAdmin bypass
+    # Step 1: Check role   Admin/SuperAdmin bypass
     if "Admin" in current_user.roles or "SuperAdmin" in current_user.roles:
         logger.info(
             f"[validate_model_rights] User {current_user.email} is Admin/SuperAdmin, "

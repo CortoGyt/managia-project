@@ -41,7 +41,7 @@ def serialize_user_response(user):
 
 @router.get("/management/debug/count")
 async def debug_user_count(current_user: UserDisplay = Security(require_roles("SuperAdmin"))):
-    """Debug endpoint to check user count — SuperAdmin only"""
+    """Debug endpoint to check user count   SuperAdmin only"""
     all_users = user_service.get_all_users()
     return {"total_users": len(all_users), "message": "Check logs for sample user data"}
 

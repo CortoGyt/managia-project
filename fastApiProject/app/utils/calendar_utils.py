@@ -6,14 +6,13 @@ standard calendar months (1st-to-1st for all users, simple and consistent).
 """
 
 from datetime import date
-from typing import Tuple, Optional
 
 
-def get_current_calendar_month(reference_date: Optional[date] = None) -> Tuple[date, date]:
+def get_current_calendar_month(reference_date: date | None = None) -> tuple[date, date]:
     """
     Return the calendar month boundaries for a given reference date.
 
-    Returns the month containing the reference date as [start, end) — start is
+    Returns the month containing the reference date as [start, end)   start is
     inclusive, end is exclusive. If no reference date is provided, uses today.
 
     Args:
@@ -22,7 +21,7 @@ def get_current_calendar_month(reference_date: Optional[date] = None) -> Tuple[d
 
     Returns:
         Tuple[date, date]: (first_of_month, first_of_next_month)
-                          Represents [first_of_month, first_of_next_month) —
+                          Represents [first_of_month, first_of_next_month)
                           the entire calendar month containing reference_date.
 
     Examples:

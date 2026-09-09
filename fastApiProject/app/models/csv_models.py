@@ -10,8 +10,8 @@ class CSVRowData(BaseModel):
 
     Mirrors exactly the shape produced by CsvService._group_rows() (the
     preview step). All fields are required so a malformed or hand-crafted
-    payload — a missing key, a typo'd column name, a client bug that skips
-    /process entirely — is rejected with a clear 422 at the API boundary,
+    payload   a missing key, a typo'd column name, a client bug that skips
+    /process entirely   is rejected with a clear 422 at the API boundary,
     instead of silently defaulting to "" via dict.get() deeper in
     csv_service.py and creating users with blank names.
 
@@ -19,7 +19,7 @@ class CSVRowData(BaseModel):
     "type", one of the two is legitimately empty (a "formateur" row's
     Eleve_Mail is empty unless that same CSV row also carries a student).
     Email format is already validated upstream via EMAIL_REGEX, surfaced
-    here through formateur_email_error/email_error — this model closes the
+    here through formateur_email_error/email_error - this model closes the
     "wrong shape" gap, not a re-validation of email syntax.
     """
     Groupe: str = Field(..., min_length=1)

@@ -273,7 +273,7 @@ def enable_rate_limit_for_test():
     """Enable rate limiting for specific tests that need to verify rate-limit behavior.
 
     Toggles the limiter.enabled attribute directly, since slowapi's Limiter
-    evaluates the `enabled` kwarg once at construction time — setting the
+    evaluates the `enabled` kwarg once at construction time - setting the
     DISABLE_RATE_LIMIT env var after import has no effect on an already-built
     Limiter instance.
 

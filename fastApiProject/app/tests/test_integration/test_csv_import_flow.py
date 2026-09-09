@@ -78,7 +78,7 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     confirm2 = resp_confirm2.json()
     assert confirm2.get("success") is True
     # The import should have created the user and the group. Email sending may
-    # fail in CI (no mail provider or invalid keys) — accept mail-related errors.
+    # fail in CI (no mail provider or invalid keys)   accept mail-related errors.
     assert confirm2.get("users", 0) >= 1
     errors2 = confirm2.get("errors") or []
     non_mail_errors = []

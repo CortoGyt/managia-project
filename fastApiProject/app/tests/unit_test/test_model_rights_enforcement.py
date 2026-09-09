@@ -37,7 +37,7 @@ class TestValidateModelRightsUnit:
         # Mock resolve_model_rights to return empty set (no session allocation)
         # Note: resolve_model_rights is imported in dependencies.py, so patch it there
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
-            mock_resolve.return_value = set()  # Empty — no rights
+            mock_resolve.return_value = set()  # Empty   no rights
 
             # Should NOT raise, should return None (successful bypass)
             result = await validate_model_rights(user, "gpt-4o-mini")
@@ -374,7 +374,7 @@ class TestModelRightsIntegrationEndpointBlock:
         )
         doc_tracker.track("preference", pref_result.upserted_id) if pref_result.upserted_id else None
 
-        # NO sessions created for SuperAdmin (intentional — testing bypass of user-level allocation)
+        # NO sessions created for SuperAdmin (intentional   testing bypass of user-level allocation)
 
         # Authenticate as SuperAdmin via /auth/token
         login_resp = client.post(

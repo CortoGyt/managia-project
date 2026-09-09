@@ -72,7 +72,7 @@ async def create_comparison(
         validate_model_allowed(request, model_id_1)
         validate_model_allowed(request, model_id_2)
 
-        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
         await validate_model_rights(current_user, model_id_1)
         await validate_model_rights(current_user, model_id_2)
 
@@ -110,7 +110,7 @@ async def create_prompt_endpoint(
         # Validate model is allowed (org-level)
         validate_model_allowed(request, model_id)
 
-        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
         await validate_model_rights(current_user, model_id)
 
         # Awaiting factory (Async)

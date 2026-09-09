@@ -14,8 +14,8 @@ is revisited later (e.g., for prorated first-month promos or a 'days since joini
 feature). Do not import this into the current consumption/budget feature.
 
 For the actual pure-calendar-month aggregation currently in use, see:
-- get_current_calendar_month() — in utils/calendar_utils.py
-- _get_combined_usage() with date filtering — in crud/usage_crud.py
+- get_current_calendar_month()   in utils/calendar_utils.py
+- _get_combined_usage() with date filtering   in crud/usage_crud.py
 
 =================================================================
 
@@ -46,7 +46,7 @@ def get_consumption_period(
 
     Returns:
         Tuple[date, date]: (period_start, period_end) where period covers
-                           [period_start, period_end) — end is exclusive.
+                           [period_start, period_end)   end is exclusive.
                            The period contains all dates >= period_start and < period_end.
 
     Raises:
@@ -83,7 +83,7 @@ def get_consumption_period(
     if reference_date < first_period_end:
         return (registration_date, first_period_end)
 
-    # Period 2+ computation — O(1) direct arithmetic (no loop)
+    # Period 2+ computation   O(1) direct arithmetic (no loop)
     # The period containing reference_date is a pure calendar month starting at the 1st
     current_start = date(reference_date.year, reference_date.month, 1)
 

@@ -30,7 +30,7 @@ class TestCSVErrorStructure:
         - Each error should have 'row_context' (group/email context)
         """
         # Create test data with missing formateur (invalid scenario).
-        # Full CSVRowData shape required now — the scenario under test is
+        # Full CSVRowData shape required now   the scenario under test is
         # "formateur not found in DB" (a legitimate soft per-row error),
         # not a malformed payload, so every field must be present.
         data = [
@@ -97,12 +97,12 @@ class TestCSVErrorStructure:
         /process can never produce a row with an empty Groupe (_group_rows
         filters those out before they exist), so a request shaped like this
         can only come from a malformed or hand-crafted payload bypassing
-        /process entirely — exactly the case that should fail the whole
+        /process entirely   exactly the case that should fail the whole
         batch outright, not be tolerated as a soft, per-row error.
         """
         data = [
             {
-                "Groupe": "",  # EMPTY — now a 422, not a per-row CSVError
+                "Groupe": "",  # EMPTY   now a 422, not a per-row CSVError
                 "Formateur_NOM": "Test",
                 "Formateur_Prénom": "Formateur",
                 "Formateur_mail": "formateur@example.com",

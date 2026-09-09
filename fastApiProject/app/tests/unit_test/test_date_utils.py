@@ -299,7 +299,7 @@ class TestConsumptionPeriodBoundaries:
         assert (s4, e4) == (date(2027, 2, 1), date(2027, 3, 1))
 
     # ==========================================================================
-    # Test 9: Input validation — reference_date before registration_date
+    # Test 9: Input validation   reference_date before registration_date
     # ==========================================================================
     def test_reference_before_registration_raises_error(self):
         """reference_date before registration_date should raise ValueError."""
@@ -318,7 +318,7 @@ class TestConsumptionPeriodBoundaries:
             get_consumption_period(reg_date, ref_date)
 
     # ==========================================================================
-    # Test 10: O(1) behavior verification — far-future dates (20+ years)
+    # Test 10: O(1) behavior verification   far-future dates (20+ years)
     # ==========================================================================
     def test_far_future_reference_date_20_years_later(self):
         """Registration in 2000; query 20+ years later (proves O(1), no loop scaling)."""

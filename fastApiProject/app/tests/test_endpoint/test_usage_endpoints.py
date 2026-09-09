@@ -65,7 +65,7 @@ class TestUsageEndpoints:
         assert "access_level" in data
 
     def test_hierarchy_scoping_by_role(self, client, login_tokens):
-        """Each role sees data — formateur and student should not error, just see less."""
+        """Each role sees data   formateur and student should not error, just see less."""
         for role in ["formateur", "student"]:
             headers = {"Authorization": f"Bearer {login_tokens[role]}"}
             response = client.get("/usage/hierarchy", headers=headers)

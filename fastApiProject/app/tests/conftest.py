@@ -299,7 +299,7 @@ def wipe_test_database(mongo_access_session):
         logger.error(f"[FAIL] {error_msg}")
         raise ValueError(error_msg)
 
-    # Step 3: Explicit verification before wipe — Log the exact database name
+    # Step 3: Explicit verification before wipe   Log the exact database name
     logger.info(f"[OK] DATABASE WIPE VERIFICATION: Target db_name = '{db_name}' (ends with '_test'? {db_name.endswith('_test')})")
     # DO NOT PROCEED PAST THIS POINT UNTIL USER CONFIRMS THE LOGGED db_name VALUE
 
@@ -307,7 +307,7 @@ def wipe_test_database(mongo_access_session):
     try:
         logger.info(f"→ Wiping database '{db_name}' (test isolation)...")
         mongo.client.drop_database(db_name)
-        logger.info(f"[OK] Wiped '{db_name}' for clean test run — all collections dropped")
+        logger.info(f"[OK] Wiped '{db_name}' for clean test run   all collections dropped")
     except Exception as e:
         logger.error(f"[FAIL] Failed to wipe database '{db_name}': {type(e).__name__}: {e}")
         raise
@@ -408,7 +408,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
         except Exception as e:
             logger.error(f"Failed to cleanup test fixtures (users/org/group): {e}")
     except Exception as e:
-        # Log and continue — some test runs (smoke only) may not have Mongo available
+        # Log and continue - some test runs (smoke only) may not have Mongo available
         logger.warning(f"Skipping DB test setup: {e}")
         yield {}
 

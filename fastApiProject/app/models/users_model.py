@@ -54,7 +54,7 @@ class UserBase(BaseModel):
         ...,
         description="Unique user matricule (server-generated, format: ORG_CODE-INITIALS-###)"
     )
-    # [ERROR] group_id REMOVED — See comment above
+    # [ERROR] group_id REMOVED   See comment above
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):

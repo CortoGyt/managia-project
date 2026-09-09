@@ -1,5 +1,5 @@
 """
-Unit tests for calendar_utils.py — pure calendar month boundary calculations.
+Unit tests for calendar_utils.py   pure calendar month boundary calculations.
 """
 
 import pytest

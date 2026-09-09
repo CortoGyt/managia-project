@@ -91,8 +91,8 @@ def resolve_model_rights(
         user_id: User MongoDB ID (string)
         timestamp: Query timestamp (naive datetime)
         db_client: MongoDB client connection
-        user_roles: Optional list of user roles (e.g., ["Admin", "Formateur"]) — if provided, enables role-based filtering
-        user_org_id: Optional user organization ID (string) — required for Admin filtering
+        user_roles: Optional list of user roles (e.g., ["Admin", "Formateur"])   if provided, enables role-based filtering
+        user_org_id: Optional user organization ID (string)   required for Admin filtering
         sessions_col_name: Collection name for sessions (default "sessions_db")
         groups_col_name: Collection name for groups (default "group_db")
 

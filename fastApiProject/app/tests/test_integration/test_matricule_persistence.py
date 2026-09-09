@@ -198,9 +198,9 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
         "hashed_password": "PENDING",  # pragma: allowlist secret
         "is_active": True,
         "is_configured": False,
-        "created_at": datetime.utcnow(),
-        "updated_at": datetime.utcnow()
-        # NOTE: NO matricule field at all — simulating legacy document
+        "created_at": datetime.now(timezone.utc),
+        "updated_at": datetime.now(timezone.utc)
+        # NOTE: NO matricule field at all   simulating legacy document
     }
 
     # Insert directly into MongoDB (bypassing API to simulate legacy data)

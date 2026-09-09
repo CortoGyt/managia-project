@@ -111,13 +111,13 @@ class TestUsageCRUDGroupFiltering:
         # If this fails, the bug is not fixed (lookup by email instead of ID)
         assert "group_ids" in user1_entry, "user1 missing group_ids field"
         assert len(user1_entry["group_ids"]) > 0, \
-            "user1 group_ids empty — lookup failed (bug: using email instead of ID)"
+            "user1 group_ids empty   lookup failed (bug: using email instead of ID)"
         assert str(group_id) in user1_entry["group_ids"], \
             f"group {group_id} not in user1 group_ids"
 
         assert "group_ids" in user2_entry, "user2 missing group_ids field"
         assert len(user2_entry["group_ids"]) > 0, \
-            "user2 group_ids empty — lookup failed (bug: using email instead of ID)"
+            "user2 group_ids empty   lookup failed (bug: using email instead of ID)"
         assert str(group_id) in user2_entry["group_ids"], \
             f"group {group_id} not in user2 group_ids"
 

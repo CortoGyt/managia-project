@@ -64,7 +64,7 @@ async def generate_image_endpoint(
         # Validate model is allowed for this org (org-level)
         validate_model_allowed(request, body.model_id)
 
-        # Validate user session rights (user/session-level) — Admin/SuperAdmin bypass
+        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
         await validate_model_rights(current_user, body.model_id)
 
         # 1. La Factory crée l'instance du modèle

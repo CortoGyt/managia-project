@@ -6,7 +6,7 @@ class TestModelEndpoints:
     """Tests for the /models endpoints (AI model configuration management)."""
 
     def test_get_active_models_unauthenticated(self, client):
-        """Active models list is public — no auth required."""
+        """Active models list is public   no auth required."""
         response = client.get("/models/active")
         assert response.status_code == 200
         assert isinstance(response.json(), list)

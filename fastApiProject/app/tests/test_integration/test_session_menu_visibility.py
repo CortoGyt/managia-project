@@ -5,7 +5,7 @@ Tests that the GET /sessions/available-models endpoint correctly filters and gro
 models based on session allocation states (zero/partial/full/expired) for both
 Admin and Formateur roles.
 
-Does NOT test frontend rendering — only backend model resolver output.
+Does NOT test frontend rendering   only backend model resolver output.
 Tests that expired sessions are completely excluded from resolver output.
 
 Time-window isolation:

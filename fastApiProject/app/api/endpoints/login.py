@@ -110,5 +110,5 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
 @router.get("/protected-route")
 @limiter.limit(RATE_LIMIT_STANDARD)
 async def protected_route(request: Request, user: UserDisplay = Depends(get_current_user)):
-    """Protected route — confirms authentication is working."""
+    """Protected route   confirms authentication is working."""
     return {"message": "Hello, " + user.email}

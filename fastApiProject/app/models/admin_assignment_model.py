@@ -52,18 +52,18 @@ class AdminDisplay(BaseModel):
 
     id: str = Field(..., alias="_id")
     email: str
-    prenom: Optional[str] = None
-    nom: Optional[str] = None
+    prenom: str | None = None
+    nom: str | None = None
     is_active: bool
-    is_primary: Optional[bool] = None
-    created_at: Optional[datetime] = None
+    is_primary: bool | None = None
+    created_at: datetime | None = None
 
     @field_validator('created_at')
     def ensure_utc_tzinfo(cls, value):
         """
         Attach UTC tzinfo to naive datetimes — same fix as GroupDisplay/
         SessionBase/SessionTemplateDisplay. Confirmed via users_crud.py
-        writing datetime.utcnow() naive.
+        writing datetime.now(timezone.utc) naive.
         """
         if value and value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)

@@ -377,7 +377,7 @@ class TestGroupRBACWaveA:
     def test_forme_denied_non_member_group(self, client, mongo_access, setup_multi_org_groups):
         """
         SCENARIO 5: Formé calling GET /groups/{group_id} for a group they are NOT a member of
-        → 404 (not 403 — confirm exact status code)
+        → 404 (not 403   confirm exact status code)
         """
         group_b_1_id = setup_multi_org_groups["group_b_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"

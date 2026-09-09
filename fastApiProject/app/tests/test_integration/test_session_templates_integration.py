@@ -341,7 +341,7 @@ class TestSessionTemplateServiceUpdate:
         assert updated.organization_id == sample_template.organization_id
 
     def test_admin_cannot_update_global_template(self, service, global_template, admin_user, superadmin_user, doc_tracker):
-        """Admin cannot UPDATE global templates (org_id=None) — SuperAdmin-only"""
+        """Admin cannot UPDATE global templates (org_id=None)   SuperAdmin-only"""
         # SuperAdmin creates global template
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)
@@ -406,7 +406,7 @@ class TestSessionTemplateServiceDelete:
         assert exc.value.status_code == 404
 
     def test_admin_cannot_delete_global_template(self, service, global_template, admin_user, superadmin_user, doc_tracker):
-        """Admin cannot DELETE global templates (org_id=None) — SuperAdmin-only"""
+        """Admin cannot DELETE global templates (org_id=None)   SuperAdmin-only"""
         # SuperAdmin creates global template
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)

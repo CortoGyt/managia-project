@@ -3,7 +3,7 @@ Regression tests for model rights gap coverage.
 
 Two gap areas:
 
-**GAP 1 — Union logic proven end-to-end via real HTTP:**
+**GAP 1   Union logic proven end-to-end via real HTTP:**
 - Test A: Multiple overlapping sessions in same group with different model_allocations
   prove union works end-to-end (not just in mocked unit tests).
 - Test B: Multiple overlapping sessions across different groups prove cross-group
@@ -11,7 +11,7 @@ Two gap areas:
 - Test C: Non-overlapping (expired) sessions correctly do NOT contribute to union,
   proving time-boundary logic holds at HTTP level.
 
-**GAP 2 — Budget × model-rights precedence explicitly locked in:**
+**GAP 2   Budget × model-rights precedence explicitly locked in:**
 - Test D: Over budget AND lacking rights returns 402 budget error (not 403 rights).
   Confirms budget check (Security dependency) runs before validate_model_rights
   (inside function body), per FastAPI guarantee.
@@ -45,7 +45,7 @@ class TestModelRightsUnionLogicEndToEnd:
         Formé in 1 group with 2 overlapping sessions granting different models.
         - Session 1: grants ["gpt-4o-mini"]
         - Session 2: grants ["dall-e-3"]
-        Assert: Union works — both models succeed, third model blocked.
+        Assert: Union works   both models succeed, third model blocked.
         """
         org_id = ID_ORG_TEST
         unique_email = f"regression.union.same.{uuid4().hex[:8]}@test.com"
@@ -332,7 +332,7 @@ class TestModelRightsUnionLogicEndToEnd:
         session_2_doc = {
             "name": "Session 2 - Expired Past",
             "start_time": now - timedelta(hours=4),
-            "end_time": now - timedelta(hours=1),  # Ended 1 hour ago — definitely expired
+            "end_time": now - timedelta(hours=1),  # Ended 1 hour ago   definitely expired
             "group_id": group_id,
             "organization_id": org_id,
             "model_allocation": ["dall-e-3"],
