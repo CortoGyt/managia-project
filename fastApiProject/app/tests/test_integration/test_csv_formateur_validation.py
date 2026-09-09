@@ -13,7 +13,7 @@ import json
 import pytest
 from datetime import datetime
 from bson import ObjectId
-from app.tests.conftest import track_users_by_email
+from app.tests.conftest import track_users_by_email, ID_ORG_TEST
 
 
 class TestFormateursValidationInPreview:
@@ -365,7 +365,7 @@ class TestFormateursValidationReValidationFlow:
             "prenom": "John",
             "roles": ["Formateur"],
             "is_active": True,
-            "organism_id": org_id,
+            "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
@@ -408,7 +408,7 @@ class TestFormateursValidationReValidationFlow:
         assert resp3_json.get("users", 0) >= 1, "Should have created at least one user (eleve)"
 
         # Track group created during import (scoped by name + organism_id)
-        group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(org_id)}))
+        group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
         assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
         doc_tracker.track("group", group_docs[0]["_id"])
 
@@ -483,7 +483,7 @@ class TestFormateursValidationReValidationFlow:
             "prenom": "John",
             "roles": ["Formateur"],
             "is_active": True,
-            "organism_id": org_id,
+            "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
             "created_at": datetime.utcnow(),
         }
@@ -516,7 +516,7 @@ class TestFormateursValidationReValidationFlow:
         print(" Import succeeded: 3 students created")
 
         # Track group created during import (scoped by name + organism_id)
-        group_docs = list(mongo_access.group_db.find({"name": "SingleGroup", "organism_id": str(org_id)}))
+        group_docs = list(mongo_access.group_db.find({"name": "SingleGroup", "organism_id": str(ID_ORG_TEST)}))
         assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
         doc_tracker.track("group", group_docs[0]["_id"])
 
