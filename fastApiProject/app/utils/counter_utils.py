@@ -92,7 +92,7 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
         logger.debug(f"Counter incremented: {counter_id} -> seq={sequence}")
         return sequence
 
-    except PyMongoError as e:
+    except PyMongoError:
         logger.exception(f"Error incrementing counter for {counter_id}")
         raise
 

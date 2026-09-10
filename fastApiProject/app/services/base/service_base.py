@@ -68,7 +68,7 @@ class ServiceBase:
                 status_code=400,
                 detail=f"Invalid {label} format (must be 24-char hex string)"
             )
-        except TypeError as e:
+        except TypeError:
             logger.exception(f"Type error parsing {label}")
             raise HTTPException(status_code=500, detail="Internal error")
 

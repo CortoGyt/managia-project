@@ -49,13 +49,10 @@ async def get_org_preferences(
     Returns:
         dict: Organization ID and list of allowed models
     """
-    try:
-        _ensure_org_access(org_id, current_user)
-        result = await preferences_service.get_org_preferences(org_id)
-        logger.info(f"Retrieved preferences for org {org_id}")
-        return result
-    except HTTPException:
-        raise
+    _ensure_org_access(org_id, current_user)
+    result = await preferences_service.get_org_preferences(org_id)
+    logger.info(f"Retrieved preferences for org {org_id}")
+    return result
 
 
 @router.put("/{org_id}/preferences", tags=["preferences"])

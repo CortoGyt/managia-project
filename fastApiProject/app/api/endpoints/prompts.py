@@ -82,32 +82,28 @@ async def create_comparison(
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
-    try:
-        # Validate model is allowed (org-level)
-        validate_model_allowed(request, model_id_1)
-        validate_model_allowed(request, model_id_2)
+    # Validate model is allowed (org-level)
+    validate_model_allowed(request, model_id_1)
+    validate_model_allowed(request, model_id_2)
 
-        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
-        await validate_model_rights(current_user, model_id_1)
-        await validate_model_rights(current_user, model_id_2)
+    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    await validate_model_rights(current_user, model_id_1)
+    await validate_model_rights(current_user, model_id_2)
 
-        # Awaiting factory (Async)
-        model_instance_1 = await factory.create(model_id_1)
-        model_instance_2 = await factory.create(model_id_2)
+    # Awaiting factory (Async)
+    model_instance_1 = await factory.create(model_id_1)
+    model_instance_2 = await factory.create(model_id_2)
 
-        # Awaiting Service (Async)
-        comparison = await prompt_service.create_comparison(
-            model_instance_1=model_instance_1,
-            model_instance_2=model_instance_2,
-            user_prompt=user_prompt,
-            user_email=current_user.email,
-            page=page,
-            file=file
-        )
-        return comparison
-    except HTTPException:
-        # Re-raise HTTP exceptions (403, 404, etc.) as-is
-        raise
+    # Awaiting Service (Async)
+    comparison = await prompt_service.create_comparison(
+        model_instance_1=model_instance_1,
+        model_instance_2=model_instance_2,
+        user_prompt=user_prompt,
+        user_email=current_user.email,
+        page=page,
+        file=file
+    )
+    return comparison
 
 @router.post("/create_prompt/{model_id}", response_model=PromptDisplay, status_code=status.HTTP_201_CREATED)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
@@ -121,28 +117,24 @@ async def create_prompt_endpoint(
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
-    try:
-        # Validate model is allowed (org-level)
-        validate_model_allowed(request, model_id)
+    # Validate model is allowed (org-level)
+    validate_model_allowed(request, model_id)
 
-        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
-        await validate_model_rights(current_user, model_id)
+    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    await validate_model_rights(current_user, model_id)
 
-        # Awaiting factory (Async)
-        model_instance = await factory.create(model_id)
+    # Awaiting factory (Async)
+    model_instance = await factory.create(model_id)
 
-        # Awaiting Service (Async)
-        new_prompt = await prompt_service.create_prompt(
-            model_instance=model_instance,
-            user_prompt=user_prompt,
-            user_email=current_user.email,
-            page=page,
-            file=file
-        )
-        return new_prompt
-    except HTTPException:
-        # Re-raise HTTP exceptions (403, 404, etc.) as-is
-        raise
+    # Awaiting Service (Async)
+    new_prompt = await prompt_service.create_prompt(
+        model_instance=model_instance,
+        user_prompt=user_prompt,
+        user_email=current_user.email,
+        page=page,
+        file=file
+    )
+    return new_prompt
 
 # --- 3. DYNAMIC ID ROUTES ---
 

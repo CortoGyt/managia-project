@@ -183,13 +183,13 @@ class GroupService(ServiceBase):
                 except Exception as e:
                     # INTENTIONAL: Catch all exceptions from non-transactional fallback
                     # to provide comprehensive error reporting
-                    logger.exception(f"Error creating group (non-transactional)")
+                    logger.exception("Error creating group (non-transactional)")
                     raise HTTPException(status_code=500, detail=f"Failed to create group: {e!s}")
             else:
                 # Re-raise if it's not a transaction error
                 if isinstance(tx_error, HTTPException):
                     raise
-                logger.exception(f"Error creating group")
+                logger.exception("Error creating group")
                 raise HTTPException(status_code=500, detail=f"Failed to create group: {tx_error!s}")
 
     def add_group(self, organism_id: str, name: str) -> GroupDisplay:
@@ -508,7 +508,7 @@ class GroupService(ServiceBase):
         except Exception as e:
             # INTENTIONAL: Broad catch for transaction fallback error handling
             # Log and re-raise with proper HTTP error response
-            logger.exception(f"Error adding member to group")
+            logger.exception("Error adding member to group")
             raise HTTPException(status_code=500, detail=f"Failed to add member: {e!s}")
 
     def remove_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
@@ -566,7 +566,7 @@ class GroupService(ServiceBase):
         except Exception as e:
             # INTENTIONAL: Broad catch for transaction fallback error handling
             # Log and re-raise with proper HTTP error response
-            logger.exception(f"Error removing member from group")
+            logger.exception("Error removing member from group")
             raise HTTPException(status_code=500, detail=f"Failed to remove member: {e!s}")
 
     def get_members(self, group_id: str, current_user: UserDisplay | None = None) -> dict:

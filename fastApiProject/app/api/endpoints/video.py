@@ -114,36 +114,32 @@ async def generate_video_endpoint(
     Returns:
         VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
-    try:
-        # Validate model is allowed for this org (org-level)
-        validate_model_allowed(request, body.model_id)
+    # Validate model is allowed for this org (org-level)
+    validate_model_allowed(request, body.model_id)
 
-        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
-        await validate_model_rights(current_user, body.model_id)
+    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    await validate_model_rights(current_user, body.model_id)
 
-        # 1. Préparation du modèle via la Factory
-        model_instance = await factory.create(body.model_id)
+    # 1. Préparation du modèle via la Factory
+    model_instance = await factory.create(body.model_id)
 
-        # 2. Création de la vidéo en base (Statut PENDING)
-        video_doc = await video_service.create_pending_video(
-            model_instance=model_instance,
-            prompt=body.prompt,
-            user_email=current_user.email
+    # 2. Création de la vidéo en base (Statut PENDING)
+    video_doc = await video_service.create_pending_video(
+        model_instance=model_instance,
+        prompt=body.prompt,
+        user_email=current_user.email
+    )
+    if background_tasks:
+        background_tasks.add_task(
+            video_service.update_video_after_polling,
+            video_doc["_id"],
+            video_doc["public_id"],
+            model_instance.provider
         )
-        if background_tasks:
-            background_tasks.add_task(
-                video_service.update_video_after_polling,
-                video_doc["_id"],
-                video_doc["public_id"],
-                model_instance.provider
-            )
 
-        # 4. Mapping pour le retour immédiat (Pydantic attend 'id')
-        video_doc["id"] = str(video_doc["_id"])
-        return video_doc
-    except HTTPException:
-        # Re-raise HTTP exceptions (403, 404, etc.) as-is
-        raise
+    # 4. Mapping pour le retour immédiat (Pydantic attend 'id')
+    video_doc["id"] = str(video_doc["_id"])
+    return video_doc
 
 @router.get("/user-videos/", response_model=list[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):

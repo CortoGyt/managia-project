@@ -278,10 +278,10 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
                     )
             except HTTPException:
                 raise
-            except Exception as db_e:
+            except Exception:
                 # INTENTIONAL: Broad catch for DB fallback error handling
                 # Log critical error but still provide meaningful HTTP response
-                logger.exception(f"CRITICAL: Could not load models from DB")
+                logger.exception("CRITICAL: Could not load models from DB")
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Model validation unavailable (DB error)",
@@ -373,7 +373,7 @@ async def validate_model_rights(
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         logger.exception(
             f"[validate_model_rights] Error resolving model rights for {current_user.email}"
         )

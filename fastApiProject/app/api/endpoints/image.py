@@ -65,27 +65,23 @@ async def generate_image_endpoint(
     Returns:
         ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
     """
-    try:
-        # Validate model is allowed for this org (org-level)
-        validate_model_allowed(request, body.model_id)
+    # Validate model is allowed for this org (org-level)
+    validate_model_allowed(request, body.model_id)
 
-        # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
-        await validate_model_rights(current_user, body.model_id)
+    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    await validate_model_rights(current_user, body.model_id)
 
-        # 1. La Factory crée l'instance du modèle
-        model_instance = await factory.create(body.model_id)
-        # 2. Service gère la génération et la persistance
-        result = await image_service.create_image(
-            model_instance=model_instance,
-            prompt=body.prompt,
-            user_email=current_user.email
-        )
-        # 3. Mapping de l'identifiant pour la réponse
-        result["id"] = str(result["_id"])
-        return result
-    except HTTPException:
-        # Re-raise HTTP exceptions (403, 404, etc.) as-is
-        raise
+    # 1. La Factory crée l'instance du modèle
+    model_instance = await factory.create(body.model_id)
+    # 2. Service gère la génération et la persistance
+    result = await image_service.create_image(
+        model_instance=model_instance,
+        prompt=body.prompt,
+        user_email=current_user.email
+    )
+    # 3. Mapping de l'identifiant pour la réponse
+    result["id"] = str(result["_id"])
+    return result
 
 @router.get("/user-images/", response_model=list[ImageResponse])
 async def get_user_images(current_user = Security(get_current_user)):
@@ -126,10 +122,7 @@ async def delete_image(image_id: str, current_user = Security(get_current_user))
     Returns:
         dict: Un message confirmant le succès de l'opération ou le nombre de documents supprimés.
     """
-    try:
-        result = await image_service.delete_image_by_id(image_id, current_user)
-        if result.get("message") == "Image not found":
-            raise HTTPException(status_code=404, detail="Image non trouvée")
-        return result
-    except HTTPException:
-        raise
+    result = await image_service.delete_image_by_id(image_id, current_user)
+    if result.get("message") == "Image not found":
+        raise HTTPException(status_code=404, detail="Image non trouvée")
+    return result

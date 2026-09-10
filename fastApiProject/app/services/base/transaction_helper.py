@@ -55,8 +55,8 @@ class OptionalTransaction:
                 else:
                     self.session.commit_transaction()
                     logger.debug("Transaction committed")
-            except PyMongoError as e:
-                logger.exception(f"Error ending transaction")
+            except PyMongoError:
+                logger.exception("Error ending transaction")
             finally:
                 self.session.end_session()
 

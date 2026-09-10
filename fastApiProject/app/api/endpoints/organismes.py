@@ -191,13 +191,10 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    try:
-        org = organisme_service.get_organisme(org_id)
-        if not org:
-            raise HTTPException(status_code=404, detail="Organisme non trouvé")
-        return org
-    except HTTPException:
-        raise
+    org = organisme_service.get_organisme(org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organisme non trouvé")
+    return org
 
 
 @router.put("/{org_id}", response_model=dict)
@@ -222,27 +219,24 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    try:
-        updated = organisme_service.update_organisme(org_id, update_data)
-        if not updated:
-            raise HTTPException(status_code=404, detail="Organisme non trouvé")
+    updated = organisme_service.update_organisme(org_id, update_data)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
-        # Audit log for successful update
-        updated_fields = []
-        for k, v in update_data.model_dump(exclude_unset=True).items():
-            if v is not None:
-                updated_fields.append(k)
-        audit_msg = build_audit_log(
-            action=AuditAction.ORGANISME_UPDATE,
-            actor_email=user.email,
-            target=org_id,
-            details={"fields_changed": ",".join(updated_fields)},
-            result=AuditResult.SUCCESS
-        )
-        logger.info(audit_msg)
-        return updated
-    except HTTPException:
-        raise
+    # Audit log for successful update
+    updated_fields = []
+    for k, v in update_data.model_dump(exclude_unset=True).items():
+        if v is not None:
+            updated_fields.append(k)
+    audit_msg = build_audit_log(
+        action=AuditAction.ORGANISME_UPDATE,
+        actor_email=user.email,
+        target=org_id,
+        details={"fields_changed": ",".join(updated_fields)},
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
+    return updated
 
 
 
@@ -268,22 +262,19 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    try:
-        result = organisme_service.delete_organisme(org_id)
-        if result.deleted_count == 0:
-            raise HTTPException(status_code=404, detail="Organisme non trouvé")
+    result = organisme_service.delete_organisme(org_id)
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
-        # Audit log for successful deletion
-        audit_msg = build_audit_log(
-            action=AuditAction.ORGANISME_DELETE,
-            actor_email=user.email,
-            target=org_id,
-            result=AuditResult.SUCCESS
-        )
-        logger.info(audit_msg)
-        return {"message": "Organisme supprimé"}
-    except HTTPException:
-        raise
+    # Audit log for successful deletion
+    audit_msg = build_audit_log(
+        action=AuditAction.ORGANISME_DELETE,
+        actor_email=user.email,
+        target=org_id,
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
+    return {"message": "Organisme supprimé"}
 
 
 @router.post("/{org_id}/groups", response_model=GroupDisplay)

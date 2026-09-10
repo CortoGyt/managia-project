@@ -203,13 +203,13 @@ class SessionService(ServiceBase):
                 except HTTPException:
                     raise
                 except PyMongoError as e:
-                    logger.exception(f"Error creating session (non-transactional)")
+                    logger.exception("Error creating session (non-transactional)")
                     raise HTTPException(status_code=500, detail=f"Failed to create session: {e!s}")
             else:
                 # Re-raise if it's not a transaction error
                 if isinstance(tx_error, HTTPException):
                     raise
-                logger.exception(f"Error creating session")
+                logger.exception("Error creating session")
             raise HTTPException(status_code=500, detail=f"Failed to create session: {tx_error!s}")
 
     def _get_visible_session_query(self, current_user) -> dict:

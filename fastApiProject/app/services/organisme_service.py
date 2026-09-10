@@ -58,7 +58,7 @@ class OrganismeService(ServiceBase):
         except HTTPException:
             raise
         except PyMongoError as e:
-            logger.exception(f"Error creating organisme")
+            logger.exception("Error creating organisme")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def get_organisme(self, org_id: str) -> dict | None:
@@ -91,7 +91,7 @@ class OrganismeService(ServiceBase):
         except HTTPException:
             raise
         except PyMongoError as e:
-            logger.exception(f"Error listing organismes")
+            logger.exception("Error listing organismes")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict | None:
@@ -155,7 +155,7 @@ class OrganismeService(ServiceBase):
         except HTTPException:
             raise
         except PyMongoError as e:
-            logger.exception(f"Error searching organismes")
+            logger.exception("Error searching organismes")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def _link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
@@ -328,7 +328,7 @@ class OrganismeService(ServiceBase):
         except (ValueError, PyMongoError) as e:
             if isinstance(e, ValueError):
                 raise
-            logger.exception(f"Error adding admin to org")
+            logger.exception("Error adding admin to org")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
     def remove_admin_from_org(self, org_id: str, admin_user_id: str) -> dict:
@@ -466,7 +466,7 @@ class OrganismeService(ServiceBase):
         except HTTPException:
             raise
         except PyMongoError as e:
-            logger.exception(f"Error fetching eligible admins")
+            logger.exception("Error fetching eligible admins")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
 

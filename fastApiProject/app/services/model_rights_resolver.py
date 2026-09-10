@@ -114,8 +114,8 @@ def resolve_model_rights(
         logger.info(f"DEBUG: Fetched {len(all_sessions)} total sessions")
         for s in all_sessions:
             logger.info(f"  - {s.get('session_name')}: {s.get('start_time')} to {s.get('end_time')}")
-    except Exception as e:
-        logger.exception(f"Error fetching sessions for rights resolution")
+    except Exception:
+        logger.exception("Error fetching sessions for rights resolution")
         raise
 
     # Step 2: Apply pure overlap logic
