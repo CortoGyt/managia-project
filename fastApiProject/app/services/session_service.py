@@ -410,17 +410,16 @@ class SessionService(ServiceBase):
                             detail="Admin can only update sessions in their own organization"
                         )
 
-                elif "Formateur" in roles:
+                elif "Formateur" in roles and session.get("formateur_id") != str(current_user.id):
                     # Formateur can only update own sessions
-                    if session.get("formateur_id") != str(current_user.id):
-                        logger.warning(
-                            f"[update_session] Access denied: Formateur {current_user.email} "
-                            f"cannot update session by {session.get('formateur_id')}"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Formateur can only update their own sessions"
-                        )
+                    logger.warning(
+                        f"[update_session] Access denied: Formateur {current_user.email} "
+                        f"cannot update session by {session.get('formateur_id')}"
+                    )
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Formateur can only update their own sessions"
+                    )
 
         # Build update dict with only provided fields
         update_dict = {}
@@ -514,17 +513,16 @@ class SessionService(ServiceBase):
                             detail="Admin can only delete sessions in their own organization"
                         )
 
-                elif "Formateur" in roles:
+                elif "Formateur" in roles and session.get("formateur_id") != str(current_user.id):
                     # Formateur can only delete own sessions
-                    if session.get("formateur_id") != str(current_user.id):
-                        logger.warning(
-                            f"[delete_session] Access denied: Formateur {current_user.email} "
-                            f"cannot delete session by {session.get('formateur_id')}"
-                        )
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Formateur can only delete their own sessions"
-                        )
+                    logger.warning(
+                        f"[delete_session] Access denied: Formateur {current_user.email} "
+                        f"cannot delete session by {session.get('formateur_id')}"
+                    )
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Formateur can only delete their own sessions"
+                    )
 
         def _delete_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""

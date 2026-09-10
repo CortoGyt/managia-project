@@ -5,7 +5,7 @@ Used for the current consumption/budget aggregation feature, which uses
 standard calendar months (1st-to-1st for all users, simple and consistent).
 """
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 
 def get_current_calendar_month(reference_date: date | None = None) -> tuple[date, date]:
@@ -38,7 +38,7 @@ def get_current_calendar_month(reference_date: date | None = None) -> tuple[date
         -> (date(2026, 1, 1), date(2026, 2, 1))
     """
     if reference_date is None:
-        reference_date = date.today()
+        reference_date = datetime.now(timezone.utc).date()
 
     # First day of the month
     month_start = date(reference_date.year, reference_date.month, 1)

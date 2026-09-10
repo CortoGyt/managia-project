@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.crud.base_crud import BaseCRUD
 from app.crud.organismes_crud import OrganismeCRUD
@@ -13,7 +13,7 @@ class FactureCRUD(BaseCRUD):
 
     def generate_facture_numero(self) -> str:
         """Génère un numéro unique : F-2026-001"""
-        year = datetime.now().year
+        year = datetime.now(timezone.utc).year
         last_facture = self.db.find_one(
             {"numero": {"$regex": f"^F-{year}-"}},
             sort=[("created_at", -1)]
@@ -54,7 +54,7 @@ class FactureCRUD(BaseCRUD):
             "total_ht": total_ht,
             "tva": tva,
             "total_ttc": total_ttc,
-            "created_at": datetime.now().isoformat()
+            "created_at": datetime.now(timezone.utc).isoformat()
         }
 
         result = self.db.insert_one(facture_doc)

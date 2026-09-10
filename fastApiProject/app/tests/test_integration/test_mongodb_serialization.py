@@ -398,11 +398,9 @@ class TestServiceBaseInheritance:
                 # Find the service class (usually matches module name in PascalCase)
                 for attr_name in dir(module):
                     attr = getattr(module, attr_name)
-                    if isinstance(attr, type) and 'Service' in attr_name and attr is not ServiceBase:
-                        # Check inheritance
-                        if issubclass(attr, ServiceBase):
-                            # Good - found ServiceBase subclass
-                            break
+                    if isinstance(attr, type) and 'Service' in attr_name and attr is not ServiceBase and issubclass(attr, ServiceBase):
+                        # Good - found ServiceBase subclass
+                        break
                 else:
                     # Special case: redis_service doesn't have MongoDB services, skip it
                     if module_name == 'redis_service':

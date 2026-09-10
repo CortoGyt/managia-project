@@ -89,9 +89,8 @@ class SessionBase(BaseModel):
     @model_validator(mode='after')
     def validate_end_time_after_start_time(self):
         """end_time must be strictly after start_time"""
-        if self.end_time and self.start_time:
-            if self.end_time <= self.start_time:
-                raise ValueError(f"end_time ({self.end_time}) must be strictly after start_time ({self.start_time})")
+        if self.end_time and self.start_time and self.end_time <= self.start_time:
+            raise ValueError(f"end_time ({self.end_time}) must be strictly after start_time ({self.start_time})")
         return self
 
 

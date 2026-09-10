@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.crud.base_crud import BaseCRUD
 
@@ -12,7 +12,7 @@ class GroupCRUD(BaseCRUD):
         group = {
             "organism_id": organism_id,
             "name": name,
-            "created_at": datetime.now().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         result = self.db.insert_one(group)
         group["_id"] = str(result.inserted_id)

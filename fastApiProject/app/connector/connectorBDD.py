@@ -215,9 +215,8 @@ class MongoAccess:
 
         # If seed-backed collections exist but are empty, reseed them.
         for col_name, seed_file in seed_map.items():
-            if col_name in self.db.list_collection_names():
-                if self.db[col_name].count_documents({}) == 0:
-                    self._load_seed(col_name, seed_file)
+            if col_name in self.db.list_collection_names() and self.db[col_name].count_documents({}) == 0:
+                self._load_seed(col_name, seed_file)
 
         self.create_indexes()
 

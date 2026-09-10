@@ -581,14 +581,13 @@ class CsvService(ServiceBase):
                 ))
                 return
 
-            if current_user and "SuperAdmin" not in (current_user.roles or []):
-                if str(org_id) != str(current_user.organism_id):
-                    summary["errors"].append(CSVError(
-                        field="Formateur_mail",
-                        error_message="Formateur belongs to a different organization",
-                        row_context=f"Groupe: {groupe}, Email: {formateur_email}"
-                    ))
-                    return
+            if current_user and "SuperAdmin" not in (current_user.roles or []) and str(org_id) != str(current_user.organism_id):
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message="Formateur belongs to a different organization",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
+                return
 
             group_user_ids = [str(formateur["_id"])]
 

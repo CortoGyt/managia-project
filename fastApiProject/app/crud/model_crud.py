@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.crud.base_crud import BaseCRUD
 
@@ -10,7 +10,7 @@ class ModelCRUD(BaseCRUD):
         self.collection = self.mongo_access.models_config_collection
 
     def create_model_config(self, config_data: dict):
-        config_data["created_at"] = datetime.now().isoformat()
+        config_data["created_at"] = datetime.now(timezone.utc).isoformat()
         result = self.collection.insert_one(config_data)
         return str(result.inserted_id)
 
@@ -63,7 +63,7 @@ class ModelCRUD(BaseCRUD):
         """
         update_dict = {
             "is_active": is_active,
-            "updated_at": datetime.now().isoformat()
+            "updated_at": datetime.now(timezone.utc).isoformat()
         }
 
         # Add disable metadata if disabling
