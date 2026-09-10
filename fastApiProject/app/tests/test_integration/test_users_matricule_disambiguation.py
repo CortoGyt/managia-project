@@ -13,9 +13,6 @@ Scenario: Two Formateur users both named "Jean Dupont" but with different matric
   - User 2: Jean Dupont, matricule="TEST-FO-DUP-002"
 """
 
-import pytest
-import json
-from fastApiProject.app.tests.test_integration.test_users_qa_scaffolding import matricule_disambiguation_users
 
 
 class TestFormateursEndpoint:
@@ -125,11 +122,11 @@ class TestFormateursEndpoint:
         assert user1_resp is not None and user2_resp is not None
 
         # Assert identical names
-        assert user1_resp["nom"] == user1_doc["nom"], f"User 1 nom mismatch"
-        assert user1_resp["prenom"] == user1_doc["prenom"], f"User 1 prenom mismatch"
+        assert user1_resp["nom"] == user1_doc["nom"], "User 1 nom mismatch"
+        assert user1_resp["prenom"] == user1_doc["prenom"], "User 1 prenom mismatch"
 
-        assert user2_resp["nom"] == user2_doc["nom"], f"User 2 nom mismatch"
-        assert user2_resp["prenom"] == user2_doc["prenom"], f"User 2 prenom mismatch"
+        assert user2_resp["nom"] == user2_doc["nom"], "User 2 nom mismatch"
+        assert user2_resp["prenom"] == user2_doc["prenom"], "User 2 prenom mismatch"
 
         # Confirm they are identical
         assert user1_resp["nom"] == user2_resp["nom"], "Users should have identical nom"
@@ -170,8 +167,8 @@ class TestAccessibleUsersEndpoint:
         user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
         user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
 
-        assert user1_resp is not None, f"User 1 not found in /accessible response"
-        assert user2_resp is not None, f"User 2 not found in /accessible response"
+        assert user1_resp is not None, "User 1 not found in /accessible response"
+        assert user2_resp is not None, "User 2 not found in /accessible response"
 
         # Verify they are distinct (different _id)
         assert user1_resp["id"] != user2_resp["id"], "Users should have different IDs despite same name"

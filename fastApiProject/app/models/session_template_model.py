@@ -1,9 +1,8 @@
-from typing import List, Optional
 from datetime import datetime, timezone
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bson import ObjectId
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TemplateType(str, Enum):
@@ -33,9 +32,9 @@ class SessionTemplateBase(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
     name: str = Field(..., min_length=1, max_length=255, description="Template name (unique per org)")
-    description: Optional[str] = Field(None, max_length=1000, description="Optional template description")
+    description: str | None = Field(None, max_length=1000, description="Optional template description")
     template_type: TemplateType = Field(..., description="Template type: video_course or text_course")
-    model_allocation: List[str] = Field(
+    model_allocation: list[str] = Field(
         default_factory=list,
         description="AI model IDs allocated to sessions created from this template"
     )
@@ -44,7 +43,7 @@ class SessionTemplateBase(BaseModel):
         gt=0,
         description="Default session duration in minutes (must be > 0)"
     )
-    organization_id: Optional[str] = Field(
+    organization_id: str | None = Field(
         None,
         description="Organization ID: null=global template (all orgs), string=private to org"
     )
@@ -52,7 +51,6 @@ class SessionTemplateBase(BaseModel):
 
 class SessionTemplateCreate(SessionTemplateBase):
     """Model for creating a new template"""
-    pass
 
 
 class SessionTemplateDisplay(SessionTemplateBase):
@@ -71,9 +69,9 @@ class SessionTemplateDisplay(SessionTemplateBase):
     @field_validator('created_at', 'updated_at')
     def ensure_utc_tzinfo(cls, value):
         """
-        Attach UTC tzinfo to naive datetimes — same fix as GroupDisplay/SessionBase.
+        Attach UTC tzinfo to naive datetimes   same fix as GroupDisplay/SessionBase.
         Covers the create-response case where the in-memory dict (built with
-        datetime.utcnow()) is returned directly without a Mongo read round-trip,
+        datetime.now(timezone.utc)) is returned directly without a Mongo read round-trip,
         which tz_aware=True on the client alone does not fix.
         """
         if value and value.tzinfo is None:
@@ -85,9 +83,9 @@ class SessionTemplateUpdate(BaseModel):
     """Model for partial template updates - all fields optional except immutables"""
     model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=True, protected_namespaces=())
 
-    description: Optional[str] = Field(None, max_length=1000)
-    model_allocation: Optional[List[str]] = None
-    default_duration: Optional[int] = Field(None, gt=0)
+    description: str | None = Field(None, max_length=1000)
+    model_allocation: list[str] | None = None
+    default_duration: int | None = Field(None, gt=0)
 
     # NOTE: These fields are IMMUTABLE after creation and will be rejected if sent:
     # - name
@@ -97,7 +95,7 @@ class SessionTemplateUpdate(BaseModel):
 
 class SessionTemplateInDB(SessionTemplateBase):
     """Model for templates in database with timestamps"""
-    id: Optional[str] = Field(None, alias="_id")
+    id: str | None = Field(None, alias="_id")
     created_at: datetime
     updated_at: datetime
 
@@ -130,17 +128,17 @@ class CloneSessionTemplateRequest(BaseModel):
     group_id: str = Field(..., min_length=1, description="Group ID for the cloned session")
     formateur_id: str = Field(..., min_length=1, description="Trainer ID (must have Formateur role)")
     start_time: datetime = Field(..., description="Session start timestamp")
-    end_time: Optional[datetime] = Field(
+    end_time: datetime | None = Field(
         None,
         description="Session end timestamp (must be > start_time); if None, derived from start_time + template.default_duration"
     )
-    session_name: Optional[str] = Field(
+    session_name: str | None = Field(
         None,
         min_length=1,
         max_length=255,
         description="Name for cloned session; if None, uses template name"
     )
-    description: Optional[str] = Field(
+    description: str | None = Field(
         None,
         max_length=1000,
         description="Optional description override; if None, uses template description"

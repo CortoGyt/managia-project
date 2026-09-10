@@ -16,8 +16,9 @@ Usage:
     user_doc["id"] = ensure_string_id(user_doc.get("_id"))
 """
 
+from typing import Any
+
 from bson import ObjectId
-from typing import Optional, Any, Union
 
 
 def is_valid_object_id(value: Any) -> bool:
@@ -29,7 +30,7 @@ def is_valid_object_id(value: Any) -> bool:
     return False
 
 
-def to_object_id(value: Union[str, ObjectId]) -> ObjectId:
+def to_object_id(value: str | ObjectId) -> ObjectId:
     """
     Convert string or ObjectId to ObjectId.
 
@@ -49,7 +50,7 @@ def to_object_id(value: Union[str, ObjectId]) -> ObjectId:
     raise ValueError(f"Invalid ObjectId: {value}")
 
 
-def ensure_string_id(value: Union[str, ObjectId, None]) -> Optional[str]:
+def ensure_string_id(value: str | ObjectId | None) -> str | None:
     """
     Convert ObjectId or string to string representation.
 
@@ -68,7 +69,7 @@ def ensure_string_id(value: Union[str, ObjectId, None]) -> Optional[str]:
     return str(value)
 
 
-def serialize_doc(doc: dict, id_fields: list[str] = None) -> dict:
+def serialize_doc(doc: dict, id_fields: list[str] | None = None) -> dict:
     """
     Serialize a MongoDB document by converting ObjectIds to strings.
 

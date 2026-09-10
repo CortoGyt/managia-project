@@ -1,6 +1,5 @@
 class AIModelFactoryError(Exception):
     """Exception de base pour les erreurs liées à la Factory."""
-    pass
 
 class ModelNotFoundError(AIModelFactoryError):
     """Levée lorsqu'un modèle demandé n'existe pas en base de données."""

@@ -1,7 +1,10 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
-from datetime import datetime, timezone, timedelta
 from bson import ObjectId
-from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
+
+from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
+
 
 @pytest.mark.sessions
 class TestSessionManagement:

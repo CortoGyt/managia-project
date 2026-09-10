@@ -21,11 +21,9 @@ Execution order: Group → Session → Auth → CSV → Middleware → Organisme
 See PHASE_3_ENDPOINT_TEST_SCOPE.md for detailed scope.
 """
 
-import pytest
-from fastapi.testclient import TestClient
-from datetime import datetime
-from app.utils.id_utils import to_object_id
+from datetime import datetime, timezone
 
+from app.utils.id_utils import to_object_id
 
 # =============================================================================
 # Phase 3.1: GROUP ENDPOINTS
@@ -134,7 +132,7 @@ class TestSessionEndpoints:
 
     def test_create_session_returns_string_ids(self, authenticated_client, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """POST /sessions/create_session should return session with _id as string."""
-        from datetime import datetime, timedelta
+        from datetime import timedelta
 
         # First create a test group
         created_group = db_group_factory(name="Test Group for Session", organism_id=org_id_str)
@@ -144,7 +142,7 @@ class TestSessionEndpoints:
         formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
         formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
 
-        start = datetime.utcnow()
+        start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
         response = authenticated_client.post(
@@ -169,7 +167,7 @@ class TestSessionEndpoints:
 
     def test_get_session_by_id_returns_string_ids(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """GET /sessions/get/{session_id} should return all IDs as strings."""
-        from datetime import datetime, timedelta
+        from datetime import timedelta
 
         # Create a test group first
         created_group = db_group_factory(name="Test Group 2", organism_id=org_id_str)
@@ -178,7 +176,7 @@ class TestSessionEndpoints:
         formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
         formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
 
-        start = datetime.utcnow()
+        start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
         # Create a test session with correct fields
@@ -208,7 +206,7 @@ class TestSessionEndpoints:
 
     def test_update_session_with_invalid_organism_id_returns_400(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """PUT /sessions/update/{sid} with valid data should succeed."""
-        from datetime import datetime, timedelta
+        from datetime import timedelta
 
         # Create a test group first
         created_group = db_group_factory(name="Test Group 3", organism_id=org_id_str)
@@ -217,7 +215,7 @@ class TestSessionEndpoints:
         formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
         formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
 
-        start = datetime.utcnow()
+        start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
         # Create a test session with correct fields
@@ -311,7 +309,7 @@ class TestCSVImportEndpoints:
     def test_import_valid_csv_returns_created_users_with_string_ids(self, authenticated_client, csv_valid, org_id_str):
         """POST /users/import/process with valid CSV should process successfully."""
         import io
-        from fastapi import UploadFile
+
 
         # Create a BytesIO object from CSV content
         csv_bytes = csv_valid.encode()

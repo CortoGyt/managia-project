@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Security
 from app.api.dependencies import get_current_user
-from app.models.usage_model import UserGlobalUsage
-from app.crud.usage_crud import UsageCRUD
 from app.core.logger import get_logger
+from app.crud.usage_crud import UsageCRUD
+from app.models.usage_model import UserGlobalUsage
+from fastapi import APIRouter, Security
 
 logger = get_logger(__name__)
 
@@ -69,8 +69,8 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
 
 @router.get("/hierarchy-filtered", response_model=dict)
 async def get_usage_by_filter(
-    filter_type: str = None,
-    filter_id: str = None,
+    filter_type: str | None = None,
+    filter_id: str | None = None,
     current_user = Security(get_current_user)
 ):
     """

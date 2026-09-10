@@ -5,10 +5,11 @@ Tests the extended _get_combined_usage() method with optional period_start/perio
 DATETIME parameters to verify correct filtering by created_at field.
 """
 
+from datetime import datetime
+
 import pytest
-from datetime import datetime, date
-from bson import ObjectId
 from app.crud.usage_crud import UsageCRUD
+from bson import ObjectId
 
 
 @pytest.mark.usage

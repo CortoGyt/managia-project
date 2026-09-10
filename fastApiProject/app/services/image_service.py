@@ -1,14 +1,12 @@
-from typing import Any, Dict, Optional, List
-from fastapi import UploadFile, HTTPException
-
-
-from app.crud.image_crud import ImageCRUD
-from app.connector.eden_client import EdenAIClient
-from app.services.base import ServiceBase
-from app.core.logger import get_logger
-from pymongo.errors import PyMongoError
-import tiktoken
 from datetime import datetime, timezone
+from typing import Any
+
+import tiktoken
+from app.connector.eden_client import EdenAIClient
+from app.core.logger import get_logger
+from app.crud.image_crud import ImageCRUD
+from app.services.base import ServiceBase
+from fastapi import HTTPException
 
 logger = get_logger(__name__)
 
@@ -51,7 +49,7 @@ class ImageService(ServiceBase):
         # 3. Insert DB
         return self.crud.insert_image_document(image_document)
 
-    async def get_images_by_user(self, email: str) -> List[Dict[str, Any]]:
+    async def get_images_by_user(self, email: str) -> list[dict[str, Any]]:
         # Wrap CRUD get_images_by_user
         return await self.crud.get_images_by_user(email)
 

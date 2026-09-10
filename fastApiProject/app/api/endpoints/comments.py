@@ -1,10 +1,7 @@
-import uuid
-from typing import List
-from fastapi import APIRouter, Security, Form, HTTPException
-
-from app.api.dependencies import get_current_user, require_roles
-from app.models.comments_model import CommentModelDisplay, CommentModel
+from app.api.dependencies import require_roles
 from app.crud.comments_crud import CommentaireCRUD
+from app.models.comments_model import CommentModel, CommentModelDisplay
+from fastapi import APIRouter, Form, HTTPException, Security
 
 router = APIRouter()
 crud = CommentaireCRUD()
@@ -26,7 +23,7 @@ async def create_commentaire(
             rating=rating,
             contenu=contenu
         )
-    except ValueError as e:
+    except ValueError:
         # This converts Pydantic validation errors into FastAPI 422 errors
         raise HTTPException(status_code=422, detail="Invalid comment data")
 
@@ -34,7 +31,7 @@ async def create_commentaire(
     return crud.add_comment(commentaire_data)
 
 
-@router.get("/", response_model=List[CommentModelDisplay])
+@router.get("/", response_model=list[CommentModelDisplay])
 async def read_commentaires(current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Returns CommentModelDisplay list scoped by user role:

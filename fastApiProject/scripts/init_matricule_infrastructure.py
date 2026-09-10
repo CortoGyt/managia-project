@@ -11,7 +11,6 @@ Usage: python3 scripts/init_matricule_infrastructure.py
 """
 
 import sys
-import os
 from pathlib import Path
 
 # Add parent directory to path for imports
@@ -19,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.core.database import MongoAccess
 from app.core.logger import get_logger
-from pymongo import ASCENDING, UNIQUE
+from pymongo import ASCENDING
 from pymongo.errors import OperationFailure, PyMongoError
 
 logger = get_logger(__name__)
@@ -42,10 +41,10 @@ def create_indexes():
             name="unique_org_code"
         )
         print(f"✅ Created unique index on organismes_db.org_code: {result}")
-        logger.info(f"Created unique index on organismes_db.org_code")
+        logger.info("Created unique index on organismes_db.org_code")
     except OperationFailure as e:
         if "already exists" in str(e):
-            print(f"⚠️  Index already exists on organismes_db.org_code")
+            print("⚠️  Index already exists on organismes_db.org_code")
             logger.info("Index already exists on organismes_db.org_code")
         else:
             print(f"❌ Error creating index on organismes_db.org_code: {e}")
@@ -64,10 +63,10 @@ def create_indexes():
             name="org_code_initials_idx"
         )
         print(f"✅ Created index on counters_db (org_code, initials): {result}")
-        logger.info(f"Created index on counters_db (org_code, initials)")
+        logger.info("Created index on counters_db (org_code, initials)")
     except OperationFailure as e:
         if "already exists" in str(e):
-            print(f"⚠️  Index already exists on counters_db")
+            print("⚠️  Index already exists on counters_db")
             logger.info("Index already exists on counters_db")
         else:
             print(f"❌ Error creating index on counters_db: {e}")
@@ -86,6 +85,6 @@ def create_indexes():
 if __name__ == "__main__":
     try:
         create_indexes()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"\n❌ FATAL: Initialization failed: {e}")
         sys.exit(1)

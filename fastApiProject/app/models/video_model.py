@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
-from typing import Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from bson import ObjectId
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 class VideoRequest(BaseModel):
     """Schema for video generation requests."""
@@ -17,7 +18,7 @@ class VideoResponse(BaseModel):
 
     id: str = Field(alias="_id")
     prompt: str
-    video_url: Optional[str] = None
+    video_url: str | None = None
     user_email: str
     cost: float = 0.0
     tokens_in: int = 0

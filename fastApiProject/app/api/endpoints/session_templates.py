@@ -1,14 +1,13 @@
-from fastapi import APIRouter, HTTPException, Security
-
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import require_roles
+from app.models.session_model import SessionDisplay
 from app.models.session_template_model import (
+    CloneSessionTemplateRequest,
     SessionTemplateCreate,
     SessionTemplateDisplay,
     SessionTemplateUpdate,
-    CloneSessionTemplateRequest,
 )
-from app.models.session_model import SessionDisplay
 from app.services.session_template_service import SessionTemplateService
+from fastapi import APIRouter, Security
 
 router = APIRouter()
 template_service = SessionTemplateService()
@@ -49,7 +48,7 @@ async def create_template(
 
 @router.get("/", response_model=list[SessionTemplateDisplay])
 async def list_templates(
-    org_id: str = None,
+    org_id: str | None = None,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """

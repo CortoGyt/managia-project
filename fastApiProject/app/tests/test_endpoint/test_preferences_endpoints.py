@@ -3,8 +3,10 @@ API endpoint tests for preferences feature.
 Tests GET and PUT endpoints for preference management.
 """
 
-import pytest
 from datetime import datetime, timezone
+
+import pytest
+
 from fastApiProject.app.core.cache import cache
 
 

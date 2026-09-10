@@ -3,17 +3,16 @@ Unit tests for SessionTemplate CRUD operations.
 Tests pure CRUD layer without service logic or access control.
 """
 
-import pytest
-from datetime import datetime, timezone
-from bson import ObjectId
+from datetime import timezone
 
+import pytest
+from app.crud.session_templates_crud import SessionTemplateCRUD
 from app.models.session_template_model import (
-    SessionTemplateBase,
     SessionTemplateCreate,
     SessionTemplateUpdate,
     TemplateType,
 )
-from app.crud.session_templates_crud import SessionTemplateCRUD
+from bson import ObjectId
 
 
 class TestSessionTemplateCRUD:

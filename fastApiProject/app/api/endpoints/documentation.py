@@ -1,8 +1,7 @@
-from fastapi import APIRouter, HTTPException, Security
 from app.api.dependencies import get_current_user
 from app.models.documentation_model import DocDisplay
 from app.services.documentation_service import DocumentationService
-
+from fastapi import APIRouter, Security
 
 router = APIRouter()
 documentation_service = DocumentationService()

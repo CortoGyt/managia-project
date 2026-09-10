@@ -6,10 +6,10 @@ Verifies that:
 3. Duplicates are properly reported in the confirmation response
 """
 import io
-from datetime import datetime
-from bson import ObjectId
+from datetime import datetime, timezone
+
 import pytest
-from app.tests.conftest import track_users_by_email, ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST, track_users_by_email
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
             "roles": ["Formateur"],
             "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         result = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track("users", result.inserted_id)
@@ -190,7 +190,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
         "roles": ["Formateur"],
         "organism_id": ID_ORG_TEST,
         "matricule": "TEST-XX-001",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo_access.users_collection.insert_one(formateur_doc)
     doc_tracker.track("users", result.inserted_id)

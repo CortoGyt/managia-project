@@ -4,10 +4,9 @@ TransactionHelper: Reusable transaction wrapper for services needing atomicity.
 Handles MongoDB transactions with automatic fallback to non-transactional mode
 if replica set is not available. Detects replica set status once and caches result.
 """
-from pymongo.errors import OperationFailure, ConfigurationError, PyMongoError
-from fastapi import HTTPException
-
 from app.core.logger import get_logger
+from fastapi import HTTPException
+from pymongo.errors import ConfigurationError, OperationFailure, PyMongoError
 
 logger = get_logger(__name__)
 
@@ -57,7 +56,7 @@ class OptionalTransaction:
                     self.session.commit_transaction()
                     logger.debug("Transaction committed")
             except PyMongoError as e:
-                logger.exception(f"Error ending transaction: {e}")
+                logger.exception(f"Error ending transaction")
             finally:
                 self.session.end_session()
 

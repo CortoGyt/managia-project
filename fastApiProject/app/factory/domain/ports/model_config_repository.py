@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any
+from typing import Any
+
 
 class ModelConfigRepository(ABC):
     """
@@ -8,11 +9,9 @@ class ModelConfigRepository(ABC):
     """
 
     @abstractmethod
-    async def get_by_id(self, model_id: str) -> Optional[Dict[str, Any]]:
+    async def get_by_id(self, model_id: str) -> dict[str, Any] | None:
         """Récupère la config par son identifiant unique (ex: ObjectId)."""
-        pass
 
     @abstractmethod
-    async def get_by_path(self, model_path: str) -> Optional[Dict[str, Any]]:
+    async def get_by_path(self, model_path: str) -> dict[str, Any] | None:
         """Récupère la config par son chemin technique (ex: 'openai/gpt-4o')."""
-        pass

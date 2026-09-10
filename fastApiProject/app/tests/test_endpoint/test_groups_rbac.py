@@ -15,11 +15,13 @@ Affected endpoints:
 - GET /organismes/{org_id}/groups - wrapper endpoint (regression check)
 """
 
+from datetime import datetime, timezone
+
 import pytest
-from datetime import datetime
 from bson import ObjectId
-from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
+
 from fastApiProject.app.core.security import hash_password
+from fastApiProject.app.tests.conftest import ID_ORG_TEST
 
 
 @pytest.mark.groups
@@ -79,7 +81,7 @@ class TestGroupRBACWaveA:
                     "code_postal": "00001",
                     "contact": "testb@test.org",
                     "org_code": "TESTORG",
-                    "created_at": datetime.utcnow()
+                    "created_at": datetime.now(timezone.utc)
                 },
                 {
                     "_id": org_c_id,
@@ -89,7 +91,7 @@ class TestGroupRBACWaveA:
                     "code_postal": "00002",
                     "contact": "testc@test.org",
                     "org_code": "TESTORG",
-                    "created_at": datetime.utcnow()
+                    "created_at": datetime.now(timezone.utc)
                 }
             ])
             doc_tracker.track("organismes", org_b_id)
@@ -110,7 +112,7 @@ class TestGroupRBACWaveA:
                 "roles": ["Admin"],
                 "organism_id": ID_ORG_TEST,
                 "matricule": "TEST-XX-001",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("users", admin_a_id)
             created_docs["users"].append(("admin_a", admin_a_id))
@@ -128,7 +130,7 @@ class TestGroupRBACWaveA:
                 "roles": ["Admin"],
                 "organism_id": org_b_id,
                 "matricule": "TEST-XX-002",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("users", admin_b_id)
             created_docs["users"].append(("admin_b", admin_b_id))
@@ -146,7 +148,7 @@ class TestGroupRBACWaveA:
                 "roles": ["Formé"],
                 "organism_id": ID_ORG_TEST,
                 "matricule": "TEST-XX-003",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("users", forme_a_1_id)
             created_docs["users"].append(("forme_a_1", forme_a_1_id))
@@ -163,7 +165,7 @@ class TestGroupRBACWaveA:
                 "roles": ["Formé"],
                 "organism_id": ID_ORG_TEST,
                 "matricule": "TEST-XX-004",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("users", forme_a_2_id)
             created_docs["users"].append(("forme_a_2", forme_a_2_id))
@@ -181,7 +183,7 @@ class TestGroupRBACWaveA:
                 "roles": ["Formé"],
                 "organism_id": org_b_id,
                 "matricule": "TEST-XX-005",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("users", forme_b_1_id)
             created_docs["users"].append(("forme_b_1", forme_b_1_id))
@@ -199,7 +201,7 @@ class TestGroupRBACWaveA:
                 "roles": ["Formé"],
                 "organism_id": org_c_id,
                 "matricule": "TEST-XX-006",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("users", forme_c_1_id)
             created_docs["users"].append(("forme_c_1", forme_c_1_id))
@@ -212,7 +214,7 @@ class TestGroupRBACWaveA:
                 "name": "group-a-1-rbac-test",
                 "organism_id": ID_ORG_TEST,
                 "membres": [str(forme_a_1_id), str(forme_a_2_id)],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("group", group_a_1_id)
             created_docs["groups"].append(("group_a_1", group_a_1_id))
@@ -224,7 +226,7 @@ class TestGroupRBACWaveA:
                 "name": "group-a-2-rbac-test",
                 "organism_id": ID_ORG_TEST,
                 "membres": [str(forme_a_1_id)],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("group", group_a_2_id)
             created_docs["groups"].append(("group_a_2", group_a_2_id))
@@ -236,7 +238,7 @@ class TestGroupRBACWaveA:
                 "name": "group-b-1-rbac-test",
                 "organism_id": org_b_id,
                 "membres": [str(forme_b_1_id)],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("group", group_b_1_id)
             created_docs["groups"].append(("group_b_1", group_b_1_id))
@@ -248,7 +250,7 @@ class TestGroupRBACWaveA:
                 "name": "group-c-1-rbac-test",
                 "organism_id": org_c_id,
                 "membres": [],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             })
             doc_tracker.track("group", group_c_1_id)
             created_docs["groups"].append(("group_c_1", group_c_1_id))
@@ -269,7 +271,7 @@ class TestGroupRBACWaveA:
                 "group_c_1": group_c_1_id,
             }
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.skip(f"Failed to setup test data: {e}")
 
     # ========================================================================
@@ -286,9 +288,9 @@ class TestGroupRBACWaveA:
 
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
         groups = response.json()
+        group_names = {g.get("name") for g in groups if g.get("name")}
 
         # Verify that we get at least the pre-created test group
-        group_names = {g.get("name") for g in groups if g.get("name")}
         assert len(group_names) > 0, "SuperAdmin should see at least some groups"
 
     def test_admin_sees_only_own_org_groups(self, client, mongo_access, setup_multi_org_groups, doc_tracker):
@@ -309,10 +311,8 @@ class TestGroupRBACWaveA:
 
         response = client.get("/groups/all", headers=headers)
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
-        groups = response.json()
 
         # Verify that admin_a sees only their org's groups
-        group_names = {g.get("name") for g in groups if g.get("name")}
         # Should include their own org's groups (group-a-1-rbac-test, group-a-2-rbac-test)
         # and NOT include cross-org groups (group-b-1-rbac-test, etc)
 
@@ -336,7 +336,7 @@ class TestGroupRBACWaveA:
         headers = {"Authorization": f"Bearer {token}"}
 
         # Admin A tries to access ORG_B's groups via organism_id param
-        response = client.get(f"/groups/all?organism_id={str(org_b_id)}", headers=headers)
+        response = client.get(f"/groups/all?organism_id={org_b_id!s}", headers=headers)
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
         groups = response.json()
 
@@ -346,10 +346,10 @@ class TestGroupRBACWaveA:
         assert len(org_ids) <= 1, f"Admin should see groups from only one org, got org_ids: {org_ids}"
         if org_ids:
             # If any groups returned, they should be from org_a, not org_b
-            returned_org_id = list(org_ids)[0]
+            returned_org_id = next(iter(org_ids))
             assert returned_org_id == str(org_a_id), (
-                f"Admin A should see org_a groups {str(org_a_id)}, "
-                f"but got groups from org {returned_org_id} (org_b: {str(org_b_id)})"
+                f"Admin A should see org_a groups {org_a_id!s}, "
+                f"but got groups from org {returned_org_id} (org_b: {org_b_id!s})"
             )
 
     def test_forme_sees_only_member_groups(self, client, mongo_access, setup_multi_org_groups):
@@ -369,7 +369,7 @@ class TestGroupRBACWaveA:
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        response = client.get(f"/groups/{str(group_a_1_id)}", headers=headers)
+        response = client.get(f"/groups/{group_a_1_id!s}", headers=headers)
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
         group = response.json()
         assert group["name"] == "group-a-1-rbac-test"
@@ -391,7 +391,7 @@ class TestGroupRBACWaveA:
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        response = client.get(f"/groups/{str(group_b_1_id)}", headers=headers)
+        response = client.get(f"/groups/{group_b_1_id!s}", headers=headers)
         assert response.status_code == 404, (
             f"Expected 404 (not 403) for unauthorized group access, "
             f"got {response.status_code}: {response.json()}"
@@ -414,7 +414,7 @@ class TestGroupRBACWaveA:
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        response = client.get(f"/groups/{str(group_b_1_id)}", headers=headers)
+        response = client.get(f"/groups/{group_b_1_id!s}", headers=headers)
         assert response.status_code == 404, (
             f"Admin A should not see groups from ORG_B. "
             f"Expected 404, got {response.status_code}: {response.json()}"
@@ -428,7 +428,7 @@ class TestGroupRBACWaveA:
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         org_b_id = setup_multi_org_groups["org_b"]
 
-        response = client.get(f"/organismes/{str(org_b_id)}/groups", headers=headers)
+        response = client.get(f"/organismes/{org_b_id!s}/groups", headers=headers)
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
 
     def test_forme_denied_members_endpoints(self, client, mongo_access, setup_multi_org_groups):
@@ -449,14 +449,14 @@ class TestGroupRBACWaveA:
         headers = {"Authorization": f"Bearer {token}"}
 
         # Test /members endpoint
-        response_members = client.get(f"/groups/{str(group_b_1_id)}/members", headers=headers)
+        response_members = client.get(f"/groups/{group_b_1_id!s}/members", headers=headers)
         assert response_members.status_code == 404, (
             f"Expected 404 for /members on unauthorized group, "
             f"got {response_members.status_code}: {response_members.json()}"
         )
 
         # Test /members/details endpoint
-        response_details = client.get(f"/groups/{str(group_b_1_id)}/members/details", headers=headers)
+        response_details = client.get(f"/groups/{group_b_1_id!s}/members/details", headers=headers)
         assert response_details.status_code == 404, (
             f"Expected 404 for /members/details on unauthorized group, "
             f"got {response_details.status_code}: {response_details.json()}"

@@ -1,11 +1,11 @@
-from datetime import datetime, timezone, timedelta
-from bson import ObjectId
-from bson.errors import InvalidId
-from pymongo.errors import PyMongoError
-from typing import List, Dict, Any, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
+from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -30,7 +30,7 @@ class ImageCRUD(BaseCRUD):
         image_document["_id"] = res.inserted_id
         return image_document
 
-    async def get_images_by_user(self, email: str) -> List[Dict[str, Any]]:
+    async def get_images_by_user(self, email: str) -> list[dict[str, Any]]:
         try:
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
             return self._serialize_list(list(cursor))
@@ -38,7 +38,7 @@ class ImageCRUD(BaseCRUD):
             logger.error(f"Error fetching images for user: {type(e).__name__}: {e}")
             return []
 
-    def get_image_by_id(self, image_id: str) -> Optional[dict]:
+    def get_image_by_id(self, image_id: str) -> dict | None:
         return self._serialize(self._get_by_id(image_id))
 
     async def delete_image_by_id(self, image_id: str) -> dict:

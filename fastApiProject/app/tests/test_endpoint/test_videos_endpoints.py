@@ -1,6 +1,7 @@
+from datetime import datetime, timezone
+
 import pytest
-from io import BytesIO
-from datetime import datetime
+
 
 @pytest.mark.videos
 class TestVideoFlow:
@@ -52,12 +53,12 @@ class TestVideoFlow:
             "name": "Test Group Videos",
             "organism_id": formateur_org_id,
             "membres": [str(formateur_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("group", group.inserted_id)
 
         # Create session with amazon-nova-reel-1-0 in model_allocation
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session = mongo_access.sessions_collection.insert_one({
             "name": "Test Session Videos",
             "start_time": now - timedelta(hours=1),
@@ -67,7 +68,7 @@ class TestVideoFlow:
             "model_allocation": ["amazon-nova-reel-1-0"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("sessions", session.inserted_id)
 
@@ -120,7 +121,7 @@ class TestVideoFlow:
             "tokens_in": 5,
             "modelused": "video-model-1",
             "type": "video",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
 
         result = mongo_access.video_collection.insert_one(test_doc)

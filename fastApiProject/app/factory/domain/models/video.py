@@ -1,9 +1,11 @@
-from typing import Dict, Any
+from typing import Any
+
 from .base import AIModel
+
 
 class VideoModel(AIModel):
 
-    def build_payload(self, prompt: str) -> Dict[str, Any]:
+    def build_payload(self, prompt: str) -> dict[str, Any]:
         """
         Construit le payload pour l'endpoint asynchrone d'Eden AI.
         Note: Le provider est passé dans une liste et les settings utilisent le model_path.

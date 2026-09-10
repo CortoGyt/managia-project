@@ -1,10 +1,9 @@
-from typing import List
 from datetime import datetime, timezone
-from pymongo.results import DeleteResult
-import bson
 
-from app.models.organismes_model import OrganismeUpdate
+import bson
 from app.crud.base_crud import BaseCRUD
+from app.models.organismes_model import OrganismeUpdate
+from pymongo.results import DeleteResult
 
 
 class OrganismeCRUD(BaseCRUD):
@@ -47,7 +46,7 @@ class OrganismeCRUD(BaseCRUD):
             return None
         return org
 
-    def list_organismes(self) -> List[dict]:
+    def list_organismes(self) -> list[dict]:
         organismes = self._list()
         result = []
         for org in organismes:

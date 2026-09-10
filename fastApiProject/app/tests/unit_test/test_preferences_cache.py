@@ -3,8 +3,10 @@ Cache layer tests for preferences feature.
 Tests Redis caching of allowed models.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+
 from fastApiProject.app.core.cache import cache
 
 

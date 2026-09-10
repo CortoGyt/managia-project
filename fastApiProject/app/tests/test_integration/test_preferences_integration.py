@@ -3,9 +3,11 @@ Integration tests for preferences feature.
 Tests complete workflows combining multiple components.
 """
 
-import pytest
 from datetime import datetime, timezone
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
+
 from fastApiProject.app.core.cache import cache
 
 

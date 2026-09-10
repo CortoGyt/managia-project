@@ -1,5 +1,6 @@
+
 import pytest
-from io import BytesIO
+
 
 @pytest.mark.images
 class TestImageFlow:
@@ -22,8 +23,8 @@ class TestImageFlow:
 
     def test_upload_image_as_student(self, client, login_tokens, mongo_access, doc_tracker):
         """Test generating/uploading an image via the endpoint."""
-        from datetime import datetime, timedelta
-        from bson import ObjectId
+        from datetime import datetime, timedelta, timezone
+
 
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
 
@@ -38,12 +39,12 @@ class TestImageFlow:
             "name": "Test Group Images",
             "organism_id": student_org_id,
             "membres": [str(student_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("group", group.inserted_id)
 
         # Create session with dall-e-3 in model_allocation
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session = mongo_access.sessions_collection.insert_one({
             "name": "Test Session Images",
             "start_time": now - timedelta(hours=1),
@@ -53,7 +54,7 @@ class TestImageFlow:
             "model_allocation": ["dall-e-3"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("sessions", session.inserted_id)
 

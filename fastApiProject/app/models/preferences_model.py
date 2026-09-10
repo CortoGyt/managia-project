@@ -1,6 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional, List
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Preference(BaseModel):
@@ -16,14 +16,14 @@ class Preference(BaseModel):
         }
     )
 
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: str | None = Field(default=None, alias="_id")
     organism_id: str  # ObjectId as string
-    allowed_models: List[str]  # ["mistral-small", "gpt-4o-mini", "dall-e-3", "amazon-nova-reel-1-0"]
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    allowed_models: list[str]  # ["mistral-small", "gpt-4o-mini", "dall-e-3", "amazon-nova-reel-1-0"]
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class PreferenceUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    allowed_models: List[str]
+    allowed_models: list[str]

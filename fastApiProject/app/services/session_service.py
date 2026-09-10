@@ -1,12 +1,11 @@
-from datetime import datetime, timedelta
-from typing import List, Optional
-from pymongo.errors import PyMongoError
+from datetime import datetime, timezone
 
-from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate, SessionInDB
-from app.services.base import ServiceBase, TransactionHelper
-from app.core.logger import get_logger
 from app.core.exceptions import ValidationException
+from app.core.logger import get_logger
+from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
+from app.services.base import ServiceBase, TransactionHelper
 from fastapi import HTTPException, status
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -33,7 +32,7 @@ class SessionService(ServiceBase):
         self.users_col = self.get_collection("users_db")
         self.tx_helper = TransactionHelper(self.client)
 
-    def create_session(self, session_data: SessionCreate, formateur_id: Optional[str] = None, current_user=None) -> SessionDisplay:
+    def create_session(self, session_data: SessionCreate, formateur_id: str | None = None, current_user=None) -> SessionDisplay:
         """
         Create session with validation and idempotence.
 
@@ -173,8 +172,8 @@ class SessionService(ServiceBase):
                 "model_allocation": session_data.model_allocation,
                 "source_template_id": session_data.source_template_id,
                 "status": session_data.status,
-                "created_at": datetime.utcnow(),
-                "updated_at": datetime.utcnow(),
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
             }
 
             result = self.sessions_col.insert_one(session_doc, session=session_obj)
@@ -204,14 +203,14 @@ class SessionService(ServiceBase):
                 except HTTPException:
                     raise
                 except PyMongoError as e:
-                    logger.exception(f"Error creating session (non-transactional): {e}")
-                    raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
+                    logger.exception(f"Error creating session (non-transactional)")
+                    raise HTTPException(status_code=500, detail=f"Failed to create session: {e!s}")
             else:
                 # Re-raise if it's not a transaction error
                 if isinstance(tx_error, HTTPException):
                     raise
-                logger.exception(f"Error creating session: {tx_error}")
-            raise HTTPException(status_code=500, detail=f"Failed to create session: {str(tx_error)}")
+                logger.exception(f"Error creating session")
+            raise HTTPException(status_code=500, detail=f"Failed to create session: {tx_error!s}")
 
     def _get_visible_session_query(self, current_user) -> dict:
         """
@@ -229,7 +228,6 @@ class SessionService(ServiceBase):
         Returns:
             MongoDB query dict (empty = unrestricted, specific query = filtered)
         """
-        from app.models.users_model import UserDisplay
 
         roles = current_user.roles or []
         user_id = str(current_user.id)
@@ -309,15 +307,15 @@ class SessionService(ServiceBase):
 
         session = self.sessions_col.find_one(query)
         if not session:
-            logger.info(f"  → Session not found or not visible to user")
+            logger.info("  → Session not found or not visible to user")
             raise HTTPException(status_code=404, detail="Session not found")
 
-        logger.info(f"  → Session found and visible")
+        logger.info("  → Session found and visible")
         return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
     def get_all_sessions(
-        self, current_user, group_id: Optional[str] = None, status: Optional[str] = None
-    ) -> List[SessionDisplay]:
+        self, current_user, group_id: str | None = None, status: str | None = None
+    ) -> list[SessionDisplay]:
         """
         Get sessions with role-based visibility and optional filtering.
 
@@ -442,7 +440,7 @@ class SessionService(ServiceBase):
                 raise HTTPException(status_code=404, detail="Session not found")
             return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
-        update_dict["updated_at"] = datetime.utcnow()
+        update_dict["updated_at"] = datetime.now(timezone.utc)
 
         def _update_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
@@ -551,8 +549,8 @@ class SessionService(ServiceBase):
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
                 return _delete_session_logic()
             if isinstance(tx_error, PyMongoError):
-                logger.exception(f"Error deleting session {session_id}: {tx_error}")
-                raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(tx_error)}")
+                logger.exception(f"Error deleting session {session_id}")
+                raise HTTPException(status_code=500, detail=f"Failed to delete session: {tx_error!s}")
             raise
 
     def mark_session_complete(self, session_id: str) -> SessionDisplay:
@@ -581,7 +579,7 @@ class SessionService(ServiceBase):
                         {
                             "$set": {
                                 "status": "Terminé",
-                                "updated_at": datetime.utcnow(),
+                                "updated_at": datetime.now(timezone.utc),
                             }
                         },
                         return_document=True,
@@ -597,5 +595,5 @@ class SessionService(ServiceBase):
         except HTTPException:
             raise
         except PyMongoError as e:
-            logger.exception(f"Error marking session complete {session_id}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to mark session complete: {str(e)}")
+            logger.exception(f"Error marking session complete {session_id}")
+            raise HTTPException(status_code=500, detail=f"Failed to mark session complete: {e!s}")

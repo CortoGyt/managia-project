@@ -13,76 +13,8 @@ Usage:
       # Both display as "Jean Dupont" but with different matricules in dropdown/search
 """
 
+
 import pytest
-from datetime import datetime
-from bson import ObjectId
-from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
-from fastApiProject.app.core.security import hash_password
-
-
-@pytest.fixture
-def matricule_disambiguation_users(mongo_access, doc_tracker):
-    """
-    Create 2 test users with identical nom+prenom but different matricules.
-
-    Both are Formateur role in the same org/group, ensuring they appear in
-    dropdowns and search results for differentiation testing.
-
-    Returns:
-        tuple: (user1_doc, user2_doc) where each is the full MongoDB document
-               including _id (ObjectId), email, nom, prenom, matricule, etc.
-    """
-
-    # ========================================================================
-    # STEP 1: Create User 1
-    # ========================================================================
-
-    user1_data = {
-        "email": "qa.jean.dupont.001@test.com",
-        "nom": "Dupont",
-        "prenom": "Jean",
-        "matricule": "TEST-FO-DUP-001",
-        "roles": ["Formateur"],
-        "organism_id": ObjectId(ID_ORG_TEST),
-        "group_id": ObjectId(ID_GROUPE_TEST),
-        "hashed_password": hash_password("TestPassword123!"),  # pragma: allowlist secret
-        "is_active": True,
-        "is_configured": True,
-        "created_at": datetime.utcnow()
-    }
-
-    result1 = mongo_access.users_collection.insert_one(user1_data)
-    doc_tracker.track("users", result1.inserted_id)
-    user1_doc = mongo_access.users_collection.find_one({"_id": result1.inserted_id})
-
-    # ========================================================================
-    # STEP 2: Create User 2 (identical name, different matricule)
-    # ========================================================================
-
-    user2_data = {
-        "email": "qa.jean.dupont.002@test.com",
-        "nom": "Dupont",
-        "prenom": "Jean",
-        "matricule": "TEST-FO-DUP-002",
-        "roles": ["Formateur"],
-        "organism_id": ObjectId(ID_ORG_TEST),
-        "group_id": ObjectId(ID_GROUPE_TEST),
-        "hashed_password": hash_password("TestPassword123!"),  # pragma: allowlist secret
-        "is_active": True,
-        "is_configured": True,
-        "created_at": datetime.utcnow()
-    }
-
-    result2 = mongo_access.users_collection.insert_one(user2_data)
-    doc_tracker.track("users", result2.inserted_id)
-    user2_doc = mongo_access.users_collection.find_one({"_id": result2.inserted_id})
-
-    # ========================================================================
-    # STEP 3: Return both documents
-    # ========================================================================
-
-    return (user1_doc, user2_doc)
-
 
 # ============================================================================
 # SMOKE TEST

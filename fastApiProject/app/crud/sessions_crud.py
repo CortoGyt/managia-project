@@ -1,7 +1,6 @@
-from typing import List
 
-from app.models.session_model import SessionBase, SessionUpdate
 from app.crud.base_crud import BaseCRUD
+from app.models.session_model import SessionBase, SessionUpdate
 
 
 class SessionCRUD(BaseCRUD):
@@ -13,7 +12,7 @@ class SessionCRUD(BaseCRUD):
         doc = session_data.model_dump(by_alias=False)
         return self._insert(doc)
 
-    def get_all_sessions(self, query: dict = None) -> List[dict]:
+    def get_all_sessions(self, query: dict | None = None) -> list[dict]:
         return self._list(query or {}, sort_field="start_time", sort_dir=-1)
 
     def get_session(self, session_id: str) -> dict:

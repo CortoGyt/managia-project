@@ -1,5 +1,7 @@
-from app.crud.base_crud import BaseCRUD
 from datetime import datetime
+
+from app.crud.base_crud import BaseCRUD
+
 
 class ModelCRUD(BaseCRUD):
     def __init__(self):
@@ -42,9 +44,9 @@ class ModelCRUD(BaseCRUD):
         self,
         model_id: str,
         is_active: bool,
-        disabled_reason: str = None,
-        disabled_by: str = None,
-        disabled_at: datetime = None
+        disabled_reason: str | None = None,
+        disabled_by: str | None = None,
+        disabled_at: datetime | None = None
     ):
         """
         Update is_active state for a model.

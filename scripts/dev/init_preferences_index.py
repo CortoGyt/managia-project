@@ -4,8 +4,9 @@ Migration script to create MongoDB index on preferences collection.
 Run once: python scripts/init_preferences_index.py
 """
 
-import sys
 import os
+import sys
+
 from pymongo import ASCENDING
 
 # Add project root to path
@@ -13,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, ROOT)
 
 from app.connector.connectorBDD import MongoAccess
+
 
 def main():
     try:
@@ -31,7 +33,7 @@ def main():
 
         print("\n✅ Migration complete!")
         return 0
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f" Error creating index: {e}")
         return 1
 

@@ -6,15 +6,14 @@ Includes:
 - System settings management
 """
 
-from typing import List
-from fastapi import APIRouter, Depends, status, HTTPException
 
-from app.api.dependencies import get_current_user, require_roles
-from app.models.users_model import UserDisplay
-from app.services.admin_service import AdminService
-from app.core.logger import get_logger
+from app.api.dependencies import require_roles
 from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.core.exceptions import AppException, ValidationException
+from app.core.logger import get_logger
+from app.models.users_model import UserDisplay
+from app.services.admin_service import AdminService
+from fastapi import APIRouter, Depends, HTTPException, status
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -25,7 +24,7 @@ def get_admin_service() -> AdminService:
     return AdminService()
 
 
-@router.get("/models-config", response_model=List[dict])
+@router.get("/models-config", response_model=list[dict])
 async def get_models_config(
     current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
     admin_service: AdminService = Depends(get_admin_service)

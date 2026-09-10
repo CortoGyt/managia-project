@@ -2,10 +2,15 @@
 Unit tests for OrganismeService business logic layer.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from fastApiProject.app.services.organisme_service import OrganismeService, organisme_service
-from fastApiProject.app.models.organismes_model import Organisme, OrganismeUpdate
+
+from fastApiProject.app.models.organismes_model import OrganismeUpdate
+from fastApiProject.app.services.organisme_service import (
+    OrganismeService,
+    organisme_service,
+)
 
 
 @pytest.mark.services
@@ -30,9 +35,8 @@ class TestOrganismeService:
 
     # --- CREATE SERVICE TESTS ---
 
-    @patch('app.services.organisme_service.preferences_service')
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_create_organisme_calls_crud(self, mock_crud_class, mock_pref_service, service, valid_org_dict):
+    def test_create_organisme_calls_crud(self, mock_crud_class, service, valid_org_dict):
         """Verify create_organisme calls CRUD layer."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -64,10 +68,10 @@ class TestOrganismeService:
         """Verify service propagates CRUD exceptions."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.create_organisme.side_effect = Exception("DB Error")
+        mock_crud_instance.create_organisme.side_effect = RuntimeError("DB Error")
 
         service.crud = mock_crud_instance
-        with pytest.raises(Exception):
+        with pytest.raises(RuntimeError):
             service.create_organisme(valid_org_dict)
 
     # --- GET SERVICE TESTS ---
@@ -152,7 +156,7 @@ class TestOrganismeService:
 
         service.crud = mock_crud_instance
         update_data = OrganismeUpdate(nom=None)  # Only None values
-        result = service.update_organisme("123", update_data)
+        service.update_organisme("123", update_data)
 
         # Should return existing org without updating
         mock_crud_instance.get_organisme.assert_called()
@@ -194,10 +198,10 @@ class TestOrganismeService:
         """Verify service handles CRUD exceptions properly."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.list_organismes.side_effect = Exception("DB Connection Error")
+        mock_crud_instance.list_organismes.side_effect = RuntimeError("DB Connection Error")
 
         service.crud = mock_crud_instance
-        with pytest.raises(Exception):
+        with pytest.raises(RuntimeError):
             service.list_organismes()
 
     # --- SINGLETON TEST ---

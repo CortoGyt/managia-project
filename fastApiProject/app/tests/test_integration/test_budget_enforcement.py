@@ -9,16 +9,13 @@ Tests verify that:
 5. Normal requests (well under budget) work without budget headers
 """
 
-import pytest
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
-from bson import ObjectId
-from starlette.testclient import TestClient
+from unittest.mock import AsyncMock, patch
 
-from app.models.users_model import UserDisplay
+import pytest
 from app.core.security import hash_password
+from app.models.users_model import UserDisplay
 from app.tests.conftest import ID_ORG_TEST
-
 
 # ============================================================================
 # FIXTURES
@@ -112,7 +109,7 @@ async def test_check_budget_warns_at_95_percent():
 async def test_check_budget_blocks_at_limit():
     """Budget check should raise 402 when usage >= cap."""
     from app.api.dependencies import check_budget
-    from fastapi import Response, HTTPException
+    from fastapi import HTTPException, Response
 
     test_user = UserDisplay(
         email="over@limit.example",
@@ -143,7 +140,7 @@ async def test_check_budget_blocks_at_limit():
 async def test_check_budget_blocks_over_limit():
     """Budget check should raise 402 when usage exceeds cap."""
     from app.api.dependencies import check_budget
-    from fastapi import Response, HTTPException
+    from fastapi import HTTPException, Response
 
     test_user = UserDisplay(
         email="overover@limit.example",
@@ -182,9 +179,7 @@ async def test_budget_enforcement_blocks_edenai_call_when_over_cap(
     This test verifies budget enforcement happens PRE-call to prevent
     expensive external API charges when user is over budget.
     """
-    from datetime import datetime, timezone
-    from unittest.mock import MagicMock, patch
-    from app.core.security import hash_password
+    from unittest.mock import patch
 
     # 1. Create a test user with known credentials for auth
     user_email = "budget.over.cap@test.example"
@@ -295,9 +290,7 @@ async def test_budget_enforcement_sets_warning_headers_at_95_percent(
     3. Set X-Budget-Remaining header with correct remaining amount
     4. EdenAI SHOULD be called (request is not blocked)
     """
-    from datetime import datetime, timezone
-    from unittest.mock import MagicMock, patch
-    from app.core.security import hash_password
+    from unittest.mock import patch
 
     # 1. Create a test user with known credentials
     user_email = "budget.warning@test.example"
@@ -433,9 +426,7 @@ async def test_budget_enforcement_normal_case_no_headers(
     2. NOT set any budget warning headers
     3. EdenAI SHOULD be called (request is not blocked)
     """
-    from datetime import datetime, timezone
-    from unittest.mock import MagicMock, patch
-    from app.core.security import hash_password
+    from unittest.mock import patch
 
     # 1. Create a test user with known credentials
     user_email = "budget.normal@test.example"

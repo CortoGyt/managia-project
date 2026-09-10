@@ -1,7 +1,6 @@
-import os
-from typing import Optional, Dict, Any
-
 import logging
+import os
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -9,18 +8,18 @@ logger = logging.getLogger(__name__)
 class SESMailer:
     """Simple wrapper around boto3 SES client exposing `send_email(to, subject, html, from_addr)`.
 
-    This is intentionally minimal — it returns the boto3 response dict on success
+    This is intentionally minimal   it returns the boto3 response dict on success
     and raises on error.
     """
 
-    def __init__(self, region: Optional[str] = None, source: Optional[str] = None):
+    def __init__(self, region: str | None = None, source: str | None = None):
         import boto3
 
         self.region = region or os.getenv("AWS_REGION")
         self.source = source or os.getenv("SES_FROM_EMAIL") or f"no-reply@{os.getenv('MAIL_HOST_IP','127.0.0.1')}"
         self.client = boto3.client("ses", region_name=self.region)
 
-    def send_email(self, to: str, subject: str, html: str, from_addr: Optional[str] = None, timeout: int = 10) -> Dict[str, Any]:
+    def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None, timeout: int = 10) -> dict[str, Any]:
         from botocore.exceptions import ClientError
 
         source = from_addr or self.source

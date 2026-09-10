@@ -1,4 +1,3 @@
-import os
 
 
 def test_mailservice_send_invite(monkeypatch):

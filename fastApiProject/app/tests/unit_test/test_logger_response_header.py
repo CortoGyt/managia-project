@@ -1,5 +1,7 @@
 import pytest
+
 from fastApiProject.app.core.logger import request_id_var
+
 
 @pytest.mark.asyncio
 async def test():

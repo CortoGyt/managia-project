@@ -1,5 +1,5 @@
-import io
-from datetime import datetime
+from datetime import datetime, timezone
+
 from bson import ObjectId
 
 
@@ -16,7 +16,7 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
         "code_postal": "00000",
         "contact": "contact@test.org",
         "org_code": "TESTORG",
-        "created_at": datetime.utcnow()
+        "created_at": datetime.now(timezone.utc)
     }
     res = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res.inserted_id)
@@ -55,7 +55,7 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
         "is_active": True,
         "organism_id": ObjectId(org_id),
         "matricule": "TEST-XX-001",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     res_user = mongo_access.users_collection.insert_one(formateur_doc)
     doc_tracker.track('users', res_user.inserted_id)

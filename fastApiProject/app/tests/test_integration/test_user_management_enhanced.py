@@ -2,10 +2,7 @@
 Test for enhanced user management endpoint with organization and group details.
 """
 
-import pytest
 import json
-from datetime import datetime
-from bson import ObjectId
 
 
 def test_enhanced_endpoint_returns_organism_and_group_fields(
@@ -40,13 +37,13 @@ def test_enhanced_endpoint_returns_organism_and_group_fields(
         assert isinstance(user["group_names"], list), "group_names should be a list"
 
     print("\n[OK] All users have enhanced fields:")
-    print(f"   - organism_name: Present in all users")
-    print(f"   - group_names: Present in all users (as list)")
+    print("   - organism_name: Present in all users")
+    print("   - group_names: Present in all users (as list)")
 
     # Log details for first user
     if resp_json:
         first_user = resp_json[0]
-        print(f"\nFirst user details:")
+        print("\nFirst user details:")
         print(f"   Email: {first_user['email']}")
         print(f"   Roles: {first_user['roles']}")
         print(f"   Organization: {first_user['organism_name']}")

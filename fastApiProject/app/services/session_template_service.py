@@ -1,17 +1,16 @@
-from typing import List, Optional
-from datetime import datetime, timedelta
+from datetime import timedelta
 
+from app.core.exceptions import ValidationException
+from app.core.logger import get_logger
+from app.crud.session_templates_crud import SessionTemplateCRUD
+from app.models.session_model import SessionCreate, SessionDisplay
 from app.models.session_template_model import (
+    CloneSessionTemplateRequest,
     SessionTemplateCreate,
     SessionTemplateDisplay,
     SessionTemplateUpdate,
-    CloneSessionTemplateRequest,
 )
-from app.models.session_model import SessionCreate, SessionDisplay
-from app.crud.session_templates_crud import SessionTemplateCRUD
 from app.services.session_service import SessionService
-from app.core.logger import get_logger
-from app.core.exceptions import ValidationException
 from fastapi import HTTPException, status
 
 logger = get_logger(__name__)
@@ -31,7 +30,7 @@ class SessionTemplateService:
         self.crud = SessionTemplateCRUD()
         self.session_service = SessionService()
 
-    def _get_visible_templates_query(self, current_user, requested_org_id: str = None) -> dict:
+    def _get_visible_templates_query(self, current_user, requested_org_id: str | None = None) -> dict:
         """
         Build MongoDB query for visible templates based on user role.
 
@@ -73,7 +72,7 @@ class SessionTemplateService:
             else:
                 # All orgs: return all templates (global + all private)
                 query = {}
-                logger.debug(f"  SuperAdmin seeing all templates")
+                logger.debug("  SuperAdmin seeing all templates")
         else:
             # Admin/Formateur: see global + their org only
             query = {"$or": [{"organization_id": None}, {"organization_id": current_org}]}
@@ -147,8 +146,8 @@ class SessionTemplateService:
         return SessionTemplateDisplay(**template_doc)
 
     def get_all_templates(
-        self, current_user, org_id: str = None
-    ) -> List[SessionTemplateDisplay]:
+        self, current_user, org_id: str | None = None
+    ) -> list[SessionTemplateDisplay]:
         """
         List all visible templates (global + org-scoped) respecting access control.
 

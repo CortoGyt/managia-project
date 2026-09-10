@@ -3,8 +3,10 @@ CRUD layer tests for preferences feature.
 Tests database operations for preference documents.
 """
 
-import pytest
 from datetime import datetime, timezone
+
+import pytest
+
 from fastApiProject.app.crud.preferences_crud import preferences_crud
 
 

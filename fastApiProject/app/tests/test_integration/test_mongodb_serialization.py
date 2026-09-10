@@ -9,9 +9,8 @@ Four explicit test targets:
 4. ServiceBase inheritance verification (all services initialized)
 """
 
+
 import pytest
-import json
-from typing import Any, Dict
 from bson import ObjectId
 from pymongo.errors import OperationFailure
 
@@ -44,8 +43,8 @@ class TestObjectIdRoundTrip:
     @pytest.mark.asyncio
     async def test_group_api_objectid_serialization(self, authenticated_client, db_group_factory, org_id_str, doc_tracker):
         """Create group via service, verify _id is string in API response."""
-        from app.services.group_service import GroupService
         from app.models.group_model import GroupCreate
+        from app.services.group_service import GroupService
 
         group_service = GroupService()
         group_create = GroupCreate(name="Test Group", organism_id=org_id_str)
@@ -70,11 +69,12 @@ class TestObjectIdRoundTrip:
     @pytest.mark.asyncio
     async def test_session_api_objectid_serialization(self, authenticated_client, db_session_factory, org_id_str, mongo_access, doc_tracker):
         """Create session via service, verify _id and related IDs are strings."""
-        from app.services.session_service import SessionService
-        from app.services.group_service import GroupService
+        from datetime import datetime, timedelta, timezone
+
         from app.models.group_model import GroupCreate
         from app.models.session_model import SessionCreate
-        from datetime import datetime, timedelta
+        from app.services.group_service import GroupService
+        from app.services.session_service import SessionService
 
         # First create a group (required for session)
         group_service = GroupService()
@@ -94,7 +94,7 @@ class TestObjectIdRoundTrip:
 
         # Now create a session with proper SessionCreate model
         session_service = SessionService()
-        start_time = datetime.utcnow()
+        start_time = datetime.now(timezone.utc)
         end_time = start_time + timedelta(hours=2)
 
         # Get a valid formateur_id from the database
@@ -144,11 +144,11 @@ class TestObjectIdRoundTrip:
         doc_tracker.track("group", group["_id"])
 
         # If arrays are present, verify they contain strings
-        if "admin_ids" in group and group["admin_ids"]:
+        if group.get("admin_ids"):
             for admin_id in group["admin_ids"]:
                 assert isinstance(admin_id, str), f"admin_ids should contain strings, got {type(admin_id)}"
 
-        if "membre_ids" in group and group["membre_ids"]:
+        if group.get("membre_ids"):
             for membre_id in group["membre_ids"]:
                 assert isinstance(membre_id, str), f"membre_ids should contain strings, got {type(membre_id)}"
 
@@ -166,13 +166,14 @@ class TestTransactionFallback:
     @pytest.mark.asyncio
     async def test_session_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
         """Verify session_service handles missing replica set gracefully."""
-        from app.services.session_service import SessionService
-        from app.services.group_service import GroupService
-        from app.services.base.transaction_helper import TransactionHelper
+        from datetime import datetime, timedelta, timezone
+
         from app.models.group_model import GroupCreate
         from app.models.session_model import SessionCreate
-        from datetime import datetime, timedelta
-        from pymongo.errors import OperationFailure, ServerSelectionTimeoutError
+        from app.services.base.transaction_helper import TransactionHelper
+        from app.services.group_service import GroupService
+        from app.services.session_service import SessionService
+        from pymongo.errors import ServerSelectionTimeoutError
 
         session_service = SessionService()
         helper = TransactionHelper(mongo_access_session.client)
@@ -209,7 +210,7 @@ class TestTransactionFallback:
                 formateur_id = str(formateur_user["_id"]) if formateur_user else str(ObjectId())
 
                 # Verify service still creates sessions without replica set
-                start_time = datetime.utcnow()
+                start_time = datetime.now(timezone.utc)
                 end_time = start_time + timedelta(hours=2)
 
                 session_create = SessionCreate(
@@ -239,15 +240,15 @@ class TestTransactionFallback:
 
                 assert result is not None, "Session creation should succeed even without replica set"
         except (OperationFailure, ServerSelectionTimeoutError) as e:
-            # Replica set check or connection failed — skip this test
+            # Replica set check or connection failed   skip this test
             pytest.skip(f"Replica set unavailable or connection failed: {e}")
 
     @pytest.mark.asyncio
     async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
         """Verify group_service handles missing replica set gracefully."""
-        from app.services.group_service import GroupService
-        from app.services.base.transaction_helper import TransactionHelper
         from app.models.group_model import GroupCreate
+        from app.services.base.transaction_helper import TransactionHelper
+        from app.services.group_service import GroupService
 
         group_service = GroupService()
         helper = TransactionHelper(mongo_access_session.client)
@@ -264,7 +265,7 @@ class TestTransactionFallback:
                 result = group_service.create_group(group_create)
                 assert result is not None, "Group creation should succeed even without replica set"
                 group_created = True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.skip(f"Replica set check failed: {e}")
 
         # Track OUTSIDE try/except - so extraction failures are real test failures, not skips
@@ -405,17 +406,17 @@ class TestServiceBaseInheritance:
                     if module_name == 'redis_service':
                         continue
                     failures.append(f"{module_name}: No ServiceBase subclass found")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 failures.append(f"{module_name}: {type(e).__name__}: {e}")
 
-        assert not failures, f"Service inheritance failures:\n" + "\n".join(failures)
+        assert not failures, "Service inheritance failures:\n" + "\n".join(failures)
 
     def test_all_services_initialize_super(self):
         """Verify all service instances have db and client attributes initialized."""
-        from app.services.user_service import UserService
         from app.services.group_service import GroupService
-        from app.services.session_service import SessionService
         from app.services.preferences_service import PreferencesService
+        from app.services.session_service import SessionService
+        from app.services.user_service import UserService
 
         # Services that don't require dependency injection
         service_classes = [
@@ -445,17 +446,17 @@ class TestServiceBaseInheritance:
                     failures.append(f"{service_class.__name__}: self.db is None")
                 elif instance.client is None:
                     failures.append(f"{service_class.__name__}: self.client is None")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 failures.append(f"{service_class.__name__}: {type(e).__name__}: {e}")
 
-        assert not failures, f"Service initialization failures:\n" + "\n".join(failures)
+        assert not failures, "Service initialization failures:\n" + "\n".join(failures)
 
     def test_crud_classes_inherit_basecrud(self):
         """Verify all CRUD classes inherit from BaseCRUD and call super().__init__()."""
         from app.crud.base_crud import BaseCRUD
-        from app.crud.users_crud import UserCRUD
         from app.crud.group_crud import GroupCRUD
         from app.crud.sessions_crud import SessionCRUD
+        from app.crud.users_crud import UserCRUD
 
         crud_classes = [
             UserCRUD,
@@ -479,10 +480,10 @@ class TestServiceBaseInheritance:
                     failures.append(f"{crud_class.__name__}: missing self.mongo_access")
                 elif instance.db is None:
                     failures.append(f"{crud_class.__name__}: self.db is None")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 failures.append(f"{crud_class.__name__}: {type(e).__name__}: {e}")
 
-        assert not failures, f"CRUD inheritance failures:\n" + "\n".join(failures)
+        assert not failures, "CRUD inheritance failures:\n" + "\n".join(failures)
 
 
 # ============================================================================

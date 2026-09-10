@@ -1,10 +1,9 @@
 import os
-from typing import Optional
 
-from dotenv import dotenv_values
-from pydantic import SecretStr, ConfigDict
-from pydantic_settings import BaseSettings
 from app.core.logger import get_logger
+from dotenv import dotenv_values
+from pydantic import ConfigDict, SecretStr
+from pydantic_settings import BaseSettings
 
 logger = get_logger(__name__)
 
@@ -85,7 +84,7 @@ class Settings(BaseSettings):
     # Redis configuration for caching and import preview
     REDIS_HOST: str = os.getenv("REDIS_HOST", "redis")
     REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
-    REDIS_PASSWORD: Optional[str] = os.getenv("REDIS_PASSWORD")
+    REDIS_PASSWORD: str | None = os.getenv("REDIS_PASSWORD")
     REDIS_DB: int = int(os.getenv("REDIS_DB", "0"))
 
     @property
@@ -100,10 +99,10 @@ class Settings(BaseSettings):
     REDIS_SESSION_CACHE_TTL: int = 300    # 5 minutes for session cache
     REDIS_GROUP_CACHE_TTL: int = 300      # 5 minutes for group cache
 
-    EDEN_API_KEY: Optional[str] = os.getenv("EDEN_API_KEY")
+    EDEN_API_KEY: str | None = os.getenv("EDEN_API_KEY")
 
-    SUPERADMIN_EMAIL: Optional[str] = os.getenv("SUPERADMIN_EMAIL")
-    SUPERADMIN_PASSWORD: Optional[str] = os.getenv("SUPERADMIN_PASSWORD")
+    SUPERADMIN_EMAIL: str | None = os.getenv("SUPERADMIN_EMAIL")
+    SUPERADMIN_PASSWORD: str | None = os.getenv("SUPERADMIN_PASSWORD")
 
     # OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
     # OPENAI_ORG: Optional[str] = os.getenv("OPENAI_ORG")
@@ -119,7 +118,7 @@ class Settings(BaseSettings):
     EDEN_VIDEO_MODEL_DEFAULT: str = "video/generation/openai/sora"
 
     #Hebegerement des images :
-    IMGBB_API_KEY: Optional[str] = os.getenv("IMGBB_API_KEY")
+    IMGBB_API_KEY: str | None = os.getenv("IMGBB_API_KEY")
 
     model_config = ConfigDict(extra="allow", env_file=".env")
 

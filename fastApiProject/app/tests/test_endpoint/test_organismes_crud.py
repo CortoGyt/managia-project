@@ -4,7 +4,6 @@ Tests all CRUD operations, validation, security, and default preferences creatio
 """
 
 import pytest
-from fastApiProject.app.models.organismes_model import Organisme, OrganismeUpdate
 from app.utils.id_utils import to_object_id
 
 
@@ -315,7 +314,6 @@ class TestOrganismeCRUD:
     def test_update_organisme_forbidden_for_formateur(self, client, formateur_headers, valid_org_data, doc_tracker):
         """Verify trainers cannot update organisations."""
         # Create as superadmin first
-        super_headers = {"Authorization": f"Bearer {None}"}  # Will fail, but shows intent
         fake_id = "000000000000000000000000"
 
         response = client.put(

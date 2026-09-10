@@ -1,12 +1,13 @@
-from typing import Dict, Type
-from app.factory.domain.models.text import TextModel
-from app.factory.domain.models.image import ImageModel
-from app.factory.domain.models.video import VideoModel
-from app.factory.domain.exceptions import ModelNotFoundError, UnsupportedModelTypeError
-from app.factory.domain.ports.model_config_repository import ModelConfigRepository
-from app.factory.domain.models.base import AIModel
-from app.core.logger import get_logger
 import inspect
+from typing import ClassVar
+
+from app.core.logger import get_logger
+from app.factory.domain.exceptions import ModelNotFoundError, UnsupportedModelTypeError
+from app.factory.domain.models.base import AIModel
+from app.factory.domain.models.image import ImageModel
+from app.factory.domain.models.text import TextModel
+from app.factory.domain.models.video import VideoModel
+from app.factory.domain.ports.model_config_repository import ModelConfigRepository
 
 logger = get_logger(__name__)
 
@@ -16,7 +17,7 @@ class AIModelFactory:
     Factory for dynamically instantiating AI models (Text, Image, Video).
     """
 
-    MODEL_MAP: Dict[str, Type[AIModel]] = {
+    MODEL_MAP: ClassVar[dict[str, type[AIModel]]] = {
         "text": TextModel,
         "image": ImageModel,
         "video": VideoModel,

@@ -8,12 +8,13 @@ This module provides consistent error handling across all endpoints, ensuring:
 - Standardized error response format
 """
 
-from typing import Optional, Any, Dict
-from fastapi import Request
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
-from app.core.logger import get_logger
+from typing import Any
+
 from app.core.exceptions import AppException
+from app.core.logger import get_logger
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 logger = get_logger(__name__)
 
@@ -26,9 +27,9 @@ class ErrorResponse:
         error_type: str,
         message: str,
         status_code: int,
-        request_id: Optional[str] = None,
-        additional_info: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        request_id: str | None = None,
+        additional_info: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """
         Format an error response.
 
@@ -172,7 +173,7 @@ def log_database_error(operation: str, collection: str, **context):
     )
 
 
-def log_file_operation(operation: str, filename: str = None, size: int = None, **context):
+def log_file_operation(operation: str, filename: str | None = None, size: int | None = None, **context):
     """
     Log file operations safely.
 

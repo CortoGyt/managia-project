@@ -3,13 +3,13 @@ import os
 import threading
 import time
 from urllib.parse import quote_plus
-from pymongo import MongoClient
-from pymongo.collection import Collection
-from pymongo.errors import PyMongoError
 
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.core.security import hash_password
+from pymongo import MongoClient
+from pymongo.collection import Collection
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -30,7 +30,7 @@ class MongoAccess:
             with cls._lock:
                 # Double-check pattern: check again inside lock
                 if cls._instance is None:
-                    cls._instance = super(MongoAccess, cls).__new__(cls)
+                    cls._instance = super().__new__(cls)
 
                     # Production safeguard #1: MONGO_HOST must be explicitly set
                     host = getattr(settings, "MONGO_HOST", None)

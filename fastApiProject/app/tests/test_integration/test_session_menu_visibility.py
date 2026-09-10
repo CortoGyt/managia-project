@@ -14,11 +14,8 @@ Time-window isolation:
 - Expired state queries at current time (after session end), confirming exclusion
 """
 
-import pytest
-from datetime import datetime, timezone, timedelta
-from typing import Dict, List, Any
 
-from fastApiProject.app.tests.test_integration.test_session_qa_scaffolding import session_qa_visibility_data
+import pytest
 
 
 @pytest.mark.sessions
@@ -51,7 +48,7 @@ class TestSessionMenuVisibilityByAllocationState:
         login_tokens,
         session_qa_visibility_data,
         role_key: str,
-        expected_visible_by_state: Dict[str, List[str]],
+        expected_visible_by_state: dict[str, list[str]],
     ):
         """
         Verify GET /sessions/available-models returns correct model types for each allocation state.
@@ -65,8 +62,6 @@ class TestSessionMenuVisibilityByAllocationState:
         # Get token and models for this role
         token = login_tokens[role_key]
         headers = {"Authorization": f"Bearer {token}"}
-        sessions = session_qa_visibility_data["admin" if role_key == "admin" else "formateur"]
-        model_ids = session_qa_visibility_data["model_ids"]
         query_timestamps = session_qa_visibility_data["query_timestamps"]
 
         # Test each allocation state

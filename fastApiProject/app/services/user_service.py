@@ -1,18 +1,21 @@
 import os
 from datetime import timedelta
-from typing import List, Optional
-from pydantic import ValidationError
-from pymongo.errors import PyMongoError
-from fastapi import HTTPException
 
-from app.services.base import ServiceBase
 from app.auth.oauth2 import create_session_token
-from app.crud.users_crud import UserCRUD
 from app.core.exceptions import ResourceNotFoundException
-from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.core.logger import get_logger
+from app.crud.users_crud import UserCRUD
+from app.models.users_model import (
+    UserCreate,
+    UserDisplay,
+    UserDisplayEnhanced,
+    UserUpdate,
+)
+from app.services.base import ServiceBase
 from app.services.mailer import DryRunMailer
 from app.utils.id_utils import to_object_id
+from fastapi import HTTPException
+from pydantic import ValidationError
 
 logger = get_logger(__name__)
 
@@ -57,7 +60,7 @@ class UserService(ServiceBase):
 
     # --- Private helpers ---
 
-    def _format_user(self, user: dict) -> Optional[UserDisplay]:
+    def _format_user(self, user: dict) -> UserDisplay | None:
         """Convert raw MongoDB doc to UserDisplay (ObjectId → str, role normalization)."""
         if not user:
             return None
@@ -71,7 +74,7 @@ class UserService(ServiceBase):
             return None
 
         # Normalize roles
-        if "roles" in user_copy and user_copy["roles"]:
+        if user_copy.get("roles"):
             user_copy["roles"] = [
                 ROLE_NORMALIZATION.get(r.lower(), r) if isinstance(r, str) else r
                 for r in user_copy["roles"]
@@ -83,7 +86,7 @@ class UserService(ServiceBase):
             logger.warning(f"Failed to build UserDisplay: {e}")
             return None
 
-    def _format_many(self, users: list) -> List[UserDisplay]:
+    def _format_many(self, users: list) -> list[UserDisplay]:
         """Format a list of raw MongoDB docs, dropping any that fail."""
         result = []
         for user in users:
@@ -92,7 +95,7 @@ class UserService(ServiceBase):
                 result.append(formatted)
         return result
 
-    def _get_user_or_none(self, email: str) -> Optional[dict]:
+    def _get_user_or_none(self, email: str) -> dict | None:
         """Return user dict or None (never raises)."""
         try:
             return self.crud.get_user_by_email(email)
@@ -101,7 +104,7 @@ class UserService(ServiceBase):
 
     # --- Role hierarchy ---
 
-    def check_role_hierarchy(self, current_roles: List[str], target_roles: List[str]):
+    def check_role_hierarchy(self, current_roles: list[str], target_roles: list[str]):
         """
         Raise 403 if current user's max role is lower than target user's max role.
 
@@ -113,13 +116,11 @@ class UserService(ServiceBase):
         current_max = -1
         for r in current_roles:
             value = ROLE_HIERARCHY.get(r, -1)
-            if value > current_max:
-                current_max = value
+            current_max = max(current_max, value)
         target_max = -1
         for r in target_roles:
             value = ROLE_HIERARCHY.get(r, -1)
-            if value > target_max:
-                target_max = value
+            target_max = max(target_max, value)
         if current_max < target_max:
             raise HTTPException(
                 status_code=403,
@@ -128,7 +129,7 @@ class UserService(ServiceBase):
 
     # --- Read operations ---
 
-    def get_all_users(self) -> List[UserDisplay]:
+    def get_all_users(self) -> list[UserDisplay]:
         users = self.crud.get_all_users()
         return self._format_many(users)
 
@@ -136,7 +137,7 @@ class UserService(ServiceBase):
         user = self.crud.get_user_by_email(email)
         return self._format_user(user)
 
-    def get_accessible_users(self, current_user_email: str) -> List[UserDisplay]:
+    def get_accessible_users(self, current_user_email: str) -> list[UserDisplay]:
         """
         Return users visible to the current user based on their role:
         - SuperAdmin  → all users
@@ -189,12 +190,11 @@ class UserService(ServiceBase):
 
         raise HTTPException(status_code=403, detail="Not authorized to view users")
 
-    def get_accessible_users_enhanced(self, current_user_email: str) -> List['UserDisplayEnhanced']:
+    def get_accessible_users_enhanced(self, current_user_email: str) -> list['UserDisplayEnhanced']:
         """
         Return accessible users with enhanced details: organization name and group names.
         Used for user management pages requiring richer context.
         """
-        from app.models.users_model import UserDisplayEnhanced
 
         # Get base accessible users
         accessible_users = self.get_accessible_users(current_user_email)
@@ -202,7 +202,6 @@ class UserService(ServiceBase):
         # Collections for lookups
         organismes_col = self.get_collection("organismes_db")
         group_col = self.get_collection("group_db")
-        users_col = self.get_collection("users_db")
 
         # Build map: user_id → group_names
         user_groups_map = {}  # user_id (string) → [group_names]
@@ -240,7 +239,7 @@ class UserService(ServiceBase):
         logger.debug(f"get_accessible_users_enhanced: Returned {len(enhanced)} users with organization and group details")
         return enhanced
 
-    def get_formaturs_by_organism(self, current_user: 'UserDisplay', organism_id: str = None) -> List[UserDisplay]:
+    def get_formaturs_by_organism(self, current_user: 'UserDisplay', organism_id: str | None = None) -> list[UserDisplay]:
         """
         Get all users with Formateur role, optionally filtered by organism_id.
 
@@ -251,7 +250,6 @@ class UserService(ServiceBase):
 
         Returns: List of UserDisplay objects with Formateur role
         """
-        from app.models.users_model import UserDisplay
 
         roles = current_user.roles or []
         current_org = current_user.organism_id

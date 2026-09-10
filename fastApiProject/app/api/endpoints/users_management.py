@@ -7,14 +7,14 @@ Formateur: Can CRUD users from the same group (group is subdivision of organism)
 Formé: No access
 """
 
-from fastapi import APIRouter, HTTPException, status, Security, Request
-from fastapi.responses import JSONResponse
+
 from app.api.dependencies import get_current_user, require_roles
-from app.services.user_service import UserService
-from app.models.users_model import UserCreate, UserDisplay, UserUpdate
-from app.core.logger import get_logger
 from app.core.audit import AuditAction, AuditResult, build_audit_log
-from typing import List
+from app.core.logger import get_logger
+from app.models.users_model import UserCreate, UserDisplay, UserUpdate
+from app.services.user_service import UserService
+from fastapi import APIRouter, Request, Security, status
+from fastapi.responses import JSONResponse
 
 router = APIRouter()
 user_service = UserService()
@@ -53,9 +53,9 @@ async def get_accessible_users(current_user: UserDisplay = Security(get_current_
     return JSONResponse(content=serialize_user_response(users))
 
 
-@router.get("/management/formaturs", response_model=List[UserDisplay])
+@router.get("/management/formaturs", response_model=list[UserDisplay])
 async def get_formaturs(
-    organism_id: str = None,
+    organism_id: str | None = None,
     current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """

@@ -16,11 +16,12 @@ VERIFICATION MATRIX:
 [OK] SessionDisplay legacy fields (optional formateur_id, end_time) still work
 """
 
-import pytest
 from datetime import datetime, timedelta, timezone
+
+import pytest
 from bson import ObjectId
-from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
-from fastApiProject.app.connector.connectorBDD import MongoAccess
+
+from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.fixture
@@ -65,7 +66,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "code_postal": "00001",
                 "contact": "testb@test.org",
                 "org_code": "TESTORG",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "_id": org_c_id,
@@ -75,7 +76,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "code_postal": "00002",
                 "contact": "testc@test.org",
                 "org_code": "TESTORG",
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             }
         ])
         doc_tracker.track("organismes", org_b_id)
@@ -101,7 +102,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "roles": ["Formateur"],
             "organism_id": ID_ORG_TEST,  # Still org_a
             "matricule": "TEST-XX-001",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("users", formateur_2_id)
         created_docs["users"].append({"email": formateur_2_email, "id": formateur_2_id})
@@ -119,7 +120,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "roles": ["Formateur"],
             "organism_id": org_b_id,  # org_b
             "matricule": "TEST-XX-002",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("users", formateur_3_id)
         created_docs["users"].append({"email": formateur_3_email, "id": formateur_3_id})
@@ -137,7 +138,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "roles": ["Admin"],
             "organism_id": org_b_id,
             "matricule": "TEST-XX-003",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("users", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
@@ -155,7 +156,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "roles": ["Formé"],
             "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-004",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("users", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
@@ -173,7 +174,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "roles": ["Formé"],
             "organism_id": org_b_id,
             "matricule": "TEST-XX-005",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("users", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
@@ -199,7 +200,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "name": "test-group-b",
             "organization_id": org_b_id,
             "membres": [str(forme_b_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("group", group_b_id)
         created_docs["groups"].append(group_b_id)
@@ -210,7 +211,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "name": "test-group-c",
             "organization_id": org_c_id,
             "membres": [str(forme_a_id)],  # forme_a crosses to group_c
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("group", group_c_id)
         created_docs["groups"].append(group_c_id)
@@ -232,7 +233,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "description": "Session in org_a, formateur_1",
                 "status": "En cours",
                 "model_allocation": ["gpt-4o-mini"],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "_id": ObjectId(),
@@ -246,7 +247,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "description": "Session in org_a, formateur_2",
                 "status": "En cours",
                 "model_allocation": ["mistral-small"],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "_id": ObjectId(),
@@ -260,7 +261,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "description": "Session in org_b, formateur_3",
                 "status": "En cours",
                 "model_allocation": ["dall-e-3"],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "_id": ObjectId(),
@@ -274,7 +275,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "description": "Session in org_c, formateur_1 (cross-org)",
                 "status": "Terminé",
                 "model_allocation": [],
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             }
         ]
 
@@ -392,10 +393,6 @@ class TestSessionVisibilityScoping:
         """
         # Get formateur_1 token
         formateur_1_email = "test.formateur@test.com"
-        from app.services.user_service import UserService
-        user_service = UserService()
-        formateur_1_user = user_service.get_user_by_email(formateur_1_email)
-
         # Need to log in as formateur_1
         # For test simplicity, use direct token generation or login endpoint
         # Let's use the existing test.formateur token from setup

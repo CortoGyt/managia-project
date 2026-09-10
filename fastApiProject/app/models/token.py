@@ -1,6 +1,5 @@
-from pydantic import BaseModel
-
 from app.models.users_model import UserDisplay
+from pydantic import BaseModel
 
 
 class Token(BaseModel):

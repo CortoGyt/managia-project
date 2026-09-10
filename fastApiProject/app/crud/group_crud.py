@@ -1,4 +1,3 @@
-from typing import List
 from datetime import datetime
 
 from app.crud.base_crud import BaseCRUD
@@ -19,7 +18,7 @@ class GroupCRUD(BaseCRUD):
         group["_id"] = str(result.inserted_id)
         return group
 
-    def list_groups(self, organism_id: str) -> List[dict]:
+    def list_groups(self, organism_id: str) -> list[dict]:
         return self._serialize_list(list(self.db.find({"organism_id": organism_id})))
 
     def delete_group(self, organism_id: str, name: str) -> bool:

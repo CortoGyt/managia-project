@@ -1,11 +1,12 @@
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
 import tiktoken
-from datetime import datetime, timezone, timedelta
-from typing import List, Dict, Any, Optional
-from fastapi import HTTPException
 from app.connector.eden_client import EdenAIClient
+from app.core.logger import get_logger
 from app.crud.video_crud import VideoCRUD
 from app.services.base import ServiceBase
-from app.core.logger import get_logger
+from fastapi import HTTPException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -41,7 +42,7 @@ class VideoService(ServiceBase):
 			created_at = created_at.replace(tzinfo=timezone.utc)
 		return (now - created_at) <= timedelta(hours=1)
 
-	async def create_pending_video(self, model_instance, prompt: str, user_email: str) -> Dict[str, Any]:
+	async def create_pending_video(self, model_instance, prompt: str, user_email: str) -> dict[str, Any]:
 		eden_res = await self.edenai_client.call_factory_model(model_instance, prompt)
 		public_id = eden_res.get("public_id")
 		if not public_id:
@@ -82,10 +83,10 @@ class VideoService(ServiceBase):
 		except (TimeoutError, ValueError, RuntimeError, TypeError, KeyError) as e:
 			logger.error(f"Critical background task error: {type(e).__name__} - {e}")
 
-	async def get_videos_by_user(self, user_email: str) -> List[Dict[str, Any]]:
+	async def get_videos_by_user(self, user_email: str) -> list[dict[str, Any]]:
 		return await self.crud.get_videos_by_user(user_email)
 
-	async def get_all_videos(self, user_email: str = None, sort_by: str = "created_at", sort_direction: str = "desc") -> List[Dict[str, Any]]:
+	async def get_all_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc") -> list[dict[str, Any]]:
 		return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
 
 	def _check_media_access(self, resource: dict, current_user, action: str = "access") -> None:
@@ -116,7 +117,7 @@ class VideoService(ServiceBase):
 
 		raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
 
-	async def delete_video_by_id(self, video_id: str, current_user) -> Dict[str, str]:
+	async def delete_video_by_id(self, video_id: str, current_user) -> dict[str, str]:
 		video = self.crud.get_video_by_id(video_id)
 		if not video:
 			return {"message": "Video not found"}

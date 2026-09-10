@@ -1,21 +1,35 @@
 import os
-from datetime import datetime, timezone
-from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Security, BackgroundTasks, Query, Request, Body, Response
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-
-from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, validate_model_rights, check_budget
-from app.core.rate_limit import RATE_LIMIT_DATA_OPS
-from app.models.video_model import VideoRequest, VideoResponse
-from app.services.video_service import VideoService
+from app.api.dependencies import (
+    check_budget,
+    get_current_user,
+    require_roles,
+    validate_model_allowed,
+    validate_model_rights,
+)
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 # Imports Factory
-from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
-from app.factory.domain.factory.ai_model_factory import AIModelFactory
+from app.factory.infrastructure.mongo_config_repository import (
+    MongoModelConfigRepository,
+)
+from app.models.video_model import VideoRequest, VideoResponse
+from app.services.video_service import VideoService
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Body,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    Security,
+)
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -34,10 +48,10 @@ video_service = VideoService(edenai_client)
 config_repo = MongoModelConfigRepository()
 factory = AIModelFactory(config_repo)
 
-@router.get("/", response_model=List[VideoResponse])
+@router.get("/", response_model=list[VideoResponse])
 async def get_videos(
-    user_email: Optional[str] = Query(None),
-    sort: Optional[str] = Query("created_at"),
+    user_email: str | None = Query(None),
+    sort: str | None = Query("created_at"),
     current_user = Security(get_current_user)
 ):
     """
@@ -131,7 +145,7 @@ async def generate_video_endpoint(
         # Re-raise HTTP exceptions (403, 404, etc.) as-is
         raise
 
-@router.get("/user-videos/", response_model=List[VideoResponse])
+@router.get("/user-videos/", response_model=list[VideoResponse])
 async def get_user_videos(current_user = Security(get_current_user)):
     """
     Récupère l'historique des vidéos générées par l'utilisateur connecté.

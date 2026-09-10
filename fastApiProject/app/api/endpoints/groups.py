@@ -1,9 +1,7 @@
-from fastapi import APIRouter, HTTPException, Security
-
 from app.api.dependencies import require_roles
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.services.group_service import GroupService
-
+from fastapi import APIRouter, Security
 
 router = APIRouter()
 group_service = GroupService()
@@ -28,7 +26,7 @@ async def create_group(
 
 @router.get("/all", response_model=list[GroupDisplay])
 async def list_groups(
-    organism_id: str = None,
+    organism_id: str | None = None,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """

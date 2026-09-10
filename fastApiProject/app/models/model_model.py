@@ -1,4 +1,4 @@
-from typing import Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -12,4 +12,4 @@ class ModelConfigCreate(BaseModel):
     endpoint: str = Field(..., description="API endpoint URL for the provider")
     type: str = Field(..., description="Type of model: 'text', 'image', or 'video'")
     is_active: bool = Field(True, description="Whether this model is currently enabled")
-    options: Optional[dict] = Field(default_factory=dict, description="Additional provider-specific options")
+    options: dict | None = Field(default_factory=dict, description="Additional provider-specific options")

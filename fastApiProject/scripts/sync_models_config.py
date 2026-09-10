@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+
 from app.connector.connectorBDD import MongoAccess
 
 # docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/sync_models_config.py --apply
@@ -29,7 +30,7 @@ def main(dry_run=True):
         # Object format with 'models' key
         models_list = data['models']
     else:
-        print(f"ERROR: Invalid JSON structure. Expected array or dict with 'models' key")
+        print("ERROR: Invalid JSON structure. Expected array or dict with 'models' key")
         sys.exit(1)
 
     changes = 0

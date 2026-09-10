@@ -2,12 +2,11 @@
 ServiceBase: Foundation for all MongoDB services.
 Centralizes: MongoAccess initialization, ObjectId parsing, document serialization.
 """
+from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException
-
-from app.connector.connectorBDD import MongoAccess
-from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 
@@ -70,7 +69,7 @@ class ServiceBase:
                 detail=f"Invalid {label} format (must be 24-char hex string)"
             )
         except TypeError as e:
-            logger.exception(f"Type error parsing {label}: {e}")
+            logger.exception(f"Type error parsing {label}")
             raise HTTPException(status_code=500, detail="Internal error")
 
     def _parse_id_safe(self, raw_id: str) -> ObjectId | None:
@@ -89,7 +88,7 @@ class ServiceBase:
         except (InvalidId, TypeError):
             return None
 
-    def _serialize_doc(self, doc: dict, extra_id_fields: list = None) -> dict:
+    def _serialize_doc(self, doc: dict, extra_id_fields: list | None = None) -> dict:
         """Convert ObjectIds to strings in a document. Handles _id + custom ID fields.
 
         Always converts:
@@ -130,7 +129,7 @@ class ServiceBase:
 
         return doc
 
-    def _serialize_docs(self, docs: list, extra_id_fields: list = None) -> list:
+    def _serialize_docs(self, docs: list, extra_id_fields: list | None = None) -> list:
         """Batch version of _serialize_doc(). Convert ObjectIds to strings in list of docs.
 
         Args:

@@ -1,5 +1,7 @@
-import pytest
 from io import BytesIO
+
+import pytest
+
 
 @pytest.mark.csv
 class TestCSVImport:

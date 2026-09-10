@@ -1,5 +1,6 @@
+from datetime import datetime, timezone
+
 import pytest
-from datetime import datetime
 from bson import ObjectId
 
 
@@ -105,7 +106,7 @@ class TestUsageEndpoints:
 
         # Anchor on day 1 of the current month so this test never depends on
         # which month it actually runs in (a hardcoded month expires silently).
-        month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month_start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
         # Create usage records for User A (formateur) in current month
         # These records should appear when User A calls the endpoint

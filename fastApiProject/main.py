@@ -1,38 +1,49 @@
 # Ensure python-multipart is loaded FIRST before any FastAPI/Starlette initialization
 # This prevents deprecation warnings about missing multipart
-try:
-    import python_multipart
-except ImportError:
-    try:
-        from python_multipart import parse
-    except ImportError:
-        pass
 
 import os
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Depends
-from fastapi.openapi.utils import get_openapi
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.exceptions import RequestValidationError
-from dotenv import load_dotenv
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-from slowapi.errors import RateLimitExceeded
-from fastapi.responses import JSONResponse
-from app.connector.connectorBDD import MongoAccess
-from app.core.logger import get_logger
-from app.core.logger import request_id_var
-from app.core.exceptions import AppException
-from app.core.error_handler import app_exception_handler, validation_exception_handler
-from app.crud.model_crud import ModelCRUD
-from app.api.middleware import PreferenceMiddleware
 from app.api.endpoints import (
-    users, users_management, sessions, session_templates, prompts, login, documentation, pdf_maker, mails, comments,
-    image, video, facture_pdf_maker, organismes, models, usage, preferences,
-    csv_import, finalize_auth, stats, admin, groups
+    admin,
+    comments,
+    csv_import,
+    documentation,
+    facture_pdf_maker,
+    finalize_auth,
+    groups,
+    image,
+    login,
+    mails,
+    models,
+    organismes,
+    pdf_maker,
+    preferences,
+    prompts,
+    session_templates,
+    sessions,
+    stats,
+    usage,
+    users,
+    users_management,
+    video,
 )
+from app.api.middleware import PreferenceMiddleware
+from app.connector.connectorBDD import MongoAccess
+from app.core.error_handler import app_exception_handler, validation_exception_handler
+from app.core.exceptions import AppException
+from app.core.logger import get_logger, request_id_var
+from app.crud.model_crud import ModelCRUD
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 # Initialize logger
 logger = get_logger(__name__)
@@ -149,7 +160,7 @@ async def health():
                 "mongodb": "connected"
             }
         }
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Health check failed: {e}")
         return {
             "status": "unhealthy",
@@ -173,7 +184,7 @@ async def init_superadmin():
             "message": "Superadmin initialized successfully",
             "email": os.getenv("SUPERADMIN_EMAIL")
         }
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Superadmin initialization failed: {e}")
         return {
             "status": "error",
@@ -190,7 +201,7 @@ try:
     )
     app.openapi_schema = openapi_schema
     logger.info("OpenAPI schema generated successfully")
-except Exception as e:
+except Exception as e:  # noqa: BLE001
     logger.error(f"Error generating OpenAPI schema: {e}")
 
 if __name__ == "__main__":

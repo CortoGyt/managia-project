@@ -1,9 +1,11 @@
-from typing import Dict, Any
+from typing import Any
+
 from .base import AIModel
+
 
 class TextModel(AIModel):
 
-    def build_payload(self, text: str) -> Dict[str, Any]:
+    def build_payload(self, text: str) -> dict[str, Any]:
         """
         Construit le payload pour l'endpoint de génération de texte d'Eden AI.
         """

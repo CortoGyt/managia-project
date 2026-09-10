@@ -1,21 +1,20 @@
 import os
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
-from fastapi.security import OAuth2PasswordRequestForm
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-
-from app.auth.oauth2 import create_access_token
 from app.api.dependencies import get_current_user
+from app.auth.oauth2 import create_access_token
+from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.core.config import settings
+from app.core.exceptions import AuthenticationException
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
-from app.core.exceptions import AuthenticationException
-from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.models.token import Token
 from app.models.users_model import UserDisplay
 from app.services.auth_service import AuthService
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.security import OAuth2PasswordRequestForm
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 router = APIRouter()
 limiter = Limiter(

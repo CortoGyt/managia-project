@@ -7,10 +7,9 @@ Provides:
 - Cache helpers with TTL
 - Session-based transactions
 """
+
 import redis
 import redis.exceptions
-import json
-from typing import Optional, Any, Dict
 from app.core.config import settings
 from app.core.logger import get_logger
 
@@ -19,7 +18,7 @@ logger = get_logger(__name__)
 
 class RedisClient:
     """Singleton Redis connection pool"""
-    _instance: Optional[redis.Redis] = None
+    _instance: redis.Redis | None = None
 
     @classmethod
     def get_client(cls) -> redis.Redis:
@@ -56,7 +55,7 @@ def get_redis() -> redis.Redis:
 
 
 # Import preview cache operations
-def cache_import_preview(import_id: str, preview_data: str, ttl: int = None) -> bool:
+def cache_import_preview(import_id: str, preview_data: str, ttl: int | None = None) -> bool:
     """
     Cache import preview data with atomic write.
 
@@ -82,7 +81,7 @@ def cache_import_preview(import_id: str, preview_data: str, ttl: int = None) -> 
         return False
 
 
-def get_import_preview(import_id: str) -> Optional[str]:
+def get_import_preview(import_id: str) -> str | None:
     """
     Atomically get and delete import preview data (idempotence).
 
@@ -140,7 +139,7 @@ def delete_import_preview(import_id: str) -> bool:
 
 
 # General cache operations
-def cache_set(key: str, value: str, ttl: int = None, prefix: str = "cache") -> bool:
+def cache_set(key: str, value: str, ttl: int | None = None, prefix: str = "cache") -> bool:
     """
     Set cache value with TTL.
 
@@ -163,7 +162,7 @@ def cache_set(key: str, value: str, ttl: int = None, prefix: str = "cache") -> b
         return False
 
 
-def cache_get(key: str, prefix: str = "cache") -> Optional[str]:
+def cache_get(key: str, prefix: str = "cache") -> str | None:
     """
     Get cache value.
 
@@ -224,7 +223,7 @@ def cache_exists(key: str, prefix: str = "cache") -> bool:
         return False
 
 
-def cache_increment(key: str, amount: int = 1, prefix: str = "cache") -> Optional[int]:
+def cache_increment(key: str, amount: int = 1, prefix: str = "cache") -> int | None:
     """
     Increment counter in cache.
 
@@ -246,7 +245,7 @@ def cache_increment(key: str, amount: int = 1, prefix: str = "cache") -> Optiona
 
 
 # Bulk operations
-def cache_mget(keys: list, prefix: str = "cache") -> Dict[str, Optional[str]]:
+def cache_mget(keys: list, prefix: str = "cache") -> dict[str, str | None]:
     """
     Get multiple cache values.
 
@@ -272,7 +271,7 @@ def cache_mget(keys: list, prefix: str = "cache") -> Dict[str, Optional[str]]:
         return result_dict
 
 
-def cache_mset(data: Dict[str, str], ttl: int = None, prefix: str = "cache") -> bool:
+def cache_mset(data: dict[str, str], ttl: int | None = None, prefix: str = "cache") -> bool:
     """
     Set multiple cache values (without TTL per key, all share same TTL).
 

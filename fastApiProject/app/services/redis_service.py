@@ -5,18 +5,23 @@ Provides:
 - ImportPreviewService: Manages CSV import preview caching
 - CacheService: Generic caching with business logic
 """
-from typing import Optional, Dict, Any
 import json
-from datetime import datetime
-import redis.exceptions
+from typing import Any
 
-from app.core.redis_client import (
-    cache_import_preview, get_import_preview, delete_import_preview,
-    cache_set, cache_get, cache_delete, cache_exists,
-    redis_health_check, get_redis
-)
+import redis.exceptions
 from app.core.config import settings
 from app.core.logger import get_logger
+from app.core.redis_client import (
+    cache_delete,
+    cache_exists,
+    cache_get,
+    cache_import_preview,
+    cache_set,
+    delete_import_preview,
+    get_import_preview,
+    get_redis,
+    redis_health_check,
+)
 from app.models.redis_models import ImportPreviewData
 
 logger = get_logger(__name__)
@@ -39,7 +44,7 @@ class ImportPreviewService:
     def cache_preview(
         import_id: str,
         preview_data: ImportPreviewData,
-        ttl: Optional[int] = None
+        ttl: int | None = None
     ) -> bool:
         """
         Cache import preview data.
@@ -70,7 +75,7 @@ class ImportPreviewService:
             return False
 
     @staticmethod
-    def get_preview(import_id: str) -> Optional[ImportPreviewData]:
+    def get_preview(import_id: str) -> ImportPreviewData | None:
         """
         Atomically retrieve and delete import preview data (idempotence).
 
@@ -142,7 +147,7 @@ class CacheService:
     """
 
     @staticmethod
-    def set_session_cache(session_id: str, session_data: Dict[str, Any], ttl: Optional[int] = None) -> bool:
+    def set_session_cache(session_id: str, session_data: dict[str, Any], ttl: int | None = None) -> bool:
         """
         Cache session data.
 
@@ -169,7 +174,7 @@ class CacheService:
             return False
 
     @staticmethod
-    def get_session_cache(session_id: str) -> Optional[Dict[str, Any]]:
+    def get_session_cache(session_id: str) -> dict[str, Any] | None:
         """
         Retrieve cached session data.
 
@@ -209,7 +214,7 @@ class CacheService:
             return False
 
     @staticmethod
-    def set_group_cache(group_id: str, group_data: Dict[str, Any], ttl: Optional[int] = None) -> bool:
+    def set_group_cache(group_id: str, group_data: dict[str, Any], ttl: int | None = None) -> bool:
         """
         Cache group data.
 
@@ -236,7 +241,7 @@ class CacheService:
             return False
 
     @staticmethod
-    def get_group_cache(group_id: str) -> Optional[Dict[str, Any]]:
+    def get_group_cache(group_id: str) -> dict[str, Any] | None:
         """
         Retrieve cached group data.
 
@@ -290,7 +295,7 @@ class RedisHealthService:
         return redis_health_check()
 
     @staticmethod
-    def get_info() -> Dict[str, Any]:
+    def get_info() -> dict[str, Any]:
         """
         Get Redis server info.
 
@@ -313,7 +318,7 @@ class RedisHealthService:
             return {"status": "error", "error": str(e)}
 
     @staticmethod
-    def get_stats() -> Dict[str, Any]:
+    def get_stats() -> dict[str, Any]:
         """
         Get cache statistics.
 

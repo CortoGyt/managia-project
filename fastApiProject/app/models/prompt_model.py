@@ -1,7 +1,8 @@
-from typing import Optional
 from datetime import datetime, timezone
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from bson import ObjectId
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 class PromptBase(BaseModel):
     """Base validation for user prompt input."""
@@ -24,7 +25,7 @@ class PromptDisplay(PromptBase):
     modelused: str
     page: str
     type: str = "text"
-    image_name: Optional[str] = None
+    image_name: str | None = None
     cost: float = 0.0
     tokens_in: int = 0
     tokens_out: int = 0
@@ -47,8 +48,8 @@ class PromptUpdate(BaseModel):
     """Model for partial prompt updates."""
     model_config = ConfigDict(extra='forbid')
 
-    user_prompt: Optional[str] = None
-    generated_response: Optional[str] = None
+    user_prompt: str | None = None
+    generated_response: str | None = None
     # NOTE: Immutable fields (not on this model): id, user_email, modelused, page, type, image_name, cost, tokens_*, created_at
 
 
@@ -79,7 +80,7 @@ class ComparisonDisplay(BaseModel):
     responses: list[ComparisonResponse]
     page: str
     type: str = "comparison"
-    image_name: Optional[str] = None
+    image_name: str | None = None
     tokens_in: int = 0
     total_cost: float = 0.0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

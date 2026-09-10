@@ -3,8 +3,8 @@ Validateurs et utilitaires pour l'input validation.
 """
 
 import re
-from typing import Optional
-from app.core.constants import EMAIL_REGEX, PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH
+
+from app.core.constants import EMAIL_REGEX, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 
 
 def validate_email(email: str) -> bool:
@@ -24,7 +24,7 @@ def validate_email(email: str) -> bool:
     return bool(re.match(EMAIL_REGEX, email_stripped))
 
 
-def validate_password(password: str) -> tuple[bool, Optional[str]]:
+def validate_password(password: str) -> tuple[bool, str | None]:
     """
     Valide un mot de passe selon les critères de sécurité.
 

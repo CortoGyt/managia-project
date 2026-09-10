@@ -1,9 +1,11 @@
 
-import os
 import asyncio
+import os
+from typing import Any
+
 import httpx
-from typing import Optional, Dict, Any, List
 from app.core.logger import get_logger
+
 
 async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2):
     for attempt in range(max_retries):
@@ -20,7 +22,7 @@ async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2
 logger = get_logger(__name__)
 
 class EdenAIClient:
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: str | None = None):
         self.api_key = api_key or os.getenv("EDEN_API_KEY")
         if not self.api_key:
             raise ValueError("EdenAI API key is required.")
@@ -50,7 +52,7 @@ class EdenAIClient:
                 if res > 0: return res
         return 0.0
 
-    def _extract_video_url(self, data: Dict, provider: str) -> Optional[str]:
+    def _extract_video_url(self, data: dict, provider: str) -> str | None:
         """Recursively search for any key containing a video URL."""
         def find_vid(d):
             if isinstance(d, dict):
@@ -69,7 +71,7 @@ class EdenAIClient:
 
     # --- CŒUR DU CLIENT ---
 
-    async def call_factory_model(self, ai_model_instance, prompt: str) -> Dict[str, Any]:
+    async def call_factory_model(self, ai_model_instance, prompt: str) -> dict[str, Any]:
         payload = ai_model_instance.build_payload(prompt)
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
@@ -112,7 +114,7 @@ class EdenAIClient:
                 logger.info(f"   Fallback to root generated_text: '{generated_text[:50] if generated_text else 'EMPTY'}'")
 
             if not generated_text:
-                logger.warning(f"   [WARNING] NO TEXT FOUND - Searching all keys in response...")
+                logger.warning("   [WARNING] NO TEXT FOUND - Searching all keys in response...")
                 for key, value in data.items():
                     if isinstance(value, dict):
                         logger.info(f"      Key '{key}' has keys: {list(value.keys())}")
@@ -147,7 +149,7 @@ class EdenAIClient:
                 def find_image_url(d):
                     if isinstance(d, dict):
                         for k in ["image_resource_url", "image_url", "url"]:
-                            if k in d and d[k]:
+                            if d.get(k):
                                 return d[k]
                         for v in d.values():
                             res = find_image_url(v)
@@ -166,7 +168,7 @@ class EdenAIClient:
         # Fallback return
         return {"data": data, "cost": extracted_cost}
 
-    async def wait_for_video(self, public_id: str, provider: str) -> tuple[Optional[str], float]:
+    async def wait_for_video(self, public_id: str, provider: str) -> tuple[str | None, float]:
         """Poll EdenAI until video generation completes. Returns (url, cost)."""
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
 
@@ -182,7 +184,7 @@ class EdenAIClient:
                 # Check for errors in the results (even when status == "finished")
                 results = status_data.get("results", {})
                 if results and isinstance(results, dict):
-                    for provider_key, provider_result in results.items():
+                    for provider_result in results.values():
                         if isinstance(provider_result, dict):
                             # Check for error in the result
                             if provider_result.get("error"):

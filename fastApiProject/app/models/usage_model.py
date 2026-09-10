@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional
 from datetime import datetime
+
+from pydantic import BaseModel, Field
 
 
 class UsageStats(BaseModel):
@@ -18,4 +18,4 @@ class UsageStats(BaseModel):
 class UserGlobalUsage(BaseModel):
     total_cost: float = Field(..., description="Total cost across all requests in USD")
     total_requests: int = Field(..., description="Total number of AI requests made")
-    details: List[UsageStats] = Field(..., description="Per-request breakdown")
+    details: list[UsageStats] = Field(..., description="Per-request breakdown")

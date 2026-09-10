@@ -20,7 +20,7 @@ Security: Never log passwords, tokens, or sensitive content.
 """
 
 from enum import Enum
-from typing import Dict, Any, Optional
+from typing import Any
 
 
 class AuditAction(str, Enum):
@@ -66,11 +66,11 @@ class AuditResult(str, Enum):
 def build_audit_log(
     action: AuditAction,
     actor_email: str,
-    target: Optional[str] = None,
-    org_id: Optional[str] = None,
-    details: Optional[Dict[str, Any]] = None,
+    target: str | None = None,
+    org_id: str | None = None,
+    details: dict[str, Any] | None = None,
     result: AuditResult = AuditResult.SUCCESS,
-    error_reason: Optional[str] = None,
+    error_reason: str | None = None,
 ) -> str:
     """
     Build structured audit log message.

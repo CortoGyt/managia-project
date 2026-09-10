@@ -3,10 +3,6 @@ Integration tests for password validation error messages in authentication endpo
 Tests that proper error messages are returned when password doesn't meet requirements.
 """
 
-import pytest
-from bson import ObjectId
-from fastApiProject.app.core.security import hash_password
-from fastApiProject.app.crud.users_crud import UserCRUD
 
 
 class TestPasswordValidationErrors:

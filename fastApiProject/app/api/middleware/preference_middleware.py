@@ -1,14 +1,15 @@
+import re
+from typing import ClassVar
+
+from app.api.dependencies import get_user_roles_from_email
+from app.core.config import settings
+from app.core.logger import get_logger
+from app.crud.organismes_crud import OrganismeCRUD
+from app.crud.preferences_crud import preferences_crud
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from jose import JWTError, jwt
 from starlette.middleware.base import BaseHTTPMiddleware
-import re
-from jose import jwt, JWTError
-
-from app.crud.preferences_crud import preferences_crud
-from app.crud.organismes_crud import OrganismeCRUD
-from app.api.dependencies import get_user_roles_from_email
-from app.core.config import settings, load_model_config
-from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 
@@ -20,7 +21,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     """
 
     # Routes that don't require org context
-    SKIP_ROUTES = [
+    SKIP_ROUTES: ClassVar[list[str]] = [
         "/docs",
         "/openapi.json",
         "/health",
@@ -35,7 +36,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     ]
 
     # Routes that require org context
-    PROTECTED_ROUTES = [
+    PROTECTED_ROUTES: ClassVar[list[str]] = [
         "/prompts/create_prompt",  # Create conversation/prompt
         "/prompts/compare",  # Model comparison
         "/images/generate-image",  # Image generation
@@ -47,12 +48,12 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
         # 1. Handle CORS preflight requests - let FastAPI CORS middleware handle them
         if request.method == "OPTIONS":
-            logger.info(f"[OK] Skipping CORS preflight (OPTIONS) request")
+            logger.info("[OK] Skipping CORS preflight (OPTIONS) request")
             return await call_next(request)
 
         # Normalize path to remove /api prefix for route matching
         normalized_path = self._normalize_path(request.url.path)
-        logger.info(f"📍 Normalized path: {normalized_path}")
+        logger.info(f"Normalized path: {normalized_path}")
 
         # 2. Skip docs/auth routes - these don't need org context
         for skip_route in self.SKIP_ROUTES:
@@ -76,7 +77,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 logger.info(f"[AUTH] User email: {email}, roles: {roles}")
 
                 if "SuperAdmin" in roles:
-                    logger.info(f"[OK] SuperAdmin detected - bypassing org check, loading ALL models")
+                    logger.info("[OK] SuperAdmin detected - bypassing org check, loading ALL models")
                     request.state.org_id = "superadmin"
                     all_models = self._get_all_active_models(request)
                     request.state.allowed_models = all_models
@@ -115,7 +116,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 request.state.allowed_models = allowed_models
                 logger.info(f"[OK] Set request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 # INTENTIONAL: Broad catch for middleware robustness
                 # Ensures errors during org preference loading don't crash request handling
                 logger.error(f"[ERROR] Middleware error for org {org_id}: {e}")
@@ -155,7 +156,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 return email
         except JWTError as e:
             logger.warning(f"Failed to decode JWT: {str(e)[:50]}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # INTENTIONAL: Broad catch for JWT extraction fallback
             # Handle unexpected JWT parsing errors gracefully
             logger.warning(f"Error extracting email from JWT: {e}")
@@ -174,7 +175,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                     all_models.append(m.get("model_id"))
             logger.info(f"[OK] Loaded {len(all_models)} active models from DB for SuperAdmin")
             return all_models
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # INTENTIONAL: Broad catch for model loading fallback
             # Non-blocking: return empty list if DB query fails, middleware continues
             logger.error(f"Error loading all active models for SuperAdmin: {e}")
@@ -221,7 +222,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                     org_id = str(user.get("organism_id"))
                     logger.info(f"  - org_id from JWT user.organism_id: {org_id}")
                     return org_id
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # INTENTIONAL: Broad catch for JWT user lookup fallback
             # Gracefully handle any errors during JWT token processing
             logger.debug(f"Could not extract org_id from JWT: {e}")

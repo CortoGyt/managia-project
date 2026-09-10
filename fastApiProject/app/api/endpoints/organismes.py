@@ -1,22 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from typing import List
-from bson import ObjectId
-from bson.errors import InvalidId
-from pymongo.errors import PyMongoError
-from app.models.organismes_model import Organisme, OrganismeCreate, OrganismeUpdate
-from app.models.admin_assignment_model import (
-    AdminAssignmentLink, AdminAssignmentCreate, AdminAssignmentNone,
-    AdminAssignment, AdminDisplay
-)
+
 from app.api.dependencies import get_current_superadmin
-from app.models.users_model import UserDisplay
-from app.core.logger import get_logger
-from app.core.exceptions import ResourceNotFoundException
 from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.exceptions import ResourceNotFoundException
+from app.core.logger import get_logger
+from app.models.admin_assignment_model import (
+    AdminAssignmentCreate,
+    AdminAssignmentLink,
+    AdminAssignmentNone,
+    AdminDisplay,
+)
+from app.models.group_model import GroupCreate, GroupDisplay
+from app.models.organismes_model import OrganismeCreate, OrganismeUpdate
+from app.models.users_model import UserDisplay
+from app.services.group_service import GroupService
 from app.services.organisme_service import organisme_service
 from app.services.preferences_service import preferences_service
-from app.services.group_service import GroupService
-from app.models.group_model import GroupCreate, GroupDisplay
+from bson import ObjectId
+from bson.errors import InvalidId
+from fastapi import APIRouter, Depends, HTTPException
+from pymongo.errors import PyMongoError
 
 router = APIRouter()
 
@@ -132,7 +134,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             try:
                 await preferences_service.delete_org_preferences(created_org_id)
                 logger.warning(f"Rolled back preferences for org {created_org_id} after admin assignment validation failure")
-            except Exception:
+            except Exception:  # noqa: BLE001
                 # Log rollback error but don't interrupt main error handling
                 logger.error(f"Rollback failed for preferences of org {created_org_id}")
 
@@ -150,7 +152,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
     # HTTPException from service layer propagates naturally through FastAPI exception handler
 
 
-@router.get("/", response_model=List[dict])
+@router.get("/", response_model=list[dict])
 async def list_organismes(user=Depends(get_current_superadmin)):
     """
     Récupère la liste exhaustive de tous les organismes enregistrés.
@@ -310,7 +312,7 @@ async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends
     logger.info(audit_msg)
     return created
 
-@router.get("/{org_id}/groups", response_model=List[GroupDisplay])
+@router.get("/{org_id}/groups", response_model=list[GroupDisplay])
 async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """Liste les groupes d'un organisme."""
     try:
@@ -343,12 +345,11 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
         result=AuditResult.SUCCESS
     )
     logger.info(audit_msg)
-    return None
 
 
 # Admin Management Endpoints
 
-@router.get("/{org_id}/admins", response_model=List[AdminDisplay])
+@router.get("/{org_id}/admins", response_model=list[AdminDisplay])
 async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Get all admins linked to an organisation.
@@ -519,7 +520,7 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/admin-candidates", response_model=List[dict])
+@router.get("/admin-candidates", response_model=list[dict])
 async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmin)):
     """
     Get list of users eligible to be admins (with Admin role).

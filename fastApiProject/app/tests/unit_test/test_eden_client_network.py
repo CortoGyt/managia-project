@@ -1,6 +1,8 @@
-import httpx
 import asyncio
-from typing import Any, Dict
+from typing import Any
+
+import httpx
+
 from fastApiProject.app.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -15,7 +17,7 @@ class EdenAIClient:
             "Content-Type": "application/json"
         }
 
-    async def call_factory_model(self, model_instance: Any, prompt: str) -> Dict[str, Any]:
+    async def call_factory_model(self, model_instance: Any, prompt: str) -> dict[str, Any]:
         """
         Appelle EdenAI avec un mécanisme de retry pour gérer les erreurs réseau.
         """

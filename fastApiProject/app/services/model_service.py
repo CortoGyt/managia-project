@@ -1,6 +1,6 @@
+from app.core.logger import get_logger
 from app.crud.model_crud import ModelCRUD
 from app.services.base import ServiceBase
-from app.core.logger import get_logger
 
 logger = get_logger(__name__)
 

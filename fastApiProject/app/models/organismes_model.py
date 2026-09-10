@@ -1,13 +1,13 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
-from typing import Optional, List
 from datetime import datetime
+
 from app.models.admin_assignment_model import AdminAssignment
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class Organisme(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: str | None = Field(default=None, alias="_id")
     nom: str
     adresse: str
     ville: str
@@ -17,9 +17,9 @@ class Organisme(BaseModel):
         ...,
         description="Unique organization code for matricule generation (e.g., ISEN, ESTACA)"
     )
-    created_at: Optional[datetime] = None
-    admin_ids: Optional[List[str]] = Field(default_factory=list, description="List of admin user IDs linked to this organisation")
-    primary_admin_id: Optional[str] = Field(default=None, description="ObjectId of the primary admin for this organisation")
+    created_at: datetime | None = None
+    admin_ids: list[str] | None = Field(default_factory=list, description="List of admin user IDs linked to this organisation")
+    primary_admin_id: str | None = Field(default=None, description="ObjectId of the primary admin for this organisation")
 
 
 class OrganismeCreate(BaseModel):
@@ -35,17 +35,17 @@ class OrganismeCreate(BaseModel):
         ...,
         description="Unique organization code for matricule generation (e.g., ISEN, ESTACA)"
     )
-    admin_assignment: Optional[AdminAssignment] = Field(default=None, description="Optional admin assignment config")
+    admin_assignment: AdminAssignment | None = Field(default=None, description="Optional admin assignment config")
 
 
 class OrganismeUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    nom: Optional[str] = None
-    adresse: Optional[str] = None
-    ville: Optional[str] = None
-    code_postal: Optional[str] = None
-    contact: Optional[EmailStr] = None
-    org_code: Optional[str] = None
-    admin_ids: Optional[List[str]] = None
-    primary_admin_id: Optional[str] = None
+    nom: str | None = None
+    adresse: str | None = None
+    ville: str | None = None
+    code_postal: str | None = None
+    contact: EmailStr | None = None
+    org_code: str | None = None
+    admin_ids: list[str] | None = None
+    primary_admin_id: str | None = None

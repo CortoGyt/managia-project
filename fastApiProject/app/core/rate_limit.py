@@ -66,7 +66,6 @@ def apply_rate_limits(app: FastAPI, limiter) -> None:
     """
     # Note: Direct router rate limiting after inclusion is not easily available
     # Use the limiter directly in endpoint decorators instead
-    pass
 
 
 # Example usage documentation:

@@ -1,15 +1,19 @@
-from fastapi import HTTPException
 import datetime
-from pymongo.errors import PyMongoError, DuplicateKeyError
 
-from app.crud.base_crud import BaseCRUD
-from app.models.users_model import UserCreate, UserUpdate, UserInDB, DEFAULT_ROLE
-from app.core.security import verify_password, hash_password
+from app.core.error_handler import log_database_error
+from app.core.exceptions import (
+    DatabaseException,
+    DuplicateResourceException,
+    ResourceNotFoundException,
+)
 from app.core.logger import get_logger
-from app.core.exceptions import DuplicateResourceException, ResourceNotFoundException, DatabaseException
-from app.core.error_handler import log_security_event, log_database_error
-from app.utils.id_utils import to_object_id
+from app.core.security import verify_password
+from app.crud.base_crud import BaseCRUD
+from app.models.users_model import DEFAULT_ROLE, UserCreate, UserInDB, UserUpdate
 from app.utils.counter_utils import generate_matricule
+from app.utils.id_utils import to_object_id
+from fastapi import HTTPException
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 logger = get_logger(__name__)
 
@@ -36,7 +40,7 @@ class UserCRUD(BaseCRUD):
         user_data_dict["email"] = normalized_email
         user_data_dict["hashed_password"] = "PENDING"
         user_data_dict["is_active"] = False
-        user_data_dict["created_at"] = datetime.datetime.utcnow()
+        user_data_dict["created_at"] = datetime.datetime.now(datetime.timezone.utc)
 
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
             user_data_dict["roles"] = [DEFAULT_ROLE]
@@ -85,13 +89,13 @@ class UserCRUD(BaseCRUD):
             log_database_error("insert", "users_db", error="duplicate_matricule")
             raise DuplicateResourceException(
                 "Matricule",
-                log_details=f"Duplicate matricule {matricule} during user creation for email {normalized_email}: {str(e)}"
+                log_details=f"Duplicate matricule {matricule} during user creation for email {normalized_email}: {e!s}"
             )
         except PyMongoError as e:
             log_database_error("insert", "users_db", error=str(type(e).__name__))
             raise DatabaseException(
                 "User creation failed",
-                log_details=f"Error creating user: {str(e)}"
+                log_details=f"Error creating user: {e!s}"
             )
 
     def authenticate_user(self, username: str, password: str):
@@ -107,7 +111,7 @@ class UserCRUD(BaseCRUD):
             logger.warning(f"Failed login: user {normalized_email} password PENDING")
             return None
 
-        logger.debug(f"[AUTH] PASSWORD CHECK - email: {normalized_email}, password_len: {len(password)}, password_repr: {repr(password)}")
+        logger.debug(f"[AUTH] PASSWORD CHECK - email: {normalized_email}, password_len: {len(password)}, password_repr: {password!r}")
         logger.debug(f"[AUTH] HASH stored: {user['hashed_password']}")
 
         if not verify_password(password, user['hashed_password']):
@@ -117,7 +121,7 @@ class UserCRUD(BaseCRUD):
         # Convert BSON types for Pydantic compatibility
         user["_id"] = str(user["_id"])
         for field in ["organism_id", "group_id"]:
-            if field in user and user[field]:
+            if user.get(field):
                 user[field] = str(user[field])
 
         return UserInDB(**user)

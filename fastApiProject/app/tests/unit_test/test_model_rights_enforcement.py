@@ -7,14 +7,13 @@ Tests cover:
 3. Verification that Admin/SuperAdmin bypass works end-to-end
 """
 
-import pytest
-from unittest.mock import MagicMock, patch, AsyncMock
-from fastapi import HTTPException, status
-from datetime import datetime
+from datetime import datetime, timezone
+from unittest.mock import patch
 
+import pytest
 from app.api.dependencies import validate_model_rights
 from app.models.users_model import UserDisplay
-
+from fastapi import HTTPException, status
 
 # ============================================================================
 # UNIT TESTS FOR validate_model_rights()
@@ -170,10 +169,11 @@ class TestModelRightsIntegrationEndpointBlock:
         - Assert: 403 response
         - Assert: EdenAI mock was NEVER called (proves early block)
         """
-        from datetime import datetime, timedelta
-        from bson import ObjectId
-        from app.core.security import hash_password
+        from datetime import timedelta
         from uuid import uuid4
+
+        from app.core.security import hash_password
+        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.blocked.{uuid4().hex[:8]}@test.com"
@@ -189,7 +189,7 @@ class TestModelRightsIntegrationEndpointBlock:
             "is_active": True,
             "is_configured": True,
             "matricule": "TEST-BLOCK-001",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -200,14 +200,14 @@ class TestModelRightsIntegrationEndpointBlock:
             "name": "Test Group Block",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
         doc_tracker.track("group", group_id)
 
         # Create session with model A only (not model B)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session_doc = {
             "name": "Test Session Block",
             "start_time": now - timedelta(hours=1),
@@ -217,7 +217,7 @@ class TestModelRightsIntegrationEndpointBlock:
             "model_allocation": ["gpt-4o-mini"],  # Only model A
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
@@ -257,9 +257,10 @@ class TestModelRightsIntegrationEndpointBlock:
         - Assert: Success (2xx)
         - Assert: EdenAI mock WAS called (proves no block)
         """
-        from datetime import datetime, timedelta
-        from bson import ObjectId
+        from datetime import timedelta
+
         from app.core.security import hash_password
+        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
 
@@ -273,7 +274,7 @@ class TestModelRightsIntegrationEndpointBlock:
             "is_active": True,
             "is_configured": True,
             "matricule": "TEST-ALLOW-001",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -283,13 +284,13 @@ class TestModelRightsIntegrationEndpointBlock:
             "name": "Test Group Allow",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
         doc_tracker.track("group", group_id)
 
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session_doc = {
             "name": "Test Session Allow",
             "start_time": now - timedelta(hours=1),
@@ -299,7 +300,7 @@ class TestModelRightsIntegrationEndpointBlock:
             "model_allocation": ["gpt-4o-mini"],  # Model IS in allocation
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
@@ -337,10 +338,10 @@ class TestModelRightsIntegrationEndpointBlock:
         - Assert: Success (not blocked by allocation check)
         - Assert: EdenAI was called (bypass worked)
         """
-        from datetime import datetime
-        from bson import ObjectId
-        from app.core.security import hash_password
         from uuid import uuid4
+
+        from app.core.security import hash_password
+        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"admin.bypass.{uuid4().hex[:8]}@test.com"
@@ -355,7 +356,7 @@ class TestModelRightsIntegrationEndpointBlock:
             "is_active": True,
             "is_configured": True,
             "matricule": "TEST-ADMIN-BYPASS",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(admin_user)
         doc_tracker.track("users", user_result.inserted_id)
@@ -365,7 +366,7 @@ class TestModelRightsIntegrationEndpointBlock:
         pref_doc = {
             "organism_id": org_id,
             "allowed_models": ["gpt-4o-mini", "mistral-small", "dall-e-3"],
-            "updated_at": datetime.utcnow()
+            "updated_at": datetime.now(timezone.utc)
         }
         pref_result = mongo_access.preference_collection.update_one(
             {"organism_id": org_id},
@@ -411,10 +412,11 @@ class TestModelRightsCompareEndpoint:
 
     def test_compare_blocks_if_first_model_restricted(self, client, mongo_access, doc_tracker):
         """POST /compare blocks if Formé lacks access to model_id_1."""
-        from datetime import datetime, timedelta
-        from bson import ObjectId
-        from app.core.security import hash_password
+        from datetime import timedelta
         from uuid import uuid4
+
+        from app.core.security import hash_password
+        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.compare1.{uuid4().hex[:8]}@test.com"
@@ -429,7 +431,7 @@ class TestModelRightsCompareEndpoint:
             "is_active": True,
             "is_configured": True,
             "matricule": "TEST-CMP1-001",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -439,13 +441,13 @@ class TestModelRightsCompareEndpoint:
             "name": "Test Group Compare1",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
         doc_tracker.track("group", group_id)
 
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session_doc = {
             "name": "Test Session Compare1",
             "start_time": now - timedelta(hours=1),
@@ -455,7 +457,7 @@ class TestModelRightsCompareEndpoint:
             "model_allocation": ["mistral-small"],  # Only mistral, not gpt-4o-mini
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
@@ -483,10 +485,11 @@ class TestModelRightsCompareEndpoint:
 
     def test_compare_blocks_if_second_model_restricted(self, client, mongo_access, doc_tracker):
         """POST /compare blocks if Formé lacks access to model_id_2."""
-        from datetime import datetime, timedelta
-        from bson import ObjectId
-        from app.core.security import hash_password
+        from datetime import timedelta
         from uuid import uuid4
+
+        from app.core.security import hash_password
+        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.compare2.{uuid4().hex[:8]}@test.com"
@@ -501,7 +504,7 @@ class TestModelRightsCompareEndpoint:
             "is_active": True,
             "is_configured": True,
             "matricule": "TEST-CMP2-001",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -511,13 +514,13 @@ class TestModelRightsCompareEndpoint:
             "name": "Test Group Compare2",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
         doc_tracker.track("group", group_id)
 
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session_doc = {
             "name": "Test Session Compare2",
             "start_time": now - timedelta(hours=1),
@@ -527,7 +530,7 @@ class TestModelRightsCompareEndpoint:
             "model_allocation": ["gpt-4o-mini"],  # Only gpt-4o-mini, not mistral
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)

@@ -1,14 +1,12 @@
-from fastapi import HTTPException, status
-from pymongo.errors import PyMongoError
-
-from app.services.base import ServiceBase
-from app.core.security import verify_sessions_token, hash_password
+from app.core.error_handler import log_security_event
+from app.core.exceptions import AuthenticationException, AuthorizationException
+from app.core.logger import get_logger
+from app.core.security import hash_password, verify_sessions_token
 from app.core.validators import validate_password
 from app.crud.users_crud import UserCRUD
-from app.core.exceptions import AuthenticationException, AuthorizationException
-from app.core.error_handler import log_security_event
-from app.core.logger import get_logger
 from app.models.users_model import UserInDB
+from app.services.base import ServiceBase
+from fastapi import HTTPException, status
 
 logger = get_logger(__name__)
 

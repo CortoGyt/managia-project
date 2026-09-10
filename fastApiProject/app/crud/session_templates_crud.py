@@ -1,8 +1,7 @@
-from typing import List, Optional
 from datetime import datetime, timezone
 
-from app.models.session_template_model import SessionTemplateBase, SessionTemplateUpdate
 from app.crud.base_crud import BaseCRUD
+from app.models.session_template_model import SessionTemplateBase, SessionTemplateUpdate
 
 
 class SessionTemplateCRUD(BaseCRUD):
@@ -19,15 +18,15 @@ class SessionTemplateCRUD(BaseCRUD):
         doc["updated_at"] = datetime.now(timezone.utc)
         return self._insert(doc)
 
-    def get_all_templates(self, query: dict = None) -> List[dict]:
+    def get_all_templates(self, query: dict | None = None) -> list[dict]:
         """List all templates matching query, sorted by creation date (newest first)"""
         return self._list(query or {}, sort_field="created_at", sort_dir=-1)
 
-    def get_template(self, template_id: str) -> Optional[dict]:
+    def get_template(self, template_id: str) -> dict | None:
         """Get single template by ID"""
         return self._get_by_id(template_id)
 
-    def update_template(self, template_id: str, template_data: SessionTemplateUpdate) -> Optional[dict]:
+    def update_template(self, template_id: str, template_data: SessionTemplateUpdate) -> dict | None:
         """Update template with only non-None fields"""
         fields = {}
         for key, value in template_data.model_dump().items():

@@ -2,9 +2,9 @@
 Tests that the factory respects preference-based model whitelists.
 """
 
-import pytest
 from datetime import datetime, timezone
-from bson import ObjectId
+
+import pytest
 
 
 @pytest.mark.preferences
@@ -14,6 +14,7 @@ class TestPreferencesFactory:
     def test_factory_rejects_disallowed_model(self, client, test_org_id, mongo_access, doc_tracker):
         """Test that factory.create() fails for models not in allowed_models."""
         from uuid import uuid4
+
         from app.core.security import hash_password
 
         # Create test org in database

@@ -1,7 +1,7 @@
 import os
-import pytest
-import json
 from pathlib import Path
+
+import pytest
 
 # Dry-run only (writes to logs/mail_dry_run/):
 # pytest -q test_smoke_mail.py --run-smoke-mail

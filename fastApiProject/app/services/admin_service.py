@@ -7,11 +7,12 @@ Coordinates:
 - Error handling and logging
 """
 
-from typing import List, Dict, Any
-from app.services.models_config_service import ModelsConfigService
+from typing import Any
+
+from app.core.exceptions import ValidationException
 from app.core.logger import get_logger
 from app.services.base import ServiceBase
-from app.core.exceptions import ValidationException
+from app.services.models_config_service import ModelsConfigService
 
 logger = get_logger(__name__)
 
@@ -24,7 +25,7 @@ class AdminService(ServiceBase):
         """Initialize with models config service dependency."""
         self.models_config_service = ModelsConfigService()
 
-    def get_models_config(self) -> List[Dict[str, Any]]:
+    def get_models_config(self) -> list[dict[str, Any]]:
         """
         Fetch all models configuration.
 
@@ -43,9 +44,9 @@ class AdminService(ServiceBase):
         self,
         model_id: str,
         is_active: bool,
-        user_email: str = None,
-        disabled_reason: str = None
-    ) -> Dict[str, Any]:
+        user_email: str | None = None,
+        disabled_reason: str | None = None
+    ) -> dict[str, Any]:
         """
         Toggle model active/inactive state.
 

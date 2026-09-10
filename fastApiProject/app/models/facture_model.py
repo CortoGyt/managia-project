@@ -1,6 +1,5 @@
+
 from pydantic import BaseModel, ConfigDict, Field
-from typing import List, Optional
-from datetime import datetime
 
 
 class LigneFacture(BaseModel):
@@ -36,7 +35,7 @@ class FactureCreate(BaseModel):
         }
     )
     client_slug: str
-    lignes: List[LigneFacture]
+    lignes: list[LigneFacture]
 
 
 class FactureDisplay(BaseModel):
@@ -45,9 +44,9 @@ class FactureDisplay(BaseModel):
     numero: str
     emetteur_id: str
     client_id: str
-    lignes: List[LigneFacture]
+    lignes: list[LigneFacture]
     total_ht: float
     tva: float
     total_ttc: float
     created_at: str
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: str | None = Field(default=None, alias="_id")

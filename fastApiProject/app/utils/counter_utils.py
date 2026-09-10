@@ -4,9 +4,11 @@ Handles scoped counters per (org_code, initials) pair.
 """
 
 import unicodedata
-from pymongo.errors import PyMongoError
-from app.core.logger import get_logger
+from datetime import datetime, timezone
+
 from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -79,7 +81,7 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
                 "$set": {
                     "org_code": org_code,
                     "initials": initials,
-                    "last_updated": __import__('datetime').datetime.utcnow()
+                    "last_updated": datetime.now(timezone.utc)
                 }
             },
             upsert=True,
@@ -91,7 +93,7 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
         return sequence
 
     except PyMongoError as e:
-        logger.exception(f"Error incrementing counter for {counter_id}: {e}")
+        logger.exception(f"Error incrementing counter for {counter_id}")
         raise
 
 

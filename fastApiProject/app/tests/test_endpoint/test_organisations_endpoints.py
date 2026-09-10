@@ -1,5 +1,6 @@
 import pytest
 
+
 @pytest.mark.organisations
 class TestOrganisationLifecycle:
     """Complete lifecycle tests for Organizations and Groups."""

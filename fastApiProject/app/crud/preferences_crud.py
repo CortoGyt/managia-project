@@ -1,15 +1,12 @@
-from typing import List, Optional
-from datetime import datetime, timezone
 import json
-from bson import ObjectId
-from bson.errors import InvalidId
-from pymongo.errors import PyMongoError
+from datetime import datetime, timezone
 
-from app.crud.base_crud import BaseCRUD
 from app.core.cache import cache
 from app.core.config import load_model_config
 from app.core.logger import get_logger
-from app.utils.id_utils import to_object_id, ensure_string_id
+from app.crud.base_crud import BaseCRUD
+from app.utils.id_utils import to_object_id
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -19,7 +16,7 @@ class PreferenceCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.preference_collection
 
-    def get_preference(self, org_id: str) -> Optional[dict]:
+    def get_preference(self, org_id: str) -> dict | None:
         """Get org preference doc. Returns None if not found.
 
         Args:
@@ -40,7 +37,7 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Error fetching preference for org {org_id}: {type(e).__name__}: {e}")
             return None
 
-    def create_or_update_preference(self, org_id: str, allowed_models: List[str]) -> Optional[dict]:
+    def create_or_update_preference(self, org_id: str, allowed_models: list[str]) -> dict | None:
         """Upsert preference doc.
 
         Args:
@@ -98,7 +95,7 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Error deleting preference for org {org_id}: {type(e).__name__}: {e}")
             return False
 
-    async def get_allowed_models_for_org(self, org_id: str) -> List[str]:
+    async def get_allowed_models_for_org(self, org_id: str) -> list[str]:
         """Get allowed models (cache → DB → defaults)."""
         # 1. Try cache first
         cached = cache.get_allowed_models(org_id)

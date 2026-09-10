@@ -25,13 +25,12 @@ Original registration-anchored model (archived logic, not used):
 """
 
 from datetime import date
-from typing import Tuple
 
 
 def get_consumption_period(
     registration_date: date,
     reference_date: date
-) -> Tuple[date, date]:
+) -> tuple[date, date]:
     """
     Compute the consumption period boundaries for a given reference date.
 

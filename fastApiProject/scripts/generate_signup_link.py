@@ -10,9 +10,9 @@ Run from `fastApiProject` directory:
 The script ensures the local `fastApiProject` package is importable and
 prints a single URL containing a signed session token valid for `days`.
 """
+import argparse
 import os
 import sys
-import argparse
 from datetime import timedelta
 
 # Ensure project root (fastApiProject) is on sys.path so `import app` works
@@ -63,7 +63,7 @@ def _read_env_value(env_file_name: str, key: str):
 
 try:
     from app.auth.oauth2 import create_session_token
-except Exception as e:
+except Exception as e:  # noqa: BLE001
     print("Failed to import application modules. Make sure you're running this from the fastApiProject directory and that dependencies are installed.")
     print("Error:", e)
     sys.exit(2)
@@ -144,7 +144,7 @@ def main():
 
     try:
         token = create_session_token(email=email, session_name="password_reset", expires_delta=expires_delta)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print("Failed to create session token:", e)
         sys.exit(3)
 

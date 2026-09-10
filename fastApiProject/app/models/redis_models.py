@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field, ConfigDict, field_serializer
-from typing import List, Optional
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class ImportPreviewData(BaseModel):
@@ -25,8 +25,8 @@ class ImportPreviewData(BaseModel):
     organization_id: str = Field(..., description="Organization ID")
 
     # CSV parsing results
-    rows: List[dict] = Field(default_factory=list, description="Parsed CSV rows")
-    errors: List[str] = Field(default_factory=list, description="Parsing errors")
+    rows: list[dict] = Field(default_factory=list, description="Parsed CSV rows")
+    errors: list[str] = Field(default_factory=list, description="Parsing errors")
     valid_count: int = Field(default=0, description="Number of valid rows")
     invalid_count: int = Field(default=0, description="Number of invalid rows")
 

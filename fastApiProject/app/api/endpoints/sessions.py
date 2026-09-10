@@ -1,21 +1,19 @@
-from datetime import datetime
-from typing import Dict, List, Any
-
-from fastapi import APIRouter, HTTPException, Security, status, Query
-from bson import ObjectId
+from datetime import datetime, timezone
+from typing import Any
 
 from app.api.dependencies import get_current_user, require_roles
-from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
-from app.services.session_service import SessionService
-from app.services.model_rights_resolver import resolve_model_rights
-from app.services.model_service import ModelService
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
+from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
+from app.services.model_rights_resolver import resolve_model_rights
+from app.services.model_service import ModelService
+from app.services.session_service import SessionService
+from fastapi import APIRouter, HTTPException, Query, Security, status
 
 logger = get_logger(__name__)
 
 
-def group_models_by_type(enriched_models: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+def group_models_by_type(enriched_models: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """
     Pure function: Group models by type, omit empty type keys.
 
@@ -99,8 +97,8 @@ async def create_session(
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
 async def read_all_sessions(
-    group_id: str = None,
-    status: str = None,
+    group_id: str | None = None,
+    status: str | None = None,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
@@ -224,7 +222,7 @@ async def get_model_rights(
             except ValueError:
                 ts = datetime.fromisoformat(timestamp)
         else:
-            ts = datetime.utcnow()
+            ts = datetime.now(timezone.utc)
 
         # Get MongoDB database from connector
         mongo = MongoAccess()
@@ -235,7 +233,7 @@ async def get_model_rights(
         users_col = db["users_db"]
         try:
             subject_user = users_col.find_one({"_id": ObjectId(user_id)})
-        except Exception:
+        except Exception:  # noqa: BLE001
             # Invalid ObjectId format or DB error
             subject_user = None
 
@@ -253,17 +251,17 @@ async def get_model_rights(
         )
 
         # Return as JSON list
-        return {"model_ids": sorted(list(model_ids))}
+        return {"model_ids": sorted(model_ids)}
 
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid timestamp format: {str(e)}"
+            detail=f"Invalid timestamp format: {e!s}"
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error resolving model rights: {str(e)}"
+            detail=f"Error resolving model rights: {e!s}"
         )
 
 
@@ -271,7 +269,7 @@ async def get_model_rights(
 async def get_available_models(
     timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
     current_user=Security(get_current_user)
-) -> Dict[str, List[Dict[str, Any]]]:
+) -> dict[str, list[dict[str, Any]]]:
     """
     Resolve available AI models for the authenticated user at a given timestamp, grouped by type.
 
@@ -317,7 +315,7 @@ async def get_available_models(
             except ValueError:
                 ts = datetime.fromisoformat(timestamp)
         else:
-            ts = datetime.utcnow()
+            ts = datetime.now(timezone.utc)
 
         # Get MongoDB database from connector
         mongo = MongoAccess()
@@ -351,7 +349,7 @@ async def get_available_models(
                 if not model_type or model_type not in ("text", "image", "video"):
                     logger.warning(
                         f"Model {model.get('model_id')}: type field missing or invalid "
-                        f"(got {repr(model_type)}), defaulting to 'text'"
+                        f"(got {model_type!r}), defaulting to 'text'"
                     )
                     model_type = "text"
 
@@ -367,10 +365,10 @@ async def get_available_models(
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid timestamp format: {str(e)}"
+            detail=f"Invalid timestamp format: {e!s}"
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error resolving available models: {str(e)}"
+            detail=f"Error resolving available models: {e!s}"
         )

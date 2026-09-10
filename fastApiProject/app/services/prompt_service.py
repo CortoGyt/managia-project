@@ -1,15 +1,15 @@
-from typing import Any, Dict, Optional, List
-from datetime import datetime, timezone
-from fastapi import UploadFile, HTTPException
-import base64
 import asyncio
-from pymongo.errors import PyMongoError
+import base64
+from datetime import datetime, timezone
+from typing import Any
 
-from app.services.base import ServiceBase
-from app.crud.prompt_crud import PromptCRUD
 from app.connector.eden_client import EdenAIClient
-from app.core.logger import get_logger
 from app.core.constants import MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_PROMPT_TOKENS
+from app.core.logger import get_logger
+from app.crud.prompt_crud import PromptCRUD
+from app.services.base import ServiceBase
+from fastapi import HTTPException, UploadFile
+from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
@@ -51,7 +51,7 @@ class PromptService(ServiceBase):
             )
         return tokens_in
 
-    async def _process_file(self, file: Optional[UploadFile]) -> Dict[str, Any]:
+    async def _process_file(self, file: UploadFile | None) -> dict[str, Any]:
         """Encode file as base64 for Vision models."""
         if file:
             content = await file.read()
@@ -72,15 +72,15 @@ class PromptService(ServiceBase):
         user_prompt: str,
         user_email: str,
         page: str,
-        file: Optional[UploadFile] = None
-    ) -> Dict[str, Any]:
+        file: UploadFile | None = None
+    ) -> dict[str, Any]:
         """Full cycle: File -> EdenAI -> Tokens -> MongoDB."""
         tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
 
         logger.info(f"[PromptService.create_prompt] Model: {model_instance.model}, Page: {page}")
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
-        logger.info(f"📨 [EdenAI Response] {model_instance.model}: {eden_res}")
+        logger.info(f"[EdenAI Response] {model_instance.model}: {eden_res}")
 
         generated_response = eden_res.get("generated_response", "")
         tokens_out = self._count_tokens(generated_response)
@@ -117,8 +117,8 @@ class PromptService(ServiceBase):
         user_prompt: str,
         user_email: str,
         page: str,
-        file: Optional[UploadFile] = None
-    ) -> Dict[str, Any]:
+        file: UploadFile | None = None
+    ) -> dict[str, Any]:
         """Parallel call to models and storage."""
         tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
@@ -166,7 +166,7 @@ class PromptService(ServiceBase):
             logger.error(f"MongoDB error storing comparison for {user_email}: {type(e).__name__} - {e}")
             raise
 
-    async def list_prompts_by_model_and_page(self, email: str, model_id: str, page: str) -> List[Dict[str, Any]]:
+    async def list_prompts_by_model_and_page(self, email: str, model_id: str, page: str) -> list[dict[str, Any]]:
         prompts = self.crud.get_prompts_by_user_model_page(email, model_id, page)
         return self._sort_items(prompts)
 
@@ -198,18 +198,18 @@ class PromptService(ServiceBase):
 
         raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
 
-    async def get_prompt_by_id(self, id: str, current_user) -> Optional[Dict[str, Any]]:
+    async def get_prompt_by_id(self, id: str, current_user) -> dict[str, Any] | None:
         prompt = self.crud.get_prompt_by_id(id)
         if not prompt:
             return None
         self._check_prompt_access(prompt, current_user, "access")
         return prompt
 
-    async def list_prompts_user(self, user_email: str) -> List[Dict[str, Any]]:
+    async def list_prompts_user(self, user_email: str) -> list[dict[str, Any]]:
         prompts = self.crud.get_prompts_by_user(user_email)
         return self._sort_items(prompts)
 
-    async def update_prompt_by_id(self, id: str, update_data: Any, current_user) -> Optional[Dict[str, Any]]:
+    async def update_prompt_by_id(self, id: str, update_data: Any, current_user) -> dict[str, Any] | None:
         prompt = self.crud.get_prompt_by_id(id)
         if not prompt:
             return None
@@ -223,22 +223,22 @@ class PromptService(ServiceBase):
         self._check_prompt_access(prompt, current_user, "delete")
         return self.crud.delete_prompt_by_id(id)
 
-    async def list_comparisons_user(self, user_email: str) -> List[Dict[str, Any]]:
+    async def list_comparisons_user(self, user_email: str) -> list[dict[str, Any]]:
         comparisons = self.crud.get_comparisons_by_user(user_email)
         return self._sort_items(comparisons)
 
-    async def list_comparisons_by_page(self, page: str) -> List[Dict[str, Any]]:
+    async def list_comparisons_by_page(self, page: str) -> list[dict[str, Any]]:
         comparisons = self.crud.get_comparisons_by_page(page)
         return self._sort_items(comparisons)
 
-    async def get_comparison_by_id(self, id: str, current_user) -> Optional[Dict[str, Any]]:
+    async def get_comparison_by_id(self, id: str, current_user) -> dict[str, Any] | None:
         comparison = self.crud.get_comparison_by_id(id)
         if not comparison:
             return None
         self._check_prompt_access(comparison, current_user, "access")
         return comparison
 
-    def _sort_items(self, items: List[Dict]) -> List[Dict]:
+    def _sort_items(self, items: list[dict]) -> list[dict]:
         if not items:
             return []
         try:

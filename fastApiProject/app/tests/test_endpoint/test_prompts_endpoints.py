@@ -1,6 +1,7 @@
-import pytest
 from unittest.mock import patch
-import time
+
+import pytest
+
 
 @pytest.mark.prompts
 class TestPromptsEndpoints:

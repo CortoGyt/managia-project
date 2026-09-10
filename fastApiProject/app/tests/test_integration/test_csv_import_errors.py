@@ -6,7 +6,6 @@ Tests to verify that CSV import returns structured CSVError objects
 with field identification and row context, as required by Phase 5C acceptance criteria.
 """
 
-import pytest
 import json
 
 

@@ -1,7 +1,8 @@
 """Pydantic models for CSV import/export operations."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
-from typing import List, Optional, Any, Literal
 
 
 class CSVRowData(BaseModel):
@@ -38,7 +39,7 @@ class CSVError(BaseModel):
     """Structured error from CSV processing with location and context."""
     field: str = Field(..., description="The CSV field/column that caused the error")
     error_message: str = Field(..., description="Human-readable error description")
-    row_context: Optional[str] = Field(
+    row_context: str | None = Field(
         default=None,
         description="Context about which row/group failed (e.g., 'Groupe: Group1, Eleve: student@example.com')"
     )
@@ -49,8 +50,8 @@ class CSVPreviewResponse(BaseModel):
     success: bool = Field(..., description="Whether preview was successful")
     count: int = Field(default=0, description="Number of rows parsed")
     invalid_emails: int = Field(default=0, description="Number of rows with invalid emails")
-    preview: List[dict] = Field(default_factory=list, description="Grouped preview data")
-    errors: List[CSVError] = Field(
+    preview: list[dict] = Field(default_factory=list, description="Grouped preview data")
+    errors: list[CSVError] = Field(
         default_factory=list,
         description="Any validation errors encountered during parsing"
     )
@@ -62,7 +63,7 @@ class CSVImportResponse(BaseModel):
     users: int = Field(default=0, description="Number of users created")
     groups: int = Field(default=0, description="Number of groups created/updated")
     emails_sent: int = Field(default=0, description="Number of invitation emails sent")
-    errors: List[CSVError] = Field(
+    errors: list[CSVError] = Field(
         default_factory=list,
         description="List of errors encountered during import, per-row with field information"
     )
@@ -77,7 +78,7 @@ class AffectedGroup(BaseModel):
 class FormateursValidationError(BaseModel):
     """Per-formateur validation report: missing formateur with affected groups."""
     formateur_email: str = Field(..., description="Email of missing formateur")
-    affected_groups: List[AffectedGroup] = Field(
+    affected_groups: list[AffectedGroup] = Field(
         ...,
         description="Groups affected by this missing formateur"
     )
@@ -86,7 +87,7 @@ class FormateursValidationError(BaseModel):
 
 class FormateursValidationReport(BaseModel):
     """Validation report for formateurs during CSV preview."""
-    missing_formateurs: List[FormateursValidationError] = Field(
+    missing_formateurs: list[FormateursValidationError] = Field(
         ...,
         description="List of missing formateurs and their impact"
     )
@@ -100,12 +101,12 @@ class CSVPreviewResponseWithValidation(BaseModel):
     success: bool = Field(..., description="Whether preview was successful (formateurs validated)")
     count: int = Field(default=0, description="Number of rows parsed")
     invalid_emails: int = Field(default=0, description="Number of rows with invalid emails")
-    preview: List[dict] = Field(default_factory=list, description="Grouped preview data (empty if validation failed)")
-    errors: List[CSVError] = Field(
+    preview: list[dict] = Field(default_factory=list, description="Grouped preview data (empty if validation failed)")
+    errors: list[CSVError] = Field(
         default_factory=list,
         description="Any validation errors encountered during parsing"
     )
-    formateurs_validation: Optional[FormateursValidationReport] = Field(
+    formateurs_validation: FormateursValidationReport | None = Field(
         default=None,
         description="Formateurs validation report (present if any formateurs missing)"
     )

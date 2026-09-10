@@ -1,11 +1,11 @@
-from bson import ObjectId
-from pydantic import BaseModel, Field, SecretStr, ConfigDict, field_validator, EmailStr
-from typing import Optional, List
+
 from app.core.logger import get_logger
+from bson import ObjectId
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
 logger = get_logger(__name__)
 
-from app.core.utils import load_roles, get_default_role, ROLES_FILEPATH
+from app.core.utils import ROLES_FILEPATH, get_default_role, load_roles
 from app.core.validators import validate_password
 
 ROLES = load_roles(ROLES_FILEPATH)
@@ -33,11 +33,11 @@ class UserBase(BaseModel):
     hashed_password: str = Field(..., description="Bcrypt-hashed password")
     is_active: bool = Field(True, description="Whether user account is active")
     is_configured: bool = Field(False, description="Whether user completed setup")
-    roles: List[str] = Field(
+    roles: list[str] = Field(
         default_factory=lambda: [DEFAULT_ROLE],
         description="List of assigned roles"
     )
-    organism_id: Optional[str] = Field(
+    organism_id: str | None = Field(
         default=None,
         alias="organism",
         description="Organization ID reference"
@@ -89,8 +89,8 @@ class UserCreate(UserBase):
     - User receives reset link to set their own password
     """
     hashed_password: str = "PENDING"
-    password: Optional[str] = None
-    matricule: Optional[str] = None  # Override to make not required at construction; server-generated only
+    password: str | None = None
+    matricule: str | None = None  # Override to make not required at construction; server-generated only
 
     @field_validator('password')
     def validate_password_field(cls, value: str) -> str:
@@ -127,10 +127,10 @@ class UserDisplay(UserBase):
     )
 
     hashed_password: str = Field(default="", exclude=True)
-    id: Optional[str] = Field(default=None, alias="_id")
-    prenom: Optional[str] = None
-    nom: Optional[str] = None
-    matricule: Optional[str] = None
+    id: str | None = Field(default=None, alias="_id")
+    prenom: str | None = None
+    nom: str | None = None
+    matricule: str | None = None
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
@@ -150,11 +150,11 @@ class UserDisplayEnhanced(UserDisplay):
     - organism_name: Human-readable organization name
     - group_names: List of human-readable group names (user can be in multiple groups)
     """
-    organism_name: Optional[str] = Field(
+    organism_name: str | None = Field(
         default=None,
         description="Organization name (from organismes collection)"
     )
-    group_names: List[str] = Field(
+    group_names: list[str] = Field(
         default_factory=list,
         description="List of group names user belongs to (from group_db collection)"
     )
@@ -184,10 +184,10 @@ class UserUpdate(BaseModel):
     """Model for partial user updates"""
     model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=False)
 
-    email: Optional[str] = None
-    is_active: Optional[bool] = None
-    is_configured: Optional[bool] = None
-    roles: Optional[List[str]] = None
+    email: str | None = None
+    is_active: bool | None = None
+    is_configured: bool | None = None
+    roles: list[str] | None = None
     # NOTE: organism_id, matricule, and id are immutable (not fields on this model)
 
 

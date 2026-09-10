@@ -1,6 +1,7 @@
 import tiktoken
 from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
 
+
 class TokenCounter:
     @staticmethod
     def count_openai(text: str, model_id: str) -> int:

@@ -1,7 +1,7 @@
-from typing import List, Optional
 from datetime import datetime, timezone
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from bson import ObjectId
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class GroupBase(BaseModel):
@@ -19,7 +19,7 @@ class GroupBase(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=255, description="Group name")
     organism_id: str = Field(..., description="Organization ID")
-    membres: List[str] = Field(default_factory=list, description="List of user IDs")
+    membres: list[str] = Field(default_factory=list, description="List of user IDs")
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
@@ -52,9 +52,9 @@ class GroupCreate(BaseModel):
 
 class GroupDisplay(GroupBase):
     """Model for API responses"""
-    id: Optional[str] = Field(default=None, alias="_id")
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    id: str | None = Field(default=None, alias="_id")
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
@@ -69,7 +69,7 @@ class GroupDisplay(GroupBase):
 
         tz_aware=True on the Mongo client fixes reads (GET /groups/all), but
         create_group returns the in-memory dict it just built (never re-read
-        from Mongo), so its datetime.utcnow() value stays naive there —
+        from Mongo), so its datetime.now(timezone.utc) value stays naive there
         confirmed empirically: POST /groups/create response had no 'Z',
         GET /groups/all right after did. Same fix as SessionBase.
         """
@@ -82,8 +82,8 @@ class GroupUpdate(BaseModel):
     """Model for partial group updates"""
     model_config = ConfigDict(extra='forbid')
 
-    name: Optional[str] = Field(None, min_length=1)
-    membres: Optional[List[str]] = None
+    name: str | None = Field(None, min_length=1)
+    membres: list[str] | None = None
 
     @field_validator('membres', mode='before')
     def validate_membres(cls, value):
@@ -102,7 +102,7 @@ class GroupUpdate(BaseModel):
 
 class GroupInDB(GroupBase):
     """Model for groups as stored in database"""
-    id: Optional[str] = Field(None, alias="_id")
+    id: str | None = Field(None, alias="_id")
     created_at: datetime
     updated_at: datetime
 

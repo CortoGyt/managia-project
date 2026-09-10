@@ -9,8 +9,8 @@ Regression test for PROD bug: When admin logged in and selected a group, the use
 selector was greyed out (disabled) because usersFiltered was empty.
 """
 import pytest
-from bson import ObjectId
 from app.crud.usage_crud import UsageCRUD
+from bson import ObjectId
 
 
 @pytest.mark.usage

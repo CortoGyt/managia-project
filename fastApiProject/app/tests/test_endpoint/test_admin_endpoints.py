@@ -6,16 +6,17 @@ Coverage:
 - POST /admin/models-config/toggle
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
-from fastapi.testclient import TestClient
-from fastapi import FastAPI, Depends, HTTPException
+from app.api.dependencies import get_current_user
 
 # Mock minimal app for testing
-from app.api.endpoints.admin import router, get_admin_service
-from app.api.dependencies import get_current_user
-from app.models.users_model import UserDisplay
+from app.api.endpoints.admin import get_admin_service, router
 from app.core.exceptions import AppException, ValidationException
+from app.models.users_model import UserDisplay
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional, List
+from typing import Any
+
 
 class AIModel(ABC):
     """
@@ -17,7 +18,7 @@ class AIModel(ABC):
         model_path (str, optional): Chemin complet du modèle pour les images/vidéos.
     """
 
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: dict[str, Any]):
         """
         Initialise le modèle avec une configuration donnée.
 
@@ -51,7 +52,7 @@ class AIModel(ABC):
         return "openai"
 
     @abstractmethod
-    def build_payload(self, input_data: Any) -> Dict[str, Any]:
+    def build_payload(self, input_data: Any) -> dict[str, Any]:
         """
         Transforme les données d'entrée en payload spécifique au modèle.
 
@@ -61,4 +62,3 @@ class AIModel(ABC):
         Returns:
             Dict[str, Any]: Payload formaté prêt pour l'API EdenAI.
         """
-        pass

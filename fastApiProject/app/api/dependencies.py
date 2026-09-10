@@ -1,15 +1,13 @@
-from typing import Annotated, List, Optional
 
-from fastapi import Depends, HTTPException, status, Request, Response
-from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
-from pydantic import ValidationError
 from app.core.config import settings
+from app.core.logger import get_logger
 from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
 from app.models.users_model import UserDisplay
-from app.core.logger import get_logger
-
+from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from pydantic import ValidationError
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)
 
@@ -17,7 +15,7 @@ user_crud = UserCRUD()
 logger = get_logger(__name__)
 
 
-def get_user_roles_from_email(email: str) -> List[str]:
+def get_user_roles_from_email(email: str) -> list[str]:
     """
     Get user roles from email only. Used by middleware to check SuperAdmin status.
     Returns empty list if user not found.
@@ -26,7 +24,7 @@ def get_user_roles_from_email(email: str) -> List[str]:
         user = user_crud.get_user_by_email(email=email)
         if user:
             return user.get("roles", [])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         # INTENTIONAL: Broad catch for dependency robustness
         # Gracefully return empty roles if user lookup fails
         logger.error(f"Error fetching user roles for {email}: {e}")
@@ -35,7 +33,7 @@ def get_user_roles_from_email(email: str) -> List[str]:
 
 def extract_token_from_request(
     request: Request,
-    token_from_header: Optional[str] = Depends(oauth2_scheme)
+    token_from_header: str | None = Depends(oauth2_scheme)
 ) -> str:
     """
     Extract JWT token from either:
@@ -76,7 +74,7 @@ def extract_token_from_request(
 
 async def get_current_user(
     request: Request,
-    token_from_header: Optional[str] = Depends(oauth2_scheme)
+    token_from_header: str | None = Depends(oauth2_scheme)
 ):
     """
     Récupère l'utilisateur actuel à partir du token JWT.
@@ -124,7 +122,7 @@ async def get_current_user(
         logger.warning(f"User not found for token: {token_data.email}")
         raise credentials_exception
 
-    logger.debug(f"[get_current_user] Raw user from DB:")
+    logger.debug("[get_current_user] Raw user from DB:")
     logger.debug(f"  - email: {user.get('email')}")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
@@ -133,7 +131,7 @@ async def get_current_user(
     # Convert ObjectId fields to strings for Pydantic validation
     if "_id" in user:
         user["_id"] = str(user["_id"])
-    if "organism_id" in user and user["organism_id"]:
+    if user.get("organism_id"):
         user["organism_id"] = str(user["organism_id"])
 
     # Remove group_id if present (Phase 1 refactoring: users no longer have direct group_id)
@@ -141,13 +139,13 @@ async def get_current_user(
     if "group_id" in user:
         del user["group_id"]
 
-    logger.debug(f"[get_current_user] After cleanup:")
+    logger.debug("[get_current_user] After cleanup:")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
 
     try:
         result = UserDisplay(**user)
-        logger.debug(f"[OK] UserDisplay created successfully:")
+        logger.debug("[OK] UserDisplay created successfully:")
         logger.debug(f"  - email: {result.email}")
         logger.debug(f"  - organism_id: {result.organism_id}")
         return result
@@ -157,7 +155,7 @@ async def get_current_user(
         raise credentials_exception
 
 
-def check_user_role(current_user: UserDisplay, required_roles: List[str]):
+def check_user_role(current_user: UserDisplay, required_roles: list[str]):
     """
     Vérifie si l'utilisateur actuel possède un des rôles requis.
 
@@ -228,7 +226,6 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         HTTPException: 403 if model not in allowed_models
     """
     from app.core.config import load_model_config
-    from app.connector.connectorBDD import MongoAccess
 
     logger.info(f"[validate_model_allowed] Validating model: {model_id}")
 
@@ -254,7 +251,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             if not allowed_models:
                 logger.warning("Config returned empty models list, falling back to DB...")
                 raise ValueError("Empty config")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # INTENTIONAL: Broad catch for config loading fallback
             # Retry with DB if config loading fails unexpectedly
             logger.warning(f"Could not load default models from config: {e}")
@@ -284,7 +281,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             except Exception as db_e:
                 # INTENTIONAL: Broad catch for DB fallback error handling
                 # Log critical error but still provide meaningful HTTP response
-                logger.error(f"CRITICAL: Could not load models from DB: {db_e}", exc_info=True)
+                logger.exception(f"CRITICAL: Could not load models from DB")
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Model validation unavailable (DB error)",
@@ -338,9 +335,10 @@ async def validate_model_rights(
         f"checking session allocation for model '{model_id}'"
     )
 
-    from app.services.model_rights_resolver import resolve_model_rights
+    from datetime import datetime, timezone
+
     from app.connector.connectorBDD import MongoAccess
-    from datetime import datetime
+    from app.services.model_rights_resolver import resolve_model_rights
 
     if db_client is None:
         mongo = MongoAccess()
@@ -350,7 +348,7 @@ async def validate_model_rights(
         # Resolve rights at current timestamp
         model_rights = resolve_model_rights(
             user_id=str(current_user.id),
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
             db_client=db_client,
             user_roles=current_user.roles,
             user_org_id=str(current_user.organism_id) if current_user.organism_id else None
@@ -376,9 +374,8 @@ async def validate_model_rights(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(
-            f"[validate_model_rights] Error resolving model rights for {current_user.email}: {e}",
-            exc_info=True
+        logger.exception(
+            f"[validate_model_rights] Error resolving model rights for {current_user.email}"
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

@@ -1,14 +1,16 @@
-from bson.errors import InvalidId
-from app.crud.base_crud import BaseCRUD
-from typing import List, Dict, Any, Optional
 from datetime import datetime
+from typing import Any
+
+from app.crud.base_crud import BaseCRUD
+from bson.errors import InvalidId
+
 
 class UsageCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
         self.db = self.mongo_access.db # Accès à la database globale
 
-    def _get_all_users_emails(self) -> List[str]:
+    def _get_all_users_emails(self) -> list[str]:
         """Get all user emails from the database."""
         users = self.db.users_db.find({}, {"email": 1})
         result = []
@@ -16,7 +18,7 @@ class UsageCRUD(BaseCRUD):
             result.append(user["email"])
         return result
 
-    def _get_users_by_organism(self, organism_id: str) -> List[str]:
+    def _get_users_by_organism(self, organism_id: str) -> list[str]:
         """Get all user emails in a specific organism."""
         from bson import ObjectId
 
@@ -35,7 +37,7 @@ class UsageCRUD(BaseCRUD):
             result.append(user["email"])
         return result
 
-    def _get_users_by_group(self, group_id: str) -> List[str]:
+    def _get_users_by_group(self, group_id: str) -> list[str]:
         """Get all user emails in a specific group."""
         # First, find the group and get its member IDs
         group = self.db.group_db.find_one({"_id": group_id})
@@ -66,7 +68,7 @@ class UsageCRUD(BaseCRUD):
             result.append(user["email"])
         return result
 
-    def _format_usage_item(self, item: Dict[str, Any], item_type: str) -> Dict[str, Any]:
+    def _format_usage_item(self, item: dict[str, Any], item_type: str) -> dict[str, Any]:
         """Format a single usage item (prompt, image, or video)."""
         return {
             "id": str(item["_id"]),
@@ -83,10 +85,10 @@ class UsageCRUD(BaseCRUD):
 
     def _get_combined_usage(
         self,
-        user_emails: List[str],
-        period_start: Optional[datetime] = None,
-        period_end: Optional[datetime] = None
-    ) -> List[Dict[str, Any]]:
+        user_emails: list[str],
+        period_start: datetime | None = None,
+        period_end: datetime | None = None
+    ) -> list[dict[str, Any]]:
         """
         Combine usage data from multiple users across all collections.
 
@@ -233,7 +235,7 @@ class UsageCRUD(BaseCRUD):
             "details": combined
         }
 
-    async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: List[str], current_user_organism_id: str = None, current_user_group_id: str = None):
+    async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
         """
         Get usage data based on role hierarchy:
         - SuperAdmin: See all usage from all users
@@ -272,7 +274,7 @@ class UsageCRUD(BaseCRUD):
             "access_level": self._get_access_level_description(current_user_roles)
         }
 
-    def _get_access_level_description(self, roles: List[str]) -> str:
+    def _get_access_level_description(self, roles: list[str]) -> str:
         """Get a human-readable description of the access level."""
         if "SuperAdmin" in roles:
             return "all_users"
@@ -288,7 +290,7 @@ class UsageCRUD(BaseCRUD):
                 return "group"
             return "personal"
 
-    def get_hierarchy_options(self, current_user_email: str, current_user_roles: List[str], current_user_organism_id: str = None, current_user_group_id: str = None):
+    def get_hierarchy_options(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
         """
         Get available hierarchy options for the current user to filter usage data.
 
@@ -438,11 +440,11 @@ class UsageCRUD(BaseCRUD):
     def get_usage_by_filter(
         self,
         current_user_email: str,
-        current_user_roles: List[str],
-        current_user_organism_id: str = None,
-        current_user_group_id: str = None,
-        filter_type: str = None,
-        filter_id: str = None
+        current_user_roles: list[str],
+        current_user_organism_id: str | None = None,
+        current_user_group_id: str | None = None,
+        filter_type: str | None = None,
+        filter_id: str | None = None
     ):
         """
         Get usage data filtered by specific entity (organization, group, or user).
@@ -471,9 +473,7 @@ class UsageCRUD(BaseCRUD):
             # Handle specific filter based on type
             if filter_type == "organization":
                 # Only SuperAdmin and Admin can view organization data
-                if "SuperAdmin" in current_user_roles:
-                    target_emails = self._get_users_by_organism(filter_id)
-                elif "Admin" in current_user_roles and str(current_user_organism_id) == str(filter_id):
+                if "SuperAdmin" in current_user_roles or "Admin" in current_user_roles and str(current_user_organism_id) == str(filter_id):
                     target_emails = self._get_users_by_organism(filter_id)
                 else:
                     target_emails = []

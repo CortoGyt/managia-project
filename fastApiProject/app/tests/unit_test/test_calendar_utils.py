@@ -2,8 +2,9 @@
 Unit tests for calendar_utils.py   pure calendar month boundary calculations.
 """
 
-import pytest
 from datetime import date
+
+import pytest
 from app.utils.calendar_utils import get_current_calendar_month
 
 

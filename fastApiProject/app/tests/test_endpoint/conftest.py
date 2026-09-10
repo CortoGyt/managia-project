@@ -3,13 +3,14 @@ Pytest fixtures for endpoint tests.
 Provides request/response fixtures, authenticated clients, factories, and CSV test data.
 """
 
-import pytest
 import os
 from datetime import datetime, timezone
+
+import pytest
 from bson import ObjectId
-from starlette.testclient import TestClient
-from fastApiProject.app.core.security import hash_password
+
 from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.security import hash_password
 
 logger = get_logger(__name__)
 
@@ -35,7 +36,7 @@ def _mock_mail_send(monkeypatch, request):
     fspath = None
     try:
         fspath = getattr(request, "fspath", None) or getattr(request, "node", None) and getattr(request.node, "fspath", None)
-    except Exception:
+    except Exception:  # noqa: BLE001
         fspath = None
     basename = os.path.basename(str(fspath)) if fspath else ""
     if basename in skip_modules:
@@ -50,8 +51,8 @@ def _mock_mail_send(monkeypatch, request):
             return {"mail_response": {"mock": True, "to": email}}
 
         monkeypatch.setattr(MailService, "send_invite", _fake_send_invite)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"Could not mock MailService.send_invite: {e}")
     yield
 
 
@@ -79,7 +80,7 @@ def formateur_credentials():
 
 @pytest.fixture
 def sample_comment_data():
-    """Provides sample data for comment tests (French field names kept — API contract)."""
+    """Provides sample data for comment tests (French field names kept   API contract)."""
     return {
         "titre": "Test Comment",
         "rating": 5,
@@ -204,7 +205,7 @@ def db_user_factory(mongo_access, doc_tracker):
             "roles": roles,
             "organization_id": ID_ORG_TEST,
             "matricule": matricule,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
             **kwargs
         }
 
@@ -227,7 +228,7 @@ def db_group_factory(mongo_access, doc_tracker):
         group_data = {
             "name": name,
             "organism_id": organism_id,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
             **kwargs
         }
 
@@ -251,7 +252,7 @@ def db_session_factory(mongo_access, doc_tracker):
             "name": name,
             "organism_id": organism_id,
             "is_active": True,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
             **kwargs
         }
 

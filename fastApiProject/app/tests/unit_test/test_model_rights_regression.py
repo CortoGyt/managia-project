@@ -22,16 +22,13 @@ All tests use: mongo_access, doc_tracker, unique per-test emails (uuid4), mocked
 EdenAI, and explicit session timing verification.
 """
 
-import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
-from bson import ObjectId
 from uuid import uuid4
-from starlette import status
 
 from app.core.security import hash_password
 from app.tests.conftest import ID_ORG_TEST
-
+from starlette import status
 
 # ============================================================================
 # GAP 1 TESTS: Union Logic End-to-End via Real HTTP
@@ -49,7 +46,7 @@ class TestModelRightsUnionLogicEndToEnd:
         """
         org_id = ID_ORG_TEST
         unique_email = f"regression.union.same.{uuid4().hex[:8]}@test.com"
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
 
         # 1. Create Formé user
         forme_user = {
@@ -62,7 +59,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "is_active": True,
             "is_configured": True,
             "matricule": f"REG-UNION-SAME-{uuid4().hex[:6]}",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -73,7 +70,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "name": "Test Group Union Same",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
@@ -89,7 +86,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "model_allocation": ["gpt-4o-mini"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
         doc_tracker.track("sessions", session_1_result.inserted_id)
@@ -103,7 +100,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "model_allocation": ["dall-e-3"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
         doc_tracker.track("sessions", session_2_result.inserted_id)
@@ -160,7 +157,7 @@ class TestModelRightsUnionLogicEndToEnd:
         """
         org_id = ID_ORG_TEST
         unique_email = f"regression.union.multi.{uuid4().hex[:8]}@test.com"
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
 
         # 1. Create Formé user
         forme_user = {
@@ -173,7 +170,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "is_active": True,
             "is_configured": True,
             "matricule": f"REG-UNION-MULTI-{uuid4().hex[:6]}",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -184,7 +181,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "name": "Test Group Multi 1",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_1_result = mongo_access.group_collection.insert_one(group_1_doc)
         group_1_id = group_1_result.inserted_id
@@ -194,7 +191,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "name": "Test Group Multi 2",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_2_result = mongo_access.group_collection.insert_one(group_2_doc)
         group_2_id = group_2_result.inserted_id
@@ -210,7 +207,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "model_allocation": ["gpt-4o-mini"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
         doc_tracker.track("sessions", session_1_result.inserted_id)
@@ -224,7 +221,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "model_allocation": ["dall-e-3"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
         doc_tracker.track("sessions", session_2_result.inserted_id)
@@ -282,7 +279,7 @@ class TestModelRightsUnionLogicEndToEnd:
         """
         org_id = ID_ORG_TEST
         unique_email = f"regression.nonoverlap.{uuid4().hex[:8]}@test.com"
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
 
         # 1. Create Formé user
         forme_user = {
@@ -295,7 +292,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "is_active": True,
             "is_configured": True,
             "matricule": f"REG-NONOVERLAP-{uuid4().hex[:6]}",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -306,7 +303,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "name": "Test Group NoOverlap",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
@@ -323,7 +320,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "model_allocation": ["gpt-4o-mini"],
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
         doc_tracker.track("sessions", session_1_result.inserted_id)
@@ -338,7 +335,7 @@ class TestModelRightsUnionLogicEndToEnd:
             "model_allocation": ["dall-e-3"],
             "status": "Terminée",
             "is_active": False,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
         doc_tracker.track("sessions", session_2_result.inserted_id)
@@ -395,7 +392,7 @@ class TestBudgetModelRightsPrecedence:
         """
         org_id = ID_ORG_TEST
         unique_email = f"regression.budget.first.{uuid4().hex[:8]}@test.com"
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
 
         # 1. Create Formé user
         forme_user = {
@@ -408,7 +405,7 @@ class TestBudgetModelRightsPrecedence:
             "is_active": True,
             "is_configured": True,
             "matricule": f"REG-BUDGET-FIRST-{uuid4().hex[:6]}",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -419,7 +416,7 @@ class TestBudgetModelRightsPrecedence:
             "name": "Test Group Budget First",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
@@ -435,7 +432,7 @@ class TestBudgetModelRightsPrecedence:
             "model_allocation": ["gpt-4o-mini"],  # Only model A
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
@@ -452,7 +449,7 @@ class TestBudgetModelRightsPrecedence:
             "cost": 20.50,
             "tokens_in": 100,
             "tokens_out": 100,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
             "type": "text"
         })
         doc_tracker.track("prompt", usage_doc.inserted_id)
@@ -493,7 +490,7 @@ class TestBudgetModelRightsPrecedence:
         """
         org_id = ID_ORG_TEST
         unique_email = f"regression.budget.second.{uuid4().hex[:8]}@test.com"
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
 
         # 1. Create Formé user
         forme_user = {
@@ -506,7 +503,7 @@ class TestBudgetModelRightsPrecedence:
             "is_active": True,
             "is_configured": True,
             "matricule": f"REG-BUDGET-SECOND-{uuid4().hex[:6]}",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.users_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
@@ -517,7 +514,7 @@ class TestBudgetModelRightsPrecedence:
             "name": "Test Group Budget Second",
             "organism_id": org_id,
             "membres": [str(user_id)],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         group_result = mongo_access.group_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
@@ -533,7 +530,7 @@ class TestBudgetModelRightsPrecedence:
             "model_allocation": ["gpt-4o-mini"],  # Model A (will have rights)
             "status": "À venir",
             "is_active": True,
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
@@ -550,7 +547,7 @@ class TestBudgetModelRightsPrecedence:
             "cost": 21.00,
             "tokens_in": 100,
             "tokens_out": 100,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
             "type": "text"
         })
         doc_tracker.track("prompt", usage_doc.inserted_id)

@@ -10,10 +10,9 @@ Pattern: mirrors migration script dry-run validation before applying changes.
 """
 
 import json
-import pytest
-from datetime import datetime
-from bson import ObjectId
-from app.tests.conftest import track_users_by_email, ID_ORG_TEST
+from datetime import datetime, timezone
+
+from app.tests.conftest import ID_ORG_TEST, track_users_by_email
 
 
 class TestFormateursValidationInPreview:
@@ -37,7 +36,7 @@ class TestFormateursValidationInPreview:
             "code_postal": "00000",
             "contact": "contact@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
@@ -55,7 +54,7 @@ class TestFormateursValidationInPreview:
             "is_active": True,
             "organism_id": org_id,
             "matricule": "TEST-XX-001",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         formateur2 = {
             "email": formateur2_email,
@@ -65,7 +64,7 @@ class TestFormateursValidationInPreview:
             "is_active": True,
             "organism_id": org_id,
             "matricule": "TEST-XX-002",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
 
         res1 = mongo_access.users_collection.insert_one(formateur1)
@@ -114,7 +113,7 @@ class TestFormateursValidationInPreview:
             "code_postal": "00000",
             "contact": "contact@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
@@ -130,7 +129,7 @@ class TestFormateursValidationInPreview:
             "is_active": True,
             "organism_id": org_id,
             "matricule": "TEST-XX-001",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         res = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track('users', res.inserted_id)
@@ -205,7 +204,7 @@ class TestFormateursValidationInPreview:
             "code_postal": "00000",
             "contact": "contact@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
@@ -257,7 +256,7 @@ class TestFormateursValidationInPreview:
             "code_postal": "00000",
             "contact": "contact@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
@@ -320,7 +319,7 @@ class TestFormateursValidationReValidationFlow:
             "code_postal": "00000",
             "contact": "contact@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
@@ -367,7 +366,7 @@ class TestFormateursValidationReValidationFlow:
             "is_active": True,
             "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         res_formateur = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track('users', res_formateur.inserted_id)
@@ -440,7 +439,7 @@ class TestFormateursValidationReValidationFlow:
             "code_postal": "00000",
             "contact": "contact@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
@@ -485,7 +484,7 @@ class TestFormateursValidationReValidationFlow:
             "is_active": True,
             "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         res1 = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track('users', res1.inserted_id)
@@ -566,7 +565,7 @@ class TestCrossOrgGroupCollisionRegression:
             "code_postal": "10000",
             "contact": "admin@orga.test",
             "org_code": "ORGA_TEST",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_a_res = mongo_access.organismes_collection.insert_one(org_a)
         org_a_id = org_a_res.inserted_id
@@ -580,10 +579,9 @@ class TestCrossOrgGroupCollisionRegression:
             "lastName": "A",
             "organism_id": str(org_a_id),
             "roles": ["Formateur"],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         formateur_a_res = mongo_access.users_collection.insert_one(formateur_a)
-        formateur_a_id = str(formateur_a_res.inserted_id)
         doc_tracker.track('users', formateur_a_res.inserted_id)
 
         # Org A students
@@ -605,7 +603,7 @@ class TestCrossOrgGroupCollisionRegression:
             "code_postal": "20000",
             "contact": "admin@orgb.test",
             "org_code": "ORGB_TEST",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         org_b_res = mongo_access.organismes_collection.insert_one(org_b)
         org_b_id = org_b_res.inserted_id
@@ -619,10 +617,9 @@ class TestCrossOrgGroupCollisionRegression:
             "lastName": "B",
             "organism_id": str(org_b_id),
             "roles": ["Formateur"],
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }
         formateur_b_res = mongo_access.users_collection.insert_one(formateur_b)
-        formateur_b_id = str(formateur_b_res.inserted_id)
         doc_tracker.track('users', formateur_b_res.inserted_id)
 
         # Org B students
@@ -712,12 +709,12 @@ class TestCrossOrgGroupCollisionRegression:
         print(f" Org A's 'ClassA' members after Org B import: {org_a_recheck_count} (original: {group_a_member_count})")
         assert org_a_recheck_count == group_a_member_count, \
             f"Org A group CORRUPTED: member count changed from {group_a_member_count} to {org_a_recheck_count}"
-        print(f" [OK] Org A's group NOT corrupted")
+        print(" [OK] Org A's group NOT corrupted")
 
         # 2. Org B's group should have its own members
         print(f" Org B's 'ClassA' members: {group_b_member_count}")
-        assert group_b_member_count > 0, f"Org B group empty"
-        print(f" [OK] Org B's group created successfully")
+        assert group_b_member_count > 0, "Org B group empty"
+        print(" [OK] Org B's group created successfully")
 
         # 3. The two groups should have DIFFERENT ObjectIds (separate documents)
         assert group_a["_id"] != group_b["_id"], \
@@ -725,22 +722,22 @@ class TestCrossOrgGroupCollisionRegression:
         print(f" [OK] Groups have different _ids: {group_a['_id']} != {group_b['_id']}")
 
         # 4. The two groups should have DIFFERENT organism_ids
-        assert group_a.get("organism_id") == str(org_a_id), f"Org A group has wrong organism_id"
-        assert group_b.get("organism_id") == str(org_b_id), f"Org B group has wrong organism_id"
+        assert group_a.get("organism_id") == str(org_a_id), "Org A group has wrong organism_id"
+        assert group_b.get("organism_id") == str(org_b_id), "Org B group has wrong organism_id"
         assert group_a.get("organism_id") != group_b.get("organism_id"), \
-            f"COLLISION: Groups have same organism_id"
-        print(f" [OK] Groups have different organism_ids")
+            "COLLISION: Groups have same organism_id"
+        print(" [OK] Groups have different organism_ids")
 
         # 5. Global query for "ClassA" should return documents from both orgs
         all_class_a = list(mongo_access.group_db.find({"nom_identifiant": "ClassA"}))
-        found_orgs = set(g.get("organism_id") for g in all_class_a if g.get("nom_identifiant") == "ClassA")
+        found_orgs = {g.get("organism_id") for g in all_class_a if g.get("nom_identifiant") == "ClassA"}
         print(f" Global search for 'ClassA': found {len(all_class_a)} documents")
         assert str(org_a_id) in found_orgs, "Org A's 'ClassA' not in database"
         assert str(org_b_id) in found_orgs, "Org B's 'ClassA' not in database"
-        print(f" [OK] Both orgs' 'ClassA' groups exist in database")
+        print(" [OK] Both orgs' 'ClassA' groups exist in database")
 
         print("\n [SUCCESS] REGRESSION TEST PASSED: No cross-org collision detected")
         print(f"   [OK] Org A's 'ClassA': {org_a_recheck_count} members (unchanged)")
         print(f"   [OK] Org B's 'ClassA': {group_b_member_count} members (separate)")
-        print(f"   [OK] Both groups are separate documents with different org scopes")
-        print(f"   [OK] Bug fix confirmed: _upsert_group() query now properly scoped by (nom_identifiant, organism_id)")
+        print("   [OK] Both groups are separate documents with different org scopes")
+        print("   [OK] Bug fix confirmed: _upsert_group() query now properly scoped by (nom_identifiant, organism_id)")

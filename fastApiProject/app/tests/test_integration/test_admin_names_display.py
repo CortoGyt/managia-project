@@ -3,9 +3,10 @@ Integration tests for admin names display in organization admins endpoint.
 Tests that prenom and nom fields are properly returned and displayed.
 """
 
-import pytest
 import uuid
+
 from bson import ObjectId
+
 from fastApiProject.app.core.security import hash_password
 from fastApiProject.app.crud.users_crud import UserCRUD
 from fastApiProject.app.models.users_model import UserCreate

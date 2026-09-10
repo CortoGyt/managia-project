@@ -11,10 +11,10 @@ Changes applied:
 Safety: Dry-run by default. Use --apply to execute changes.
 CRITICAL: Backups created before any modifications.
 """
-import sys
-import os
-from datetime import datetime
 import json
+import os
+import sys
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -46,7 +46,7 @@ def backup_collection(mongo_access, collection_name):
 
         log(f"BACKUP: {collection_name} saved to {backup_file} ({len(docs)} docs)")
         return backup_file
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         log(f"ERROR: Backup failed for {collection_name}: {e}")
         return None
 
@@ -193,7 +193,7 @@ def main(dry_run=True):
             log("MIGRATION COMPLETE - All changes applied")
         log("=" * 70)
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         log(f"\nERROR: Migration failed: {e}")
         import traceback
         traceback.print_exc()

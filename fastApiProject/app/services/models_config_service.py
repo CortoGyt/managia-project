@@ -8,13 +8,13 @@ and sync logic with models_config.json.
 import json
 import os
 import subprocess
-from typing import List, Dict
-from datetime import datetime
-from app.crud.model_crud import ModelCRUD
+from datetime import datetime, timezone
+
 from app.connector.connectorBDD import MongoAccess
+from app.core.exceptions import AppException, ValidationException
 from app.core.logger import get_logger
+from app.crud.model_crud import ModelCRUD
 from app.services.base import ServiceBase
-from app.core.exceptions import ValidationException, AppException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -73,7 +73,7 @@ class ModelsConfigService(ServiceBase):
         self.crud = ModelCRUD()
         self.mongo_access = MongoAccess()
 
-    def get_all_models(self) -> List[Dict]:
+    def get_all_models(self) -> list[dict]:
         """
         Get all models (active and inactive) with their current state.
         Grouped and formatted for UI.
@@ -85,25 +85,25 @@ class ModelsConfigService(ServiceBase):
                 result.append(self._format_model(m))
             return result
         except PyMongoError as e:
-            logger.error(f"Error fetching all models: {str(e)}")
+            logger.error(f"Error fetching all models: {e!s}")
             raise AppException(
                 message="Failed to fetch models",
-                log_details=f"Error in get_all_models: {str(e)}"
+                log_details=f"Error in get_all_models: {e!s}"
             )
-        except Exception as e:
-            logger.error(f"Unexpected error fetching all models: {str(e)}")
+        except Exception as e:  # noqa: BLE001
+            logger.error(f"Unexpected error fetching all models: {e!s}")
             raise AppException(
                 message="Failed to fetch models",
-                log_details=f"Unexpected error in get_all_models: {str(e)}"
+                log_details=f"Unexpected error in get_all_models: {e!s}"
             )
 
     def toggle_model(
         self,
         model_id: str,
         is_active: bool,
-        disabled_reason: str = None,
-        disabled_by: str = None
-    ) -> Dict:
+        disabled_reason: str | None = None,
+        disabled_by: str | None = None
+    ) -> dict:
         """
         Toggle model active/inactive state and trigger sync.
 
@@ -155,7 +155,7 @@ class ModelsConfigService(ServiceBase):
                 is_active,
                 disabled_reason=disabled_reason if not is_active else None,
                 disabled_by=disabled_by if not is_active else None,
-                disabled_at=datetime.utcnow() if not is_active else None
+                disabled_at=datetime.now(timezone.utc) if not is_active else None
             )
             if not success:
                 raise AppException(
@@ -163,7 +163,7 @@ class ModelsConfigService(ServiceBase):
                     log_details=f"Database update failed for model: {model_id}"
                 )
         except PyMongoError as e:
-            logger.error(f"Error updating model state: {str(e)}")
+            logger.error(f"Error updating model state: {e!s}")
             raise AppException(
                 message="Failed to update model state",
                 log_details=str(e)
@@ -173,13 +173,13 @@ class ModelsConfigService(ServiceBase):
         try:
             self._update_json_config(model_id, is_active)
         except AppException as e:
-            logger.error(f"Error updating JSON config: {str(e)}")
+            logger.error(f"Error updating JSON config: {e!s}")
             raise AppException(
                 message="Failed to update configuration file",
                 log_details=str(e)
             )
-        except (FileNotFoundError, IOError, OSError) as e:
-            logger.error(f"Error updating JSON config: {str(e)}")
+        except (FileNotFoundError, OSError) as e:
+            logger.error(f"Error updating JSON config: {e!s}")
             raise AppException(
                 message="Failed to update configuration file",
                 log_details=str(e)
@@ -189,7 +189,7 @@ class ModelsConfigService(ServiceBase):
         try:
             self._trigger_sync()
         except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
-            logger.error(f"Error triggering sync: {str(e)}")
+            logger.error(f"Error triggering sync: {e!s}")
             # Don't fail - sync is secondary to DB update
             logger.warning(f"Sync may have failed for model {model_id}, but DB was updated")
 
@@ -197,7 +197,7 @@ class ModelsConfigService(ServiceBase):
         updated_model = self.crud.get_model_by_id(model_id)
         return self._format_model(updated_model)
 
-    def _format_model(self, model: Dict) -> Dict:
+    def _format_model(self, model: dict) -> dict:
         """Format MongoDB model doc for API response"""
         return {
             "model_id": model.get("model_id"),
@@ -212,7 +212,7 @@ class ModelsConfigService(ServiceBase):
             "disabled_at": model.get("disabled_at"),
         }
 
-    def _find_sessions_using_model(self, model_id: str) -> List[Dict]:
+    def _find_sessions_using_model(self, model_id: str) -> list[dict]:
         """
         Find all active/future sessions that have allocated this model.
 
@@ -231,7 +231,7 @@ class ModelsConfigService(ServiceBase):
             AppException: If database query fails
         """
         try:
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
             query = {
                 "model_allocation": model_id,
                 "status": "En cours",
@@ -243,16 +243,16 @@ class ModelsConfigService(ServiceBase):
             return sessions
 
         except PyMongoError as e:
-            logger.error(f"Error querying sessions for model {model_id}: {str(e)}")
+            logger.error(f"Error querying sessions for model {model_id}: {e!s}")
             raise AppException(
                 message="Failed to check session usage",
-                log_details=f"Database error checking sessions: {str(e)}"
+                log_details=f"Database error checking sessions: {e!s}"
             )
-        except Exception as e:
-            logger.error(f"Unexpected error checking session usage: {str(e)}")
+        except Exception as e:  # noqa: BLE001
+            logger.error(f"Unexpected error checking session usage: {e!s}")
             raise AppException(
                 message="Failed to check session usage",
-                log_details=f"Unexpected error: {str(e)}"
+                log_details=f"Unexpected error: {e!s}"
             )
 
     def _update_json_config(self, model_id: str, is_active: bool):
@@ -321,13 +321,13 @@ class ModelsConfigService(ServiceBase):
             logger.info(f"Updated JSON config for model: {model_id}, is_active: {is_active}")
 
         except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON in config file: {str(e)}")
+            logger.error(f"Invalid JSON in config file: {e!s}")
             raise AppException(
                 message="Invalid configuration file format",
-                log_details=f"JSON decode error: {str(e)}"
+                log_details=f"JSON decode error: {e!s}"
             )
-        except (FileNotFoundError, IOError, OSError) as e:
-            logger.error(f"Error updating JSON config: {str(e)}")
+        except (FileNotFoundError, OSError) as e:
+            logger.error(f"Error updating JSON config: {e!s}")
             raise
 
     def _trigger_sync(self):
@@ -365,7 +365,7 @@ class ModelsConfigService(ServiceBase):
                     log_details=f"Sync script returned {result.returncode}: {error_msg}"
                 )
 
-            logger.info(f"Sync completed successfully")
+            logger.info("Sync completed successfully")
             logger.debug(f"Sync output: {result.stdout}")
 
         except subprocess.TimeoutExpired:
@@ -375,7 +375,7 @@ class ModelsConfigService(ServiceBase):
                 log_details="sync_models_config.py exceeded 30s timeout"
             )
         except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
-            logger.error(f"Error running sync script: {str(e)}")
+            logger.error(f"Error running sync script: {e!s}")
             raise AppException(
                 message="Failed to trigger sync",
                 log_details=str(e)

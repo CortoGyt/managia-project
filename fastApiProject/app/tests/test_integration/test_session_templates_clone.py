@@ -3,21 +3,21 @@ Integration tests for SessionTemplate clone-to-session functionality.
 Tests cloning templates into real Session instances with org-scoping and validation.
 """
 
-import pytest
 from datetime import datetime, timedelta, timezone
-from bson import ObjectId
 
+import pytest
+from app.connector.connectorBDD import MongoAccess
+from app.models.group_model import GroupCreate
+from app.models.session_model import SessionDisplay
 from app.models.session_template_model import (
+    CloneSessionTemplateRequest,
     SessionTemplateCreate,
     TemplateType,
-    CloneSessionTemplateRequest,
 )
-from app.models.session_model import SessionDisplay
 from app.models.users_model import UserDisplay
-from app.models.group_model import GroupCreate
-from app.services.session_template_service import SessionTemplateService
 from app.services.group_service import GroupService
-from app.connector.connectorBDD import MongoAccess
+from app.services.session_template_service import SessionTemplateService
+from bson import ObjectId
 from fastapi import HTTPException
 
 
@@ -42,7 +42,7 @@ def org_id(doc_tracker):
         "slug": f"test-org-{ObjectId()}",
         "type": "university",
         "org_code": "TESTORG1",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.organismes_db.insert_one(org_data)
     doc_tracker.track("organismes", result.inserted_id)
@@ -58,7 +58,7 @@ def other_org_id(doc_tracker):
         "slug": f"other-org-{ObjectId()}",
         "type": "university",
         "org_code": "TESTORG2",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.organismes_db.insert_one(org_data)
     doc_tracker.track("organismes", result.inserted_id)
@@ -77,7 +77,7 @@ def superadmin_user(org_id, doc_tracker):
         "roles": ["SuperAdmin"],
         "organism_id": org_id,
         "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
@@ -97,7 +97,7 @@ def admin_user(org_id, doc_tracker):
         "roles": ["Admin"],
         "organism_id": org_id,
         "matricule": "TEST-XX-002",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
@@ -117,7 +117,7 @@ def formateur_user(org_id, doc_tracker):
         "roles": ["Formateur"],
         "organism_id": org_id,
         "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
@@ -137,7 +137,7 @@ def formateur_other_org(other_org_id, doc_tracker):
         "roles": ["Formateur"],
         "organism_id": other_org_id,
         "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
@@ -157,7 +157,7 @@ def forme_user(org_id, doc_tracker):
         "roles": ["Formé"],
         "organism_id": org_id,
         "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
@@ -411,7 +411,6 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, group_with_formateur, admin_user, doc_tracker
     ):
         """Test clone fails if formateur_id doesn't exist (delegated to create_session)"""
-        from pydantic import ValidationError
         start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         fake_formateur_id = str(ObjectId())
 

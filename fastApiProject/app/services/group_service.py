@@ -1,13 +1,11 @@
-from typing import List, Optional
-from datetime import datetime
-from bson import ObjectId
-from bson.errors import InvalidId
-from pymongo.errors import PyMongoError
+from datetime import datetime, timezone
 
-from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate, GroupInDB
+from app.core.logger import get_logger
+from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.models.users_model import UserDisplay
 from app.services.base import ServiceBase
-from app.core.logger import get_logger
+from bson import ObjectId
+from bson.errors import InvalidId
 from fastapi import HTTPException
 
 logger = get_logger(__name__)
@@ -27,7 +25,7 @@ class GroupService(ServiceBase):
         self.groups_col = self.db.group_db
         self.users_col = self.db.users_db
 
-    def _get_visible_group_query(self, current_user: Optional[UserDisplay]) -> dict:
+    def _get_visible_group_query(self, current_user: UserDisplay | None) -> dict:
         """
         Build a MongoDB query filter based on user role for group visibility.
 
@@ -65,7 +63,7 @@ class GroupService(ServiceBase):
             return {"organism_id": org_id}
 
         if "Formateur" in roles:
-            logger.debug(f"  → Formateur: filter by groups linked to their sessions (En cours or Terminé)")
+            logger.debug("  → Formateur: filter by groups linked to their sessions (En cours or Terminé)")
             if not user_id:
                 logger.warning("  → Formateur has no user ID, denying access")
                 return {"_id": {"$exists": False}}
@@ -84,7 +82,7 @@ class GroupService(ServiceBase):
             return {"_id": {"$in": obj_ids}}
 
         if "Formé" in roles:
-            logger.debug(f"  → Formé: filter by groupe membership (user in membres list)")
+            logger.debug("  → Formé: filter by groupe membership (user in membres list)")
             if not user_id:
                 logger.warning("  → Formé has no user ID, denying access")
                 return {"_id": {"$exists": False}}
@@ -93,10 +91,10 @@ class GroupService(ServiceBase):
         logger.warning(f"  → Unknown roles: {roles}, denying access (empty result)")
         return {"_id": {"$exists": False}}
 
-    def _get_formateur_group_ids(self, formateur_id: str) -> List[str]:
+    def _get_formateur_group_ids(self, formateur_id: str) -> list[str]:
         """
         Return the distinct group_id values linked to this Formateur's sessions.
-        Access is permanent regardless of session status (En cours or Terminé) —
+        Access is permanent regardless of session status (En cours or Terminé)
         confirmed product decision.
         """
         sessions = self.db.sessions_db.find({"formateur_id": formateur_id}, {"group_id": 1})
@@ -157,8 +155,8 @@ class GroupService(ServiceBase):
                 "name": group_data.name,
                 "organism_id": group_data.organism_id,
                 "membres": [],
-                "created_at": datetime.utcnow(),
-                "updated_at": datetime.utcnow(),
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
             }
 
             result = self.groups_col.insert_one(group_doc, session=session_obj)
@@ -185,14 +183,14 @@ class GroupService(ServiceBase):
                 except Exception as e:
                     # INTENTIONAL: Catch all exceptions from non-transactional fallback
                     # to provide comprehensive error reporting
-                    logger.exception(f"Error creating group (non-transactional): {e}")
-                    raise HTTPException(status_code=500, detail=f"Failed to create group: {str(e)}")
+                    logger.exception(f"Error creating group (non-transactional)")
+                    raise HTTPException(status_code=500, detail=f"Failed to create group: {e!s}")
             else:
                 # Re-raise if it's not a transaction error
                 if isinstance(tx_error, HTTPException):
                     raise
-                logger.exception(f"Error creating group: {tx_error}")
-                raise HTTPException(status_code=500, detail=f"Failed to create group: {str(tx_error)}")
+                logger.exception(f"Error creating group")
+                raise HTTPException(status_code=500, detail=f"Failed to create group: {tx_error!s}")
 
     def add_group(self, organism_id: str, name: str) -> GroupDisplay:
         """
@@ -210,7 +208,7 @@ class GroupService(ServiceBase):
         group_data = GroupCreate(organism_id=organism_id, name=name)
         return self.create_group(group_data)
 
-    def get_group(self, group_id: str, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
+    def get_group(self, group_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """Get single group by ID with role-based visibility check.
 
         Returns 404 if:
@@ -239,13 +237,13 @@ class GroupService(ServiceBase):
 
         group = self.groups_col.find_one(query)
         if not group:
-            logger.info(f"  → Group not found or not visible to user")
+            logger.info("  → Group not found or not visible to user")
             raise HTTPException(status_code=404, detail="Group not found")
 
-        logger.info(f"  → Group found and visible")
+        logger.info("  → Group found and visible")
         return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
-    def get_all_groups(self, organism_id: Optional[str] = None, current_user: Optional[UserDisplay] = None) -> List[GroupDisplay]:
+    def get_all_groups(self, organism_id: str | None = None, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
         """
         Get groups with optional organism filtering and role-based visibility.
 
@@ -298,13 +296,13 @@ class GroupService(ServiceBase):
                     logger.warning(f"Skipping group {g.get('_id')} - missing 'name' field")
                     continue
                 result.append(GroupDisplay(**{**g, "_id": str(g["_id"])}))
-            except Exception as e:
-                logger.error(f"Error processing group {g.get('_id')}: {str(e)}")
+            except Exception as e:  # noqa: BLE001
+                logger.error(f"Error processing group {g.get('_id')}: {e!s}")
                 continue
         logger.info(f"  → Returned {len(result)} groups")
         return result
 
-    def list_groups(self, organism_id: str, current_user: Optional[UserDisplay] = None) -> List[GroupDisplay]:
+    def list_groups(self, organism_id: str, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
         """Compatibility wrapper used by organismes endpoint."""
         return self.get_all_groups(organism_id, current_user=current_user)
 
@@ -313,7 +311,7 @@ class GroupService(ServiceBase):
         result = self.groups_col.delete_one({"organism_id": organism_id, "name": group_name})
         return result.deleted_count > 0
 
-    def update_group(self, group_id: str, update_data: GroupUpdate, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
+    def update_group(self, group_id: str, update_data: GroupUpdate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Update group fields (immutable: organism_id).
 
@@ -357,7 +355,7 @@ class GroupService(ServiceBase):
                 raise HTTPException(status_code=404, detail="Group not found")
             return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
-        update_dict["updated_at"] = datetime.utcnow()
+        update_dict["updated_at"] = datetime.now(timezone.utc)
 
         def _update_group_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""
@@ -386,7 +384,7 @@ class GroupService(ServiceBase):
                 return _update_group_logic()
             raise
 
-    def delete_group(self, group_id: str, current_user: Optional[UserDisplay] = None) -> dict:
+    def delete_group(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
         Delete group by ID.
 
@@ -428,12 +426,12 @@ class GroupService(ServiceBase):
         except Exception as e:
             # INTENTIONAL: Broad catch for transaction fallback error handling
             # Log and re-raise with proper HTTP error response
-            logger.exception(f"Error deleting group {group_id}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to delete group: {str(e)}")
+            logger.exception(f"Error deleting group {group_id}")
+            raise HTTPException(status_code=500, detail=f"Failed to delete group: {e!s}")
 
     # MEMBER MANAGEMENT
 
-    def add_member(self, group_id: str, user_id: str, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
+    def add_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Add user to group.
 
@@ -496,7 +494,7 @@ class GroupService(ServiceBase):
                         scoped_query,
                         {
                             "$push": {"membres": user_id_str},
-                            "$set": {"updated_at": datetime.utcnow()}
+                            "$set": {"updated_at": datetime.now(timezone.utc)}
                         },
                         return_document=True,
                         session=session_obj
@@ -510,10 +508,10 @@ class GroupService(ServiceBase):
         except Exception as e:
             # INTENTIONAL: Broad catch for transaction fallback error handling
             # Log and re-raise with proper HTTP error response
-            logger.exception(f"Error adding member to group: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to add member: {str(e)}")
+            logger.exception(f"Error adding member to group")
+            raise HTTPException(status_code=500, detail=f"Failed to add member: {e!s}")
 
-    def remove_member(self, group_id: str, user_id: str, current_user: Optional[UserDisplay] = None) -> GroupDisplay:
+    def remove_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Remove user from group.
 
@@ -551,7 +549,7 @@ class GroupService(ServiceBase):
                         scoped_query,
                         {
                             "$pull": {"membres": user_id_str},
-                            "$set": {"updated_at": datetime.utcnow()}
+                            "$set": {"updated_at": datetime.now(timezone.utc)}
                         },
                         return_document=True,
                         session=session_obj
@@ -568,10 +566,10 @@ class GroupService(ServiceBase):
         except Exception as e:
             # INTENTIONAL: Broad catch for transaction fallback error handling
             # Log and re-raise with proper HTTP error response
-            logger.exception(f"Error removing member from group: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to remove member: {str(e)}")
+            logger.exception(f"Error removing member from group")
+            raise HTTPException(status_code=500, detail=f"Failed to remove member: {e!s}")
 
-    def get_members(self, group_id: str, current_user: Optional[UserDisplay] = None) -> dict:
+    def get_members(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
         Get all members of a group with role-based visibility check.
 
@@ -608,16 +606,16 @@ class GroupService(ServiceBase):
 
         group = self.groups_col.find_one(query, {"membres": 1})
         if not group:
-            logger.info(f"  → Group not found or not visible to user")
+            logger.info("  → Group not found or not visible to user")
             raise HTTPException(status_code=404, detail="Group not found")
 
-        logger.info(f"  → Group found and visible")
+        logger.info("  → Group found and visible")
         return {
             "group_id": str(obj_id),
             "membres": group.get("membres", [])
         }
 
-    def list_members(self, group_id: str, current_user: Optional[UserDisplay] = None) -> List[dict]:
+    def list_members(self, group_id: str, current_user: UserDisplay | None = None) -> list[dict]:
         """
         Get all members of a group with user details and role-based visibility check.
 
@@ -654,10 +652,10 @@ class GroupService(ServiceBase):
 
         group = self.groups_col.find_one(query, {"membres": 1})
         if not group:
-            logger.info(f"  → Group not found or not visible to user")
+            logger.info("  → Group not found or not visible to user")
             raise HTTPException(status_code=404, detail="Group not found")
 
-        logger.info(f"  → Group found and visible")
+        logger.info("  → Group found and visible")
         membre_ids = group.get("membres", [])
         if not membre_ids:
             return []

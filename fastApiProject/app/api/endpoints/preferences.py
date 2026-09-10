@@ -1,11 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from typing import List
-from pydantic import BaseModel, ConfigDict
 
-from app.services.preferences_service import preferences_service
 from app.api.dependencies import require_roles
-from app.models.users_model import UserDisplay
 from app.core.logger import get_logger
+from app.models.users_model import UserDisplay
+from app.services.preferences_service import preferences_service
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -29,7 +28,7 @@ class PreferenceUpdate(BaseModel):
             }
         }
     )
-    allowed_models: List[str]
+    allowed_models: list[str]
 
 
 @router.get("/{org_id}/preferences", tags=["preferences"])

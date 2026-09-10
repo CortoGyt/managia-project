@@ -17,9 +17,8 @@ This test validates that the endpoint works correctly for the re-validation work
 """
 import io
 import json
-from datetime import datetime
+
 from bson import ObjectId
-import pytest
 
 # Match conftest constants
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')

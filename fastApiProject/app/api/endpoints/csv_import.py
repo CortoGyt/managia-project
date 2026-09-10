@@ -1,15 +1,19 @@
 import os
-from fastapi import APIRouter, UploadFile, File, Body, Request, Security, HTTPException
-from typing import List, Union
+
+from app.api.dependencies import get_current_user, require_roles
+from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.exceptions import InvalidFileException, ValidationException
+from app.core.logger import get_logger
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.models.csv_models import (
+    CSVImportResponse,
+    CSVPreviewResponseWithValidation,
+    CSVRowData,
+)
+from app.services.csv_service import CsvService
+from fastapi import APIRouter, Body, File, HTTPException, Request, Security, UploadFile
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from app.core.rate_limit import RATE_LIMIT_DATA_OPS
-from app.api.dependencies import get_current_user, require_roles
-from app.core.logger import get_logger
-from app.core.audit import AuditAction, AuditResult, build_audit_log
-from app.services.csv_service import CsvService
-from app.models.csv_models import CSVImportResponse, CSVPreviewResponse, CSVPreviewResponseWithValidation, CSVRowData
-from app.core.exceptions import ValidationException, InvalidFileException
 
 router = APIRouter()
 limiter = Limiter(
@@ -68,7 +72,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
 
 @router.post("/confirm", response_model=CSVImportResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def confirm_csv_import(request: Request, data: List[CSVRowData] = Body(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
+async def confirm_csv_import(request: Request, data: list[CSVRowData] = Body(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
     try:
         result = csv_service.confirm_import(data, current_user)
 

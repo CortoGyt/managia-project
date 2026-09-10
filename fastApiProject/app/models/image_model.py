@@ -1,7 +1,8 @@
-from typing import Optional
 from datetime import datetime, timezone
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from bson import ObjectId
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 class ImageRequest(BaseModel):
     """Schema for image generation requests."""
@@ -24,7 +25,7 @@ class ImageResponse(BaseModel):
     cost: float
     tokens_in: int = 0
     modelused: str = ""
-    created_at: Optional[datetime]
+    created_at: datetime | None
 
     @field_validator('id', mode='before')
     @classmethod

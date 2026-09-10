@@ -1,21 +1,26 @@
 import os
-from datetime import datetime, timezone
-from typing import List
 
-from fastapi import APIRouter, HTTPException, Security, Request, Response
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-
-from app.api.dependencies import get_current_user, require_roles, validate_model_allowed, validate_model_rights, check_budget
-from app.models.image_model import ImageResponse, ImageRequest
-from app.services.image_service import ImageService
+from app.api.dependencies import (
+    check_budget,
+    get_current_user,
+    require_roles,
+    validate_model_allowed,
+    validate_model_rights,
+)
 from app.connector.eden_client import EdenAIClient
-from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.core.logger import get_logger
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 # Imports Factory
-from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
-from app.factory.domain.factory.ai_model_factory import AIModelFactory
+from app.factory.infrastructure.mongo_config_repository import (
+    MongoModelConfigRepository,
+)
+from app.models.image_model import ImageRequest, ImageResponse
+from app.services.image_service import ImageService
+from fastapi import APIRouter, HTTPException, Request, Response, Security
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 router = APIRouter()
 limiter = Limiter(
@@ -82,7 +87,7 @@ async def generate_image_endpoint(
         # Re-raise HTTP exceptions (403, 404, etc.) as-is
         raise
 
-@router.get("/user-images/", response_model=List[ImageResponse])
+@router.get("/user-images/", response_model=list[ImageResponse])
 async def get_user_images(current_user = Security(get_current_user)):
     """
     Récupère l'historique complet des images générées par l'utilisateur connecté.

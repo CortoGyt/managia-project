@@ -12,8 +12,9 @@ Test coverage:
 8. Edge case: reference_date exactly at period_start (inclusive boundary)
 """
 
-import pytest
 from datetime import date
+
+import pytest
 from app.utils.date_utils import get_consumption_period
 
 

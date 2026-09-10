@@ -9,16 +9,18 @@ Optimized for speed and reliable authentication in CI environments.
 # This must run BEFORE importing config.py, so that config.py's module-level
 # _load_layered_env() will correctly load .env.test instead of base .env
 import os
+from typing import ClassVar
+
 os.environ["APP_ENV"] = "test"
 os.environ["DISABLE_RATE_LIMIT"] = "1"  # Disable rate-limiting in tests by default
 
-import pytest
-import time
-from datetime import datetime, timedelta, timezone
-from starlette.testclient import TestClient
-from bson import ObjectId
 import sys
-from typing import Dict, List
+import time
+from datetime import datetime, timezone
+
+import pytest
+from bson import ObjectId
+from starlette.testclient import TestClient
 
 # Ensure tests use the host-mapped Mongo when running locally/CI where
 # the service hostname `mongodb` may not be resolvable from the test runner.
@@ -36,8 +38,8 @@ if FASTAPI_PROJECT not in sys.path:
 
 # Use absolute imports for compatibility
 from fastApiProject.app.connector.connectorBDD import MongoAccess
-from fastApiProject.app.core.security import hash_password
 from fastApiProject.app.core.logger import get_logger
+from fastApiProject.app.core.security import hash_password
 
 logger = get_logger(__name__)
 
@@ -51,7 +53,7 @@ ID_GROUPE_TEST = ObjectId()
 
 class DocumentTracker:
     # Valid MongoAccess collection names (without _collection suffix or _db suffix)
-    VALID_COLLECTIONS = {
+    VALID_COLLECTIONS: ClassVar[set[str]] = {
         "users",
         "sessions",
         "prompt",
@@ -68,7 +70,7 @@ class DocumentTracker:
     }
 
     def __init__(self):
-        self.tracked_docs: Dict[str, List[ObjectId]] = {}
+        self.tracked_docs: dict[str, list[ObjectId]] = {}
 
     def track(self, collection_name: str, doc_id: ObjectId) -> None:
         """
@@ -122,7 +124,7 @@ class DocumentTracker:
                                 converted = ObjectId(doc_id)
                                 cleaned_ids.append(converted)
                                 log.info(f"    Converted string '{doc_id}' to ObjectId: {converted}")
-                            except Exception as e:
+                            except Exception as e:  # noqa: BLE001
                                 log.warning(f"    Failed to convert '{doc_id}': {e}, using as string")
                                 cleaned_ids.append(doc_id)
                         else:
@@ -152,7 +154,7 @@ class DocumentTracker:
                 log.warning(f"  Collection property '{attr_name}' not found on {type(mongo_access).__name__}")
 
         self.tracked_docs.clear()
-        log.info(f"=== CLEANUP END === tracked_docs cleared")
+        log.info("=== CLEANUP END === tracked_docs cleared")
 
         self.tracked_docs.clear()
 
@@ -196,16 +198,15 @@ def mongo_access_session():
 
 def _initialize_mongodb_replica_set(mongo_client):
     """Initialize MongoDB as a single-node replica set for transaction support in tests."""
-    import time
 
     try:
         # Check if replica set is already initialized
         repl_status = mongo_client.admin.command("replSetGetStatus")
         logger.info(f"[OK] MongoDB replica set already initialized: {repl_status.get('set', 'unknown')}")
         return True
-    except Exception as init_check_err:
+    except Exception as init_check_err:  # noqa: BLE001
         logger.debug(f"Replica set not yet initialized: {init_check_err}")
-        pass  # Not initialized yet, proceed with initialization
+        # Not initialized yet, proceed with initialization
 
     try:
         logger.info("→ Waiting for MongoDB to be ready...")
@@ -224,7 +225,7 @@ def _initialize_mongodb_replica_set(mongo_client):
                 else:
                     raise
 
-        logger.info(f"→ Initializing MongoDB single-node replica set...")
+        logger.info("→ Initializing MongoDB single-node replica set...")
 
         initiate_config = {
             "_id": "rs0",
@@ -249,12 +250,12 @@ def _initialize_mongodb_replica_set(mongo_client):
                     if primary_ready:
                         logger.info(f"[OK] MongoDB replica set ready after {attempt + 1}s")
                         return True
-            except Exception as wait_err:
+            except Exception as wait_err:  # noqa: BLE001
                 logger.debug(f"  Waiting... attempt {attempt + 1}: {wait_err}")
 
         logger.warning("[WARNING] Replica set may not be fully ready, but proceeding anyway")
         return True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"[FAIL] Failed to initialize replica set: {type(e).__name__}: {e}")
         logger.error("  Transactions will NOT work in tests!")
         return False
@@ -290,7 +291,7 @@ def wipe_test_database(mongo_access_session):
     # CRITICAL SAFETY CHECK: Refuse to wipe if database name doesn't indicate it's a test DB
     if not db_name.endswith("_test"):
         error_msg = (
-            f"SAFETY VIOLATION: Cannot wipe database '{db_name}' — "
+            f"SAFETY VIOLATION: Cannot wipe database '{db_name}'   "
             f"only databases ending in '_test' are allowed. "
             f"This prevents accidental deletion of production data. "
             f"Current MONGO_DB env var: {os.getenv('MONGO_DB', 'NOT SET')}. "
@@ -346,7 +347,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             "code_postal": "00000",
             "contact": "test@test.org",
             "org_code": "TESTORG",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.now(timezone.utc)
         }, upsert=True)
         logger.info(f"[OK] Created test organization: {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
         print(f"[OK] SETUP: Created test organization: {ID_ORG_TEST}", file=sys.stderr)
@@ -358,7 +359,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
                 "_id": ID_GROUPE_TEST,
                 "name": "test-group",
                 "organism_id": ID_ORG_TEST,
-                "created_at": datetime.utcnow(),
+                "created_at": datetime.now(timezone.utc),
             }},
             upsert=True,
         )
@@ -384,7 +385,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
                 # Store organism_id as ObjectId (None for SuperAdmin, ID_ORG_TEST for others)
                 "organism_id": user.get("organization_id"),
                 "matricule": user.get("matricule"),  # Distinct per role from test_users
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             }
             if "group_id" in user:
                 user_data["group_id"] = user["group_id"]
@@ -405,9 +406,9 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             for email in test_emails:
                 mongo.users_collection.delete_one({"email": email})
             mongo.group_collection.delete_one({"_id": ID_GROUPE_TEST})
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error(f"Failed to cleanup test fixtures (users/org/group): {e}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         # Log and continue - some test runs (smoke only) may not have Mongo available
         logger.warning(f"Skipping DB test setup: {e}")
         yield {}
@@ -432,7 +433,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 "description": "OpenAI's efficient text model for fast responses",
                 "endpoint": "https://api.edenai.run/v2/text/generation/",
                 "is_active": True,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "model_id": "mistral-small",
@@ -443,7 +444,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 "description": "Google's fast multimodal model",
                 "endpoint": "https://api.edenai.run/v2/text/generation/",
                 "is_active": True,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "model_id": "mistral-small",
@@ -454,7 +455,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 "description": "Mistral's compact and efficient text model",
                 "endpoint": "https://api.edenai.run/v2/text/generation/",
                 "is_active": True,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "model_id": "dall-e-3",
@@ -465,7 +466,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 "description": "OpenAI's image generation model",
                 "endpoint": "https://api.edenai.run/v2/image/generation/",
                 "is_active": True,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             },
             {
                 "model_id": "amazon-nova-reel-1-0",
@@ -476,7 +477,7 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 "description": "Amazon's video generation model",
                 "endpoint": "https://api.edenai.run/v2/video/generation_async/",
                 "is_active": True,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             }
         ]
 
@@ -544,7 +545,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
 
         # If query fails or returns nothing, this is an error - we should NOT have incomplete models
         if not allowed_model_ids:
-            print(f"[FAIL] ERROR: No active models in DB after setup_test_models! Models were not seeded.", file=sys.stderr)
+            print("[FAIL] ERROR: No active models in DB after setup_test_models! Models were not seeded.", file=sys.stderr)
             logger.error("No active models found in DB after setup_test_models dependency ran")
             raise RuntimeError("setup_test_models failed to seed models")
     except Exception as e:
@@ -560,15 +561,15 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
                 "$set": {
                     "organism_id": ID_ORG_TEST,
                     "allowed_models": allowed_model_ids,
-                    "created_at": datetime.utcnow(),
-                    "updated_at": datetime.utcnow()
+                    "created_at": datetime.now(timezone.utc),
+                    "updated_at": datetime.now(timezone.utc)
                 }
             },
             upsert=True
         )
         print(f"[OK] Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}", file=sys.stderr)
         logger.info(f"Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"[FAIL] Failed to setup preferences: {e}", file=sys.stderr)
         logger.error(f"Failed to setup preferences: {e}")
         # Ensure we have models even if creation fails
@@ -583,14 +584,13 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
     # Cleanup: Delete exactly what we created (unconditional, no snapshot comparison)
     try:
         mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Failed to cleanup preferences: {e}")
 
     try:
-        for model in TEST_MODELS:
-            model_id = model["model_id"]
+        for model_id in allowed_model_ids:
             mongo.models_config_collection.delete_one({"model_id": model_id})
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Failed to cleanup models_config: {e}")
 
 @pytest.fixture
@@ -639,7 +639,7 @@ def login_tokens(setup_test_users):
                     tokens[key] = response.json()["access_token"]
                 else:
                     logger.warning(f"Failed to login {key} user ({user['email']}): status={response.status_code}")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Error logging in {key} user: {e}")
 
         # Ensure formateur token is present (needed for test_preferences_endpoints.py tests)
@@ -655,7 +655,7 @@ def login_tokens(setup_test_users):
                 if response.status_code == 200:
                     tokens["formateur"] = response.json()["access_token"]
                     logger.info("Successfully created formateur token on retry")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to create formateur token even on retry: {e}")
 
     return tokens

@@ -1,19 +1,34 @@
-from typing import List, Optional
-from fastapi import APIRouter, HTTPException, status, Security, UploadFile, Form, Query, Request, Response
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-from app.core.rate_limit import RATE_LIMIT_DATA_OPS
-from app.api.dependencies import require_roles, validate_model_allowed, validate_model_rights, check_budget
-from app.core.exceptions import AppException
+import os
+
+from app.api.dependencies import (
+    check_budget,
+    require_roles,
+    validate_model_allowed,
+    validate_model_rights,
+)
+from app.connector.eden_client import EdenAIClient
 from app.core.config import settings
 from app.core.logger import get_logger
-from app.services.prompt_service import PromptService
-from app.models.prompt_model import PromptDisplay, PromptUpdate, ComparisonDisplay
-from app.connector.eden_client import EdenAIClient
-from app.factory.infrastructure.mongo_config_repository import MongoModelConfigRepository
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
-
-import os
+from app.factory.infrastructure.mongo_config_repository import (
+    MongoModelConfigRepository,
+)
+from app.models.prompt_model import ComparisonDisplay, PromptDisplay, PromptUpdate
+from app.services.prompt_service import PromptService
+from fastapi import (
+    APIRouter,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    Security,
+    UploadFile,
+    status,
+)
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 router = APIRouter()
 limiter = Limiter(
@@ -37,7 +52,7 @@ factory = AIModelFactory(MongoModelConfigRepository())
 
 # --- 1. SEARCH AND LISTING ROUTES ---
 
-@router.get("/list_prompts_page", response_model=List[PromptDisplay])
+@router.get("/list_prompts_page", response_model=list[PromptDisplay])
 async def list_prompts_page(
     model_id: str = Query(...),
     page: str = Query(...),
@@ -48,7 +63,7 @@ async def list_prompts_page(
     )
     return prompts if prompts is not None else []
 
-@router.get("/list_prompt_user", response_model=List[PromptDisplay])
+@router.get("/list_prompt_user", response_model=list[PromptDisplay])
 async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
     return await prompt_service.list_prompts_user(current_user.email)
 
@@ -63,7 +78,7 @@ async def create_comparison(
     model_id_2: str = Query(...),
     page: str = Query(...),
     user_prompt: str = Form(...),
-    file: Optional[UploadFile] = None,
+    file: UploadFile | None = None,
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
@@ -102,7 +117,7 @@ async def create_prompt_endpoint(
     model_id: str,
     page: str = Query(...),
     user_prompt: str = Form(...),
-    file: Optional[UploadFile] = None,
+    file: UploadFile | None = None,
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
@@ -152,11 +167,11 @@ async def delete_prompt(id: str, current_user = Security(require_roles(*ALLOWED_
 
 # --- 4. COMPARISON LISTINGS ---
 
-@router.get("/list_comparisons_user", response_model=List[ComparisonDisplay])
+@router.get("/list_comparisons_user", response_model=list[ComparisonDisplay])
 async def list_comparisons_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
     return await prompt_service.list_comparisons_user(current_user.email)
 
-@router.get("/list_comparisons_page", response_model=List[ComparisonDisplay])
+@router.get("/list_comparisons_page", response_model=list[ComparisonDisplay])
 async def list_comparisons_page(page: str = Query(...), current_user = Security(require_roles(*ALLOWED_ROLES))):
     return await prompt_service.list_comparisons_by_page(page)
 

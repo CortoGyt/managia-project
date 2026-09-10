@@ -1,5 +1,6 @@
 import pytest
 
+
 @pytest.fixture(autouse=True)
 def ensure_test_doc(mongo_access, doc_tracker):
     """Ensures at least one documentation entry exists for the tests, with all required fields."""

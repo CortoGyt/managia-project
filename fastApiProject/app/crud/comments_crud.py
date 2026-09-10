@@ -1,9 +1,8 @@
-from typing import List
 
-from fastapi import HTTPException
-from bson.errors import InvalidId
 from app.crud.base_crud import BaseCRUD
 from app.models.comments_model import CommentModel, CommentModelDisplay
+from bson.errors import InvalidId
+from fastapi import HTTPException
 
 
 class CommentaireCRUD(BaseCRUD):
@@ -15,7 +14,7 @@ class CommentaireCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.commentaire_collection
 
-    def get_all_comments(self, current_user=None) -> List[CommentModel]:
+    def get_all_comments(self, current_user=None) -> list[CommentModel]:
         """
         Récupère tous les commentaires de la base de données, scoped by user role.
 
@@ -62,7 +61,7 @@ class CommentaireCRUD(BaseCRUD):
         from bson import ObjectId
         try:
             obj_id = ObjectId(id)
-        except (InvalidId, ValueError, TypeError) as e:
+        except (InvalidId, ValueError, TypeError):
             raise HTTPException(status_code=400, detail="Invalid comment id format")
         comment = self.db.find_one({"_id": obj_id})
         if comment is None:

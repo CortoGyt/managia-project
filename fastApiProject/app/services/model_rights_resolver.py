@@ -12,18 +12,17 @@ Union rule: Rights = cumulative set of model_allocation across all overlapping s
 """
 
 from datetime import datetime, timezone
-from typing import List, Set, Dict, Optional
-from bson import ObjectId
 
 from app.core.logger import get_logger
+from bson import ObjectId
 
 logger = get_logger(__name__)
 
 
 def sessions_overlapping_pure(
     timestamp: datetime,
-    sessions: List[Dict]
-) -> List[Dict]:
+    sessions: list[dict]
+) -> list[dict]:
     """
     Pure function: Find all sessions overlapping a given timestamp.
 
@@ -70,11 +69,11 @@ def resolve_model_rights(
     user_id: str,
     timestamp: datetime,
     db_client,
-    user_roles: Optional[List[str]] = None,
-    user_org_id: Optional[str] = None,
+    user_roles: list[str] | None = None,
+    user_org_id: str | None = None,
     sessions_col_name: str = "sessions_db",
     groups_col_name: str = "group_db"
-) -> Set[str]:
+) -> set[str]:
     """
     Union-based rights resolver: Cumulative model allocation across overlapping sessions.
 
@@ -116,7 +115,7 @@ def resolve_model_rights(
         for s in all_sessions:
             logger.info(f"  - {s.get('session_name')}: {s.get('start_time')} to {s.get('end_time')}")
     except Exception as e:
-        logger.exception(f"Error fetching sessions for rights resolution: {e}")
+        logger.exception(f"Error fetching sessions for rights resolution")
         raise
 
     # Step 2: Apply pure overlap logic
@@ -143,7 +142,7 @@ def resolve_model_rights(
             if "Admin" in user_roles:
                 # Admin: must match organization_id (explicit string normalization)
                 if str(session_org_id) != str(user_org_id):
-                    logger.info(f"  Admin {user_id}: org_id mismatch (session={str(session_org_id)}, user={str(user_org_id)}), skipping")
+                    logger.info(f"  Admin {user_id}: org_id mismatch (session={session_org_id!s}, user={user_org_id!s}), skipping")
                     continue
                 logger.info(f"  [OK] Admin {user_id}: org_id match, adding session")
             else:
@@ -159,7 +158,7 @@ def resolve_model_rights(
             group_id = session.get("group_id")
             logger.info(f"DEBUG: Checking group for session {session.get('session_name')}, group_id={group_id}")
             if not group_id:
-                logger.info(f"  No group_id, skipping")
+                logger.info("  No group_id, skipping")
                 continue
 
             # Convert group_id to ObjectId for lookup if needed
@@ -168,7 +167,7 @@ def resolve_model_rights(
                     group_id_obj = ObjectId(group_id)
                 else:
                     group_id_obj = group_id
-            except Exception:
+            except Exception:  # noqa: BLE001
                 logger.warning(f"Invalid group_id format: {group_id}")
                 continue
 
@@ -187,7 +186,7 @@ def resolve_model_rights(
                 )
                 continue
 
-            logger.info(f"  [OK] User IS in group, adding session")
+            logger.info("  [OK] User IS in group, adding session")
             user_accessible_sessions.append(session)
 
     logger.info(f"DEBUG: After role-based filter: {len(user_accessible_sessions)} sessions")
@@ -199,7 +198,7 @@ def resolve_model_rights(
         return set()
 
     # Step 4: Union model_allocation across all accessible overlapping sessions
-    rights_union: Set[str] = set()
+    rights_union: set[str] = set()
     for session in user_accessible_sessions:
         model_allocation = session.get("model_allocation", [])
         if model_allocation:

@@ -3,10 +3,8 @@ Integration tests for SessionTemplateService with org-scoping and access control
 Uses doc_tracker for automatic cleanup.
 """
 
-import pytest
-from datetime import datetime
-from bson import ObjectId
 
+import pytest
 from app.models.session_template_model import (
     SessionTemplateCreate,
     SessionTemplateUpdate,
@@ -14,6 +12,7 @@ from app.models.session_template_model import (
 )
 from app.models.users_model import UserDisplay
 from app.services.session_template_service import SessionTemplateService
+from bson import ObjectId
 from fastapi import HTTPException
 
 

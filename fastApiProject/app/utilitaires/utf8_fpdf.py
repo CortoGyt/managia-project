@@ -1,5 +1,6 @@
 from fpdf import FPDF
 
+
 class FPDF_UTF8(FPDF):
     def _UTF8toUTF16(self, s):
         if isinstance(s, str):

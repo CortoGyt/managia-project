@@ -18,13 +18,14 @@ Notes:
 import os
 import sys
 from pathlib import Path
+
 import boto3
 from botocore.exceptions import ClientError
 
 # Try to load .env automatically from fastApiProject/.env when python-dotenv is available
 try:
     from dotenv import load_dotenv  # type: ignore
-except Exception:
+except Exception:  # noqa: BLE001
     load_dotenv = None
 
 # Auto-load .env in repo/fastApiProject/.env for convenience in dev

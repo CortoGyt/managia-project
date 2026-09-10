@@ -1,8 +1,9 @@
 import re
 from datetime import datetime
-from app.utilitaires.utf8_fpdf import FPDF_UTF8
-from app.services.base import ServiceBase
+
 from app.crud.facture_crud import FactureCRUD
+from app.services.base import ServiceBase
+from app.utilitaires.utf8_fpdf import FPDF_UTF8
 
 
 class FactureStyledPDF(FPDF_UTF8):

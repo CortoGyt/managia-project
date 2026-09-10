@@ -3,10 +3,12 @@ Test to verify model_allocation is correctly stored and retrieved in sessions.
 This tests the full flow: create session with models -> fetch session -> verify models stored.
 """
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
-from datetime import datetime, timezone, timedelta
 from bson import ObjectId
-from fastApiProject.app.tests.conftest import ID_ORG_TEST, ID_GROUPE_TEST
+
+from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 def _convert_to_objectid(doc_id):
@@ -14,7 +16,7 @@ def _convert_to_objectid(doc_id):
     if isinstance(doc_id, str):
         try:
             return ObjectId(doc_id)
-        except Exception:
+        except Exception:  # noqa: BLE001
             return doc_id
     return doc_id
 
@@ -61,7 +63,7 @@ class TestSessionModelAllocation:
             "model_allocation": selected_model_ids,  # ← The key part: include models
         }
 
-        print(f"\n[OK] Creating session with payload:")
+        print("\n[OK] Creating session with payload:")
         print(f"  - model_allocation: {payload['model_allocation']}")
 
         create_response = client.post("/sessions/create_session", json=payload, headers=headers)
@@ -99,7 +101,7 @@ class TestSessionModelAllocation:
 
         print(f"\n[OK] SUCCESS: Session created with model_allocation {selected_model_ids}")
         print(f"[SUCCESS] SUCCESS: Fetched session has model_allocation {stored_models}")
-        print(f"[SUCCESS] SUCCESS: Values match exactly")
+        print("[SUCCESS] SUCCESS: Values match exactly")
 
     def test_create_session_without_model_allocation_defaults_to_empty_list(
         self, client, login_tokens, doc_tracker, mongo_access
@@ -129,7 +131,7 @@ class TestSessionModelAllocation:
             # NOTE: model_allocation intentionally omitted
         }
 
-        print(f"\n[OK] Creating session WITHOUT model_allocation field")
+        print("\n[OK] Creating session WITHOUT model_allocation field")
 
         create_response = client.post("/sessions/create_session", json=payload, headers=headers)
         assert create_response.status_code in [200, 201]
@@ -155,4 +157,4 @@ class TestSessionModelAllocation:
         assert isinstance(stored_models, list), f"model_allocation should be a list, got {type(stored_models)}"
         assert stored_models == [], f"Expected empty list, got {stored_models}"
 
-        print(f"\n[SUCCESS] SUCCESS: Session without model_allocation defaults to []")
+        print("\n[SUCCESS] SUCCESS: Session without model_allocation defaults to []")

@@ -1,12 +1,10 @@
-from fastapi import APIRouter, HTTPException, status, Security
-from fastapi.responses import JSONResponse
-from app.api.dependencies import get_current_user, require_roles
-from app.services.user_service import UserService
-from app.models.users_model import UserCreate, UserDisplay
-from app.core.logger import get_logger
-from typing import List
-import json
 
+from app.api.dependencies import get_current_user, require_roles
+from app.core.logger import get_logger
+from app.models.users_model import UserCreate, UserDisplay
+from app.services.user_service import UserService
+from fastapi import APIRouter, Security, status
+from fastapi.responses import JSONResponse
 
 router = APIRouter()
 logger = get_logger(__name__)

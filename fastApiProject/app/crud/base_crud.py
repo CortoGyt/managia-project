@@ -1,9 +1,7 @@
-from typing import Optional
-from bson import ObjectId
-from pymongo.collection import Collection
-from pymongo.errors import PyMongoError
 
 from app.connector.connectorBDD import MongoAccess
+from bson import ObjectId
+from pymongo.collection import Collection
 
 
 class BaseCRUD:
@@ -24,7 +22,7 @@ class BaseCRUD:
 
     db: Collection  # Subclasses set this to their specific collection
 
-    def _serialize(self, doc: Optional[dict]) -> Optional[dict]:
+    def _serialize(self, doc: dict | None) -> dict | None:
         """Convert ObjectId fields to str in-place. Safe for None."""
         if doc is not None:
             for field in ("_id", "organism_id", "group_id", "primary_admin_id"):
@@ -42,11 +40,11 @@ class BaseCRUD:
             self._serialize(doc)
         return docs
 
-    def _get_by_id(self, doc_id: str) -> Optional[dict]:
+    def _get_by_id(self, doc_id: str) -> dict | None:
         """Return one document by _id, or None."""
         return self.db.find_one({"_id": ObjectId(doc_id)})
 
-    def _list(self, query: dict = None, sort_field: str = None, sort_dir: int = -1) -> list:
+    def _list(self, query: dict | None = None, sort_field: str | None = None, sort_dir: int = -1) -> list:
         """Return all documents matching query (default: all)."""
         if query is None:
             query = {}
@@ -61,7 +59,7 @@ class BaseCRUD:
         document["_id"] = result.inserted_id
         return document
 
-    def _update(self, doc_id: str, fields: dict) -> Optional[dict]:
+    def _update(self, doc_id: str, fields: dict) -> dict | None:
         """Apply $set patch to one document. Returns updated doc or None."""
         if fields:
             self.db.update_one({"_id": ObjectId(doc_id)}, {"$set": fields})

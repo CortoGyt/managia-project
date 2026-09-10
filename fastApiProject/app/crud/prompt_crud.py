@@ -1,10 +1,9 @@
-import bson
-from typing import Optional
-from bson.errors import InvalidId
 
+import bson
+from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
 from app.models.prompt_model import PromptUpdate
-from app.core.logger import get_logger
+from bson.errors import InvalidId
 
 logger = get_logger(__name__)
 

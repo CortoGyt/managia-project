@@ -1,11 +1,8 @@
-from datetime import datetime, timedelta
-
-from jose import jwt
+from datetime import datetime, timedelta, timezone
 
 from app.core.config import settings
 from app.crud.users_crud import UserCRUD
-
-
+from jose import jwt
 
 user_crud = UserCRUD()
 
@@ -22,7 +19,7 @@ def create_access_token(data: dict, expires_delta: timedelta):
         str: Le jeton d'accès encodé.
     """
     to_encode = data.copy()
-    expire = datetime.utcnow() + expires_delta
+    expire = datetime.now(timezone.utc) + expires_delta
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY.get_secret_value(), algorithm=settings.ALGORITHM)
     return encoded_jwt
@@ -44,7 +41,7 @@ def create_session_token(email: str, session_name: str, expires_delta: timedelta
         "sub": email,
         "session_name": session_name
     }
-    expire = datetime.utcnow() + expires_delta
+    expire = datetime.now(timezone.utc) + expires_delta
     payload.update({"exp": expire})
     encoded_jwt = jwt.encode(payload, settings.SECRET_KEY.get_secret_value(), algorithm=settings.ALGORITHM)
     return encoded_jwt

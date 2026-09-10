@@ -6,7 +6,7 @@ import logging
 import logging.handlers
 import os
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import datetime, timezone
 
 # Per-request ID injected by middleware
 request_id_var: ContextVar[str] = ContextVar('request_id', default='-')
@@ -21,7 +21,7 @@ class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         import json
         log_data = {
-            'timestamp': datetime.utcnow().isoformat(),
+            'timestamp': datetime.now(timezone.utc).isoformat(),
             'level': record.levelname,
             'logger': record.name,
             'request_id': request_id_var.get(),

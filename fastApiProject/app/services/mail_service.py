@@ -1,11 +1,10 @@
 import os
 from datetime import timedelta
 
-from fastapi import HTTPException
-
 from app.auth.oauth2 import create_session_token
 from app.core.logger import get_logger
 from app.services.mailer.dryrun import DryRunMailer
+from fastapi import HTTPException
 
 logger = get_logger(__name__)
 

@@ -7,16 +7,17 @@ Tests cover:
 - Edge cases: no overlap, partial overlap, full containment, adjacent sessions, instant sessions
 """
 
+from datetime import datetime
+from unittest.mock import MagicMock, Mock
+
 import pytest
-from datetime import datetime, timedelta
-from unittest.mock import Mock, MagicMock, patch
-from bson import ObjectId
 
 # Import resolver functions
 from app.services.model_rights_resolver import (
+    resolve_model_rights,
     sessions_overlapping_pure,
-    resolve_model_rights
 )
+from bson import ObjectId
 
 # Mark all tests as unit tests (no DB required)
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")

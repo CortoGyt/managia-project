@@ -1,4 +1,4 @@
-# sync_models_config.py — README
+# sync_models_config.py   README
 
 Purpose
 - Safe helper to sync `is_active` flags from `app/connector/models_config.json` into the MongoDB `models_config_db` collection.
@@ -43,4 +43,4 @@ Troubleshooting
 - If a model doesn't update after `--apply`, confirm the DB document's `model_id` matches the JSON `model_id` exactly.
 
 Contact
-- Created by automation — if you want changes (filter by `type`, upsert, or logging), ask and I can extend the script.
+- Created by automation   if you want changes (filter by `type`, upsert, or logging), ask and I can extend the script.
