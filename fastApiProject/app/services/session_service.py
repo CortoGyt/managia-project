@@ -184,9 +184,8 @@ class SessionService(ServiceBase):
 
         try:
             # Try with transaction first
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    return _create_session_logic(session_obj)
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                return _create_session_logic(session_obj)
         except ValidationException as ve:
             # Convert ValidationException to HTTPException
             logger.warning(f"Validation error during session creation: {ve.log_details}")
@@ -458,9 +457,8 @@ class SessionService(ServiceBase):
 
         try:
             # Try with transaction first
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    return _update_session_logic(session_obj)
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                return _update_session_logic(session_obj)
         except Exception as tx_error:
             # INTENTIONAL: Broad exception catch for transaction fallback pattern
             # If transaction fails (e.g., no replica set), retry without transaction
@@ -535,9 +533,8 @@ class SessionService(ServiceBase):
             return {"message": f"Session {session_id} deleted successfully"}
 
         try:
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    return _delete_session_logic(session_obj)
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                return _delete_session_logic(session_obj)
 
         except HTTPException:
             raise
@@ -570,25 +567,24 @@ class SessionService(ServiceBase):
         obj_id = self._parse_id(session_id, "session_id")
 
         try:
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    result = self.sessions_col.find_one_and_update(
-                        {"_id": obj_id},
-                        {
-                            "$set": {
-                                "status": "Terminé",
-                                "updated_at": datetime.now(timezone.utc),
-                            }
-                        },
-                        return_document=True,
-                        session=session_obj
-                    )
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                result = self.sessions_col.find_one_and_update(
+                    {"_id": obj_id},
+                    {
+                        "$set": {
+                            "status": "Terminé",
+                            "updated_at": datetime.now(timezone.utc),
+                        }
+                    },
+                    return_document=True,
+                    session=session_obj
+                )
 
-                    if not result:
-                        raise HTTPException(status_code=404, detail="Session not found")
+                if not result:
+                    raise HTTPException(status_code=404, detail="Session not found")
 
-                    logger.info(f"Session marked complete: {session_id}")
-                    return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+                logger.info(f"Session marked complete: {session_id}")
+                return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         except HTTPException:
             raise

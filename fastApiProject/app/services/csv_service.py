@@ -170,18 +170,17 @@ class CsvService(ServiceBase):
                     raise RuntimeError("Transactions disabled by DISABLE_TRANSACTIONS")
 
                 # Start MongoDB transaction for atomicity
-                with client.start_session() as session:
-                    with session.start_transaction():
-                        for groupe, group_data in groups_dict.items():
-                            logger.debug("Processing group '%s' with formateur=%s eleves=%d",
-                                       groupe,
-                                       bool(group_data.get("formateur")),
-                                       len(group_data.get("eleves", [])),
-                            )
-                            self._process_group(
-                                groupe, group_data, users_col, group_col,
-                                existing_eleves, summary, session, current_user
-                            )
+                with client.start_session() as session, session.start_transaction():
+                    for groupe, group_data in groups_dict.items():
+                        logger.debug("Processing group '%s' with formateur=%s eleves=%d",
+                                   groupe,
+                                   bool(group_data.get("formateur")),
+                                   len(group_data.get("eleves", [])),
+                        )
+                        self._process_group(
+                            groupe, group_data, users_col, group_col,
+                            existing_eleves, summary, session, current_user
+                        )
             except Exception as tx_error:
                 # If transaction fails (e.g., no replica set), retry without transaction.
                 if disable_transactions or "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():

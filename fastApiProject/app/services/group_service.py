@@ -167,9 +167,8 @@ class GroupService(ServiceBase):
 
         try:
             # Try with transaction first
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    return _create_group_logic(session_obj)
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                return _create_group_logic(session_obj)
         except Exception as tx_error:
             # INTENTIONAL: Broad exception catch for transaction fallback pattern
             # If transaction fails (e.g., no replica set), retry without transaction
@@ -374,10 +373,10 @@ class GroupService(ServiceBase):
 
         try:
             # Try with transaction first
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    return _update_group_logic(session_obj)
-        except Exception as tx_error:            # INTENTIONAL: Broad exception catch for transaction fallback pattern            # INTENTIONAL: Broad exception catch for transaction fallback pattern
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                return _update_group_logic(session_obj)
+        except Exception as tx_error:
+            # INTENTIONAL: Broad exception catch for transaction fallback pattern
             # If transaction fails (e.g., no replica set), retry without transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
@@ -411,15 +410,14 @@ class GroupService(ServiceBase):
         scoped_query = self._scoped_id_query(obj_id, visibility_query)
 
         try:
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    result = self.groups_col.delete_one(scoped_query, session=session_obj)
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                result = self.groups_col.delete_one(scoped_query, session=session_obj)
 
-                    if result.deleted_count == 0:
-                        raise HTTPException(status_code=404, detail="Group not found")
+                if result.deleted_count == 0:
+                    raise HTTPException(status_code=404, detail="Group not found")
 
-                    logger.info(f"Group deleted: {group_id}")
-                    return {"message": f"Group {group_id} deleted successfully"}
+                logger.info(f"Group deleted: {group_id}")
+                return {"message": f"Group {group_id} deleted successfully"}
 
         except HTTPException:
             raise
@@ -466,42 +464,41 @@ class GroupService(ServiceBase):
         scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
 
         try:
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    # Validate group exists and is within current_user's scope
-                    group = self.groups_col.find_one(
-                        scoped_query,
-                        session=session_obj
-                    )
-                    if not group:
-                        raise HTTPException(status_code=404, detail="Group not found")
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                # Validate group exists and is within current_user's scope
+                group = self.groups_col.find_one(
+                    scoped_query,
+                    session=session_obj
+                )
+                if not group:
+                    raise HTTPException(status_code=404, detail="Group not found")
 
-                    # Validate user exists
-                    user = self.users_col.find_one(
-                        {"_id": user_obj_id},
-                        session=session_obj
-                    )
-                    if not user:
-                        raise HTTPException(status_code=404, detail=f"User '{user_id}' not found")
+                # Validate user exists
+                user = self.users_col.find_one(
+                    {"_id": user_obj_id},
+                    session=session_obj
+                )
+                if not user:
+                    raise HTTPException(status_code=404, detail=f"User '{user_id}' not found")
 
-                    # Idempotence check: user already in group
-                    if user_id_str in group.get("membres", []):
-                        logger.warning(f"User {user_id} already in group {group_id} (idempotent)")
-                        return GroupDisplay(**{**group, "_id": str(group["_id"])})
+                # Idempotence check: user already in group
+                if user_id_str in group.get("membres", []):
+                    logger.warning(f"User {user_id} already in group {group_id} (idempotent)")
+                    return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
-                    # Add member
-                    result = self.groups_col.find_one_and_update(
-                        scoped_query,
-                        {
-                            "$push": {"membres": user_id_str},
-                            "$set": {"updated_at": datetime.now(timezone.utc)}
-                        },
-                        return_document=True,
-                        session=session_obj
-                    )
+                # Add member
+                result = self.groups_col.find_one_and_update(
+                    scoped_query,
+                    {
+                        "$push": {"membres": user_id_str},
+                        "$set": {"updated_at": datetime.now(timezone.utc)}
+                    },
+                    return_document=True,
+                    session=session_obj
+                )
 
-                    logger.info(f"Member added to group: {user_id} -> {group_id}")
-                    return GroupDisplay(**{**result, "_id": str(result["_id"])})
+                logger.info(f"Member added to group: {user_id} -> {group_id}")
+                return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
         except HTTPException:
             raise
@@ -542,24 +539,23 @@ class GroupService(ServiceBase):
         scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
 
         try:
-            with self.client.start_session() as session_obj:
-                with session_obj.start_transaction():
-                    # Remove member
-                    result = self.groups_col.find_one_and_update(
-                        scoped_query,
-                        {
-                            "$pull": {"membres": user_id_str},
-                            "$set": {"updated_at": datetime.now(timezone.utc)}
-                        },
-                        return_document=True,
-                        session=session_obj
-                    )
+            with self.client.start_session() as session_obj, session_obj.start_transaction():
+                # Remove member
+                result = self.groups_col.find_one_and_update(
+                    scoped_query,
+                    {
+                        "$pull": {"membres": user_id_str},
+                        "$set": {"updated_at": datetime.now(timezone.utc)}
+                    },
+                    return_document=True,
+                    session=session_obj
+                )
 
-                    if not result:
-                        raise HTTPException(status_code=404, detail="Group not found")
+                if not result:
+                    raise HTTPException(status_code=404, detail="Group not found")
 
-                    logger.info(f"Member removed from group: {user_id} <- {group_id}")
-                    return GroupDisplay(**{**result, "_id": str(result["_id"])})
+                logger.info(f"Member removed from group: {user_id} <- {group_id}")
+                return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
         except HTTPException:
             raise
