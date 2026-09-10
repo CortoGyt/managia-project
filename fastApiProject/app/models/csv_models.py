@@ -83,6 +83,10 @@ class FormateursValidationError(BaseModel):
         description="Groups affected by this missing formateur"
     )
     total_eleves: int = Field(..., description="Total students affected across all groups")
+    reason: str | None = Field(
+        default=None,
+        description="Reason for validation failure: 'not_found' or 'wrong_organization'"
+    )
 
 
 class FormateursValidationReport(BaseModel):

@@ -36,7 +36,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
     """
     try:
         content = await file.read()
-        result = csv_service.process_preview(file.filename, content)
+        result = csv_service.process_preview(file.filename, content, current_user)
 
         # Log formateur validation failures for audit trail
         if not result.get("success"):

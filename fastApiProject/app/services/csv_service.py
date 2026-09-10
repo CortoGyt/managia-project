@@ -50,7 +50,7 @@ class CsvService(ServiceBase):
             self.mail_service = None
 
 
-    def process_preview(self, filename: str, content: bytes) -> dict:
+    def process_preview(self, filename: str, content: bytes, current_user=None) -> dict:
         """
         Validate, parse and return a grouped preview of the CSV.
 
@@ -69,7 +69,7 @@ class CsvService(ServiceBase):
         logger.info(f"CSV processed successfully: {len(grouped_data)} rows, {invalid_count} invalid emails")
 
         # Validate all formateurs exist in database
-        validation_result = self._validate_formateurs(grouped_data)
+        validation_result = self._validate_formateurs(grouped_data, current_user)
 
         if not validation_result["success"]:
             logger.warning(
@@ -405,19 +405,20 @@ class CsvService(ServiceBase):
         return grouped_data
 
 
-    def _validate_formateurs(self, grouped_data: list[dict]) -> dict:
+    def _validate_formateurs(self, grouped_data: list[dict], current_user=None) -> dict:
         """
         Validate that all formateurs in the CSV exist in the users_db collection.
+        Also validates that formateurs belong to the same organization as current_user
+        (unless current_user is SuperAdmin).
 
         Returns dict with:
         - success: bool
         - missing_count: int
         - affected_eleves: int
-        - report: FormateursValidationReport (if missing formateurs found)
+        - report: FormateursValidationReport (if missing/unauthorized formateurs found)
 
         Pattern: mirrors migration script dry-run validation before applying changes.
-        If any formateur missing, import is rejected at preview stage - nothing partial
-        reaches confirm stage.
+        If any formateur missing or unauthorized, import is rejected at preview stage.
         """
         from app.models.csv_models import (
             AffectedGroup,
@@ -455,21 +456,41 @@ class CsvService(ServiceBase):
             return {"success": True, "missing_count": 0, "affected_eleves": 0, "report": None}
 
         users_col = self.db.users_db
-        existing_formateurs = set()
+        existing_formateurs_dict = {}  # email (lower) -> {"organism_id": str, "user_doc": dict}
         for user in users_col.find({"email": {"$in": unique_emails}}):
-            existing_formateurs.add(user["email"].lower())
+            email_lower = user["email"].lower()
+            existing_formateurs_dict[email_lower] = {
+                "organism_id": user.get("organism_id"),
+                "user_doc": user,
+            }
 
-        logger.debug(f"Found {len(existing_formateurs)} existing formateurs out of {len(unique_emails)}")
+        logger.debug(f"Found {len(existing_formateurs_dict)} existing formateurs out of {len(unique_emails)}")
 
-        # Identify missing formateurs
+        # Identify missing or unauthorized formateurs
         missing_formateurs = []
         total_affected_eleves = 0
         total_affected_groups = 0
 
         for formateur_email in unique_emails:
-            if formateur_email not in existing_formateurs:
-                # Formateur missing - collect affected groups and eleve count
-                groups_data = formateur_emails_to_groups[formateur_email]
+            groups_data = formateur_emails_to_groups[formateur_email]
+
+            # Check if formateur is missing or unauthorized FIRST (before counting)
+            is_invalid = False
+            error_reason = None
+
+            if formateur_email not in existing_formateurs_dict:
+                # Formateur not found in database
+                is_invalid = True
+                error_reason = "not_found"
+            elif current_user and "SuperAdmin" not in (current_user.roles or []):
+                # Formateur exists but check organization match (unless SuperAdmin)
+                formateur_org_id = existing_formateurs_dict[formateur_email].get("organism_id")
+                if str(formateur_org_id) != str(current_user.organism_id):
+                    is_invalid = True
+                    error_reason = "wrong_organization"
+
+            # Only build affected_groups_list and count if formateur is invalid
+            if is_invalid:
                 affected_groups_list = []
                 formateur_total_eleves = 0
 
@@ -488,9 +509,11 @@ class CsvService(ServiceBase):
                             formateur_email=formateur_email,
                             affected_groups=affected_groups_list,
                             total_eleves=formateur_total_eleves,
+                            reason=error_reason,
                         )
                     )
                     total_affected_eleves += formateur_total_eleves
+                    logger.debug(f"Formateur {formateur_email} validation failed: {error_reason}")
 
         if missing_formateurs:
             report = FormateursValidationReport(

@@ -52,7 +52,7 @@ class TestFormateursValidationInPreview:
             "prenom": "Jean",
             "roles": ["Formateur"],
             "is_active": True,
-            "organism_id": org_id,
+            "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc),
         }
@@ -62,7 +62,7 @@ class TestFormateursValidationInPreview:
             "prenom": "Marie",
             "roles": ["Formateur"],
             "is_active": True,
-            "organism_id": org_id,
+            "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-002",
             "created_at": datetime.now(timezone.utc),
         }
@@ -127,7 +127,7 @@ class TestFormateursValidationInPreview:
             "prenom": "Existing",
             "roles": ["Formateur"],
             "is_active": True,
-            "organism_id": org_id,
+            "organism_id": ID_ORG_TEST,
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc),
         }
