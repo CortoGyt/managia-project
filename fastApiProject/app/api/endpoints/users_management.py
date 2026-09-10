@@ -96,6 +96,7 @@ async def create_managed_user(
         logger.info(audit_msg)
         return JSONResponse(content=serialize_user_response(user), status_code=status.HTTP_201_CREATED)
     except Exception as e:
+        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
         audit_msg = build_audit_log(
             action=AuditAction.USER_CREATE,
             actor_email=current_user.email,
@@ -131,6 +132,7 @@ async def update_managed_user(
         logger.info(audit_msg)
         return JSONResponse(content=serialize_user_response(user))
     except Exception as e:
+        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
         audit_msg = build_audit_log(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
@@ -158,6 +160,7 @@ async def delete_managed_user(
         logger.info(audit_msg)
         return result
     except Exception as e:
+        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
         audit_msg = build_audit_log(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
@@ -186,6 +189,7 @@ async def set_managed_user_inactive(
         logger.info(audit_msg)
         return result
     except Exception as e:
+        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
         audit_msg = build_audit_log(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
@@ -223,6 +227,7 @@ async def send_password_reset_email(
         logger.info(audit_msg)
         return result
     except Exception as e:
+        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
         audit_msg = build_audit_log(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,

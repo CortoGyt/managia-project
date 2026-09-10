@@ -91,6 +91,8 @@ class ModelsConfigService(ServiceBase):
                 log_details=f"Error in get_all_models: {e!s}"
             )
         except Exception as e:  # noqa: BLE001
+            # INTENTIONAL: catch-all fallback for errors PyMongoError doesn't cover (AttributeError,
+            # TypeError, etc.); client message stays generic, full detail kept in log_details
             logger.error(f"Unexpected error fetching all models: {e!s}")
             raise AppException(
                 message="Failed to fetch models",
@@ -249,6 +251,8 @@ class ModelsConfigService(ServiceBase):
                 log_details=f"Database error checking sessions: {e!s}"
             )
         except Exception as e:  # noqa: BLE001
+            # INTENTIONAL: catch-all fallback for errors PyMongoError doesn't cover (AttributeError,
+            # TypeError, etc.); client message stays generic, full detail kept in log_details
             logger.error(f"Unexpected error checking session usage: {e!s}")
             raise AppException(
                 message="Failed to check session usage",

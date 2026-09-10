@@ -116,10 +116,10 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 request.state.allowed_models = allowed_models
                 logger.info(f"[OK] Set request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
 
-            except Exception as e:  # noqa: BLE001
-                # INTENTIONAL: Broad catch for middleware robustness
-                # Ensures errors during org preference loading don't crash request handling
-                logger.error(f"[ERROR] Middleware error for org {org_id}: {e}")
+            except Exception:
+                # INTENTIONAL: Catch unexpected errors as fallback
+                # Log full traceback for debugging
+                logger.exception(f"[ERROR] Unexpected error during org validation for {org_id}")
                 return JSONResponse(
                     status_code=500,
                     content={"detail": "Internal server error during org validation"}
@@ -157,7 +157,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         except JWTError as e:
             logger.warning(f"Failed to decode JWT: {str(e)[:50]}")
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: Broad catch for JWT extraction fallback
+            # INTENTIONAL: graceful degradation, fallback to None on any JWT parsing failure
             # Handle unexpected JWT parsing errors gracefully
             logger.warning(f"Error extracting email from JWT: {e}")
 
@@ -176,7 +176,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             logger.info(f"[OK] Loaded {len(all_models)} active models from DB for SuperAdmin")
             return all_models
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: Broad catch for model loading fallback
+            # INTENTIONAL: graceful degradation, fallback to [] on model DB query failure
             # Non-blocking: return empty list if DB query fails, middleware continues
             logger.error(f"Error loading all active models for SuperAdmin: {e}")
             return []
@@ -223,7 +223,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                     logger.info(f"  - org_id from JWT user.organism_id: {org_id}")
                     return org_id
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: Broad catch for JWT user lookup fallback
+            # INTENTIONAL: graceful degradation, fallback to None on JWT user lookup failure
             # Gracefully handle any errors during JWT token processing
             logger.debug(f"Could not extract org_id from JWT: {e}")
 

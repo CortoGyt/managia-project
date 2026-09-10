@@ -1,5 +1,6 @@
 
 from app.core.config import settings
+from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
@@ -24,11 +25,15 @@ def get_user_roles_from_email(email: str) -> list[str]:
         user = user_crud.get_user_by_email(email=email)
         if user:
             return user.get("roles", [])
-    except Exception as e:  # noqa: BLE001
+    except ResourceNotFoundException:
+        # Expected case: user not found (not an error, just normal lookup)
+        logger.debug(f"User not found for email lookup: {email}")
+        return []
+    except Exception:
         # INTENTIONAL: Broad catch for dependency robustness
-        # Gracefully return empty roles if user lookup fails
-        logger.error(f"Error fetching user roles for {email}: {e}")
-    return []
+        # Gracefully handle unexpected errors (DB down, network issues, etc.)
+        logger.exception(f"Unexpected error fetching user roles for {email}")
+        return []
 
 
 def extract_token_from_request(

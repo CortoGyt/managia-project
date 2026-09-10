@@ -8,6 +8,7 @@ from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdat
 from app.services.model_rights_resolver import resolve_model_rights
 from app.services.model_service import ModelService
 from app.services.session_service import SessionService
+from bson.errors import InvalidId
 from fastapi import APIRouter, HTTPException, Query, Security, status
 
 logger = get_logger(__name__)
@@ -232,10 +233,12 @@ async def get_model_rights(
         from bson import ObjectId
         users_col = db["users_db"]
         try:
-            subject_user = users_col.find_one({"_id": ObjectId(user_id)})
-        except Exception:  # noqa: BLE001
-            # Invalid ObjectId format or DB error
+            user_obj_id = ObjectId(user_id)
+        except (InvalidId, TypeError):
+            logger.warning(f"Invalid user_id format for model rights lookup: {user_id}")
             subject_user = None
+        else:
+            subject_user = users_col.find_one({"_id": user_obj_id})
 
         # Extract subject user's roles and org_id, or use None if not found
         subject_roles = subject_user.get("roles") if subject_user else None
@@ -258,10 +261,11 @@ async def get_model_rights(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid timestamp format: {e!s}"
         )
-    except Exception as e:  # noqa: BLE001
+    except Exception:
+        logger.exception("Error resolving model rights")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error resolving model rights: {e!s}"
+            detail="Internal error resolving model rights"
         )
 
 
