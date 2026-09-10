@@ -352,6 +352,7 @@ class ModelsConfigService(ServiceBase):
             result = subprocess.run(
                 ['python', SYNC_SCRIPT, '--apply'],
                 capture_output=True,
+                check=False,
                 text=True,
                 timeout=30,
                 env=env

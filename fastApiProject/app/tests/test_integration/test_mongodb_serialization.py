@@ -313,6 +313,7 @@ class TestBareExceptRegression:
         result = subprocess.run(
             ["grep", "-r", "except Exception", "fastApiProject/app", "--include=*.py"],
             cwd=str(repo_root),
+            check=False,
             capture_output=True,
             text=True
         )
@@ -346,6 +347,7 @@ class TestBareExceptRegression:
         result = subprocess.run(
             ["grep", "-A2", "except", "fastApiProject/app/services/redis_service.py"],
             cwd=str(repo_root),
+            check=False,
             capture_output=True,
             text=True
         )
