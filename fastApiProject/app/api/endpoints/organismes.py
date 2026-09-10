@@ -134,7 +134,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             try:
                 await preferences_service.delete_org_preferences(created_org_id)
                 logger.warning(f"Rolled back preferences for org {created_org_id} after admin assignment validation failure")
-            except Exception:  # noqa: BLE001
+            except PyMongoError:
                 # Log rollback error but don't interrupt main error handling
                 logger.error(f"Rollback failed for preferences of org {created_org_id}")
 

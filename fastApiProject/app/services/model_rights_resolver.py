@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 from app.core.logger import get_logger
 from bson import ObjectId
+from bson.errors import InvalidId
 
 logger = get_logger(__name__)
 
@@ -167,7 +168,7 @@ def resolve_model_rights(
                     group_id_obj = ObjectId(group_id)
                 else:
                     group_id_obj = group_id
-            except Exception:  # noqa: BLE001
+            except (InvalidId, TypeError):
                 logger.warning(f"Invalid group_id format: {group_id}")
                 continue
 
