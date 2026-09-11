@@ -88,6 +88,34 @@ class ServiceBase:
         except (InvalidId, TypeError):
             return None
 
+    def check_resource_access(self, resource: dict, current_user, action: str = "access") -> None:
+        """
+        Raise 403 if current_user cannot perform action on this resource.
+        SuperAdmin: bypass entirely.
+        Admin: allowed only if the resource owner is in the same organization.
+        Everyone else: owner only (resource["user_email"] == current_user.email).
+        """
+        if not current_user:
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+        owner_email = resource.get("user_email")
+        if owner_email == current_user.email:
+            return
+
+        roles = current_user.roles or []
+        if "SuperAdmin" in roles:
+            return
+
+        if "Admin" in roles:
+            from app.crud.users_crud import UserCRUD
+            owner = UserCRUD().get_user_by_email(owner_email)
+            owner_org = owner.get("organism_id") if owner else None
+            if owner_org and str(owner_org) == str(current_user.organism_id):
+                return
+            raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
+        raise HTTPException(status_code=403, detail=f"Not authorized to {action} this resource")
+
     def _serialize_doc(self, doc: dict, extra_id_fields: list | None = None) -> dict:
         """Convert ObjectIds to strings in a document. Handles _id + custom ID fields.
 
