@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
+from app.utils.timezone_utils import PARIS_TZ
 
 
 class PdfService:
@@ -16,11 +17,11 @@ class PdfService:
 
             created_at = dialogue.get("created_at")
             if isinstance(created_at, datetime):
-                formatted_date = created_at.strftime("%d/%m/%Y %H:%M:%S")
+                formatted_date = created_at.astimezone(PARIS_TZ).strftime("%d/%m/%Y %H:%M:%S")
             elif isinstance(created_at, str):
                 try:
                     dt = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
-                    formatted_date = dt.strftime("%d/%m/%Y %H:%M:%S")
+                    formatted_date = dt.astimezone(PARIS_TZ).strftime("%d/%m/%Y %H:%M:%S")
                 except ValueError:
                     formatted_date = created_at
             else:
