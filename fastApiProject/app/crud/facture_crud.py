@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from app.crud.base_crud import BaseCRUD
 from app.crud.organismes_crud import OrganismeCRUD
+from app.utils.timezone_utils import now_paris
 
 
 class FactureCRUD(BaseCRUD):
@@ -13,7 +14,7 @@ class FactureCRUD(BaseCRUD):
 
     def generate_facture_numero(self) -> str:
         """Génère un numéro unique : F-2026-001"""
-        year = datetime.now(timezone.utc).year
+        year = now_paris().year
         last_facture = self.db.find_one(
             {"numero": {"$regex": f"^F-{year}-"}},
             sort=[("created_at", -1)]
@@ -28,7 +29,6 @@ class FactureCRUD(BaseCRUD):
         """
         Crée une facture et l'enregistre dans MongoDB.
         """
-        from datetime import datetime
 
         from app.crud.organismes_crud import OrganismeCRUD
 

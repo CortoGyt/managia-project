@@ -1,9 +1,9 @@
 import re
-from datetime import datetime, timezone
 
 from app.crud.facture_crud import FactureCRUD
 from app.services.base import ServiceBase
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
+from app.utils.timezone_utils import now_paris
 
 
 class FactureStyledPDF(FPDF_UTF8):
@@ -42,7 +42,7 @@ class FactureService(ServiceBase):
         # Date et numéro
         pdf.set_font("Arial", "", 11)
         pdf.set_xy(15, 50)
-        pdf.cell(0, 10, f"Date : {datetime.now(timezone.utc).strftime('%d/%m/%Y')}")
+        pdf.cell(0, 10, f"Date : {now_paris().strftime('%d/%m/%Y')}")
         pdf.set_x(120)
         pdf.cell(40, 10, "facture numero :")
         pdf.line(155, 58, 195, 58)
