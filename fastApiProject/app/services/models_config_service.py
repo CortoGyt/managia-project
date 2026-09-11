@@ -222,6 +222,7 @@ class ModelsConfigService(ServiceBase):
         - model_allocation contains model_id
         - status = "En cours" (active sessions)
         - start_time <= now (started or starting soon)
+        - end_time > now (not expired)
 
         Args:
             model_id: Model ID to search for
@@ -237,7 +238,8 @@ class ModelsConfigService(ServiceBase):
             query = {
                 "model_allocation": model_id,
                 "status": "En cours",
-                "start_time": {"$lte": now}
+                "start_time": {"$lte": now},
+                "end_time": {"$gt": now}
             }
 
             sessions = list(self.mongo_access.sessions_collection.find(query))
