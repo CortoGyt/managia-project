@@ -76,7 +76,8 @@ async def get_videos(
     videos = await video_service.get_all_videos(
         user_email=user_email,
         sort_by=sort_field,
-        sort_direction=sort_direction
+        sort_direction=sort_direction,
+        current_user=current_user
     )
     for v in videos:
         v["id"] = str(v.get("_id"))

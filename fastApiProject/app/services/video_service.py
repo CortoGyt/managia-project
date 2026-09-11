@@ -3,6 +3,7 @@ from typing import Any
 
 import tiktoken
 from app.connector.eden_client import EdenAIClient
+from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.video_crud import VideoCRUD
 from app.services.base import ServiceBase
@@ -86,8 +87,74 @@ class VideoService(ServiceBase):
 	async def get_videos_by_user(self, user_email: str) -> list[dict[str, Any]]:
 		return await self.crud.get_videos_by_user(user_email)
 
-	async def get_all_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc") -> list[dict[str, Any]]:
-		return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
+	async def get_all_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc", current_user=None) -> list[dict[str, Any]]:
+		"""
+		Retrieve videos with ownership/scoping enforcement.
+
+		Access control:
+		- SuperAdmin: can request any user_email or None (retrieves all videos across all users)
+		- Admin: if user_email provided, must belong to same organization; if None, retrieves all videos from own organization
+		- Formateur/Formé: user_email parameter ignored, forced to current_user.email
+
+		Args:
+			user_email: Optional email filter
+			sort_by: Field to sort by (default: created_at)
+			sort_direction: Sort direction - 'asc' or 'desc' (default: 'desc')
+			current_user: Current authenticated user (required for access control)
+
+		Returns:
+			List of video documents
+
+		Raises:
+			HTTPException(403): If user lacks permission to view requested videos
+			HTTPException(404): If requested user not found (Admin case)
+		"""
+		if not current_user:
+			raise HTTPException(status_code=403, detail="Authentication required")
+
+		roles = current_user.roles or []
+
+		# ========== SUPERADMIN: No restrictions ==========
+		if "SuperAdmin" in roles:
+			logger.info(f"[get_all_videos] SuperAdmin {current_user.email} access, user_email filter: {user_email}")
+			return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
+
+		# ========== ADMIN: Scoped to organization ==========
+		if "Admin" in roles:
+			if user_email:
+				# Admin requesting specific user's videos: verify same org
+				from app.crud.users_crud import UserCRUD
+				try:
+					target_user = UserCRUD().get_user_by_email(user_email)
+				except ResourceNotFoundException:
+					raise HTTPException(status_code=404, detail="User not found")
+
+				target_org = target_user.get("organism_id")
+				admin_org = current_user.organism_id
+				if str(target_org) != str(admin_org):
+					logger.warning(f"[get_all_videos] Admin {current_user.email} (org {admin_org}) tried to access videos of user {user_email} (org {target_org})")
+					raise HTTPException(status_code=403, detail="Not authorized to view videos for this user")
+
+				logger.info(f"[get_all_videos] Admin {current_user.email} access to {user_email}'s videos (same org)")
+				return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
+			else:
+				# Admin without user_email: retrieve all videos from own organization
+				from app.crud.users_crud import UserCRUD
+				logger.info(f"[get_all_videos] Admin {current_user.email} requesting all org videos, fetching users from org {current_user.organism_id}")
+
+				users_in_org = UserCRUD().get_users_by_organism(current_user.organism_id)
+				user_emails_in_org = [u.get("email") for u in users_in_org if u.get("email")]
+
+				if not user_emails_in_org:
+					logger.debug(f"[get_all_videos] Admin {current_user.email}: org {current_user.organism_id} has no users")
+					return []
+
+				logger.info(f"[get_all_videos] Admin {current_user.email}: querying videos for {len(user_emails_in_org)} users in org")
+				return await self.crud.get_all_videos_for_emails(user_emails_in_org, sort_by, sort_direction)
+
+		# ========== FORMATEUR / FORMÉ: Owner-only ==========
+		logger.info(f"[get_all_videos] Formateur/Formé {current_user.email} access (ignoring user_email={user_email})")
+		return await self.crud.get_all_videos(current_user.email, sort_by, sort_direction)
 
 	def _check_media_access(self, resource: dict, current_user, action: str = "access") -> None:
 		"""

@@ -175,6 +175,32 @@ class UserCRUD(BaseCRUD):
     def get_all_users(self):
         return self._serialize_list(self._list())
 
+    def get_users_by_organism(self, organism_id) -> list[dict]:
+        """
+        Fetch all users in a specific organization.
+
+        Args:
+            organism_id: Organization ObjectId or string ID
+
+        Returns:
+            List of user documents with _id, email, organism_id fields
+        """
+        from bson import ObjectId
+        from bson.errors import InvalidId
+
+        # Try to convert to ObjectId in case it's stored that way
+        try:
+            org_query_id = ObjectId(organism_id)
+        except (ValueError, InvalidId):
+            org_query_id = organism_id
+
+        # Query with both ObjectId and string variants for flexibility
+        users = self.db.find(
+            {"organism_id": {"$in": [org_query_id, str(org_query_id)]}},
+            {"_id": 1, "email": 1, "organism_id": 1}
+        )
+        return self._serialize_list(list(users))
+
     def delete_user(self, user_id: str) -> bool:
         deleted = self._delete(user_id)
         if not deleted:

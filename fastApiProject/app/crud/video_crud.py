@@ -37,6 +37,26 @@ class VideoCRUD(BaseCRUD):
         cursor = self.db.find(query).sort(sort_by, sort_value)
         return self._serialize_list(list(cursor))
 
+    async def get_all_videos_for_emails(self, user_emails: list[str], sort_by: str = "created_at", sort_direction: str = "desc") -> list[dict[str, Any]]:
+        """
+        Retrieve all videos for multiple users (typically entire organization).
+
+        Args:
+            user_emails: List of user email addresses
+            sort_by: Field to sort by (default: created_at)
+            sort_direction: Sort direction - 'asc' or 'desc' (default: 'desc')
+
+        Returns:
+            List of video documents matching any of the provided emails
+        """
+        if not user_emails:
+            return []
+
+        query = {"user_email": {"$in": user_emails}}
+        sort_value = 1 if sort_direction.lower() == "asc" else -1
+        cursor = self.db.find(query).sort(sort_by, sort_value)
+        return self._serialize_list(list(cursor))
+
     def get_video_by_id(self, video_id: str) -> dict | None:
         return self._serialize(self._get_by_id(video_id))
 
