@@ -346,7 +346,7 @@ async def get_available_models(
         # Filter to only those in model_ids, and validate type with logging
         enriched_models = []
         for model in all_active_models:
-            if model.get("id") in model_ids:
+            if model.get("model_id") in model_ids:
                 model_type = model.get("type")
 
                 # Log warning if type is missing or unexpected
@@ -366,11 +366,6 @@ async def get_available_models(
         # Group and return
         return group_models_by_type(enriched_models)
 
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid timestamp format: {e!s}"
-        )
     except Exception as e:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
