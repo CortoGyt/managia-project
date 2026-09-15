@@ -45,7 +45,7 @@ class TestSessionModelAllocation:
             pytest.skip("No models available in database for this test")
 
         # Extract 1-2 model IDs
-        selected_model_ids = [str(model["_id"]) for model in available_models[:2]]
+        selected_model_ids = [model["model_id"] for model in available_models[:2]]
         print(f"\n[OK] Selected {len(selected_model_ids)} models: {selected_model_ids}")
 
         start = datetime.now(timezone.utc)

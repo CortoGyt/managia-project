@@ -140,7 +140,7 @@ class TestModelRightsEndpoint:
             "formateur_id": formateur_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": ["gpt-4", "claude-3-sonnet"]
+            "model_allocation": ["gpt-4o-mini", "mistral-small"]
         }
 
         create_res = client.post("/sessions/create_session", json=create_payload, headers=headers)
@@ -160,7 +160,7 @@ class TestModelRightsEndpoint:
         assert "model_ids" in data
         assert isinstance(data["model_ids"], list)
         # Should include the models from the session where user is in the group
-        assert set(data["model_ids"]) >= {"gpt-4", "claude-3-sonnet"}
+        assert set(data["model_ids"]) >= {"gpt-4o-mini", "mistral-small"}
 
     def test_get_model_rights_nonexistent_user(self, client, login_tokens):
         """Verify model rights endpoint handles nonexistent user gracefully."""
@@ -225,7 +225,7 @@ class TestModelRightsEndpoint:
             "formateur_id": formateur_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": [str(text_model["_id"]), str(image_model["_id"]), str(video_model["_id"])]
+            "model_allocation": [text_model["model_id"], image_model["model_id"], video_model["model_id"]]
         }
 
         create_res = client.post("/sessions/create_session", json=create_payload, headers=headers)
@@ -324,7 +324,7 @@ class TestModelRightsEndpoint:
             "formateur_id": user1_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": [str(text_model["_id"])]  # Only text models for user1
+            "model_allocation": [text_model["model_id"]]  # Only text models for user1
         }
 
         create_res1 = client.post("/sessions/create_session", json=session1_payload, headers=headers)
@@ -378,7 +378,7 @@ class TestModelRightsEndpoint:
             "formateur_id": user1_id,
             "organization_id": str(ID_ORG_TEST),
             "group_id": str(separate_group_id),  # Different group!
-            "model_allocation": [str(image_model["_id"]), str(video_model["_id"])]  # Image and video (NOT text)
+            "model_allocation": [image_model["model_id"], video_model["model_id"]]  # Image and video (NOT text)
         }
 
         create_res2 = client.post("/sessions/create_session", json=session2_payload, headers=headers)

@@ -172,7 +172,7 @@ def template_with_duration(template_service, org_id, superadmin_user, doc_tracke
         name="60-minute Video Template",
         description="Video content for 1 hour",
         template_type=TemplateType.VIDEO_COURSE,
-        model_allocation=["gpt-4", "claude-3"],
+        model_allocation=["mistral-small", "dall-e-3"],
         default_duration=60,
         organization_id=org_id,
     )
@@ -188,7 +188,7 @@ def global_template(template_service, superadmin_user, doc_tracker):
         name="Global 30-minute Template",
         description="Global template for all orgs",
         template_type=TemplateType.TEXT_COURSE,
-        model_allocation=["gpt-3.5"],
+        model_allocation=["mistral-small"],
         default_duration=30,
         organization_id=None,
     )
@@ -488,7 +488,7 @@ class TestSessionTemplateClone:
 
         # Verify model_allocation matches template
         assert result.model_allocation == template_with_duration.model_allocation
-        assert "gpt-4" in result.model_allocation
-        assert "claude-3" in result.model_allocation
+        assert "mistral-small" in result.model_allocation
+        assert "dall-e-3" in result.model_allocation
 
         doc_tracker.track("sessions", result.id)

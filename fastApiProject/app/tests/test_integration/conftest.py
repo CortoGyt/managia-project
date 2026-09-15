@@ -362,7 +362,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
     for model in all_models:
         model_type = model.get("type")
         if model_type in models_by_type:
-            models_by_type[model_type].append(str(model["_id"]))
+            models_by_type[model_type].append(model["model_id"])
 
     # Fallback: if no active models, create minimal test models for this fixture
     if not any(models_by_type.values()):
