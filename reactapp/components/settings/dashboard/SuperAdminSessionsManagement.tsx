@@ -8,7 +8,7 @@ import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import { useGroups } from "@/hooks/useGroups";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { localDatetimeInputToISOString } from "@/lib/utils";
+import { localDatetimeInputToISOString, isSessionActuallyOver } from "@/lib/utils";
 
 interface Organization {
   _id: string;
@@ -56,7 +56,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
 
   const authFetch = useAuthFetch();
   const { user } = useUser();
-  const { groups } = useGroups(user?.organism_id);
+  const { groups } = useGroups(selectedOrgId || undefined);
 
   const isSuperAdmin = user?.roles?.includes('SuperAdmin');
 
@@ -573,9 +573,9 @@ const SuperAdminSessionsManagement: React.FC = () => {
                   <p className="text-sm text-gray-600">{session.description}</p>
                 </div>
                 <span className={`px-3 py-1 rounded text-white text-sm font-semibold ${
-                  session.status === 'Terminé' ? 'bg-gray-500' : 'bg-green-500'
+                  isSessionActuallyOver(session) ? 'bg-gray-500' : 'bg-green-500'
                 }`}>
-                  {session.status || 'En cours'}
+                  {isSessionActuallyOver(session) ? 'Terminé' : 'En cours'}
                 </span>
               </div>
 
