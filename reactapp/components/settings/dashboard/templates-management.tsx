@@ -27,6 +27,7 @@ const TemplatesManagement: React.FC = () => {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
+  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
@@ -79,8 +80,8 @@ const TemplatesManagement: React.FC = () => {
         );
         if (result.success && result.data) {
           const models = result.data.map((m: any) => ({
-            id: m._id || m.id,
-            name: m.model_name || m.name
+            id: m.model_id,
+            name: m.display_name || m.model_name || m.name
           }));
           setAvailableModels(models);
         }
@@ -91,6 +92,32 @@ const TemplatesManagement: React.FC = () => {
 
     fetchModels();
   }, [authFetch]);
+
+  // Fetch organization allowed models
+  useEffect(() => {
+    const relevantOrgId = isSuperAdmin ? selectedOrgId : user?.organism_id;
+    if (!relevantOrgId) {
+      setOrgAllowedModels([]);
+      return;
+    }
+    const fetchOrgPreferences = async () => {
+      try {
+        const result = await authFetch<{ allowed_models: string[] }>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${relevantOrgId}/preferences`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data?.allowed_models) {
+          setOrgAllowedModels(result.data.allowed_models);
+        } else {
+          setOrgAllowedModels([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch org preferences:', err);
+        setOrgAllowedModels([]);
+      }
+    };
+    fetchOrgPreferences();
+  }, [isSuperAdmin, selectedOrgId, user?.organism_id, authFetch]);
 
   // Fetch templates
   useEffect(() => {
@@ -210,6 +237,7 @@ const TemplatesManagement: React.FC = () => {
                 organizations={organizations}
                 selectedOrgId={selectedOrgId}
                 availableModels={availableModels}
+                orgAllowedModels={orgAllowedModels}
                 onSubmit={handleCreateTemplate}
                 onClose={() => setIsCreateSheetOpen(false)}
                 isSuperAdmin={isSuperAdmin}
@@ -310,6 +338,7 @@ const TemplatesManagement: React.FC = () => {
                             organizations={organizations}
                             selectedOrgId={selectedOrgId}
                             availableModels={availableModels}
+                            orgAllowedModels={orgAllowedModels}
                             onSubmit={(formData) =>
                               handleUpdateTemplate(editingTemplate._id, formData)
                             }
@@ -341,6 +370,7 @@ interface TemplateFormProps {
   organizations: Organization[];
   selectedOrgId: string;
   availableModels: ModelOption[];
+  orgAllowedModels: string[];
   onSubmit: (data: any) => Promise<void>;
   onClose: () => void;
   isSuperAdmin?: boolean;
@@ -541,6 +571,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
   organizations,
   selectedOrgId,
   availableModels,
+  orgAllowedModels,
   onSubmit,
   onClose,
   isSuperAdmin = false,
@@ -646,10 +677,10 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
       <div>
         <label className="block text-sm font-semibold mb-2">Modèles IA</label>
         <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
-          {availableModels.length === 0 ? (
-            <p className="text-gray-500 text-sm">Aucun modèle disponible</p>
+          {availableModels.filter((model) => orgAllowedModels.includes(model.id)).length === 0 ? (
+            <p className="text-gray-500 text-sm">Aucun modèle autorisé pour cette organisation</p>
           ) : (
-            availableModels.map((model) => (
+            availableModels.filter((model) => orgAllowedModels.includes(model.id)).map((model) => (
               <div key={model.id} className="flex items-center">
                 <input
                   type="checkbox"
