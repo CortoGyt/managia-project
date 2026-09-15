@@ -71,3 +71,25 @@ export function isoStringToLocalDatetimeInputValue(isoString: string): string {
   const minutes = String(date.getMinutes()).padStart(2, '0')
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
+
+/**
+ * Check if a session is actually over by comparing its end_time to the current time.
+ *
+ * This function considers a session "over" if:
+ * 1. Its status is explicitly set to 'Terminé', OR
+ * 2. The current time is after the session's end_time
+ *
+ * This ensures proper status display even if the backend hasn't yet updated
+ * the status field automatically.
+ *
+ * @param session - The Session object with end_time and status fields
+ * @returns true if the session is over, false otherwise
+ */
+export function isSessionActuallyOver(session: { end_time: string; status?: string }): boolean {
+  if (session.status === 'Terminé') {
+    return true
+  }
+  const now = new Date()
+  const endTime = new Date(session.end_time)
+  return endTime < now
+}
