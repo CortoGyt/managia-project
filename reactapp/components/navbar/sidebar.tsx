@@ -167,7 +167,7 @@ const Sidebar = () => {
 
     return (
         <div className="space-y-4 py-4 flex flex-col h-full" style={{ backgroundColor: 'var(--sidebar-background)', color: 'var(--foreground)' }}>
-            <div className="sidebar__header">
+            <div className="sidebar__header flex flex-col h-full">
                 <Link href="/dashboard" className="flex items-center justify-center mb-14">
                     <div className="relative p-2">
                         <div className="block dark:hidden">
@@ -190,7 +190,7 @@ const Sidebar = () => {
                         </div>
                     </div>
                 </Link>
-                <div className="space-y-1 mt-[30%]">
+                <div className="space-y-1 flex-1 overflow-y-auto min-h-0">
                     {visibleRoutes.map((route) => (
                         <Link
                         href={route.href}
