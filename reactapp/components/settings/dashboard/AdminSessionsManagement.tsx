@@ -32,6 +32,7 @@ const AdminSessionsManagement: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [formaturs, setFormaturs] = useState<any[]>([]);
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
+  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
@@ -95,8 +96,8 @@ const AdminSessionsManagement: React.FC = () => {
         );
         if (result.success && result.data) {
           const models = result.data.map((m: any) => ({
-            id: m._id || m.id,
-            name: m.model_name || m.name
+            id: m.model_id,
+            name: m.display_name || m.model_name || m.name
           }));
           setAvailableModels(models);
         }
@@ -107,6 +108,38 @@ const AdminSessionsManagement: React.FC = () => {
 
     fetchModels();
   }, [authFetch]);
+
+  // Fetch organization allowed models
+  useEffect(() => {
+    if (!user?.organism_id) {
+      setOrgAllowedModels([]);
+      return;
+    }
+    const fetchOrgPreferences = async () => {
+      try {
+        const result = await authFetch<{ allowed_models: string[] }>(
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${user.organism_id}/preferences`,
+          { method: 'GET' }
+        );
+        if (result.success && result.data?.allowed_models) {
+          setOrgAllowedModels(result.data.allowed_models);
+        } else {
+          setOrgAllowedModels([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch org preferences:', err);
+        setOrgAllowedModels([]);
+      }
+    };
+    fetchOrgPreferences();
+  }, [user?.organism_id, authFetch]);
+
+  // Clean up selected models when allowed models change
+  useEffect(() => {
+    setSelectedModelsForCreate((prev) =>
+      prev.filter((modelId) => orgAllowedModels.includes(modelId))
+    );
+  }, [orgAllowedModels]);
 
   // Fetch sessions for Admin's organization
   useEffect(() => {
@@ -388,10 +421,10 @@ const AdminSessionsManagement: React.FC = () => {
             <div>
               <label className="block font-semibold mb-2">Modèles IA</label>
               <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
-                {availableModels.length === 0 ? (
-                  <p className="text-gray-500 text-sm">Aucun modèle disponible</p>
+                {availableModels.filter((model) => orgAllowedModels.includes(model.id)).length === 0 ? (
+                  <p className="text-gray-500 text-sm">Aucun modèle autorisé pour votre organisme</p>
                 ) : (
-                  availableModels.map((model) => (
+                  availableModels.filter((model) => orgAllowedModels.includes(model.id)).map((model) => (
                     <div key={model.id} className="flex items-center">
                       <input
                         type="checkbox"
