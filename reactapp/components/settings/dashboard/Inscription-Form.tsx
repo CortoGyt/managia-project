@@ -57,8 +57,8 @@ const CreateSessionForm = () => {
         );
         if (result.success && result.data) {
           const models = result.data.map((m: any) => ({
-            id: m._id || m.id,
-            name: m.model_name || m.name,
+            id: m.model_id,
+            name: m.display_name || m.model_name || m.name,
             model_type: m.type
           }));
           setAvailableModels(models);
@@ -83,7 +83,7 @@ const CreateSessionForm = () => {
       try {
         setOrgPreferencesLoading(true);
         const result = await authFetch<OrgPreference>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/${user.organism_id}/preferences`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${user.organism_id}/preferences`,
           { method: 'GET' }
         );
         if (result.success && result.data?.allowed_models) {
