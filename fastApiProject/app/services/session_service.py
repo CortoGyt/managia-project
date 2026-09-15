@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from app.core.exceptions import ValidationException
 from app.core.logger import get_logger
+from app.crud.preferences_crud import preferences_crud
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
 from app.services.base import ServiceBase, TransactionHelper
 from fastapi import HTTPException, status
@@ -87,6 +88,24 @@ class SessionService(ServiceBase):
                 logger.info(
                     f"[create_session] Admin {current_user.email} creating session in own org {current_user.organism_id}"
                 )
+
+        # MODEL ALLOCATION VALIDATION: Check against org preferences
+        if session_data.model_allocation:
+            allowed_models = preferences_crud.get_allowed_models_for_org_sync(session_data.organization_id)
+
+            # Validate: all requested models must be in allowed_models
+            invalid_models = set(session_data.model_allocation) - set(allowed_models)
+            if invalid_models:
+                logger.warning(
+                    f"[create_session] Invalid models for org {session_data.organization_id}: {invalid_models}. "
+                    f"Allowed: {allowed_models}"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Model(s) not allowed for this organization: {', '.join(sorted(invalid_models))}"
+                )
+
+            logger.info(f"[create_session] Model allocation validated: {session_data.model_allocation}")
 
         def _create_session_logic(session_obj=None):
             """Inner function that can execute with or without transaction."""

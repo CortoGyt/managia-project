@@ -95,15 +95,25 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Error deleting preference for org {org_id}: {type(e).__name__}: {e}")
             return False
 
-    async def get_allowed_models_for_org(self, org_id: str) -> list[str]:
-        """Get allowed models (cache → DB → defaults)."""
+    def get_allowed_models_for_org_sync(self, org_id: str) -> list[str]:
+        """Get allowed models synchronously (cache → DB → defaults).
+
+        Used by sync contexts (e.g., session_service.py).
+        This is the core logic; async version delegates to this.
+
+        Args:
+            org_id: Organization ID as string
+
+        Returns:
+            List of allowed model IDs. Empty list if no preferences and defaults unavailable.
+        """
         # 1. Try cache first
         cached = cache.get_allowed_models(org_id)
         if cached:
             logger.debug(f"Cache HIT for org {org_id}")
             return cached
 
-        # 2. DB miss → query DB
+        # 2. DB miss → query DB (sync)
         pref = self.get_preference(org_id)
         if pref:
             models = pref["allowed_models"]
@@ -136,6 +146,14 @@ class PreferenceCRUD(BaseCRUD):
         except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
             logger.error(f"Error loading defaults for org {org_id}: {type(e).__name__}: {e}")
             return []
+
+    async def get_allowed_models_for_org(self, org_id: str) -> list[str]:
+        """Get allowed models asynchronously (cache → DB → defaults).
+
+        Async wrapper around get_allowed_models_for_org_sync.
+        Used by async contexts (e.g., middleware).
+        """
+        return self.get_allowed_models_for_org_sync(org_id)
 
 
 # Singleton instance
