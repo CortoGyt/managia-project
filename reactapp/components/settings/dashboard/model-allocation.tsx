@@ -6,6 +6,12 @@ import { useUser } from "@/components/user/UserContext";
 import { Loader2, AlertCircle, CheckCircle2, Save, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 
 interface Model {
   model_id: string;
@@ -302,65 +308,36 @@ const ModelAllocationSettings: React.FC = () => {
             <label className="text-sm font-semibold text-foreground">
               Select Organization
             </label>
-            <div className="relative">
-              <button
-                onClick={() => setShowOrgDropdown(!showOrgDropdown)}
-                className="w-full px-4 py-2 border rounded-lg text-left bg-background hover:bg-muted flex items-center justify-between"
-              >
-                <span className="text-sm">
-                  {selectedOrgId
-                    ? organisations.find((o) => o._id === selectedOrgId)?.nom ||
-                      "Select organization"
-                    : "Select organization"}
-                </span>
-                <ChevronDown className={`h-4 w-4 transition-transform ${showOrgDropdown ? 'rotate-180' : ''}`} />
-              </button>
 
-              {showOrgDropdown && (
-                <div className="absolute top-full left-0 right-0 mt-1 border rounded-lg bg-popover text-popover-foreground shadow-lg z-50 max-h-96 overflow-y-auto">
-                  {/* Search input */}
-                  <div className="p-3 border-b sticky top-0 bg-popover">
-                    <input
-                      type="text"
-                      placeholder="Search organizations..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full px-3 py-2 border rounded text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                  </div>
+            <DropdownMenu open={showOrgDropdown} onOpenChange={setShowOrgDropdown}>
+              <DropdownMenuTrigger asChild>
+                <button className="w-full px-4 py-2 border rounded-lg text-left bg-background hover:bg-muted flex items-center justify-between">
+                  <span className="text-sm">
+                    {selectedOrgId
+                      ? organisations.find((o) => o._id === selectedOrgId)?.nom ||
+                        "Select organization"
+                      : "Select organization"}
+                  </span>
+                  <ChevronDown className={`h-4 w-4 transition-transform ${showOrgDropdown ? 'rotate-180' : ''}`} />
+                </button>
+              </DropdownMenuTrigger>
 
-                  {/* Organization list */}
-                  {organisations
-                    .filter(
-                      (org) =>
-                        org.nom
-                          .toLowerCase()
-                          .includes(searchQuery.toLowerCase()) ||
-                        org.adresse
-                          ?.toLowerCase()
-                          .includes(searchQuery.toLowerCase())
-                    )
-                    .map((org) => (
-                      <button
-                        key={org._id}
-                        onClick={() => handleSelectOrganisation(org._id)}
-                        className={`w-full text-left px-4 py-2 hover:bg-accent border-b last:border-b-0 ${
-                          selectedOrgId === org._id
-                            ? "bg-primary/10 border-l-4 border-l-primary"
-                            : ""
-                        }`}
-                      >
-                        <p className="text-sm font-medium">{org.nom}</p>
-                        {org.adresse && (
-                          <p className="text-xs text-muted-foreground">{org.adresse}</p>
-                        )}
-                        {org.ville && (
-                          <p className="text-xs text-muted-foreground">{org.ville}</p>
-                        )}
-                      </button>
-                    ))}
+              <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width] max-h-96 overflow-y-auto p-0">
+                {/* Search input */}
+                <div className="p-3 border-b sticky top-0 bg-popover">
+                  <input
+                    type="text"
+                    placeholder="Search organizations..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className="w-full px-3 py-2 border rounded text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
 
-                  {organisations.filter(
+                {/* Organization list */}
+                {organisations
+                  .filter(
                     (org) =>
                       org.nom
                         .toLowerCase()
@@ -368,14 +345,42 @@ const ModelAllocationSettings: React.FC = () => {
                       org.adresse
                         ?.toLowerCase()
                         .includes(searchQuery.toLowerCase())
-                  ).length === 0 && (
-                    <p className="text-center text-sm text-muted-foreground py-4">
-                      No organizations found
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+                  )
+                  .map((org) => (
+                    <DropdownMenuItem
+                      key={org._id}
+                      onClick={() => handleSelectOrganisation(org._id)}
+                      className={`flex-col items-start px-4 py-2 cursor-pointer ${
+                        selectedOrgId === org._id
+                          ? "bg-primary/10 border-l-4 border-l-primary"
+                          : ""
+                      }`}
+                    >
+                      <p className="text-sm font-medium">{org.nom}</p>
+                      {org.adresse && (
+                        <p className="text-xs text-muted-foreground">{org.adresse}</p>
+                      )}
+                      {org.ville && (
+                        <p className="text-xs text-muted-foreground">{org.ville}</p>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+
+                {organisations.filter(
+                  (org) =>
+                    org.nom
+                      .toLowerCase()
+                      .includes(searchQuery.toLowerCase()) ||
+                    org.adresse
+                      ?.toLowerCase()
+                      .includes(searchQuery.toLowerCase())
+                ).length === 0 && (
+                  <p className="text-center text-sm text-muted-foreground py-4">
+                    No organizations found
+                  </p>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </Card>
       )}
