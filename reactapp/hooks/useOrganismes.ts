@@ -16,9 +16,10 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8
 /**
  * useOrganismes - Fetch list of all organizations
  *
+ * @param enabled - Whether to enable the query (default: true). Set to false to skip the fetch.
  * @returns { organismes, isLoading, error, refetch }
  */
-export function useOrganismes() {
+export function useOrganismes(enabled: boolean = true) {
   const { data, isLoading, error, refetch } = useQuery(
     ['organismes'],
     async () => {
@@ -40,6 +41,7 @@ export function useOrganismes() {
     {
       staleTime: 10 * 60 * 1000, // 10 minutes
       retry: 2,
+      enabled,  // react-query will skip the query if enabled is false
     }
   );
 

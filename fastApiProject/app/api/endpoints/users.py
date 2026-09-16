@@ -33,23 +33,20 @@ def serialize_user_response(user):
 @router.get("/users/me")
 async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
     """
-    Récupère les détails de l'utilisateur actuellement authentifié.
+    Retourne les informations de l'utilisateur connecté, enrichies avec le nom de son
+    organisation et les groupes dont il est membre.
 
     Args:
         current_user (UserDisplay): L'utilisateur actuellement authentifié.
 
     Returns:
-        UserDisplay: Les détails de l'utilisateur actuellement authentifié.
-
+        UserDisplayEnhanced: Détails de l'utilisateur avec organism_name et group_names.
     """
-    logger.info(f"[users/me] Returning user: {current_user.email}")
-    logger.info(f"  - roles: {current_user.roles}")
-    logger.info(f"  - organism_id (raw): {current_user.organism_id} (type: {type(current_user.organism_id)})")
+    logger.info(f"[users/me] Fetching enhanced user data for: {current_user.email}")
+    enhanced_user = user_service.get_current_user_enhanced(current_user.email)
+    logger.info(f"  - Enhanced user returned: org_name={enhanced_user.organism_name}, groups_count={len(enhanced_user.group_names)}")
 
-    # Use JSONResponse with by_alias=False to ensure field names (not aliases) appear in JSON
-    user_dict = current_user.model_dump(by_alias=False)
-    logger.info(f"  - Full user object (by_alias=False): {user_dict}")
-
+    user_dict = enhanced_user.model_dump(by_alias=False)
     return JSONResponse(content=user_dict)
 
 

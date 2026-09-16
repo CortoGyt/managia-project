@@ -196,6 +196,8 @@ class UserService(ServiceBase):
         """
         Return accessible users with enhanced details: organization name and group names.
         Used for user management pages requiring richer context.
+
+        OPTIMIZED: Uses batch query for organisations (single find() instead of N find_one())
         """
 
         # Get base accessible users
@@ -205,41 +207,92 @@ class UserService(ServiceBase):
         organismes_col = self.get_collection("organismes_db")
         group_col = self.get_collection("group_db")
 
+        # Batch orgs: fetch ALL unique org_ids in ONE query (instead of N find_one())
+        org_ids = {u.organism_id for u in accessible_users if u.organism_id}
+        org_map = {}
+        if org_ids:
+            orgs = organismes_col.find({"_id": {"$in": [to_object_id(oid) for oid in org_ids]}})
+            org_map = {str(o["_id"]): o.get("nom", "Unknown") for o in orgs}
+
         # Build map: user_id → group_names
         user_groups_map = {}  # user_id (string) → [group_names]
         for group in group_col.find({}):
             group_name = group.get("nom_identifiant", group.get("name", "Unknown"))
             for member_id in group.get("membres", []):
-                member_str = str(member_id)
-                if member_str not in user_groups_map:
-                    user_groups_map[member_str] = []
-                user_groups_map[member_str].append(group_name)
+                user_groups_map.setdefault(str(member_id), []).append(group_name)
 
-        # Enhance each user with org name and group names
+        # Enhance each user with org name and group names (O(1) lookups)
         enhanced = []
         for user in accessible_users:
-            user_dict = user.model_dump(by_alias=False)
-
-            # Fetch organization name
-            org_name = None
-            if user.organism_id:
-                org = organismes_col.find_one({"_id": to_object_id(user.organism_id)})
-                if org:
-                    org_name = org.get("nom", "Unknown Organization")
-
             # Get group names for this user
             group_names = user_groups_map.get(str(user.id), [])
 
-            # Create enhanced user
+            # Create enhanced user with org_name from batch map (no DB hit)
             enhanced_user = UserDisplayEnhanced(
-                **user_dict,
-                organism_name=org_name,
+                **user.model_dump(by_alias=False),
+                organism_name=org_map.get(str(user.organism_id)) if user.organism_id else None,
                 group_names=group_names
             )
             enhanced.append(enhanced_user)
 
         logger.debug(f"get_accessible_users_enhanced: Returned {len(enhanced)} users with organization and group details")
         return enhanced
+
+    def get_current_user_enhanced(self, user_email: str) -> UserDisplayEnhanced:
+        """
+        Récupère un utilisateur unique enrichi avec organism_name et group_names.
+        Utilisé par GET /users/me pour fournir un contexte riche sans faire de scan complet.
+
+        Optimisation : Requêtes minimales
+        - 1 × find_one() sur users_db (via _get_user_or_none)
+        - 1 × find_one() sur organismes_db (pour org_name)
+        - 1 × find() filtrée sur group_db (seulement les groupes contenant cet utilisateur)
+        """
+        # Récupère l'utilisateur brut (dict MongoDB sérialisé)
+        raw_user = self._get_user_or_none(user_email)
+        if not raw_user:
+            raise ResourceNotFoundException(
+                "User",
+                log_details=f"User not found by email: {user_email}"
+            )
+
+        # Convertit en UserDisplay normalisé (ObjectId → str, rôles normalisés)
+        user_display = self._format_user(raw_user)
+        if not user_display:
+            raise ResourceNotFoundException(
+                "User",
+                log_details=f"Failed to format user: {user_email}"
+            )
+
+        # Collections pour enrichissement
+        organismes_col = self.get_collection("organismes_db")
+        group_col = self.get_collection("group_db")
+
+        # Récupère le nom de l'organisation (si définie)
+        org_name = None
+        if user_display.organism_id:
+            org = organismes_col.find_one({"_id": to_object_id(user_display.organism_id)})
+            if org:
+                org_name = org.get("nom", "Unknown Organization")
+
+        # Récupère les noms des groupes contenant cet utilisateur
+        # Filtre direct sur le tableau members plutôt que scan complet
+        group_names = []
+        user_id_str = str(user_display.id)
+        for group in group_col.find({"membres": user_id_str}):
+            group_name = group.get("nom_identifiant", group.get("name", "Unknown"))
+            group_names.append(group_name)
+
+        logger.debug(f"[get_current_user_enhanced] User {user_email}: org_name={org_name}, group_count={len(group_names)}")
+
+        # Construit l'utilisateur enrichi
+        enhanced_user = UserDisplayEnhanced(
+            **user_display.model_dump(by_alias=False),
+            organism_name=org_name,
+            group_names=group_names
+        )
+
+        return enhanced_user
 
     def get_formaturs_by_organism(self, current_user: 'UserDisplay', organism_id: str | None = None) -> list[UserDisplay]:
         """

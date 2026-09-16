@@ -8,6 +8,7 @@ import { useGroupForm } from '@/hooks/useGroupForm';
 import { useOrganismes } from '@/hooks/useOrganismes';
 import { OrganismeSelect } from './OrganismeSelect';
 import { Group, CreateGroupPayload } from '@/types/group';
+import { useUser } from '@/components/user/UserContext';
 
 const groupFormSchema = z.object({
   name: z.string().min(1, 'Group name is required').min(2, 'Name must be at least 2 characters'),
@@ -25,7 +26,14 @@ interface GroupFormProps {
 
 export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, onGroupLoaded }) => {
   const isEditMode = mode === 'edit';
-  const { organismes, isLoading: isLoadingOrganismes } = useOrganismes();
+  const { user } = useUser();
+  const isSuperAdmin = user?.roles?.includes('SuperAdmin');
+
+  // Determine if we should fetch organisations
+  const shouldFetchOrganismes = isSuperAdmin && !isEditMode;
+
+  // Always call the hook (Rules of Hooks), but enable the query conditionally
+  const { organismes, isLoading: isLoadingOrganismes } = useOrganismes(shouldFetchOrganismes);
   const {
     isEditMode: formIsEditMode,
     existingGroup,
@@ -68,9 +76,14 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
 
   const onSubmit = async (data: GroupFormData) => {
     try {
+      // For non-SuperAdmin in create mode, force organism_id from user's org
+      const finalOrganismId = !isEditMode && !isSuperAdmin
+        ? user?.organism_id
+        : data.organism_id;
+
       const payload: CreateGroupPayload = {
         name: data.name,
-        organism_id: data.organism_id,
+        organism_id: finalOrganismId || data.organism_id,
       };
       const result = await submit(payload);
       if (result) {
@@ -122,20 +135,22 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
           <label htmlFor="organism_id" className="block text-sm font-medium mb-1 dark:text-gray-300">
             Organization
           </label>
-          {isEditMode ? (
-            // Edit mode: read-only display with org name
+          {isEditMode || !isSuperAdmin ? (
+            // Edit mode, OR create mode for non-SuperAdmin: read-only display
             <div className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-              {existingGroup
+              {isEditMode && existingGroup
                 ? (() => {
                     const org = organismes.find((o) => o._id === existingGroup.organism_id);
                     return org
                       ? `${org.nom} (${org._id})`
                       : existingGroup.organism_id;
                   })()
-                : '—'}
+                : isEditMode
+                ? '—'
+                : (user?.organism_name || 'Your organization')}
             </div>
           ) : (
-            // Create mode: searchable dropdown
+            // Create mode, SuperAdmin only: searchable dropdown
             <OrganismeSelect
               organismes={organismes}
               value={organism_id}
@@ -144,7 +159,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
               placeholder="Search and select organization..."
             />
           )}
-          {errors.organism_id && !isEditMode && (
+          {errors.organism_id && !isEditMode && isSuperAdmin && (
             <p className="text-red-600 text-xs mt-1">{errors.organism_id.message}</p>
           )}
         </div>
