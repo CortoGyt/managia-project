@@ -70,8 +70,8 @@ const SuperAdminSessionsManagement: React.FC = () => {
         );
         if (result.success && result.data) {
           const models = result.data.map((m: any) => ({
-            id: m._id || m.id,
-            name: m.model_name || m.name,
+            id: m.model_id,
+            name: m.display_name || m.model_name || m.name,
             model_type: m.type
           }));
           setAvailableModels(models);
@@ -143,7 +143,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
       try {
         setOrgPreferencesLoading(true);
         const result = await authFetch<OrgPreference>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/${selectedOrgId}/preferences`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${selectedOrgId}/preferences`,
           { method: 'GET' }
         );
         if (result.success && result.data && result.data.allowed_models) {
