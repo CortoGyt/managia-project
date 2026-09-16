@@ -96,6 +96,18 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
           />
         </div>
 
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Organisation Code *</label>
+          <Input
+            type="text"
+            value={formData.org_code}
+            onChange={(e) => setFormData({ ...formData, org_code: e.target.value })}
+            placeholder="e.g., ISEN"
+            className="w-full"
+            required
+          />
+        </div>
+
         {!isEditing && (
           <div className="space-y-4">
             <div className="border-t border-slate-200 dark:border-slate-700 pt-6" />

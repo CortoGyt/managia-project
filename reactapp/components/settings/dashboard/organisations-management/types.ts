@@ -14,6 +14,7 @@ export interface Organisme {
   ville: string;
   code_postal: string;
   contact: string;
+  org_code: string;
   admin_ids?: string[];
   primary_admin_id?: string;
   created_at?: string;
@@ -36,4 +37,5 @@ export interface OrganisationFormData {
   ville: string;
   code_postal: string;
   contact: string;
+  org_code: string;
 }

@@ -21,6 +21,7 @@ const initialFormData: OrganisationFormData = {
   ville: "",
   code_postal: "",
   contact: "",
+  org_code: "",
 };
 
 const OrganisationsManagement: React.FC = () => {
@@ -121,7 +122,7 @@ const OrganisationsManagement: React.FC = () => {
   }, [selectedOrgId, fetchSelectedOrgAdmins]);
 
   const handleCreate = async () => {
-    if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact) {
+    if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact || !formData.org_code) {
       setError("All fields are required");
       return;
     }
@@ -245,6 +246,7 @@ const OrganisationsManagement: React.FC = () => {
       ville: org.ville,
       code_postal: org.code_postal,
       contact: org.contact,
+      org_code: org.org_code,
     });
     setEditingId(org._id);
     setSelectedOrgId(org._id);
