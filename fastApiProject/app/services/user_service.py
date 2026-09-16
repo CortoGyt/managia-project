@@ -13,6 +13,7 @@ from app.models.users_model import (
 )
 from app.services.base import ServiceBase
 from app.services.mailer import DryRunMailer
+from app.services.organisme_service import OrganismeService
 from app.utils.id_utils import to_object_id
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -45,6 +46,7 @@ class UserService(ServiceBase):
     def __init__(self):
         super().__init__()
         self.crud = UserCRUD()
+        self.organisme_service = OrganismeService()
         # Choose provider: SES when AWS creds present, otherwise DryRunMailer
         if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
             try:
@@ -436,6 +438,27 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=404, detail="User not found")
         self._check_management_permission(current_user_obj, target_user, "update")
         self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+
+        # Synchronize admin_ids in organisme if Admin/SuperAdmin role is removed
+        # (organism_id is immutable on UserUpdate, so reassignment between orgs
+        # isn't possible through this method)
+        was_admin = "Admin" in target_user.get("roles", []) or "SuperAdmin" in target_user.get("roles", [])
+
+        new_roles = user_data.roles if user_data.roles is not None else target_user.get("roles", [])
+        will_be_admin = "Admin" in new_roles or "SuperAdmin" in new_roles
+
+        try:
+            if was_admin and not will_be_admin:
+                # Remove from old org if was admin (will raise ValueError if last admin)
+                self.organisme_service.remove_admin_from_org(
+                    str(target_user.get("organism_id")), str(target_user["_id"])
+                )
+                logger.info(f"Admin {target_user['_id']} removed from org during role change")
+        except ValueError as e:
+            # Last admin protection or validation error → return 409 Conflict
+            logger.warning(f"Admin sync failed during update of {user_email}: {e}")
+            raise HTTPException(status_code=409, detail=f"Cannot update user: {e!s}")
+
         return self.update_user(user_email, user_data)
 
     def managed_set_user_inactive(self, current_user_email: str, email: str) -> dict:
@@ -459,6 +482,21 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=400, detail="Cannot delete your own account")
         self._check_management_permission(current_user_obj, target_user, "delete")
         self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+
+        # Synchronize admin_ids in organisme before deletion
+        was_admin = "Admin" in target_user.get("roles", []) or "SuperAdmin" in target_user.get("roles", [])
+        if was_admin:
+            org_id = target_user.get("organism_id")
+            user_id = str(target_user.get("_id"))
+            try:
+                # Will raise ValueError if this is the last admin (prevents orphaning org)
+                self.organisme_service.remove_admin_from_org(str(org_id), user_id)
+                logger.info(f"Admin {user_id} removed from org {org_id} before deletion")
+            except ValueError as e:
+                # Last admin protection → return 409 Conflict
+                logger.warning(f"Cannot delete admin user {user_email}: {e}")
+                raise HTTPException(status_code=409, detail=f"Cannot delete user: {e!s}")
+
         success = self.delete_user(str(target_user.get("_id")))
         if not success:
             raise HTTPException(status_code=400, detail="Failed to delete user")

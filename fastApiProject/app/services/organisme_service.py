@@ -331,6 +331,25 @@ class OrganismeService(ServiceBase):
             logger.exception("Error adding admin to org")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")
 
+    def link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
+        """
+        Public API: Link existing admin user to organisation.
+
+        See _link_existing_admin() for detailed documentation and validation logic.
+
+        Args:
+            org_id: Organisation ObjectId as string
+            admin_user_id: Admin user ObjectId as string
+
+        Returns:
+            dict: Updated organisation
+
+        Raises:
+            ValueError: If user doesn't exist or is not admin role
+            HTTPException: If database operation fails
+        """
+        return self._link_existing_admin(org_id, admin_user_id)
+
     def remove_admin_from_org(self, org_id: str, admin_user_id: str) -> dict:
         """
         Remove admin from organisation with last-admin protection.
