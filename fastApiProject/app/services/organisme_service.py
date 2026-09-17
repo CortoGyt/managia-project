@@ -12,7 +12,7 @@ from app.models.organismes_model import OrganismeUpdate
 from app.models.users_model import UserCreate
 from app.services.base import ServiceBase
 from fastapi import HTTPException
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 logger = get_logger(__name__)
 
@@ -57,6 +57,12 @@ class OrganismeService(ServiceBase):
             return result
         except HTTPException:
             raise
+        except DuplicateKeyError:
+            logger.warning(f"Duplicate org_code attempted: {org_data.get('org_code')}")
+            raise HTTPException(
+                status_code=409,
+                detail=f"Le code d'organisation '{org_data.get('org_code')}' est déjà utilisé, veuillez en choisir un autre."
+            )
         except PyMongoError as e:
             logger.exception("Error creating organisme")
             raise HTTPException(status_code=500, detail=f"Database error: {e}")

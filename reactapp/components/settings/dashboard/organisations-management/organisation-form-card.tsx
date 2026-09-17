@@ -1,11 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { AlertCircle, CheckCircle, Plus, Save, Shield, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Admin, AdminAssignmentState, AdminAssignmentMode, OrganisationFormData } from "./types";
+
+function suggestOrgCode(nom: string): string {
+  return nom
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z]/g, "")
+    .toUpperCase()
+    .slice(0, 4);
+}
 
 interface OrganisationFormCardProps {
   isEditing: boolean;
@@ -30,6 +39,8 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
   onCancel,
   onSubmit,
 }) => {
+  const [orgCodeManuallyEdited, setOrgCodeManuallyEdited] = useState(false);
+
   return (
     <Card className="p-8 shadow-lg">
       <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-6">
@@ -42,7 +53,14 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
           <Input
             type="text"
             value={formData.nom}
-            onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
+            onChange={(e) => {
+              const newNom = e.target.value;
+              setFormData((prev) => ({
+                ...prev,
+                nom: newNom,
+                org_code: orgCodeManuallyEdited ? prev.org_code : suggestOrgCode(newNom),
+              }));
+            }}
             placeholder="e.g., Tech Academy Paris"
             className="w-full"
             required
@@ -101,11 +119,17 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
           <Input
             type="text"
             value={formData.org_code}
-            onChange={(e) => setFormData({ ...formData, org_code: e.target.value })}
+            onChange={(e) => {
+              setOrgCodeManuallyEdited(true);
+              setFormData({ ...formData, org_code: e.target.value });
+            }}
             placeholder="e.g., ISEN"
             className="w-full"
             required
           />
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Suggéré automatiquement à partir du nom, modifiable
+          </p>
         </div>
 
         {!isEditing && (
