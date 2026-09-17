@@ -60,6 +60,25 @@ async def lifespan(app: FastAPI):
     """Run startup tasks using FastAPI lifespan API."""
     app.state.model_crud = ModelCRUD()
     logger.info("✓ ModelCRUD singleton initialized at startup")
+
+    # Garantit les index critiques (idempotent, ne bloque pas le démarrage en cas d'échec)
+    if os.getenv("APP_ENV") != "test":
+        try:
+            from scripts.init_matricule_infrastructure import create_indexes
+            create_indexes()
+            logger.info("✓ Matricule infrastructure indexes verified/created")
+        except Exception as e:  # noqa: BLE001
+            logger.error(f" Failed to initialize matricule indexes at startup: {e}")
+
+        try:
+            from scripts.init_preferences_index import main as init_preferences_indexes
+            init_preferences_indexes()
+            logger.info("✓ Preferences index verified/created")
+        except Exception as e:  # noqa: BLE001
+            logger.error(f" Failed to initialize preferences index at startup: {e}")
+    else:
+        logger.info(" Skipping index initialization (APP_ENV=test)")
+
     yield
 
 

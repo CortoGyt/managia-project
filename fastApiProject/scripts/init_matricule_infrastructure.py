@@ -28,9 +28,7 @@ def create_indexes():
     """Create required indexes for matricule infrastructure."""
     mongo = MongoAccess()
 
-    print("\n" + "="*70)
-    print("Initializing matricule infrastructure indexes")
-    print("="*70)
+    logger.info("Initializing matricule infrastructure indexes")
 
     # Index 1: Unique index on org_code
     try:
@@ -40,18 +38,14 @@ def create_indexes():
             unique=True,
             name="unique_org_code"
         )
-        print(f"✅ Created unique index on organismes_db.org_code: {result}")
-        logger.info("Created unique index on organismes_db.org_code")
+        logger.info(f"Created unique index on organismes_db.org_code: {result}")
     except OperationFailure as e:
         if "already exists" in str(e):
-            print("⚠️  Index already exists on organismes_db.org_code")
             logger.info("Index already exists on organismes_db.org_code")
         else:
-            print(f"❌ Error creating index on organismes_db.org_code: {e}")
             logger.error(f"Error creating index on organismes_db.org_code: {e}")
             raise
     except PyMongoError as e:
-        print(f"❌ Error creating index on organismes_db.org_code: {e}")
         logger.error(f"Error creating index on organismes_db.org_code: {e}")
         raise
 
@@ -62,29 +56,23 @@ def create_indexes():
             [("org_code", ASCENDING), ("initials", ASCENDING)],
             name="org_code_initials_idx"
         )
-        print(f"✅ Created index on counters_db (org_code, initials): {result}")
-        logger.info("Created index on counters_db (org_code, initials)")
+        logger.info(f"Created index on counters_db (org_code, initials): {result}")
     except OperationFailure as e:
         if "already exists" in str(e):
-            print("⚠️  Index already exists on counters_db")
             logger.info("Index already exists on counters_db")
         else:
-            print(f"❌ Error creating index on counters_db: {e}")
             logger.error(f"Error creating index on counters_db: {e}")
             raise
     except PyMongoError as e:
-        print(f"❌ Error creating index on counters_db: {e}")
         logger.error(f"Error creating index on counters_db: {e}")
         raise
 
-    print("\n" + "="*70)
-    print("✅ Matricule infrastructure initialization complete")
-    print("="*70 + "\n")
+    logger.info("Matricule infrastructure initialization complete")
 
 
 if __name__ == "__main__":
     try:
         create_indexes()
     except Exception as e:  # noqa: BLE001
-        print(f"\n❌ FATAL: Initialization failed: {e}")
+        logger.error(f"FATAL: Initialization failed: {e}")
         sys.exit(1)
