@@ -105,7 +105,8 @@ const OrganisationsManagement: React.FC = () => {
 
   useEffect(() => {
     fetchOrganismes();
-  }, [fetchOrganismes]);
+    fetchEligibleAdmins();
+  }, [fetchOrganismes, fetchEligibleAdmins]);
 
   useEffect(() => {
     if (isCreating && adminAssignment.mode === "link_existing") {
@@ -305,6 +306,8 @@ const OrganisationsManagement: React.FC = () => {
         onSelectedOrgIdChange={setSelectedOrgId}
         selectedOrgAdmins={selectedOrgAdmins}
         loadingSelectedOrgAdmins={loadingSelectedOrgAdmins}
+        eligibleAdmins={eligibleAdmins}
+        onAdminLinked={() => fetchSelectedOrgAdmins(selectedOrgId)}
       />
 
       {(isCreating || editingId) && (

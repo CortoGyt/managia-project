@@ -169,6 +169,24 @@ async def list_organismes(user=Depends(get_current_superadmin)):
     return organisme_service.list_organismes()
 
 
+@router.get("/admin-candidates", response_model=list[dict])
+async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmin)):
+    """
+    Get list of users eligible to be admins (with Admin role).
+
+    Args:
+        user: Current superadmin user
+
+    Returns:
+        List[dict]: Admin-capable users
+
+    Raises:
+        HTTPException: If error occurs
+    """
+    admins = organisme_service.list_eligible_admins()
+    return admins
+
+
 @router.get("/{org_id}", response_model=dict)
 async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
     """
@@ -509,21 +527,3 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
         )
         logger.warning(audit_msg)
         raise HTTPException(status_code=400, detail=str(e))
-
-
-@router.get("/admin-candidates", response_model=list[dict])
-async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmin)):
-    """
-    Get list of users eligible to be admins (with Admin role).
-
-    Args:
-        user: Current superadmin user
-
-    Returns:
-        List[dict]: Admin-capable users
-
-    Raises:
-        HTTPException: If error occurs
-    """
-    admins = organisme_service.list_eligible_admins()
-    return admins

@@ -5,6 +5,7 @@ export interface Admin {
   nom: string;
   is_active: boolean;
   is_primary?: boolean;
+  organism_id?: string | null;
 }
 
 export interface Organisme {

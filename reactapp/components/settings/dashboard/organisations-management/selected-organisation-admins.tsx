@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { AlertCircle, Shield } from "lucide-react";
+import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { Card } from "@/components/ui/Card";
 import { Admin, Organisme } from "./types";
 
@@ -11,6 +12,8 @@ interface SelectedOrganisationAdminsProps {
   onSelectedOrgIdChange: (orgId: string) => void;
   selectedOrgAdmins: Admin[];
   loadingSelectedOrgAdmins: boolean;
+  eligibleAdmins: Admin[];
+  onAdminLinked: () => void;
 }
 
 const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
@@ -19,7 +22,30 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
   onSelectedOrgIdChange,
   selectedOrgAdmins,
   loadingSelectedOrgAdmins,
+  eligibleAdmins,
+  onAdminLinked,
 }) => {
+  const authFetch = useAuthFetch();
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
+
+  const handleAddAdmin = async () => {
+    if (!selectedCandidateId || !selectedOrgId) return;
+    try {
+      const result = await authFetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${selectedOrgId}/admins?admin_user_id=${selectedCandidateId}`,
+        { method: "POST" }
+      );
+      if (result.success) {
+        setSelectedCandidateId("");
+        onAdminLinked();
+      }
+    } catch (err) {
+      console.error("Error adding admin:", err);
+    }
+  };
+
+  const availableCandidates = eligibleAdmins.filter((admin) => !admin.organism_id);
+
   const selectedOrg = organismes.find((org) => org._id === selectedOrgId) || null;
 
   return (
@@ -117,6 +143,38 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
               </div>
             ) : (
               <div className="p-6 text-sm text-slate-600 dark:text-slate-400">No admins linked to this organisation yet.</div>
+            )}
+          </div>
+
+          {/* Add Admin Section */}
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 p-4">
+            <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-3">Add Admin</h4>
+            {availableCandidates.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <select
+                  value={selectedCandidateId}
+                  onChange={(e) => setSelectedCandidateId(e.target.value)}
+                  className="flex-1 rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950"
+                >
+                  <option value="">-- Select an admin to add --</option>
+                  {availableCandidates.map((admin) => (
+                    <option key={admin._id} value={admin._id}>
+                      {admin.prenom} {admin.nom} ({admin.email})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleAddAdmin}
+                  disabled={!selectedCandidateId}
+                  className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Add
+                </button>
+              </div>
+            ) : (
+              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
+                No unassigned admin accounts available — create a new admin first
+              </div>
             )}
           </div>
         </div>
