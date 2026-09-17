@@ -4,7 +4,6 @@ import React, { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import General from '@/components/settings/dashboard/general';
-import CreateSessionForm from '@/components/settings/dashboard/Inscription-Form';
 import ActiveSessions from '@/components/settings/dashboard/fetchSessions';
 import Support from '@/components/settings/dashboard/support';
 import Advanced from '@/components/settings/dashboard/advanced';
@@ -33,8 +32,6 @@ const Dashboard: React.FC = () => {
 
   const renderContent = () => {
     switch (section) {
-      case 'new-session':
-        return <CreateSessionForm />;
       case 'sessions':
         return <ActiveSessions />;
       case 'sessions-management':
@@ -67,7 +64,6 @@ const Dashboard: React.FC = () => {
         {user.roles.includes('SuperAdmin') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=sessions-management" className="hover:font-semibold">Gestion Sessions</Link>
             <Link href="?section=templates" className="hover:font-semibold">Gestion des Templates</Link>
@@ -83,7 +79,6 @@ const Dashboard: React.FC = () => {
         {user.roles.includes('Admin') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="?section=sessions-management-admin" className="hover:font-semibold">Gestion Sessions</Link>
             <Link href="?section=templates" className="hover:font-semibold">Gestion des Templates</Link>
@@ -98,7 +93,6 @@ const Dashboard: React.FC = () => {
         {user.roles.includes('Formateur') && (
           <>
             <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=new-session" className="hover:font-semibold">Nouvelle Session</Link>
             <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
             <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>

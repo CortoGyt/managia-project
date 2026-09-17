@@ -5,14 +5,13 @@ import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useUser } from "@/components/user/UserContext";
 import ActiveSessions from "@/components/settings/dashboard/fetchSessions";
-import CreateSessionForm from "@/components/settings/dashboard/Inscription-Form";
 import SuperAdminSessionsManagement from "@/components/settings/dashboard/SuperAdminSessionsManagement";
 import AdminSessionsManagement from "@/components/settings/dashboard/AdminSessionsManagement";
 import TemplatesManagement from "@/components/settings/dashboard/templates-management";
 
 const SessionsPageContent = () => {
   const { user: currentUser } = useUser();
-  const [activeTab, setActiveTab] = useState<"active" | "new" | "management" | "templates">("active");
+  const [activeTab, setActiveTab] = useState<"active" | "management" | "templates">("active");
 
   // Page-level guard: only SuperAdmin, Admin, Formateur can access
   if (!currentUser || !["SuperAdmin", "Admin", "Formateur"].includes(currentUser.roles?.[0])) {
@@ -38,20 +37,6 @@ const SessionsPageContent = () => {
         >
           Sessions Actives
         </button>
-
-        {/* SuperAdmin or Admin only: Nouvelle Session */}
-        {(isSuperAdmin || isAdmin) && (
-          <button
-            onClick={() => setActiveTab("new")}
-            className={`px-4 py-2 font-semibold transition-colors ${
-              activeTab === "new"
-                ? "border-b-2 border-primary text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Nouvelle Session
-          </button>
-        )}
 
         {/* SuperAdmin or Admin only: Gestion des Sessions */}
         {(isSuperAdmin || isAdmin) && (
@@ -85,7 +70,6 @@ const SessionsPageContent = () => {
       {/* Tab Content */}
       <div>
         {activeTab === "active" && <ActiveSessions />}
-        {activeTab === "new" && <CreateSessionForm />}
         {activeTab === "management" && (
           <>
             {isSuperAdmin && <SuperAdminSessionsManagement />}
