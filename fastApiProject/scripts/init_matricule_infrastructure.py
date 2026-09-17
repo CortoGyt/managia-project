@@ -16,7 +16,7 @@ from pathlib import Path
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.core.database import MongoAccess
+from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 from pymongo import ASCENDING
 from pymongo.errors import OperationFailure, PyMongoError
