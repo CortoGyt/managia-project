@@ -11,6 +11,7 @@ import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import FetchVideos from "@/components/video/fetchvideo";
 import { Card } from "@/components/ui/Card";
 import {
@@ -36,6 +37,9 @@ const VideoGeneratorPage = () => {
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
 
+    // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+    const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
+
     // États pour les modèles vidéo dynamiques
     const [availableModels, setAvailableModels] = useState<any[]>([]);
     const [selectedModel, setSelectedModel] = useState<string>("");
@@ -59,19 +63,10 @@ const VideoGeneratorPage = () => {
                     let models = result.data;
 
                     // SuperAdmin sees ALL models, others see only their org's allowed models
-                    if (!isSuperAdmin && orgId) {
-                        try {
-                            const prefsResult = await authFetch<any>(
-                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/preferences`,
-                                { method: 'GET' }
-                            );
-                            if (prefsResult.success && prefsResult.data?.allowed_models) {
-                                models = models.filter((m: any) =>
-                                    prefsResult.data.allowed_models.includes(m.model_id)
-                                );
-                            }
-                        } catch (err) {
-                        }
+                    if (!isSuperAdmin && orgId && allowedModels.length > 0) {
+                        models = models.filter((m: any) =>
+                            allowedModels.includes(m.model_id)
+                        );
                     }
 
                     setAvailableModels(models);
@@ -85,7 +80,7 @@ const VideoGeneratorPage = () => {
             }
         };
         fetchModels();
-    }, [authFetch, orgId, isSuperAdmin]);
+    }, [authFetch, orgId, isSuperAdmin, allowedModels]);
 
     const generateVideo = async (prompt: string) => {
         try {
