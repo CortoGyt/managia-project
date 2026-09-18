@@ -47,6 +47,11 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
+  // Extract primitives to prevent unnecessary re-renders.
+  // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+  const orgId = currentUser?.organism_id;
+  const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
+
   // Load available models - filter by org preferences (EXCEPT SuperAdmin)
   useEffect(() => {
     const loadModels = async () => {
@@ -58,11 +63,11 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         if (result.success && result.data) {
           let models = result.data;
 
-          // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
-          if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+          // SuperAdmin sees ALL models, others see only their org's allowed models
+          if (!isSuperAdmin && orgId) {
             try {
               const prefsResult = await authFetch<any>(
-                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/preferences`,
                 { method: 'GET' }
               );
               if (prefsResult.success && prefsResult.data?.allowed_models) {
@@ -84,7 +89,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
     };
     loadModels();
-  }, [authFetch, currentUser?.organism_id, currentUser?.roles]);
+  }, [authFetch, orgId, isSuperAdmin]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     setError(null);

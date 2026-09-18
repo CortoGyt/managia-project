@@ -24,6 +24,10 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const pathname = usePathname();
   const { user: currentUser } = useUser();
 
+  // Extract orgId as a primitive (string) to prevent unnecessary re-renders
+  // when currentUser reference changes but organism_id value stays the same
+  const orgId = currentUser?.organism_id;
+
   // Fetch allowed models for user's organization
   const fetchAllowedModels = useCallback(async (orgId: string) => {
     try {
@@ -49,8 +53,6 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         { method: 'GET' }
       );
       if (result.success && result.data) {
-        // Get user's organization ID
-        const orgId = currentUser?.organism_id;
         let filteredModels = result.data;
 
         // If user has org, filter to only allowed models
@@ -69,7 +71,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     } catch (err) {
     }
-  }, [authFetch, currentUser, fetchAllowedModels]);
+  }, [authFetch, orgId, fetchAllowedModels]);
 
   const fetchPrompts = useCallback(async (shouldFetch: boolean) => {
     if (!shouldFetch) return;
@@ -101,14 +103,14 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                        pathname?.includes('/auth/') ||
                        pathname?.includes('/landing');
 
-    if (!isAuthPage && currentUser?.organism_id) {
+    if (!isAuthPage && orgId) {
       // On charge tout au démarrage - include video models
       fetchPrompts(true);
       fetchActiveModels('image');
       fetchActiveModels('text');
       fetchActiveModels('video');
     }
-  }, [fetchPrompts, fetchActiveModels, pathname, currentUser?.organism_id]);
+  }, [fetchPrompts, fetchActiveModels, pathname, orgId]);
 
   return (
     <PromptContext.Provider value={{

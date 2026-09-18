@@ -31,6 +31,11 @@ const ImageGeneratorPage = () => {
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
+    // Extract primitives to prevent unnecessary re-renders.
+    // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+    const orgId = currentUser?.organism_id;
+    const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
+
     // États pour la gestion dynamique des modèles
     const [availableModels, setAvailableModels] = useState<any[]>([]);
     const [selectedModel, setSelectedModel] = useState<string>("");
@@ -53,10 +58,10 @@ const ImageGeneratorPage = () => {
                     let models = result.data;
 
                     // SuperAdmin sees ALL models, others see only their org's allowed models
-                    if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+                    if (!isSuperAdmin && orgId) {
                         try {
                             const prefsResult = await authFetch<any>(
-                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/preferences`,
                                 { method: 'GET' }
                             );
                             if (prefsResult.success && prefsResult.data?.allowed_models) {
@@ -79,7 +84,7 @@ const ImageGeneratorPage = () => {
             }
         };
         loadModels();
-    }, [authFetch, currentUser?.organism_id]);
+    }, [authFetch, orgId, isSuperAdmin]);
 
     const generateImage = async (prompt: string) => {
         try {

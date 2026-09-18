@@ -31,6 +31,11 @@ const VideoGeneratorPage = () => {
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
+    // Extract primitives to prevent unnecessary re-renders.
+    // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+    const orgId = currentUser?.organism_id;
+    const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
+
     // États pour les modèles vidéo dynamiques
     const [availableModels, setAvailableModels] = useState<any[]>([]);
     const [selectedModel, setSelectedModel] = useState<string>("");
@@ -45,7 +50,7 @@ const VideoGeneratorPage = () => {
     useEffect(() => {
         const fetchModels = async () => {
             try {
-                // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+                // Using useAuthFetch hook - token sent via HttpOnly cookie
                 const result = await authFetch<any[]>(
                     `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
                     { method: 'GET' }
@@ -53,11 +58,11 @@ const VideoGeneratorPage = () => {
                 if (result.success && result.data) {
                     let models = result.data;
 
-                    // ✅ SuperAdmin sees ALL models, others see only their org's allowed models
-                    if (!currentUser?.roles?.includes('SuperAdmin') && currentUser?.organism_id) {
+                    // SuperAdmin sees ALL models, others see only their org's allowed models
+                    if (!isSuperAdmin && orgId) {
                         try {
                             const prefsResult = await authFetch<any>(
-                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${currentUser.organism_id}/preferences`,
+                                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/preferences`,
                                 { method: 'GET' }
                             );
                             if (prefsResult.success && prefsResult.data?.allowed_models) {
@@ -80,7 +85,7 @@ const VideoGeneratorPage = () => {
             }
         };
         fetchModels();
-    }, [authFetch, currentUser?.organism_id]);
+    }, [authFetch, orgId, isSuperAdmin]);
 
     const generateVideo = async (prompt: string) => {
         try {
