@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useGroups } from '@/hooks/useGroups';
+import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { useUser } from "@/components/user/UserContext";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -27,7 +28,6 @@ const TemplatesManagement: React.FC = () => {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
-  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
@@ -93,31 +93,9 @@ const TemplatesManagement: React.FC = () => {
     fetchModels();
   }, [authFetch]);
 
-  // Fetch organization allowed models
-  useEffect(() => {
-    const relevantOrgId = isSuperAdmin ? selectedOrgId : user?.organism_id;
-    if (!relevantOrgId) {
-      setOrgAllowedModels([]);
-      return;
-    }
-    const fetchOrgPreferences = async () => {
-      try {
-        const result = await authFetch<{ allowed_models: string[] }>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${relevantOrgId}/preferences`,
-          { method: 'GET' }
-        );
-        if (result.success && result.data?.allowed_models) {
-          setOrgAllowedModels(result.data.allowed_models);
-        } else {
-          setOrgAllowedModels([]);
-        }
-      } catch (err) {
-        console.error('Failed to fetch org preferences:', err);
-        setOrgAllowedModels([]);
-      }
-    };
-    fetchOrgPreferences();
-  }, [isSuperAdmin, selectedOrgId, user?.organism_id, authFetch]);
+  // Fetch organization allowed models via hook
+  const relevantOrgId = isSuperAdmin ? selectedOrgId : user?.organism_id;
+  const { allowedModels: orgAllowedModels } = useOrgPreferences(relevantOrgId);
 
   // Fetch templates
   useEffect(() => {
@@ -143,7 +121,7 @@ const TemplatesManagement: React.FC = () => {
     if (user) {
       fetchTemplates();
     }
-  }, [user, isSuperAdmin, authFetch]);
+  }, [user, isSuperAdmin]);
 
   const handleCreateTemplate = async (formData: any) => {
     try {
