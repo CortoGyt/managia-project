@@ -5,6 +5,7 @@ import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useOrgPreferences } from "@/hooks/useOrgPreferences";
 import { useUser } from "@/components/user/UserContext";
 import { useGroups } from "@/hooks/useGroups";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -32,7 +33,6 @@ const AdminSessionsManagement: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [formaturs, setFormaturs] = useState<any[]>([]);
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
-  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
@@ -43,8 +43,21 @@ const AdminSessionsManagement: React.FC = () => {
   const authFetch = useAuthFetch();
   const { user } = useUser();
   const { groups } = useGroups(user?.organism_id);
+  const { allowedModels: orgAllowedModels } = useOrgPreferences(user?.organism_id);
 
   const isAdmin = user?.roles?.includes('Admin') && !user?.roles?.includes('SuperAdmin');
+
+  // DEBUG: Log hook values
+  useEffect(() => {
+    console.log('[AdminSessionsManagement DEBUG]', {
+      userOrganismId: user?.organism_id,
+      userRoles: user?.roles,
+      isAdmin,
+      orgAllowedModelsCount: orgAllowedModels?.length || 0,
+      orgAllowedModels,
+      availableModelsCount: availableModels?.length || 0,
+    });
+  }, [user, orgAllowedModels, availableModels, isAdmin]);
 
   // Form state for create
   const [createForm, setCreateForm] = useState({
@@ -108,31 +121,6 @@ const AdminSessionsManagement: React.FC = () => {
 
     fetchModels();
   }, [authFetch]);
-
-  // Fetch organization allowed models
-  useEffect(() => {
-    if (!user?.organism_id) {
-      setOrgAllowedModels([]);
-      return;
-    }
-    const fetchOrgPreferences = async () => {
-      try {
-        const result = await authFetch<{ allowed_models: string[] }>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${user.organism_id}/preferences`,
-          { method: 'GET' }
-        );
-        if (result.success && result.data?.allowed_models) {
-          setOrgAllowedModels(result.data.allowed_models);
-        } else {
-          setOrgAllowedModels([]);
-        }
-      } catch (err) {
-        console.error('Failed to fetch org preferences:', err);
-        setOrgAllowedModels([]);
-      }
-    };
-    fetchOrgPreferences();
-  }, [user?.organism_id, authFetch]);
 
   // Clean up selected models when allowed models change
   useEffect(() => {

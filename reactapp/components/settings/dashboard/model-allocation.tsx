@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { useQueryClient } from "react-query";
 import { Loader2, AlertCircle, CheckCircle2, Save, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ interface Organisme {
 const ModelAllocationSettings: React.FC = () => {
   const { user: currentUser } = useUser();
   const authFetch = useAuthFetch();
+  const queryClient = useQueryClient();
 
   // State management
   const [models, setModels] = useState<ModelsByType>({
@@ -261,6 +263,7 @@ const ModelAllocationSettings: React.FC = () => {
       }
 
       setSuccessMessage("Model allocations saved successfully!");
+      queryClient.invalidateQueries(['org-preferences', selectedOrgId]);
       setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error saving preferences");
