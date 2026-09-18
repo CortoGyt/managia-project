@@ -13,6 +13,7 @@ import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { Message } from '@/types';
 
 const formSchema = z.object({
@@ -52,6 +53,9 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const orgId = currentUser?.organism_id;
   const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
 
+  // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+  const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
+
   // 1. Chargement des modèles avec filtering by org preferences (SAUF pour SuperAdmin)
   useEffect(() => {
     const loadModels = async () => {
@@ -65,20 +69,10 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
           let models = result.data;
 
           // SuperAdmin sees ALL models, others see only their org's allowed models
-          if (!isSuperAdmin && orgId) {
-            try {
-              const prefsResult = await authFetch<any>(
-                `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/preferences`,
-                { method: 'GET' }
-              );
-              if (prefsResult.success && prefsResult.data?.allowed_models) {
-                models = models.filter((m: any) =>
-                  prefsResult.data.allowed_models.includes(m.model_id)
-                );
-              }
-            } catch (err) {
-              // Error fetching preferences - continue with all models
-            }
+          if (!isSuperAdmin && orgId && allowedModels.length > 0) {
+            models = models.filter((m: any) =>
+              allowedModels.includes(m.model_id)
+            );
           }
 
           setAvailableModels(models);
@@ -91,7 +85,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
     };
     loadModels();
-  }, [authFetch, orgId, isSuperAdmin]);
+  }, [authFetch, orgId, isSuperAdmin, allowedModels]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     setError(null);
