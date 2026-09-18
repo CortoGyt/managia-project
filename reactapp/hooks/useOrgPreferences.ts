@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useQuery } from 'react-query';
 import { useAuthFetch } from './useAuthFetch';
 
@@ -41,10 +42,15 @@ export function useOrgPreferences(orgId: string | undefined) {
     }
   );
 
-  return {
-    allowedModels: data ?? [],
-    isLoading,
-    error,
-    refetch,
-  };
+  const memoizedReturn = useMemo(
+    () => ({
+      allowedModels: data ?? [],
+      isLoading,
+      error,
+      refetch,
+    }),
+    [data, isLoading, error, refetch]
+  );
+
+  return memoizedReturn;
 }

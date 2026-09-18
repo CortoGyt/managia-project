@@ -45,7 +45,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       fetchUserData().then(r => r);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, pathname]);
+  }, [user]);
 
   // Memoize context value to prevent unnecessary re-renders of all consumers
   // setUser and fetchUserData are stable (returned by useState and useCallback respectively)

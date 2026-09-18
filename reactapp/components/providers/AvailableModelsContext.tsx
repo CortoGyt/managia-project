@@ -89,7 +89,8 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
       setAvailableModels({});
       setHasFetched(false);
     }
-  }, [fetchAvailableModels, pathname]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchAvailableModels]);
 
   return (
     <AvailableModelsContext.Provider value={{ availableModels, isLoading, hasFetched, fetchAvailableModels }}>

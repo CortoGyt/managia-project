@@ -95,7 +95,8 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       fetchActiveModels('text');
       fetchActiveModels('video');
     }
-  }, [fetchPrompts, fetchActiveModels, pathname, orgId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchPrompts, fetchActiveModels, orgId]);
 
   return (
     <PromptContext.Provider value={{
