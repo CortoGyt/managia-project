@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Message, PromptContextType } from '@/types';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 import { useUser } from '@/components/user/UserContext';
+import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 
 // On étend le type dans ton fichier types.ts ou ici si besoin
 // type ModelConfig = { model_id: string; name: string; provider: string };
@@ -28,21 +29,8 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // when currentUser reference changes but organism_id value stays the same
   const orgId = currentUser?.organism_id;
 
-  // Fetch allowed models for user's organization
-  const fetchAllowedModels = useCallback(async (orgId: string) => {
-    try {
-      const result = await authFetch<any>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}/preferences`,
-        { method: 'GET' }
-      );
-      if (result.success && result.data?.allowed_models) {
-        return result.data.allowed_models;
-      }
-      return [];
-    } catch (err) {
-      return [];
-    }
-  }, [authFetch]);
+  // Fetch allowed models for user's organization via hook (called once at component level)
+  const { allowedModels } = useOrgPreferences(orgId);
 
   // Fonction pour charger les modèles dynamiquement ---
   const fetchActiveModels = useCallback(async (type: 'image' | 'text' | 'video') => {
@@ -56,13 +44,10 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         let filteredModels = result.data;
 
         // If user has org, filter to only allowed models
-        if (orgId) {
-          const allowedModels = await fetchAllowedModels(orgId);
-          if (allowedModels.length > 0) {
-            filteredModels = result.data.filter((model: any) =>
-              allowedModels.includes(model.model_id)
-            );
-          }
+        if (orgId && allowedModels.length > 0) {
+          filteredModels = result.data.filter((model: any) =>
+            allowedModels.includes(model.model_id)
+          );
         }
 
         if (type === 'image') setActiveImageModels(filteredModels);
@@ -71,7 +56,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     } catch (err) {
     }
-  }, [authFetch, orgId, fetchAllowedModels]);
+  }, [authFetch, orgId, allowedModels]);
 
   const fetchPrompts = useCallback(async (shouldFetch: boolean) => {
     if (!shouldFetch) return;
