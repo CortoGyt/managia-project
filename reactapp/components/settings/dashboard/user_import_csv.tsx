@@ -192,7 +192,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                 <tr>
                                     <th className="p-4 font-bold text-muted-foreground">Email Formateur</th>
                                     <th className="p-4 font-bold text-muted-foreground">Groupes Affectés</th>
-                                    <th className="p-4 font-bold text-muted-foreground">Total Élèves</th>
+                                    <th className="p-4 font-bold text-muted-foreground">Total Formés</th>
                                     <th className="p-4 font-bold text-muted-foreground">Action</th>
                                 </tr>
                             </thead>
@@ -204,7 +204,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                             <div className="space-y-1">
                                                 {missing.affected_groups?.map((group: any, gIdx: number) => (
                                                     <div key={gIdx} className="text-muted-foreground">
-                                                        {group.groupe_name} ({group.eleve_count} élève{group.eleve_count !== 1 ? 's' : ''})
+                                                        {group.groupe_name} ({group.eleve_count} formé{group.eleve_count !== 1 ? 's' : ''})
                                                     </div>
                                                 ))}
                                             </div>
@@ -294,7 +294,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                                         <span className="text-muted-foreground mr-2">┗</span>
                                                         <span className="font-semibold">{eleve.Eleve_NOM}</span> {eleve.Eleve_Prenom}
                                                     </td>
-                                                    <td className="p-3"><span className="text-green-600 dark:text-green-400 font-medium">Élève</span></td>
+                                                    <td className="p-3"><span className="text-green-600 dark:text-green-400 font-medium">Formé</span></td>
                                                     <td className={`p-3 font-mono ${eleve.email_error ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
                                                         {eleve.Eleve_Mail}
                                                         {eleve.email_error && " ⚠️ format invalide"}
