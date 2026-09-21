@@ -21,10 +21,10 @@ const ModelRightsDisplay: React.FC = () => {
                 if (result.success && result.data) {
                     setModelIds(result.data.model_ids);
                 } else {
-                    setError('Failed to fetch model rights');
+                    setError('Échec du chargement des modèles accessibles');
                 }
             } catch (err) {
-                setError('Failed to fetch model rights');
+                setError('Échec du chargement des modèles accessibles');
             } finally {
                 setLoading(false);
             }
@@ -34,7 +34,7 @@ const ModelRightsDisplay: React.FC = () => {
     }, [authFetch]);
 
     if (loading) {
-        return <p className="text-gray-600">Chargement des modèles disponibles...</p>;
+        return <p className="text-gray-600">Chargement des modèles IA disponibles...</p>;
     }
 
     if (error) {
@@ -43,14 +43,14 @@ const ModelRightsDisplay: React.FC = () => {
 
     return (
         <div className="mt-4 p-4 border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900 dark:bg-opacity-20">
-            <h3 className="font-semibold text-lg mb-2">Modèles accessibles</h3>
+            <h3 className="font-semibold text-lg mb-2">Modèles IA accessibles</h3>
             {modelIds.length > 0 ? (
                 <p className="text-gray-700 dark:text-gray-300">
-                    Vous avez accès aux modèles suivants: <span className="font-medium">{modelIds.join(', ')}</span>
+                    Vous avez accès aux modèles IA suivants : <span className="font-medium">{modelIds.join(', ')}</span>
                 </p>
             ) : (
                 <p className="text-gray-700 dark:text-gray-300">
-                    Aucun modèle n&apos;est actuellement accessible.
+                    Aucun modèle IA n&apos;est actuellement accessible.
                 </p>
             )}
         </div>

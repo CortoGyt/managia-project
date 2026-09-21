@@ -6,6 +6,7 @@ import { useAuthFetch } from '@/hooks/useAuthFetch';
 import { useUser } from '@/components/user/UserContext';
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import { libelleTypeModele } from "@/lib/modeles";
 
 interface Model {
   model_id: string;
@@ -50,12 +51,12 @@ const ModelsConfig = () => {
       );
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to fetch models');
+        throw new Error(result.error || 'Échec du chargement des modèles IA');
       }
 
       setModels(Array.isArray(result.data) ? result.data : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error loading models');
+      setError(err instanceof Error ? err.message : 'Erreur lors du chargement des modèles IA');
     } finally {
       setLoading(false);
     }
@@ -86,7 +87,7 @@ const ModelsConfig = () => {
 
   const handleConfirmDisable = () => {
     if (!disableDialog.reason.trim()) {
-      setError('Please provide a reason for disabling this model');
+      setError('Veuillez indiquer le motif de la désactivation de ce modèle IA');
       return;
     }
     performToggle(disableDialog.modelId, false, disableDialog.reason);
@@ -115,7 +116,7 @@ const ModelsConfig = () => {
       );
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to update model');
+        throw new Error(result.error || 'Échec de la mise à jour du modèle IA');
       }
 
       setModels((prev) =>
@@ -133,7 +134,7 @@ const ModelsConfig = () => {
       );
 
       setSuccessMessage(
-        `Model ${isActive ? 'enabled' : 'disabled'} successfully`
+        `Modèle IA ${isActive ? 'activé' : 'désactivé'} avec succès`
       );
       setTimeout(() => setSuccessMessage(null), 5000);
 
@@ -145,7 +146,7 @@ const ModelsConfig = () => {
       });
     } catch (err) {
       const errorMsg =
-        err instanceof Error ? err.message : 'Error toggling model';
+        err instanceof Error ? err.message : "Erreur lors du changement d'état du modèle IA";
       setError(errorMsg);
     } finally {
       setDisableDialog((prev) => ({ ...prev, loading: false }));
@@ -166,7 +167,7 @@ const ModelsConfig = () => {
       <Card className="p-6">
         <div className="flex items-center justify-center gap-2">
           <Loader2 className="h-5 w-5 animate-spin" />
-          <p>Loading model configuration...</p>
+          <p>Chargement de la configuration des modèles IA...</p>
         </div>
       </Card>
     );
@@ -178,9 +179,9 @@ const ModelsConfig = () => {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h2 className="text-2xl font-bold">Configuration des Modèles d&apos;IA</h2>
+        <h2 className="text-2xl font-bold">Configuration des Modèles IA</h2>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Activez ou désactivez les modèles disponibles. SuperAdmin only.
+          Activez ou désactivez les modèles IA disponibles. Réservé aux super administrateurs.
         </p>
       </div>
 
@@ -189,7 +190,7 @@ const ModelsConfig = () => {
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-red-900">Error</p>
+              <p className="font-semibold text-red-900">Erreur</p>
               <p className="text-sm text-red-800">{error}</p>
             </div>
           </div>
@@ -201,7 +202,7 @@ const ModelsConfig = () => {
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-green-900">Success</p>
+              <p className="font-semibold text-green-900">Succès</p>
               <p className="text-sm text-green-800">{successMessage}</p>
             </div>
           </div>
@@ -211,7 +212,7 @@ const ModelsConfig = () => {
       <Card className="p-6 space-y-4">
         <div className="flex items-center gap-2 mb-4">
           <Zap className="h-5 w-5 text-green-600" />
-          <h3 className="font-bold text-lg">Active Models ({activeModels.length})</h3>
+          <h3 className="font-bold text-lg">Modèles IA actifs ({activeModels.length})</h3>
         </div>
 
         {activeModels.length > 0 ? (
@@ -225,7 +226,7 @@ const ModelsConfig = () => {
                   <div className="flex items-center gap-2">
                     <p className="font-semibold">{model.display_name}</p>
                     <span className="text-xs bg-green-600/10 text-green-700 px-2 py-1 rounded-full border border-green-200">
-                      {model.type}
+                      {libelleTypeModele(model.type)}
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
@@ -237,21 +238,21 @@ const ModelsConfig = () => {
                   variant="outline"
                   className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
                 >
-                  Disable
+                  Désactiver
                 </Button>
               </div>
             ))}
           </div>
         ) : (
           <p className="text-center py-6 text-gray-600 dark:text-gray-400">
-            No active models
+            Aucun modèle IA actif
           </p>
         )}
       </Card>
 
       {inactiveModels.length > 0 && (
         <Card className="p-6 space-y-4">
-          <h3 className="font-bold text-lg">Disabled Models ({inactiveModels.length})</h3>
+          <h3 className="font-bold text-lg">Modèles IA désactivés ({inactiveModels.length})</h3>
 
           <div className="space-y-3">
             {inactiveModels.map((model) => (
@@ -263,21 +264,21 @@ const ModelsConfig = () => {
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-gray-600">{model.display_name}</p>
                     <span className="text-xs bg-red-600/10 text-red-700 px-2 py-1 rounded-full border border-red-200">
-                      {model.type}
+                      {libelleTypeModele(model.type)}
                     </span>
                     <span className="text-xs bg-gray-600/10 text-gray-600 px-2 py-1 rounded-full">
-                      Disabled
+                      Désactivé
                     </span>
                   </div>
                   {model.disabled_reason && (
                     <p className="text-sm text-red-700 mt-2">
-                      <strong>Reason:</strong> {model.disabled_reason}
+                      <strong>Motif :</strong> {model.disabled_reason}
                     </p>
                   )}
                   {model.disabled_by && (
                     <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      Disabled by {model.disabled_by}
-                      {model.disabled_at && ` on ${new Date(model.disabled_at).toLocaleDateString()}`}
+                      Désactivé par {model.disabled_by}
+                      {model.disabled_at && ` le ${new Date(model.disabled_at).toLocaleDateString()}`}
                     </p>
                   )}
                 </div>
@@ -285,7 +286,7 @@ const ModelsConfig = () => {
                   onClick={() => handleToggleModel(model)}
                   className="bg-green-600 hover:bg-green-700 text-white"
                 >
-                  Re-enable
+                  Réactiver
                 </Button>
               </div>
             ))}
@@ -297,15 +298,15 @@ const ModelsConfig = () => {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-md p-6 space-y-4">
             <div>
-              <h3 className="font-bold text-lg">Disable Model</h3>
+              <h3 className="font-bold text-lg">Désactiver le modèle IA</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                You are about to disable this model. Provide a reason for this action.
+                Vous êtes sur le point de désactiver ce modèle IA. Indiquez le motif de cette action.
               </p>
             </div>
 
             <div>
               <label className="text-sm font-semibold block mb-2">
-                Reason for Disabling <span className="text-red-600">*</span>
+                Motif de la désactivation <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={disableDialog.reason}
@@ -315,13 +316,13 @@ const ModelsConfig = () => {
                     reason: e.target.value,
                   }))
                 }
-                placeholder="e.g., EdenAI no longer supports this model, performance issues, etc."
+                placeholder="ex : EdenAI ne prend plus en charge ce modèle, problèmes de performance, etc."
                 className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none bg-white text-black placeholder:text-gray-500"
                 rows={4}
                 disabled={disableDialog.loading}
               />
               <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                {disableDialog.reason.length} characters
+                {disableDialog.reason.length} caractère{disableDialog.reason.length > 1 ? "s" : ""}
               </p>
             </div>
 
@@ -331,7 +332,7 @@ const ModelsConfig = () => {
                 onClick={handleCloseDialog}
                 disabled={disableDialog.loading}
               >
-                Cancel
+                Annuler
               </Button>
               <Button
                 onClick={handleConfirmDisable}
@@ -341,10 +342,10 @@ const ModelsConfig = () => {
                 {disableDialog.loading ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Disabling...
+                    Désactivation...
                   </>
                 ) : (
-                  "Confirm Disable"
+                  "Confirmer la désactivation"
                 )}
               </Button>
             </div>

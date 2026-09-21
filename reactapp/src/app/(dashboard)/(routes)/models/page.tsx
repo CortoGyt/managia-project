@@ -27,7 +27,7 @@ const ModelsPageContent = () => {
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Configuration des Modèles
+            Configuration des Modèles IA
           </button>
         )}
         <button
@@ -38,7 +38,7 @@ const ModelsPageContent = () => {
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          Allocation des Modèles
+          Allocation des Modèles IA
         </button>
       </div>
 

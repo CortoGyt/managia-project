@@ -5,10 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 /**
- * Type for available models grouped by type
- * E.g. { text: [...], image: [...], video: [...] }
- * Keys present = user has access to that type
- * Omitted keys = no access to that type
+ * Type des modèles disponibles, groupés par type
+ * Ex. : { text: [...], image: [...], video: [...] }
+ * Clé présente = l'utilisateur a accès à ce type
+ * Clé absente = aucun accès à ce type
  */
 export interface AvailableModels {
   text?: any[];
@@ -36,8 +36,8 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   const fetchAvailableModels = useCallback(async () => {
     try {
-      // Fetch available models for the current user
-      // The backend resolves these based on the authenticated user's session-level model rights
+      // Récupère les modèles disponibles pour l'utilisateur courant
+      // Le backend les détermine d'après les droits sur les modèles au niveau de la session de l'utilisateur authentifié
       const result = await authFetch<AvailableModels>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/available-models`,
         {
@@ -50,18 +50,18 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
       if (result.success && result.data) {
         console.log('[AvailableModelsContext] Setting availableModels to:', result.data);
         setAvailableModels(result.data);
-        setHasFetched(true); // Mark successful fetch
+        setHasFetched(true); // Marque la récupération comme réussie
       } else {
-        // Failed response - don't mark as fetched
-        // Treat as loading state (show routes)
+        // Réponse en échec : on ne marque pas la récupération comme faite
+        // On la traite comme un état de chargement (les routes restent affichées)
         console.log('[AvailableModelsContext] Fetch failed or no data, resetting to empty');
         setAvailableModels({});
         setHasFetched(false);
       }
     } catch (error) {
-      // On error, don't mark as fetched
-      // Treat as loading state (show routes)
-      // This avoids a transient network failure from permanently hiding routes
+      // En cas d'erreur, on ne marque pas la récupération comme faite
+      // On la traite comme un état de chargement (les routes restent affichées)
+      // Cela évite qu'une panne réseau passagère masque définitivement les routes
       console.log('[AvailableModelsContext] Fetch error:', error);
       setAvailableModels({});
       setHasFetched(false);
@@ -71,8 +71,8 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
   }, [authFetch]);
 
   useEffect(() => {
-    // Skip fetching on auth pages (same pattern as UserContext)
-    // These pages don't require available models and would cause 401 errors
+    // Ne charge rien sur les pages d'authentification (même principe que UserContext)
+    // Ces pages n'ont pas besoin des modèles disponibles et provoqueraient des erreurs 401
     const isAuthPage = pathname?.includes('/sign-in') ||
                        pathname?.includes('/sign-up') ||
                        pathname?.includes('/auth/') ||
@@ -84,7 +84,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
       console.log('[AvailableModelsContext] Calling fetchAvailableModels()');
       fetchAvailableModels();
     } else {
-      // On auth pages, just mark as done loading with empty models
+      // Sur les pages d'authentification, on termine simplement le chargement avec une liste vide
       setIsLoading(false);
       setAvailableModels({});
       setHasFetched(false);
@@ -102,7 +102,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
 export const useAvailableModels = () => {
   const context = useContext(AvailableModelsContext);
   if (context === undefined) {
-    throw new Error('useAvailableModels must be used within an AvailableModelsProvider');
+    throw new Error('useAvailableModels doit être utilisé dans un AvailableModelsProvider');
   }
   return context;
 };
