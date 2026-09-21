@@ -52,18 +52,18 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
     <Card className="p-6 shadow-lg border-slate-200 dark:border-slate-800">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-5">
         <div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Organisation Admins</h3>
-          <p className="text-sm text-slate-600 dark:text-slate-400">Select an organisation to view the linked admins below.</p>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Administrateurs de l'organisme</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">Sélectionnez un organisme pour afficher ses administrateurs liés ci-dessous.</p>
         </div>
 
         <div className="min-w-[280px]">
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Selected Organisation</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Organisme sélectionné</label>
           <select
             value={selectedOrgId}
             onChange={(e) => onSelectedOrgIdChange(e.target.value)}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-slate-900 dark:text-slate-100 dark:bg-gray-700 dark:border-gray-600"
           >
-            <option value="">-- Select an organisation --</option>
+            <option value="">-- Sélectionner un organisme --</option>
             {organismes.map((org) => (
               <option key={org._id} value={org._id}>
                 {org.nom}
@@ -88,8 +88,8 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
               </div>
 
               <div className="text-xs text-slate-500 dark:text-slate-500">
-                {selectedOrg.created_at && <p>Created: {new Date(selectedOrg.created_at).toLocaleDateString()}</p>}
-                {selectedOrg.admin_ids?.length ? <p className="mt-1">{selectedOrg.admin_ids.length} linked admin{selectedOrg.admin_ids.length > 1 ? "s" : ""}</p> : <p className="mt-1">No linked admins yet</p>}
+                {selectedOrg.created_at && <p>Créé le : {new Date(selectedOrg.created_at).toLocaleDateString()}</p>}
+                {selectedOrg.admin_ids?.length ? <p className="mt-1">{selectedOrg.admin_ids.length} administrateur{selectedOrg.admin_ids.length > 1 ? "s" : ""} lié{selectedOrg.admin_ids.length > 1 ? "s" : ""}</p> : <p className="mt-1">Aucun administrateur lié pour le moment</p>}
               </div>
             </div>
           </div>
@@ -98,40 +98,40 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
             <div className="border-b border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-4 py-3">
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                <h4 className="font-semibold text-slate-900 dark:text-slate-100">Linked Admins</h4>
+                <h4 className="font-semibold text-slate-900 dark:text-slate-100">Administrateurs liés</h4>
               </div>
             </div>
 
             {loadingSelectedOrgAdmins ? (
-              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">Loading admins...</div>
+              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">Chargement des administrateurs...</div>
             ) : selectedOrgAdmins.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead className="bg-white dark:bg-slate-900">
                     <tr className="border-b border-slate-200 dark:border-slate-700">
-                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Name</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Nom</th>
                       <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Email</th>
-                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Status</th>
-                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Primary</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Statut</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Principal</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-950">
                     {selectedOrgAdmins.map((admin) => (
                       <tr key={admin._id} className="hover:bg-slate-50 dark:hover:bg-slate-900/60">
                         <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-100">
-                          {admin.prenom || admin.nom ? `${admin.prenom || ""} ${admin.nom || ""}`.trim() : "Unnamed admin"}
+                          {admin.prenom || admin.nom ? `${admin.prenom || ""} ${admin.nom || ""}`.trim() : "Administrateur sans nom"}
                         </td>
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{admin.email}</td>
                         <td className="px-4 py-3 text-sm">
                           {admin.is_active ? (
-                            <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>
+                            <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Actif</span>
                           ) : (
-                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Inactive</span>
+                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Inactif</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-sm">
                           {admin.is_primary ? (
-                            <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">Primary</span>
+                            <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">Principal</span>
                           ) : (
                             <span className="text-xs text-slate-400">-</span>
                           )}
@@ -142,13 +142,13 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                 </table>
               </div>
             ) : (
-              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">No admins linked to this organisation yet.</div>
+              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">Aucun administrateur n'est encore lié à cet organisme.</div>
             )}
           </div>
 
-          {/* Add Admin Section */}
+          {/* Section d'ajout d'un administrateur */}
           <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 p-4">
-            <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-3">Add Admin</h4>
+            <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-3">Ajouter un administrateur</h4>
             {availableCandidates.length > 0 ? (
               <div className="flex items-center gap-2">
                 <select
@@ -156,7 +156,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                   onChange={(e) => setSelectedCandidateId(e.target.value)}
                   className="flex-1 rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950"
                 >
-                  <option value="">-- Select an admin to add --</option>
+                  <option value="">-- Sélectionner un administrateur à ajouter --</option>
                   {availableCandidates.map((admin) => (
                     <option key={admin._id} value={admin._id}>
                       {admin.prenom} {admin.nom} ({admin.email})
@@ -168,19 +168,19 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                   disabled={!selectedCandidateId}
                   className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
-                  Add
+                  Ajouter
                 </button>
               </div>
             ) : (
               <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
-                No unassigned admin accounts available — create a new admin first
+                Aucun compte administrateur non affecté disponible : créez d'abord un nouvel administrateur
               </div>
             )}
           </div>
         </div>
       ) : (
         <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-6 text-sm text-slate-600 dark:text-slate-400">
-          Choose an organisation above to inspect its linked admins.
+          Choisissez un organisme ci-dessus pour consulter ses administrateurs liés.
         </div>
       )}
     </Card>

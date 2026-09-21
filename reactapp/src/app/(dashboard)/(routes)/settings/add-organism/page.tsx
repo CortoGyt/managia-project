@@ -24,14 +24,14 @@ const AddOrganismePage: React.FC = () => {
   const router = useRouter();
   const authFetch = useAuthFetch();
 
-  // Check authorization
+  // Vérifie l'autorisation
   useEffect(() => {
     if (user && !user.roles.includes("SuperAdmin")) {
       router.push("/dashboard");
     }
   }, [user, router]);
 
-  // State
+  // État
   const [organismes, setOrganismes] = useState<Organisme[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -46,7 +46,7 @@ const AddOrganismePage: React.FC = () => {
     contact: "",
   });
 
-  // Fetch organismes
+  // Récupère les organismes
   const fetchOrganismes = useCallback(async () => {
     try {
       setLoading(true);
@@ -58,12 +58,12 @@ const AddOrganismePage: React.FC = () => {
       );
 
       if (!result.success || !result.data) {
-        throw new Error(result.error || "Failed to fetch organismes");
+        throw new Error(result.error || "Échec du chargement des organismes");
       }
 
       setOrganismes(result.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error loading organismes");
+      setError(err instanceof Error ? err.message : "Erreur lors du chargement des organismes");
     } finally {
       setLoading(false);
     }
@@ -75,18 +75,18 @@ const AddOrganismePage: React.FC = () => {
     }
   }, [user, fetchOrganismes]);
 
-  // Create organisme
+  // Crée un organisme
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact) {
-      setError("All fields are required");
+      setError("Tous les champs sont obligatoires");
       return;
     }
 
-    // Simple email validation
+    // Validation simple de l'email
     if (!formData.contact.includes("@")) {
-      setError("Please enter a valid email address");
+      setError("Veuillez saisir une adresse email valide");
       return;
     }
 
@@ -102,38 +102,38 @@ const AddOrganismePage: React.FC = () => {
       );
 
       if (!result.success) {
-        throw new Error(result.error || "Failed to create organisme");
+        throw new Error(result.error || "Échec de la création de l'organisme");
       }
 
-      setSuccessMessage("✓ Organisation created successfully!");
+      setSuccessMessage("✓ Organisme créé avec succès.");
       setFormData({ nom: "", adresse: "", ville: "", code_postal: "", contact: "" });
 
       setTimeout(() => setSuccessMessage(null), 4000);
       await fetchOrganismes();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error creating organisme");
+      setError(err instanceof Error ? err.message : "Erreur lors de la création de l'organisme");
     } finally {
       setCreating(false);
     }
   };
 
-  // Loading state
+  // État de chargement
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">Loading...</p>
+        <p className="text-muted-foreground">Chargement...</p>
       </div>
     );
   }
 
-  // Not superadmin
+  // Utilisateur non SuperAdmin
   if (!user.roles.includes("SuperAdmin")) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Card className="p-8 max-w-md text-center border-red-200 bg-red-50">
           <AlertCircle className="h-12 w-12 text-red-600 mx-auto mb-4" />
-          <p className="text-red-900 font-semibold">Access Denied</p>
-          <p className="text-sm text-red-800 mt-2">Only SuperAdmins can manage organisations</p>
+          <p className="text-red-900 font-semibold">Accès refusé</p>
+          <p className="text-sm text-red-800 mt-2">Seuls les super administrateurs peuvent gérer les organismes</p>
         </Card>
       </div>
     );
@@ -141,16 +141,16 @@ const AddOrganismePage: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
+      {/* En-tête */}
       <div>
         <div className="flex items-center gap-3 mb-2">
           <Building2 className="h-8 w-8 text-blue-600" />
-          <h1 className="text-3xl font-bold text-slate-900">Create Organisation</h1>
+          <h1 className="text-3xl font-bold text-slate-900">Créer un organisme</h1>
         </div>
-        <p className="text-slate-600">Add a new organisation to the system</p>
+        <p className="text-slate-600">Ajoutez un nouvel organisme au système</p>
       </div>
 
-      {/* Error Message */}
+      {/* Message d'erreur */}
       {error && (
         <Card className="p-4 border-red-200 bg-red-50">
           <div className="flex items-start gap-3">
@@ -160,7 +160,7 @@ const AddOrganismePage: React.FC = () => {
         </Card>
       )}
 
-      {/* Success Message */}
+      {/* Message de succès */}
       {successMessage && (
         <Card className="p-4 border-green-200 bg-green-50">
           <div className="flex items-center gap-3">
@@ -170,83 +170,83 @@ const AddOrganismePage: React.FC = () => {
         </Card>
       )}
 
-      {/* Form Card */}
+      {/* Carte du formulaire */}
       <Card className="p-8 shadow-lg">
         <form onSubmit={handleCreate} className="space-y-6">
-          {/* Organisation Name */}
+          {/* Nom de l'organisme */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Organisation Name *
+              Nom de l'organisme *
             </label>
             <Input
               type="text"
               value={formData.nom}
               onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
-              placeholder="e.g., Tech Academy Paris"
+              placeholder="ex : Tech Academy Paris"
               className="w-full"
               required
             />
           </div>
 
-          {/* Address */}
+          {/* Adresse */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Address *
+              Adresse *
             </label>
             <Input
               type="text"
               value={formData.adresse}
               onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
-              placeholder="e.g., 123 Rue de la Paix"
+              placeholder="ex : 123 Rue de la Paix"
               className="w-full"
               required
             />
           </div>
 
-          {/* City & Postal Code */}
+          {/* Ville et code postal */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-2">
-                City *
+                Ville *
               </label>
               <Input
                 type="text"
                 value={formData.ville}
                 onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
-                placeholder="e.g., Paris"
+                placeholder="ex : Paris"
                 required
               />
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-2">
-                Postal Code *
+                Code postal *
               </label>
               <Input
                 type="text"
                 value={formData.code_postal}
                 onChange={(e) => setFormData({ ...formData, code_postal: e.target.value })}
-                placeholder="e.g., 75001"
+                placeholder="ex : 75001"
                 required
               />
             </div>
           </div>
 
-          {/* Contact Email */}
+          {/* Email de contact */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Contact Email *
+              Email de contact *
             </label>
             <Input
               type="email"
               value={formData.contact}
               onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-              placeholder="e.g., contact@organisation.com"
+              placeholder="ex : contact@organisation.com"
               className="w-full"
               required
             />
           </div>
 
-          {/* Submit Button */}
+          {/* Bouton de validation */}
           <div className="flex justify-end pt-4">
             <Button
               type="submit"
@@ -256,12 +256,12 @@ const AddOrganismePage: React.FC = () => {
               {creating ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                  Creating...
+                  Création...
                 </>
               ) : (
                 <>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create Organisation
+                  Créer l'organisme
                 </>
               )}
             </Button>
@@ -269,13 +269,13 @@ const AddOrganismePage: React.FC = () => {
         </form>
       </Card>
 
-      {/* Existing Organisations List */}
+      {/* Liste des organismes existants */}
       <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-4">Existing Organisations</h2>
+        <h2 className="text-2xl font-bold text-slate-900 mb-4">Organismes existants</h2>
 
         {loading ? (
           <Card className="p-8 text-center text-muted-foreground">
-            <p>Loading organisations...</p>
+            <p>Chargement des organismes...</p>
           </Card>
         ) : organismes.length > 0 ? (
           <div className="grid gap-4">
@@ -299,7 +299,7 @@ const AddOrganismePage: React.FC = () => {
           </div>
         ) : (
           <Card className="p-8 text-center text-muted-foreground">
-            <p>No organisations yet. Create your first one above!</p>
+            <p>Aucun organisme pour le moment. Créez le premier ci-dessus !</p>
           </Card>
         )}
       </div>
