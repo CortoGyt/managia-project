@@ -13,36 +13,36 @@ logger = get_logger(__name__)
 
 class GroupService(ServiceBase):
     """
-    Group management service with transaction support.
+    Service de gestion des groupes, avec prise en charge des transactions.
 
-    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
-    - Inherits self.db, self.client from ServiceBase
-    - Uses self.client for transaction support (self.client.start_session())
+    REFACTORISÉ : étend désormais ServiceBase pour un accès MongoDB cohérent.
+    - Hérite de self.db et self.client de ServiceBase
+    - Utilise self.client pour la prise en charge des transactions (self.client.start_session())
     """
     def __init__(self):
         super().__init__()
-        # Collection references set up via self.db (inherited from ServiceBase)
+        # Références des collections définies via self.db (hérité de ServiceBase)
         self.groups_col = self.db.group_db
         self.users_col = self.db.users_db
 
     def _get_visible_group_query(self, current_user: UserDisplay | None) -> dict:
         """
-        Build a MongoDB query filter based on user role for group visibility.
+        Construit un filtre de requête MongoDB selon le rôle, pour la visibilité des groupes.
 
-        Access control (PHASE 1 - WAVE A SCOPING):
-        - SuperAdmin: sees all groups (no filter)
-        - Admin: sees only groups in their organization_id
-        - Formé: sees only groups where they appear in membres
-        - Other/Unknown: deny access (empty result set)
+        Contrôle d'accès (PHASE 1 - PORTÉE VAGUE A) :
+        - SuperAdmin : voit tous les groupes (aucun filtre)
+        - Admin : ne voit que les groupes de son organization_id
+        - Formé : ne voit que les groupes où il figure dans membres
+        - Autre/Inconnu : accès refusé (ensemble de résultats vide)
 
         Args:
-            current_user: UserDisplay object with roles, id, organism_id
+            current_user: objet UserDisplay avec roles, id, organism_id
 
         Returns:
-            MongoDB query dict (empty = unrestricted, specific query = filtered)
+            Dict de requête MongoDB (vide = sans restriction, requête précise = filtré)
         """
         if not current_user:
-            logger.warning("[_get_visible_group_query] No current_user provided, denying access")
+            logger.warning("[_get_visible_group_query] Aucun current_user fourni, accès refusé")
             return {"_id": {"$exists": False}}
 
         roles = current_user.roles or []
@@ -50,52 +50,52 @@ class GroupService(ServiceBase):
         org_id = str(current_user.organism_id) if current_user.organism_id else None
 
         logger.debug(
-            f"[_get_visible_group_query] user={current_user.email}, roles={roles}, "
-            f"id={user_id}, org={org_id}"
+            f"[_get_visible_group_query] utilisateur={current_user.email}, rôles={roles}, "
+            f"id={user_id}, organisme={org_id}"
         )
 
         if "SuperAdmin" in roles:
-            logger.debug("  → SuperAdmin: no filter (sees all groups)")
+            logger.debug("  → SuperAdmin : aucun filtre (voit tous les groupes)")
             return {}
 
         if "Admin" in roles:
-            logger.debug(f"  → Admin: filter by organization_id={org_id}")
+            logger.debug(f"  → Admin : filtre sur organization_id={org_id}")
             return {"organism_id": org_id}
 
         if "Formateur" in roles:
-            logger.debug("  → Formateur: filter by groups linked to their sessions (En cours or Terminé)")
+            logger.debug("  → Formateur : filtre sur les groupes liés à ses sessions (En cours ou Terminé)")
             if not user_id:
-                logger.warning("  → Formateur has no user ID, denying access")
+                logger.warning("  → Formateur sans identifiant utilisateur, accès refusé")
                 return {"_id": {"$exists": False}}
             group_ids = self._get_formateur_group_ids(user_id)
             if not group_ids:
-                logger.debug("  → Formateur has no sessions, denying access")
+                logger.debug("  → Formateur sans session, accès refusé")
                 return {"_id": {"$exists": False}}
             obj_ids = []
             for group_id in group_ids:
                 try:
                     obj_ids.append(ObjectId(group_id))
                 except (InvalidId, TypeError):
-                    logger.warning(f"  → Invalid group_id found in session data: {group_id}")
+                    logger.warning(f"  → group_id invalide trouvé dans les données de session : {group_id}")
             if not obj_ids:
                 return {"_id": {"$exists": False}}
             return {"_id": {"$in": obj_ids}}
 
         if "Formé" in roles:
-            logger.debug("  → Formé: filter by groupe membership (user in membres list)")
+            logger.debug("  → Formé : filtre sur l'appartenance au groupe (utilisateur dans la liste membres)")
             if not user_id:
-                logger.warning("  → Formé has no user ID, denying access")
+                logger.warning("  → Formé sans identifiant utilisateur, accès refusé")
                 return {"_id": {"$exists": False}}
             return {"membres": {"$in": [user_id]}}
 
-        logger.warning(f"  → Unknown roles: {roles}, denying access (empty result)")
+        logger.warning(f"  → Rôles inconnus : {roles}, accès refusé (résultat vide)")
         return {"_id": {"$exists": False}}
 
     def _get_formateur_group_ids(self, formateur_id: str) -> list[str]:
         """
-        Return the distinct group_id values linked to this Formateur's sessions.
-        Access is permanent regardless of session status (En cours or Terminé)
-        confirmed product decision.
+        Renvoie les valeurs distinctes de group_id liées aux sessions de ce Formateur.
+        L'accès est permanent quel que soit le statut de la session (En cours ou Terminé) :
+        décision produit confirmée.
         """
         sessions = self.db.sessions_db.find({"formateur_id": formateur_id}, {"group_id": 1})
         group_ids = []
@@ -107,11 +107,11 @@ class GroupService(ServiceBase):
 
     def _scoped_id_query(self, obj_id: ObjectId, visibility_query: dict) -> dict:
         """
-        Combine a specific document _id with a visibility filter.
-        Some visibility filters (the Formateur case above) use "_id" as their
-        own key. A naive {"_id": obj_id, **visibility_query} would let that key
-        silently overwrite the requested id instead of narrowing it. When both
-        sides use "_id", combine them with $and instead of merging the dict.
+        Combine un _id de document précis avec un filtre de visibilité.
+        Certains filtres de visibilité (le cas du Formateur ci-dessus) utilisent "_id" comme
+        clé propre. Un {"_id": obj_id, **visibility_query} naïf laisserait cette clé
+        écraser silencieusement l'id demandé au lieu de le restreindre. Quand les deux
+        côtés utilisent "_id", on les combine avec $and plutôt que de fusionner le dict.
         """
         if "_id" in visibility_query:
             return {"$and": [{"_id": obj_id}, visibility_query]}
@@ -122,24 +122,24 @@ class GroupService(ServiceBase):
 
     def create_group(self, group_data: GroupCreate) -> GroupDisplay:
         """
-        Create group with transaction support (with fallback).
+        Crée un groupe avec prise en charge des transactions (avec repli).
 
-        Validation:
-        - organism_id must exist in organisme_db
+        Validation :
+        - organism_id doit exister dans organisme_db
 
-        TRANSACTION: Wrapped for atomicity, falls back to non-transactional if replica set unavailable
+        TRANSACTION : enveloppé pour l'atomicité, repli sans transaction si le replica set est indisponible
 
         Args:
-            group_data: GroupCreate model
+            group_data: modèle GroupCreate
 
         Returns:
-            GroupDisplay with created group ID
+            GroupDisplay avec l'ID du groupe créé
         """
-        logger.info(f"Creating group: {group_data.name} for organism {group_data.organism_id}")
+        logger.info(f"Création du groupe : {group_data.name} pour l'organisme {group_data.organism_id}")
 
         def _create_group_logic(session_obj=None):
-            """Inner function that can execute with or without transaction."""
-            # Validate organism exists
+            """Fonction interne pouvant s'exécuter avec ou sans transaction."""
+            # Vérifie que l'organisme existe
             organism = self.db.organismes_db.find_one(
                 {"_id": ObjectId(group_data.organism_id)},
                 session=session_obj
@@ -147,10 +147,10 @@ class GroupService(ServiceBase):
             if not organism:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Organization '{group_data.organism_id}' not found"
+                    detail=f"Organisme '{group_data.organism_id}' introuvable"
                 )
 
-            # Create group document
+            # Crée le document du groupe
             group_doc = {
                 "name": group_data.name,
                 "organism_id": group_data.organism_id,
@@ -162,185 +162,185 @@ class GroupService(ServiceBase):
             result = self.groups_col.insert_one(group_doc, session=session_obj)
             group_doc["_id"] = str(result.inserted_id)
 
-            logger.info(f"Group created successfully: {result.inserted_id}")
+            logger.info(f"Groupe créé avec succès : {result.inserted_id}")
             return GroupDisplay(**group_doc)
 
         try:
-            # Try with transaction first
+            # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
                 return _create_group_logic(session_obj)
         except Exception as tx_error:
-            # INTENTIONAL: Broad exception catch for transaction fallback pattern
-            # If transaction fails (e.g., no replica set), retry without transaction
-            # We inspect the error message to determine if it's transaction-related
+            # VOLONTAIRE : capture large des exceptions pour le schéma de repli de la transaction
+            # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
+            # On inspecte le message d'erreur pour déterminer s'il concerne la transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
-                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 try:
                     return _create_group_logic(None)
                 except HTTPException:
                     raise
                 except Exception as e:
-                    # INTENTIONAL: Catch all exceptions from non-transactional fallback
-                    # to provide comprehensive error reporting
-                    logger.exception("Error creating group (non-transactional)")
-                    raise HTTPException(status_code=500, detail=f"Failed to create group: {e!s}")
+                    # VOLONTAIRE : capture de toutes les exceptions du repli sans transaction
+                    # pour fournir un rapport d'erreur complet
+                    logger.exception("Erreur lors de la création du groupe (sans transaction)")
+                    raise HTTPException(status_code=500, detail=f"Échec de la création du groupe : {e!s}")
             else:
-                # Re-raise if it's not a transaction error
+                # Relance l'exception s'il ne s'agit pas d'une erreur de transaction
                 if isinstance(tx_error, HTTPException):
                     raise
-                logger.exception("Error creating group")
-                raise HTTPException(status_code=500, detail=f"Failed to create group: {tx_error!s}")
+                logger.exception("Erreur lors de la création du groupe")
+                raise HTTPException(status_code=500, detail=f"Échec de la création du groupe : {tx_error!s}")
 
     def add_group(self, organism_id: str, name: str) -> GroupDisplay:
         """
-        Convenience wrapper for creating a group.
+        Enveloppe pratique pour créer un groupe.
 
-        This method is used by the REST endpoint to create a group by organism_id and name.
+        Cette méthode est utilisée par l'endpoint REST pour créer un groupe à partir d'un organism_id et d'un nom.
 
         Args:
-            organism_id: Organization ID (as string)
-            name: Group name
+            organism_id: ID de l'organisme (sous forme de chaîne)
+            name: nom du groupe
 
         Returns:
-            GroupDisplay with created group
+            GroupDisplay avec le groupe créé
         """
         group_data = GroupCreate(organism_id=organism_id, name=name)
         return self.create_group(group_data)
 
     def get_group(self, group_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
-        """Get single group by ID with role-based visibility check.
+        """Récupère un groupe par son ID, avec vérification de visibilité selon le rôle.
 
-        Returns 404 if:
-        - Group doesn't exist, OR
-        - Group exists but current_user doesn't have permission to see it
+Renvoie 404 si :
+- Le groupe n'existe pas, OU
+- Le groupe existe mais current_user n'a pas la permission de le voir
 
-        This prevents information leakage (no 403 vs 404 distinction).
+Cela évite toute fuite d'information (pas de distinction 403 / 404).
         """
         try:
             obj_id = ObjectId(group_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
         roles = current_user.roles or [] if current_user else []
 
-        # Build visibility query
+        # Construit la requête de visibilité
         visibility_query = self._get_visible_group_query(current_user)
 
-        # Combine: group ID + visibility constraints
+        # Combine : ID du groupe + contraintes de visibilité
         query = self._scoped_id_query(obj_id, visibility_query)
 
         logger.info(
-            f"[get_group] user={current_user.email if current_user else 'none'}, roles={roles}, "
+            f"[get_group] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
             f"group_id={group_id}"
         )
 
         group = self.groups_col.find_one(query)
         if not group:
-            logger.info("  → Group not found or not visible to user")
-            raise HTTPException(status_code=404, detail="Group not found")
+            logger.info("  → Groupe introuvable ou non visible pour l'utilisateur")
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-        logger.info("  → Group found and visible")
+        logger.info("  → Groupe trouvé et visible")
         return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
     def get_all_groups(self, organism_id: str | None = None, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
         """
-        Get groups with optional organism filtering and role-based visibility.
+        Récupère les groupes, avec filtrage optionnel par organisme et visibilité selon le rôle.
 
-        PHASE 1 - WAVE A SCOPING:
-        - SuperAdmin: sees all groups
-        - Admin: sees only groups in their organization (organism_id param is overridden silently)
-        - Formé: sees only groups where they are listed as a member
+        PHASE 1 - PORTÉE VAGUE A :
+        - SuperAdmin : voit tous les groupes
+        - Admin : ne voit que les groupes de son organisme (le paramètre organism_id est écrasé silencieusement)
+        - Formé : ne voit que les groupes où il figure comme membre
 
         Args:
-            organism_id: Filter by organization_id (optional, Admin overrides if different)
-            current_user: UserDisplay for RBAC (visibility filtering)
+            organism_id: filtre par organization_id (optionnel, l'Admin l'écrase s'il diffère)
+            current_user: UserDisplay pour le RBAC (filtrage de visibilité)
 
         Returns:
-            List of GroupDisplay objects (filtered by visibility + optional org filter)
+            Liste d'objets GroupDisplay (filtrés selon la visibilité + filtre d'organisme optionnel)
         """
         roles = current_user.roles or [] if current_user else []
         current_org = str(current_user.organism_id) if current_user and current_user.organism_id else None
 
         logger.info(
-            f"[get_all_groups] user={current_user.email if current_user else 'none'}, "
-            f"roles={roles}, requested_organism_id={organism_id}"
+            f"[get_all_groups] utilisateur={current_user.email if current_user else 'none'}, "
+            f"rôles={roles}, organism_id demandé={organism_id}"
         )
 
-        # ADMIN ORG-OVERRIDE: Match get_formaturs_by_organism pattern
+        # SURCHARGE D'ORGANISME POUR L'ADMIN : même schéma que get_formaturs_by_organism
         if current_user and "Admin" in roles and "SuperAdmin" not in roles:
             if organism_id and organism_id != current_org:
                 logger.warning(
-                    f"  Admin {current_user.email} attempted to access different org {organism_id}, "
-                    f"using their own {current_org}"
+                    f"  Admin {current_user.email} a tenté d'accéder à un autre organisme {organism_id}, "
+                    f"utilisation de son propre organisme {current_org}"
                 )
             organism_id = current_org
 
-        # Build visibility query
+        # Construit la requête de visibilité
         visibility_query = self._get_visible_group_query(current_user)
 
-        # Combine filters
+        # Combine les filtres
         query = {}
         if organism_id:
             query["organism_id"] = organism_id
-        query.update(visibility_query)  # Add visibility constraints
+        query.update(visibility_query)  # Ajoute les contraintes de visibilité
 
-        logger.debug(f"  → Final query: {query}")
+        logger.debug(f"  → Requête finale : {query}")
 
         groups = list(self.groups_col.find(query))
         result = []
         for g in groups:
             try:
-                # Ensure all required fields are present
+                # S'assure que tous les champs requis sont présents
                 if 'name' not in g:
-                    logger.warning(f"Skipping group {g.get('_id')} - missing 'name' field")
+                    logger.warning(f"Groupe {g.get('_id')} ignoré : champ 'name' manquant")
                     continue
                 result.append(GroupDisplay(**{**g, "_id": str(g["_id"])}))
             except Exception as e:  # noqa: BLE001
-                logger.error(f"Error processing group {g.get('_id')}: {e!s}")
+                logger.error(f"Erreur lors du traitement du groupe {g.get('_id')} : {e!s}")
                 continue
-        logger.info(f"  → Returned {len(result)} groups")
+        logger.info(f"  → {len(result)} groupe(s) renvoyé(s)")
         return result
 
     def list_groups(self, organism_id: str, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
-        """Compatibility wrapper used by organismes endpoint."""
+        """Enveloppe de compatibilité utilisée par l'endpoint organismes."""
         return self.get_all_groups(organism_id, current_user=current_user)
 
     def delete_group_by_name(self, organism_id: str, group_name: str) -> bool:
-        """Delete group by organization and name. Returns True if deleted."""
+        """Supprime un groupe par organisme et nom. Renvoie True s'il a été supprimé."""
         result = self.groups_col.delete_one({"organism_id": organism_id, "name": group_name})
         return result.deleted_count > 0
 
     def update_group(self, group_id: str, update_data: GroupUpdate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
-        Update group fields (immutable: organism_id).
+        Met à jour les champs d'un groupe (immuable : organism_id).
 
-        Updates: name, membres
+        Met à jour : name, membres
 
-        Access control: scoped the same way as get_group (SuperAdmin: any group,
-        Admin: own organism, Formateur: groups linked to their sessions). Out-of-scope
-        groups return 404, matching the group domain's no-leak convention.
+        Contrôle d'accès : même portée que get_group (SuperAdmin : tout groupe,
+        Admin : son organisme, Formateur : groupes liés à ses sessions). Les groupes
+        hors portée renvoient 404, conformément à la convention de non-fuite du domaine des groupes.
 
-        TRANSACTION: Wrapped for atomicity with fallback
+        TRANSACTION : enveloppé pour l'atomicité, avec repli
 
         Args:
-            group_id: Group MongoDB ID
-            update_data: GroupUpdate model with optional fields
-            current_user: UserDisplay for RBAC scoping
+            group_id: ID MongoDB du groupe
+            update_data: modèle GroupUpdate avec champs optionnels
+            current_user: UserDisplay pour la portée RBAC
 
         Returns:
-            Updated GroupDisplay
+            GroupDisplay mis à jour
         """
-        logger.info(f"Updating group: {group_id}")
+        logger.info(f"Mise à jour du groupe : {group_id}")
 
         try:
             obj_id = ObjectId(group_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(obj_id, visibility_query)
 
-        # Build update dict with only provided fields
+        # Construit le dict de mise à jour avec uniquement les champs fournis
         update_dict = {}
         if update_data.name is not None:
             update_dict["name"] = update_data.name
@@ -348,16 +348,16 @@ class GroupService(ServiceBase):
             update_dict["membres"] = update_data.membres
 
         if not update_dict:
-            # No fields to update
+            # Aucun champ à mettre à jour
             group = self.groups_col.find_one(scoped_query)
             if not group:
-                raise HTTPException(status_code=404, detail="Group not found")
+                raise HTTPException(status_code=404, detail="Groupe introuvable")
             return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
         update_dict["updated_at"] = datetime.now(timezone.utc)
 
         def _update_group_logic(session_obj=None):
-            """Inner function that can execute with or without transaction."""
+            """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             result = self.groups_col.find_one_and_update(
                 scoped_query,
                 {"$set": update_dict},
@@ -366,45 +366,45 @@ class GroupService(ServiceBase):
             )
 
             if not result:
-                raise HTTPException(status_code=404, detail="Group not found")
+                raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-            logger.info(f"Group updated: {group_id}")
+            logger.info(f"Groupe mis à jour : {group_id}")
             return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
         try:
-            # Try with transaction first
+            # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
                 return _update_group_logic(session_obj)
         except Exception as tx_error:
-            # INTENTIONAL: Broad exception catch for transaction fallback pattern
-            # If transaction fails (e.g., no replica set), retry without transaction
+            # VOLONTAIRE : capture large des exceptions pour le schéma de repli de la transaction
+            # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
-                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 return _update_group_logic()
             raise
 
     def delete_group(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
-        Delete group by ID.
+        Supprime un groupe par son ID.
 
-        Access control: same scoping as get_group. A group outside current_user's
-        scope is reported as 404, not exposing whether it exists.
+        Contrôle d'accès : même portée que get_group. Un groupe hors de la portée de
+        current_user est signalé comme 404, sans révéler s'il existe.
 
-        TRANSACTION: Wrapped for atomicity
+        TRANSACTION : enveloppé pour l'atomicité
 
         Args:
-            group_id: Group MongoDB ID
-            current_user: UserDisplay for RBAC scoping
+            group_id: ID MongoDB du groupe
+            current_user: UserDisplay pour la portée RBAC
 
         Returns:
-            Confirmation dict
+            Dict de confirmation
         """
-        logger.info(f"Deleting group: {group_id}")
+        logger.info(f"Suppression du groupe : {group_id}")
 
         try:
             obj_id = ObjectId(group_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(obj_id, visibility_query)
@@ -414,79 +414,79 @@ class GroupService(ServiceBase):
                 result = self.groups_col.delete_one(scoped_query, session=session_obj)
 
                 if result.deleted_count == 0:
-                    raise HTTPException(status_code=404, detail="Group not found")
+                    raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                logger.info(f"Group deleted: {group_id}")
+                logger.info(f"Groupe supprimé : {group_id}")
                 return {"message": f"Group {group_id} deleted successfully"}
 
         except HTTPException:
             raise
         except Exception as e:
-            # INTENTIONAL: Broad catch for transaction fallback error handling
-            # Log and re-raise with proper HTTP error response
-            logger.exception(f"Error deleting group {group_id}")
-            raise HTTPException(status_code=500, detail=f"Failed to delete group: {e!s}")
+            # VOLONTAIRE : capture large pour la gestion d'erreur du repli de transaction
+            # Journalise puis relance avec une réponse d'erreur HTTP appropriée
+            logger.exception(f"Erreur lors de la suppression du groupe {group_id}")
+            raise HTTPException(status_code=500, detail=f"Échec de la suppression du groupe : {e!s}")
 
-    # MEMBER MANAGEMENT
+    # GESTION DES MEMBRES
 
     def add_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
-        Add user to group.
+        Ajoute un utilisateur à un groupe.
 
-        VALIDATION:
-        - group_id must exist and be within current_user's scope
-        - user_id must exist in users_db
-        - Prevent duplicate: user already in group returns idempotent response
+        VALIDATION :
+        - group_id doit exister et être dans la portée de current_user
+        - user_id doit exister dans users_db
+        - Évite les doublons : un utilisateur déjà dans le groupe renvoie une réponse idempotente
 
-        Access control: same scoping as get_group (SuperAdmin: any group, Admin:
-        own organism, Formateur: groups linked to their sessions).
+        Contrôle d'accès : même portée que get_group (SuperAdmin : tout groupe, Admin :
+        son organisme, Formateur : groupes liés à ses sessions).
 
-        TRANSACTION: Wrapped for atomicity
+        TRANSACTION : enveloppé pour l'atomicité
 
         Args:
-            group_id: Group MongoDB ID
-            user_id: User MongoDB ID (string or ObjectId)
-            current_user: UserDisplay for RBAC scoping
+            group_id: ID MongoDB du groupe
+            user_id: ID MongoDB de l'utilisateur (chaîne ou ObjectId)
+            current_user: UserDisplay pour la portée RBAC
 
         Returns:
-            Updated GroupDisplay
+            GroupDisplay mis à jour
         """
-        logger.info(f"Adding member {user_id} to group {group_id}")
+        logger.info(f"Ajout du membre {user_id} au groupe {group_id}")
 
         try:
             group_obj_id = ObjectId(group_id)
             user_obj_id = ObjectId(user_id) if isinstance(user_id, str) else user_id
             user_id_str = str(user_obj_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group or user ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe ou d'utilisateur invalide")
 
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
 
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                # Validate group exists and is within current_user's scope
+                # Vérifie que le groupe existe et est dans la portée de current_user
                 group = self.groups_col.find_one(
                     scoped_query,
                     session=session_obj
                 )
                 if not group:
-                    raise HTTPException(status_code=404, detail="Group not found")
+                    raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                # Validate user exists
+                # Vérifie que l'utilisateur existe
                 user = self.users_col.find_one(
                     {"_id": user_obj_id},
                     session=session_obj
                 )
                 if not user:
-                    raise HTTPException(status_code=404, detail=f"User '{user_id}' not found")
+                    raise HTTPException(status_code=404, detail=f"Utilisateur '{user_id}' introuvable")
 
-                # Idempotence check: user already in group
+                # Vérification d'idempotence : utilisateur déjà dans le groupe
                 if user_id_str in group.get("membres", []):
-                    logger.warning(f"User {user_id} already in group {group_id} (idempotent)")
+                    logger.warning(f"Utilisateur {user_id} déjà dans le groupe {group_id} (idempotent)")
                     return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
-                # Add member
+                # Ajoute le membre
                 result = self.groups_col.find_one_and_update(
                     scoped_query,
                     {
@@ -497,50 +497,50 @@ class GroupService(ServiceBase):
                     session=session_obj
                 )
 
-                logger.info(f"Member added to group: {user_id} -> {group_id}")
+                logger.info(f"Membre ajouté au groupe : {user_id} -> {group_id}")
                 return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
         except HTTPException:
             raise
         except Exception as e:
-            # INTENTIONAL: Broad catch for transaction fallback error handling
-            # Log and re-raise with proper HTTP error response
-            logger.exception("Error adding member to group")
-            raise HTTPException(status_code=500, detail=f"Failed to add member: {e!s}")
+            # VOLONTAIRE : capture large pour la gestion d'erreur du repli de transaction
+            # Journalise puis relance avec une réponse d'erreur HTTP appropriée
+            logger.exception("Erreur lors de l'ajout du membre au groupe")
+            raise HTTPException(status_code=500, detail=f"Échec de l'ajout du membre : {e!s}")
 
     def remove_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
-        Remove user from group.
+        Retire un utilisateur d'un groupe.
 
-        Idempotence: If user not in group, returns current group state.
+        Idempotence : si l'utilisateur n'est pas dans le groupe, renvoie l'état actuel du groupe.
 
-        Access control: same scoping as get_group.
+        Contrôle d'accès : même portée que get_group.
 
-        TRANSACTION: Wrapped for atomicity
+        TRANSACTION : enveloppé pour l'atomicité
 
         Args:
-            group_id: Group MongoDB ID
-            user_id: User MongoDB ID (string or ObjectId)
-            current_user: UserDisplay for RBAC scoping
+            group_id: ID MongoDB du groupe
+            user_id: ID MongoDB de l'utilisateur (chaîne ou ObjectId)
+            current_user: UserDisplay pour la portée RBAC
 
         Returns:
-            Updated GroupDisplay
+            GroupDisplay mis à jour
         """
-        logger.info(f"Removing member {user_id} from group {group_id}")
+        logger.info(f"Retrait du membre {user_id} du groupe {group_id}")
 
         try:
             group_obj_id = ObjectId(group_id)
             user_obj_id = ObjectId(user_id) if isinstance(user_id, str) else user_id
             user_id_str = str(user_obj_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group or user ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe ou d'utilisateur invalide")
 
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
 
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                # Remove member
+                # Retire le membre
                 result = self.groups_col.find_one_and_update(
                     scoped_query,
                     {
@@ -552,60 +552,60 @@ class GroupService(ServiceBase):
                 )
 
                 if not result:
-                    raise HTTPException(status_code=404, detail="Group not found")
+                    raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                logger.info(f"Member removed from group: {user_id} <- {group_id}")
+                logger.info(f"Membre retiré du groupe : {user_id} <- {group_id}")
                 return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
         except HTTPException:
             raise
         except Exception as e:
-            # INTENTIONAL: Broad catch for transaction fallback error handling
-            # Log and re-raise with proper HTTP error response
-            logger.exception("Error removing member from group")
-            raise HTTPException(status_code=500, detail=f"Failed to remove member: {e!s}")
+            # VOLONTAIRE : capture large pour la gestion d'erreur du repli de transaction
+            # Journalise puis relance avec une réponse d'erreur HTTP appropriée
+            logger.exception("Erreur lors du retrait du membre du groupe")
+            raise HTTPException(status_code=500, detail=f"Échec du retrait du membre : {e!s}")
 
     def get_members(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
-        Get all members of a group with role-based visibility check.
+        Récupère tous les membres d'un groupe, avec vérification de visibilité selon le rôle.
 
-        Returns member IDs as strings.
+        Renvoie les ID des membres sous forme de chaînes.
 
-        Returns 404 if:
-        - Group doesn't exist, OR
-        - Group exists but current_user doesn't have permission to see it
+        Renvoie 404 si :
+        - Le groupe n'existe pas, OU
+        - Le groupe existe mais current_user n'a pas la permission de le voir
 
         Args:
-            group_id: Group MongoDB ID
-            current_user: UserDisplay for RBAC
+            group_id: ID MongoDB du groupe
+            current_user: UserDisplay pour le RBAC
 
         Returns:
-            Dict with group_id and membres list
+            Dict avec group_id et la liste membres
         """
         try:
             obj_id = ObjectId(group_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
         roles = current_user.roles or [] if current_user else []
 
-        # Build visibility query
+        # Construit la requête de visibilité
         visibility_query = self._get_visible_group_query(current_user)
 
-        # Combined query: group ID + visibility
+        # Requête combinée : ID du groupe + visibilité
         query = self._scoped_id_query(obj_id, visibility_query)
 
         logger.info(
-            f"[get_members] user={current_user.email if current_user else 'none'}, roles={roles}, "
+            f"[get_members] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
             f"group_id={group_id}"
         )
 
         group = self.groups_col.find_one(query, {"membres": 1})
         if not group:
-            logger.info("  → Group not found or not visible to user")
-            raise HTTPException(status_code=404, detail="Group not found")
+            logger.info("  → Groupe introuvable ou non visible pour l'utilisateur")
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-        logger.info("  → Group found and visible")
+        logger.info("  → Groupe trouvé et visible")
         return {
             "group_id": str(obj_id),
             "membres": group.get("membres", [])
@@ -613,59 +613,59 @@ class GroupService(ServiceBase):
 
     def list_members(self, group_id: str, current_user: UserDisplay | None = None) -> list[dict]:
         """
-        Get all members of a group with user details and role-based visibility check.
+        Récupère tous les membres d'un groupe avec les détails des utilisateurs et la vérification de visibilité selon le rôle.
 
-        Returns list of user documents (minimal fields).
+        Renvoie la liste des documents utilisateur (champs minimaux).
 
-        Returns 404 if:
-        - Group doesn't exist, OR
-        - Group exists but current_user doesn't have permission to see it
+        Renvoie 404 si :
+        - Le groupe n'existe pas, OU
+        - Le groupe existe mais current_user n'a pas la permission de le voir
 
         Args:
-            group_id: Group MongoDB ID
-            current_user: UserDisplay for RBAC
+            group_id: ID MongoDB du groupe
+            current_user: UserDisplay pour le RBAC
 
         Returns:
-            List of user objects with _id, email, name fields
+            Liste d'objets utilisateur avec les champs _id, email, name
         """
         try:
             obj_id = ObjectId(group_id)
         except (InvalidId, TypeError):
-            raise HTTPException(status_code=400, detail="Invalid group ID format")
+            raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
         roles = current_user.roles or [] if current_user else []
 
-        # Build visibility query
+        # Construit la requête de visibilité
         visibility_query = self._get_visible_group_query(current_user)
 
-        # Combined query: group ID + visibility
+        # Requête combinée : ID du groupe + visibilité
         query = self._scoped_id_query(obj_id, visibility_query)
 
         logger.info(
-            f"[list_members] user={current_user.email if current_user else 'none'}, roles={roles}, "
+            f"[list_members] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
             f"group_id={group_id}"
         )
 
         group = self.groups_col.find_one(query, {"membres": 1})
         if not group:
-            logger.info("  → Group not found or not visible to user")
-            raise HTTPException(status_code=404, detail="Group not found")
+            logger.info("  → Groupe introuvable ou non visible pour l'utilisateur")
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-        logger.info("  → Group found and visible")
+        logger.info("  → Groupe trouvé et visible")
         membre_ids = group.get("membres", [])
         if not membre_ids:
             return []
 
-        # Convert string IDs to ObjectIds for query
+        # Convertit les ID chaîne en ObjectId pour la requête
         try:
             obj_ids = []
             for mid in membre_ids:
                 obj_ids.append(ObjectId(mid))
         except (InvalidId, TypeError):
-            logger.warning(f"Invalid user ID in groupe {group_id}: {membre_ids}")
+            logger.warning(f"ID utilisateur invalide dans le groupe {group_id} : {membre_ids}")
             return []
 
-        # Fetch user details
+        # Récupère les détails des utilisateurs
         users = list(self.users_col.find(
             {"_id": {"$in": obj_ids}},
             {"_id": 1, "email": 1, "nom": 1, "prenom": 1, "roles": 1}
