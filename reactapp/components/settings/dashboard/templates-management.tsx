@@ -8,13 +8,14 @@ import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useGroups } from '@/hooks/useGroups';
 import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { useUser } from "@/components/user/UserContext";
+import { libelleTypeTemplate } from "@/lib/templates";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 interface Organization {
   _id: string;
-  name?: string; // mapped from nom
-  nom?: string;  // raw API field
+  name?: string; // issu de nom
+  nom?: string;  // champ brut de l'API
 }
 
 interface ModelOption {
@@ -40,7 +41,7 @@ const TemplatesManagement: React.FC = () => {
   const isAdmin = user?.roles?.includes('Admin');
   const canManage = isSuperAdmin || isAdmin;
 
-  // Fetch orgs for SuperAdmin only
+  // Récupère les organismes (SuperAdmin uniquement)
   useEffect(() => {
     if (!isSuperAdmin) return;
 
@@ -51,7 +52,7 @@ const TemplatesManagement: React.FC = () => {
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          // Map nom → name
+          // Convertit nom → name
           const mappedOrgs = result.data.map((org: any) => ({
             ...org,
             name: org.nom || org.name || 'Sans nom'
@@ -70,7 +71,7 @@ const TemplatesManagement: React.FC = () => {
     fetchOrgs();
   }, [isSuperAdmin, authFetch]);
 
-  // Fetch available models
+  // Récupère les modèles IA disponibles
   useEffect(() => {
     const fetchModels = async () => {
       try {
@@ -93,25 +94,25 @@ const TemplatesManagement: React.FC = () => {
     fetchModels();
   }, [authFetch]);
 
-  // Fetch organization allowed models via hook
+  // Récupère les modèles autorisés de l'organisme via le hook
   const relevantOrgId = isSuperAdmin ? selectedOrgId : user?.organism_id;
   const { allowedModels: orgAllowedModels } = useOrgPreferences(relevantOrgId);
 
-  // Fetch templates
+  // Récupère les templates
   useEffect(() => {
     const fetchTemplates = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        // SuperAdmin: no org filter (sees all), Admin: filter by their org
+        // SuperAdmin : aucun filtre par organisme (voit tout), Admin : filtre selon son organisme
         const orgIdFilter = isSuperAdmin ? undefined : user?.organism_id;
         const fetchedTemplates = await sessionTemplateService.getAllTemplates(
           orgIdFilter
         );
         setTemplates(fetchedTemplates);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to fetch templates';
+        const msg = err instanceof Error ? err.message : 'Échec du chargement des templates';
         setError(msg);
       } finally {
         setLoading(false);
@@ -133,14 +134,14 @@ const TemplatesManagement: React.FC = () => {
       await sessionTemplateService.createTemplate(payload);
       setIsCreateSheetOpen(false);
 
-      // Refetch templates (SuperAdmin: no filter, Admin: filter by org)
+      // Recharge les templates (SuperAdmin : sans filtre, Admin : filtre par organisme)
       const updatedTemplates = await sessionTemplateService.getAllTemplates(
         isSuperAdmin ? undefined : user?.organism_id
       );
       setTemplates(updatedTemplates);
       alert('Template créé avec succès');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to create template';
+      const msg = err instanceof Error ? err.message : 'Échec de la création du template';
       alert(`Erreur: ${msg}`);
     }
   };
@@ -150,14 +151,14 @@ const TemplatesManagement: React.FC = () => {
       await sessionTemplateService.updateTemplate(templateId, formData);
       setEditingTemplate(null);
 
-      // Refetch templates (SuperAdmin: no filter, Admin: filter by org)
+      // Recharge les templates (SuperAdmin : sans filtre, Admin : filtre par organisme)
       const updatedTemplates = await sessionTemplateService.getAllTemplates(
         isSuperAdmin ? undefined : user?.organism_id
       );
       setTemplates(updatedTemplates);
       alert('Template mis à jour avec succès');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to update template';
+      const msg = err instanceof Error ? err.message : 'Échec de la mise à jour du template';
       alert(`Erreur: ${msg}`);
     }
   };
@@ -168,14 +169,14 @@ const TemplatesManagement: React.FC = () => {
     try {
       await sessionTemplateService.deleteTemplate(templateId);
 
-      // Refetch templates (SuperAdmin: no filter, Admin: filter by org)
+      // Recharge les templates (SuperAdmin : sans filtre, Admin : filtre par organisme)
       const updatedTemplates = await sessionTemplateService.getAllTemplates(
         isSuperAdmin ? undefined : user?.organism_id
       );
       setTemplates(updatedTemplates);
       alert('Template supprimé avec succès');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete template';
+      const msg = err instanceof Error ? err.message : 'Échec de la suppression du template';
       alert(`Erreur: ${msg}`);
     }
   };
@@ -189,7 +190,7 @@ const TemplatesManagement: React.FC = () => {
       setCloningTemplate(null);
       alert('Session créée depuis le template avec succès');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to clone template';
+      const msg = err instanceof Error ? err.message : 'Échec du clonage du template';
       alert(`Erreur: ${msg}`);
     }
   };
@@ -201,7 +202,7 @@ const TemplatesManagement: React.FC = () => {
   return (
     <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
       <div className="flex justify-between items-center mb-4 pb-4 border-b-2 border-black">
-        <h2 className="text-2xl">Gestion des Modèles de Session</h2>
+        <h2 className="text-2xl">Gestion des Templates de Session</h2>
         {canManage && (
           <Sheet open={isCreateSheetOpen} onOpenChange={setIsCreateSheetOpen}>
             <SheetTrigger asChild>
@@ -246,7 +247,7 @@ const TemplatesManagement: React.FC = () => {
       {error && <p className="text-red-500 mb-4">{error}</p>}
 
       {templates.length === 0 ? (
-        <p className="text-gray-500 italic">Aucun template disponible pour cette organisation.</p>
+        <p className="text-gray-500 italic">Aucun template disponible pour cet organisme.</p>
       ) : (
         <div className="space-y-2">
           {templates.map((template) => (
@@ -260,7 +261,7 @@ const TemplatesManagement: React.FC = () => {
                   <p className="text-sm text-gray-600">{template.description}</p>
                 )}
                 <div className="text-sm text-gray-500 mt-1">
-                  <span className="mr-3">Type: {template.template_type}</span>
+                  <span className="mr-3">Type : {libelleTypeTemplate(template.template_type)}</span>
                   <span>Durée: {template.default_duration} min</span>
                 </div>
               </div>
@@ -444,14 +445,14 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
     <form onSubmit={handleSubmit} className="space-y-4 mt-4">
       {isSuperAdmin && !defaultScopedOrgId && (
         <div>
-          <label className="block text-sm font-semibold mb-1">Organisation (template global)</label>
-          <p className="text-xs text-gray-600 mb-2">Ce template est global. Sélectionnez une organisation pour continuer.</p>
+          <label className="block text-sm font-semibold mb-1">Organisme (template global)</label>
+          <p className="text-xs text-gray-600 mb-2">Ce template est global. Sélectionnez un organisme pour continuer.</p>
           <select
             value={effectiveOrgId || ''}
             onChange={(e) => setEffectiveOrgId(e.target.value || undefined)}
             className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
           >
-            <option value="">Sélectionner une organisation</option>
+            <option value="">Sélectionner un organisme</option>
           </select>
         </div>
       )}
@@ -585,7 +586,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
         model_allocation: selectedModels,
       };
 
-      // Only include immutable fields when creating (not editing, since they're immutable)
+      // N'inclut les champs immuables qu'à la création (pas en édition, puisqu'ils sont immuables)
       if (!isEditing) {
         payload.name = name.trim();
         payload.template_type = templateType;
@@ -594,7 +595,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
       await onSubmit(payload);
       onClose();
     } catch (err) {
-      // Error handled by parent; do not close modal on failure
+      // Erreur gérée par le parent ; ne pas fermer le modal en cas d'échec
     }
   };
 
@@ -608,7 +609,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
           onChange={(e) => setName(e.target.value)}
           disabled={isEditing}
           className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          placeholder="Ex: Video Course Template"
+          placeholder="ex : Template Cours Vidéo"
         />
         {isEditing && <p className="text-xs text-gray-500 mt-1">Le nom du template ne peut pas être modifié après la création</p>}
         {errors.name && <p className="text-red-500 text-sm">{errors.name}</p>}
@@ -633,9 +634,9 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
           className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
           disabled={isEditing}
         >
-          <option value="video_course">Cours Vidéo</option>
-          <option value="text_course">Cours Texte</option>
-          <option value="image_course">Cours Image</option>
+          <option value="video_course">{libelleTypeTemplate("video_course")}</option>
+          <option value="text_course">{libelleTypeTemplate("text_course")}</option>
+          <option value="image_course">{libelleTypeTemplate("image_course")}</option>
         </select>
         {isEditing && <p className="text-xs text-gray-500 mt-1">Le type de template ne peut pas être modifié après la création</p>}
       </div>
@@ -656,7 +657,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
         <label className="block text-sm font-semibold mb-2">Modèles IA</label>
         <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
           {availableModels.filter((model) => orgAllowedModels.includes(model.id)).length === 0 ? (
-            <p className="text-gray-500 text-sm">Aucun modèle autorisé pour cette organisation</p>
+            <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour cet organisme</p>
           ) : (
             availableModels.filter((model) => orgAllowedModels.includes(model.id)).map((model) => (
               <div key={model.id} className="flex items-center">

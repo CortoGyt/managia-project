@@ -60,7 +60,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
 
   const isSuperAdmin = user?.roles?.includes('SuperAdmin');
 
-  // Fetch all active models (global, run once)
+  // Récupère tous les modèles IA actifs (global, exécuté une seule fois)
   useEffect(() => {
     const fetchModels = async () => {
       try {
@@ -84,7 +84,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
     fetchModels();
   }, [authFetch]);
 
-  // Form state for create
+  // État du formulaire de création
   const [createForm, setCreateForm] = useState({
     session_name: '',
     description: '',
@@ -95,7 +95,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
     end_time: '',
   });
 
-  // Form state for edit
+  // État du formulaire d'édition
   const [editForm, setEditForm] = useState({
     description: '',
     start_time: '',
@@ -103,7 +103,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
     status: '',
   });
 
-  // Fetch organizations
+  // Récupère les organismes
   useEffect(() => {
     if (!isSuperAdmin) return;
 
@@ -131,7 +131,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
     fetchOrgs();
   }, [isSuperAdmin, authFetch, selectedOrgId]);
 
-  // Fetch org preferences and filter models when selectedOrgId changes
+  // Récupère les préférences de l'organisme et filtre les modèles quand selectedOrgId change
   useEffect(() => {
     if (!selectedOrgId) {
       setOrgAllowedModels([]);
@@ -149,7 +149,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         if (result.success && result.data && result.data.allowed_models) {
           const allowedModels = result.data.allowed_models;
           setOrgAllowedModels(allowedModels);
-          // Clear selected models that are no longer in the new org's allowed list
+          // Retire les modèles sélectionnés qui ne figurent plus dans la liste autorisée du nouvel organisme
           setSelectedModelsForCreate((prev) =>
             prev.filter((modelId) => allowedModels.includes(modelId))
           );
@@ -169,7 +169,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
     fetchOrgPreferences();
   }, [selectedOrgId, authFetch]);
 
-  // Fetch formaturs
+  // Récupère les formateurs
   useEffect(() => {
     const fetchFormaturs = async () => {
       try {
@@ -190,7 +190,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
     }
   }, [user, authFetch]);
 
-  // Fetch sessions
+  // Récupère les sessions
   useEffect(() => {
     const fetchSessions = async () => {
       try {
@@ -201,16 +201,16 @@ const SuperAdminSessionsManagement: React.FC = () => {
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          // Filter by selected org
+          // Filtre selon l'organisme sélectionné
           const filtered = selectedOrgId
             ? result.data.filter((s) => s.organization_id === selectedOrgId)
             : result.data;
           setSessions(filtered);
         } else {
-          setError('Failed to fetch sessions');
+          setError('Échec du chargement des sessions');
         }
       } catch (err) {
-        setError('Failed to fetch sessions');
+        setError('Échec du chargement des sessions');
       } finally {
         setLoading(false);
       }
@@ -272,7 +272,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         });
         setSelectedModelsForCreate([]);
         setError(null);
-        // Refetch sessions
+        // Recharge les sessions
         const refetch = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -339,7 +339,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         setIsEditSheetOpen(false);
         setEditingSession(null);
         setError(null);
-        // Refetch sessions
+        // Recharge les sessions
         const refetch = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -369,7 +369,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
 
       if (result.success && result.data) {
         alert('Session supprimée');
-        // Refetch sessions
+        // Recharge les sessions
         const refetch = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -509,15 +509,15 @@ const SuperAdminSessionsManagement: React.FC = () => {
             <div>
               <label className="block font-semibold mb-2">Modèles IA</label>
               {orgPreferencesLoading ? (
-                <p className="text-gray-500 text-sm">Chargement des modèles disponibles...</p>
+                <p className="text-gray-500 text-sm">Chargement des modèles IA disponibles...</p>
               ) : orgAllowedModels.length === 0 ? (
-                <p className="text-gray-500 text-sm">Aucun modèle autorisé pour cet organisme</p>
+                <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour cet organisme</p>
               ) : (
                 <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
                   {availableModels
                     .filter((model) => orgAllowedModels.includes(model.id))
                     .length === 0 ? (
-                    <p className="text-gray-500 text-sm">Aucun modèle disponible</p>
+                    <p className="text-gray-500 text-sm">Aucun modèle IA disponible</p>
                   ) : (
                     availableModels
                       .filter((model) => orgAllowedModels.includes(model.id))
@@ -549,7 +549,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
             </div>
 
             <p className="text-sm text-gray-600 p-2 border-l-2 border-blue-500">
-              Note: L&apos;allocation des modèles est définie au moment de la création et ne peut pas être modifiée ultérieurement.
+              Note : L&apos;allocation des modèles IA est définie au moment de la création et ne peut pas être modifiée ultérieurement.
             </p>
 
             <Button type="submit" className="w-full bg-blue-600 text-white hover:bg-blue-700">
@@ -659,7 +659,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
             </div>
 
             <p className="text-sm text-gray-600 p-2 border-l-2 border-gray-400">
-              Note: Les champs nom de la session, groupe, formateur, et organisation ne peuvent pas être modifiés.
+              Note : Les champs nom de la session, groupe, formateur et organisme ne peuvent pas être modifiés.
             </p>
 
             <Button type="submit" className="w-full bg-blue-600 text-white hover:bg-blue-700">

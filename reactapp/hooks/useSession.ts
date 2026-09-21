@@ -1,7 +1,7 @@
 /**
- * Custom hook for managing sessions
+ * Hook personnalisé de gestion des sessions
  *
- * Provides state management and convenience methods for session operations
+ * Fournit la gestion d'état et des méthodes pratiques pour les opérations sur les sessions
  */
 
 'use client';
@@ -20,7 +20,7 @@ export const useSession = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch all sessions
+  // Récupère toutes les sessions
   const fetchAllSessions = useCallback(
     async (groupId?: string, status?: 'En cours' | 'Terminé') => {
       setLoading(true);
@@ -30,7 +30,7 @@ export const useSession = () => {
         setSessions(data);
         return data;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to fetch sessions';
+        const message = err instanceof Error ? err.message : 'Échec du chargement des sessions';
         setError(message);
         throw err;
       } finally {
@@ -40,7 +40,7 @@ export const useSession = () => {
     []
   );
 
-  // Fetch single session
+  // Récupère une seule session
   const fetchSession = useCallback(async (sessionId: string) => {
     setLoading(true);
     setError(null);
@@ -49,7 +49,7 @@ export const useSession = () => {
       setCurrentSession(data);
       return data;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch session';
+      const message = err instanceof Error ? err.message : 'Échec du chargement de la session';
       setError(message);
       throw err;
     } finally {
@@ -57,7 +57,7 @@ export const useSession = () => {
     }
   }, []);
 
-  // Create session
+  // Crée une session
   const createSession = useCallback(async (data: SessionCreateRequest) => {
     setLoading(true);
     setError(null);
@@ -66,7 +66,7 @@ export const useSession = () => {
       setSessions((prev) => [...prev, newSession]);
       return newSession;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create session';
+      const message = err instanceof Error ? err.message : 'Échec de la création de la session';
       setError(message);
       throw err;
     } finally {
@@ -74,7 +74,7 @@ export const useSession = () => {
     }
   }, []);
 
-  // Update session
+  // Met à jour une session
   const updateSession = useCallback(
     async (sessionId: string, data: SessionUpdateRequest) => {
       setLoading(true);
@@ -89,7 +89,7 @@ export const useSession = () => {
         }
         return updated;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to update session';
+        const message = err instanceof Error ? err.message : 'Échec de la mise à jour de la session';
         setError(message);
         throw err;
       } finally {
@@ -99,7 +99,7 @@ export const useSession = () => {
     [currentSession]
   );
 
-  // Delete session
+  // Supprime une session
   const deleteSession = useCallback(async (sessionId: string) => {
     setLoading(true);
     setError(null);
@@ -110,7 +110,7 @@ export const useSession = () => {
         setCurrentSession(null);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete session';
+      const message = err instanceof Error ? err.message : 'Échec de la suppression de la session';
       setError(message);
       throw err;
     } finally {
@@ -118,7 +118,7 @@ export const useSession = () => {
     }
   }, [currentSession]);
 
-  // Mark session complete
+  // Marque une session comme terminée
   const markSessionComplete = useCallback(async (sessionId: string) => {
     setLoading(true);
     setError(null);
@@ -132,7 +132,7 @@ export const useSession = () => {
       }
       return updated;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to mark session complete';
+      const message = err instanceof Error ? err.message : 'Échec de la clôture de la session';
       setError(message);
       throw err;
     } finally {
@@ -141,7 +141,7 @@ export const useSession = () => {
   }, [currentSession]);
 
   return {
-    // State
+    // État
     sessions,
     currentSession,
     loading,
@@ -155,7 +155,7 @@ export const useSession = () => {
     deleteSession,
     markSessionComplete,
 
-    // Cleanup
+    // Nettoyage
     clearError: () => setError(null),
     clearCurrent: () => setCurrentSession(null),
   };
