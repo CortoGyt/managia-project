@@ -17,7 +17,7 @@ import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { Message } from '@/types';
 
 const formSchema = z.object({
-  user_prompt: z.string().min(1, 'Le prompt ne peut pas être vide'),
+  user_prompt: z.string().min(1, 'La requête ne peut pas être vide'),
   file: z.any().optional(),
 });
 
@@ -48,15 +48,15 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
-  // Extract primitives to prevent unnecessary re-renders.
-  // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+  // Extrait des valeurs primitives pour éviter des rendus inutiles.
+  // organism_id et isSuperAdmin sont désormais des primitives stables plutôt que des expressions.
   const orgId = currentUser?.organism_id;
   const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
 
-  // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+  // Appelle le hook une seule fois au niveau du composant : passe undefined pour le SuperAdmin afin d'ignorer la récupération des préférences
   const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
 
-  // Load available models - filter by org preferences (EXCEPT SuperAdmin)
+  // Charge les modèles IA disponibles : filtre selon les préférences de l'organisme (SAUF pour le SuperAdmin)
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -67,7 +67,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         if (result.success && result.data) {
           let models = result.data;
 
-          // SuperAdmin sees ALL models, others see only their org's allowed models
+          // Le SuperAdmin voit TOUS les modèles, les autres ne voient que ceux autorisés pour leur organisme
           if (!isSuperAdmin && orgId && allowedModels.length > 0) {
             models = models.filter((m: any) =>
               allowedModels.includes(m.model_id)
@@ -76,10 +76,10 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
 
           setAvailableModels(models);
         } else {
-          // Error loading models
+          // Erreur lors du chargement des modèles
         }
       } catch (err) {
-        // Error loading models
+        // Erreur lors du chargement des modèles
       }
     };
     loadModels();
@@ -90,7 +90,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
     setBudgetWarning(null);
     try {
       if (!model1 || !model2) {
-        alert('Veuillez sélectionner deux modèles avant de comparer.');
+        alert('Veuillez sélectionner deux modèles IA avant de comparer.');
         return;
       }
 
@@ -103,7 +103,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         formData.append('file', values.file[0]);
       }
 
-      // ✅ Send org_id in X-Organism-ID header for backend validation
+      // ✅ Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
       const headers: Record<string, string> = {};
       if (currentUser?.organism_id) {
         headers['X-Organism-ID'] = currentUser.organism_id;
@@ -122,11 +122,11 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
 
       const data = result.data;
 
-      // Check for budget warning from response headers (success path with warning)
-      // NOTE: /compare endpoint makes TWO EdenAI API calls (one per model), so its per-request
-      // cost is typically higher than /create_prompt. The check_budget dependency's warning
-      // logic and thresholds remain identical — users simply hit this warning sooner given
-      // /compare's higher cost.
+      // Vérifie l'avertissement de budget dans les en-têtes de la réponse (cas de succès avec avertissement)
+      // NOTE : l'endpoint /compare effectue DEUX appels à l'API EdenAI (un par modèle), donc son coût
+      // par requête est généralement plus élevé que celui de /create_prompt. La logique et les seuils
+      // d'avertissement de la dépendance check_budget restent identiques : les utilisateurs atteignent
+      // simplement cet avertissement plus vite, vu le coût plus élevé de /compare.
       const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
       const budgetRemaining = result.headers?.['x-budget-remaining'];
       if (isBudgetWarning && budgetRemaining) {
@@ -162,7 +162,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         onSubmit={form.handleSubmit(onSubmit)}
         className="flex flex-col gap-4 rounded-lg border w-full p-3 px-4 bg-gray-300 focus-within:shadow-sm"
       >
-        {/* MODEL SELECTION - SIDE BY SIDE */}
+        {/* SÉLECTION DES MODÈLES : CÔTE À CÔTE */}
         <div className="flex gap-4 w-full">
           <div className="flex-1">
             <label className="text-sm font-semibold text-black mb-2 block">Modèle 1</label>
@@ -172,7 +172,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               disabled={isLoading}
             >
               <SelectTrigger className="bg-white text-black border-0 w-full">
-                <SelectValue placeholder="Sélectionner un modèle" />
+                <SelectValue placeholder="Sélectionner un modèle IA" />
               </SelectTrigger>
               <SelectContent>
                 {availableModels.map((m) => (
@@ -192,7 +192,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               disabled={isLoading}
             >
               <SelectTrigger className="bg-white text-black border-0 w-full">
-                <SelectValue placeholder="Sélectionner un modèle" />
+                <SelectValue placeholder="Sélectionner un modèle IA" />
               </SelectTrigger>
               <SelectContent>
                 {availableModels.map((m) => (
@@ -205,7 +205,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
           </div>
         </div>
 
-        {/* PROMPT INPUT */}
+        {/* SAISIE DE LA REQUÊTE */}
         <div>
           <FormField
             name="user_prompt"
@@ -215,7 +215,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
                   <Input
                     className="border-0 bg-white text-black outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full p-3 rounded"
                     disabled={isLoading}
-                    placeholder="Posez votre question aux deux modèles..."
+                    placeholder="Posez votre question aux deux modèles IA..."
                     {...field}
                   />
                 </FormControl>
@@ -243,7 +243,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
                   className="p-2 bg-white hover:bg-gray-200 text-black transition-colors rounded"
                 >
                   {selectedImage ? (
-                    <Image src={selectedImage} alt="Selected" width={24} height={24} className="rounded" />
+                    <Image src={selectedImage} alt="Image sélectionnée" width={24} height={24} className="rounded" />
                   ) : (
                     <Paperclip className="w-5 h-5" />
                   )}
@@ -261,19 +261,19 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
           </button>
         </div>
 
-        {/* SELECTED IMAGE PREVIEW */}
+        {/* APERÇU DE L'IMAGE SÉLECTIONNÉE */}
         {selectedImage && (
           <div className="bg-white p-2 rounded">
-            <Image src={selectedImage} alt="Selected" width={100} height={100} className="rounded" />
+            <Image src={selectedImage} alt="Image sélectionnée" width={100} height={100} className="rounded" />
           </div>
         )}
-        {/* ERROR MESSAGE DISPLAY */}
+        {/* AFFICHAGE DU MESSAGE D'ERREUR */}
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
             <p className="text-sm font-medium">{error}</p>
           </div>
         )}
-        {/* BUDGET WARNING DISPLAY */}
+        {/* AFFICHAGE DE L'AVERTISSEMENT DE BUDGET */}
         {budgetWarning && (
           <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded">
             <p className="text-sm font-medium">{budgetWarning}</p>

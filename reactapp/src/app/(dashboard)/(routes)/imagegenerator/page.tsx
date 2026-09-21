@@ -32,12 +32,12 @@ const ImageGeneratorPage = () => {
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
-    // Extract primitives to prevent unnecessary re-renders.
-    // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+    // Extrait des valeurs primitives pour éviter des rendus inutiles.
+    // organism_id et isSuperAdmin sont désormais des primitives stables plutôt que des expressions.
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
 
-    // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+    // Appelle le hook une seule fois au niveau du composant : passe undefined pour le SuperAdmin afin d'ignorer la récupération des préférences
     const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
 
     // États pour la gestion dynamique des modèles
@@ -61,7 +61,7 @@ const ImageGeneratorPage = () => {
                 if (result && result.data) {
                     let models = result.data;
 
-                    // SuperAdmin sees ALL models, others see only their org's allowed models
+                    // Le SuperAdmin voit TOUS les modèles, les autres ne voient que ceux autorisés pour leur organisme
                     if (!isSuperAdmin && orgId && allowedModels.length > 0) {
                         models = models.filter((m: any) =>
                             allowedModels.includes(m.model_id)
@@ -75,7 +75,7 @@ const ImageGeneratorPage = () => {
                     }
                 }
             } catch (error) {
-                setStatus("Impossible de charger les modèles de génération");
+                setStatus("Impossible de charger les modèles IA de génération");
             }
         };
         loadModels();
@@ -83,7 +83,7 @@ const ImageGeneratorPage = () => {
 
     const generateImage = async (prompt: string) => {
         try {
-            // Send org_id in X-Organism-ID header for backend validation
+            // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
             const headers: Record<string, string> = {
                 'Content-Type': 'application/json'
             };
@@ -107,7 +107,7 @@ const ImageGeneratorPage = () => {
             if (result.success && result.data?.image_url) {
                 return { imageUrl: result.data.image_url, headers: result.headers };
             } else {
-                throw new Error(result.error || `Failed to generate image`);
+                throw new Error(result.error || `Échec de la génération de l'image`);
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de l\'image.';
@@ -118,7 +118,7 @@ const ImageGeneratorPage = () => {
 
     const handleSubmit = async (values: any) => {
         if (!selectedModel) {
-            setStatus("Veuillez sélectionner un modèle");
+            setStatus("Veuillez sélectionner un modèle IA");
             return;
         }
 
@@ -135,7 +135,7 @@ const ImageGeneratorPage = () => {
             form.reset({ prompt: "" }); // Vide le champ après succès
             setUserInput("");
 
-            // Check for budget warning from response headers (success path with warning)
+            // Vérifie l'avertissement de budget dans les en-têtes de la réponse (cas de succès avec avertissement)
             const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
             const budgetRemaining = result.headers?.['x-budget-remaining'];
             if (isBudgetWarning && budgetRemaining) {
@@ -169,7 +169,7 @@ const ImageGeneratorPage = () => {
                     <>
                         Créez des visuels uniques avec nos modèles IA.
                         {availableModels.length > 0 && selectedModel && <span className="ml-2 font-bold text-blue-600">Modèle actif: {selectedModel}</span>}
-                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle IA actif</span>}
                     </>
                 }
                 icon={Camera}
@@ -185,23 +185,23 @@ const ImageGeneratorPage = () => {
                 ) : (
                     <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4 flex items-center justify-center">
                         <div className="text-center py-12">
-                            <p className="text-gray-500 text-lg font-semibold">🔒 Image Generation Disabled</p>
-                            <p className="text-gray-400 text-sm mt-2">No active image models available. This service is currently unavailable.</p>
-                            <p className="text-gray-400 text-xs mt-4">Your previously generated images will reappear when models are enabled.</p>
+                            <p className="text-gray-500 text-lg font-semibold">🔒 Génération d&apos;images désactivée</p>
+                            <p className="text-gray-400 text-sm mt-2">Aucun modèle IA d&apos;image actif n&apos;est disponible. Ce service est actuellement indisponible.</p>
+                            <p className="text-gray-400 text-xs mt-4">Vos images générées précédemment réapparaîtront lorsque les modèles IA seront réactivés.</p>
                         </div>
                     </Card>
                 )}
 
                 {status && <p className="text-sm text-center mb-2 font-medium text-blue-500">{status}</p>}
 
-                {/* ERROR DISPLAY */}
+                {/* AFFICHAGE DE L'ERREUR */}
                 {error && (
                     <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
                         <p className="text-sm font-medium">{error}</p>
                     </div>
                 )}
 
-                {/* BUDGET WARNING DISPLAY */}
+                {/* AFFICHAGE DE L'AVERTISSEMENT DE BUDGET */}
                 {budgetWarning && (
                     <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-4">
                         <p className="text-sm font-medium">{budgetWarning}</p>
@@ -210,8 +210,8 @@ const ImageGeneratorPage = () => {
 
                 {availableModels.length === 0 && (
                     <div className="text-center p-4 mb-4 bg-red-100 border border-red-400 rounded-lg">
-                        <p className="text-red-800 font-semibold">⚠️ Image Generation Unavailable</p>
-                        <p className="text-red-700 text-sm">No active image models available. This feature is temporarily disabled.</p>
+                        <p className="text-red-800 font-semibold">⚠️ Génération d&apos;images indisponible</p>
+                        <p className="text-red-700 text-sm">Aucun modèle IA d&apos;image actif n&apos;est disponible. Cette fonctionnalité est temporairement désactivée.</p>
                     </div>
                 )}
 
@@ -229,11 +229,11 @@ const ImageGeneratorPage = () => {
                                     disabled={isLoading || availableModels.length === 0}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ No models available" : "Choisir un modèle"} />
+                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ Aucun modèle IA disponible" : "Choisir un modèle IA"} />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availableModels.length === 0 ? (
-                                            <div className="p-2 text-gray-500 text-center">No active models</div>
+                                            <div className="p-2 text-gray-500 text-center">Aucun modèle IA actif</div>
                                         ) : (
                                             availableModels.map((m) => (
                                                 <SelectItem key={m.model_id} value={m.model_id}>
@@ -265,7 +265,7 @@ const ImageGeneratorPage = () => {
                             disabled={isLoading || !selectedModel || !form.getValues("prompt")}
                             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out col-span-12 lg:col-span-2"
                             >
-                            {isLoading ? "Génération..." : "Generate"}
+                            {isLoading ? "Génération..." : "Générer"}
                             </Button>
                         </form>
                     </Form>

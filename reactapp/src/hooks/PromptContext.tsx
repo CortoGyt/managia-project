@@ -25,17 +25,17 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const pathname = usePathname();
   const { user: currentUser } = useUser();
 
-  // Extract orgId as a primitive (string) to prevent unnecessary re-renders
-  // when currentUser reference changes but organism_id value stays the same
+  // Extrait orgId sous forme de primitive (chaîne) pour éviter des rendus inutiles
+  // lorsque la référence de currentUser change mais que la valeur d'organism_id reste la même
   const orgId = currentUser?.organism_id;
 
-  // Fetch allowed models for user's organization via hook (called once at component level)
+  // Récupère les modèles autorisés pour l'organisme de l'utilisateur via le hook (appelé une seule fois au niveau du composant)
   const { allowedModels } = useOrgPreferences(orgId);
 
   // Fonction pour charger les modèles dynamiquement ---
   const fetchActiveModels = useCallback(async (type: 'image' | 'text' | 'video') => {
     try {
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<any[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/${type}`,
         { method: 'GET' }
@@ -43,7 +43,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (result.success && result.data) {
         let filteredModels = result.data;
 
-        // If user has org, filter to only allowed models
+        // Si l'utilisateur a un organisme, ne garde que les modèles autorisés
         if (orgId && allowedModels.length > 0) {
           filteredModels = result.data.filter((model: any) =>
             allowedModels.includes(model.model_id)
@@ -61,12 +61,12 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const fetchPrompts = useCallback(async (shouldFetch: boolean) => {
     if (!shouldFetch) return;
     try {
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<any[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`,
         { method: 'GET' }
       );
-      if (!result.success || !result.data) throw new Error('Failed to fetch prompts');
+      if (!result.success || !result.data) throw new Error('Échec du chargement des requêtes');
 
       const transformedMessages = result.data.flatMap((prompt: any) => [
         { role: 'user', content: prompt.user_prompt, image: prompt.image },
@@ -74,15 +74,15 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ]);
       setMessages(transformedMessages);
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : 'An unknown error occurred');
+      setError(error instanceof Error ? error.message : 'Une erreur inconnue est survenue');
     } finally {
       setLoading(false);
     }
   }, [authFetch]);
 
   useEffect(() => {
-    // Skip loading data on auth pages (login, signup, password reset, etc.)
-    // These pages don't require user prompts or models and would cause 401 errors
+    // Ne charge aucune donnée sur les pages d'authentification (connexion, inscription, réinitialisation du mot de passe, etc.)
+    // Ces pages n'ont pas besoin des requêtes de l'utilisateur ni des modèles et provoqueraient des erreurs 401
     const isAuthPage = pathname?.includes('/sign-in') ||
                        pathname?.includes('/sign-up') ||
                        pathname?.includes('/auth/') ||
@@ -115,6 +115,6 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
 export const usePrompts = () => {
   const context = useContext(PromptContext);
-  if (!context) throw new Error('usePrompts must be used within a PromptProvider');
+  if (!context) throw new Error('usePrompts doit être utilisé dans un PromptProvider');
   return context;
 };

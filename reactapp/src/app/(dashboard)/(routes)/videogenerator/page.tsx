@@ -32,12 +32,12 @@ const VideoGeneratorPage = () => {
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
-    // Extract primitives to prevent unnecessary re-renders.
-    // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+    // Extrait des valeurs primitives pour éviter des rendus inutiles.
+    // organism_id et isSuperAdmin sont désormais des primitives stables plutôt que des expressions.
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
 
-    // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+    // Appelle le hook une seule fois au niveau du composant : passe undefined pour le SuperAdmin afin d'ignorer la récupération des préférences
     const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
 
     // États pour les modèles vidéo dynamiques
@@ -54,7 +54,7 @@ const VideoGeneratorPage = () => {
     useEffect(() => {
         const fetchModels = async () => {
             try {
-                // Using useAuthFetch hook - token sent via HttpOnly cookie
+                // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
                 const result = await authFetch<any[]>(
                     `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
                     { method: 'GET' }
@@ -62,7 +62,7 @@ const VideoGeneratorPage = () => {
                 if (result.success && result.data) {
                     let models = result.data;
 
-                    // SuperAdmin sees ALL models, others see only their org's allowed models
+                    // Le SuperAdmin voit TOUS les modèles, les autres ne voient que ceux autorisés pour leur organisme
                     if (!isSuperAdmin && orgId && allowedModels.length > 0) {
                         models = models.filter((m: any) =>
                             allowedModels.includes(m.model_id)
@@ -74,7 +74,7 @@ const VideoGeneratorPage = () => {
                         setSelectedModel(models[0].model_id);
                     }
                 } else {
-                    throw new Error('Failed to fetch models');
+                    throw new Error('Échec du chargement des modèles IA');
                 }
             } catch (error) {
             }
@@ -84,7 +84,7 @@ const VideoGeneratorPage = () => {
 
     const generateVideo = async (prompt: string) => {
         try {
-            // Send org_id in X-Organism-ID header for backend validation
+            // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
             const headers: Record<string, string> = {
                 'Content-Type': 'application/json'
             };
@@ -92,7 +92,7 @@ const VideoGeneratorPage = () => {
                 headers['X-Organism-ID'] = currentUser.organism_id;
             }
 
-            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
             const result = await authFetch<any>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/generate-video/`,
                 {
@@ -107,7 +107,7 @@ const VideoGeneratorPage = () => {
             );
 
             if (!result.success) {
-                throw new Error(result.error || "Failed to generate video");
+                throw new Error(result.error || "Échec de la génération de la vidéo");
             }
 
             const data = result.data;
@@ -134,11 +134,11 @@ const VideoGeneratorPage = () => {
             setError(null);
             form.reset();
 
-            // NOTE: Budget warning reflects budget status AT SUBMISSION TIME, not the eventual
-            // cost of this video (which resolves later via background polling). Since video
-            // generation is async/polled, the initial response includes pre-request budget usage.
-            // If a user submits multiple videos in quick succession before any resolve, each
-            // will show the same pre-request warning state (not accounting for pending videos).
+            // NOTE : l'avertissement de budget reflète l'état du budget AU MOMENT DE L'ENVOI, et non le
+            // coût final de cette vidéo (qui n'est connu que plus tard, via une interrogation en arrière-plan).
+            // La génération vidéo étant asynchrone et interrogée régulièrement, la réponse initiale contient l'usage du budget avant la requête.
+            // Si un utilisateur envoie plusieurs vidéos à la suite avant qu'aucune ne soit terminée, chacune
+            // affichera le même état d'avertissement d'avant la requête (sans tenir compte des vidéos en attente).
             const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
             const budgetRemaining = result.headers?.['x-budget-remaining'];
             if (isBudgetWarning && budgetRemaining) {
@@ -166,11 +166,11 @@ const VideoGeneratorPage = () => {
         <div className="flex flex-col h-screen">
             <Navbar />
             <Heading
-                title={"Video Generator"}
+                title={"Générateur de Vidéos"}
                 description={
                     <>
-                        Générez des vidéos à partir de texte via vos modèles configurés.
-                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                        Générez des vidéos à partir de texte via vos modèles IA configurés.
+                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle IA actif</span>}
                     </>
                 }
                 icon={Clapperboard}
@@ -186,23 +186,23 @@ const VideoGeneratorPage = () => {
                 ) : (
                     <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4 flex items-center justify-center">
                         <div className="text-center py-12">
-                            <p className="text-gray-500 text-lg font-semibold">🔒 Video Generation Disabled</p>
-                            <p className="text-gray-400 text-sm mt-2">No active video models available. This service is currently unavailable.</p>
-                            <p className="text-gray-400 text-xs mt-4">Your previously generated videos will reappear when models are enabled.</p>
+                            <p className="text-gray-500 text-lg font-semibold">🔒 Génération de vidéos désactivée</p>
+                            <p className="text-gray-400 text-sm mt-2">Aucun modèle IA de vidéo actif n&apos;est disponible. Ce service est actuellement indisponible.</p>
+                            <p className="text-gray-400 text-xs mt-4">Vos vidéos générées précédemment réapparaîtront lorsque les modèles IA seront réactivés.</p>
                         </div>
                     </Card>
                 )}
 
                 {status && <p className="text-sm text-center mb-2 text-orange-500 font-bold">{status}</p>}
 
-                {/* ERROR DISPLAY */}
+                {/* AFFICHAGE DE L'ERREUR */}
                 {error && (
                     <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
                         <p className="text-sm font-medium">{error}</p>
                     </div>
                 )}
 
-                {/* BUDGET WARNING DISPLAY */}
+                {/* AFFICHAGE DE L'AVERTISSEMENT DE BUDGET */}
                 {budgetWarning && (
                     <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-4">
                         <p className="text-sm font-medium">{budgetWarning}</p>
@@ -211,8 +211,8 @@ const VideoGeneratorPage = () => {
 
                 {availableModels.length === 0 && (
                     <div className="text-center p-4 mb-4 bg-orange-100 border border-orange-400 rounded-lg">
-                        <p className="text-orange-800 font-semibold">⚠️ Video Generation Unavailable</p>
-                        <p className="text-orange-700 text-sm">No active video models available. This feature is temporarily disabled.</p>
+                        <p className="text-orange-800 font-semibold">⚠️ Génération de vidéos indisponible</p>
+                        <p className="text-orange-700 text-sm">Aucun modèle IA de vidéo actif n&apos;est disponible. Cette fonctionnalité est temporairement désactivée.</p>
                     </div>
                 )}
 
@@ -230,11 +230,11 @@ const VideoGeneratorPage = () => {
                                     disabled={isLoading || availableModels.length === 0}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ No models available" : "Choisir un modèle"} />
+                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ Aucun modèle IA disponible" : "Choisir un modèle IA"} />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availableModels.length === 0 ? (
-                                            <div className="p-2 text-gray-500 text-center">No active models</div>
+                                            <div className="p-2 text-gray-500 text-center">Aucun modèle IA actif</div>
                                         ) : (
                                             availableModels.map((m) => (
                                                 <SelectItem key={m.model_id} value={m.model_id}>
@@ -266,7 +266,7 @@ const VideoGeneratorPage = () => {
                                 disabled={isLoading || !selectedModel || !form.getValues("prompt")}
                                 className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out col-span-12 lg:col-span-2"
                                 >
-                                {isLoading ? "Patientez..." : "Generate"}
+                                {isLoading ? "Patientez..." : "Générer"}
                             </Button>
                         </form>
                     </Form>

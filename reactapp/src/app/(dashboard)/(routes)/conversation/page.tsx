@@ -41,7 +41,7 @@ const ConversationPage = () => {
     if (!user) fetchUserData();
   }, [user, fetchUserData]);
 
-  // Fetch available text models
+  // Récupère les modèles IA de texte disponibles
   useEffect(() => {
     const fetchAvailableModels = async () => {
       setIsLoading(true);
@@ -139,7 +139,7 @@ const ConversationPage = () => {
             description={
               <>
                 {"Assistant conversationnel pour la formation à l'IA !"}
-                {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle IA actif</span>}
               </>
             }
             icon={MessageSquare}
@@ -156,15 +156,15 @@ const ConversationPage = () => {
               }`}
             >
               <Columns2 className="w-4 h-4" />
-              {isComparisonMode ? 'Mode normal' : 'Comparer les modèles'}
+              {isComparisonMode ? 'Mode normal' : 'Comparer les modèles IA'}
             </button>
           )}
         </div>
 
         {availableModels.length === 0 && (
           <div className="text-center p-4 mb-4 mx-8 bg-violet-100 border border-violet-400 rounded-lg">
-            <p className="text-violet-800 font-semibold">⚠️ Text Generation Unavailable</p>
-            <p className="text-violet-700 text-sm">No active text models available. This feature is temporarily disabled.</p>
+            <p className="text-violet-800 font-semibold">⚠️ Génération de texte indisponible</p>
+            <p className="text-violet-700 text-sm">Aucun modèle IA de texte actif n&apos;est disponible. Cette fonctionnalité est temporairement désactivée.</p>
           </div>
         )}
 
@@ -172,9 +172,9 @@ const ConversationPage = () => {
           {availableModels.length === 0 ? (
             <div className="flex items-center justify-center p-20">
               <div className="text-center py-12">
-                <p className="text-gray-500 text-lg font-semibold">🔒 Text Generation Disabled</p>
-                <p className="text-gray-400 text-sm mt-2">No active text models available. This service is currently unavailable.</p>
-                <p className="text-gray-400 text-xs mt-4">Your previously generated conversations will reappear when models are enabled.</p>
+                <p className="text-gray-500 text-lg font-semibold">🔒 Génération de texte désactivée</p>
+                <p className="text-gray-400 text-sm mt-2">Aucun modèle IA de texte actif n&apos;est disponible. Ce service est actuellement indisponible.</p>
+                <p className="text-gray-400 text-xs mt-4">Vos conversations précédentes réapparaîtront lorsque les modèles IA seront réactivés.</p>
               </div>
             </div>
           ) : isComparisonMode ? (
@@ -183,7 +183,7 @@ const ConversationPage = () => {
                 <Loader />
               </div>
             ) : comparisonMessages.length === 0 ? (
-              <Empty label="Sélectionnez deux modèles et posez votre question pour comparer" />
+              <Empty label="Sélectionnez deux modèles IA et posez votre question pour comparer" />
             ) : (
               <div>
                 {comparisonMessages.map((entry, i) => (
@@ -197,7 +197,7 @@ const ConversationPage = () => {
                 <Loader />
               </div>
             ) : messages.length === 0 ? (
-              <Empty label={selectedModel ? "Aucune conversation" : "Veuillez sélectionner un modèle pour commencer"} />
+              <Empty label={selectedModel ? "Aucune conversation" : "Veuillez sélectionner un modèle IA pour commencer"} />
             ) : (
               <FormatedPrompts messages={messages}/>
             )

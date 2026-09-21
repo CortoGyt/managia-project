@@ -9,10 +9,10 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
   const copyToClipboard = () => {
     navigator.clipboard.writeText(value).then(
       () => {
-        alert('Copied to clipboard!');
+        alert('Copié dans le presse-papiers !');
       },
       (err) => {
-        // Copy failed - clipboard unavailable
+        // Échec de la copie : presse-papiers indisponible
       }
     );
   };

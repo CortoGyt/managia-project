@@ -18,7 +18,7 @@ export const Empty = ({ label }: Emptyprops) => {
     return (
         <div className={"h-full flex flex-col items-center justify-center"}>
             <div className={'bg-transparent'}>
-                <Image src={imageSrc} alt={"Empty"} height={"0"} width={"300"} />
+                <Image src={imageSrc} alt={"Aucun contenu"} height={"0"} width={"300"} />
                 <p className={"text-muted-foreground text-center"}>
                     {label}
                 </p>

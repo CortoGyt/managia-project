@@ -21,7 +21,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
     const fetchVideos = async () => {
       try {
         setIsLoading(true);
-        // Using useAuthFetch hook - token sent via HttpOnly cookie
+        // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<VideoResponse[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: "GET" }
@@ -32,7 +32,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
         }
 
         if (isMounted) {
-          // result.data is already an array of VideoResponse
+          // result.data est déjà un tableau de VideoResponse
           const finalData = Array.isArray(result.data) ? result.data : [];
           setVideos(finalData);
 

@@ -27,7 +27,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
 
     const fetchImages = async () => {
       try {
-        // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+        // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<ImageResponse[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/user-images/`,
           { method: "GET" }
@@ -36,7 +36,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
 
 
         if (!result.success) {
-          throw new Error(result.error || "Failed to fetch images");
+          throw new Error(result.error || "Échec du chargement des images");
         }
 
         if (isMounted) {  // Only set state if the component is still mounted
@@ -63,15 +63,15 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
   if (!hasMounted) return null;
 
   if (isLoading) {
-    return <p>Loading...</p>;
+    return <p>Chargement...</p>;
   }
 
   if (error) {
-    return <p>Error: {error}</p>;
+    return <p>Erreur : {error}</p>;
   }
 
   if (images.length === 0) {
-    return <Empty label="No images found" />;
+    return <Empty label="Aucune image trouvée" />;
   }
 // eslint-disable-next-line @next/next/no-img-element
   return (
