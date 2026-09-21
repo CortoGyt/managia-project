@@ -48,7 +48,7 @@ const FormateurSessionsManagement: React.FC = () => {
           setTemplates([]);
         }
       } catch (err) {
-        console.error('Failed to fetch templates:', err);
+        console.error('Échec du chargement des templates :', err);
         setTemplates([]);
       } finally {
         setLoadingTemplates(false);
@@ -75,7 +75,7 @@ const FormateurSessionsManagement: React.FC = () => {
           setSessions([]);
         }
       } catch (err) {
-        console.error('Failed to fetch sessions:', err);
+        console.error('Échec du chargement des sessions :', err);
         setSessions([]);
       } finally {
         setLoadingSessions(false);
@@ -344,7 +344,7 @@ const CloneFormateurTemplateForm: React.FC<CloneFormateurTemplateFormProps> = ({
         description: description.trim() || undefined,
       });
     } catch (err) {
-      console.error('Submit error:', err);
+      console.error("Erreur lors de l'envoi :", err);
     } finally {
       setIsSubmitting(false);
     }
@@ -479,7 +479,7 @@ const EditSessionForm: React.FC<EditSessionFormProps> = ({
         status,
       });
     } catch (err) {
-      console.error('Submit error:', err);
+      console.error("Erreur lors de l'envoi :", err);
     } finally {
       setIsSubmitting(false);
     }

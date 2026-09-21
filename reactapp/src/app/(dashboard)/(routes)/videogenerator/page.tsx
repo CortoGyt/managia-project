@@ -114,7 +114,7 @@ const VideoGeneratorPage = () => {
             return { videoUrl: data.video_url || data.public_id, headers: result.headers };
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de la vidéo.';
-            console.error('Video generation error:', error);
+            console.error("Erreur de génération de la vidéo :", error);
             return { videoUrl: null, errorMessage };
         }
     };

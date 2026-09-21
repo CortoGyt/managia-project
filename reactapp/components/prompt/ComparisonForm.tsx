@@ -144,7 +144,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue. Veuillez réessayer.';
       setError(errorMessage);
-      console.error('Comparison submission error:', error);
+      console.error("Erreur lors de l'envoi de la comparaison :", error);
     }
   };
 

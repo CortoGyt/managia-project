@@ -32,7 +32,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
   const authFetch = useAuthFetch();
   const pathname = usePathname();
 
-  console.log('[AvailableModelsProvider] Mounted, pathname:', pathname);
+  console.log('[AvailableModelsProvider] Monté, pathname :', pathname);
 
   const fetchAvailableModels = useCallback(async () => {
     try {
@@ -45,16 +45,16 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
         }
       );
 
-      console.log('[AvailableModelsContext] Fetch result:', result);
+      console.log('[AvailableModelsContext] Résultat de la récupération :', result);
 
       if (result.success && result.data) {
-        console.log('[AvailableModelsContext] Setting availableModels to:', result.data);
+        console.log('[AvailableModelsContext] availableModels défini à :', result.data);
         setAvailableModels(result.data);
         setHasFetched(true); // Marque la récupération comme réussie
       } else {
         // Réponse en échec : on ne marque pas la récupération comme faite
         // On la traite comme un état de chargement (les routes restent affichées)
-        console.log('[AvailableModelsContext] Fetch failed or no data, resetting to empty');
+        console.log('[AvailableModelsContext] Échec de la récupération ou aucune donnée, remise à vide');
         setAvailableModels({});
         setHasFetched(false);
       }
@@ -62,7 +62,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
       // En cas d'erreur, on ne marque pas la récupération comme faite
       // On la traite comme un état de chargement (les routes restent affichées)
       // Cela évite qu'une panne réseau passagère masque définitivement les routes
-      console.log('[AvailableModelsContext] Fetch error:', error);
+      console.log('[AvailableModelsContext] Erreur de récupération :', error);
       setAvailableModels({});
       setHasFetched(false);
     } finally {
@@ -78,10 +78,10 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
                        pathname?.includes('/auth/') ||
                        pathname?.includes('/landing');
 
-    console.log('[AvailableModelsContext] useEffect triggered, pathname:', pathname, 'isAuthPage:', isAuthPage);
+    console.log('[AvailableModelsContext] useEffect déclenché, pathname :', pathname, 'isAuthPage :', isAuthPage);
 
     if (!isAuthPage) {
-      console.log('[AvailableModelsContext] Calling fetchAvailableModels()');
+      console.log('[AvailableModelsContext] Appel de fetchAvailableModels()');
       fetchAvailableModels();
     } else {
       // Sur les pages d'authentification, on termine simplement le chargement avec une liste vide

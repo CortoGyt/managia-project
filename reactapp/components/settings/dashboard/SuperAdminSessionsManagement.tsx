@@ -77,7 +77,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
           setAvailableModels(models);
         }
       } catch (err) {
-        console.error('Failed to fetch models:', err);
+        console.error('Échec du chargement des modèles IA :', err);
       }
     };
 
@@ -124,7 +124,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
           }
         }
       } catch (err) {
-        console.error('Failed to fetch organizations:', err);
+        console.error('Échec du chargement des organismes :', err);
       }
     };
 
@@ -158,7 +158,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
           setSelectedModelsForCreate([]);
         }
       } catch (err) {
-        console.error('Failed to fetch org preferences:', err);
+        console.error("Échec du chargement des préférences de l'organisme :", err);
         setOrgAllowedModels([]);
         setSelectedModelsForCreate([]);
       } finally {
@@ -181,7 +181,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
           setFormaturs(result.data);
         }
       } catch (err) {
-        console.error('Failed to fetch formaturs:', err);
+        console.error('Échec du chargement des formateurs :', err);
       }
     };
 

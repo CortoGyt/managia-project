@@ -40,7 +40,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
         onAdminLinked();
       }
     } catch (err) {
-      console.error("Error adding admin:", err);
+      console.error("Erreur lors de l'ajout de l'administrateur :", err);
     }
   };
 

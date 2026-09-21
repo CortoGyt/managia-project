@@ -90,7 +90,7 @@ const AdminSessionsManagement: React.FC = () => {
           setFormaturs(result.data);
         }
       } catch (err) {
-        console.error('Failed to fetch formaturs:', err);
+        console.error('Échec du chargement des formateurs :', err);
       }
     };
 
@@ -115,7 +115,7 @@ const AdminSessionsManagement: React.FC = () => {
           setAvailableModels(models);
         }
       } catch (err) {
-        console.error('Failed to fetch models:', err);
+        console.error('Échec du chargement des modèles IA :', err);
       }
     };
 

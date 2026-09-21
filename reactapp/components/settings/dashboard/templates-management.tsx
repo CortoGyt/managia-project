@@ -64,7 +64,7 @@ const TemplatesManagement: React.FC = () => {
           }
         }
       } catch (err) {
-        console.error('Failed to fetch organizations:', err);
+        console.error('Échec du chargement des organismes :', err);
       }
     };
 
@@ -87,7 +87,7 @@ const TemplatesManagement: React.FC = () => {
           setAvailableModels(models);
         }
       } catch (err) {
-        console.error('Failed to fetch models:', err);
+        console.error('Échec du chargement des modèles IA :', err);
       }
     };
 

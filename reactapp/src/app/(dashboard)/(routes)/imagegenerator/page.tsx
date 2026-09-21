@@ -111,7 +111,7 @@ const ImageGeneratorPage = () => {
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de l\'image.';
-            console.error('Image generation error:', error);
+            console.error("Erreur de génération de l'image :", error);
             return { imageUrl: null, errorMessage };
         }
     };
