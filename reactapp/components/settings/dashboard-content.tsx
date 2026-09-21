@@ -28,7 +28,7 @@ const Dashboard: React.FC = () => {
     }
   }, [user, fetchUserData]);
 
-  if (!user) return <p>Loading...</p>;
+  if (!user) return <p>Chargement...</p>;
 
   const renderContent = () => {
     switch (section) {
@@ -63,38 +63,38 @@ const Dashboard: React.FC = () => {
       <nav className="grid gap-4 text-sm text-muted-foreground">
         {user.roles.includes('SuperAdmin') && (
           <>
-            <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
-            <Link href="?section=sessions-management" className="hover:font-semibold">Gestion Sessions</Link>
+            <Link href="?section=general" className="hover:font-semibold">Général</Link>
+            <Link href="?section=sessions" className="hover:font-semibold">Liste des Sessions</Link>
+            <Link href="?section=sessions-management" className="hover:font-semibold">Gestion des Sessions</Link>
             <Link href="?section=templates" className="hover:font-semibold">Gestion des Templates</Link>
-            <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="/users" className="hover:font-semibold">Gestion des Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="/organizations" className="hover:font-semibold">Gestion des Organismes</Link>
-            <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles</Link>
-            <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
+            <Link href="?section=configuration-models" className="hover:font-semibold">Configuration des Modèles IA</Link>
+            <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles IA</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}
         {user.roles.includes('Admin') && (
           <>
-            <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
-            <Link href="?section=sessions-management-admin" className="hover:font-semibold">Gestion Sessions</Link>
+            <Link href="?section=general" className="hover:font-semibold">Général</Link>
+            <Link href="?section=sessions" className="hover:font-semibold">Liste des Sessions</Link>
+            <Link href="?section=sessions-management-admin" className="hover:font-semibold">Gestion des Sessions</Link>
             <Link href="?section=templates" className="hover:font-semibold">Gestion des Templates</Link>
-            <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="/users" className="hover:font-semibold">Gestion des Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=support" className="hover:font-semibold">Support</Link>
-            <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles</Link>
+            <Link href="?section=model-allocation" className="hover:font-semibold">Allocation des Modèles IA</Link>
             <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}
         {user.roles.includes('Formateur') && (
           <>
-            <Link href="?section=general" className="hover:font-semibold">General</Link>
-            <Link href="?section=sessions" className="hover:font-semibold">Liste Sessions</Link>
-            <Link href="/users" className="hover:font-semibold">Gestion Utilisateurs</Link>
+            <Link href="?section=general" className="hover:font-semibold">Général</Link>
+            <Link href="?section=sessions" className="hover:font-semibold">Liste des Sessions</Link>
+            <Link href="/users" className="hover:font-semibold">Gestion des Utilisateurs</Link>
             <Link href="?section=groups" className="hover:font-semibold">Gestion des Groupes</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=support" className="hover:font-semibold">Support</Link>
@@ -103,10 +103,10 @@ const Dashboard: React.FC = () => {
         )}
         {user.roles.includes('Formé') && (
           <>
-            <Link href="?section=general" className="hover:font-semibold">General</Link>
+            <Link href="?section=general" className="hover:font-semibold">Général</Link>
             <Link href="?section=usage" className="hover:font-semibold">Consommation</Link>
             <Link href="?section=support" className="hover:font-semibold">Support</Link>
-            <Link href="?section=advanced" className="hover:font-semibold">Advanced</Link>
+            <Link href="?section=advanced" className="hover:font-semibold">Paramètres Avancés</Link>
           </>
         )}
       </nav>

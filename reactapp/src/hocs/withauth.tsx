@@ -11,13 +11,13 @@ export default function withAuth<P extends WithAuthProps>(WrappedComponent: Comp
     useEffect(() => {
       const checkTokenValidity = async () => {
         try {
-          // Try to fetch user info to validate the session
+          // Tente de récupérer les informations de l'utilisateur pour valider la session
           const result = await authFetch(
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`,
             { method: 'GET' }
           );
 
-          // If result is null, it means authFetch handled a 401 and redirected
+          // Si le résultat est null, authFetch a géré une erreur 401 et redirigé
           if (result === null) {
             Router.replace('/sign-in');
           }

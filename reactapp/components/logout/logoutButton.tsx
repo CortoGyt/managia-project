@@ -19,21 +19,21 @@ const LogoutButton = () => {
 
   const logout = async () => {
     try {
-      // ✅ Call logout endpoint to clear HttpOnly cookie
+      // ✅ Appelle l'endpoint de déconnexion pour effacer le cookie HttpOnly
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/logout`, {
         method: 'GET',
-        credentials: 'include', // Send HttpOnly cookie
+        credentials: 'include', // Envoie le cookie HttpOnly
       });
 
       if (!response.ok) {
-        // Logout request failed
+        // Échec de la requête de déconnexion
       }
     } catch (error) {
-      // Error during logout
+      // Erreur pendant la déconnexion
     } finally {
-      // Clear user context before redirecting
+      // Efface le contexte utilisateur avant la redirection
       setUser(null);
-      // Redirect to login regardless of API response
+      // Redirige vers la connexion quelle que soit la réponse de l'API
       router.push('/sign-in');
     }
   };
@@ -61,7 +61,7 @@ const LogoutButton = () => {
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
       pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save('prompts.pdf');
+      pdf.save('requetes.pdf');
     }
     setIsModalOpen(false);
     setShouldFetch(false); // Arrêtez le fetch après le téléchargement
@@ -81,7 +81,7 @@ const LogoutButton = () => {
       >
         <div className={'flex items-center text-center font-semibold'}>
           <div className={'flex p-1'}>
-            <span>Log out</span>
+            <span>Déconnexion</span>
           </div>
           <div className={'mr-1 flex text-red-500'}>
             <FaSignOutAlt />

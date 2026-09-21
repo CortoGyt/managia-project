@@ -122,7 +122,7 @@ export const SwipeCarousel = () => {
         >
           <CardImages imgIndex={imgIndex}/>
         </motion.div>
-        <div className="text-center text-gray-600 mt-0 pt-0">(clique au centre de l&apos;image pour découvrir la
+        <div className="text-center text-gray-600 mt-0 pt-0">(cliquez au centre de l&apos;image pour découvrir la
           réponse)
         </div>
         <Dots imgIndex={imgIndex} setImgIndex={setImgIndex}/>

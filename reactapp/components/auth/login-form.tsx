@@ -50,23 +50,23 @@ const LoginForm = () => {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: params,
-        credentials: 'include', // ✅ Send/receive HttpOnly cookie
+        credentials: 'include', // ✅ Envoie/reçoit le cookie HttpOnly
       });
 
       if (response.ok) {
-        // ✅ Token is now in HttpOnly cookie - no need to store in localStorage
-        // The cookie will be automatically sent with subsequent requests via credentials: 'include'
+        // ✅ Le jeton est désormais dans un cookie HttpOnly : inutile de le stocker dans localStorage
+        // Le cookie sera envoyé automatiquement avec les requêtes suivantes grâce à credentials: 'include'
 
-        // ✅ IMPORTANT: Fetch user data immediately after login so UserContext is updated with new user's roles
+        // ✅ IMPORTANT : récupère les données de l'utilisateur juste après la connexion pour que UserContext soit mis à jour avec ses rôles
         await fetchUserData();
 
         router.push("/dashboard");
       } else {
         const result = await response.json();
-        setError(result.detail || result.message || "An error occurred. Please try again.");
+        setError(result.detail || result.message || "Une erreur est survenue. Veuillez réessayer.");
       }
     } catch (err) {
-      setError("An error occurred. Please try again.");
+      setError("Une erreur est survenue. Veuillez réessayer.");
     } finally {
       setLoading(false);
     }
@@ -75,10 +75,10 @@ const LoginForm = () => {
 
   return (
     <CardWrapper
-      label="Connecte-toi à ton compte"
+      label="Connectez-vous à votre compte"
       title="Connexion"
       backButtonHref="sign-up"
-      backButtonLabel="Don't have an account? Register here."
+      backButtonLabel="Pas encore de compte ? Inscrivez-vous ici."
     >
       <Form {...form}>
         <form
@@ -109,7 +109,7 @@ const LoginForm = () => {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-black font-semibold">Password</FormLabel>
+                  <FormLabel className="text-black font-semibold">Mot de passe</FormLabel>
                   <FormControl>
                     <Input {...field} type="password" placeholder="******" />
                   </FormControl>
@@ -118,17 +118,17 @@ const LoginForm = () => {
               )}
             />
 
-            {/* Password requirements reference */}
+            {/* Rappel des exigences du mot de passe */}
             <div className="p-2 rounded bg-gray-50 border border-gray-200">
-              <p className="text-xs font-semibold text-gray-700 mb-1">Password Requirements:</p>
+              <p className="text-xs font-semibold text-gray-700 mb-1">Exigences du mot de passe :</p>
               <ul className="text-xs text-gray-600 space-y-0.5">
-                <li>• At least 6 characters</li>
-                <li>• One uppercase letter, one lowercase letter, one digit</li>
+                <li>• Au moins 6 caractères</li>
+                <li>• Une majuscule, une minuscule et un chiffre</li>
               </ul>
             </div>
           </div>
           <Button type="submit" className="w-full font-semibold bg-black hover:bg-gradient-to-r from-emerald-600 to-blue-500 text-slate-300 hover:text-black" disabled={loading}>
-            {loading ? "Loading..." : "Login"}
+            {loading ? "Chargement..." : "Connexion"}
           </Button>
         </form>
       </Form>

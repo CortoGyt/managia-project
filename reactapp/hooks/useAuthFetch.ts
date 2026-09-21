@@ -1,5 +1,5 @@
 /**
- * Utility hook for API calls with automatic retry logic and error handling.
+ * Hook utilitaire pour les appels d'API, avec logique de nouvelle tentative automatique et gestion des erreurs.
  */
 
 'use client';
@@ -22,17 +22,17 @@ interface FetchResponse<T> {
 }
 
 /**
- * Hook for making API calls with built-in retry logic, error handling, and auth.
+ * Hook pour effectuer des appels d'API avec nouvelle tentative, gestion des erreurs et authentification intégrées.
  *
- * ✓ USES HTTPONLY COOKIES: Token is NOT accessed via JavaScript.
- * Automatically sends cookies with credentials: 'include'
+ * ✓ UTILISE DES COOKIES HTTPONLY : le jeton n'est PAS accessible via JavaScript.
+ * Envoie automatiquement les cookies avec credentials: 'include'
  *
- * Features:
- * - HttpOnly cookie support (no localStorage)
- * - Automatic retry with exponential backoff
- * - Proper error handling and logging
- * - Redirect to login on 401
- * - Type-safe responses
+ * Fonctionnalités :
+ * - Prise en charge des cookies HttpOnly (pas de localStorage)
+ * - Nouvelle tentative automatique avec attente exponentielle
+ * - Gestion correcte des erreurs et journalisation
+ * - Redirection vers la connexion en cas d'erreur 401
+ * - Réponses typées
  */
 export function useAuthFetch() {
     const router = useRouter();
@@ -49,16 +49,16 @@ export function useAuthFetch() {
                 ...fetchOptions
             } = options;
 
-            // Setup headers without token (it will be sent via HttpOnly cookie)
+            // Prépare les en-têtes sans jeton (il sera envoyé via le cookie HttpOnly)
             const headers: Record<string, string> = {};
 
-            // Only set Content-Type if body is not FormData
-            // FormData should let the browser set multipart/form-data automatically
+            // Ne définit Content-Type que si le corps n'est pas un FormData
+            // Avec un FormData, le navigateur doit définir multipart/form-data automatiquement
             if (!(fetchOptions.body instanceof FormData)) {
                 headers['Content-Type'] = 'application/json';
             }
 
-            // Merge with existing headers if provided
+            // Fusionne avec les en-têtes existants s'il y en a
             if (fetchOptions.headers) {
                 const existingHeaders = fetchOptions.headers as Record<string, string>;
                 Object.assign(headers, existingHeaders);
@@ -68,7 +68,7 @@ export function useAuthFetch() {
 
             for (let attempt = 1; attempt <= maxRetries; attempt++) {
                 try {
-                    // Create abort controller for timeout
+                    // Crée un contrôleur d'annulation pour le délai d'attente
                     const controller = new AbortController();
                     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
@@ -81,24 +81,24 @@ export function useAuthFetch() {
 
                     clearTimeout(timeoutId);
 
-                    // Extract response headers for callers who need them
-                    // NOTE: Browser normalizes all header names to lowercase per HTTP spec.
-                    // Callers must read headers using lowercase keys: result.headers?.['x-budget-remaining']
-                    // NOT result.headers?.['X-Budget-Remaining'] — the latter will be undefined.
+                    // Extrait les en-têtes de la réponse pour les appelants qui en ont besoin
+                    // NOTE : le navigateur normalise tous les noms d'en-têtes en minuscules, conformément à la spécification HTTP.
+                    // Les appelants doivent lire les en-têtes avec des clés en minuscules : result.headers?.['x-budget-remaining']
+                    // et NON result.headers?.['X-Budget-Remaining'] : cette dernière vaudra undefined.
                     const responseHeaders = Object.fromEntries(response.headers.entries());
 
-                    // Handle authentication errors
+                    // Gère les erreurs d'authentification
                     if (response.status === 401) {
                         router.push('/sign-in');
                         return {
                             success: false,
-                            error: 'Unauthorized',
+                            error: 'Non autorisé',
                             status: 401,
                             headers: responseHeaders
                         };
                     }
 
-                    // Don't retry 4xx errors (except 429 - too many requests)
+                    // Ne relance pas les erreurs 4xx (sauf 429 : trop de requêtes)
                     if (response.status >= 400 && response.status < 500 && response.status !== 429) {
                         const errorData = await response.json().catch(() => ({}));
                         return {
@@ -109,7 +109,7 @@ export function useAuthFetch() {
                         };
                     }
 
-                    // Success or retryable error
+                    // Succès ou erreur pouvant être relancée
                     if (response.ok) {
                         const data = await response.json();
                         return {
@@ -120,7 +120,7 @@ export function useAuthFetch() {
                         };
                     }
 
-                    // 5xx or 429 errors - retry
+                    // Erreurs 5xx ou 429 : nouvelle tentative
                     if (attempt < maxRetries) {
                         const delay = Math.pow(2, attempt - 1) * retryDelay;
                         await new Promise(resolve => setTimeout(resolve, delay));
@@ -137,15 +137,15 @@ export function useAuthFetch() {
                 } catch (error) {
                     lastError = error instanceof Error ? error : new Error(String(error));
 
-                    // Don't retry on abort (user cancelled or timeout)
+                    // Ne relance pas en cas d'annulation (annulé par l'utilisateur ou délai dépassé)
                     if (lastError.name === 'AbortError') {
                         return {
                             success: false,
-                            error: 'Request timeout'
+                            error: "Délai d'attente dépassé"
                         };
                     }
 
-                    // Retry on network errors
+                    // Relance en cas d'erreur réseau
                     if (attempt < maxRetries) {
                         const delay = Math.pow(2, attempt - 1) * retryDelay;
                         await new Promise(resolve => setTimeout(resolve, delay));
@@ -154,14 +154,14 @@ export function useAuthFetch() {
 
                     return {
                         success: false,
-                        error: lastError.message || 'Network error'
+                        error: lastError.message || 'Erreur réseau'
                     };
                 }
             }
 
             return {
                 success: false,
-                error: lastError?.message || 'Unknown error'
+                error: lastError?.message || 'Erreur inconnue'
             };
         },
         [router]
@@ -171,10 +171,10 @@ export function useAuthFetch() {
 }
 
 /**
- * Helper function for one-off API calls without a component.
- * Use the hook (`useAuthFetch`) in React components instead.
+ * Fonction utilitaire pour des appels d'API ponctuels en dehors d'un composant.
+ * Dans les composants React, utilisez plutôt le hook (`useAuthFetch`).
  *
- * ✓ USES HTTPONLY COOKIES: Token is automatically sent via secure cookies
+ * ✓ UTILISE DES COOKIES HTTPONLY : le jeton est envoyé automatiquement via des cookies sécurisés
  */
 export async function apiFetch<T,>(
     url: string,
@@ -182,18 +182,18 @@ export async function apiFetch<T,>(
 ): Promise<FetchResponse<T>> {
     const { maxRetries = 3, retryDelay = 1000, ...fetchOptions } = options;
 
-    // No need to get token from localStorage - it's in HttpOnly cookie and
-    // will be automatically sent when credentials: 'include' is set
+    // Inutile de récupérer le jeton depuis localStorage : il est dans le cookie HttpOnly et
+    // sera envoyé automatiquement dès que credentials: 'include' est défini
 
     const headers: Record<string, string> = {};
 
-    // Only set Content-Type if body is not FormData
-    // FormData should let the browser set multipart/form-data automatically
+    // Ne définit Content-Type que si le corps n'est pas un FormData
+    // Avec un FormData, le navigateur doit définir multipart/form-data automatiquement
     if (!(fetchOptions.body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';
     }
 
-    // Merge with existing headers if provided
+    // Fusionne avec les en-têtes existants s'il y en a
     if (fetchOptions.headers) {
         const existingHeaders = fetchOptions.headers as Record<string, string>;
         Object.assign(headers, existingHeaders);
@@ -215,7 +215,7 @@ export async function apiFetch<T,>(
             if (response.status === 401) {
                 return {
                     success: false,
-                    error: 'Unauthorized',
+                    error: 'Non autorisé',
                     status: 401
                 };
             }
@@ -239,7 +239,7 @@ export async function apiFetch<T,>(
             if (attempt === maxRetries) {
                 return {
                     success: false,
-                    error: error instanceof Error ? error.message : 'Network error'
+                    error: error instanceof Error ? error.message : 'Erreur réseau'
                 };
             }
             await new Promise(resolve =>
@@ -248,5 +248,5 @@ export async function apiFetch<T,>(
         }
     }
 
-    return { success: false, error: 'Unknown error' };
+    return { success: false, error: 'Erreur inconnue' };
 }

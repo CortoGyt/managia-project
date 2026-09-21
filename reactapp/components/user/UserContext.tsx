@@ -15,7 +15,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const fetchUserData = useCallback(async () => {
 
     try {
-      // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+      // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<User>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
         method: 'GET',
       });
@@ -26,30 +26,30 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(null);
       }
     } catch (error) {
-      setUser(null); // Optionally reset user to null on error
+      setUser(null); // Réinitialise éventuellement l'utilisateur à null en cas d'erreur
     }
   }, [authFetch]);
 
   useEffect(() => {
-    // Skip fetching user data on auth pages (login, signup, password reset, etc.)
-    // These pages don't require user context and would cause 401 errors
+    // Ne charge pas les données utilisateur sur les pages d'authentification (connexion, inscription, réinitialisation du mot de passe, etc.)
+    // Ces pages n'ont pas besoin du contexte utilisateur et provoqueraient des erreurs 401
     const isAuthPage = pathname?.includes('/sign-in') ||
                        pathname?.includes('/sign-up') ||
                        pathname?.includes('/auth/') ||
                        pathname?.includes('/landing');
 
-    // Only fetch if: (1) not on auth page AND (2) user data not already loaded
-    // This ensures a single fetch on mount, plus explicit refetch on login (in login-form.tsx)
-    // prevents unnecessary refetches on every route navigation
+    // Ne charge que si : (1) on n'est pas sur une page d'authentification ET (2) les données utilisateur ne sont pas déjà chargées
+    // Cela garantit un seul chargement au montage, plus un rechargement explicite à la connexion (dans login-form.tsx),
+    // et évite des rechargements inutiles à chaque navigation
     if (!isAuthPage && !user) {
       fetchUserData().then(r => r);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  // Memoize context value to prevent unnecessary re-renders of all consumers
-  // setUser and fetchUserData are stable (returned by useState and useCallback respectively)
-  // so this only re-creates the object when user changes (login/logout)
+  // Mémorise la valeur du contexte pour éviter des rendus inutiles de tous les consommateurs
+  // setUser et fetchUserData sont stables (renvoyés respectivement par useState et useCallback),
+  // donc l'objet n'est recréé que lorsque user change (connexion/déconnexion)
   const contextValue = useMemo(
     () => ({ user, setUser, fetchUserData }),
     [user, setUser, fetchUserData]
@@ -65,7 +65,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 export const useUser = () => {
   const context = useContext(UserContext);
   if (context === undefined) {
-    throw new Error('useUser must be used within a UserProvider');
+    throw new Error('useUser doit être utilisé dans un UserProvider');
   }
   return context;
 };

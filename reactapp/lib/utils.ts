@@ -6,29 +6,29 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Convert a datetime-local input value to UTC ISO string for backend.
+ * Convertit la valeur d'un champ datetime-local en chaîne ISO UTC pour le backend.
  *
- * WHY THIS IS NEEDED:
- * The HTML datetime-local input element returns a naive datetime string
- * (e.g., "2026-07-31T11:00") with NO timezone offset.
+ * POURQUOI C'EST NÉCESSAIRE :
+ * L'élément HTML datetime-local renvoie une chaîne de date « naïve »
+ * (ex. : "2026-07-31T11:00") SANS décalage horaire.
  *
- * Per HTML spec, this string is interpreted by the browser as LOCAL time.
- * When we pass it directly to the backend, Pydantic's datetime parser defaults
- * to treating naive ISO strings as UTC, causing a mismatch:
- *   - User selects 11:00 CEST (their local time)
- *   - Input gives "2026-07-31T11:00" (no offset)
- *   - Backend receives this and assumes it's UTC, storing as wrong time
+ * Selon la spécification HTML, cette chaîne est interprétée par le navigateur comme une heure LOCALE.
+ * Si on la transmet telle quelle au backend, l'analyseur de dates de Pydantic traite par défaut
+ * les chaînes ISO naïves comme de l'UTC, ce qui provoque un décalage :
+ *   - L'utilisateur sélectionne 11:00 CEST (son heure locale)
+ *   - Le champ fournit "2026-07-31T11:00" (sans décalage)
+ *   - Le backend reçoit cette valeur, la suppose en UTC et enregistre une heure erronée
  *
- * SOLUTION:
- * This utility converts the local datetime string to UTC before sending:
- *   - new Date(localString) correctly interprets as LOCAL time (per spec)
- *   - .toISOString() converts to UTC with the Z suffix
- *   - Backend receives "2026-07-31T09:00:00Z" (correct UTC time)
+ * SOLUTION :
+ * Cet utilitaire convertit la chaîne de date locale en UTC avant l'envoi :
+ *   - new Date(localString) l'interprète correctement comme une heure LOCALE (selon la spécification)
+ *   - .toISOString() la convertit en UTC avec le suffixe Z
+ *   - Le backend reçoit "2026-07-31T09:00:00Z" (heure UTC correcte)
  *
- * @param localDatetimeValue - Raw string from datetime-local input (e.g., "2026-07-31T11:00")
- * @returns ISO 8601 UTC string with Z suffix (e.g., "2026-07-31T09:00:00.000Z")
+ * @param localDatetimeValue - Chaîne brute issue du champ datetime-local (ex. : "2026-07-31T11:00")
+ * @returns Chaîne ISO 8601 en UTC avec le suffixe Z (ex. : "2026-07-31T09:00:00.000Z")
  *
- * @see isoStringToLocalDatetimeInputValue - Inverse operation (UTC→Local)
+ * @see isoStringToLocalDatetimeInputValue - Opération inverse (UTC → local)
  */
 export function localDatetimeInputToISOString(localDatetimeValue: string): string {
   if (!localDatetimeValue) {
@@ -38,28 +38,28 @@ export function localDatetimeInputToISOString(localDatetimeValue: string): strin
 }
 
 /**
- * Convert a UTC ISO string (from backend) to local datetime-local input format.
+ * Convertit une chaîne ISO UTC (issue du backend) au format d'un champ datetime-local.
  *
- * SYMMETRIC INVERSE of localDatetimeInputToISOString().
+ * INVERSE SYMÉTRIQUE de localDatetimeInputToISOString().
  *
- * WHY THIS IS NEEDED:
- * When pre-filling a datetime-local input with data from the backend (e.g., editing
- * an existing session), we have a UTC ISO string (e.g., "2026-07-31T09:00:00Z").
+ * POURQUOI C'EST NÉCESSAIRE :
+ * Lors du pré-remplissage d'un champ datetime-local avec des données du backend (ex. : modification
+ * d'une session existante), on dispose d'une chaîne ISO UTC (ex. : "2026-07-31T09:00:00Z").
  *
- * If we just slice this string (toISOString().slice(0, 16)), we get the UTC components
- * displayed as if they were local time — wrong by the browser's timezone offset.
+ * Si l'on se contente de tronquer cette chaîne (toISOString().slice(0, 16)), on obtient les composantes UTC
+ * affichées comme si c'étaient des heures locales : c'est faux du décalage horaire du navigateur.
  *
- * SOLUTION:
- * This utility uses LOCAL date getters (getFullYear, getMonth, etc.) to extract
- * the LOCAL time components from the UTC timestamp, then formats for datetime-local:
- *   - new Date("2026-07-31T09:00:00Z") parses as UTC
- *   - .getHours() returns the LOCAL hour (e.g., 11 if browser is CEST = UTC+2)
- *   - Formatted string "2026-07-31T11:00" is correct for datetime-local input
+ * SOLUTION :
+ * Cet utilitaire utilise les accesseurs de date LOCAUX (getFullYear, getMonth, etc.) pour extraire
+ * les composantes de l'heure LOCALE à partir de l'horodatage UTC, puis les formate pour datetime-local :
+ *   - new Date("2026-07-31T09:00:00Z") est analysé comme de l'UTC
+ *   - .getHours() renvoie l'heure LOCALE (ex. : 11 si le navigateur est en CEST = UTC+2)
+ *   - La chaîne formatée "2026-07-31T11:00" est correcte pour un champ datetime-local
  *
- * @param isoString - UTC ISO 8601 string from backend (e.g., "2026-07-31T09:00:00Z")
- * @returns Local datetime-local format string (e.g., "2026-07-31T11:00")
+ * @param isoString - Chaîne ISO 8601 UTC issue du backend (ex. : "2026-07-31T09:00:00Z")
+ * @returns Chaîne au format datetime-local, en heure locale (ex. : "2026-07-31T11:00")
  *
- * @see localDatetimeInputToISOString - Inverse operation (Local→UTC)
+ * @see localDatetimeInputToISOString - Opération inverse (local → UTC)
  */
 export function isoStringToLocalDatetimeInputValue(isoString: string): string {
   if (!isoString) return ""
@@ -73,17 +73,17 @@ export function isoStringToLocalDatetimeInputValue(isoString: string): string {
 }
 
 /**
- * Check if a session is actually over by comparing its end_time to the current time.
+ * Vérifie si une session est réellement terminée en comparant son end_time à l'heure actuelle.
  *
- * This function considers a session "over" if:
- * 1. Its status is explicitly set to 'Terminé', OR
- * 2. The current time is after the session's end_time
+ * Cette fonction considère une session comme « terminée » si :
+ * 1. Son statut est explicitement 'Terminé', OU
+ * 2. L'heure actuelle est postérieure à l'end_time de la session
  *
- * This ensures proper status display even if the backend hasn't yet updated
- * the status field automatically.
+ * Cela garantit un affichage correct du statut même si le backend n'a pas encore mis à jour
+ * automatiquement le champ status.
  *
- * @param session - The Session object with end_time and status fields
- * @returns true if the session is over, false otherwise
+ * @param session - L'objet Session avec les champs end_time et status
+ * @returns true si la session est terminée, false sinon
  */
 export function isSessionActuallyOver(session: { end_time: string; status?: string }): boolean {
   if (session.status === 'Terminé') {

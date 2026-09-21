@@ -22,7 +22,7 @@ export const LandingHero = () => {
                 <div className={"text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-emerald-600 transition-colors duration-300 p-4 m-4 w-full"}>
                     <TypewriterComponent
                         options={{
-                            strings: ["former vos équipes à l’IA", "développer vos compétences en IA", "le Reinforcement Learning à votre porté", "le Prompt engineering au bout des doigts"],
+                            strings: ["former vos équipes à l’IA", "développer vos compétences en IA", "l’apprentissage par renforcement à votre portée", "l’ingénierie de requêtes au bout des doigts"],
                             autoStart: true,
                             loop: true,
                             deleteSpeed: "natural",

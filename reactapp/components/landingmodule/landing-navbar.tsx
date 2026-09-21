@@ -14,7 +14,7 @@ export const LandingNavbar = () => {
         <div className="mt-4">
           <Link href={isSignedIn ? "/dashboard" : "/sign-in"}>
             <Button variant="premium" className="md:text-lg p-4 md:p-6 text-[#dddee2] rounded-full font-semibold ">
-              Connecte-toi
+              Connectez-vous
             </Button>
           </Link>
         </div>

@@ -15,9 +15,9 @@ export const RegisterSchema = z.object({
 
 export const LoginSchema = z.object({
     email: z.string().email({
-        message: "Please enter a valid email address"
+        message: "Veuillez saisir une adresse email valide"
     }),
     password: z.string().min(6, {
-        message: "Password must be at least 6 characters long"
+        message: "Le mot de passe doit contenir au moins 6 caractères"
 })
 })
