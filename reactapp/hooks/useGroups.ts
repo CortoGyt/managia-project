@@ -5,9 +5,9 @@ import { groupService } from '@/services/groupService';
 import { Group } from '@/types/group';
 
 /**
- * useGroups - Fetch and manage list of groups
+ * useGroups - Récupère et gère la liste des groupes
  *
- * @param organismId - Optional organism ID to filter groups by
+ * @param organismId - Identifiant d'organisme facultatif pour filtrer les groupes
  * @returns { groups, isLoading, error, refetch }
  */
 export function useGroups(organismId?: string) {
@@ -28,10 +28,10 @@ export function useGroups(organismId?: string) {
 }
 
 /**
- * useDeleteGroup - Delete a group and refetch list
+ * useDeleteGroup - Supprime un groupe puis recharge la liste
  *
  * @returns { deleteGroup, isDeleting, error }
- * where deleteGroup(groupId) is the mutation trigger (use without awaiting)
+ * où deleteGroup(groupId) déclenche la mutation (à utiliser sans await)
  */
 export function useDeleteGroup() {
   const queryClient = useQueryClient();
@@ -40,7 +40,7 @@ export function useDeleteGroup() {
     (groupId: string) => groupService.delete(groupId),
     {
       onSuccess: () => {
-        // Invalidate groups list so it refetches automatically
+        // Invalide la liste des groupes pour qu'elle se recharge automatiquement
         queryClient.invalidateQueries('groups');
       },
     }

@@ -23,7 +23,7 @@ export const GroupList: React.FC<GroupListProps> = ({
   const canManageMembers = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
 
   const handleDelete = async (groupId: string, groupName: string) => {
-    if (window.confirm(`Are you sure you want to delete group "${groupName}"?`)) {
+    if (window.confirm(`Êtes-vous sûr de vouloir supprimer le groupe « ${groupName} » ?`)) {
       try {
         await deleteGroup(groupId);
       } catch (err) {
@@ -32,32 +32,32 @@ export const GroupList: React.FC<GroupListProps> = ({
   };
 
   if (isLoading) {
-    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Loading groups...</div>;
+    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Chargement des groupes...</div>;
   }
 
   if (error) {
     return (
       <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded text-red-800 dark:text-red-300">
-        <p>Error loading groups: {error instanceof Error ? error.message : 'Unknown error'}</p>
+        <p>Erreur lors du chargement des groupes : {error instanceof Error ? error.message : 'Erreur inconnue'}</p>
       </div>
     );
   }
 
   if (!groups || groups.length === 0) {
-    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">No groups found</div>;
+    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Aucun groupe trouvé</div>;
   }
 
   return (
     <div className="p-4">
-      <h2 className="text-xl font-bold mb-4 dark:text-white">Groups</h2>
+      <h2 className="text-xl font-bold mb-4 dark:text-white">Groupes</h2>
 
       <div className="overflow-x-auto border dark:border-gray-700 rounded">
         <table className="w-full dark:bg-gray-900">
           <thead className="bg-gray-100 dark:bg-gray-800 border-b dark:border-gray-700">
             <tr>
-              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Name</th>
-              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Organization</th>
-              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Members</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Nom</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Organisme</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Membres</th>
               <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Actions</th>
             </tr>
           </thead>
@@ -74,7 +74,7 @@ export const GroupList: React.FC<GroupListProps> = ({
                         onClick={() => onManageMembers(group.id)}
                         className="px-2 py-1 text-xs bg-green-500 text-white rounded hover:bg-green-600"
                       >
-                        Manage Members
+                        Gérer les membres
                       </button>
                     )}
                     {canDelete && (
@@ -83,7 +83,7 @@ export const GroupList: React.FC<GroupListProps> = ({
                         disabled={isDeleting}
                         className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50"
                       >
-                        {isDeleting ? 'Deleting...' : 'Delete'}
+                        {isDeleting ? 'Suppression...' : 'Supprimer'}
                       </button>
                     )}
                   </div>
