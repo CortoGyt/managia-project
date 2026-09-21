@@ -42,17 +42,17 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
 
   const handleSubmit = useCallback(async () => {
     if (!hasOrgContext) {
-      setError("No organization context available");
+      setError("Aucun organisme associé à cet utilisateur");
       return;
     }
 
     if (!nom.trim()) {
-      setError("Nom is required");
+      setError("Le nom est obligatoire");
       return;
     }
 
     if (!prenom.trim()) {
-      setError("Prénom is required");
+      setError("Le prénom est obligatoire");
       return;
     }
 
@@ -78,15 +78,15 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
 
       if (response.success) {
         setIsSuccess(true);
-        // Brief success state before calling callback
+        // Bref état de succès avant l'appel du callback
         setTimeout(() => {
           onSuccess();
         }, 800);
       } else {
-        setError(response.error || "Failed to create formateur");
+        setError(response.error || "Échec de la création du formateur");
       }
     } catch (err: any) {
-      setError(err.message || "Error creating formateur");
+      setError(err.message || "Erreur lors de la création du formateur");
     } finally {
       setIsSubmitting(false);
     }
@@ -95,7 +95,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <Card className="w-full max-w-md mx-4 p-6">
-        {/* Header */}
+        {/* En-tête */}
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-semibold">Créer Formateur</h2>
           <button
@@ -115,7 +115,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
           </div>
         ) : (
           <>
-            {/* Email (read-only) */}
+            {/* Email (lecture seule) */}
             <div className="mb-4">
               <label className="block text-sm font-medium mb-1">Email</label>
               <Input
@@ -126,7 +126,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               />
             </div>
 
-            {/* Nom (required) */}
+            {/* Nom (obligatoire) */}
             <div className="mb-4">
               <label className="block text-sm font-medium mb-1">Nom <span className="text-red-500">*</span></label>
               <Input
@@ -137,7 +137,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               />
             </div>
 
-            {/* Prénom (required) */}
+            {/* Prénom (obligatoire) */}
             <div className="mb-4">
               <label className="block text-sm font-medium mb-1">Prénom <span className="text-red-500">*</span></label>
               <Input
@@ -148,10 +148,10 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               />
             </div>
 
-            {/* Organization (read-only display) */}
+            {/* Organisme (affichage en lecture seule) */}
             <div className="mb-4">
               <label className="block text-sm font-medium mb-1">
-                Organisation
+                Organisme
               </label>
               {hasOrgContext ? (
                 <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-700 dark:text-gray-300">
@@ -159,12 +159,12 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
                 </div>
               ) : (
                 <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-500 dark:text-gray-400">
-                  No organization context
+                  Aucun organisme associé
                 </div>
               )}
             </div>
 
-            {/* Role (editable select) */}
+            {/* Rôle (liste modifiable) */}
             <div className="mb-6">
               <label className="block text-sm font-medium mb-1">Rôle</label>
               <Select value={selectedRole} onValueChange={setSelectedRole}>
@@ -178,18 +178,18 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               </Select>
             </div>
 
-            {/* Defensive message if no org context */}
+            {/* Message de protection si aucun organisme n'est associé */}
             {!hasOrgContext && (
               <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md flex gap-2">
                 <AlertCircle size={16} className="text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
                 <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                  No organization context available — this user needs an organization
-                  assigned before a formateur can be created here.
+                  Aucun organisme associé : un organisme doit être affecté à cet utilisateur
+                  avant de pouvoir créer un formateur ici.
                 </p>
               </div>
             )}
 
-            {/* Error message */}
+            {/* Message d'erreur */}
             {error && (
               <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md flex gap-2">
                 <AlertCircle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
@@ -197,7 +197,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               </div>
             )}
 
-            {/* Action buttons */}
+            {/* Boutons d'action */}
             <div className="flex gap-2 justify-end">
               <Button
                 variant="outline"
