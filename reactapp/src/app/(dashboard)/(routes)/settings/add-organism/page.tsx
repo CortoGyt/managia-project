@@ -176,7 +176,7 @@ const AddOrganismePage: React.FC = () => {
           {/* Nom de l'organisme */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Nom de l'organisme *
+              Nom de l&apos;organisme *
             </label>
             <Input
               type="text"
@@ -261,7 +261,7 @@ const AddOrganismePage: React.FC = () => {
               ) : (
                 <>
                   <Plus className="h-4 w-4 mr-2" />
-                  Créer l'organisme
+                  Créer l&apos;organisme
                 </>
               )}
             </Button>

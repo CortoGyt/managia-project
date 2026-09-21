@@ -52,7 +52,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
     <Card className="p-6 shadow-lg border-slate-200 dark:border-slate-800">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-5">
         <div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Administrateurs de l'organisme</h3>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Administrateurs de l&apos;organisme</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400">Sélectionnez un organisme pour afficher ses administrateurs liés ci-dessous.</p>
         </div>
 
@@ -142,7 +142,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                 </table>
               </div>
             ) : (
-              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">Aucun administrateur n'est encore lié à cet organisme.</div>
+              <div className="p-6 text-sm text-slate-600 dark:text-slate-400">Aucun administrateur n&apos;est encore lié à cet organisme.</div>
             )}
           </div>
 
@@ -173,7 +173,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
               </div>
             ) : (
               <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
-                Aucun compte administrateur non affecté disponible : créez d'abord un nouvel administrateur
+                Aucun compte administrateur non affecté disponible : créez d&apos;abord un nouvel administrateur
               </div>
             )}
           </div>

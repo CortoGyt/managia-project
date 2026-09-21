@@ -49,7 +49,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
 
       <div className="space-y-6">
         <div>
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Nom de l'organisme *</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Nom de l&apos;organisme *</label>
           <Input
             type="text"
             value={formData.nom}
@@ -115,7 +115,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Code de l'organisme *</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Code de l&apos;organisme *</label>
           <Input
             type="text"
             value={formData.org_code}
@@ -137,7 +137,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
             <div className="border-t border-slate-200 dark:border-slate-700 pt-6" />
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <h4 className="font-semibold text-slate-900 dark:text-slate-100">Affectation d'un administrateur (optionnel)</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-slate-100">Affectation d&apos;un administrateur (optionnel)</h4>
             </div>
 
             <div className="space-y-3 bg-slate-50 dark:bg-slate-900/30 p-4 rounded-lg">
@@ -231,7 +231,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                     className="w-full text-sm"
                   />
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    S'il est vide, le compte est créé avec un mot de passe en attente et l'utilisateur le définit via l'email de réinitialisation.
+                    S&apos;il est vide, le compte est créé avec un mot de passe en attente et l&apos;utilisateur le définit via l&apos;email de réinitialisation.
                   </p>
                 </div>
               </div>
