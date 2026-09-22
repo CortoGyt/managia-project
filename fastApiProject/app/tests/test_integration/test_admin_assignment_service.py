@@ -181,7 +181,7 @@ class TestOrganismeAdminService:
 
         organisme_service._link_existing_admin(org_id, admin_id)
 
-        with pytest.raises(ValueError, match="Cannot remove last admin"):
+        with pytest.raises(ValueError, match="Impossible de retirer le dernier administrateur"):
             organisme_service.remove_admin_from_org(org_id, admin_id)
 
     def test_transfer_primary_admin(self, setup_data, doc_tracker):
