@@ -18,21 +18,21 @@ logger = get_logger(__name__)
 
 def get_user_roles_from_email(email: str) -> list[str]:
     """
-    Get user roles from email only. Used by middleware to check SuperAdmin status.
-    Returns empty list if user not found.
+    Récupère les rôles d'un utilisateur à partir de son email uniquement. Utilisé par le
+    middleware pour vérifier le statut SuperAdmin. Renvoie une liste vide si introuvable.
     """
     try:
         user = user_crud.get_user_by_email(email=email)
         if user:
             return user.get("roles", [])
     except ResourceNotFoundException:
-        # Expected case: user not found (not an error, just normal lookup)
-        logger.debug(f"User not found for email lookup: {email}")
+        # Cas attendu : utilisateur introuvable (pas une erreur, simple recherche)
+        logger.debug(f"Utilisateur introuvable lors de la recherche par email : {email}")
         return []
     except Exception:
-        # INTENTIONAL: Broad catch for dependency robustness
-        # Gracefully handle unexpected errors (DB down, network issues, etc.)
-        logger.exception(f"Unexpected error fetching user roles for {email}")
+        # VOLONTAIRE : capture large pour la robustesse de la dépendance
+        # Gère proprement les erreurs inattendues (base indisponible, problèmes réseau, etc.)
+        logger.exception(f"Erreur inattendue lors de la récupération des rôles pour {email}")
         return []
 
 
@@ -41,38 +41,38 @@ def extract_token_from_request(
     token_from_header: str | None = Depends(oauth2_scheme)
 ) -> str:
     """
-    Extract JWT token from either:
-    1. Authorization header (Bearer token) - for backward compatibility
-    2. HttpOnly cookie (access_token) - recommended method
+    Extrait le jeton JWT depuis l'une des sources suivantes :
+    1. En-tête Authorization (jeton Bearer) - pour la compatibilité ascendante
+    2. Cookie HttpOnly (access_token) - méthode recommandée
 
-    Priority: Cookie > Header
+    Priorité : Cookie > En-tête
 
     Args:
-        request: FastAPI request object
-        token_from_header: Token from Authorization header (if present)
+        request: Objet requête FastAPI
+        token_from_header: Jeton depuis l'en-tête Authorization (s'il est présent)
 
     Returns:
-        str: The JWT token
+        str: Le jeton JWT
 
     Raises:
-        HTTPException: If no token found in either location
+        HTTPException: Si aucun jeton n'est trouvé dans l'une ou l'autre source
     """
-    # [OK] Priority 1: Check HttpOnly cookie (most secure)
+    # [OK] Priorité 1 : vérifie le cookie HttpOnly (le plus sûr)
     token_from_cookie = request.cookies.get("access_token")
     if token_from_cookie:
-        logger.debug("Token extracted from HttpOnly cookie")
+        logger.debug("Jeton extrait du cookie HttpOnly")
         return token_from_cookie
 
-    # [OK] Priority 2: Check Authorization header (for backward compatibility)
+    # [OK] Priorité 2 : vérifie l'en-tête Authorization (pour la compatibilité ascendante)
     if token_from_header:
-        logger.debug("Token extracted from Authorization header")
+        logger.debug("Jeton extrait de l'en-tête Authorization")
         return token_from_header
 
-    # No token found
-    logger.warning("No authentication token found in cookie or header")
+    # Aucun jeton trouvé
+    logger.warning("Aucun jeton d'authentification trouvé dans le cookie ou l'en-tête")
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="No authentication credentials provided",
+        detail="Aucun identifiant d'authentification fourni",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -101,12 +101,12 @@ async def get_current_user(
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+        detail="Impossible de valider les identifiants",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
     try:
-        # Extract token from cookie or header
+        # Extrait le jeton du cookie ou de l'en-tête
         token = extract_token_from_request(request, token_from_header)
     except HTTPException:
         raise credentials_exception
@@ -115,48 +115,48 @@ async def get_current_user(
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
         username: str = payload.get("sub")
         if username is None:
-            logger.warning("Token missing 'sub' claim")
+            logger.warning("Jeton sans la revendication 'sub'")
             raise credentials_exception
         token_data = TokenData(email=username)
     except JWTError as e:
-        logger.warning(f"Invalid JWT token: {str(e)[:50]}")  # Truncate for logging
+        logger.warning(f"Jeton JWT invalide : {str(e)[:50]}")  # Tronqué pour la journalisation
         raise credentials_exception
 
     user = user_crud.get_user_by_email(email=token_data.email)
     if user is None:
-        logger.warning(f"User not found for token: {token_data.email}")
+        logger.warning(f"Utilisateur introuvable pour le jeton : {token_data.email}")
         raise credentials_exception
 
-    logger.debug("[get_current_user] Raw user from DB:")
+    logger.debug("[get_current_user] Utilisateur brut depuis la base :")
     logger.debug(f"  - email: {user.get('email')}")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
     logger.debug(f"  - roles: {user.get('roles')}")
 
-    # Convert ObjectId fields to strings for Pydantic validation
+    # Convertit les champs ObjectId en chaînes pour la validation Pydantic
     if "_id" in user:
         user["_id"] = str(user["_id"])
     if user.get("organism_id"):
         user["organism_id"] = str(user["organism_id"])
 
-    # Remove group_id if present (Phase 1 refactoring: users no longer have direct group_id)
-    # Users belong to groups via group_db.membres relationship
+    # Retire group_id s'il est présent (refonte phase 1 : les utilisateurs n'ont plus de group_id direct)
+    # Les utilisateurs appartiennent à des groupes via la relation group_db.membres
     if "group_id" in user:
         del user["group_id"]
 
-    logger.debug("[get_current_user] After cleanup:")
+    logger.debug("[get_current_user] Après nettoyage :")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
     logger.debug(f"  - organism_id: {user.get('organism_id')} (type: {type(user.get('organism_id')).__name__})")
 
     try:
         result = UserDisplay(**user)
-        logger.debug("[OK] UserDisplay created successfully:")
+        logger.debug("[OK] UserDisplay créé avec succès :")
         logger.debug(f"  - email: {result.email}")
         logger.debug(f"  - organism_id: {result.organism_id}")
         return result
     except (ValidationError, TypeError) as e:
-        logger.error(f"Error creating UserDisplay from database user: {e}")
-        logger.debug(f"User data: {user}")
+        logger.error(f"Erreur lors de la création de UserDisplay depuis l'utilisateur en base : {e}")
+        logger.debug(f"Données utilisateur : {user}")
         raise credentials_exception
 
 
@@ -177,7 +177,7 @@ def check_user_role(current_user: UserDisplay, required_roles: list[str]):
             has_role = True
             break
     if not has_role:
-        raise HTTPException(status_code=403, detail="Access Denied: Insufficient permissions")
+        raise HTTPException(status_code=403, detail="Accès refusé : permissions insuffisantes")
 
 def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)):
     """
@@ -189,16 +189,16 @@ def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)
 
 def require_roles(*roles: str):
     """
-    Factory that returns a FastAPI dependency enforcing role-based access.
+    Fabrique qui renvoie une dépendance FastAPI imposant un accès selon le rôle.
 
-    Usage:
+    Usage :
         current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin"))
 
     Args:
-        *roles: One or more role names. The authenticated user must have at least one.
+        *roles: Un ou plusieurs noms de rôle. L'utilisateur authentifié doit en avoir au moins un.
 
     Returns:
-        A callable dependency that resolves to the authenticated UserDisplay or raises 403.
+        Une dépendance appelable qui renvoie le UserDisplay authentifié, ou lève une erreur 403.
     """
     async def role_checker(current_user: UserDisplay = Depends(get_current_user)) -> UserDisplay:
         has_role = False
@@ -209,101 +209,101 @@ def require_roles(*roles: str):
         if not has_role:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access Denied: Insufficient permissions",
+                detail="Accès refusé : permissions insuffisantes",
             )
         return current_user
 
-    # Give each closure a unique __name__ so FastAPI's dependency cache
-    # treats require_roles("Admin") and require_roles("SuperAdmin") as distinct.
+    # Donne à chaque fermeture un __name__ unique pour que le cache de dépendances de FastAPI
+    # traite require_roles("Admin") et require_roles("SuperAdmin") comme distincts.
     role_checker.__name__ = f"require_roles_{'_'.join(roles)}"
     return role_checker
 
 
 def validate_model_allowed(request: Request, model_id: str) -> None:
     """
-    Validate that the requested model is in the organization's allowed models list.
+    Vérifie que le modèle demandé figure dans la liste des modèles autorisés de l'organisme.
 
     Args:
-        request (Request): FastAPI request object with state.allowed_models
-        model_id (str): The model ID to validate
+        request (Request): Objet requête FastAPI avec state.allowed_models
+        model_id (str): L'ID du modèle à valider
 
     Raises:
-        HTTPException: 403 if model not in allowed_models
+        HTTPException: 403 si le modèle n'est pas dans allowed_models
     """
     from app.core.config import load_model_config
 
-    logger.info(f"[validate_model_allowed] Validating model: {model_id}")
+    logger.info(f"[validate_model_allowed] Validation du modèle : {model_id}")
 
     allowed_models = getattr(request.state, "allowed_models", None)
     org_id = getattr(request.state, "org_id", None)
 
-    logger.info(f"  - org_id from request.state: {org_id}")
-    logger.info(f"  - allowed_models from middleware: {allowed_models}")
+    logger.info(f"  - org_id depuis request.state : {org_id}")
+    logger.info(f"  - allowed_models depuis le middleware : {allowed_models}")
 
-    # If middleware didn't set allowed_models, use defaults from config or DB
+    # Si le middleware n'a pas défini allowed_models, utilise les valeurs par défaut de la config ou de la base
     if allowed_models is None:
-        logger.warning("[ERROR] No allowed_models in request.state, attempting fallback")
+        logger.warning("[ERREUR] Aucun allowed_models dans request.state, tentative de repli")
         try:
-            logger.info("Attempting to load models from config file...")
+            logger.info("Tentative de chargement des modèles depuis le fichier de configuration...")
             config = load_model_config()
             defaults = []
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
             allowed_models = defaults
-            logger.info(f"Loaded {len(allowed_models)} models from config: {allowed_models}")
+            logger.info(f"{len(allowed_models)} modèle(s) chargé(s) depuis la configuration : {allowed_models}")
 
-            # If config is empty, also try DB
+            # Si la configuration est vide, essaie aussi la base
             if not allowed_models:
-                logger.warning("Config returned empty models list, falling back to DB...")
-                raise ValueError("Empty config")
+                logger.warning("La configuration a renvoyé une liste de modèles vide, repli sur la base...")
+                raise ValueError("Configuration vide")
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: Broad catch for config loading fallback
-            # Retry with DB if config loading fails unexpectedly
-            logger.warning(f"Could not load default models from config: {e}")
-            # Fallback: Try loading all active models from MongoDB via ModelCRUD singleton
+            # VOLONTAIRE : capture large pour le repli du chargement de configuration
+            # Réessaie avec la base si le chargement de la configuration échoue de façon inattendue
+            logger.warning(f"Impossible de charger les modèles par défaut depuis la configuration : {e}")
+            # Repli : tente de charger tous les modèles actifs depuis MongoDB via le singleton ModelCRUD
             try:
-                logger.info("Attempting to load active models from MongoDB...")
+                logger.info("Tentative de chargement des modèles actifs depuis MongoDB...")
                 model_crud = request.app.state.model_crud
-                logger.info("ModelCRUD singleton retrieved, querying active models...")
+                logger.info("Singleton ModelCRUD récupéré, interrogation des modèles actifs...")
 
-                # Query and immediately convert to list
+                # Interroge puis convertit immédiatement en liste
                 models_list = model_crud.list_models()
-                logger.info(f"Found {len(models_list)} active model documents in DB")
+                logger.info(f"{len(models_list)} document(s) de modèle actif trouvé(s) en base")
 
                 allowed_models = [m.get("model_id") for m in models_list if m.get("model_id")]
-                logger.info(f"Extracted model_ids: {allowed_models}")
+                logger.info(f"model_ids extraits : {allowed_models}")
 
                 if allowed_models:
-                    logger.info(f"[OK] Using active models from DB: {allowed_models}")
+                    logger.info(f"[OK] Utilisation des modèles actifs depuis la base : {allowed_models}")
                 else:
-                    logger.error("No active models found in DB - allowed_models is empty!")
+                    logger.error("Aucun modèle actif trouvé en base - allowed_models est vide !")
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Model validation unavailable (no models in DB)",
+                        detail="Validation des modèles indisponible (aucun modèle en base)",
                     )
             except HTTPException:
                 raise
             except Exception:
-                # INTENTIONAL: Broad catch for DB fallback error handling
-                # Log critical error but still provide meaningful HTTP response
-                logger.exception("CRITICAL: Could not load models from DB")
+                # VOLONTAIRE : capture large pour la gestion d'erreur du repli sur la base
+                # Journalise l'erreur critique tout en fournissant une réponse HTTP explicite
+                logger.exception("CRITIQUE : impossible de charger les modèles depuis la base")
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Model validation unavailable (DB error)",
+                    detail="Validation des modèles indisponible (erreur de base de données)",
                 )
 
     if model_id not in allowed_models:
-        logger.error(f"[ERROR] [validate_model_allowed] Model '{model_id}' NOT in allowed_models: {allowed_models}")
+        logger.error(f"[ERREUR] [validate_model_allowed] Le modèle '{model_id}' N'EST PAS dans allowed_models : {allowed_models}")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Model '{model_id}' is not allowed",
+            detail=f"Le modèle '{model_id}' n'est pas autorisé",
         )
 
-    logger.info(f"[OK] [validate_model_allowed] Model '{model_id}' IS allowed")
+    logger.info(f"[OK] [validate_model_allowed] Le modèle '{model_id}' EST autorisé")
 
 
 # ============================================================================
-# USER-LEVEL MODEL RIGHTS ENFORCEMENT (Session-based allocation)
+# APPLICATION DES DROITS SUR LES MODÈLES AU NIVEAU UTILISATEUR (allocation par session)
 # ============================================================================
 
 async def validate_model_rights(
@@ -312,32 +312,32 @@ async def validate_model_rights(
     db_client=None
 ) -> None:
     """
-    Enforce user-level session-based model rights (Option C).
+    Applique les droits sur les modèles au niveau utilisateur, par session (option C).
 
-    LOGIC:
-    - Admin/SuperAdmin: Bypass entirely (org-level check is sufficient)
-    - Formé/Formateur: Must have model_id in their resolved session rights at current timestamp
+    LOGIQUE :
+    - Admin/SuperAdmin : contournement total (le contrôle au niveau organisme suffit)
+    - Formé/Formateur : doit avoir model_id dans ses droits de session résolus à l'instant présent
 
     Args:
-        current_user: Authenticated user (UserDisplay from Security dependency)
-        model_id: The model ID to validate
-        db_client: MongoDB client (optional, fetched from connector if not provided)
+        current_user: Utilisateur authentifié (UserDisplay depuis la dépendance Security)
+        model_id: L'ID du modèle à valider
+        db_client: Client MongoDB (optionnel, récupéré depuis le connecteur si non fourni)
 
     Raises:
-        HTTPException: 403 if non-Admin/SuperAdmin user lacks this model in resolved rights
+        HTTPException: 403 si un utilisateur non Admin/SuperAdmin n'a pas ce modèle dans ses droits résolus
     """
-    # Step 1: Check role   Admin/SuperAdmin bypass
+    # Étape 1 : vérifie le rôle - contournement Admin/SuperAdmin
     if "Admin" in current_user.roles or "SuperAdmin" in current_user.roles:
         logger.info(
-            f"[validate_model_rights] User {current_user.email} is Admin/SuperAdmin, "
-            f"bypassing allocation check for model '{model_id}'"
+            f"[validate_model_rights] Utilisateur {current_user.email} est Admin/SuperAdmin, "
+            f"contournement de la vérification d'allocation pour le modèle '{model_id}'"
         )
-        return  # ← BYPASS FOR ADMIN/SUPERADMIN
+        return  # ← CONTOURNEMENT POUR ADMIN/SUPERADMIN
 
-    # Step 2: For Formé/Formateur, resolve rights at current timestamp
+    # Étape 2 : pour Formé/Formateur, résout les droits à l'instant présent
     logger.info(
-        f"[validate_model_rights] User {current_user.email} is Formé/Formateur, "
-        f"checking session allocation for model '{model_id}'"
+        f"[validate_model_rights] Utilisateur {current_user.email} est Formé/Formateur, "
+        f"vérification de l'allocation de session pour le modèle '{model_id}'"
     )
 
     from datetime import datetime, timezone
@@ -350,7 +350,7 @@ async def validate_model_rights(
         db_client = mongo.db
 
     try:
-        # Resolve rights at current timestamp
+        # Résout les droits à l'instant présent
         model_rights = resolve_model_rights(
             user_id=str(current_user.id),
             timestamp=datetime.now(timezone.utc),
@@ -359,12 +359,12 @@ async def validate_model_rights(
             user_org_id=str(current_user.organism_id) if current_user.organism_id else None
         )
 
-        # Step 3: Check if requested model is in resolved rights
+        # Étape 3 : vérifie que le modèle demandé figure dans les droits résolus
         if model_id not in model_rights:
             available_str = ", ".join(sorted(model_rights)) if model_rights else "aucun"
             logger.warning(
-                f"[validate_model_rights] User {current_user.email} requested model '{model_id}' "
-                f"but it's not in their resolved rights: {model_rights}"
+                f"[validate_model_rights] L'utilisateur {current_user.email} a demandé le modèle '{model_id}' "
+                f"mais il ne figure pas dans ses droits résolus : {model_rights}"
             )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -373,14 +373,14 @@ async def validate_model_rights(
             )
 
         logger.info(
-            f"[validate_model_rights] Model '{model_id}' IS in user's resolved rights"
+            f"[validate_model_rights] Le modèle '{model_id}' EST dans les droits résolus de l'utilisateur"
         )
 
     except HTTPException:
         raise
     except Exception:
         logger.exception(
-            f"[validate_model_rights] Error resolving model rights for {current_user.email}"
+            f"[validate_model_rights] Erreur lors de la résolution des droits sur les modèles pour {current_user.email}"
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -389,12 +389,12 @@ async def validate_model_rights(
 
 
 # ============================================================================
-# BUDGET ENFORCEMENT DEPENDENCY
+# DÉPENDANCE D'APPLICATION DU BUDGET
 # ============================================================================
 
-# Hardcoded for now (single global tier). If multi-tier subscriptions are
-# introduced later, this should move to a per-org/per-user value stored
-# in preference_db (same pattern as allowed_models), not stay a constant.
+# Codé en dur pour l'instant (un seul palier global). Si des abonnements à plusieurs
+# paliers sont introduits plus tard, cette valeur devra devenir une valeur par organisme/utilisateur
+# stockée dans preference_db (même schéma que allowed_models), et non rester une constante.
 MONTHLY_BUDGET_CAP_EUR = 20.0
 
 
@@ -403,24 +403,24 @@ async def check_budget(
     current_user: UserDisplay = Depends(get_current_user),
 ) -> UserDisplay:
     """
-    Check if the user has exceeded their monthly budget.
+    Vérifie si l'utilisateur a dépassé son budget mensuel.
 
-    If budget is exceeded, raises HTTP 402 (Payment Required).
-    If usage is >= 95% of cap (but under cap), sets warning headers:
-      - X-Budget-Warning: "true"
-      - X-Budget-Remaining: "<amount>"
+    Si le budget est dépassé, lève une erreur HTTP 402 (Payment Required).
+    Si l'usage atteint ≥ 95 % du plafond (mais reste en dessous), définit des en-têtes d'avertissement :
+      - X-Budget-Warning : "true"
+      - X-Budget-Remaining : "<montant>"
 
-    Otherwise, allows through normally.
+    Sinon, laisse passer normalement.
 
     Args:
-        response: FastAPI Response object (to set headers)
-        current_user: Authenticated user (dependency)
+        response: Objet Response FastAPI (pour définir les en-têtes)
+        current_user: Utilisateur authentifié (dépendance)
 
     Returns:
-        The authenticated user, if budget check passes
+        L'utilisateur authentifié, si la vérification de budget passe
 
     Raises:
-        HTTPException (402): If usage >= cap
+        HTTPException (402): Si l'usage ≥ plafond
     """
     from app.crud.usage_crud import UsageCRUD
 
@@ -430,19 +430,19 @@ async def check_budget(
 
     logger.debug(f"[INSPECT] [check_budget] User: {current_user.email}, Usage: €{total_cost}, Cap: €{MONTHLY_BUDGET_CAP_EUR}")
 
-    # Hard block if at or over budget
+    # Blocage strict si à ou au-dessus du budget
     if total_cost >= MONTHLY_BUDGET_CAP_EUR:
-        logger.warning(f"[ERROR] [check_budget] User {current_user.email} exceeded budget: €{total_cost} >= €{MONTHLY_BUDGET_CAP_EUR}")
+        logger.warning(f"[ERREUR] [check_budget] L'utilisateur {current_user.email} a dépassé son budget : €{total_cost} >= €{MONTHLY_BUDGET_CAP_EUR}")
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=f"Monthly budget exceeded. Your usage this month is €{round(total_cost, 2)}, limit is €{MONTHLY_BUDGET_CAP_EUR}."
+            detail=f"Budget mensuel dépassé. Votre consommation ce mois-ci est de €{round(total_cost, 2)}, la limite est de €{MONTHLY_BUDGET_CAP_EUR}."
         )
 
-    # Warning if at 95% of budget (but still under cap)
+    # Avertissement à 95 % du budget (mais encore sous le plafond)
     warning_threshold = 0.95 * MONTHLY_BUDGET_CAP_EUR
     if total_cost >= warning_threshold:
         remaining = MONTHLY_BUDGET_CAP_EUR - total_cost
-        logger.info(f"[WARNING]  [check_budget] User {current_user.email} at {round(100 * total_cost / MONTHLY_BUDGET_CAP_EUR, 1)}% of budget")
+        logger.info(f"[AVERTISSEMENT]  [check_budget] L'utilisateur {current_user.email} est à {round(100 * total_cost / MONTHLY_BUDGET_CAP_EUR, 1)} % de son budget")
         response.headers["X-Budget-Warning"] = "true"
         response.headers["X-Budget-Remaining"] = str(round(remaining, 2))
 

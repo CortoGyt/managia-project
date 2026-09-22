@@ -131,7 +131,7 @@ async def test_check_budget_blocks_at_limit():
 
         # Should be 402 Payment Required
         assert exc_info.value.status_code == 402
-        assert "Monthly budget exceeded" in exc_info.value.detail
+        assert "Budget mensuel dépassé" in exc_info.value.detail
         assert "€20.0" in exc_info.value.detail  # Current usage
         assert "€20.0" in exc_info.value.detail  # Cap
 
@@ -266,7 +266,7 @@ async def test_budget_enforcement_blocks_edenai_call_when_over_cap(
 
         # 8. Verify response body includes actual usage and cap
         resp_json = response.json()
-        assert "Monthly budget exceeded" in resp_json.get("detail", "")
+        assert "Budget mensuel dépassé" in resp_json.get("detail", "")
         assert "€20" in resp_json.get("detail", "")  # Should mention cap
 
         # 9. **MOST IMPORTANT**: Verify EdenAI was NEVER called
