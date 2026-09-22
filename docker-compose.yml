@@ -6,11 +6,12 @@ services:
       - "127.0.0.1:27017:27017"
     volumes:
       - /data/mongo:/data/db
+      - /etc/mongo-keyfile:/etc/mongo-keyfile:ro
     environment:
       - MONGO_INITDB_DATABASE=${MONGO_DB}
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
-    command: mongod --replSet rs0
+    command: mongod --replSet rs0 --keyFile /etc/mongo-keyfile
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
       interval: 5s
