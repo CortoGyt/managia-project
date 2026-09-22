@@ -9,9 +9,9 @@ logger = logging.getLogger(__name__)
 
 
 class DryRunMailer:
-    """Writes outgoing emails to disk for local development when no provider is configured.
+    """Écrit les emails sortants sur disque pour le développement local quand aucun fournisseur n'est configuré.
 
-    Returns a dict with the file path so callers can inspect what would have been sent.
+    Renvoie un dict avec le chemin du fichier, pour que les appelants puissent inspecter ce qui aurait été envoyé.
     """
 
     OUT_DIR = os.getenv("MAIL_DRYRUN_DIR", "logs/mail_dry_run")
@@ -39,8 +39,8 @@ class DryRunMailer:
                 f.write("\n-->\n")
                 f.write(html)
         except (OSError, FileNotFoundError, PermissionError) as e:
-            logger.error(f"[DryRunMailer] failed to write email to {path}: {e}")
+            logger.error(f"[DryRunMailer] échec de l'écriture de l'email vers {path} : {e}")
             raise
 
-        logger.info(f"[DryRunMailer] wrote email to {path}")
+        logger.info(f"[DryRunMailer] email écrit vers {path}")
         return {"dryrun_path": path, "meta": meta}
