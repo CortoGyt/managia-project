@@ -10,26 +10,26 @@ logger = get_logger(__name__)
 
 
 class MailService:
-    """High-level mail service: prefer SES when configured, otherwise write dry-run files.
+    """Service de mail de haut niveau : privilégie SES quand configuré, sinon écrit des fichiers de simulation.
 
-    This service exposes a `send_invite(email, session_name)` method used by the
-    application to send onboarding invitations. It does not depend on Mailgun.
+    Ce service expose une méthode `send_invite(email, session_name)` utilisée par
+    l'application pour envoyer les invitations d'onboarding. Il ne dépend pas de Mailgun.
     """
 
     def __init__(self):
-        # Detect providers via environment variables.
+        # Détecte les fournisseurs via les variables d'environnement.
         self.aws_key = os.environ.get("AWS_ACCESS_KEY_ID")
         self.aws_secret = os.environ.get("AWS_SECRET_ACCESS_KEY")
         self.aws_region = os.environ.get("AWS_REGION")
-        # Host/IP used to build invite links when APP_BASE_URL not set
+        # Hôte/IP utilisé pour construire les liens d'invitation si APP_BASE_URL n'est pas défini
         self.domain = os.getenv("MAIL_HOST_IP", "127.0.0.1")
 
     def send_invite(self, email: str, session_name: str) -> dict:
-        """Send an invitation email.
+        """Envoie un email d'invitation.
 
-        Priority:
-        1. AWS SES when AWS creds present
-        2. DryRunMailer fallback (writes HTML to `logs/mail_dry_run`)
+        Priorité :
+        1. AWS SES si les identifiants AWS sont présents
+        2. Repli sur DryRunMailer (écrit le HTML dans `logs/mail_dry_run`)
         """
         expires = timedelta(days=1)
         session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
@@ -38,7 +38,7 @@ class MailService:
         subject = "Invitation à rejoindre notre plateforme"
         html = f"<p>Invitation: {invite_link}</p>"
 
-        # 1) AWS SES path
+        # 1) Chemin AWS SES
         if self.aws_key and self.aws_secret and self.aws_region:
             try:
                 import boto3
@@ -54,11 +54,11 @@ class MailService:
                     },
                 )
             except ClientError as e:
-                logger.error(f"[MAIL][SES] Send failed: {e}")
-                raise HTTPException(status_code=500, detail="Error communicating with SES")
+                logger.error(f"[MAIL][SES] Échec de l'envoi : {e}")
+                raise HTTPException(status_code=500, detail="Erreur de communication avec SES")
             return {"message": "Invitation envoyée avec succès", "mail_response": resp}
 
-        # 2) Dry-run fallback
+        # 2) Repli en simulation
         dry = DryRunMailer()
         rr = dry.send_email(to=email, subject=subject, html=html)
         return {"mail_response": rr, "message": "Invitation envoyée avec succès"}
