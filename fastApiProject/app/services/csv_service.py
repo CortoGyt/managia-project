@@ -29,34 +29,34 @@ logger = get_logger(__name__)
 
 
 class CsvService(ServiceBase):
-    """CSV import service with transaction support.
+    """Service d'import CSV, avec prise en charge des transactions.
 
-    REFACTORED: Now extends ServiceBase for MongoDB access and uses UserCRUD
-    for consistent user creation with validation, hashing, and deduplication.
+REFACTORISÉ : étend désormais ServiceBase pour l'accès MongoDB et utilise UserCRUD
+pour une création d'utilisateur cohérente, avec validation, hachage et déduplication.
 
-    Per-row exception handling is intentionally broad (catch all errors) so that
-    one bad CSV row doesn't abort the entire import batch. Error logging is
-    specific to diagnose failures.
+La gestion des exceptions par ligne est volontairement large (capture toutes les erreurs)
+pour qu'une ligne CSV en erreur n'interrompe pas tout le lot d'import. La journalisation
+des erreurs est précise afin de diagnostiquer les échecs.
     """
     def __init__(self):
         super().__init__()
         self.user_crud = UserCRUD()
-        # Mailer used to send invites for imported users (dry-run when no provider)
+        # Mailer utilisé pour envoyer les invitations aux utilisateurs importés (simulation si aucun fournisseur)
         try:
             self.mail_service = MailService()
         except Exception:  # noqa: BLE001
-            # INTENTIONAL: Broad catch for mail service initialization
-            # Proceed with import even if mail service is not configured
+            # VOLONTAIRE : capture large pour l'initialisation du service de mail
+            # Poursuit l'import même si le service de mail n'est pas configuré
             self.mail_service = None
 
 
     def process_preview(self, filename: str, content: bytes, current_user=None) -> dict:
         """
-        Validate, parse and return a grouped preview of the CSV.
+        Valide, analyse et renvoie un aperçu groupé du CSV.
 
-        Validates that all formateurs exist in the database before returning preview.
-        If any formateurs are missing, returns validation report instead of preview.
-        This prevents silent skipping of students when formateur is not found.
+        Vérifie que tous les formateurs existent en base avant de renvoyer l'aperçu.
+        Si des formateurs sont manquants, renvoie le rapport de validation à la place de l'aperçu.
+        Cela évite d'ignorer silencieusement des formés lorsqu'un formateur est introuvable.
         """
         self._validate_file_format(filename)
         self._validate_file_size(filename, content)
@@ -66,27 +66,27 @@ class CsvService(ServiceBase):
         grouped_data = self._group_rows(df)
         invalid_count = int((df['formateur_email_error'] | df['email_error']).sum())
 
-        logger.info(f"CSV processed successfully: {len(grouped_data)} rows, {invalid_count} invalid emails")
+        logger.info(f"CSV traité avec succès : {len(grouped_data)} ligne(s), {invalid_count} email(s) invalide(s)")
 
-        # Validate all formateurs exist in database
+        # Vérifie que tous les formateurs existent en base
         validation_result = self._validate_formateurs(grouped_data, current_user)
 
         if not validation_result["success"]:
             logger.warning(
-                f"CSV formateur validation failed: {validation_result['missing_count']} missing formateurs, "
-                f"{validation_result['affected_eleves']} affected students"
+                f"Échec de la validation des formateurs du CSV : {validation_result['missing_count']} missing formateurs, "
+                f"{validation_result['affected_eleves']} formé(s) concerné(s)"
             )
-            # Return validation report instead of preview
+            # Renvoie le rapport de validation à la place de l'aperçu
             return {
                 "success": False,
                 "count": len(grouped_data),
                 "invalid_emails": invalid_count,
-                "preview": [],  # Empty preview when validation fails
+                "preview": [],  # Aperçu vide si la validation échoue
                 "errors": [],
                 "formateurs_validation": validation_result["report"],
             }
 
-        logger.info("All formateurs validated successfully")
+        logger.info("Tous les formateurs ont été validés avec succès")
         return {
             "success": True,
             "count": len(grouped_data),
@@ -99,12 +99,12 @@ class CsvService(ServiceBase):
 
     def confirm_import(self, data: list[CSVRowData], current_user=None) -> dict:
         """
-        Persist previewed CSV data into MongoDB with full transaction support.
+        Enregistre les données CSV prévisualisées dans MongoDB, avec transaction complète.
 
-        CRITICAL: Uses MongoDB native transaction:
-        - If group or session creation fails, entire user batch is rolled back
-        - Prevents orphaned user records
-        - Requires Replica Set mode (--replSet rs0 in docker-compose)
+        CRITIQUE : utilise une transaction MongoDB native :
+        - Si la création d'un groupe ou d'une session échoue, tout le lot d'utilisateurs est annulé
+        - Évite les enregistrements utilisateur orphelins
+        - Nécessite le mode Replica Set (--replSet rs0 dans docker-compose)
         """
         if not data:
             log_file_operation("import", error="empty_data")
@@ -113,11 +113,11 @@ class CsvService(ServiceBase):
                 log_details="Empty data provided for import",
             )
 
-        # data is List[CSVRowData] when called through the HTTP endpoint (already
-        # validated by Pydantic   see csv_import.py). Direct/internal callers
-        # (e.g. tests re-using process_preview's raw output) may still pass
-        # plain dicts, so accept both rather than forcing every caller through
-        # CSVRowData explicitly.
+        # data est une List[CSVRowData] quand l'appel vient de l'endpoint HTTP (déjà
+        # validée par Pydantic, voir csv_import.py). Les appelants directs/internes
+        # (ex. : les tests réutilisant la sortie brute de process_preview) peuvent encore passer
+        # de simples dicts, donc on accepte les deux plutôt que de forcer chaque appelant à passer par
+        # CSVRowData explicitement.
         normalized_data = []
         for row in data:
             if isinstance(row, CSVRowData):
@@ -126,7 +126,7 @@ class CsvService(ServiceBase):
                 normalized_data.append(row)
         data = normalized_data
 
-        logger.info("Starting CSV confirm_import - rows=%d", len(data))
+        logger.info("Début de CSV confirm_import - lignes=%d", len(data))
         db = self.db
         users_col = db.users_db
         group_col = db.group_db
@@ -135,9 +135,9 @@ class CsvService(ServiceBase):
 
         try:
             groups_dict = self._group_by_groupe(data, summary)
-            logger.info("Grouped into %d groups", len(groups_dict))
+            logger.info("Regroupé en %d groupe(s)", len(groups_dict))
 
-            # Extract all eleve emails to check existence (batch operation, not N+1)
+            # Extrait tous les emails des formés pour vérifier leur existence (opération par lot, pas de N+1)
             all_eleve_emails = set()
             for group_data in groups_dict.values():
                 for eleve_row in group_data.get("eleves", []):
@@ -145,16 +145,16 @@ class CsvService(ServiceBase):
                     if email:
                         all_eleve_emails.add(email)
 
-            # Batch fetch existing eleves - SINGLE QUERY, not N+1
+            # Récupère par lot les formés existants - REQUÊTE UNIQUE, pas de N+1
             existing_eleves = {}
             if all_eleve_emails:
                 for existing in users_col.find({"email": {"$in": list(all_eleve_emails)}}):
                     existing_eleves[existing["email"]] = existing
-                logger.debug(f"Found {len(existing_eleves)} existing eleves from batch query")
+                logger.debug(f"Trouvé {len(existing_eleves)} formé(s) existant(s) par la requête groupée")
 
-            # Keep a clean snapshot in case a transaction attempt fails and we retry
-            # without transactions. This prevents transaction-attempt errors from
-            # leaking into the retry summary.
+            # Conserve un instantané propre au cas où une tentative de transaction échoue et qu'on réessaie
+            # sans transaction. Cela évite que des erreurs de la tentative de transaction ne
+            # se propagent dans le résumé de la nouvelle tentative.
             base_summary = {
                 "users": summary["users"],
                 "groups": summary["groups"],
@@ -167,12 +167,12 @@ class CsvService(ServiceBase):
 
             try:
                 if disable_transactions:
-                    raise RuntimeError("Transactions disabled by DISABLE_TRANSACTIONS")
+                    raise RuntimeError("Transactions désactivées par DISABLE_TRANSACTIONS")
 
-                # Start MongoDB transaction for atomicity
+                # Démarre une transaction MongoDB pour l'atomicité
                 with client.start_session() as session, session.start_transaction():
                     for groupe, group_data in groups_dict.items():
-                        logger.debug("Processing group '%s' with formateur=%s eleves=%d",
+                        logger.debug("Traitement du groupe '%s' avec formateur=%s formés=%d",
                                    groupe,
                                    bool(group_data.get("formateur")),
                                    len(group_data.get("eleves", [])),
@@ -182,12 +182,12 @@ class CsvService(ServiceBase):
                             existing_eleves, summary, session, current_user
                         )
             except Exception as tx_error:
-                # If transaction fails (e.g., no replica set), retry without transaction.
+                # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction.
                 if disable_transactions or "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
-                    logger.warning("Transaction failed, retrying without transaction: %s", tx_error)
+                    logger.warning("Échec de la transaction, nouvelle tentative sans transaction : %s", tx_error)
 
-                    # Reset in-memory state to avoid carrying transient transaction
-                    # attempt errors/counters into the non-transaction retry.
+                    # Réinitialise l'état en mémoire pour éviter de propager les erreurs/compteurs
+                    # de la tentative de transaction dans la nouvelle tentative sans transaction.
                     summary["users"] = base_summary["users"]
                     summary["groups"] = base_summary["groups"]
                     summary["errors"] = list(base_summary["errors"])
@@ -196,7 +196,7 @@ class CsvService(ServiceBase):
                     existing_eleves.update(base_existing_eleves)
 
                     for groupe, group_data in groups_dict.items():
-                        logger.debug("Processing group '%s' with formateur=%s eleves=%d (no transaction)",
+                        logger.debug("Traitement du groupe '%s' avec formateur=%s formés=%d (sans transaction)",
                                    groupe,
                                    bool(group_data.get("formateur")),
                                    len(group_data.get("eleves", [])),
@@ -209,26 +209,26 @@ class CsvService(ServiceBase):
                     raise
 
             logger.info(
-                "CSV import completed: users=%d groups=%d errors=%d emails_sent=%d",
+                "Import CSV terminé : utilisateurs=%d groupes=%d erreurs=%d emails_envoyés=%d",
                 summary["users"], summary["groups"], len(summary["errors"]), summary["emails_sent"]
             )
 
         except Exception as e:
-            # INTENTIONAL: Broad catch for robustness during batch CSV import
-            # Ensures import can report errors without aborting entire batch
-            logger.exception("Unhandled exception during CSV import")
+            # VOLONTAIRE : capture large pour la robustesse pendant l'import CSV par lot
+            # Garantit que l'import peut signaler des erreurs sans interrompre tout le lot
+            logger.exception("Exception non gérée pendant l'import CSV")
             summary["errors"].append(CSVError(
                 field="system",
-                error_message=f"Unhandled exception during import: {e!s}"
+                error_message=f"Exception non gérée pendant l'import : {e!s}"
             ))
 
-        # Convert string errors to CSVError objects
+        # Convertit les erreurs texte en objets CSVError
         csv_errors = []
         for error_msg in summary.get("errors", []):
             if isinstance(error_msg, CSVError):
                 csv_errors.append(error_msg)
             else:
-                # Legacy: if somehow a string slips through, wrap it
+                # Ancien format : si jamais une chaîne passe au travers, on l'enveloppe
                 csv_errors.append(CSVError(field="unknown", error_message=str(error_msg)))
 
         return CSVImportResponse(
@@ -259,59 +259,59 @@ class CsvService(ServiceBase):
 
     def _parse_csv(self, filename: str, content: bytes) -> pd.DataFrame:
         """
-        Parse CSV with intelligent encoding and separator detection.
+        Analyse le CSV avec détection intelligente de l'encodage et du séparateur.
 
-        Encoding strategy (CRITICAL for Excel French files):
-        1. Try UTF-8 first
-        2. Fallback to cp1252 (Latin-1) if UnicodeDecodeError
+        Stratégie d'encodage (CRITIQUE pour les fichiers Excel français) :
+        1. Essaie d'abord UTF-8
+        2. Repli sur cp1252 (Latin-1) en cas de UnicodeDecodeError
 
-        Separator detection:
-        1. Try to auto-detect comma vs semicolon
-        2. Fallback to comma if detection fails
+        Détection du séparateur :
+        1. Essaie de détecter automatiquement la virgule ou le point-virgule
+        2. Repli sur la virgule si la détection échoue
         """
-        # Try UTF-8 first, then fallback to cp1252
+        # Essaie d'abord UTF-8, puis se replie sur cp1252
         encodings = ["utf-8-sig", "utf-8", "cp1252", "latin-1"]
         df = None
 
         for encoding in encodings:
             try:
-                logger.debug(f"Attempting to parse CSV with {encoding} encoding")
+                logger.debug(f"Tentative d'analyse du CSV avec l'encodage {encoding} en cours")
 
-                # Decode bytes to string
+                # Décode les octets en texte
                 try:
                     text = content.decode(encoding)
                 except UnicodeDecodeError as e:
-                    logger.debug(f"Encoding {encoding} failed: {e}")
+                    logger.debug(f"Échec de l'encodage {encoding} : {e}")
                     continue
 
-                # Auto-detect separator
-                sample = text[:1024]  # Sample first 1KB
+                # Détecte automatiquement le séparateur
+                sample = text[:1024]  # Échantillon du premier 1 Ko
                 sniffer = csv.Sniffer()
                 try:
                     delimiter = sniffer.sniff(sample).delimiter
-                    logger.debug(f"Auto-detected delimiter: {delimiter!r}")
+                    logger.debug(f"Délimiteur détecté automatiquement : {delimiter!r}")
                 except csv.Error:
-                    logger.debug("Could not auto-detect delimiter, using comma")
+                    logger.debug("Impossible de détecter le délimiteur automatiquement, utilisation de la virgule")
                     delimiter = ","
 
-                # Parse CSV with detected delimiter
+                # Analyse le CSV avec le délimiteur détecté
                 df = pd.read_csv(io.BytesIO(content), encoding=encoding, delimiter=delimiter)
-                logger.info(f"Successfully parsed CSV with {encoding} encoding and delimiter {delimiter!r}")
+                logger.info(f"CSV analysé avec succès avec l'encodage {encoding} et le délimiteur {delimiter!r}")
                 return df
 
             except pd.errors.EmptyDataError:
-                logger.warning(f"CSV appears empty with {encoding}")
+                logger.warning(f"Le CSV semble vide avec {encoding}")
                 continue
             except pd.errors.ParserError as e:
-                logger.debug(f"Parser error with {encoding}: {e}")
+                logger.debug(f"Erreur d'analyse avec {encoding} : {e}")
                 continue
             except Exception as e:  # noqa: BLE001
-                # INTENTIONAL: Broad catch for encoding detection fallback
-                # Try next encoding if unknown error occurs during parsing
-                logger.debug(f"Error parsing with {encoding}: {e}")
+                # VOLONTAIRE : capture large pour le repli de détection d'encodage
+                # Essaie l'encodage suivant si une erreur inconnue survient pendant l'analyse
+                logger.debug(f"Erreur d'analyse avec {encoding} : {e}")
                 continue
 
-        # If all encodings failed
+        # Si tous les encodages ont échoué
         if df is None:
             log_file_operation("parse", filename, error="encoding_error")
             raise InvalidFileException(
@@ -319,7 +319,7 @@ class CsvService(ServiceBase):
                 log_details=f"CSV parsing failed for {filename} with all attempted encodings",
             )
 
-        # Handle empty CSV
+        # Gère le cas d'un CSV vide
         if df.empty:
             log_file_operation("parse", filename, error="empty_file")
             raise InvalidFileException(
@@ -407,18 +407,18 @@ class CsvService(ServiceBase):
 
     def _validate_formateurs(self, grouped_data: list[dict], current_user=None) -> dict:
         """
-        Validate that all formateurs in the CSV exist in the users_db collection.
-        Also validates that formateurs belong to the same organization as current_user
-        (unless current_user is SuperAdmin).
+        Vérifie que tous les formateurs du CSV existent dans la collection users_db.
+        Vérifie aussi que les formateurs appartiennent au même organisme que current_user
+        (sauf si current_user est SuperAdmin).
 
-        Returns dict with:
+        Renvoie un dict avec :
         - success: bool
         - missing_count: int
         - affected_eleves: int
-        - report: FormateursValidationReport (if missing/unauthorized formateurs found)
+        - report: FormateursValidationReport (si des formateurs manquants/non autorisés sont trouvés)
 
-        Pattern: mirrors migration script dry-run validation before applying changes.
-        If any formateur missing or unauthorized, import is rejected at preview stage.
+        Schéma : reprend la validation à blanc des scripts de migration avant d'appliquer les changements.
+        Si un formateur est manquant ou non autorisé, l'import est rejeté dès l'étape d'aperçu.
         """
         from app.models.csv_models import (
             AffectedGroup,
@@ -426,8 +426,8 @@ class CsvService(ServiceBase):
             FormateursValidationReport,
         )
 
-        # Extract unique formateur emails from grouped data
-        formateur_emails_to_groups: dict = {}  # email -> {groupe -> eleve_count}
+        # Extrait les emails de formateur uniques des données groupées
+        formateur_emails_to_groups: dict = {}  # email -> {groupe -> nombre_de_formes}
 
         for row in grouped_data:
             if row.get("type") == "formateur":
@@ -440,23 +440,23 @@ class CsvService(ServiceBase):
                     if groupe not in formateur_emails_to_groups[formateur_email]:
                         formateur_emails_to_groups[formateur_email][groupe] = 0
 
-        # Count eleves per groupe
-        eleves_per_groupe: dict = {}  # groupe -> count
+        # Compte les formés par groupe
+        eleves_per_groupe: dict = {}  # groupe -> nombre
         for row in grouped_data:
             if row.get("type") == "eleve":
                 groupe = row.get("Groupe", "").strip()
                 if groupe:
                     eleves_per_groupe[groupe] = eleves_per_groupe.get(groupe, 0) + 1
 
-        # Batch-fetch formateurs from database
+        # Récupère les formateurs en base par lot
         unique_emails = list(formateur_emails_to_groups.keys())
         if not unique_emails:
-            # No formateurs in CSV
-            logger.debug("No formateurs found in CSV data")
+            # Aucun formateur dans le CSV
+            logger.debug("Aucun formateur trouvé dans les données du CSV")
             return {"success": True, "missing_count": 0, "affected_eleves": 0, "report": None}
 
         users_col = self.db.users_db
-        existing_formateurs_dict = {}  # email (lower) -> {"organism_id": str, "user_doc": dict}
+        existing_formateurs_dict = {}  # email (minuscule) -> {"organism_id": str, "user_doc": dict}
         for user in users_col.find({"email": {"$in": unique_emails}}):
             email_lower = user["email"].lower()
             existing_formateurs_dict[email_lower] = {
@@ -464,9 +464,9 @@ class CsvService(ServiceBase):
                 "user_doc": user,
             }
 
-        logger.debug(f"Found {len(existing_formateurs_dict)} existing formateurs out of {len(unique_emails)}")
+        logger.debug(f"Trouvé {len(existing_formateurs_dict)} formateur(s) existant(s) sur {len(unique_emails)}")
 
-        # Identify missing or unauthorized formateurs
+        # Identifie les formateurs manquants ou non autorisés
         missing_formateurs = []
         total_affected_eleves = 0
         total_affected_groups = 0
@@ -474,22 +474,22 @@ class CsvService(ServiceBase):
         for formateur_email in unique_emails:
             groups_data = formateur_emails_to_groups[formateur_email]
 
-            # Check if formateur is missing or unauthorized FIRST (before counting)
+            # Vérifie d'ABORD si le formateur est manquant ou non autorisé (avant de compter)
             is_invalid = False
             error_reason = None
 
             if formateur_email not in existing_formateurs_dict:
-                # Formateur not found in database
+                # Formateur introuvable en base
                 is_invalid = True
                 error_reason = "not_found"
             elif current_user and "SuperAdmin" not in (current_user.roles or []):
-                # Formateur exists but check organization match (unless SuperAdmin)
+                # Le formateur existe mais on vérifie la correspondance d'organisme (sauf SuperAdmin)
                 formateur_org_id = existing_formateurs_dict[formateur_email].get("organism_id")
                 if str(formateur_org_id) != str(current_user.organism_id):
                     is_invalid = True
                     error_reason = "wrong_organization"
 
-            # Only build affected_groups_list and count if formateur is invalid
+            # Ne construit affected_groups_list et ne compte que si le formateur est invalide
             if is_invalid:
                 affected_groups_list = []
                 formateur_total_eleves = 0
@@ -513,7 +513,7 @@ class CsvService(ServiceBase):
                         )
                     )
                     total_affected_eleves += formateur_total_eleves
-                    logger.debug(f"Formateur {formateur_email} validation failed: {error_reason}")
+                    logger.debug(f"Échec de la validation du formateur {formateur_email} : {error_reason}")
 
         if missing_formateurs:
             report = FormateursValidationReport(
@@ -523,8 +523,8 @@ class CsvService(ServiceBase):
                 total_affected_groups=total_affected_groups,
             )
             logger.warning(
-                f"Formateur validation failed: {len(missing_formateurs)} missing, "
-                f"{total_affected_eleves} students in {total_affected_groups} groups affected"
+                f"Échec de la validation des formateurs : {len(missing_formateurs)} missing, "
+                f"{total_affected_eleves} formé(s) dans {total_affected_groups} groupe(s) concerné(s)"
             )
             return {
                 "success": False,
@@ -543,7 +543,7 @@ class CsvService(ServiceBase):
             if not groupe:
                 summary["errors"].append(CSVError(
                     field="Groupe",
-                    error_message="Group name is required"
+                    error_message="Le nom du groupe est obligatoire"
                 ))
                 continue
             if groupe not in groups_dict:
@@ -557,20 +557,20 @@ class CsvService(ServiceBase):
 
     def _process_group(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session, current_user=None) -> None:
         """
-        Process group with transaction support.
+        Traite un groupe avec prise en charge des transactions.
 
-        Uses existing_eleves cache to avoid N+1 queries.
-        All user inserts are atomic within transaction.
+        Utilise le cache existing_eleves pour éviter les requêtes N+1.
+        Toutes les insertions d'utilisateur sont atomiques au sein de la transaction.
         """
         try:
-            logger.debug("_process_group start: %s", groupe)
+            logger.debug("Début de _process_group : %s", groupe)
             formateur_row = group_data["formateur"]
             eleves = group_data["eleves"]
 
             if not formateur_row:
                 summary["errors"].append(CSVError(
                     field="Formateur",
-                    error_message="No formateur (instructor) found for group",
+                    error_message="Aucun formateur trouvé pour ce groupe",
                     row_context=f"Groupe: {groupe}"
                 ))
                 return
@@ -579,17 +579,17 @@ class CsvService(ServiceBase):
             if not validate_email(formateur_email):
                 summary["errors"].append(CSVError(
                     field="Formateur_mail",
-                    error_message="Invalid email format",
+                    error_message="Format d'email invalide",
                     row_context=f"Groupe: {groupe}, Email: {formateur_email}"
                 ))
                 return
 
-            # Use session for transaction support
+            # Utilise la session pour la prise en charge des transactions
             formateur = users_col.find_one({"email": formateur_email}, session=session)
             if not formateur:
                 summary["errors"].append(CSVError(
                     field="Formateur_mail",
-                    error_message="Formateur does not exist (create formateur first)",
+                    error_message="Le formateur n'existe pas (créez-le d'abord)",
                     row_context=f"Groupe: {groupe}, Email: {formateur_email}"
                 ))
                 return
@@ -598,7 +598,7 @@ class CsvService(ServiceBase):
             if not org_id:
                 summary["errors"].append(CSVError(
                     field="Formateur_mail",
-                    error_message="Formateur has no organization assigned",
+                    error_message="Aucun organisme n'est affecté au formateur",
                     row_context=f"Groupe: {groupe}, Email: {formateur_email}"
                 ))
                 return
@@ -606,7 +606,7 @@ class CsvService(ServiceBase):
             if current_user and "SuperAdmin" not in (current_user.roles or []) and str(org_id) != str(current_user.organism_id):
                 summary["errors"].append(CSVError(
                     field="Formateur_mail",
-                    error_message="Formateur belongs to a different organization",
+                    error_message="Le formateur appartient à un autre organisme",
                     row_context=f"Groupe: {groupe}, Email: {formateur_email}"
                 ))
                 return
@@ -614,7 +614,7 @@ class CsvService(ServiceBase):
             group_user_ids = [str(formateur["_id"])]
 
             for eleve_row in eleves:
-                logger.debug("Processing eleve row for group %s: %s", groupe, eleve_row.get("Eleve_Mail"))
+                logger.debug("Traitement de la ligne du formé pour le groupe %s : %s", groupe, eleve_row.get("Eleve_Mail"))
                 eleve_id = self._find_or_create_eleve(eleve_row, groupe, org_id, users_col, existing_eleves, summary, session)
                 if eleve_id:
                     group_user_ids.append(str(eleve_id))
@@ -622,28 +622,28 @@ class CsvService(ServiceBase):
             self._upsert_group(groupe, org_id, group_user_ids, group_col, summary, session)
 
         except Exception as e:
-            # INTENTIONAL: Broad catch for per-row group processing
-            # One bad group should not abort entire import batch
-            logger.exception("Unexpected error processing groupe '%s'", groupe)
+            # VOLONTAIRE : capture large pour le traitement d'un groupe par ligne
+            # Un groupe en erreur ne doit pas interrompre tout le lot d'import
+            logger.exception("Erreur inattendue lors du traitement du groupe '%s'", groupe)
             summary["errors"].append(CSVError(
                 field="Groupe",
-                error_message="Unexpected error during group processing",
+                error_message="Erreur inattendue lors du traitement du groupe",
                 row_context=f"Groupe: {groupe}, Error: {e!s}"
             ))
 
 
     def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, existing_eleves: dict, summary: dict, session):
         """
-        Find or create eleve using cached existing_eleves (no N+1).
+        Trouve ou crée un formé en utilisant le cache existing_eleves (pas de N+1).
 
-        Returns ObjectId of eleve or None on error.
+        Renvoie l'ObjectId du formé, ou None en cas d'erreur.
         """
         eleve_email = eleve_row.get("Eleve_Mail", "").strip().lower()
 
         if not eleve_email:
             summary["errors"].append(CSVError(
                 field="Eleve_Mail",
-                error_message="Student email is required",
+                error_message="L'email du formé est obligatoire",
                 row_context=f"Groupe: {groupe}"
             ))
             return None
@@ -651,19 +651,19 @@ class CsvService(ServiceBase):
         if not validate_email(eleve_email):
             summary["errors"].append(CSVError(
                 field="Eleve_Mail",
-                error_message="Invalid email format",
+                error_message="Format d'email invalide",
                 row_context=f"Groupe: {groupe}, Email: {eleve_email}"
             ))
             return None
 
         try:
-            # Check cache first (batch pre-fetch already done)
+            # Vérifie d'abord le cache (la récupération par lot est déjà faite)
             if eleve_email in existing_eleves:
-                logger.debug(f"Eleve {eleve_email} exists in cache, id={existing_eleves[eleve_email]['_id']}")
+                logger.debug(f"Le formé {eleve_email} existe dans le cache, id={existing_eleves[eleve_email]['_id']}")
                 return existing_eleves[eleve_email]["_id"]
 
-            # Not in cache, create new eleve via UserCRUD for consistent validation
-            logger.debug("Creating new eleve: %s (group=%s) using UserCRUD", eleve_email, groupe)
+            # Absent du cache, crée un nouveau formé via UserCRUD pour une validation cohérente
+            logger.debug("Création d'un nouveau formé : %s (groupe=%s) via UserCRUD", eleve_email, groupe)
 
             try:
                 nom = (eleve_row.get("Eleve_NOM") or "").strip()
@@ -678,63 +678,63 @@ class CsvService(ServiceBase):
                 created_user = self.user_crud.create_user(user_create)
                 summary["users"] += 1
 
-                # Cache the newly created eleve
+                # Met en cache le formé nouvellement créé
                 existing_eleves[eleve_email] = created_user
 
-                # Attempt to send invite/reset link (dry-run if no mail provider configured)
+                # Tente d'envoyer un lien d'invitation/réinitialisation (simulation si aucun fournisseur de mail configuré)
                 try:
                     if self.mail_service:
                         self.mail_service.send_invite(eleve_email, session_name="password_reset")
                         summary["emails_sent"] += 1
                 except Exception as e:
-                    # INTENTIONAL: Broad catch for mail delivery
-                    # Non-blocking: mail failures should not abort user creation
-                    logger.exception("Failed to send invite to %s", eleve_email)
-                    # Record the failure in logs but do not treat mail delivery issues
-                    # as import errors. Admins can fix mail configuration separately
-                    # without blocking user/group creation.
-                    logger.warning("Invite sending failed for %s; continuing import (mail error: %s)", eleve_email, str(e))
+                    # VOLONTAIRE : capture large pour l'envoi de mail
+                    # Non bloquant : un échec d'envoi de mail ne doit pas interrompre la création de l'utilisateur
+                    logger.exception("Échec de l'envoi de l'invitation à %s", eleve_email)
+                    # Consigne l'échec dans les logs sans le traiter comme une erreur
+                    # d'import. Les administrateurs peuvent corriger la configuration du mail séparément
+                    # sans bloquer la création de l'utilisateur ou du groupe.
+                    logger.warning("Échec de l'envoi de l'invitation à %s ; poursuite de l'import (erreur de mail : %s)", eleve_email, str(e))
 
                 return created_user["_id"]
 
             except DuplicateResourceException as e:
-                logger.warning(f"Eleve {eleve_email} already exists (duplicate): {e!s}")
+                logger.warning(f"Le formé {eleve_email} existe déjà (doublon) : {e!s}")
                 summary["errors"].append(CSVError(
                     field="Eleve_Mail",
-                    error_message="Student already exists",
+                    error_message="Le formé existe déjà",
                     row_context=f"Groupe: {groupe}, Email: {eleve_email}"
                 ))
                 return None
             except DatabaseException as e:
-                logger.error(f"Database error creating eleve {eleve_email}: {e!s}")
+                logger.error(f"Erreur de base de données lors de la création du formé {eleve_email} : {e!s}")
                 summary["errors"].append(CSVError(
                     field="Eleve_Mail",
-                    error_message=f"Database error creating student: {e!s}",
+                    error_message=f"Erreur de base de données lors de la création du formé : {e!s}",
                     row_context=f"Groupe: {groupe}, Email: {eleve_email}"
                 ))
                 return None
             except PyMongoError as e:
-                logger.error(f"MongoDB error creating eleve {eleve_email}: {e!s}")
+                logger.error(f"Erreur MongoDB lors de la création du formé {eleve_email} : {e!s}")
                 summary["errors"].append(CSVError(
                     field="Eleve_Mail",
-                    error_message="MongoDB error creating student",
+                    error_message="Erreur MongoDB lors de la création du formé",
                     row_context=f"Groupe: {groupe}, Email: {eleve_email}"
                 ))
                 return None
 
         except Exception as e:
-            # INTENTIONAL: Broad catch for per-row eleve creation
-            # One bad eleve record should not abort entire import batch
-            logger.exception("Error creating/getting eleve %s for groupe %s", eleve_email, groupe)
+            # VOLONTAIRE : capture large pour la création d'un formé par ligne
+            # Un formé en erreur ne doit pas interrompre tout le lot d'import
+            logger.exception("Erreur lors de la création/récupération du formé %s pour le groupe %s", eleve_email, groupe)
             summary["errors"].append(CSVError(
                 field="Eleve_Mail",
-                error_message="Error creating student",
+                error_message="Erreur lors de la création du formé",
                 row_context=f"Groupe: {groupe}, Email: {eleve_email}, Error: {e!s}"
             ))
             return None
 
     def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
-        """Upsert group with transaction support."""
+        """Upsert du groupe avec prise en charge des transactions."""
         try:
             result = group_col.update_one(
                 {"nom_identifiant": groupe, "organism_id": str(org_id)},
@@ -750,15 +750,15 @@ class CsvService(ServiceBase):
             )
             if result.upserted_id:
                 summary["groups"] += 1
-                logger.info(f"Created group '{groupe}' with {len(group_user_ids)} members")
+                logger.info(f"Groupe '{groupe}' créé avec {len(group_user_ids)} membre(s)")
             else:
-                logger.info(f"Updated group '{groupe}' with {len(group_user_ids)} members")
+                logger.info(f"Groupe '{groupe}' mis à jour avec {len(group_user_ids)} membre(s)")
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: Broad catch for per-row group upsert
-            # One bad group operation should not abort entire import batch
-            logger.error(f"Error creating/updating group '{groupe}': {e}")
+            # VOLONTAIRE : capture large pour l'upsert d'un groupe par ligne
+            # Une opération de groupe en erreur ne doit pas interrompre tout le lot d'import
+            logger.error(f"Erreur lors de la création/mise à jour du groupe '{groupe}' : {e}")
             summary["errors"].append(CSVError(
                 field="Groupe",
-                error_message="Error creating/updating group",
+                error_message="Erreur lors de la création/mise à jour du groupe",
                 row_context=f"Groupe: {groupe}, Error: {e!s}"
             ))
