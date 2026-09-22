@@ -65,7 +65,7 @@ class TestOrganismeAdminService:
         org_id = setup_data["org_id"]
         fake_admin_id = str(ObjectId())
 
-        with pytest.raises(ValueError, match="Admin user not found"):
+        with pytest.raises(ValueError, match="Administrateur introuvable"):
             organisme_service._link_existing_admin(org_id, fake_admin_id)
 
     def test_link_existing_admin_non_admin_user(self, setup_data, doc_tracker):
@@ -86,7 +86,7 @@ class TestOrganismeAdminService:
         non_admin_id = str(created_user["_id"])
         doc_tracker.track("users", non_admin_id)
 
-        with pytest.raises(ValueError, match="does not have Admin or SuperAdmin role"):
+        with pytest.raises(ValueError, match="n'a pas le rôle Admin ou SuperAdmin"):
             organisme_service._link_existing_admin(org_id, non_admin_id)
 
     def test_create_and_link_new_admin(self, setup_data, doc_tracker):
@@ -218,7 +218,7 @@ class TestOrganismeAdminService:
         organisme_service._link_existing_admin(org_id, admin_id)
 
         fake_admin_id = str(ObjectId())
-        with pytest.raises(ValueError, match="not linked to organisation"):
+        with pytest.raises(ValueError, match="n'est pas lié à l'organisme"):
             organisme_service.transfer_primary_admin(org_id, fake_admin_id)
 
     def test_get_org_admins(self, setup_data, doc_tracker):
