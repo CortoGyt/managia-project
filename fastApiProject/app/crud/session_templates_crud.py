@@ -5,37 +5,37 @@ from app.models.session_template_model import SessionTemplateBase, SessionTempla
 
 
 class SessionTemplateCRUD(BaseCRUD):
-    """CRUD for SessionTemplate - follows SessionCRUD pattern"""
+    """CRUD pour SessionTemplate - reprend le schéma de SessionCRUD"""
 
     def __init__(self):
         super().__init__()
         self.db = self.mongo_access.session_templates_collection
 
     def create_template(self, template_data: SessionTemplateBase) -> dict:
-        """Insert new template with timestamps"""
+        """Insère un nouveau template avec ses horodatages"""
         doc = template_data.model_dump(by_alias=False)
         doc["created_at"] = datetime.now(timezone.utc)
         doc["updated_at"] = datetime.now(timezone.utc)
         return self._insert(doc)
 
     def get_all_templates(self, query: dict | None = None) -> list[dict]:
-        """List all templates matching query, sorted by creation date (newest first)"""
+        """Liste tous les templates correspondant à la requête, triés par date de création (plus récents en premier)"""
         return self._list(query or {}, sort_field="created_at", sort_dir=-1)
 
     def get_template(self, template_id: str) -> dict | None:
-        """Get single template by ID"""
+        """Récupère un template par son ID"""
         return self._get_by_id(template_id)
 
     def update_template(self, template_id: str, template_data: SessionTemplateUpdate) -> dict | None:
-        """Update template with only non-None fields"""
+        """Met à jour le template avec uniquement les champs non nuls"""
         fields = {}
         for key, value in template_data.model_dump().items():
             if value is not None:
                 fields[key] = value
-        # Always update the updated_at timestamp
+        # Met toujours à jour l'horodatage updated_at
         fields["updated_at"] = datetime.now(timezone.utc)
         return self._update(template_id, fields)
 
     def delete_template(self, template_id: str) -> bool:
-        """Delete template by ID"""
+        """Supprime un template par son ID"""
         return self._delete(template_id)
