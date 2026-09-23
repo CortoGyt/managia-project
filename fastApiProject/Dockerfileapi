@@ -1,5 +1,5 @@
 # Multi-stage build for FastAPI - optimized for faster rebuilds
-FROM python:3.10-slim AS base
+FROM python:3.11-slim AS base
 
 WORKDIR /fastApiProject
 
@@ -15,7 +15,15 @@ RUN pip install --upgrade pip && \
 # Application layer
 FROM base AS app
 
-COPY . /fastApiProject
+# Create non-root user
+RUN groupadd -r appuser && useradd -r -g appuser appuser
+
+COPY --chown=appuser:appuser . /fastApiProject
+
+# Ensure the app can write to mounted volumes (logs, images)
+RUN mkdir -p /app/logs /images && chown -R appuser:appuser /app/logs /images
+
+USER appuser
 
 EXPOSE 8000
 
