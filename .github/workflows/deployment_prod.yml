@@ -36,7 +36,7 @@ jobs:
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
             cd ~/managia-project
-            git stash
+            git diff --quiet && git diff --cached --quiet || { echo "❌ DÉPLOIEMENT ANNULÉ : des modifications locales non commitées existent sur le serveur (~/managia-project). Connectez-vous en SSH, committez-les ou faites un 'git checkout .' pour les annuler, puis relancez le déploiement."; exit 1; }
             git fetch --prune
             git pull origin prod
           DEPLOY
@@ -55,8 +55,8 @@ jobs:
             set -e
             cd ~/managia-project
             grep -q '^EDEN_API_KEY=' fastApiProject/.env
-            docker compose build --no-cache
-            docker compose down -v
+            docker compose build
+            docker compose down
             docker network prune -f
             docker compose up -d
           DEPLOY
