@@ -11,6 +11,7 @@ import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import FetchVideos from "@/components/video/fetchvideo";
 import { Card } from "@/components/ui/Card";
@@ -36,9 +37,14 @@ const VideoGeneratorPage = () => {
     // organism_id and isSuperAdmin are now stable primitives instead of expressions.
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
+    const isAdmin = currentUser?.roles?.includes('Admin') ?? false;
+    const isAdminOrSuper = isAdmin || isSuperAdmin;
 
     // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
     const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
+
+    // Get session-filtered models from context
+    const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
     // États pour les modèles vidéo dynamiques
     const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -54,33 +60,49 @@ const VideoGeneratorPage = () => {
     useEffect(() => {
         const fetchModels = async () => {
             try {
-                // Using useAuthFetch hook - token sent via HttpOnly cookie
-                const result = await authFetch<any[]>(
-                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
-                    { method: 'GET' }
-                );
-                if (result.success && result.data) {
-                    let models = result.data;
+                let models: any[] = [];
 
-                    // SuperAdmin sees ALL models, others see only their org's allowed models
-                    if (!isSuperAdmin && orgId && allowedModels.length > 0) {
-                        models = models.filter((m: any) =>
-                            allowedModels.includes(m.model_id)
-                        );
-                    }
+                if (isAdminOrSuper) {
+                    // Admin/SuperAdmin: fetch all active video models (no session filtering)
+                    const result = await authFetch<any[]>(
+                        `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
+                        { method: 'GET' }
+                    );
+                    if (result.success && result.data) {
+                        models = result.data;
 
-                    setAvailableModels(models);
-                    if (models.length > 0) {
-                        setSelectedModel(models[0].model_id);
+                        // SuperAdmin sees ALL models, Admin sees only their org's allowed models
+                        if (!isSuperAdmin && orgId && allowedModels.length > 0) {
+                            models = models.filter((m: any) =>
+                                allowedModels.includes(m.model_id)
+                            );
+                        }
+                    } else {
+                        throw new Error('Failed to fetch models');
                     }
                 } else {
-                    throw new Error('Failed to fetch models');
+                    // Regular users: use session-filtered models from context
+                    if (sessionHasFetched && sessionModels.video) {
+                        models = sessionModels.video;
+
+                        // Still apply org preferences filter if available
+                        if (orgId && allowedModels.length > 0) {
+                            models = models.filter((m: any) =>
+                                allowedModels.includes(m.model_id)
+                            );
+                        }
+                    }
+                }
+
+                setAvailableModels(models);
+                if (models.length > 0) {
+                    setSelectedModel(models[0].model_id);
                 }
             } catch (error) {
             }
         };
         fetchModels();
-    }, [authFetch, orgId, isSuperAdmin, allowedModels]);
+    }, [authFetch, orgId, isSuperAdmin, isAdmin, allowedModels, sessionModels, sessionHasFetched]);
 
     const generateVideo = async (prompt: string) => {
         try {
@@ -238,7 +260,7 @@ const VideoGeneratorPage = () => {
                                         ) : (
                                             availableModels.map((m) => (
                                                 <SelectItem key={m.model_id} value={m.model_id}>
-                                                    {m.name}
+                                                    {m.display_name || m.name}
                                                 </SelectItem>
                                             ))
                                         )}

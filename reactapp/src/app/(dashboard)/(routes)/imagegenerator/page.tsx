@@ -11,6 +11,7 @@ import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import FetchImages from "@/components/image/fetchimages";
 import { Card } from "@/components/ui/Card";
@@ -36,9 +37,14 @@ const ImageGeneratorPage = () => {
     // organism_id and isSuperAdmin are now stable primitives instead of expressions.
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
+    const isAdmin = currentUser?.roles?.includes('Admin') ?? false;
+    const isAdminOrSuper = isAdmin || isSuperAdmin;
 
     // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
     const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
+
+    // Get session-filtered models from context
+    const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
     // États pour la gestion dynamique des modèles
     const [availableModels, setAvailableModels] = useState<any[]>([]);
@@ -54,32 +60,49 @@ const ImageGeneratorPage = () => {
     useEffect(() => {
         const loadModels = async () => {
             try {
-                const result = await authFetch<any[]>(
-                    `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`,
-                    { method: 'GET' }
-                );
-                if (result && result.data) {
-                    let models = result.data;
+                let models: any[] = [];
 
-                    // SuperAdmin sees ALL models, others see only their org's allowed models
-                    if (!isSuperAdmin && orgId && allowedModels.length > 0) {
-                        models = models.filter((m: any) =>
-                            allowedModels.includes(m.model_id)
-                        );
+                if (isAdminOrSuper) {
+                    // Admin/SuperAdmin: fetch all active image models (no session filtering)
+                    const result = await authFetch<any[]>(
+                        `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`,
+                        { method: 'GET' }
+                    );
+                    if (result && result.data) {
+                        models = result.data;
+
+                        // SuperAdmin sees ALL models, Admin sees only their org's allowed models
+                        if (!isSuperAdmin && orgId && allowedModels.length > 0) {
+                            models = models.filter((m: any) =>
+                                allowedModels.includes(m.model_id)
+                            );
+                        }
                     }
+                } else {
+                    // Regular users: use session-filtered models from context
+                    if (sessionHasFetched && sessionModels.image) {
+                        models = sessionModels.image;
 
-                    setAvailableModels(models);
-                    // On sélectionne le premier modèle par défaut s'il y en a
-                    if (models.length > 0) {
-                        setSelectedModel(models[0].model_id);
+                        // Still apply org preferences filter if available
+                        if (orgId && allowedModels.length > 0) {
+                            models = models.filter((m: any) =>
+                                allowedModels.includes(m.model_id)
+                            );
+                        }
                     }
                 }
+
+                setAvailableModels(models);
+                // On selectionne le premier modele par defaut s'il y en a
+                if (models.length > 0) {
+                    setSelectedModel(models[0].model_id);
+                }
             } catch (error) {
-                setStatus("Impossible de charger les modèles de génération");
+                setStatus("Impossible de charger les modeles");
             }
         };
         loadModels();
-    }, [authFetch, orgId, isSuperAdmin, allowedModels]);
+    }, [authFetch, orgId, isSuperAdmin, isAdmin, allowedModels, sessionModels, sessionHasFetched]);
 
     const generateImage = async (prompt: string) => {
         try {
@@ -237,7 +260,7 @@ const ImageGeneratorPage = () => {
                                         ) : (
                                             availableModels.map((m) => (
                                                 <SelectItem key={m.model_id} value={m.model_id}>
-                                                    {m.name} ({m.provider})
+                                                    {m.display_name || m.name}
                                                 </SelectItem>
                                             ))
                                         )}

@@ -13,7 +13,6 @@ import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
-import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { Message } from '@/types';
 
 const formSchema = z.object({
@@ -28,9 +27,10 @@ interface PromptFormProps {
   selectedModel: string | null;
   onModelChange: (model: string | null) => void;
   pageName: string;
+  availableModels: any[];
 }
 
-const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedModel, onModelChange, pageName }) => {
+const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedModel, onModelChange, pageName, availableModels: availableModelsFromParent }) => {
   const form = useForm<FormSchemaType>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -44,48 +44,13 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const [availableModels, setAvailableModels] = useState<any[]>(availableModelsFromParent);
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
-  // Extract primitives to prevent unnecessary re-renders.
-  // organism_id and isSuperAdmin are now stable primitives instead of expressions.
-  const orgId = currentUser?.organism_id;
-  const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
-
-  // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
-  const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
-
-  // 1. Chargement des modèles avec filtering by org preferences (SAUF pour SuperAdmin)
   useEffect(() => {
-    const loadModels = async () => {
-      try {
-        // Using useAuthFetch hook - token sent via HttpOnly cookie
-        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
-          method: 'GET',
-        });
-
-        if (result.success && result.data) {
-          let models = result.data;
-
-          // SuperAdmin sees ALL models, others see only their org's allowed models
-          if (!isSuperAdmin && orgId && allowedModels.length > 0) {
-            models = models.filter((m: any) =>
-              allowedModels.includes(m.model_id)
-            );
-          }
-
-          setAvailableModels(models);
-          // Note: On ne force plus onModelChange ici pour laisser le placeholder visible
-        } else {
-          setAvailableModels([]);
-        }
-      } catch (err) {
-        setAvailableModels([]);
-      }
-    };
-    loadModels();
-  }, [authFetch, orgId, isSuperAdmin, allowedModels]);
+    setAvailableModels(availableModelsFromParent);
+  }, [availableModelsFromParent]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     setError(null);
@@ -181,7 +146,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
               <SelectContent>
                 {availableModels.map((m) => (
                   <SelectItem key={m.model_id} value={String(m.model_id)}>
-                    {m.name}
+                    {m.display_name || m.name}
                   </SelectItem>
                 ))}
               </SelectContent>

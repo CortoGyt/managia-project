@@ -21,7 +21,7 @@ RUN groupadd -r appuser && useradd -r -g appuser appuser
 COPY --chown=appuser:appuser . /fastApiProject
 
 # Ensure the app can write to mounted volumes (logs, images)
-RUN mkdir -p /app/logs /images && chown -R appuser:appuser /app/logs /images
+RUN mkdir -p /fastApiProject/logs /app/logs /images && chown -R appuser:appuser /fastApiProject/logs /app/logs /images
 
 USER appuser
 

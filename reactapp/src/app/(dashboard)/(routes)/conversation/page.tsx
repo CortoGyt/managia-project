@@ -9,6 +9,7 @@ import ComparisonForm from '@/components/prompt/ComparisonForm';
 import ComparisonDisplay, { ComparisonEntry } from '@/components/prompt/ComparisonDisplay';
 import { Empty } from '@/components/format/empty';
 import { useUser } from '@/components/user/UserContext';
+import { useAvailableModels } from '@/components/providers/AvailableModelsContext';
 import withAuth from '@/src/hocs/withauth';
 import { Message } from '@/types';
 import FormatedPrompts from "@/components/prompt/FormatedPrompts";
@@ -41,17 +42,34 @@ const ConversationPage = () => {
     if (!user) fetchUserData();
   }, [user, fetchUserData]);
 
+  // Check if user is Admin or SuperAdmin
+  const isAdminOrSuper = user?.roles?.some((r: string) => ['Admin', 'SuperAdmin'].includes(r)) ?? false;
+
   // Fetch available text models
+  const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
+
   useEffect(() => {
     const fetchAvailableModels = async () => {
       setIsLoading(true);
       try {
-        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
-          method: 'GET',
-        });
-        if (result.success && Array.isArray(result.data)) {
-          setAvailableModels(result.data);
+        let models: any[] = [];
+
+        if (isAdminOrSuper) {
+          // Admin/SuperAdmin: fetch all active text models (no session filtering)
+          const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+            method: 'GET',
+          });
+          if (result.success && Array.isArray(result.data)) {
+            models = result.data;
+          }
+        } else {
+          // Regular users: use session-filtered models from context
+          if (sessionHasFetched && sessionModels.text) {
+            models = sessionModels.text;
+          }
         }
+
+        setAvailableModels(models);
       } catch (err) {
       } finally {
         setIsLoading(false);
@@ -59,7 +77,7 @@ const ConversationPage = () => {
     };
 
     fetchAvailableModels();
-  }, [authFetch]);
+  }, [authFetch, isAdminOrSuper, sessionModels, sessionHasFetched]);
 
   useEffect(() => {
     if (!user || !isComparisonMode || hasFetchedComparisons) return;
@@ -218,6 +236,7 @@ const ConversationPage = () => {
             selectedModel={selectedModel}
             onModelChange={handleModelChange}
             pageName="conversation"
+            availableModels={availableModels}
           />
         )}
       </div>
