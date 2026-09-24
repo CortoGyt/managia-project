@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Send, UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { isSessionActuallyOver } from "@/lib/utils";
 
 const formatDateTime = (dateTimeString: string | number | Date) => {
   const options = {
@@ -211,7 +212,14 @@ const ActiveSessions: React.FC = () => {
         {filteredSessions.map((session) => (
           <AccordionItem key={session._id} value={session._id}>
             <AccordionTrigger className="text-xl">
-              {session.session_name} ({session.formateur_name})
+              <div className="flex justify-between items-center w-full">
+                <span>{session.session_name} ({session.formateur_name})</span>
+                <span className={`px-3 py-1 rounded text-white text-sm font-semibold ${
+                  isSessionActuallyOver(session) ? 'bg-gray-500' : 'bg-green-500'
+                }`}>
+                  {isSessionActuallyOver(session) ? 'Terminé' : 'En cours'}
+                </span>
+              </div>
             </AccordionTrigger>
             <AccordionContent>
               <h1 className="text-lg font-normal mb-4">

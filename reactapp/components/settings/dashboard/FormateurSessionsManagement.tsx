@@ -9,7 +9,7 @@ import { useGroups } from '@/hooks/useGroups';
 import { useUser } from "@/components/user/UserContext";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { isoStringToLocalDatetimeInputValue } from "@/lib/utils";
+import { isoStringToLocalDatetimeInputValue, isSessionActuallyOver } from "@/lib/utils";
 
 interface GroupOption {
   id: string;
@@ -240,7 +240,11 @@ const FormateurSessionsManagement: React.FC = () => {
                     <p className="text-xs text-gray-500 mt-1">
                       {new Date(session.start_time).toLocaleString()} - {new Date(session.end_time).toLocaleString()}
                     </p>
-                    <p className="text-xs text-gray-500">Status: {session.status || 'À venir'}</p>
+                    <span className={`px-3 py-1 rounded text-white text-sm font-semibold mt-2 inline-block ${
+                      isSessionActuallyOver(session) ? 'bg-gray-500' : 'bg-green-500'
+                    }`}>
+                      {isSessionActuallyOver(session) ? 'Terminé' : 'En cours'}
+                    </span>
                   </div>
                   <div className="flex gap-2 ml-4">
                     <Sheet open={isEditSheetOpen && editingSession?._id === session._id} onOpenChange={setIsEditSheetOpen}>
