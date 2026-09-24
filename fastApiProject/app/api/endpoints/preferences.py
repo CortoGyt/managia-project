@@ -35,16 +35,17 @@ class PreferenceUpdate(BaseModel):
 async def get_org_preferences(
     org_id: str,
     request: Request,
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin"))
+    current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Get organization's allowed models preference.
 
-    Only SuperAdmin and Admin roles can access this endpoint.
+    SuperAdmin, Admin, and Formateur roles can access this endpoint.
+    Access is controlled by _ensure_org_access(): SuperAdmin unrestricted, Admin/Formateur can only read their own organization.
 
     Args:
         org_id: Organization ID
-        current_user: Authenticated user (must be Admin or SuperAdmin)
+        current_user: Authenticated user (must be Admin, SuperAdmin, or Formateur)
 
     Returns:
         dict: Organization ID and list of allowed models
