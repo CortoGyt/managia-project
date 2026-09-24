@@ -5,6 +5,7 @@ import { GroupList } from './GroupList';
 import { GroupForm } from './GroupForm';
 import { GroupMembers } from './GroupMembers';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useUser } from '@/components/user/UserContext';
 import { Group } from '@/types/group';
 
 interface GroupsContentProps {
@@ -12,11 +13,21 @@ interface GroupsContentProps {
 }
 
 export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
+  const { user } = useUser();
   const [activeTab, setActiveTab] = useState<'list' | 'create'>('list');
   const [isManageSheetOpen, setIsManageSheetOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const canCreateGroup = user?.roles?.some((r: string) => ['SuperAdmin', 'Admin'].includes(r)) ?? false;
+
+  // Force back to 'list' if activeTab is 'create' but user cannot create
+  useEffect(() => {
+    if (activeTab === 'create' && !canCreateGroup) {
+      setActiveTab('list');
+    }
+  }, [canCreateGroup, activeTab]);
 
   // Auto-dismiss success message after 4 seconds
   useEffect(() => {
@@ -69,16 +80,18 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
         >
           Groups
         </button>
-        <button
-          onClick={() => setActiveTab('create')}
-          className={`px-4 py-2 font-medium text-sm transition-colors ${
-            activeTab === 'create'
-              ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
-              : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
-          }`}
-        >
-          Create Group
-        </button>
+        {canCreateGroup && (
+          <button
+            onClick={() => setActiveTab('create')}
+            className={`px-4 py-2 font-medium text-sm transition-colors ${
+              activeTab === 'create'
+                ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
+            }`}
+          >
+            Create Group
+          </button>
+        )}
       </div>
 
       {/* Tab Content */}
@@ -90,7 +103,7 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
           />
         )}
 
-        {activeTab === 'create' && (
+        {activeTab === 'create' && canCreateGroup && (
           <GroupForm mode="create" onSuccess={handleCreateSuccess} />
         )}
       </div>
