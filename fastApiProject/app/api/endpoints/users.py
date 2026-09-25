@@ -42,9 +42,9 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
     Returns:
         UserDisplayEnhanced: Détails de l'utilisateur avec organism_name et group_names.
     """
-    logger.info(f"[users/me] Fetching enhanced user data for: {current_user.email}")
+    logger.info(f"[users/me] Récupération des données enrichies pour : {current_user.email}")
     enhanced_user = user_service.get_current_user_enhanced(current_user.email)
-    logger.info(f"  - Enhanced user returned: org_name={enhanced_user.organism_name}, groups_count={len(enhanced_user.group_names)}")
+    logger.info(f"  - Utilisateur enrichi renvoyé : org_name={enhanced_user.organism_name}, groups_count={len(enhanced_user.group_names)}")
 
     user_dict = enhanced_user.model_dump(by_alias=False)
     return JSONResponse(content=user_dict)
