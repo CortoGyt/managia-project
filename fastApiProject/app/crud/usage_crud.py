@@ -11,7 +11,7 @@ class UsageCRUD(BaseCRUD):
         self.db = self.mongo_access.db # Accès à la database globale
 
     def _get_all_users_emails(self) -> list[str]:
-        """Get all user emails from the database."""
+        """Récupère tous les emails des utilisateurs de la base de données."""
         users = self.db.users_db.find({}, {"email": 1})
         result = []
         for user in users:
@@ -19,10 +19,10 @@ class UsageCRUD(BaseCRUD):
         return result
 
     def _get_users_by_organism(self, organism_id: str) -> list[str]:
-        """Get all user emails in a specific organism."""
+        """Récupère tous les emails des utilisateurs d'un organisme donné."""
         from bson import ObjectId
 
-        # Try to convert to ObjectId in case it's stored that way
+        # Tente de convertir en ObjectId au cas où il serait stocké ainsi
         try:
             org_query_id = ObjectId(organism_id)
         except (ValueError, InvalidId):
@@ -38,8 +38,8 @@ class UsageCRUD(BaseCRUD):
         return result
 
     def _get_users_by_group(self, group_id: str) -> list[str]:
-        """Get all user emails in a specific group."""
-        # First, find the group and get its member IDs
+        """Récupère tous les emails des utilisateurs d'un groupe donné."""
+        # D'abord, trouve le groupe et récupère les ID de ses membres
         group = self.db.group_db.find_one({"_id": group_id})
         if not group:
             return []
@@ -48,8 +48,8 @@ class UsageCRUD(BaseCRUD):
         if not member_ids:
             return []
 
-        # Member IDs are stored as strings, convert them to what MongoDB expects
-        # They might be ObjectId strings or regular strings depending on how they were stored
+        # Les ID des membres sont stockés sous forme de chaînes, on les convertit dans le format attendu par MongoDB
+        # Ce sont soit des chaînes ObjectId, soit des chaînes classiques, selon leur mode de stockage
         from bson import ObjectId
         query_ids = []
         for mid in member_ids:
@@ -58,7 +58,7 @@ class UsageCRUD(BaseCRUD):
             except (ValueError, InvalidId):
                 query_ids.append(mid)
 
-        # Get users by their IDs
+        # Récupère les utilisateurs par leurs ID
         users = self.db.users_db.find(
             {"_id": {"$in": query_ids}},
             {"email": 1}
@@ -69,7 +69,7 @@ class UsageCRUD(BaseCRUD):
         return result
 
     def _format_usage_item(self, item: dict[str, Any], item_type: str) -> dict[str, Any]:
-        """Format a single usage item (prompt, image, or video)."""
+        """Formate un élément de consommation (requête, image ou vidéo)."""
         return {
             "id": str(item["_id"]),
             "type": item_type,
@@ -90,26 +90,26 @@ class UsageCRUD(BaseCRUD):
         period_end: datetime | None = None
     ) -> list[dict[str, Any]]:
         """
-        Combine usage data from multiple users across all collections.
+        Combine les données de consommation de plusieurs utilisateurs sur toutes les collections.
 
-        Optionally filters by a date range (created_at field):
-        - period_start: inclusive lower bound (created_at >= period_start)
-        - period_end: exclusive upper bound (created_at < period_end)
+        Filtre éventuellement par plage de dates (champ created_at) :
+        - period_start : borne inférieure incluse (created_at >= period_start)
+        - period_end : borne supérieure exclue (created_at < period_end)
 
         Args:
-            user_emails: List of user emails to query
-            period_start: Optional datetime start (inclusive), None = no lower bound
-            period_end: Optional datetime end (exclusive), None = no upper bound
+            user_emails: Liste des emails d'utilisateurs à interroger
+            period_start: Date de début optionnelle (incluse), None = aucune borne inférieure
+            period_end: Date de fin optionnelle (exclue), None = aucune borne supérieure
 
         Returns:
-            List of formatted usage items (prompts, images, videos) sorted by date (newest first)
+            Liste des éléments de consommation formatés (requêtes, images, vidéos) triés par date (plus récents en premier)
         """
         combined = []
 
-        # Build base email query
+        # Construit la requête de base sur les emails
         email_query = {"user_email": {"$in": user_emails}} if user_emails else {}
 
-        # Add date range filter if provided
+        # Ajoute le filtre de plage de dates si fourni
         if period_start or period_end:
             date_filter = {}
             if period_start:
@@ -118,12 +118,12 @@ class UsageCRUD(BaseCRUD):
                 date_filter["$lt"] = period_end
             email_query["created_at"] = date_filter
 
-        # Fetch from all three collections (same query, now with optional date filter)
+        # Récupère depuis les trois collections (même requête, avec filtre de dates optionnel)
         prompts = list(self.db.prompt_db.find(email_query))
         images = list(self.db.image_db.find(email_query))
         videos = list(self.db.video_db.find(email_query))
 
-        # Format and combine
+        # Formate et combine
         for p in prompts:
             combined.append(self._format_usage_item(p, "text"))
 
@@ -133,7 +133,7 @@ class UsageCRUD(BaseCRUD):
         for v in videos:
             combined.append(self._format_usage_item(v, "video"))
 
-        # Sort by date (newest first)
+        # Trie par date (plus récentes en premier)
         combined.sort(key=lambda x: x["created_at"], reverse=True)
         return combined
 
@@ -202,27 +202,27 @@ class UsageCRUD(BaseCRUD):
 
     async def get_current_month_usage(self, email: str):
         """
-        Get usage for the current calendar month (1st to 1st).
+        Récupère la consommation du mois calendaire en cours (du 1er au 1er).
 
-        Returns the same response shape as get_all_user_usage(), but filtered
-        to only include records created in the current calendar month.
+        Renvoie la même forme de réponse que get_all_user_usage(), mais filtrée
+        pour n'inclure que les enregistrements du mois calendaire en cours.
 
         Args:
-            email: User's email address
+            email: Adresse email de l'utilisateur
 
         Returns:
-            Dict with total_cost, total_requests, details (for current month only)
+            Dict avec total_cost, total_requests, details (pour le mois en cours uniquement)
         """
         from app.utils.calendar_utils import get_current_calendar_month
 
-        # Get current calendar month boundaries (as dates)
+        # Récupère les bornes du mois calendaire en cours (sous forme de dates)
         month_start_date, month_end_date = get_current_calendar_month()
 
-        # Convert dates to datetime at midnight (beginning of day)
+        # Convertit les dates en datetime à minuit (début de journée)
         period_start = datetime.combine(month_start_date, datetime.min.time())
         period_end = datetime.combine(month_end_date, datetime.min.time())
 
-        # Fetch combined usage for this month
+        # Récupère la consommation combinée pour ce mois
         combined = self._get_combined_usage([email], period_start, period_end)
 
         total_cost = 0
@@ -237,32 +237,32 @@ class UsageCRUD(BaseCRUD):
 
     async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
         """
-        Get usage data based on role hierarchy:
-        - SuperAdmin: See all usage from all users
-        - Admin: See all usage from users in their organism
-        - Formateur: See all usage from users in their group
-        - Formé: See only their own usage
+        Récupère les données de consommation selon la hiérarchie des rôles :
+        - SuperAdmin : voit la consommation de tous les utilisateurs
+        - Admin : voit la consommation des utilisateurs de son organisme
+        - Formateur : voit la consommation des utilisateurs de son groupe
+        - Formé : ne voit que sa propre consommation
         """
 
-        # Determine which user emails to include in the query
+        # Détermine quels emails d'utilisateurs inclure dans la requête
         target_emails = []
 
         if "SuperAdmin" in current_user_roles:
-            # SuperAdmin sees all users' usage
+            # Le SuperAdmin voit la consommation de tous les utilisateurs
             target_emails = self._get_all_users_emails()
         elif "Admin" in current_user_roles:
-            # Admin sees all usage from their organism
+            # L'Admin voit la consommation de son organisme
             if current_user_organism_id:
                 target_emails = self._get_users_by_organism(current_user_organism_id)
         elif "Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles:
-            # Formateur sees all usage from their group
+            # Le Formateur voit la consommation de son groupe
             if current_user_group_id:
                 target_emails = self._get_users_by_group(current_user_group_id)
         else:
-            # Formé or other roles: see only their own usage
+            # Formé ou autre rôle : ne voit que sa propre consommation
             target_emails = [current_user_email]
 
-        # Fetch combined usage
+        # Récupère la consommation combinée
         combined = self._get_combined_usage(target_emails)
 
         total_cost = sum(item["cost"] for item in combined)
@@ -275,7 +275,7 @@ class UsageCRUD(BaseCRUD):
         }
 
     def _get_access_level_description(self, roles: list[str]) -> str:
-        """Get a human-readable description of the access level."""
+        """Renvoie une description lisible du niveau d'accès."""
         if "SuperAdmin" in roles:
             return "all_users"
         elif "Admin" in roles:
@@ -292,13 +292,13 @@ class UsageCRUD(BaseCRUD):
 
     def get_hierarchy_options(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
         """
-        Get available hierarchy options for the current user to filter usage data.
+        Récupère les options de hiérarchie disponibles pour que l'utilisateur courant filtre les données de consommation.
 
-        Returns different options based on role:
-        - SuperAdmin: All organizations, all groups, all users
-        - Admin: Their organization, groups in organization, users in organization
-        - Formateur: Their group, users in group
-        - Formé: Only themselves
+        Renvoie des options différentes selon le rôle :
+        - SuperAdmin : tous les organismes, tous les groupes, tous les utilisateurs
+        - Admin : son organisme, les groupes de l'organisme, les utilisateurs de l'organisme
+        - Formateur : son groupe, les utilisateurs du groupe
+        - Formé : lui-même uniquement
         """
         options = {
             "level": self._get_access_level_description(current_user_roles),
@@ -306,7 +306,7 @@ class UsageCRUD(BaseCRUD):
         }
 
         if "SuperAdmin" in current_user_roles:
-            # Get all organizations
+            # Récupère tous les organismes
             orgs = list(self.db["organismes_db"].find({}, {"_id": 1, "nom": 1}))
             orgs_list = [
                 {"id": str(org["_id"]), "type": "organization", "name": org.get("nom", "Unknown")}
@@ -314,7 +314,7 @@ class UsageCRUD(BaseCRUD):
             ]
             options["available_filters"].extend(orgs_list)
 
-            # Get all groups
+            # Récupère tous les groupes
             groups = list(self.db["group_db"].find({}, {"_id": 1, "nom_identifiant": 1, "organism_id": 1}))
             groups_list = [
                 {"id": str(group["_id"]), "type": "group", "name": group.get("nom_identifiant", "Unknown"),
@@ -323,10 +323,10 @@ class UsageCRUD(BaseCRUD):
             ]
             options["available_filters"].extend(groups_list)
 
-            # Get all users with organization info
+            # Récupère tous les utilisateurs avec les infos d'organisme
             users = list(self.db.users_db.find({}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
 
-            # Build a map of user ID -> groups they belong to
+            # Construit une table user_id -> groupes d'appartenance
             user_id_to_groups = {}
             all_groups = list(self.db.group_db.find({}, {"_id": 1, "membres": 1}))
             for group in all_groups:
@@ -350,7 +350,7 @@ class UsageCRUD(BaseCRUD):
             options["available_filters"].extend(users_list)
 
         elif "Admin" in current_user_roles and current_user_organism_id:
-            # Get their organization
+            # Récupère son organisme
             from bson import ObjectId
             try:
                 org_id = ObjectId(current_user_organism_id)
@@ -365,7 +365,7 @@ class UsageCRUD(BaseCRUD):
                     "name": org.get("nom", "Unknown")
                 })
 
-            # Get all groups in their organization
+            # Récupère tous les groupes de son organisme
             groups = list(self.db["group_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "nom_identifiant": 1}))
             groups_list = [
                 {"id": str(group["_id"]), "type": "group", "name": group.get("nom_identifiant", "Unknown")}
@@ -373,10 +373,10 @@ class UsageCRUD(BaseCRUD):
             ]
             options["available_filters"].extend(groups_list)
 
-            # Get all users in their organization
+            # Récupère tous les utilisateurs de son organisme
             users = list(self.db["users_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
 
-            # Build a map of user ID -> groups they belong to (only in this org)
+            # Construit une table user_id -> groupes d'appartenance (dans cet organisme uniquement)
             user_id_to_groups = {}
             org_groups = list(self.db.group_db.find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "membres": 1}))
             for group in org_groups:
@@ -400,7 +400,7 @@ class UsageCRUD(BaseCRUD):
             options["available_filters"].extend(users_list)
 
         elif ("Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles) and current_user_group_id:
-            # Get their group
+            # Récupère son groupe
             group = self.db["group_db"].find_one({"_id": current_user_group_id})
             if group:
                 options["available_filters"].append({
@@ -409,7 +409,7 @@ class UsageCRUD(BaseCRUD):
                     "name": group.get("nom_identifiant", "Unknown")
                 })
 
-            # Get all users in their group
+            # Récupère tous les utilisateurs de son groupe
             users = self._get_users_by_group(current_user_group_id)
             users_data = list(self.db["users_db"].find({"email": {"$in": users}}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
             users_list = [
@@ -425,7 +425,7 @@ class UsageCRUD(BaseCRUD):
             ]
             options["available_filters"].extend(users_list)
         else:
-            # Formé: only show themselves
+            # Formé : ne montre que lui-même
             user = self.db["users_db"].find_one({"email": current_user_email}, {"_id": 1, "email": 1, "roles": 1})
             if user:
                 options["available_filters"].append({
@@ -447,14 +447,14 @@ class UsageCRUD(BaseCRUD):
         filter_id: str | None = None
     ):
         """
-        Get usage data filtered by specific entity (organization, group, or user).
+        Récupère les données de consommation filtrées par entité précise (organisme, groupe ou utilisateur).
 
-        Validates that the current user has permission to access the requested filter.
+        Vérifie que l'utilisateur courant a la permission d'accéder au filtre demandé.
         """
         target_emails = []
         display_level = filter_type or self._get_access_level_description(current_user_roles)
 
-        # If no filter specified, use default hierarchy
+        # Si aucun filtre n'est précisé, utilise la hiérarchie par défaut
         if not filter_type or not filter_id:
             if "SuperAdmin" in current_user_roles:
                 target_emails = self._get_all_users_emails()
@@ -470,9 +470,9 @@ class UsageCRUD(BaseCRUD):
                 target_emails = [current_user_email]
                 display_level = "personal"
         else:
-            # Handle specific filter based on type
+            # Traite le filtre précis selon son type
             if filter_type == "organization":
-                # Only SuperAdmin and Admin can view organization data
+                # Seuls SuperAdmin et Admin peuvent consulter les données d'un organisme
                 if "SuperAdmin" in current_user_roles or "Admin" in current_user_roles and str(current_user_organism_id) == str(filter_id):
                     target_emails = self._get_users_by_organism(filter_id)
                 else:
@@ -480,11 +480,11 @@ class UsageCRUD(BaseCRUD):
                 display_level = "organization"
 
             elif filter_type == "group":
-                # SuperAdmin, Admin (if group in their org), and Formateur (if group is theirs)
+                # SuperAdmin, Admin (si le groupe est dans son organisme), et Formateur (si le groupe est le sien)
                 if "SuperAdmin" in current_user_roles:
                     target_emails = self._get_users_by_group(filter_id)
                 elif "Admin" in current_user_roles:
-                    # Check if group is in admin's organization
+                    # Vérifie que le groupe est dans l'organisme de l'admin
                     group = self.db["group_db"].find_one({"_id": filter_id})
                     from bson import ObjectId
                     try:
@@ -500,7 +500,7 @@ class UsageCRUD(BaseCRUD):
                 display_level = "group"
 
             elif filter_type == "user":
-                # SuperAdmin and Admin (if user in their org) and Formateur (if user in their group) can view specific user
+                # SuperAdmin, Admin (si l'utilisateur est dans son organisme), et Formateur (si l'utilisateur est dans son groupe) peuvent consulter un utilisateur précis
                 if "SuperAdmin" in current_user_roles:
                     target_emails = [filter_id]
                 elif "Admin" in current_user_roles:
@@ -514,7 +514,7 @@ class UsageCRUD(BaseCRUD):
                     if user and str(user.get("organism_id")) == str(admin_org_id):
                         target_emails = [filter_id]
                 elif "Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles:
-                    # Check if user is in formateur's group
+                    # Vérifie que l'utilisateur est dans le groupe du formateur
                     group_users = self._get_users_by_group(current_user_group_id)
                     if filter_id in group_users:
                         target_emails = [filter_id]
@@ -522,7 +522,7 @@ class UsageCRUD(BaseCRUD):
                     target_emails = [filter_id]
                 display_level = "personal"
 
-        # Fetch combined usage
+        # Récupère la consommation combinée
         combined = self._get_combined_usage(target_emails)
         total_cost = 0
         for item in combined:
