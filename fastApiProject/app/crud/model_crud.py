@@ -37,7 +37,7 @@ class ModelCRUD(BaseCRUD):
         }))
 
     def get_model_by_id(self, model_id: str):
-        """Get a model by model_id"""
+        """Récupère un modèle par son model_id"""
         return self.collection.find_one({"model_id": model_id})
 
     def update_model_active_state(
@@ -49,24 +49,24 @@ class ModelCRUD(BaseCRUD):
         disabled_at: datetime | None = None
     ):
         """
-        Update is_active state for a model.
+        Met à jour l'état is_active d'un modèle.
 
         Args:
-            model_id: Model ID to update
-            is_active: New active state
-            disabled_reason: Reason for disabling (if is_active=False)
-            disabled_by: User email who disabled (if is_active=False)
-            disabled_at: Timestamp of disable action (if is_active=False)
+            model_id: ID du modèle à mettre à jour
+            is_active: Nouvel état actif
+            disabled_reason: Motif de la désactivation (si is_active=False)
+            disabled_by: Email de l'utilisateur qui a désactivé (si is_active=False)
+            disabled_at: Horodatage de la désactivation (si is_active=False)
 
         Returns:
-            bool: True if update succeeded
+            bool: True si la mise à jour a réussi
         """
         update_dict = {
             "is_active": is_active,
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
 
-        # Add disable metadata if disabling
+        # Ajoute les métadonnées de désactivation si on désactive
         if not is_active:
             if disabled_reason:
                 update_dict["disabled_reason"] = disabled_reason
@@ -75,7 +75,7 @@ class ModelCRUD(BaseCRUD):
             if disabled_at:
                 update_dict["disabled_at"] = disabled_at.isoformat()
         else:
-            # Clear disable metadata if re-enabling
+            # Efface les métadonnées de désactivation si on réactive
             update_dict["$unset"] = {
                 "disabled_reason": "",
                 "disabled_by": "",
