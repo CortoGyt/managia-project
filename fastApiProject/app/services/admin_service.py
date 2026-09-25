@@ -1,10 +1,10 @@
 """
-Admin service layer for system configuration operations.
+Couche service admin pour les opérations de configuration système.
 
-Coordinates:
-- Model configuration management
-- Validation logic
-- Error handling and logging
+Coordonne :
+- La gestion de la configuration des modèles
+- La logique de validation
+- La gestion des erreurs et la journalisation
 """
 
 from typing import Any
@@ -18,26 +18,26 @@ logger = get_logger(__name__)
 
 
 class AdminService(ServiceBase):
-    """Service for admin operations with validation and coordination."""
+    """Service pour les opérations admin, avec validation et coordination."""
 
     def __init__(self):
         super().__init__()
-        """Initialize with models config service dependency."""
+        """Initialise avec la dépendance vers le service de configuration des modèles."""
         self.models_config_service = ModelsConfigService()
 
     def get_models_config(self) -> list[dict[str, Any]]:
         """
-        Fetch all models configuration.
+        Récupère la configuration de tous les modèles.
 
         Returns:
-            List[Dict]: List of all models (active and inactive)
+            List[Dict]: Liste de tous les modèles (actifs et inactifs)
 
         Raises:
-            AppException: If service operation fails
+            AppException: Si l'opération du service échoue
         """
-        logger.info("Fetching all models configuration")
+        logger.info("Récupération de la configuration de tous les modèles")
         models = self.models_config_service.get_all_models()
-        logger.debug(f"Retrieved {len(models)} models from config")
+        logger.debug(f"{len(models)} modèle(s) récupéré(s) depuis la configuration")
         return models
 
     def toggle_model(
@@ -48,49 +48,49 @@ class AdminService(ServiceBase):
         disabled_reason: str | None = None
     ) -> dict[str, Any]:
         """
-        Toggle model active/inactive state.
+        Bascule l'état actif/inactif d'un modèle.
 
-        Validates input, checks session usage if disabling, calls service, logs action.
+        Valide les entrées, vérifie l'usage en session en cas de désactivation, appelle le service, journalise l'action.
 
         Args:
-            model_id: Model identifier
-            is_active: Desired active state
-            user_email: Email of user performing action (for audit)
-            disabled_reason: Required if is_active is False; reason for disabling
+            model_id: Identifiant du modèle
+            is_active: État actif souhaité
+            user_email: Email de l'utilisateur effectuant l'action (pour l'audit)
+            disabled_reason: Requis si is_active vaut False ; motif de la désactivation
 
         Returns:
-            Dict: Updated model configuration
+            Dict: Configuration du modèle mise à jour
 
         Raises:
-            ValidationException: If model_id, is_active, or disabled_reason is invalid
-            AppException: If toggle operation fails
+            ValidationException: Si model_id, is_active ou disabled_reason est invalide
+            AppException: Si l'opération de bascule échoue
         """
-        # Validate inputs
+        # Valide les entrées
         if not model_id:
             raise ValidationException(
-                message="Model ID is required",
-                log_details=f"Empty model_id provided by {user_email}"
+                message="L'ID du modèle est obligatoire",
+                log_details=f"model_id vide fourni par {user_email}"
             )
 
         if is_active is None:
             raise ValidationException(
-                message="Active state (is_active) is required",
-                log_details=f"Missing is_active for model {model_id} by {user_email}"
+                message="L'état actif (is_active) est obligatoire",
+                log_details=f"is_active manquant pour le modèle {model_id} par {user_email}"
             )
 
-        # If disabling, require disabled_reason
+        # En cas de désactivation, disabled_reason est requis
         if not is_active and not disabled_reason:
             raise ValidationException(
-                message="Reason for disabling is required (disabled_reason)",
-                log_details=f"Attempting to disable model {model_id} without reason by {user_email}"
+                message="Le motif de la désactivation est obligatoire (disabled_reason)",
+                log_details=f"Tentative de désactivation du modèle {model_id} sans motif par {user_email}"
             )
 
-        # Audit log
+        # Journal d'audit
         logger.info(
-            f"User {user_email} toggling model {model_id} to active={is_active}"
+            f"L'utilisateur {user_email} bascule le modèle {model_id} vers active={is_active}"
         )
 
-        # Perform toggle through service
+        # Effectue la bascule via le service
         result = self.models_config_service.toggle_model(
             model_id=model_id,
             is_active=is_active,
@@ -98,5 +98,5 @@ class AdminService(ServiceBase):
             disabled_by=user_email
         )
 
-        logger.info(f"Model toggled successfully: {model_id} -> {is_active}")
+        logger.info(f"Modèle basculé avec succès : {model_id} -> {is_active}")
         return result

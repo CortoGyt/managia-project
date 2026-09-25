@@ -37,20 +37,20 @@ limiter = Limiter(
 )
 logger = get_logger(__name__)
 
-# Roles constant
+# Constante des rôles
 ALLOWED_ROLES = ["SuperAdmin", "Admin", "Formateur", "Formé"]
 
-# --- Initialization ---
+# --- Initialisation ---
 api_key = settings.EDEN_API_KEY
 
 if not api_key:
-    logger.error("CRITICAL: EDEN_API_KEY not found in environment variables!")
+    logger.error("CRITIQUE : EDEN_API_KEY introuvable dans les variables d'environnement.")
 
 eden_client = EdenAIClient(api_key=api_key)
 prompt_service = PromptService(eden_client)
 factory = AIModelFactory(MongoModelConfigRepository())
 
-# --- 1. SEARCH AND LISTING ROUTES ---
+# --- 1. ROUTES DE RECHERCHE ET DE LISTAGE ---
 
 @router.get("/list_prompts_page", response_model=list[PromptDisplay])
 async def list_prompts_page(
@@ -67,7 +67,7 @@ async def list_prompts_page(
 async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
     return await prompt_service.list_prompts_user(current_user.email)
 
-# --- 2. CREATION AND ACTION ROUTES ---
+# --- 2. ROUTES DE CRÉATION ET D'ACTION ---
 
 @router.post("/compare", response_model=ComparisonDisplay, status_code=201)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
@@ -82,19 +82,19 @@ async def create_comparison(
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
-    # Validate model is allowed (org-level)
+    # Vérifie que le modèle est autorisé (niveau organisme)
     validate_model_allowed(request, model_id_1)
     validate_model_allowed(request, model_id_2)
 
-    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    # Vérifie les droits de session de l'utilisateur (niveau utilisateur/session, contournement Admin/SuperAdmin)
     await validate_model_rights(current_user, model_id_1)
     await validate_model_rights(current_user, model_id_2)
 
-    # Awaiting factory (Async)
+    # Attente de la factory (asynchrone)
     model_instance_1 = await factory.create(model_id_1)
     model_instance_2 = await factory.create(model_id_2)
 
-    # Awaiting Service (Async)
+    # Attente du service (asynchrone)
     comparison = await prompt_service.create_comparison(
         model_instance_1=model_instance_1,
         model_instance_2=model_instance_2,
@@ -117,16 +117,16 @@ async def create_prompt_endpoint(
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
-    # Validate model is allowed (org-level)
+    # Vérifie que le modèle est autorisé (niveau organisme)
     validate_model_allowed(request, model_id)
 
-    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    # Vérifie les droits de session de l'utilisateur (niveau utilisateur/session, contournement Admin/SuperAdmin)
     await validate_model_rights(current_user, model_id)
 
-    # Awaiting factory (Async)
+    # Attente de la factory (asynchrone)
     model_instance = await factory.create(model_id)
 
-    # Awaiting Service (Async)
+    # Attente du service (asynchrone)
     new_prompt = await prompt_service.create_prompt(
         model_instance=model_instance,
         user_prompt=user_prompt,
@@ -136,7 +136,7 @@ async def create_prompt_endpoint(
     )
     return new_prompt
 
-# --- 3. DYNAMIC ID ROUTES ---
+# --- 3. ROUTES PAR ID DYNAMIQUE ---
 
 @router.get("/get/{id}", response_model=PromptDisplay)
 async def get_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
@@ -155,9 +155,9 @@ async def update_prompt(id: str, prompt_update: PromptUpdate, current_user = Sec
 @router.delete("/delete/{id}")
 async def delete_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
     await prompt_service.delete_prompt_by_id(id, current_user)
-    return {"message": "Deleted"}
+    return {"message": "Supprimé"}
 
-# --- 4. COMPARISON LISTINGS ---
+# --- 4. LISTAGES DE COMPARAISONS ---
 
 @router.get("/list_comparisons_user", response_model=list[ComparisonDisplay])
 async def list_comparisons_user(current_user = Security(require_roles(*ALLOWED_ROLES))):

@@ -1,10 +1,10 @@
 """
-User Management Endpoints - CRUD operations with role-based access control
+Endpoints de gestion des utilisateurs - Opérations CRUD avec contrôle d'accès selon le rôle
 
-SuperAdmin: Can CRUD any users
-Admin: Can CRUD users from the same organism
-Formateur: Can CRUD users from the same group (group is subdivision of organism)
-Formé: No access
+SuperAdmin : peut gérer (CRUD) n'importe quel utilisateur
+Admin : peut gérer les utilisateurs du même organisme
+Formateur : peut gérer les utilisateurs du même groupe (le groupe est une subdivision de l'organisme)
+Formé : aucun accès
 """
 
 
@@ -23,8 +23,8 @@ logger = get_logger(__name__)
 
 def serialize_user_response(user):
     """
-    Serialize a UserDisplay object to JSON with field names (not aliases).
-    Handles single users or lists of users.
+    Sérialise un objet UserDisplay en JSON avec les noms de champs (pas les alias).
+    Gère un utilisateur unique ou une liste d'utilisateurs.
     """
     if isinstance(user, list):
         result = []
@@ -41,14 +41,14 @@ def serialize_user_response(user):
 
 @router.get("/management/debug/count")
 async def debug_user_count(current_user: UserDisplay = Security(require_roles("SuperAdmin"))):
-    """Debug endpoint to check user count   SuperAdmin only"""
+    """Endpoint de débogage pour vérifier le nombre d'utilisateurs, réservé au SuperAdmin"""
     all_users = user_service.get_all_users()
-    return {"total_users": len(all_users), "message": "Check logs for sample user data"}
+    return {"total_users": len(all_users), "message": "Consultez les logs pour un exemple de données utilisateur"}
 
 
 @router.get("/management/accessible")
 async def get_accessible_users(current_user: UserDisplay = Security(get_current_user)):
-    """Get users accessible to current user with enhanced details (organization and groups)."""
+    """Récupère les utilisateurs accessibles à l'utilisateur courant, avec des détails enrichis (organisme et groupes)."""
     users = user_service.get_accessible_users_enhanced(current_user.email)
     return JSONResponse(content=serialize_user_response(users))
 
@@ -59,13 +59,13 @@ async def get_formaturs(
     current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
-    Get all users with Formateur role, optionally filtered by organism_id.
+    Récupère tous les utilisateurs ayant le rôle Formateur, filtré éventuellement par organism_id.
 
-    - SuperAdmin: can fetch formaturs from any organization (or all if no organism_id)
-    - Admin: can fetch formaturs from their own organization (organism_id param ignored, uses their own)
-    - Formateur: can fetch formaturs from their own organization (organism_id param ignored)
+    - SuperAdmin : peut récupérer les formateurs de n'importe quel organisme (ou tous si organism_id est absent)
+    - Admin : ne peut récupérer que les formateurs de son propre organisme (le paramètre organism_id est ignoré, utilise le sien)
+    - Formateur : ne peut récupérer que les formateurs de son propre organisme (le paramètre organism_id est ignoré)
 
-    Returns: List of UserDisplay objects with Formateur role
+    Returns: liste d'objets UserDisplay avec le rôle Formateur
     """
     formaturs = user_service.get_formaturs_by_organism(current_user, organism_id)
     return JSONResponse(content=serialize_user_response(formaturs))
@@ -77,7 +77,7 @@ async def create_managed_user(
     request: Request,
     current_user: UserDisplay = Security(get_current_user),
 ):
-    # If organism_id not provided in body, use from X-Organism-ID header
+    # Si organism_id n'est pas fourni dans le corps, utilise l'en-tête X-Organism-ID
     if not user_data.organism_id:
         org_id = request.headers.get("X-Organism-ID")
         if org_id:
@@ -96,7 +96,7 @@ async def create_managed_user(
         logger.info(audit_msg)
         return JSONResponse(content=serialize_user_response(user), status_code=status.HTTP_201_CREATED)
     except Exception as e:
-        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
+        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
         audit_msg = build_audit_log(
             action=AuditAction.USER_CREATE,
             actor_email=current_user.email,
@@ -117,7 +117,7 @@ async def update_managed_user(
 ):
     try:
         user = user_service.managed_update_user(current_user.email, user_email, user_data)
-        # Capture which fields were updated
+        # Capture les champs modifiés
         updated_fields = []
         for k, v in user_data.model_dump(exclude_unset=True).items():
             if v is not None:
@@ -132,7 +132,7 @@ async def update_managed_user(
         logger.info(audit_msg)
         return JSONResponse(content=serialize_user_response(user))
     except Exception as e:
-        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
+        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
         audit_msg = build_audit_log(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
@@ -160,7 +160,7 @@ async def delete_managed_user(
         logger.info(audit_msg)
         return result
     except Exception as e:
-        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
+        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
         audit_msg = build_audit_log(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
@@ -189,7 +189,7 @@ async def set_managed_user_inactive(
         logger.info(audit_msg)
         return result
     except Exception as e:
-        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
+        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
         audit_msg = build_audit_log(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
@@ -227,7 +227,7 @@ async def send_password_reset_email(
         logger.info(audit_msg)
         return result
     except Exception as e:
-        # INTENTIONAL: broad catch to guarantee audit log entry before re-raise; exception type/detail preserved unchanged via bare raise
+        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
         audit_msg = build_audit_log(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,

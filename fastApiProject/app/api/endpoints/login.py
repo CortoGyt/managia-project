@@ -30,8 +30,9 @@ auth_service = AuthService()
 async def login(request: Request, response: Response, form_data: OAuth2PasswordRequestForm = Depends()):
 
     """
-    Authenticate user and set HttpOnly cookie. Token also returned in body for backward compatibility.
-    Frontend should use cookie with credentials: 'include'.
+    Authentifie l'utilisateur et définit le cookie HttpOnly. Le jeton est aussi renvoyé
+    dans le corps de la réponse pour la compatibilité ascendante.
+    Le front doit utiliser le cookie avec credentials: 'include'.
     """
     ip_address = request.client.host if request.client else "unknown"
 
@@ -56,7 +57,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     response.set_cookie(
         key="access_token",
         value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert minutes to seconds
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convertit les minutes en secondes
         expires=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
         domain="",
@@ -78,14 +79,14 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
 @limiter.limit(RATE_LIMIT_STANDARD)
 async def logout(request: Request, response: Response, user: UserDisplay = Depends(get_current_user)):
     """
-    Logout endpoint - clears the HttpOnly authentication cookie.
+    Endpoint de déconnexion - efface le cookie d'authentification HttpOnly.
 
     Args:
-        response (Response): FastAPI Response object to clear cookies
-        user (UserDisplay): Current authenticated user (for verification)
+        response (Response): Objet Response FastAPI pour effacer les cookies
+        user (UserDisplay): Utilisateur actuellement authentifié (pour vérification)
 
     Returns:
-        dict: Confirmation message
+        dict: Message de confirmation
     """
     audit_msg = build_audit_log(
         action=AuditAction.USER_LOGOUT,
@@ -103,11 +104,11 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
         samesite=settings.COOKIE_SAMESITE,
     )
 
-    return {"message": "Logged out successfully", "status": "success"}
+    return {"message": "Déconnexion réussie", "status": "success"}
 
 
 @router.get("/protected-route")
 @limiter.limit(RATE_LIMIT_STANDARD)
 async def protected_route(request: Request, user: UserDisplay = Depends(get_current_user)):
-    """Protected route   confirms authentication is working."""
-    return {"message": "Hello, " + user.email}
+    """Route protégée confirme que l'authentification fonctionne."""
+    return {"message": "Bonjour, " + user.email}

@@ -16,11 +16,11 @@ def _ensure_org_access(org_id: str, current_user: UserDisplay) -> None:
 
     user_org_id = getattr(current_user, "organism_id", None)
     if user_org_id != org_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied for this organisation")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé pour cet organisme")
 
 
 class PreferenceUpdate(BaseModel):
-    """Request model for updating organism preferences."""
+    """Modèle de requête pour la mise à jour des préférences d'un organisme."""
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -38,21 +38,21 @@ async def get_org_preferences(
     current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
-    Get organization's allowed models preference.
+    Récupère la préférence de modèles autorisés de l'organisme.
 
-    SuperAdmin, Admin, and Formateur roles can access this endpoint.
-    Access is controlled by _ensure_org_access(): SuperAdmin unrestricted, Admin/Formateur can only read their own organization.
+    Les rôles SuperAdmin, Admin et Formateur peuvent accéder à cet endpoint.
+    L'accès est contrôlé par _ensure_org_access() : SuperAdmin sans restriction, Admin/Formateur ne peuvent lire que leur propre organisme.
 
     Args:
-        org_id: Organization ID
-        current_user: Authenticated user (must be Admin, SuperAdmin, or Formateur)
+        org_id: ID de l'organisme
+        current_user: Utilisateur authentifié (doit être Admin, SuperAdmin ou Formateur)
 
     Returns:
-        dict: Organization ID and list of allowed models
+        dict: ID de l'organisme et liste des modèles autorisés
     """
     _ensure_org_access(org_id, current_user)
     result = await preferences_service.get_org_preferences(org_id)
-    logger.info(f"Retrieved preferences for org {org_id}")
+    logger.info(f"Préférences récupérées pour l'organisme {org_id}")
     return result
 
 
@@ -64,30 +64,30 @@ async def update_org_preferences(
     current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin"))
 ):
     """
-    Update organization's allowed models preference.
+    Met à jour la préférence de modèles autorisés de l'organisme.
 
-    Only SuperAdmin and Admin roles can update preferences.
+    Seuls les rôles SuperAdmin et Admin peuvent mettre à jour les préférences.
 
     Args:
-        org_id: Organization ID
-        body: PreferenceUpdate model with allowed_models list
-        current_user: Authenticated user (must be Admin or SuperAdmin)
+        org_id: ID de l'organisme
+        body: Modèle PreferenceUpdate avec la liste allowed_models
+        current_user: Utilisateur authentifié (doit être Admin ou SuperAdmin)
 
     Returns:
-        dict: Updated organization preference
+        dict: Préférence de l'organisme mise à jour
 
     Raises:
-        HTTPException 400: If invalid models provided
-        HTTPException 500: If update fails
+        HTTPException 400: Si des modèles invalides sont fournis
+        HTTPException 500: Si la mise à jour échoue
     """
     try:
         _ensure_org_access(org_id, current_user)
         result = await preferences_service.update_org_preferences(org_id, body.allowed_models)
-        logger.info(f"Preferences updated for org {org_id} by user {current_user.email}")
+        logger.info(f"Préférences mises à jour pour l'organisme {org_id} par l'utilisateur {current_user.email}")
         return result
 
     except ValueError as e:
-        # Invalid models error
+        # Erreur de modèles invalides
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)

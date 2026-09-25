@@ -59,16 +59,16 @@ async def get_videos(
 
     Args:
         user_email (str, optional): Filtrer les vidéos par email utilisateur.
-        sort (str, optional): Sort direction - 'asc' or 'desc' (default: 'desc'). Always sorts by created_at.
+        sort (str, optional): Sens du tri, 'asc' ou 'desc' (par défaut : 'desc'). Trie toujours par created_at.
         current_user: L'utilisateur authentifié.
 
     Returns:
         List[VideoResponse]: Liste des vidéos correspondant aux critères.
     """
-    # Interpret sort parameter: 'asc'/'desc' or any other value defaults to 'desc'
-    # The sort parameter was previously used as field name, now it's direction
-    sort_field = "created_at"  # Always sort by created_at
-    sort_direction = "desc"  # Default to descending (newest first)
+    # Interprète le paramètre sort : 'asc'/'desc' ou toute autre valeur revient à 'desc'
+    # Le paramètre sort servait auparavant de nom de champ, il indique désormais la direction
+    sort_field = "created_at"  # Trie toujours par created_at
+    sort_direction = "desc"  # Décroissant par défaut (les plus récentes en premier)
 
     if sort and sort.lower() == "asc":
         sort_direction = "asc"
@@ -115,10 +115,10 @@ async def generate_video_endpoint(
     Returns:
         VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
-    # Validate model is allowed for this org (org-level)
+    # Vérifie que le modèle est autorisé pour cet organisme (niveau organisme)
     validate_model_allowed(request, body.model_id)
 
-    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    # Vérifie les droits de session de l'utilisateur (niveau utilisateur/session, contournement Admin/SuperAdmin)
     await validate_model_rights(current_user, body.model_id)
 
     # 1. Préparation du modèle via la Factory

@@ -19,29 +19,29 @@ async def create_template(
     current_user=Security(require_roles("SuperAdmin", "Admin")),
 ):
     """
-    Create a new session template.
+    Crée un nouveau template de session.
 
-    REQUIRED FIELDS in SessionTemplateCreate:
-    - name: str (unique per organization)
-    - template_type: "video_course" or "text_course"
-    - default_duration: int (minutes, must be > 0)
-    - organization_id: str (MongoDB org ID)
+    CHAMPS REQUIS dans SessionTemplateCreate :
+    - name : str (unique par organisme)
+    - template_type : "video_course" ou "text_course"
+    - default_duration : int (minutes, doit être > 0)
+    - organization_id : str (ID MongoDB de l'organisme)
 
-    OPTIONAL:
-    - description: str
-    - model_allocation: List[str] (AI model IDs)
+    OPTIONNEL :
+    - description : str
+    - model_allocation : List[str] (ID de modèles IA)
 
-    IMMUTABLE FIELDS (after creation):
+    CHAMPS IMMUABLES (après création) :
     - name
     - template_type
     - organization_id
 
-    ACCESS CONTROL:
-    - SuperAdmin: can create templates in any org
-    - Admin: can create templates only in their own org (organization_id forced)
+    CONTRÔLE D'ACCÈS :
+    - SuperAdmin : peut créer des templates dans n'importe quel organisme
+    - Admin : ne peut créer des templates que dans son propre organisme (organization_id imposé)
 
     Returns:
-        SessionTemplateDisplay with created template ID
+        SessionTemplateDisplay avec l'ID du template créé
     """
     return template_service.create_template(template_data, current_user)
 
@@ -52,17 +52,17 @@ async def list_templates(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """
-    List all session templates for organization.
+    Liste tous les templates de session d'un organisme.
 
-    QUERY PARAMS:
-    - org_id: Optional organization ID to filter by
+    PARAMÈTRES DE REQUÊTE :
+    - org_id : ID d'organisme optionnel pour filtrer
 
-    ACCESS CONTROL:
-    - SuperAdmin: can list templates from any org (or all if no org_id)
-    - Admin/Formateur: can only list templates from their own org (org_id param ignored)
+    CONTRÔLE D'ACCÈS :
+    - SuperAdmin : peut lister les templates de n'importe quel organisme (ou tous si org_id est absent)
+    - Admin/Formateur : ne peut lister que les templates de son propre organisme (le paramètre org_id est ignoré)
 
     Returns:
-        List of SessionTemplateDisplay objects
+        Liste d'objets SessionTemplateDisplay
     """
     return template_service.get_all_templates(current_user, org_id)
 
@@ -73,21 +73,21 @@ async def get_template(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """
-    Get single session template by ID.
+    Récupère un template de session par son ID.
 
-    ACCESS CONTROL:
-    - SuperAdmin: can access any template
-    - Admin/Formateur: can only access templates from their own org
+    CONTRÔLE D'ACCÈS :
+    - SuperAdmin : peut accéder à n'importe quel template
+    - Admin/Formateur : ne peut accéder qu'aux templates de son propre organisme
 
     Args:
-        template_id: MongoDB template ID
+        template_id: ID MongoDB du template
 
     Returns:
         SessionTemplateDisplay
 
     Raises:
-        HTTPException 404: template not found
-        HTTPException 403: not authorized to access this template
+        HTTPException 404: template introuvable
+        HTTPException 403: non autorisé à accéder à ce template
     """
     return template_service.get_template(template_id, current_user)
 
@@ -99,32 +99,32 @@ async def update_template(
     current_user=Security(require_roles("SuperAdmin", "Admin")),
 ):
     """
-    Update session template (partial update).
+    Met à jour un template de session (mise à jour partielle).
 
-    IMMUTABLE FIELDS (cannot be updated):
+    CHAMPS IMMUABLES (non modifiables) :
     - name
     - template_type
     - organization_id
 
-    UPDATABLE FIELDS:
+    CHAMPS MODIFIABLES :
     - description
     - model_allocation
     - default_duration
 
-    ACCESS CONTROL:
-    - SuperAdmin: can update any template
-    - Admin: can update only templates from their own org
+    CONTRÔLE D'ACCÈS :
+    - SuperAdmin : peut mettre à jour n'importe quel template
+    - Admin : ne peut mettre à jour que les templates de son propre organisme
 
     Args:
-        template_id: MongoDB template ID
+        template_id: ID MongoDB du template
         template_data: SessionTemplateUpdate
 
     Returns:
-        Updated SessionTemplateDisplay
+        SessionTemplateDisplay mis à jour
 
     Raises:
-        HTTPException 404: template not found
-        HTTPException 403: not authorized to update this template
+        HTTPException 404: template introuvable
+        HTTPException 403: non autorisé à mettre à jour ce template
     """
     return template_service.update_template(template_id, template_data, current_user)
 
@@ -135,21 +135,21 @@ async def delete_template(
     current_user=Security(require_roles("SuperAdmin", "Admin")),
 ):
     """
-    Delete session template.
+    Supprime un template de session.
 
-    ACCESS CONTROL:
-    - SuperAdmin: can delete any template
-    - Admin: can delete only templates from their own org
+    CONTRÔLE D'ACCÈS :
+    - SuperAdmin : peut supprimer n'importe quel template
+    - Admin : ne peut supprimer que les templates de son propre organisme
 
     Args:
-        template_id: MongoDB template ID
+        template_id: ID MongoDB du template
 
     Returns:
-        dict with deletion message
+        dict avec le message de suppression
 
     Raises:
-        HTTPException 404: template not found
-        HTTPException 403: not authorized to delete this template
+        HTTPException 404: template introuvable
+        HTTPException 403: non autorisé à supprimer ce template
     """
     return template_service.delete_template(template_id, current_user)
 
@@ -161,40 +161,40 @@ async def clone_template_to_session(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """
-    Clone a SessionTemplate into a real Session instance.
+    Clone un SessionTemplate en une véritable instance de Session.
 
-    This creates a new Session with:
-    - Instance-specific fields (group_id, formateur_id, start_time, end_time) from request
-    - Template fields (model_allocation, template_type context) from template
-    - source_template_id set for traceability
+    Cela crée une nouvelle Session avec :
+    - Les champs propres à l'instance (group_id, formateur_id, start_time, end_time) issus de la requête
+    - Les champs du template (model_allocation, contexte template_type) issus du template
+    - source_template_id défini pour la traçabilité
 
-    REQUIRED FIELDS in CloneSessionTemplateRequest:
-    - template_id: from URL path
-    - group_id: str (MongoDB group ID)
-    - formateur_id: str (MongoDB user ID, must have Formateur role)
-    - start_time: datetime (ISO format)
+    CHAMPS REQUIS dans CloneSessionTemplateRequest :
+    - template_id : issu du chemin de l'URL
+    - group_id : str (ID MongoDB du groupe)
+    - formateur_id : str (ID utilisateur MongoDB, doit avoir le rôle Formateur)
+    - start_time : datetime (format ISO)
 
-    OPTIONAL FIELDS in CloneSessionTemplateRequest:
-    - end_time: datetime; if None, derived as start_time + template.default_duration
-    - session_name: str; if None, uses template.name
-    - description: str; if None, uses template.description
+    CHAMPS OPTIONNELS dans CloneSessionTemplateRequest :
+    - end_time : datetime ; si None, dérivé comme start_time + template.default_duration
+    - session_name : str ; si None, utilise template.name
+    - description : str ; si None, utilise template.description
 
-    VALIDATION (delegated to create_session):
-    - formateur_id must exist and have Formateur role
-    - group_id must exist
-    - end_time must be > start_time
-    - session_name + formateur_id + group_id must be unique (prevents duplicates)
+    VALIDATION (déléguée à create_session) :
+    - formateur_id doit exister et avoir le rôle Formateur
+    - group_id doit exister
+    - end_time doit être > start_time
+    - session_name + formateur_id + group_id doit être unique (empêche les doublons)
 
-    ACCESS CONTROL:
-    - User can only clone templates they can see (global or their org's private)
-    - Cloned session created in user's organization
+    CONTRÔLE D'ACCÈS :
+    - L'utilisateur ne peut cloner que les templates qu'il peut voir (globaux ou privés de son organisme)
+    - La session clonée est créée dans l'organisme de l'utilisateur
 
     Returns:
-        SessionDisplay (newly created session with source_template_id)
+        SessionDisplay (session nouvellement créée avec source_template_id)
 
     Raises:
-        HTTPException 404: template not found or not visible to user
-        HTTPException 403: not authorized to access this template
-        HTTPException 400: invalid clone request (group/formateur invalid, etc.)
+        HTTPException 404: template introuvable ou non visible pour l'utilisateur
+        HTTPException 403: non autorisé à accéder à ce template
+        HTTPException 400: requête de clonage invalide (groupe/formateur invalide, etc.)
     """
     return template_service.clone_template_into_session(template_id, clone_request, current_user)

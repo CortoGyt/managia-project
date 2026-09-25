@@ -28,17 +28,17 @@ logger = get_logger(__name__)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(get_current_user)):
     """
-    Process CSV for preview.
+    Traite le CSV pour l'aperçu.
 
-    Validates that all formateurs exist in the database.
-    If any formateurs are missing, returns validation report (success=false) with details.
-    User must fix the CSV or add missing formateurs, then re-upload.
+    Vérifie que tous les formateurs existent en base.
+    Si des formateurs sont manquants, renvoie le rapport de validation (success=false) avec les détails.
+    L'utilisateur doit corriger le CSV ou ajouter les formateurs manquants, puis retéléverser.
     """
     try:
         content = await file.read()
         result = csv_service.process_preview(file.filename, content, current_user)
 
-        # Log formateur validation failures for audit trail
+        # Journalise les échecs de validation des formateurs pour l'audit
         if not result.get("success"):
             validation_report = result.get("formateurs_validation")
             if validation_report:
@@ -76,7 +76,7 @@ async def confirm_csv_import(request: Request, data: list[CSVRowData] = Body(...
     try:
         result = csv_service.confirm_import(data, current_user)
 
-        # Audit log for CSV import confirmation (result is dict from service)
+        # Journal d'audit pour la confirmation de l'import CSV (result est un dict venant du service)
         errors_list = result.get("errors", []) if isinstance(result, dict) else result.errors
         result_status = AuditResult.SUCCESS if len(errors_list) == 0 else AuditResult.PARTIAL
 

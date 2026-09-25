@@ -13,8 +13,8 @@ async def create_commentaire(
         contenu: str = Form(...),
         current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
 
-    # 1. Manually trigger Pydantic validation for Form data
-    # This is what will throw the 422 error for rating 0 or 6
+    # 1. Déclenche manuellement la validation Pydantic pour les données du formulaire
+    # C'est ce qui lèvera l'erreur 422 pour une note à 0 ou 6
     try:
         commentaire_data = CommentModel(
             user_email=current_user.email,
@@ -24,20 +24,20 @@ async def create_commentaire(
             contenu=contenu
         )
     except ValueError:
-        # This converts Pydantic validation errors into FastAPI 422 errors
-        raise HTTPException(status_code=422, detail="Invalid comment data")
+        # Convertit les erreurs de validation Pydantic en erreurs FastAPI 422
+        raise HTTPException(status_code=422, detail="Données de commentaire invalides")
 
-    # 2. Pass the validated model to CRUD
+    # 2. Transmet le modèle validé au CRUD
     return crud.add_comment(commentaire_data)
 
 
 @router.get("/", response_model=list[CommentModelDisplay])
 async def read_commentaires(current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
-    Returns CommentModelDisplay list scoped by user role:
-    - SuperAdmin: all comments
-    - Admin/Formateur: comments from their organization
-    - Formé: only their own comments
+    Renvoie la liste des CommentModelDisplay filtrée selon le rôle de l'utilisateur :
+    - SuperAdmin : tous les commentaires
+    - Admin/Formateur : commentaires de leur organisme
+    - Formé : uniquement ses propres commentaires
     """
     return crud.get_all_comments(current_user)
 

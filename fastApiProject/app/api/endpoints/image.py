@@ -65,10 +65,10 @@ async def generate_image_endpoint(
     Returns:
         ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
     """
-    # Validate model is allowed for this org (org-level)
+    # Vérifie que le modèle est autorisé pour cet organisme (niveau organisme)
     validate_model_allowed(request, body.model_id)
 
-    # Validate user session rights (user/session-level)   Admin/SuperAdmin bypass
+    # Vérifie les droits de session de l'utilisateur (niveau utilisateur/session) contournement Admin/SuperAdmin
     await validate_model_rights(current_user, body.model_id)
 
     # 1. La Factory crée l'instance du modèle

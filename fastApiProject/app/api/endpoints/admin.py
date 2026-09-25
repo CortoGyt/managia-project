@@ -1,9 +1,9 @@
 """
-Admin-only endpoints for system configuration.
+Endpoints réservés aux administrateurs pour la configuration du système.
 
-Includes:
-- Models configuration (enable/disable)
-- System settings management
+Comprend :
+- Configuration des modèles (activer/désactiver)
+- Gestion des paramètres système
 """
 
 
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 def get_admin_service() -> AdminService:
-    """Dependency injection for AdminService."""
+    """Injection de dépendance pour AdminService."""
     return AdminService()
 
 
@@ -30,26 +30,26 @@ async def get_models_config(
     admin_service: AdminService = Depends(get_admin_service)
 ):
     """
-    Get all models configuration (active and inactive).
+    Récupère la configuration de tous les modèles (actifs et inactifs).
 
-    SuperAdmin only.
+    Réservé au SuperAdmin.
 
-    Returns list of models with:
-    - model_id: unique identifier
-    - display_name: user-friendly name
-    - description: model description
-    - type: text|image|video
-    - provider: model provider (openai, google, etc)
-    - is_active: current state
+    Renvoie une liste de modèles avec :
+    - model_id : identifiant unique
+    - display_name : nom convivial
+    - description : description du modèle
+    - type : text|image|video
+    - provider : fournisseur du modèle (openai, google, etc.)
+    - is_active : état actuel
     """
     try:
         models = admin_service.get_models_config()
         return models
     except AppException as e:
-        logger.error(f"Error fetching models config: {e.log_details}")
+        logger.error(f"Erreur lors de la récupération de la configuration des modèles : {e.log_details}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to fetch models configuration"
+            detail="Échec de la récupération de la configuration des modèles"
         )
 
 
@@ -61,18 +61,18 @@ async def toggle_model(
     admin_service: AdminService = Depends(get_admin_service)
 ):
     """
-    Toggle a model's active/inactive state and trigger sync.
+    Bascule l'état actif/inactif d'un modèle et déclenche la synchronisation.
 
-    SuperAdmin only.
+    Réservé au SuperAdmin.
 
-    Request body:
+    Corps de la requête :
     {
         "model_id": "gpt-4o-mini",
         "is_active": true,
-        "disabled_reason": "EdenAI no longer supports this model"  (required if is_active=false)
+        "disabled_reason": "EdenAI ne prend plus en charge ce modèle"  (requis si is_active=false)
     }
 
-    Returns updated model config with disable metadata.
+    Renvoie la configuration du modèle mise à jour, avec les métadonnées de désactivation.
     """
     model_id = payload.get("model_id")
     is_active = payload.get("is_active")
@@ -81,7 +81,7 @@ async def toggle_model(
     if not model_id or is_active is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Missing required fields: model_id, is_active"
+            detail="Champs requis manquants : model_id, is_active"
         )
 
     try:
@@ -92,7 +92,7 @@ async def toggle_model(
             disabled_reason=disabled_reason
         )
 
-        # Audit log for model toggle
+        # Journal d'audit pour la bascule de modèle
         audit_msg = build_audit_log(
             action=AuditAction.ADMIN_MODEL_TOGGLE,
             actor_email=current_user.email,
@@ -113,7 +113,7 @@ async def toggle_model(
         )
         logger.warning(audit_msg)
 
-        logger.warning(f"Validation error in toggle_model: {e.log_details}")
+        logger.warning(f"Erreur de validation dans toggle_model : {e.log_details}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=e.message
@@ -128,8 +128,8 @@ async def toggle_model(
         )
         logger.warning(audit_msg)
 
-        logger.error(f"Error toggling model: {e.log_details}")
+        logger.error(f"Erreur lors de la bascule du modèle : {e.log_details}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=e.message or "Failed to update model configuration"
+            detail=e.message or "Échec de la mise à jour de la configuration du modèle"
         )

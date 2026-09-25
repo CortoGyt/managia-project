@@ -12,59 +12,60 @@ usage_crud = UsageCRUD()
 @router.get("/my-usage", response_model=UserGlobalUsage)
 async def get_my_usage(current_user = Security(get_current_user)):
     """
-    Returns the global usage summary for the currently authenticated user.
+    Renvoie le résumé global de consommation pour l'utilisateur actuellement authentifié.
 
-    Aggregates usage data across all media types (LLM, image generation, video generation)
-    and returns key metrics such as total cost and token volume.
+    Agrège les données de consommation sur tous les types de médias (texte, génération
+    d'images, génération de vidéos) et renvoie les indicateurs clés tels que le coût total
+    et le volume de tokens.
     """
     return await usage_crud.get_all_user_usage(current_user.email)
 
 @router.get("/my-current-month", response_model=UserGlobalUsage)
 async def get_my_current_month_usage(current_user = Security(get_current_user)):
     """
-    Returns the current calendar month's usage summary for the authenticated user.
+    Renvoie le résumé de consommation du mois calendaire en cours pour l'utilisateur authentifié.
 
-    Filters usage data to only include records created in the current calendar month
-    (1st to 1st), aggregating across all media types.
+    Filtre les données de consommation pour n'inclure que les enregistrements créés
+    dans le mois calendaire en cours (du 1er au 1er), agrégés sur tous les types de médias.
     """
     return await usage_crud.get_current_month_usage(current_user.email)
 
 @router.get("/hierarchy", response_model=dict)
 async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
     """
-    Returns usage data scoped by the current user's role hierarchy.
+    Renvoie les données de consommation selon la hiérarchie des rôles de l'utilisateur courant.
 
-    - SuperAdmin: sees usage for ALL users
-    - Admin: sees usage for all users in their organisation
-    - Formateur: sees usage for all users in their group
-    - Formé: sees only their own usage
+    - SuperAdmin : voit la consommation de TOUS les utilisateurs
+    - Admin : voit la consommation de tous les utilisateurs de son organisme
+    - Formateur : voit la consommation de tous les utilisateurs de son groupe
+    - Formé : ne voit que sa propre consommation
     """
     return await usage_crud.get_usage_by_role_hierarchy(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None  # Phase 1: Users now belong to groups via group.membres[], not direct field
+        current_user_group_id=None  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
     )
 
 @router.get("/hierarchy-options", response_model=dict)
 async def get_hierarchy_filtering_options(current_user = Security(get_current_user)):
     """
-    Returns the available filtering options for the usage dashboard.
+    Renvoie les options de filtrage disponibles pour le tableau de bord de consommation.
 
-    Scoped by role:
-    - SuperAdmin: all organisations, all groups, all users
-    - Admin: their organisation, groups in their org, users in their org
-    - Formateur: their group, users in their group
-    - Formé: only themselves
+    Selon le rôle :
+    - SuperAdmin : tous les organismes, tous les groupes, tous les utilisateurs
+    - Admin : son organisme, les groupes de son organisme, les utilisateurs de son organisme
+    - Formateur : son groupe, les utilisateurs de son groupe
+    - Formé : lui-même uniquement
     """
-    logger.info(f"[USAGE OPTIONS] Fetching hierarchy options for user: {current_user.email}, roles: {current_user.roles}")
+    logger.info(f"[OPTIONS DE CONSOMMATION] Récupération des options de hiérarchie pour l'utilisateur : {current_user.email}, rôles : {current_user.roles}")
     result = usage_crud.get_hierarchy_options(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None  # Phase 1: Users now belong to groups via group.membres[], not direct field
+        current_user_group_id=None  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
     )
-    logger.info(f"[USAGE OPTIONS] Found {len(result.get('available_filters', []))} filter options")
+    logger.info(f"[OPTIONS DE CONSOMMATION] {len(result.get('available_filters', []))} option(s) de filtre trouvée(s)")
     return result
 
 @router.get("/hierarchy-filtered", response_model=dict)
@@ -74,23 +75,23 @@ async def get_usage_by_filter(
     current_user = Security(get_current_user)
 ):
     """
-    Returns usage data filtered by a specific entity.
+    Renvoie les données de consommation filtrées par une entité précise.
 
-    Filter types:
-    - organization: a specific organisation (SuperAdmin and Admin only)
-    - group: a specific group (SuperAdmin, Admin of the same org, Formateur of the group)
-    - user: a specific user (SuperAdmin, Admin of the org, Formateur of the group, or self)
+    Types de filtre :
+    - organization : un organisme précis (SuperAdmin et Admin uniquement)
+    - group : un groupe précis (SuperAdmin, Admin du même organisme, Formateur du groupe)
+    - user : un utilisateur précis (SuperAdmin, Admin de l'organisme, Formateur du groupe, ou soi-même)
 
-    If no filter is specified, returns data scoped by the user's role hierarchy.
+    Si aucun filtre n'est précisé, renvoie les données selon la hiérarchie des rôles de l'utilisateur.
     """
-    logger.info(f"[USAGE FILTERED] Filtering usage for {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")
+    logger.info(f"[CONSOMMATION FILTRÉE] Filtrage de la consommation pour {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")
     result = usage_crud.get_usage_by_filter(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None,  # Phase 1: Users now belong to groups via group.membres[], not direct field
+        current_user_group_id=None,  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
         filter_type=filter_type,
         filter_id=filter_id
     )
-    logger.info(f"[USAGE FILTERED] Found {len(result.get('details', []))} usage items")
+    logger.info(f"[CONSOMMATION FILTRÉE] {len(result.get('details', []))} élément(s) de consommation trouvé(s)")
     return result

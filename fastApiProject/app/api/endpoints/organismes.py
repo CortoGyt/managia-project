@@ -30,45 +30,45 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
     """
     Crée un nouvel organisme avec assignation optionnelle d'admin.
 
-    Admin assignment modes:
-    - link_existing: Link existing admin user to new org
-    - create_new: Create new admin user and link to new org
-    - none: Create org without admin (can add later)
+    Modes d'assignation d'admin :
+    - link_existing : lie un administrateur existant au nouvel organisme
+    - create_new : crée un nouvel administrateur et le lie au nouvel organisme
+    - none : crée l'organisme sans administrateur (peut être ajouté plus tard)
 
     Args:
-        org_create (OrganismeCreate): Organisme data with optional admin_assignment
-        user (UserDisplay): Current superadmin user
+        org_create (OrganismeCreate): Données de l'organisme, avec admin_assignment optionnel
+        user (UserDisplay): Super administrateur actuel
 
     Returns:
-        dict: Created organisation with admin links
+        dict: Organisme créé avec les liens d'administrateur
 
     Raises:
-        HTTPException: If validation fails or database error occurs
+        HTTPException: Si la validation échoue ou en cas d'erreur de base de données
     """
     created_org_id = None
     try:
-        # Pre-validate admin assignment before creating org to avoid partial creation.
+        # Valide l'assignation d'admin avant de créer l'organisme, pour éviter une création partielle.
         admin_assignment = org_create.admin_assignment
         if isinstance(admin_assignment, AdminAssignmentCreate):
             try:
                 organisme_service.users_crud.get_user_by_email(admin_assignment.email)
-                raise ValueError("An account with this admin email already exists")
+                raise ValueError("Un compte avec cet email d'administrateur existe déjà")
             except ResourceNotFoundException:
                 pass
 
         elif isinstance(admin_assignment, AdminAssignmentLink):
             candidate_admin = organisme_service.users_crud.get_user(admin_assignment.admin_user_id)
             if not candidate_admin:
-                raise ValueError(f"Admin user not found: {admin_assignment.admin_user_id}")
+                raise ValueError(f"Administrateur introuvable : {admin_assignment.admin_user_id}")
 
             candidate_roles = candidate_admin.get("roles", [])
             has_admin_role = "Admin" in candidate_roles or "SuperAdmin" in candidate_roles
             if not has_admin_role:
                 raise ValueError(
-                    f"User {admin_assignment.admin_user_id} does not have Admin or SuperAdmin role"
+                    f"L'utilisateur {admin_assignment.admin_user_id} n'a pas le rôle Admin ou SuperAdmin"
                 )
 
-        # Extract org data (excluding admin_assignment)
+        # Extrait les données de l'organisme (hors admin_assignment)
         org_data = {
             "nom": org_create.nom,
             "adresse": org_create.adresse,
@@ -82,29 +82,29 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         org_id = result.get("_id")
         created_org_id = org_id
 
-        # Create default preferences for the new organisation
+        # Crée les préférences par défaut pour le nouvel organisme
         try:
             await preferences_service.create_default_preferences(org_id)
-            logger.info(f"Default preferences created for org {org_id}")
+            logger.info(f"Préférences par défaut créées pour l'organisme {org_id}")
         except HTTPException:
-            # Best-effort: log but don't fail org creation if preferences fail
-            logger.warning(f"Failed to create default preferences for org {org_id}")
+            # Best-effort : journalise mais n'échoue pas la création de l'organisme si les préférences échouent
+            logger.warning(f"Échec de la création des préférences par défaut pour l'organisme {org_id}")
 
-        # Handle admin assignment if provided
+        # Traite l'assignation d'admin si elle est fournie
         if admin_assignment:
 
             if isinstance(admin_assignment, AdminAssignmentLink):
                 result = organisme_service._link_existing_admin(org_id, admin_assignment.admin_user_id)
-                logger.info(f"Org {org_id} created with linked admin {admin_assignment.admin_user_id}")
+                logger.info(f"Organisme {org_id} créé avec l'administrateur lié {admin_assignment.admin_user_id}")
 
             elif isinstance(admin_assignment, AdminAssignmentCreate):
                 result = organisme_service._create_and_link_new_admin(org_id, admin_assignment)
-                logger.info(f"Org {org_id} created with new admin {admin_assignment.email}")
+                logger.info(f"Organisme {org_id} créé avec le nouvel administrateur {admin_assignment.email}")
 
             elif isinstance(admin_assignment, AdminAssignmentNone):
-                logger.info(f"Org {org_id} created without admin assignment")
+                logger.info(f"Organisme {org_id} créé sans assignation d'admin")
 
-        # Audit log for successful creation
+        # Journal d'audit pour la création réussie
         admin_mode = "none"
         if isinstance(admin_assignment, AdminAssignmentLink):
             admin_mode = "link_existing"
@@ -126,17 +126,17 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         if created_org_id:
             try:
                 organisme_service.delete_organisme(created_org_id)
-                logger.warning(f"Rolled back org {created_org_id} after admin assignment validation failure")
+                logger.warning(f"Organisme {created_org_id} annulé après l'échec de validation de l'assignation d'admin")
             except (HTTPException, PyMongoError):
-                # Log rollback error but don't interrupt main error handling
-                logger.error(f"Rollback failed for org {created_org_id}")
+                # Journalise l'erreur d'annulation sans interrompre la gestion d'erreur principale
+                logger.error(f"Échec de l'annulation pour l'organisme {created_org_id}")
 
             try:
                 await preferences_service.delete_org_preferences(created_org_id)
-                logger.warning(f"Rolled back preferences for org {created_org_id} after admin assignment validation failure")
+                logger.warning(f"Préférences annulées pour l'organisme {created_org_id} après l'échec de validation de l'assignation d'admin")
             except PyMongoError:
-                # Log rollback error but don't interrupt main error handling
-                logger.error(f"Rollback failed for preferences of org {created_org_id}")
+                # Journalise l'erreur d'annulation sans interrompre la gestion d'erreur principale
+                logger.error(f"Échec de l'annulation des préférences pour l'organisme {created_org_id}")
 
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_CREATE,
@@ -147,9 +147,9 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         )
         logger.warning(audit_msg)
 
-        logger.error(f"Validation error creating organisme: {e}")
+        logger.error(f"Erreur de validation lors de la création de l'organisme : {e}")
         raise HTTPException(status_code=400, detail=str(e))
-    # HTTPException from service layer propagates naturally through FastAPI exception handler
+    # Les HTTPException de la couche service se propagent naturellement via le gestionnaire d'exceptions de FastAPI
 
 
 @router.get("/", response_model=list[dict])
@@ -172,16 +172,16 @@ async def list_organismes(user=Depends(get_current_superadmin)):
 @router.get("/admin-candidates", response_model=list[dict])
 async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Get list of users eligible to be admins (with Admin role).
+    Récupère la liste des utilisateurs éligibles pour être administrateurs (avec le rôle Admin).
 
     Args:
-        user: Current superadmin user
+        user: Super administrateur actuel
 
     Returns:
-        List[dict]: Admin-capable users
+        List[dict]: Utilisateurs pouvant être administrateurs
 
     Raises:
-        HTTPException: If error occurs
+        HTTPException: En cas d'erreur
     """
     admins = organisme_service.list_eligible_admins()
     return admins
@@ -204,7 +204,7 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
         dict: Les données de l'organisme trouvé.
     """
     try:
-        # Validate ObjectId format
+        # Valide le format ObjectId
         ObjectId(org_id)
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
@@ -232,7 +232,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
         dict: Les données de l'organisme après mise à jour.
     """
     try:
-        # Validate ObjectId format
+        # Valide le format ObjectId
         ObjectId(org_id)
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
@@ -241,7 +241,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     if not updated:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
-    # Audit log for successful update
+    # Journal d'audit pour la mise à jour réussie
     updated_fields = []
     for k, v in update_data.model_dump(exclude_unset=True).items():
         if v is not None:
@@ -275,7 +275,7 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         dict: Un message confirmant la suppression de l'organisme.
     """
     try:
-        # Validate ObjectId format
+        # Valide le format ObjectId
         ObjectId(org_id)
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
@@ -284,7 +284,7 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
-    # Audit log for successful deletion
+    # Journal d'audit pour la suppression réussie
     audit_msg = build_audit_log(
         action=AuditAction.ORGANISME_DELETE,
         actor_email=user.email,
@@ -299,18 +299,18 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
 async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends(get_current_superadmin)):
     """Ajoute un groupe à un organisme."""
     try:
-        # Validate ObjectId format
+        # Valide le format ObjectId
         ObjectId(org_id)
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    # Check organism existence
+    # Vérifie l'existence de l'organisme
     org = organisme_service.get_organisme(org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
     created = group_service.add_group(org_id, group.name)
 
-    # Audit log for group addition
+    # Journal d'audit pour l'ajout du groupe
     audit_msg = build_audit_log(
         action=AuditAction.ORGANISME_GROUP_ADD,
         actor_email=user.email,
@@ -325,7 +325,7 @@ async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends
 async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """Liste les groupes d'un organisme."""
     try:
-        # Validate ObjectId format
+        # Valide le format ObjectId
         ObjectId(org_id)
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
@@ -336,7 +336,7 @@ async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_super
 async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends(get_current_superadmin)):
     """Supprime un groupe d'un organisme."""
     try:
-        # Validate ObjectId format
+        # Valide le format ObjectId
         ObjectId(org_id)
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
@@ -345,7 +345,7 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
     if not deleted:
         raise HTTPException(status_code=404, detail="Groupe non trouvé")
 
-    # Audit log for group deletion
+    # Journal d'audit pour la suppression du groupe
     audit_msg = build_audit_log(
         action=AuditAction.ORGANISME_GROUP_DELETE,
         actor_email=user.email,
@@ -356,22 +356,22 @@ async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends
     logger.info(audit_msg)
 
 
-# Admin Management Endpoints
+# Endpoints de gestion des administrateurs
 
 @router.get("/{org_id}/admins", response_model=list[AdminDisplay])
 async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Get all admins linked to an organisation.
+    Récupère tous les administrateurs liés à un organisme.
 
     Args:
-        org_id: Organisation ObjectId as string
-        user: Current superadmin user
+        org_id: ObjectId de l'organisme sous forme de chaîne
+        user: Super administrateur actuel
 
     Returns:
-        List[AdminDisplay]: Admin users with prenom, nom, and is_primary flag
+        List[AdminDisplay]: Utilisateurs administrateurs avec prenom, nom et l'indicateur is_primary
 
     Raises:
-        HTTPException: If org not found or error occurs
+        HTTPException: Si l'organisme est introuvable ou en cas d'erreur
     """
     try:
         ObjectId(org_id)
@@ -388,18 +388,18 @@ async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_su
 @router.post("/{org_id}/admins", response_model=dict)
 async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Add existing admin to organisation (post-creation).
+    Ajoute un administrateur existant à un organisme (après création).
 
     Args:
-        org_id: Organisation ObjectId as string
-        admin_user_id: Admin user ObjectId as string
-        user: Current superadmin user
+        org_id: ObjectId de l'organisme sous forme de chaîne
+        admin_user_id: ObjectId de l'administrateur sous forme de chaîne
+        user: Super administrateur actuel
 
     Returns:
-        dict: Updated organisation
+        dict: Organisme mis à jour
 
     Raises:
-        HTTPException: If user doesn't exist or validation fails
+        HTTPException: Si l'utilisateur n'existe pas ou si la validation échoue
     """
     try:
         ObjectId(org_id)
@@ -410,7 +410,7 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
     try:
         result = organisme_service.add_admin_to_org(org_id, admin_user_id)
 
-        # Audit log for admin addition
+        # Journal d'audit pour l'ajout de l'administrateur
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_ADMIN_ADD,
             actor_email=user.email,
@@ -436,18 +436,18 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
 @router.delete("/{org_id}/admins/{admin_user_id}", response_model=dict)
 async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Remove admin from organisation with last-admin protection.
+    Retire un administrateur d'un organisme, avec protection du dernier administrateur.
 
     Args:
-        org_id: Organisation ObjectId as string
-        admin_user_id: Admin user ObjectId as string
-        user: Current superadmin user
+        org_id: ObjectId de l'organisme sous forme de chaîne
+        admin_user_id: ObjectId de l'administrateur sous forme de chaîne
+        user: Super administrateur actuel
 
     Returns:
-        dict: Updated organisation
+        dict: Organisme mis à jour
 
     Raises:
-        HTTPException: If removal violates last-admin rule
+        HTTPException: Si le retrait viole la règle du dernier administrateur
     """
     try:
         ObjectId(org_id)
@@ -458,7 +458,7 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
     try:
         result = organisme_service.remove_admin_from_org(org_id, admin_user_id)
 
-        # Audit log for admin removal
+        # Journal d'audit pour le retrait de l'administrateur
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_ADMIN_REMOVE,
             actor_email=user.email,
@@ -484,18 +484,18 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
 @router.post("/{org_id}/admins/{admin_user_id}/transfer-primary", response_model=dict)
 async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
-    Transfer primary admin role to different admin.
+    Transfère le rôle d'administrateur principal à un autre administrateur.
 
     Args:
-        org_id: Organisation ObjectId as string
-        admin_user_id: Admin user ObjectId as string
-        user: Current superadmin user
+        org_id: ObjectId de l'organisme sous forme de chaîne
+        admin_user_id: ObjectId de l'administrateur sous forme de chaîne
+        user: Super administrateur actuel
 
     Returns:
-        dict: Updated organisation
+        dict: Organisme mis à jour
 
     Raises:
-        HTTPException: If new primary admin not linked to org
+        HTTPException: Si le nouvel administrateur principal n'est pas lié à l'organisme
     """
     try:
         ObjectId(org_id)
@@ -506,7 +506,7 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
     try:
         result = organisme_service.transfer_primary_admin(org_id, admin_user_id)
 
-        # Audit log for primary admin transfer
+        # Journal d'audit pour le transfert de l'administrateur principal
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_ADMIN_PRIMARY_TRANSFER,
             actor_email=user.email,

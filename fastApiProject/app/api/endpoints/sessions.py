@@ -16,17 +16,17 @@ logger = get_logger(__name__)
 
 def group_models_by_type(enriched_models: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """
-    Pure function: Group models by type, omit empty type keys.
+    Fonction pure : regroupe les modèles par type, en omettant les types vides.
 
     Args:
-        enriched_models: List of dicts, each with keys:
+        enriched_models: Liste de dicts, chacun avec les clés :
             - model_id (str)
-            - type (str: 'text', 'image', or 'video')
+            - type (str : 'text', 'image' ou 'video')
             - display_name (str)
-            - (any other fields passed through unchanged)
+            - (tout autre champ transmis inchangé)
 
     Returns:
-        Dict mapping type to list of models. Example:
+        Dict associant chaque type à sa liste de modèles. Exemple :
             {
                 "text": [
                     {"model_id": "gpt-4o-mini", "display_name": "GPT-4o Mini"},
@@ -37,8 +37,8 @@ def group_models_by_type(enriched_models: list[dict[str, Any]]) -> dict[str, lis
                 ]
             }
 
-        Empty types are omitted (e.g., if no image models, "image" key absent).
-        If enriched_models is empty, returns {} (empty dict, not None).
+        Les types vides sont omis (ex. : sans modèle d'image, la clé "image" est absente).
+        Si enriched_models est vide, renvoie {} (dict vide, pas None).
     """
     grouped = {}
     for model in enriched_models:
@@ -59,35 +59,35 @@ async def create_session(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
-    Create a new session.
+    Crée une nouvelle session.
 
-    REQUIRED FIELDS in SessionCreate:
-    - session_name: str
-    - start_time: datetime (ISO format)
-    - end_time: datetime (ISO format, must be > start_time)
-    - formateur_id: str (MongoDB user ID, user must have Formateur role)
-    - group_id: str (MongoDB ID linking to group_db)
-    - organization_id: str
+    CHAMPS REQUIS dans SessionCreate :
+    - session_name : str
+    - start_time : datetime (format ISO)
+    - end_time : datetime (format ISO, doit être > start_time)
+    - formateur_id : str (ID utilisateur MongoDB, doit avoir le rôle Formateur)
+    - group_id : str (ID MongoDB liant à group_db)
+    - organization_id : str
 
-    OPTIONAL:
-    - description: str
-    - status: "En cours" or "Terminé" (default "En cours")
-    - formateur_name: str (IGNORED - server derives this from formateur_id user record)
+    OPTIONNEL :
+    - description : str
+    - status : "En cours" ou "Terminé" (par défaut "En cours")
+    - formateur_name : str (IGNORÉ - le serveur le dérive de l'enregistrement utilisateur formateur_id)
 
-    IMMUTABLE FIELDS (after creation):
+    CHAMPS IMMUABLES (après création) :
     - session_name, group_id, formateur_id, formateur_name, organization_id, start_time, end_time
 
-    ORG-SCOPING:
-    - SuperAdmin: can create in any organization
-    - Admin: can create ONLY in own organization (organism_id)
-    - Formateur: NOT ALLOWED (use /clone_template_to_session instead)
+    PORTÉE PAR ORGANISME :
+    - SuperAdmin : peut créer dans n'importe quel organisme
+    - Admin : ne peut créer QUE dans son propre organisme (organism_id)
+    - Formateur : NON AUTORISÉ (utiliser /clone_template_to_session à la place)
 
-    Note: Participants are derived from group_id.membres, not from file upload.
-    Use CSV import endpoint to add users to a group before creating sessions.
+    Note : les participants sont dérivés de group_id.membres, pas d'un fichier téléversé.
+    Utiliser l'endpoint d'import CSV pour ajouter des utilisateurs à un groupe avant de créer des sessions.
 
-    Validation:
-    - end_time must be strictly > start_time (checked at Pydantic level and service level)
-    - formateur_id must reference an existing user with Formateur role in the same organization
+    Validation :
+    - end_time doit être strictement > start_time (vérifié au niveau Pydantic et au niveau du service)
+    - formateur_id doit référencer un utilisateur existant avec le rôle Formateur dans le même organisme
     """
     return session_service.create_session(
         session_data,
@@ -103,17 +103,17 @@ async def read_all_sessions(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
-    Get all sessions with optional filtering and role-based visibility.
+    Récupère toutes les sessions, avec filtrage optionnel et visibilité selon le rôle.
 
-    PHASE 1-SCOPING:
-    - SuperAdmin: See all sessions
-    - Admin: See only sessions in their organization_id
-    - Formateur: See only their own assigned sessions (formateur_id == current_user.id)
-    - Formé: See only sessions for groups they're members of (group.membres)
+    PORTÉE PHASE 1 :
+    - SuperAdmin : voit toutes les sessions
+    - Admin : ne voit que les sessions de son organization_id
+    - Formateur : ne voit que ses propres sessions assignées (formateur_id == current_user.id)
+    - Formé : ne voit que les sessions des groupes dont il est membre (group.membres)
 
-    Query params (applied after visibility filtering):
-    - group_id: Filter by group (optional)
-    - status: Filter by status "En cours" or "Terminé" (optional)
+    Paramètres de requête (appliqués après le filtrage de visibilité) :
+    - group_id : filtre par groupe (optionnel)
+    - status : filtre par statut "En cours" ou "Terminé" (optionnel)
     """
     return session_service.get_all_sessions(current_user, group_id=group_id, status=status)
 
@@ -124,16 +124,16 @@ async def get_session(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
-    Get a single session by ID with role-based visibility check.
+    Récupère une session par son ID, avec vérification de visibilité selon le rôle.
 
-    PHASE 1-SCOPING:
-    - SuperAdmin: Can fetch any session
-    - Admin: Can fetch only sessions in their organization_id
-    - Formateur: Can fetch only their own assigned sessions
-    - Formé: Can fetch only sessions for groups they're members of
+    PORTÉE PHASE 1 :
+    - SuperAdmin : peut récupérer n'importe quelle session
+    - Admin : ne peut récupérer que les sessions de son organization_id
+    - Formateur : ne peut récupérer que ses propres sessions assignées
+    - Formé : ne peut récupérer que les sessions des groupes dont il est membre
 
-    Returns 404 if session doesn't exist OR if not visible to current_user.
-    (No 403 to prevent information leakage.)
+    Renvoie 404 si la session n'existe pas OU n'est pas visible pour current_user.
+    (Pas de 403, pour éviter toute fuite d'information.)
     """
     return session_service.get_session(current_user, session_id)
 
@@ -145,18 +145,18 @@ async def update_session(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
-    Update session fields (except immutable: session_name, group_id, formateur_name, organization_id).
+    Met à jour les champs de la session (sauf les champs immuables : session_name, group_id, formateur_name, organization_id).
 
-    Updatable fields:
-    - description: str
-    - start_time: datetime
-    - end_time: datetime
-    - status: "En cours" or "Terminé"
+    Champs modifiables :
+    - description : str
+    - start_time : datetime
+    - end_time : datetime
+    - status : "En cours" ou "Terminé"
 
-    ORG-SCOPING:
-    - SuperAdmin: can update any session
-    - Admin: can update ONLY sessions in own organization
-    - Formateur: can update ONLY own sessions (formateur_id == current_user.id)
+    PORTÉE PAR ORGANISME :
+    - SuperAdmin : peut mettre à jour n'importe quelle session
+    - Admin : ne peut mettre à jour QUE les sessions de son propre organisme
+    - Formateur : ne peut mettre à jour QUE ses propres sessions (formateur_id == current_user.id)
     """
     return session_service.update_session(
         session_id,
@@ -171,12 +171,12 @@ async def delete_session(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
-    Delete a session by ID.
+    Supprime une session par son ID.
 
-    ORG-SCOPING:
-    - SuperAdmin: can delete any session
-    - Admin: can delete ONLY sessions in own organization
-    - Formateur: can delete ONLY own sessions (formateur_id == current_user.id)
+    PORTÉE PAR ORGANISME :
+    - SuperAdmin : peut supprimer n'importe quelle session
+    - Admin : ne peut supprimer QUE les sessions de son propre organisme
+    - Formateur : ne peut supprimer QUE ses propres sessions (formateur_id == current_user.id)
     """
     return session_service.delete_session(session_id, current_user=current_user)
 
@@ -186,7 +186,7 @@ async def mark_session_complete(
     session_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
-    """Mark a session as complete (status = 'Terminé')"""
+    """Marque une session comme terminée (status = 'Terminé')"""
     return session_service.mark_session_complete(session_id)
 
 
@@ -197,27 +197,27 @@ async def get_model_rights(
     current_user=Security(get_current_user)
 ):
     """
-    Resolve accessible AI models for a user at a given timestamp.
+    Résout les modèles IA accessibles pour un utilisateur à un horodatage donné.
 
-    Based on the model rights resolver:
-    - Finds sessions overlapping the timestamp
-    - Filters to sessions where user is a group member
-    - Returns union of model_allocation from matching sessions
+    D'après le résolveur de droits sur les modèles :
+    - Trouve les sessions chevauchant l'horodatage
+    - Filtre sur les sessions où l'utilisateur est membre du groupe
+    - Renvoie l'union de model_allocation des sessions correspondantes
 
-    Query params:
-    - user_id (required): User MongoDB ID
-    - timestamp (optional): ISO-8601 datetime. Defaults to current time.
+    Paramètres de requête :
+    - user_id (requis) : ID MongoDB de l'utilisateur
+    - timestamp (optionnel) : datetime ISO-8601. Par défaut, l'heure actuelle.
 
     Returns:
-    - List of model IDs accessible to the user at that timestamp
+    - Liste des ID de modèles accessibles à l'utilisateur à cet horodatage
 
-    Auth:
-    - Any authenticated user can query rights (no specific role requirement)
+    Auth :
+    - N'importe quel utilisateur authentifié peut interroger ses droits (aucun rôle spécifique requis)
     """
     try:
-        # Parse timestamp if provided, otherwise use current time
+        # Analyse l'horodatage s'il est fourni, sinon utilise l'heure actuelle
         if timestamp:
-            # Handle both ISO format with and without timezone info
+            # Gère le format ISO avec ou sans information de fuseau horaire
             try:
                 ts = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
             except ValueError:
@@ -225,26 +225,26 @@ async def get_model_rights(
         else:
             ts = datetime.now(timezone.utc)
 
-        # Get MongoDB database from connector
+        # Récupère la base MongoDB depuis le connecteur
         mongo = MongoAccess()
-        db = mongo.db  # Get the database object, not the client
+        db = mongo.db  # Récupère l'objet base de données, pas le client
 
-        # Lookup the SUBJECT user (not the caller) from the database
+        # Recherche l'utilisateur SUJET (pas l'appelant) dans la base
         from bson import ObjectId
         users_col = db["users_db"]
         try:
             user_obj_id = ObjectId(user_id)
         except (InvalidId, TypeError):
-            logger.warning(f"Invalid user_id format for model rights lookup: {user_id}")
+            logger.warning(f"Format de user_id invalide pour la recherche des droits sur les modèles : {user_id}")
             subject_user = None
         else:
             subject_user = users_col.find_one({"_id": user_obj_id})
 
-        # Extract subject user's roles and org_id, or use None if not found
+        # Extrait les rôles et l'org_id de l'utilisateur sujet, ou None s'il est introuvable
         subject_roles = subject_user.get("roles") if subject_user else None
         subject_org_id = str(subject_user.get("organism_id")) if (subject_user and subject_user.get("organism_id")) else None
 
-        # Call resolve_model_rights with SUBJECT's roles/org, not caller's
+        # Appelle resolve_model_rights avec les rôles/organisme du SUJET, pas ceux de l'appelant
         model_ids = resolve_model_rights(
             user_id=user_id,
             timestamp=ts,
@@ -253,19 +253,19 @@ async def get_model_rights(
             user_org_id=subject_org_id
         )
 
-        # Return as JSON list
+        # Renvoie sous forme de liste JSON
         return {"model_ids": sorted(model_ids)}
 
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid timestamp format: {e!s}"
+            detail=f"Format d'horodatage invalide : {e!s}"
         )
     except Exception:
-        logger.exception("Error resolving model rights")
+        logger.exception("Erreur lors de la résolution des droits sur les modèles")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal error resolving model rights"
+            detail="Erreur interne lors de la résolution des droits sur les modèles"
         )
 
 
@@ -275,23 +275,23 @@ async def get_available_models(
     current_user=Security(get_current_user)
 ) -> dict[str, list[dict[str, Any]]]:
     """
-    Resolve available AI models for the authenticated user at a given timestamp, grouped by type.
+    Résout les modèles IA disponibles pour l'utilisateur authentifié à un horodatage donné, groupés par type.
 
-    Workflow:
-    1. Parse timestamp (default to now)
-    2. Call resolve_model_rights() for current user to get Set[str] of accessible model_ids
-    3. Batch-query models_config_db to get {model_id, type, display_name} for each
-    4. Call group_models_by_type() to organize into type-keyed structure
-    5. Return grouped dict with empty types omitted
+    Déroulement :
+    1. Analyse l'horodatage (par défaut, l'heure actuelle)
+    2. Appelle resolve_model_rights() pour l'utilisateur courant afin d'obtenir un Set[str] de model_ids accessibles
+    3. Interroge par lot models_config_db pour obtenir {model_id, type, display_name} de chacun
+    4. Appelle group_models_by_type() pour organiser en structure indexée par type
+    5. Renvoie le dict groupé, les types vides étant omis
 
-    Query params:
-    - timestamp (optional): ISO-8601 datetime. Defaults to current time.
+    Paramètres de requête :
+    - timestamp (optionnel) : datetime ISO-8601. Par défaut, l'heure actuelle.
 
     Returns:
-    - Dict with type keys ("text", "image", "video"), each mapping to list of
-      {model_id, display_name} objects. Empty types omitted.
-      If no models resolved, returns empty dict {}.
-      Example response:
+    - Dict avec des clés de type ("text", "image", "video"), chacune associée à une liste
+      d'objets {model_id, display_name}. Les types vides sont omis.
+      Si aucun modèle n'est résolu, renvoie un dict vide {}.
+      Exemple de réponse :
       {
         "text": [
           {"model_id": "gpt-4o-mini", "display_name": "GPT-4o Mini"},
@@ -302,18 +302,18 @@ async def get_available_models(
         ]
       }
 
-    Auth:
-    - Authenticated user (current_user is required)
-    - Returns models accessible to the calling user only (not queryable for other users)
+    Auth :
+    - Utilisateur authentifié requis (current_user est obligatoire)
+    - Renvoie uniquement les modèles accessibles à l'utilisateur appelant (non interrogeable pour d'autres utilisateurs)
 
     Raises:
-    - HTTPException 400 if timestamp format invalid
-    - HTTPException 500 if DB query fails
+    - HTTPException 400 si le format de l'horodatage est invalide
+    - HTTPException 500 si la requête en base échoue
     """
     try:
-        # Parse timestamp if provided, otherwise use current time
+        # Analyse l'horodatage s'il est fourni, sinon utilise l'heure actuelle
         if timestamp:
-            # Handle both ISO format with and without timezone info
+            # Gère le format ISO avec ou sans information de fuseau horaire
             try:
                 ts = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
             except ValueError:
@@ -321,11 +321,11 @@ async def get_available_models(
         else:
             ts = datetime.now(timezone.utc)
 
-        # Get MongoDB database from connector
+        # Récupère la base MongoDB depuis le connecteur
         mongo = MongoAccess()
         db = mongo.db
 
-        # Resolve model rights for current user
+        # Résout les droits sur les modèles pour l'utilisateur courant
         user_id = str(current_user.id)
         model_ids = resolve_model_rights(
             user_id=user_id,
@@ -335,25 +335,25 @@ async def get_available_models(
             user_org_id=str(current_user.organism_id) if current_user.organism_id else None
         )
 
-        # Early exit if no models
+        # Sortie anticipée si aucun modèle
         if not model_ids:
             return {}
 
-        # Get all active models with type/display_name filled from FALLBACK_MODELS
+        # Récupère tous les modèles actifs, type/display_name complétés depuis FALLBACK_MODELS
         model_service = ModelService()
         all_active_models = model_service.get_active_models()
 
-        # Filter to only those in model_ids, and validate type with logging
+        # Filtre sur ceux présents dans model_ids, et valide le type avec journalisation
         enriched_models = []
         for model in all_active_models:
             if model.get("model_id") in model_ids:
                 model_type = model.get("type")
 
-                # Log warning if type is missing or unexpected
+                # Journalise un avertissement si le type est manquant ou inattendu
                 if not model_type or model_type not in ("text", "image", "video"):
                     logger.warning(
-                        f"Model {model.get('model_id')}: type field missing or invalid "
-                        f"(got {model_type!r}), defaulting to 'text'"
+                        f"Modèle {model.get('model_id')} : champ type manquant ou invalide "
+                        f"(reçu {model_type!r}), repli sur 'text'"
                     )
                     model_type = "text"
 
@@ -363,11 +363,11 @@ async def get_available_models(
                     "display_name": model.get("display_name", model.get("model_id"))
                 })
 
-        # Group and return
+        # Regroupe et renvoie
         return group_models_by_type(enriched_models)
 
     except Exception as e:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error resolving available models: {e!s}"
+            detail=f"Erreur lors de la résolution des modèles disponibles : {e!s}"
         )
