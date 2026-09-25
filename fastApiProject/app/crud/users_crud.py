@@ -23,7 +23,7 @@ class UserCRUD(BaseCRUD):
         self.db = self.mongo_access.users_collection
 
     def create_user(self, user_data: UserCreate):
-        """Creates a user with normalized lowercase email and ObjectId for IDs."""
+        """Crée un utilisateur avec un email normalisé en minuscules et des ID au format ObjectId."""
         normalized_email = user_data.email.lower()
 
         if self.db.find_one({"email": normalized_email}):
@@ -36,7 +36,7 @@ class UserCRUD(BaseCRUD):
         user_data_dict = user_data.model_dump()
         user_data_dict.pop('password', None)
 
-        # Standardize data
+        # Normalise les données
         user_data_dict["email"] = normalized_email
         user_data_dict["hashed_password"] = "PENDING"
         user_data_dict["is_active"] = False
@@ -45,18 +45,18 @@ class UserCRUD(BaseCRUD):
         if "roles" not in user_data_dict or not user_data_dict["roles"]:
             user_data_dict["roles"] = [DEFAULT_ROLE]
 
-        # Convert string IDs to ObjectId for MongoDB storage (Option C)
+        # Convertit les ID chaîne en ObjectId pour le stockage MongoDB (option C)
         if user_data_dict.get("organism_id"):
             user_data_dict["organism_id"] = to_object_id(user_data_dict["organism_id"])
         if user_data_dict.get("group_id"):
             user_data_dict["group_id"] = to_object_id(user_data_dict["group_id"])
 
-        # Generate matricule based on org_code and user initials
+        # Génère le matricule à partir de org_code et des initiales de l'utilisateur
         if not user_data_dict.get("organism_id"):
-            # SuperAdmin case: no organization (None or empty string)
+            # Cas SuperAdmin : aucun organisme (None ou chaîne vide)
             org_code = "SYSADMIN"
         else:
-            # Fetch organisme to get org_code
+            # Récupère l'organisme pour obtenir org_code
             organism_id = user_data_dict["organism_id"]
             organisme_col = self.mongo_access.db["organismes_db"]
             organisme_doc = organisme_col.find_one({"_id": organism_id})
@@ -65,60 +65,60 @@ class UserCRUD(BaseCRUD):
                 log_database_error("lookup", "organismes_db", error="organisme_not_found")
                 raise ResourceNotFoundException(
                     "Organisme",
-                    log_details=f"Organisme not found for ID: {organism_id}"
+                    log_details=f"Organisme introuvable pour l'ID : {organism_id}"
                 )
 
             org_code = organisme_doc.get("org_code")
             if not org_code:
                 log_database_error("lookup", "organismes_db", error="org_code_missing")
-                raise ValueError(f"Organisme {organism_id} has no org_code")
+                raise ValueError(f"L'organisme {organism_id} n'a pas de org_code")
 
-        # Generate matricule (uses atomic counter for sequence number)
+        # Génère le matricule (utilise un compteur atomique pour le numéro de séquence)
         prenom = user_data_dict.get("prenom", "")
         nom = user_data_dict.get("nom", "")
         matricule = generate_matricule(org_code, prenom, nom)
         user_data_dict["matricule"] = matricule
-        logger.info(f"Generated matricule {matricule} for user {normalized_email} at org {org_code}")
+        logger.info(f"Matricule {matricule} généré pour l'utilisateur {normalized_email} de l'organisme {org_code}")
 
         try:
             result = self.db.insert_one(user_data_dict)
             user_data_dict["_id"] = result.inserted_id
             return user_data_dict
         except DuplicateKeyError as e:
-            # Catch duplicate matricule (unique index violation on matricule field)
+            # Capture un matricule en doublon (violation de l'index unique sur le champ matricule)
             log_database_error("insert", "users_db", error="duplicate_matricule")
             raise DuplicateResourceException(
                 "Matricule",
-                log_details=f"Duplicate matricule {matricule} during user creation for email {normalized_email}: {e!s}"
+                log_details=f"Matricule {matricule} en doublon lors de la création de l'utilisateur pour l'email {normalized_email} : {e!s}"
             )
         except PyMongoError as e:
             log_database_error("insert", "users_db", error=str(type(e).__name__))
             raise DatabaseException(
-                "User creation failed",
-                log_details=f"Error creating user: {e!s}"
+                "Échec de la création de l'utilisateur",
+                log_details=f"Erreur lors de la création de l'utilisateur : {e!s}"
             )
 
     def authenticate_user(self, username: str, password: str):
-        """Authenticates user with case-insensitive email lookup."""
+        """Authentifie l'utilisateur avec une recherche d'email insensible à la casse."""
         normalized_email = username.lower()
         user = self.db.find_one({"email": normalized_email})
 
         if not user:
-            logger.warning(f"Failed login: user {normalized_email} not found")
+            logger.warning(f"Échec de connexion : utilisateur {normalized_email} introuvable")
             return None
 
         if user.get('hashed_password') == "PENDING":
-            logger.warning(f"Failed login: user {normalized_email} password PENDING")
+            logger.warning(f"Échec de connexion : mot de passe en attente pour l'utilisateur {normalized_email}")
             return None
 
-        logger.debug(f"[AUTH] PASSWORD CHECK - email: {normalized_email}, password_len: {len(password)}, password_repr: {password!r}")
-        logger.debug(f"[AUTH] HASH stored: {user['hashed_password']}")
+        logger.debug(f"[AUTH] VÉRIFICATION DU MOT DE PASSE - email : {normalized_email}, longueur : {len(password)}, repr : {password!r}")
+        logger.debug(f"[AUTH] Hachage stocké : {user['hashed_password']}")
 
         if not verify_password(password, user['hashed_password']):
-            logger.warning(f"Failed login: invalid password for {normalized_email}")
+            logger.warning(f"Échec de connexion : mot de passe invalide pour {normalized_email}")
             return None
 
-        # Convert BSON types for Pydantic compatibility
+        # Convertit les types BSON pour la compatibilité Pydantic
         user["_id"] = str(user["_id"])
         for field in ["organism_id", "group_id"]:
             if user.get(field):
@@ -127,18 +127,18 @@ class UserCRUD(BaseCRUD):
         return UserInDB(**user)
 
     def get_user_by_email(self, email: str):
-        """Fetches user with case-insensitive search."""
+        """Récupère l'utilisateur avec une recherche insensible à la casse."""
         normalized_email = email.lower()
         user = self.db.find_one({'email': normalized_email})
         if user is None:
             raise ResourceNotFoundException(
                 "User",
-                log_details=f"User not found by email: {normalized_email}"
+                log_details=f"Utilisateur introuvable par email : {normalized_email}"
             )
         return self._serialize(user)
 
     def update_user(self, email: str, user: UserUpdate) -> dict:
-        """Updates user ensuring email remains lowercase if changed."""
+        """Met à jour l'utilisateur en s'assurant que l'email reste en minuscules s'il est modifié."""
         normalized_old_email = email.lower()
         original_data = user.model_dump(exclude_unset=True)
         update_data = {}
@@ -146,7 +146,7 @@ class UserCRUD(BaseCRUD):
         if "email" in original_data:
             new_email = original_data["email"].lower()
             if not new_email:
-                raise HTTPException(status_code=400, detail="Email cannot be empty")
+                raise HTTPException(status_code=400, detail="L'email ne peut pas être vide")
             update_data["email"] = new_email
 
         if "roles" in original_data:
@@ -158,7 +158,7 @@ class UserCRUD(BaseCRUD):
         if update_data:
             self.db.update_one({"email": normalized_old_email}, {"$set": update_data})
         else:
-            raise HTTPException(status_code=400, detail="No valid fields provided")
+            raise HTTPException(status_code=400, detail="Aucun champ valide fourni")
 
         search_email = update_data.get("email", normalized_old_email)
         return self.db.find_one({"email": search_email})
@@ -177,24 +177,24 @@ class UserCRUD(BaseCRUD):
 
     def get_users_by_organism(self, organism_id) -> list[dict]:
         """
-        Fetch all users in a specific organization.
+        Récupère tous les utilisateurs d'un organisme donné.
 
         Args:
-            organism_id: Organization ObjectId or string ID
+            organism_id: ObjectId ou ID chaîne de l'organisme
 
         Returns:
-            List of user documents with _id, email, organism_id fields
+            Liste de documents utilisateur avec les champs _id, email, organism_id
         """
         from bson import ObjectId
         from bson.errors import InvalidId
 
-        # Try to convert to ObjectId in case it's stored that way
+        # Tente de convertir en ObjectId au cas où il serait stocké ainsi
         try:
             org_query_id = ObjectId(organism_id)
         except (ValueError, InvalidId):
             org_query_id = organism_id
 
-        # Query with both ObjectId and string variants for flexibility
+        # Interroge avec les variantes ObjectId et chaîne pour plus de flexibilité
         users = self.db.find(
             {"organism_id": {"$in": [org_query_id, str(org_query_id)]}},
             {"_id": 1, "email": 1, "organism_id": 1}
@@ -204,5 +204,5 @@ class UserCRUD(BaseCRUD):
     def delete_user(self, user_id: str) -> bool:
         deleted = self._delete(user_id)
         if not deleted:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
         return True
