@@ -6,10 +6,10 @@ logger = logging.getLogger(__name__)
 
 
 class SESMailer:
-    """Simple wrapper around boto3 SES client exposing `send_email(to, subject, html, from_addr)`.
+    """Enveloppe simple autour du client boto3 SES, exposant `send_email(to, subject, html, from_addr)`.
 
-    This is intentionally minimal   it returns the boto3 response dict on success
-    and raises on error.
+    Volontairement minimal : renvoie le dict de réponse boto3 en cas de succès
+    et lève une exception en cas d'erreur.
     """
 
     def __init__(self, region: str | None = None, source: str | None = None):
@@ -34,5 +34,5 @@ class SESMailer:
             )
             return resp
         except ClientError as e:
-            logger.error(f"[SESMailer] Send failed: {e}")
+            logger.error(f"[SESMailer] Échec de l'envoi : {e}")
             raise
