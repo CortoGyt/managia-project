@@ -5,25 +5,26 @@ from pymongo.collection import Collection
 
 
 class BaseCRUD:
-    """Base CRUD class - all subclasses inherit self.db and self.client from MongoAccess singleton.
+    """Classe CRUD de base - toutes les sous-classes héritent de self.db et self.client
+    depuis le singleton MongoAccess.
 
-    REFACTORED: BaseCRUD is the ONLY place in CRUD layer where MongoAccess() is instantiated.
-    - __init__ calls MongoAccess() once (thread-safe singleton)
-    - All subclasses get self.db (database) and self.client (connection) automatically
-    - Subclasses set self.db = self.mongo_access.specific_collection in their __init__
+    REFACTORISÉ : BaseCRUD est le SEUL endroit de la couche CRUD où MongoAccess() est instancié.
+    - __init__ appelle MongoAccess() une seule fois (singleton thread-safe)
+    - Toutes les sous-classes obtiennent automatiquement self.db (base) et self.client (connexion)
+    - Les sous-classes définissent self.db = self.mongo_access.collection_specifique dans leur __init__
     """
 
     def __init__(self):
-        """Initialize CRUD with MongoAccess singleton. Called by all subclasses via super().__init__()."""
+        """Initialise le CRUD avec le singleton MongoAccess. Appelé par toutes les sous-classes via super().__init__()."""
         self.mongo_access = MongoAccess()
         self.client = self.mongo_access.client
-        # Subclasses will set self.db = self.mongo_access.collection_name in their __init__
-        # This ensures all CRUD classes use the same thread-safe connection pool
+        # Les sous-classes définiront self.db = self.mongo_access.collection_name dans leur __init__
+        # Cela garantit que toutes les classes CRUD utilisent le même pool de connexions thread-safe
 
-    db: Collection  # Subclasses set this to their specific collection
+    db: Collection  # Les sous-classes définissent ceci sur leur collection spécifique
 
     def _serialize(self, doc: dict | None) -> dict | None:
-        """Convert ObjectId fields to str in-place. Safe for None."""
+        """Convertit les champs ObjectId en str sur place. Sûr avec None."""
         if doc is not None:
             for field in ("_id", "organism_id", "group_id", "primary_admin_id"):
                 if field in doc and isinstance(doc[field], ObjectId):
@@ -35,17 +36,17 @@ class BaseCRUD:
         return doc
 
     def _serialize_list(self, docs: list) -> list:
-        """Serialize _id for every document in a list."""
+        """Sérialise _id pour chaque document d'une liste."""
         for doc in docs:
             self._serialize(doc)
         return docs
 
     def _get_by_id(self, doc_id: str) -> dict | None:
-        """Return one document by _id, or None."""
+        """Renvoie un document par son _id, ou None."""
         return self.db.find_one({"_id": ObjectId(doc_id)})
 
     def _list(self, query: dict | None = None, sort_field: str | None = None, sort_dir: int = -1) -> list:
-        """Return all documents matching query (default: all)."""
+        """Renvoie tous les documents correspondant à la requête (par défaut : tous)."""
         if query is None:
             query = {}
         cursor = self.db.find(query)
@@ -54,18 +55,18 @@ class BaseCRUD:
         return list(cursor)
 
     def _insert(self, document: dict) -> dict:
-        """Insert a document and attach the generated _id to it."""
+        """Insère un document et lui attache l'_id généré."""
         result = self.db.insert_one(document)
         document["_id"] = result.inserted_id
         return document
 
     def _update(self, doc_id: str, fields: dict) -> dict | None:
-        """Apply $set patch to one document. Returns updated doc or None."""
+        """Applique un patch $set à un document. Renvoie le document mis à jour, ou None."""
         if fields:
             self.db.update_one({"_id": ObjectId(doc_id)}, {"$set": fields})
         return self._get_by_id(doc_id)
 
     def _delete(self, doc_id: str) -> bool:
-        """Delete one document by _id. Returns True if deleted."""
+        """Supprime un document par son _id. Renvoie True si supprimé."""
         result = self.db.delete_one({"_id": ObjectId(doc_id)})
         return result.deleted_count > 0
