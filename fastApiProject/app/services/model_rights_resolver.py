@@ -1,14 +1,14 @@
 """
-Model Rights Resolver — Overlap Detection & Union-Based Rights Resolution
+Résolveur de droits sur les modèles — Détection de chevauchement et résolution par union
 
-Phase 2: Overlap detection and cumulative model allocation resolution.
+Phase 2 : détection des chevauchements et résolution cumulative de l'allocation de modèles.
 
-Implements two-tier architecture:
-1. Pure overlap logic (testable without DB)
-2. DB-wrapper + union resolver (applies overlap to real data)
+Met en œuvre une architecture à deux niveaux :
+1. Logique pure de chevauchement (testable sans base de données)
+2. Enveloppe base de données + résolveur par union (applique le chevauchement aux données réelles)
 
-Overlap rule: Two sessions overlap if start_a <= end_b AND start_b <= end_a
-Union rule: Rights = cumulative set of model_allocation across all overlapping sessions
+Règle de chevauchement : deux sessions se chevauchent si start_a <= end_b ET start_b <= end_a
+Règle d'union : les droits sont l'ensemble cumulé de model_allocation sur toutes les sessions qui se chevauchent
 """
 
 from datetime import datetime, timezone
@@ -25,23 +25,23 @@ def sessions_overlapping_pure(
     sessions: list[dict]
 ) -> list[dict]:
     """
-    Pure function: Find all sessions overlapping a given timestamp.
+    Fonction pure : trouve toutes les sessions qui chevauchent un horodatage donné.
 
-    Overlap rule: A session overlaps a timestamp if start_time <= timestamp < end_time
-    (using closed-open interval semantics: includes start, excludes end for consistency)
+    Règle de chevauchement : une session chevauche un horodatage si start_time <= timestamp < end_time
+    (sémantique d'intervalle fermé-ouvert : inclut le début, exclut la fin pour la cohérence)
 
     Args:
-        timestamp: Query timestamp (timezone-aware UTC datetime)
-        sessions: List of session dicts with 'start_time' and 'end_time' keys (from MongoDB, timezone-aware UTC)
+        timestamp: Horodatage de la requête (datetime UTC avec fuseau horaire)
+        sessions: Liste de dicts de session avec les clés 'start_time' et 'end_time' (depuis MongoDB, UTC avec fuseau horaire)
 
     Returns:
-        List of sessions overlapping the timestamp (empty list if none)
+        Liste des sessions chevauchant l'horodatage (liste vide si aucune)
 
     Notes:
-        - No DB calls
-        - Assumes all sessions have valid start_time and end_time (required fields from Phase 1b)
-        - All datetimes must be timezone-aware UTC to ensure consistent comparison
-        - Pure logic only — independently unit-testable
+        - Aucun appel à la base de données
+        - Suppose que toutes les sessions ont des start_time et end_time valides (champs requis depuis la phase 1b)
+        - Tous les datetime doivent être UTC avec fuseau horaire pour garantir une comparaison cohérente
+        - Logique pure uniquement — testable indépendamment en unitaire
     """
     overlapping = []
     for session in sessions:
@@ -51,7 +51,7 @@ def sessions_overlapping_pure(
         if start is None or end is None:
             continue
 
-        # Ensure all datetimes are timezone-aware UTC before comparison
+        # S'assure que tous les datetime sont UTC avec fuseau horaire avant la comparaison
         if start.tzinfo is None:
             start = start.replace(tzinfo=timezone.utc)
         if end.tzinfo is None:
@@ -59,7 +59,7 @@ def sessions_overlapping_pure(
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=timezone.utc)
 
-        # Overlap check: timestamp falls within [start_time, end_time)
+        # Vérification du chevauchement : l'horodatage est dans [start_time, end_time)
         if start <= timestamp < end:
             overlapping.append(session)
 
@@ -76,141 +76,141 @@ def resolve_model_rights(
     groups_col_name: str = "group_db"
 ) -> set[str]:
     """
-    Union-based rights resolver: Cumulative model allocation across overlapping sessions.
+    Résolveur de droits par union : allocation cumulée des modèles sur les sessions qui se chevauchent.
 
-    Workflow:
-    1. Fetch all sessions from DB (no filter yet)
-    2. Apply pure overlap logic to find overlapping sessions
-    3. Filter overlapping sessions based on user role:
-       - Admin/SuperAdmin: filter by organization_id (bypass group membership)
-       - Formé/Formateur (or no role): filter by group membership
-    4. Union all model_allocation arrays from matching sessions
-    5. Return as set (no duplicates)
+    Déroulement :
+    1. Récupère toutes les sessions depuis la base (aucun filtre pour l'instant)
+    2. Applique la logique pure de chevauchement pour trouver les sessions concernées
+    3. Filtre les sessions chevauchantes selon le rôle de l'utilisateur :
+       - Admin/SuperAdmin : filtre par organization_id (contourne l'appartenance au groupe)
+       - Formé/Formateur (ou aucun rôle) : filtre par appartenance au groupe
+    4. Fait l'union de tous les tableaux model_allocation des sessions correspondantes
+    5. Renvoie le résultat sous forme d'ensemble (sans doublon)
 
     Args:
-        user_id: User MongoDB ID (string)
-        timestamp: Query timestamp (naive datetime)
-        db_client: MongoDB client connection
-        user_roles: Optional list of user roles (e.g., ["Admin", "Formateur"])   if provided, enables role-based filtering
-        user_org_id: Optional user organization ID (string)   required for Admin filtering
-        sessions_col_name: Collection name for sessions (default "sessions_db")
-        groups_col_name: Collection name for groups (default "group_db")
+        user_id: ID MongoDB de l'utilisateur (chaîne)
+        timestamp: Horodatage de la requête (datetime naïf)
+        db_client: Connexion client MongoDB
+        user_roles: Liste optionnelle des rôles de l'utilisateur (ex. : ["Admin", "Formateur"]) — si fournie, active le filtrage par rôle
+        user_org_id: ID d'organisme de l'utilisateur, optionnel (chaîne) — requis pour le filtrage Admin
+        sessions_col_name: Nom de la collection des sessions (par défaut "sessions_db")
+        groups_col_name: Nom de la collection des groupes (par défaut "group_db")
 
     Returns:
-        Set[str] of model IDs. Empty set if:
-        - No overlapping sessions exist
-        - User is not a member of any overlapping session's group (for non-Admin users)
-        - User's organization does not match session organization (for Admin users)
-        - Overlapping sessions have no model_allocation
+        Set[str] d'ID de modèles. Ensemble vide si :
+        - Aucune session ne chevauche
+        - L'utilisateur n'est membre d'aucun groupe d'une session chevauchante (utilisateurs non Admin)
+        - L'organisme de l'utilisateur ne correspond pas à celui de la session (utilisateurs Admin)
+        - Les sessions chevauchantes n'ont pas de model_allocation
 
     Raises:
-        - MongoDB errors if DB connection fails (caller should handle)
+        - Erreurs MongoDB si la connexion à la base échoue (à gérer par l'appelant)
     """
     sessions_col = db_client[sessions_col_name]
     groups_col = db_client[groups_col_name]
 
-    # Step 1: Fetch all sessions
+    # Étape 1 : récupère toutes les sessions
     try:
         all_sessions = list(sessions_col.find({}))
-        logger.info(f"DEBUG: Fetched {len(all_sessions)} total sessions")
+        logger.info(f"DEBUG : {len(all_sessions)} session(s) au total récupérée(s)")
         for s in all_sessions:
-            logger.info(f"  - {s.get('session_name')}: {s.get('start_time')} to {s.get('end_time')}")
+            logger.info(f"  - {s.get('session_name')} : {s.get('start_time')} à {s.get('end_time')}")
     except Exception:
-        logger.exception("Error fetching sessions for rights resolution")
+        logger.exception("Erreur lors de la récupération des sessions pour la résolution des droits")
         raise
 
-    # Step 2: Apply pure overlap logic
+    # Étape 2 : applique la logique pure de chevauchement
     overlapping_sessions = sessions_overlapping_pure(timestamp, all_sessions)
-    logger.info(f"DEBUG: After overlap filter: {len(overlapping_sessions)} sessions")
+    logger.info(f"DEBUG : après le filtre de chevauchement : {len(overlapping_sessions)} session(s)")
 
     if not overlapping_sessions:
         logger.info(
-            f"User {user_id}: no overlapping sessions at {timestamp}"
+            f"Utilisateur {user_id} : aucune session chevauchante à {timestamp}"
         )
         return set()
 
-    # Step 3: Role-based filtering (Admin/SuperAdmin vs group-based)
+    # Étape 3 : filtrage selon le rôle (Admin/SuperAdmin vs appartenance à un groupe)
     user_accessible_sessions = []
 
     if user_roles and ("Admin" in user_roles or "SuperAdmin" in user_roles):
-        # Admin/SuperAdmin path: bypass group membership, use organization-level scope
-        logger.info(f"DEBUG: Admin/SuperAdmin path for user {user_id}")
+        # Cas Admin/SuperAdmin : contourne l'appartenance au groupe, utilise la portée au niveau organisme
+        logger.info(f"DEBUG : chemin Admin/SuperAdmin pour l'utilisateur {user_id}")
 
         for session in overlapping_sessions:
             session_org_id = session.get("organization_id")
-            logger.info(f"DEBUG: Checking org for session {session.get('session_name')}, organization_id={session_org_id}")
+            logger.info(f"DEBUG : vérification de l'organisme pour la session {session.get('session_name')}, organization_id={session_org_id}")
 
             if "Admin" in user_roles:
-                # Admin: must match organization_id (explicit string normalization)
+                # Admin : doit correspondre à organization_id (normalisation explicite en chaîne)
                 if str(session_org_id) != str(user_org_id):
-                    logger.info(f"  Admin {user_id}: org_id mismatch (session={session_org_id!s}, user={user_org_id!s}), skipping")
+                    logger.info(f"  Admin {user_id} : org_id ne correspond pas (session={session_org_id!s}, utilisateur={user_org_id!s}), ignoré")
                     continue
-                logger.info(f"  [OK] Admin {user_id}: org_id match, adding session")
+                logger.info(f"  [OK] Admin {user_id} : org_id correspond, ajout de la session")
             else:
-                # SuperAdmin: no organization filter
-                logger.info(f"  [OK] SuperAdmin {user_id}: no org filter, adding session")
+                # SuperAdmin : aucun filtre d'organisme
+                logger.info(f"  [OK] SuperAdmin {user_id} : aucun filtre d'organisme, ajout de la session")
 
             user_accessible_sessions.append(session)
     else:
-        # Group membership path: original logic for Formé/Formateur users
-        logger.info(f"DEBUG: Group membership path for user {user_id}")
+        # Cas appartenance à un groupe : logique d'origine pour les utilisateurs Formé/Formateur
+        logger.info(f"DEBUG : chemin appartenance à un groupe pour l'utilisateur {user_id}")
 
         for session in overlapping_sessions:
             group_id = session.get("group_id")
-            logger.info(f"DEBUG: Checking group for session {session.get('session_name')}, group_id={group_id}")
+            logger.info(f"DEBUG : vérification du groupe pour la session {session.get('session_name')}, group_id={group_id}")
             if not group_id:
-                logger.info("  No group_id, skipping")
+                logger.info("  Aucun group_id, ignoré")
                 continue
 
-            # Convert group_id to ObjectId for lookup if needed
+            # Convertit group_id en ObjectId pour la recherche si besoin
             try:
                 if isinstance(group_id, str):
                     group_id_obj = ObjectId(group_id)
                 else:
                     group_id_obj = group_id
             except (InvalidId, TypeError):
-                logger.warning(f"Invalid group_id format: {group_id}")
+                logger.warning(f"Format de group_id invalide : {group_id}")
                 continue
 
             group = groups_col.find_one({"_id": group_id_obj})
-            logger.info(f"  Group found: {group is not None}")
+            logger.info(f"  Groupe trouvé : {group is not None}")
             if not group:
-                logger.info(f"  Group {group_id} not found, skipping")
+                logger.info(f"  Groupe {group_id} introuvable, ignoré")
                 continue
 
-            # Check if user is in group membres
+            # Vérifie que l'utilisateur figure dans membres du groupe
             membres = group.get("membres", [])
-            logger.info(f"  User {user_id} in group? {user_id in membres} (membres: {membres})")
+            logger.info(f"  Utilisateur {user_id} dans le groupe ? {user_id in membres} (membres : {membres})")
             if user_id not in membres:
                 logger.info(
-                    f"  User {user_id} not in group {group_id}, skipping"
+                    f"  Utilisateur {user_id} absent du groupe {group_id}, ignoré"
                 )
                 continue
 
-            logger.info("  [OK] User IS in group, adding session")
+            logger.info("  [OK] L'utilisateur EST dans le groupe, ajout de la session")
             user_accessible_sessions.append(session)
 
-    logger.info(f"DEBUG: After role-based filter: {len(user_accessible_sessions)} sessions")
+    logger.info(f"DEBUG : après le filtre par rôle : {len(user_accessible_sessions)} session(s)")
 
     if not user_accessible_sessions:
         logger.debug(
-            f"User {user_id}: no overlapping sessions after role-based filtering"
+            f"Utilisateur {user_id} : aucune session chevauchante après le filtrage par rôle"
         )
         return set()
 
-    # Step 4: Union model_allocation across all accessible overlapping sessions
+    # Étape 4 : union de model_allocation sur toutes les sessions chevauchantes accessibles
     rights_union: set[str] = set()
     for session in user_accessible_sessions:
         model_allocation = session.get("model_allocation", [])
         if model_allocation:
             rights_union.update(model_allocation)
             logger.debug(
-                f"User {user_id}: Adding {len(model_allocation)} models from session {session.get('_id')}"
+                f"Utilisateur {user_id} : ajout de {len(model_allocation)} modèle(s) depuis la session {session.get('_id')}"
             )
 
     logger.info(
-        f"User {user_id} at {timestamp}: resolved {len(rights_union)} unique model rights "
-        f"from {len(user_accessible_sessions)} overlapping sessions"
+        f"Utilisateur {user_id} à {timestamp} : {len(rights_union)} droit(s) de modèle unique(s) résolu(s) "
+        f"à partir de {len(user_accessible_sessions)} session(s) chevauchante(s)"
     )
 
     return rights_union
