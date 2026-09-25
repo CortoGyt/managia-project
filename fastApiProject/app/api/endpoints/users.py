@@ -14,8 +14,8 @@ user_service = UserService()
 
 def serialize_user_response(user):
     """
-    Serialize a UserDisplay object to JSON with field names (not aliases).
-    Handles single users or lists of users.
+    Sérialise un objet UserDisplay en JSON avec les noms de champs (pas les alias).
+    Gère un utilisateur unique ou une liste d'utilisateurs.
     """
     if isinstance(user, list):
         result = []
