@@ -14,17 +14,17 @@ logger = get_logger(__name__)
 class SessionService(ServiceBase):
     """
 
-    CRITICAL CHANGES:
-    - Reintroduced formateur_id (Phase 1.5): reference to user._id with Formateur role
-    - formateur_name is now cached, server-derived from formateur_id (never client-submitted)
-    - Made group_id REQUIRED (single link to all participants)
-    - Added transaction support for atomicity
-    - Added idempotence checks (prevent duplicate sessions)
-    - Full CRUD with validation
+    CHANGEMENTS CRITIQUES :
+        - Réintroduction de formateur_id (phase 1.5) : référence à user._id avec le rôle Formateur
+        - formateur_name est désormais mis en cache, dérivé côté serveur de formateur_id (jamais soumis par le client)
+        - group_id est devenu OBLIGATOIRE (lien unique vers tous les participants)
+        - Ajout de la prise en charge des transactions pour l'atomicité
+        - Ajout de vérifications d'idempotence (évite les sessions en double)
+        - CRUD complet avec validation
 
-    All operations now use MongoDB transactions (via session parameter):
-    - If any step fails, entire operation rolls back
-    - Requires Replica Set mode (--replSet rs0 in docker-compose)
+        Toutes les opérations utilisent désormais des transactions MongoDB (via le paramètre session) :
+        - Si une étape échoue, toute l'opération est annulée
+        - Nécessite le mode Replica Set (--replSet rs0 dans docker-compose)
     """
     def __init__(self):
         super().__init__()
@@ -35,88 +35,88 @@ class SessionService(ServiceBase):
 
     def create_session(self, session_data: SessionCreate, formateur_id: str | None = None, current_user=None) -> SessionDisplay:
         """
-        Create session with validation and idempotence.
+        Crée une session avec validation et idempotence.
 
-        VALIDATION:
-        - formateur_id must exist in users_db and have role "Formateur"
-        - group_id must exist in group_db
-        - Prevent duplicate: session_name + formateur_id + group_id must be unique
+        VALIDATION :
+        - formateur_id doit exister dans users_db et avoir le rôle "Formateur"
+        - group_id doit exister dans group_db
+        - Évite les doublons : session_name + formateur_id + group_id doit être unique
 
-        FORMATEUR NAME HANDLING:
-        - Ignores client-submitted formateur_name (if any)
-        - Looks up actual user record by formateur_id
-        - Derives display name from user's prenom/nom or falls back to email
-        - Stores derived name in session (read-only cache)
+        GESTION DU NOM DU FORMATEUR :
+        - Ignore le formateur_name soumis par le client (s'il y en a un)
+        - Recherche le véritable enregistrement utilisateur via formateur_id
+        - Dérive le nom affiché depuis prenom/nom de l'utilisateur, avec repli sur l'email
+        - Stocke le nom dérivé dans la session (cache en lecture seule)
 
-        ORG-SCOPING ENFORCEMENT:
-        - If current_user is Admin (and not SuperAdmin): force session.organization_id = current_user.organism_id
-        - If current_user is Formateur (and not Admin/SuperAdmin): raise 403 Forbidden (use template clone)
-        - If current_user is SuperAdmin: allow any organization_id from session_data
+        APPLICATION DE LA PORTÉE PAR ORGANISME :
+        - Si current_user est Admin (et non SuperAdmin) : force session.organization_id = current_user.organism_id
+        - Si current_user est Formateur (et non Admin/SuperAdmin) : lève une erreur 403 Forbidden (utiliser le clonage de template)
+        - Si current_user est SuperAdmin : autorise n'importe quel organization_id venant de session_data
 
-        TRANSACTION:
-        - Wrapped in MongoDB transaction for atomicity (with fallback if replica set unavailable)
-        - If any validation or insert fails, rolls back
+        TRANSACTION :
+        - Enveloppé dans une transaction MongoDB pour l'atomicité (avec repli si le replica set est indisponible)
+        - Si une validation ou une insertion échoue, tout est annulé
 
         Args:
-            session_data: SessionCreate model (formateur_id required, formateur_name ignored)
-            formateur_id: DEPRECATED (unused; formateur_id comes from session_data)
-            current_user: Optional UserDisplay for RBAC enforcement
+            session_data: modèle SessionCreate (formateur_id requis, formateur_name ignoré)
+            formateur_id: OBSOLÈTE (inutilisé ; formateur_id provient de session_data)
+            current_user: UserDisplay optionnel pour l'application du RBAC
 
         Returns:
-            SessionDisplay with created session ID
+            SessionDisplay avec l'ID de la session créée
         """
-        logger.info(f"Creating session: {session_data.session_name} for group {session_data.group_id}, formateur {session_data.formateur_id}")
+        logger.info(f"Création de la session : {session_data.session_name} pour le groupe {session_data.group_id}, formateur {session_data.formateur_id}")
 
-        # ORG-SCOPING ENFORCEMENT (NEW)
+        # APPLICATION DE LA PORTÉE PAR ORGANISME (NOUVEAU)
         if current_user:
             roles = set(current_user.roles or [])
 
-            # Formateur cannot create sessions directly
+            # Un Formateur ne peut pas créer de session directement
             if "Formateur" in roles and "Admin" not in roles and "SuperAdmin" not in roles:
                 logger.warning(
-                    f"[create_session] Access denied: Formateur {current_user.email} cannot create sessions directly. "
-                    f"Must use /clone_template_to_session instead."
+                    f"[create_session] Accès refusé : Formateur {current_user.email} ne peut pas créer de session directement. "
+                    f"Doit utiliser /clone_template_to_session à la place."
                 )
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Formateur role cannot create sessions directly. Use /clone_template_to_session to clone a template."
+                    detail="Le rôle Formateur ne peut pas créer de session directement. Utilisez /clone_template_to_session pour cloner un template."
                 )
 
-            # Admin cannot create sessions in other organizations
+            # Un Admin ne peut pas créer de session dans un autre organisme
             if "Admin" in roles and "SuperAdmin" not in roles:
                 session_data.organization_id = current_user.organism_id
                 logger.info(
-                    f"[create_session] Admin {current_user.email} creating session in own org {current_user.organism_id}"
+                    f"Admin {current_user.email} crée une session dans son propre organisme {current_user.organism_id}"
                 )
 
-        # MODEL ALLOCATION VALIDATION: Check against org preferences
+        # VALIDATION DE L'ALLOCATION DE MODÈLE : vérifie par rapport aux préférences de l'organisme
         if session_data.model_allocation:
             allowed_models = preferences_crud.get_allowed_models_for_org_sync(session_data.organization_id)
 
-            # Validate: all requested models must be in allowed_models
+            # Valide que tous les modèles demandés figurent dans allowed_models
             invalid_models = set(session_data.model_allocation) - set(allowed_models)
             if invalid_models:
                 logger.warning(
-                    f"[create_session] Invalid models for org {session_data.organization_id}: {invalid_models}. "
-                    f"Allowed: {allowed_models}"
+                    f"[create_session] Modèles invalides pour l'organisme {session_data.organization_id}: {invalid_models}. "
+                    f"Autorisés : {allowed_models}"
                 )
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Model(s) not allowed for this organization: {', '.join(sorted(invalid_models))}"
+                    detail=f"Modèle(s) non autorisé(s) pour cet organisme : {', '.join(sorted(invalid_models))}"
                 )
 
-            logger.info(f"[create_session] Model allocation validated: {session_data.model_allocation}")
+            logger.info(f"Allocation de modèle IA validée : {session_data.model_allocation}")
 
         def _create_session_logic(session_obj=None):
-            """Inner function that can execute with or without transaction."""
-            # Validate end_time > start_time
+            """Fonction interne pouvant s'exécuter avec ou sans transaction."""
+            # Vérifie que end_time > start_time
             if session_data.end_time <= session_data.start_time:
                 raise ValidationException(
                     message=f"Session end time must be after start time. Got start={session_data.start_time}, end={session_data.end_time}",
                     log_details=f"Invalid session times: start_time={session_data.start_time}, end_time={session_data.end_time}"
                 )
 
-            # Validate formateur exists and has Formateur role
+            # Vérifie que le formateur existe et a le rôle Formateur
             formateur = self.users_col.find_one(
                 {"_id": self._parse_id(session_data.formateur_id, "formateur_id")},
                 session=session_obj
@@ -124,18 +124,18 @@ class SessionService(ServiceBase):
             if not formateur:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Formateur user '{session_data.formateur_id}' not found"
+                    detail=f"Formateur '{session_data.formateur_id}' introuvable"
                 )
 
-            # Check if user has Formateur role
+            # Vérifie que l'utilisateur a le rôle Formateur
             roles = formateur.get("roles", [])
             if "Formateur" not in roles:
                 raise HTTPException(
                     status_code=403,
-                    detail=f"User '{session_data.formateur_id}' does not have Formateur role. Has roles: {roles}"
+                    detail=f"L'utilisateur '{session_data.formateur_id}' n'a pas le rôle Formateur. Rôles : {roles}"
                 )
 
-            # Derive formateur_name from user record
+            # Dérive formateur_name depuis l'enregistrement utilisateur
             prenom = (formateur.get("prenom") or "").strip()
             nom = (formateur.get("nom") or "").strip()
             email = (formateur.get("email") or "").strip()
@@ -149,9 +149,9 @@ class SessionService(ServiceBase):
             else:
                 derived_name = email
 
-            logger.info(f"Derived formateur_name: {derived_name} from user {session_data.formateur_id}")
+            logger.info(f"formateur_name dérivé : {derived_name} depuis l'utilisateur {session_data.formateur_id}")
 
-            # Validate group exists
+            # Vérifie que le groupe existe
             group = self.groups_col.find_one(
                 {"_id": self._parse_id(session_data.group_id, "group_id")},
                 session=session_obj
@@ -159,10 +159,10 @@ class SessionService(ServiceBase):
             if not group:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Group '{session_data.group_id}' not found"
+                    detail=f"Groupe '{session_data.group_id}' introuvable"
                 )
 
-            # Idempotence check: prevent duplicate sessions (use formateur_id now, not name)
+            # Vérification d'idempotence : évite les sessions en double (utilise désormais formateur_id, pas le nom)
             existing = self.sessions_col.find_one(
                 {
                     "session_name": session_data.session_name,
@@ -173,12 +173,12 @@ class SessionService(ServiceBase):
             )
             if existing:
                 logger.warning(
-                    f"Session already exists (idempotent): {session_data.session_name} "
-                    f"formateur={session_data.formateur_id} group={session_data.group_id}"
+                    f"Session déjà existante (idempotent) : {session_data.session_name} "
+                    f"formateur={session_data.formateur_id} groupe={session_data.group_id}"
                 )
                 return SessionDisplay(**self._serialize_doc(existing, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
-            # Create session document
+            # Crée le document de session
             session_doc = {
                 "session_name": session_data.session_name,
                 "description": session_data.description,
@@ -198,53 +198,53 @@ class SessionService(ServiceBase):
             result = self.sessions_col.insert_one(session_doc, session=session_obj)
             session_doc["_id"] = str(result.inserted_id)
 
-            logger.info(f"Session created successfully: {result.inserted_id}")
+            logger.info(f"Session créée avec succès : {result.inserted_id}")
             return SessionDisplay(**session_doc)
 
         try:
-            # Try with transaction first
+            # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
                 return _create_session_logic(session_obj)
         except ValidationException as ve:
-            # Convert ValidationException to HTTPException
-            logger.warning(f"Validation error during session creation: {ve.log_details}")
+            # Convertit ValidationException en HTTPException
+            logger.warning(f"Erreur de validation lors de la création de la session : {ve.log_details}")
             raise ve.to_http_exception()
         except PyMongoError as tx_error:
-            # If transaction fails (e.g., no replica set), retry without transaction
+            # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
-                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 try:
                     return _create_session_logic(None)
                 except ValidationException as ve:
-                    logger.warning(f"Validation error during session creation: {ve.log_details}")
+                    logger.warning(f"Erreur de validation lors de la création de la session : {ve.log_details}")
                     raise ve.to_http_exception()
                 except HTTPException:
                     raise
                 except PyMongoError as e:
-                    logger.exception("Error creating session (non-transactional)")
-                    raise HTTPException(status_code=500, detail=f"Failed to create session: {e!s}")
+                    logger.exception("Erreur lors de la création de la session (sans transaction)")
+                    raise HTTPException(status_code=500, detail=f"Échec de la création de la session : {e!s}")
             else:
-                # Re-raise if it's not a transaction error
+                # Relance l'exception s'il ne s'agit pas d'une erreur de transaction
                 if isinstance(tx_error, HTTPException):
                     raise
-                logger.exception("Error creating session")
-            raise HTTPException(status_code=500, detail=f"Failed to create session: {tx_error!s}")
+                logger.exception("Erreur lors de la création de la session")
+            raise HTTPException(status_code=500, detail=f"Échec de la création de la session : {tx_error!s}")
 
     def _get_visible_session_query(self, current_user) -> dict:
         """
-        Build a MongoDB query filter based on user role for session visibility.
+        Construit un filtre de requête MongoDB selon le rôle, pour la visibilité des sessions.
 
-        Access control (PHASE 1-SCOPING):
-        - SuperAdmin: sees all sessions (no filter)
-        - Admin: sees only sessions in their organization_id
-        - Formateur: sees only sessions where formateur_id == current_user.id
-        - Formé: sees only sessions where user is in group.membres for that session's group_id
+        Contrôle d'accès (PORTÉE PHASE 1) :
+        - SuperAdmin : voit toutes les sessions (aucun filtre)
+        - Admin : ne voit que les sessions de son organization_id
+        - Formateur : ne voit que les sessions où formateur_id == current_user.id
+        - Formé : ne voit que les sessions dont le group_id figure dans les groupes où l'utilisateur est dans membres
 
         Args:
-            current_user: UserDisplay object with roles, id, organism_id
+            current_user: objet UserDisplay avec roles, id, organism_id
 
         Returns:
-            MongoDB query dict (empty = unrestricted, specific query = filtered)
+            Dict de requête MongoDB (vide = sans restriction, requête précise = filtré)
         """
 
         roles = current_user.roles or []
@@ -252,25 +252,25 @@ class SessionService(ServiceBase):
         org_id = str(current_user.organism_id) if current_user.organism_id else None
 
         logger.debug(
-            f"[_get_visible_session_query] user={current_user.email}, roles={roles}, "
-            f"id={user_id}, org={org_id}"
+            f"[_get_visible_session_query] utilisateur={current_user.email}, rôles={roles}, "
+            f"id={user_id}, organisme={org_id}"
         )
 
         if "SuperAdmin" in roles:
-            logger.debug("  → SuperAdmin: no filter (sees all)")
+            logger.debug("  → SuperAdmin : aucun filtre (voit tout)")
             return {}
 
         if "Admin" in roles:
-            logger.debug(f"  → Admin: filter by organization_id={org_id}")
+            logger.debug(f"  → Admin : filtre sur organization_id={org_id}")
             return {"organization_id": org_id}
 
         if "Formateur" in roles:
-            logger.debug(f"  → Formateur: filter by formateur_id={user_id}")
+            logger.debug(f"  → Formateur : filtre sur formateur_id={user_id}")
             return {"formateur_id": user_id}
 
         if "Formé" in roles:
-            # Formé sees sessions for groups where they're a member
-            # Fetch all groups where current_user is in membres
+            # Formé voit les sessions des groupes dont il est membre
+            # Récupère tous les groupes où current_user figure dans membres
             groups = list(
                 self.groups_col.find(
                     {"membres": {"$in": [user_id]}},
@@ -281,100 +281,100 @@ class SessionService(ServiceBase):
             for g in groups:
                 group_ids.append(str(g["_id"]))
             logger.debug(
-                f"  → Formé: filter by group_ids (user in {len(groups)} groups): {group_ids}"
+                f"  → Formé : filtre sur group_ids (utilisateur dans {len(groups)} groupe(s)) : {group_ids}"
             )
             if not group_ids:
-                # Formé not in any group: empty query matches nothing
+                # Formé dans aucun groupe : la requête vide ne correspond à rien
                 return {"_id": {"$exists": False}}
             return {"group_id": {"$in": group_ids}}
 
-        logger.warning(f"  → Unknown roles: {roles}, denying access (empty result)")
+        logger.warning(f"  → Rôles inconnus : {roles}, accès refusé (résultat vide)")
         return {"_id": {"$exists": False}}
 
     def get_session(self, current_user, session_id: str) -> SessionDisplay:
         """
-        Get single session by ID with role-based visibility check.
+        Récupère une session par son ID, avec vérification de visibilité selon le rôle.
 
-        Returns 404 if:
-        - Session doesn't exist, OR
-        - Session exists but current_user doesn't have permission to see it
+        Renvoie 404 si :
+        - La session n'existe pas, OU
+        - La session existe mais current_user n'a pas la permission de la voir
 
-        This prevents information leakage (no 403 vs 404 distinction).
+        Cela évite toute fuite d'information (pas de distinction 403 / 404).
 
         Args:
-            current_user: UserDisplay object (includes roles, id, organism_id)
-            session_id: Session MongoDB ID
+            current_user: objet UserDisplay (inclut roles, id, organism_id)
+            session_id: ID MongoDB de la session
 
         Returns:
-            SessionDisplay if visible
-            Raises HTTPException(404) if not found or not visible
+            SessionDisplay si visible
+            Lève HTTPException(404) si introuvable ou non visible
         """
         obj_id = self._parse_id(session_id, "session_id")
         roles = current_user.roles or []
 
-        # Build visibility query
+        # Construit la requête de visibilité
         visibility_query = self._get_visible_session_query(current_user)
 
-        # Combine with session_id filter
+        # Combine avec le filtre session_id
         query = {"_id": obj_id, **visibility_query}
 
         logger.info(
-            f"[get_session] user={current_user.email}, roles={roles}, "
+            f"[get_session] utilisateur={current_user.email}, rôles={roles}, "
             f"session_id={session_id}, query={query}"
         )
 
         session = self.sessions_col.find_one(query)
         if not session:
-            logger.info("  → Session not found or not visible to user")
-            raise HTTPException(status_code=404, detail="Session not found")
+            logger.info("  → Session introuvable ou non visible pour l'utilisateur")
+            raise HTTPException(status_code=404, detail="Session introuvable")
 
-        logger.info("  → Session found and visible")
+        logger.info("  → Session trouvée et visible")
         return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
     def get_all_sessions(
         self, current_user, group_id: str | None = None, status: str | None = None
     ) -> list[SessionDisplay]:
         """
-        Get sessions with role-based visibility and optional filtering.
+        Récupère les sessions avec visibilité selon le rôle et filtrage optionnel.
 
-        PHASE 1-SCOPING: Visibility rules applied based on user role:
-        - SuperAdmin: sees all sessions (org/formateur filters ignored)
-        - Admin: sees only sessions in their organization_id
-        - Formateur: sees only sessions where formateur_id == current_user.id
-        - Formé: sees only sessions where user is in group.membres
+        PORTÉE PHASE 1 : règles de visibilité selon le rôle de l'utilisateur :
+        - SuperAdmin : voit toutes les sessions (les filtres org/formateur sont ignorés)
+        - Admin : ne voit que les sessions de son organization_id
+        - Formateur : ne voit que les sessions où formateur_id == current_user.id
+        - Formé : ne voit que les sessions dont le groupe contient l'utilisateur dans membres
 
-        Query params:
-        - group_id: Additional filter (respects visibility rules)
-        - status: Additional filter (respects visibility rules)
+        Paramètres de requête :
+        - group_id : filtre supplémentaire (respecte les règles de visibilité)
+        - status : filtre supplémentaire (respecte les règles de visibilité)
 
         Args:
-            current_user: UserDisplay object (includes roles, id, organism_id)
-            group_id: Optional filter by group_id
-            status: Optional filter by status ("En cours" or "Terminé")
+            current_user: objet UserDisplay (inclut roles, id, organism_id)
+            group_id: filtre optionnel par group_id
+            status: filtre optionnel par statut ("En cours" ou "Terminé")
 
         Returns:
-            List of SessionDisplay objects (filtered by visibility + optional params)
+            Liste d'objets SessionDisplay (filtrés selon la visibilité + paramètres optionnels)
         """
         roles = current_user.roles or []
 
         logger.info(
-            f"[get_all_sessions] user={current_user.email}, roles={roles}, "
+            f"[get_all_sessions] utilisateur={current_user.email}, rôles={roles}, "
             f"group_id={group_id}, status={status}"
         )
 
-        # Start with visibility-based query
+        # Part de la requête basée sur la visibilité
         query = self._get_visible_session_query(current_user)
 
-        # Apply optional filters
+        # Applique les filtres optionnels
         if group_id:
             query["group_id"] = group_id
         if status:
             query["status"] = status
 
-        logger.debug(f"  → Final query: {query}")
+        logger.debug(f"  → Requête finale : {query}")
 
         sessions = list(self.sessions_col.find(query))
-        logger.info(f"  → Returned {len(sessions)} sessions")
+        logger.info(f"  → {len(sessions)} session(s) renvoyée(s)")
 
         result = []
         for s in sessions:
@@ -383,63 +383,63 @@ class SessionService(ServiceBase):
 
     def update_session(self, session_id: str, update_data: SessionUpdate, current_user=None) -> SessionDisplay:
         """
-        Update session fields (immutable fields: session_name, group_id, formateur_name, organization_id).
+        Met à jour les champs d'une session (champs immuables : session_name, group_id, formateur_name, organization_id).
 
-        Updates: description, start_time, end_time, status
+        Met à jour : description, start_time, end_time, status
 
-        ORG-SCOPING ENFORCEMENT:
-        - SuperAdmin: can update any session
-        - Admin: can update only sessions where organization_id == current_user.organism_id (403 if mismatch)
-        - Formateur: can update only sessions where formateur_id == current_user.id (403 if mismatch)
+        APPLICATION DE LA PORTÉE PAR ORGANISME :
+        - SuperAdmin : peut mettre à jour n'importe quelle session
+        - Admin : ne peut mettre à jour que les sessions où organization_id == current_user.organism_id (403 sinon)
+        - Formateur : ne peut mettre à jour que les sessions où formateur_id == current_user.id (403 sinon)
 
-        TRANSACTION: Wrapped for atomicity with fallback
+        TRANSACTION : enveloppé pour l'atomicité, avec repli
 
         Args:
-            session_id: Session MongoDB ID
-            update_data: SessionUpdate model with optional fields
-            current_user: Optional UserDisplay for RBAC enforcement
+            session_id: ID MongoDB de la session
+            update_data: modèle SessionUpdate avec champs optionnels
+            current_user: UserDisplay optionnel pour l'application du RBAC
 
         Returns:
-            Updated SessionDisplay
+            SessionDisplay mise à jour
         """
-        logger.info(f"Updating session: {session_id}")
+        logger.info(f"Mise à jour de la session : {session_id}")
 
         obj_id = self._parse_id(session_id, "session_id")
 
-        # Fetch the session first (for org-scoping check)
+        # Récupère d'abord la session (pour la vérification de la portée par organisme)
         session = self.sessions_col.find_one({"_id": obj_id})
         if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
+            raise HTTPException(status_code=404, detail="Session introuvable")
 
-        # ORG-SCOPING CHECK (NEW)
+        # VÉRIFICATION DE LA PORTÉE PAR ORGANISME (NOUVEAU)
         if current_user:
             roles = set(current_user.roles or [])
 
             if "SuperAdmin" not in roles:
                 if "Admin" in roles:
-                    # Admin can only update own-org sessions
+                    # Un Admin ne peut mettre à jour que les sessions de son propre organisme
                     if session.get("organization_id") != str(current_user.organism_id):
                         logger.warning(
-                            f"[update_session] Access denied: Admin {current_user.email} "
-                            f"cannot update session from org {session.get('organization_id')}"
+                            f"[update_session] Accès refusé : Admin {current_user.email} "
+                            f"ne peut pas mettre à jour une session de l'organisme {session.get('organization_id')}"
                         )
                         raise HTTPException(
                             status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Admin can only update sessions in their own organization"
+                            detail="Un Admin ne peut mettre à jour que les sessions de son propre organisme"
                         )
 
                 elif "Formateur" in roles and session.get("formateur_id") != str(current_user.id):
-                    # Formateur can only update own sessions
+                    # Un Formateur ne peut mettre à jour que ses propres sessions
                     logger.warning(
-                        f"[update_session] Access denied: Formateur {current_user.email} "
-                        f"cannot update session by {session.get('formateur_id')}"
+                        f"[update_session] Accès refusé : Formateur {current_user.email} "
+                        f"ne peut pas mettre à jour une session de {session.get('formateur_id')}"
                     )
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Formateur can only update their own sessions"
+                        detail="Un Formateur ne peut mettre à jour que ses propres sessions"
                     )
 
-        # Build update dict with only provided fields
+        # Construit le dict de mise à jour avec uniquement les champs fournis
         update_dict = {}
         if update_data.description is not None:
             update_dict["description"] = update_data.description
@@ -451,16 +451,16 @@ class SessionService(ServiceBase):
             update_dict["status"] = update_data.status
 
         if not update_dict:
-            # No fields to update
+            # Aucun champ à mettre à jour
             session = self.sessions_col.find_one({"_id": obj_id})
             if not session:
-                raise HTTPException(status_code=404, detail="Session not found")
+                raise HTTPException(status_code=404, detail="Session introuvable")
             return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         update_dict["updated_at"] = datetime.now(timezone.utc)
 
         def _update_session_logic(session_obj=None):
-            """Inner function that can execute with or without transaction."""
+            """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             result = self.sessions_col.find_one_and_update(
                 {"_id": obj_id},
                 {"$set": update_dict},
@@ -469,86 +469,86 @@ class SessionService(ServiceBase):
             )
 
             if not result:
-                raise HTTPException(status_code=404, detail="Session not found")
+                raise HTTPException(status_code=404, detail="Session introuvable")
 
-            logger.info(f"Session updated: {session_id}")
+            logger.info(f"Session mise à jour : {session_id}")
             return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         try:
-            # Try with transaction first
+            # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
                 return _update_session_logic(session_obj)
         except Exception as tx_error:
-            # INTENTIONAL: Broad exception catch for transaction fallback pattern
-            # If transaction fails (e.g., no replica set), retry without transaction
+            # VOLONTAIRE : capture large des exceptions pour le schéma de repli de la transaction
+            # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
-                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 return _update_session_logic()
             raise
 
     def delete_session(self, session_id: str, current_user=None) -> dict:
         """
-        Delete session by ID.
+        Supprime une session par son ID.
 
-        ORG-SCOPING ENFORCEMENT:
-        - SuperAdmin: can delete any session
-        - Admin: can delete only sessions where organization_id == current_user.organism_id
-        - Formateur: can delete only sessions where formateur_id == current_user.id
+        APPLICATION DE LA PORTÉE PAR ORGANISME :
+        - SuperAdmin : peut supprimer n'importe quelle session
+        - Admin : ne peut supprimer que les sessions où organization_id == current_user.organism_id
+        - Formateur : ne peut supprimer que les sessions où formateur_id == current_user.id
 
-        Transaction: Wrapped for atomicity
+        Transaction : enveloppé pour l'atomicité
 
         Args:
-            session_id: Session MongoDB ID
-            current_user: Optional UserDisplay for RBAC enforcement
+            session_id: ID MongoDB de la session
+            current_user: UserDisplay optionnel pour l'application du RBAC
 
         Returns:
-            Confirmation dict
+            Dict de confirmation
         """
-        logger.info(f"Deleting session: {session_id}")
+        logger.info(f"Suppression de la session : {session_id}")
 
         obj_id = self._parse_id(session_id, "session_id")
 
-        # Fetch the session first (for org-scoping check)
+        # Récupère d'abord la session (pour la vérification de la portée par organisme)
         session = self.sessions_col.find_one({"_id": obj_id})
         if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
+            raise HTTPException(status_code=404, detail="Session introuvable")
 
-        # ORG-SCOPING CHECK (NEW)
+        # VÉRIFICATION DE LA PORTÉE PAR ORGANISME (NOUVEAU)
         if current_user:
             roles = set(current_user.roles or [])
 
             if "SuperAdmin" not in roles:
                 if "Admin" in roles:
-                    # Admin can only delete own-org sessions
+                    # Un Admin ne peut supprimer que les sessions de son propre organisme
                     if session.get("organization_id") != str(current_user.organism_id):
                         logger.warning(
-                            f"[delete_session] Access denied: Admin {current_user.email} "
-                            f"cannot delete session from org {session.get('organization_id')}"
+                            f"[delete_session] Accès refusé : Admin {current_user.email} "
+                            f"ne peut pas supprimer une session de l'organisme {session.get('organization_id')}"
                         )
                         raise HTTPException(
                             status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Admin can only delete sessions in their own organization"
+                            detail="Un Admin ne peut supprimer que les sessions de son propre organisme"
                         )
 
                 elif "Formateur" in roles and session.get("formateur_id") != str(current_user.id):
-                    # Formateur can only delete own sessions
+                    # Un Formateur ne peut supprimer que ses propres sessions
                     logger.warning(
-                        f"[delete_session] Access denied: Formateur {current_user.email} "
-                        f"cannot delete session by {session.get('formateur_id')}"
+                        f"[delete_session] Accès refusé : Formateur {current_user.email} "
+                        f"ne peut pas supprimer une session de {session.get('formateur_id')}"
                     )
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Formateur can only delete their own sessions"
+                        detail="Un Formateur ne peut supprimer que ses propres sessions"
                     )
 
         def _delete_session_logic(session_obj=None):
-            """Inner function that can execute with or without transaction."""
+            """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             result = self.sessions_col.delete_one({"_id": obj_id}, session=session_obj)
 
             if result.deleted_count == 0:
-                raise HTTPException(status_code=404, detail="Session not found")
+                raise HTTPException(status_code=404, detail="Session introuvable")
 
-            logger.info(f"Session deleted: {session_id}")
+            logger.info(f"Session supprimée : {session_id}")
             return {"message": f"Session {session_id} deleted successfully"}
 
         try:
@@ -558,30 +558,30 @@ class SessionService(ServiceBase):
         except HTTPException:
             raise
         except Exception as tx_error:
-            # If transaction fails (e.g., no replica set), retry without transaction.
+            # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction.
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
-                logger.warning(f"Transaction failed, retrying without transaction: {tx_error}")
+                logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 return _delete_session_logic()
             if isinstance(tx_error, PyMongoError):
-                logger.exception(f"Error deleting session {session_id}")
-                raise HTTPException(status_code=500, detail=f"Failed to delete session: {tx_error!s}")
+                logger.exception(f"Erreur lors de la suppression de la session {session_id}")
+                raise HTTPException(status_code=500, detail=f"Échec de la suppression de la session : {tx_error!s}")
             raise
 
     def mark_session_complete(self, session_id: str) -> SessionDisplay:
         """
-        Mark session as complete (status = "Terminé").
+        Marque une session comme terminée (status = "Terminé").
 
-        Idempotence: If already terminated, returns same session.
+        Idempotence : si déjà terminée, renvoie la même session.
 
-        Transaction: Wrapped for atomicity
+        Transaction : enveloppé pour l'atomicité
 
         Args:
-            session_id: Session MongoDB ID
+            session_id: ID MongoDB de la session
 
         Returns:
-            Updated SessionDisplay
+            SessionDisplay mise à jour
         """
-        logger.info(f"Marking session complete: {session_id}")
+        logger.info(f"Clôture de la session : {session_id}")
 
         obj_id = self._parse_id(session_id, "session_id")
 
@@ -600,13 +600,13 @@ class SessionService(ServiceBase):
                 )
 
                 if not result:
-                    raise HTTPException(status_code=404, detail="Session not found")
+                    raise HTTPException(status_code=404, detail="Session introuvable")
 
-                logger.info(f"Session marked complete: {session_id}")
+                logger.info(f"Session clôturée : {session_id}")
                 return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         except HTTPException:
             raise
         except PyMongoError as e:
-            logger.exception(f"Error marking session complete {session_id}")
-            raise HTTPException(status_code=500, detail=f"Failed to mark session complete: {e!s}")
+            logger.exception(f"Erreur lors de la clôture de la session {session_id}")
+            raise HTTPException(status_code=500, detail=f"Échec de la clôture de la session : {e!s}")

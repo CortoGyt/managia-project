@@ -31,7 +31,7 @@ class TestSessionRBACEnforcement:
 
         # EXPECTED: 403 Forbidden (Formateur must use template clone)
         assert response.status_code == 403
-        assert "clone" in response.json()["detail"].lower()
+        assert "cloner" in response.json()["detail"].lower()
 
     def test_admin_forced_to_own_org_on_create(self, client, login_tokens, mongo_access, doc_tracker):
         """Verify Admin is forced to create sessions in their own org only."""
@@ -102,7 +102,7 @@ class TestSessionRBACEnforcement:
 
         # EXPECTED: 403 Forbidden (Admin can't access other orgs' sessions)
         assert update_response.status_code == 403
-        assert "own organization" in update_response.json()["detail"]
+        assert "propre organisme" in update_response.json()["detail"]
 
     def test_admin_cannot_delete_cross_org_session(self, client, login_tokens, mongo_access, doc_tracker):
         """Verify Admin cannot delete sessions from a different organization."""
@@ -138,7 +138,7 @@ class TestSessionRBACEnforcement:
 
         # EXPECTED: 403 Forbidden
         assert delete_response.status_code == 403
-        assert "own organization" in delete_response.json()["detail"]
+        assert "propre organisme" in delete_response.json()["detail"]
 
     def test_formateur_cannot_update_other_formaturs_session(self, client, login_tokens, mongo_access, doc_tracker):
         """Verify Formateur cannot update sessions assigned to a different formateur."""
@@ -174,7 +174,7 @@ class TestSessionRBACEnforcement:
 
             # EXPECTED: 403 Forbidden
             assert update_response.status_code == 403
-            assert "own sessions" in update_response.json()["detail"]
+            assert "propres sessions" in update_response.json()["detail"]
 
     def test_formateur_cannot_delete_other_formaturs_session(self, client, login_tokens, mongo_access, doc_tracker):
         """Verify Formateur cannot delete sessions assigned to a different formateur."""
@@ -207,7 +207,7 @@ class TestSessionRBACEnforcement:
 
             # EXPECTED: 403 Forbidden
             assert delete_response.status_code == 403
-            assert "own sessions" in delete_response.json()["detail"]
+            assert "propres sessions" in delete_response.json()["detail"]
 
     def test_superadmin_can_create_any_org_session(self, client, login_tokens, mongo_access, doc_tracker):
         """Verify SuperAdmin can create sessions in any org without restriction."""
