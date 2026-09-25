@@ -51,14 +51,14 @@ const OrganisationsManagement: React.FC = () => {
       });
 
       if (!result.success || !result.data) {
-        throw new Error(result.error || "Failed to fetch organismes");
+        throw new Error(result.error || "Échec du chargement des organismes");
       }
 
       const organisations = result.data || [];
       setOrganismes(organisations);
       setSelectedOrgId((previous) => previous || organisations[0]?._id || "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error loading organismes");
+      setError(err instanceof Error ? err.message : "Erreur lors du chargement des organismes");
     } finally {
       setLoading(false);
     }
@@ -92,7 +92,7 @@ const OrganisationsManagement: React.FC = () => {
       });
 
       if (!result.success || !result.data) {
-        throw new Error(result.error || "Failed to fetch admins");
+        throw new Error(result.error || "Échec du chargement des administrateurs");
       }
 
       setEligibleAdmins(result.data);
@@ -124,22 +124,22 @@ const OrganisationsManagement: React.FC = () => {
 
   const handleCreate = async () => {
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact || !formData.org_code) {
-      setError("All fields are required");
+      setError("Tous les champs sont obligatoires");
       return;
     }
 
     if (adminAssignment.mode === "link_existing" && !adminAssignment.admin_user_id) {
-      setError("Please select an admin to assign");
+      setError("Veuillez sélectionner un administrateur à affecter");
       return;
     }
 
     if (adminAssignment.mode === "create_new") {
       if (!adminAssignment.email || !adminAssignment.prenom || !adminAssignment.nom) {
-        setError("First name, last name, and email are required for admin creation");
+        setError("Le prénom, le nom et l'email sont obligatoires pour créer un administrateur");
         return;
       }
       if (adminAssignment.password && adminAssignment.password.length < 8) {
-        setError("If provided, password must be at least 8 characters");
+        setError("S'il est renseigné, le mot de passe doit contenir au moins 8 caractères");
         return;
       }
     }
@@ -169,15 +169,15 @@ const OrganisationsManagement: React.FC = () => {
       });
 
       if (!result.success) {
-        throw new Error(result.error || "Failed to create organisme");
+        throw new Error(result.error || "Échec de la création de l'organisme");
       }
 
       setSuccessMessage(
-        "Organisme created successfully!" + (adminAssignment.mode !== "none" ? " Admin assigned." : "")
+        "Organisme créé avec succès." + (adminAssignment.mode !== "none" ? " Administrateur affecté." : "")
       );
       setTimeout(() => setSuccessMessage(null), 3000);
 
-      // Automatically select the newly created organisme
+      // Sélectionne automatiquement l'organisme qui vient d'être créé
       if (result.data?._id) {
         setSelectedOrgId(result.data._id);
       }
@@ -187,13 +187,13 @@ const OrganisationsManagement: React.FC = () => {
       setIsCreating(false);
       await fetchOrganismes();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error creating organisme");
+      setError(err instanceof Error ? err.message : "Erreur lors de la création de l'organisme");
     }
   };
 
   const handleUpdate = async (org: Organisme) => {
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact) {
-      setError("All fields are required");
+      setError("Tous les champs sont obligatoires");
       return;
     }
 
@@ -205,38 +205,38 @@ const OrganisationsManagement: React.FC = () => {
       });
 
       if (!result.success) {
-        throw new Error(result.error || "Failed to update organisme");
+        throw new Error(result.error || "Échec de la mise à jour de l'organisme");
       }
 
-      setSuccessMessage("Organisme updated successfully!");
+      setSuccessMessage("Organisme mis à jour avec succès.");
       setTimeout(() => setSuccessMessage(null), 3000);
       setFormData(initialFormData);
       setEditingId(null);
       await fetchOrganismes();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error updating organisme");
+      setError(err instanceof Error ? err.message : "Erreur lors de la mise à jour de l'organisme");
     }
   };
 
   const handleDelete = async (orgId: string) => {
-    if (!confirm("Are you sure you want to delete this organisme?")) return;
+    if (!confirm("Êtes-vous sûr de vouloir supprimer cet organisme ?")) return;
 
     try {
       setError(null);
       const result = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${orgId}`, { method: "DELETE" });
 
       if (!result.success) {
-        throw new Error(result.error || "Failed to delete organisme");
+        throw new Error(result.error || "Échec de la suppression de l'organisme");
       }
 
-      setSuccessMessage("Organisme deleted successfully!");
+      setSuccessMessage("Organisme supprimé avec succès.");
       setTimeout(() => setSuccessMessage(null), 3000);
       if (selectedOrgId === orgId) {
         setSelectedOrgId("");
       }
       await fetchOrganismes();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error deleting organisme");
+      setError(err instanceof Error ? err.message : "Erreur lors de la suppression de l'organisme");
     }
   };
 
@@ -265,7 +265,7 @@ const OrganisationsManagement: React.FC = () => {
   if (loading) {
     return (
       <Card className="p-8 text-center">
-        <p className="text-muted-foreground">Loading organisations...</p>
+        <p className="text-muted-foreground">Chargement des organismes...</p>
       </Card>
     );
   }
@@ -279,7 +279,7 @@ const OrganisationsManagement: React.FC = () => {
           <Building2 className="h-8 w-8 text-blue-600 dark:text-blue-400" />
           <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Gestion des Organismes</h1>
         </div>
-        <p className="text-slate-600 dark:text-slate-400">Create, update, and manage your organizations</p>
+        <p className="text-slate-600 dark:text-slate-400">Créez, modifiez et gérez vos organismes</p>
       </div>
 
       {error && (
@@ -327,12 +327,12 @@ const OrganisationsManagement: React.FC = () => {
       {!isCreating && !editingId && (
         <Button onClick={() => setIsCreating(true)} className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white">
           <Plus className="h-4 w-4 mr-2" />
-          Add New Organisation
+          Ajouter un organisme
         </Button>
       )}
 
       <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-4">Existing Organisations</h2>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-4">Organismes existants</h2>
         <OrganisationsList organismes={organismes} onEdit={startEdit} onDelete={handleDelete} />
       </div>
     </div>

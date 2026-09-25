@@ -13,7 +13,7 @@ import {
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 interface FetchCommentsProps {
-  refreshTrigger?: number; // Increment to trigger re-fetch
+  refreshTrigger?: number; // À incrémenter pour déclencher un rechargement
 }
 
 const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => {
@@ -29,7 +29,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   useEffect(() => {
     const loadComments = async () => {
       try {
-        // ✅ Using GET method (was incorrectly POST before)
+        // ✅ Utilise la méthode GET (c'était à tort un POST auparavant)
         const result = await authFetch<CommentModelDisplay[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
           { method: 'GET' }
@@ -39,10 +39,10 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
           setComments(result.data);
           setError(null);
         } else {
-          throw new Error('Failed to fetch comments');
+          throw new Error('Échec du chargement des commentaires');
         }
       } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : 'Failed to fetch comments';
+        const errorMsg = err instanceof Error ? err.message : 'Échec du chargement des commentaires';
         setError(errorMsg);
         setComments([]);
       } finally {
@@ -58,7 +58,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
       ...filter,
       rating: e.target.value ? parseInt(e.target.value, 10) : undefined,
     });
-    setPage(1); // Reset to first page when filter changes
+    setPage(1); // Revient à la première page quand le filtre change
   };
 
   const handleEmailFilterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -66,7 +66,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
       ...filter,
       user_email: e.target.value || undefined,
     });
-    setPage(1); // Reset to first page when filter changes
+    setPage(1); // Revient à la première page quand le filtre change
   };
 
   const handleSortOrderChange = () => {
@@ -89,7 +89,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   });
 
   if (loading) {
-    return <p>Loading...</p>;
+    return <p>Chargement...</p>;
   }
 
   if (error) {
@@ -105,7 +105,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
           onChange={handleRatingFilterChange}
           className="border p-2 rounded"
         >
-          <option value="">All Ratings</option>
+          <option value="">Toutes les notes</option>
           {[1, 2, 3, 4, 5].map((rating) => (
             <option key={rating} value={rating}>
               {rating}
@@ -114,13 +114,13 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
         </select>
         <input
           type="text"
-          placeholder="Filter by email"
+          placeholder="Filtrer par email"
           value={filter.user_email || ''}
           onChange={handleEmailFilterChange}
           className="border p-2 rounded"
         />
         <button onClick={handleSortOrderChange} className="border p-2 rounded">
-          Sort by Rating ({sortOrder === 'asc' ? 'Asc' : 'Desc'})
+          Trier par note ({sortOrder === 'asc' ? 'croissante' : 'décroissante'})
         </button>
       </div>
       <Table>

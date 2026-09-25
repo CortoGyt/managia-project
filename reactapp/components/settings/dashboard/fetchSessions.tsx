@@ -40,7 +40,7 @@ const ActiveSessions: React.FC = () => {
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        //  Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
           method: 'GET',
         });
@@ -49,16 +49,16 @@ const ActiveSessions: React.FC = () => {
           setCurrentUserRoles(result.data.roles || []);
           setCurrentUserOrgId(result.data.organism_id || null);
         } else {
-          throw new Error('Failed to fetch current user');
+          throw new Error("Échec du chargement de l'utilisateur courant");
         }
       } catch (err) {
-        setError('Failed to fetch current user details');
+        setError("Échec du chargement des informations de l'utilisateur courant");
       }
     };
 
     const fetchOrganizations = async () => {
       try {
-        //  Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
           method: 'GET',
         });
@@ -73,13 +73,13 @@ const ActiveSessions: React.FC = () => {
           }
         }
       } catch (err) {
-        // No error needed; orgs optional for non-superadmin
+        // Aucune erreur à signaler : les organismes sont facultatifs hors SuperAdmin
       }
     };
 
     const fetchSessions = async () => {
       try {
-        //  Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -87,10 +87,10 @@ const ActiveSessions: React.FC = () => {
         if (result.success && result.data) {
           setSessions(result.data);
         } else {
-          throw new Error('Network response was not ok');
+          throw new Error("La réponse du réseau n'est pas valide");
         }
       } catch (err) {
-        setError('Failed to fetch active sessions');
+        setError('Échec du chargement des sessions actives');
       } finally {
         setLoading(false);
       }
@@ -104,7 +104,7 @@ const ActiveSessions: React.FC = () => {
 
   useEffect(() => {
     if (currentUserRoles.includes('SuperAdmin')) {
-      // SuperAdmin: filter by selected org
+      // SuperAdmin : filtre selon l'organisme sélectionné
       if (selectedOrgId) {
         const orgSessions = sessions.filter(session => session.organization_id === selectedOrgId);
         setFilteredSessions(orgSessions);
@@ -112,11 +112,11 @@ const ActiveSessions: React.FC = () => {
         setFilteredSessions([]);
       }
     } else if (currentUserRoles.includes('Admin')) {
-      // Admin: filter by their own organization
+      // Admin : filtre selon son propre organisme
       const orgSessions = sessions.filter(session => session.organization_id === currentUserOrgId);
       setFilteredSessions(orgSessions);
     } else if (currentUserId) {
-      // Other roles: filter by formateur_id
+      // Autres rôles : filtre selon formateur_id
       const userSessions = sessions.filter(session => session.formateur_id === currentUserId);
       setFilteredSessions(userSessions);
     }
@@ -124,7 +124,7 @@ const ActiveSessions: React.FC = () => {
 
   const handleResendEmail = async (email: string, sessionName: string) => {
     try {
-      //  Using useAuthFetch hook - token sent via HttpOnly cookie
+      //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<any>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/mail/invites`,
         {
@@ -137,18 +137,18 @@ const ActiveSessions: React.FC = () => {
       );
 
       if (result.success) {
-        alert(`Invitation resend to: ${email}`);
+        alert(`Invitation renvoyée à : ${email}`);
       } else {
-        alert(`Failed to resend invitation: ${result.error}`);
+        alert(`Échec du renvoi de l'invitation : ${result.error}`);
       }
     } catch (error) {
-      alert("Failed to resend invitation. Please try again.");
+      alert("Échec du renvoi de l'invitation. Veuillez réessayer.");
     }
   };
   const handleDeleteSession = async (sessionId: string) => {
     if (confirm("Êtes-vous sûr de vouloir supprimer cette session ?")) {
       try {
-        //  Using useAuthFetch hook - token sent via HttpOnly cookie
+        //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<any>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/delete/${sessionId}`,
           { method: 'DELETE' }

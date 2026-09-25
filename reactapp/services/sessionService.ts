@@ -1,12 +1,12 @@
 /**
- * Session API Service
+ * Service d'API des sessions
  *
- * Handles all session-related API calls to backend /sessions endpoints
+ * Gère tous les appels API relatifs aux sessions vers les endpoints /sessions du backend
  *
- * REFACTORED (Phase 4):
- * - group_id is REQUIRED (not derived from file)
- * - Participants come from group.membres, not from CSV file
- * - Session creation no longer accepts file upload
+ * REFACTORISÉ (phase 4) :
+ * - group_id est OBLIGATOIRE (il n'est plus déduit d'un fichier)
+ * - Les participants proviennent de group.membres, et non d'un fichier CSV
+ * - La création d'une session n'accepte plus de téléversement de fichier
  */
 
 import { API_BASE_URL } from '@/lib/constants';
@@ -15,11 +15,11 @@ export interface SessionCreateRequest {
   session_name: string;
   description?: string;
   formateur_name: string;
-  start_time: string; // ISO datetime
-  group_id: string; // MongoDB ObjectId
+  start_time: string; // Date et heure ISO
+  group_id: string; // ObjectId MongoDB
   organization_id: string;
   status?: 'En cours' | 'Terminé';
-  end_time?: string; // ISO datetime (optional - defaults to start + 2h)
+  end_time?: string; // Date et heure ISO (optionnel : début + 2 h par défaut)
 }
 
 export interface SessionUpdateRequest {
@@ -47,7 +47,7 @@ export class SessionService {
   private baseUrl = `${API_BASE_URL}/sessions`;
 
   /**
-   * Create a new session
+   * Crée une nouvelle session
    */
   async createSession(data: SessionCreateRequest): Promise<SessionResponse> {
     const response = await fetch(`${this.baseUrl}/create_session`, {
@@ -61,14 +61,14 @@ export class SessionService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to create session');
+      throw new Error(error.detail || 'Échec de la création de la session');
     }
 
     return response.json();
   }
 
   /**
-   * Get all sessions with optional filtering
+   * Récupère toutes les sessions, avec un filtrage facultatif
    */
   async getAllSessions(
     groupId?: string,
@@ -86,14 +86,14 @@ export class SessionService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to fetch sessions');
+      throw new Error(error.detail || 'Échec du chargement des sessions');
     }
 
     return response.json();
   }
 
   /**
-   * Get single session by ID
+   * Récupère une session par son identifiant
    */
   async getSession(sessionId: string): Promise<SessionResponse> {
     const response = await fetch(`${this.baseUrl}/get/${sessionId}`, {
@@ -103,16 +103,16 @@ export class SessionService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to fetch session');
+      throw new Error(error.detail || 'Échec du chargement de la session');
     }
 
     return response.json();
   }
 
   /**
-   * Update session
+   * Met à jour une session
    *
-   * Immutable fields: session_name, group_id, formateur_name, organization_id
+   * Champs immuables : session_name, group_id, formateur_name, organization_id
    */
   async updateSession(
     sessionId: string,
@@ -129,14 +129,14 @@ export class SessionService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to update session');
+      throw new Error(error.detail || 'Échec de la mise à jour de la session');
     }
 
     return response.json();
   }
 
   /**
-   * Delete session
+   * Supprime une session
    */
   async deleteSession(sessionId: string): Promise<{ message: string }> {
     const response = await fetch(`${this.baseUrl}/delete/${sessionId}`, {
@@ -146,14 +146,14 @@ export class SessionService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to delete session');
+      throw new Error(error.detail || 'Échec de la suppression de la session');
     }
 
     return response.json();
   }
 
   /**
-   * Mark session as complete (status = "Terminé")
+   * Marque la session comme terminée (status = "Terminé")
    */
   async markSessionComplete(sessionId: string): Promise<SessionResponse> {
     const response = await fetch(`${this.baseUrl}/mark_complete/${sessionId}`, {
@@ -163,7 +163,7 @@ export class SessionService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to mark session complete');
+      throw new Error(error.detail || 'Échec de la clôture de la session');
     }
 
     return response.json();

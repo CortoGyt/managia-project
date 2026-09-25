@@ -6,41 +6,41 @@ import { groupService } from '@/services/groupService';
 import { GroupMember, User } from '@/types/group';
 
 /**
- * useGroupMembers - Manage group members with full user details
+ * useGroupMembers - Gère les membres d'un groupe avec les détails complets des utilisateurs
  *
- * Fetches member IDs, hydrates them into full GroupMember objects,
- * and provides an org-filtered list of addable users.
+ * Récupère les identifiants des membres, les convertit en objets GroupMember complets,
+ * et fournit la liste des utilisateurs ajoutables, filtrée par organisme.
  *
- * @param groupId - The group ID
- * @param organismId - The group's organism ID (required for filtering addable users)
- * @returns Object with members, addableUsers, add/remove functions, and loading states
+ * @param groupId - L'identifiant du groupe
+ * @param organismId - L'identifiant de l'organisme du groupe (requis pour filtrer les utilisateurs ajoutables)
+ * @returns Un objet avec members, addableUsers, les fonctions d'ajout/retrait et les états de chargement
  */
 export function useGroupMembers(groupId: string, organismId: string) {
   const queryClient = useQueryClient();
 
-  // 1. Fetch member IDs from the group
+  // 1. Récupère les identifiants des membres du groupe
   const memberIdsQuery = useQuery(
     ['groupMemberIds', groupId],
     () => groupService.listMembers(groupId),
     { enabled: !!groupId }
   );
 
-  // 2. Fetch all users (for hydration + addable users dropdown)
+  // 2. Récupère tous les utilisateurs (pour l'hydratation et la liste des utilisateurs ajoutables)
   const allUsersQuery = useQuery(
     ['allUsers'],
     () => groupService.getAllUsers(),
     { staleTime: 5 * 60 * 1000 }
   );
 
-  // 3. Hydrate member IDs into full GroupMember objects
+  // 3. Convertit les identifiants des membres en objets GroupMember complets
   const members: GroupMember[] = useMemo(() => {
     const ids = memberIdsQuery.data ?? [];
     const users = allUsersQuery.data ?? [];
 
-    // Build a map for O(1) lookup
+    // Construit une table de correspondance pour un accès en O(1)
     const userMap = new Map(users.map(u => [u.id, u]));
 
-    // Map IDs to full user objects, filter out any missing users
+    // Associe chaque identifiant à son utilisateur complet, en écartant les utilisateurs introuvables
     return ids
       .map(id => userMap.get(id))
       .filter((u): u is User => !!u)
@@ -52,7 +52,7 @@ export function useGroupMembers(groupId: string, organismId: string) {
       }));
   }, [memberIdsQuery.data, allUsersQuery.data]);
 
-  // 4. Filter addable users: same organism + not already a member
+  // 4. Filtre les utilisateurs ajoutables : même organisme et pas déjà membre
   const addableUsers: User[] = useMemo(() => {
     const users = allUsersQuery.data ?? [];
     const memberIds = new Set(memberIdsQuery.data ?? []);
@@ -62,27 +62,27 @@ export function useGroupMembers(groupId: string, organismId: string) {
     );
   }, [allUsersQuery.data, memberIdsQuery.data, organismId]);
 
-  // 5. Add member mutation
+  // 5. Mutation d'ajout d'un membre
   const addMutation = useMutation(
     (userId: string) => groupService.addMember(groupId, userId),
     {
       onSuccess: () => {
-        // Refetch member IDs when a new member is added
+        // Recharge les identifiants des membres après l'ajout d'un nouveau membre
         queryClient.invalidateQueries(['groupMemberIds', groupId]);
-        // Invalidate group list so member count updates
+        // Invalide la liste des groupes pour mettre à jour le nombre de membres
         queryClient.invalidateQueries(['groups', organismId]);
       },
     }
   );
 
-  // 6. Remove member mutation
+  // 6. Mutation de retrait d'un membre
   const removeMutation = useMutation(
     (userId: string) => groupService.removeMember(groupId, userId),
     {
       onSuccess: () => {
-        // Refetch member IDs when a member is removed
+        // Recharge les identifiants des membres après le retrait d'un membre
         queryClient.invalidateQueries(['groupMemberIds', groupId]);
-        // Invalidate group list so member count updates
+        // Invalide la liste des groupes pour mettre à jour le nombre de membres
         queryClient.invalidateQueries(['groups', organismId]);
       },
     }

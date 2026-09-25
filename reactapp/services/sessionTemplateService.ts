@@ -1,7 +1,7 @@
 /**
- * Session Template API Service
+ * Service d'API des templates de session
  *
- * Handles all session template-related API calls to backend /session_templates endpoints
+ * Gère tous les appels API relatifs aux templates de session vers les endpoints /session_templates du backend
  */
 
 import { API_BASE_URL } from '@/lib/constants';
@@ -25,7 +25,7 @@ export interface SessionTemplateUpdateRequest {
 export interface CloneSessionTemplateRequest {
   group_id: string;
   formateur_id: string;
-  start_time: string; // ISO string
+  start_time: string; // Chaîne ISO
   end_time?: string;
   session_name?: string;
   description?: string;
@@ -35,7 +35,7 @@ export class SessionTemplateService {
   private baseUrl = `${API_BASE_URL}/session-templates`;
 
   /**
-   * Create a new session template
+   * Crée un nouveau template de session
    */
   async createTemplate(data: SessionTemplateCreateRequest): Promise<SessionTemplate> {
     const response = await fetch(`${this.baseUrl}/create`, {
@@ -49,14 +49,14 @@ export class SessionTemplateService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to create template');
+      throw new Error(error.detail || 'Échec de la création du template');
     }
 
     return response.json();
   }
 
   /**
-   * Get all session templates with optional filtering
+   * Récupère tous les templates de session, avec un filtrage facultatif
    */
   async getAllTemplates(orgId?: string): Promise<SessionTemplate[]> {
     const params = new URLSearchParams();
@@ -70,14 +70,14 @@ export class SessionTemplateService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to fetch templates');
+      throw new Error(error.detail || 'Échec du chargement des templates');
     }
 
     return response.json();
   }
 
   /**
-   * Get single session template by ID
+   * Récupère un template de session par son identifiant
    */
   async getTemplate(templateId: string): Promise<SessionTemplate> {
     const response = await fetch(`${this.baseUrl}/${templateId}`, {
@@ -87,14 +87,14 @@ export class SessionTemplateService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to fetch template');
+      throw new Error(error.detail || 'Échec du chargement du template');
     }
 
     return response.json();
   }
 
   /**
-   * Update session template
+   * Met à jour un template de session
    */
   async updateTemplate(
     templateId: string,
@@ -111,14 +111,14 @@ export class SessionTemplateService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to update template');
+      throw new Error(error.detail || 'Échec de la mise à jour du template');
     }
 
     return response.json();
   }
 
   /**
-   * Delete session template
+   * Supprime un template de session
    */
   async deleteTemplate(templateId: string): Promise<{ message: string }> {
     const response = await fetch(`${this.baseUrl}/${templateId}`, {
@@ -128,15 +128,15 @@ export class SessionTemplateService {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || 'Failed to delete template');
+      throw new Error(error.detail || 'Échec de la suppression du template');
     }
 
     return response.json();
   }
 
   /**
-   * Clone a session template into a real session instance
-   * Creates a new Session with template fields + instance-specific fields from the request
+   * Clone un template de session en une véritable instance de session
+   * Crée une nouvelle Session avec les champs du template et les champs propres à l'instance issus de la requête
    */
   async cloneTemplate(
     templateId: string,
@@ -153,7 +153,7 @@ export class SessionTemplateService {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.detail || error.message || 'Failed to clone template');
+      throw new Error(error.detail || error.message || 'Échec du clonage du template');
     }
 
     return response.json();

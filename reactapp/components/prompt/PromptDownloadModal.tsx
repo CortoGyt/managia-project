@@ -36,27 +36,27 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
     const docDefinition = {
       content: messages.map((message) => ({
         text: message.role === 'user'
-          ? `User: ${message.content}`
-          : `Bot (${message.modelused ?? 'inconnu'}): ${message.content}`,
+          ? `Utilisateur : ${message.content}`
+          : `IA (${message.modelused ?? 'inconnu'}) : ${message.content}`,
       })),
       defaultStyle: {
         fontSize: 12,
       },
     };
 
-    pdfMake.createPdf(docDefinition).download(`prompts_${downloadCount + 1}.pdf`);
+    pdfMake.createPdf(docDefinition).download(`requetes_${downloadCount + 1}.pdf`);
     setDownloadCount(downloadCount + 1);
     setShouldFetch(false);
   };
 
-  if (error) return <div>Error: {error}</div>;
+  if (error) return <div>Erreur : {error}</div>;
 
   return (
     <div className="rounded-0">
       <Modal
         isOpen={isOpen}
         onRequestClose={onRequestClose}
-        contentLabel="Download Prompts"
+        contentLabel="Télécharger les requêtes"
         className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111827] p-10 max-w-4xl max-h-90vh overflow-y-auto"
         overlayClassName="fixed inset-0 bg-black bg-opacity-75 z-50"
       >
@@ -65,17 +65,17 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
         </div>
         <Card className="rounded-lg p-4 flex flex-col bg-[#111827] text-white border-0 items-center w-full font-bold">
           <p className="text-center text-2xl">
-            Téléchargez vos Prompts sous forme de fichier PDF.
+            Téléchargez vos requêtes sous forme de fichier PDF.
           </p>
           <p className="text-center text-xl">
             Vous pouvez les consulter et les télécharger à tout moment.
           </p>
           <div className="flex justify-between">
             <Button onClick={() => setIsContentVisible(!isContentVisible)} className="btn-toggle bg-white text-black hover:bg-gray-300 p-2 m-4">
-              {isContentVisible ? 'Hide Prompts' : 'Show Prompts'}
+              {isContentVisible ? 'Masquer les requêtes' : 'Afficher les requêtes'}
             </Button>
             <Button onClick={downloadPdf} className="btn-download bg-white text-black hover:bg-gray-300 p-2 m-4">
-              Download PDF
+              Télécharger le PDF
             </Button>
           </div>
           <Card className="rounded-lg p-4 mt-4 w-full h-full overflow-y-auto border-0 dark:bg-[#111827]">

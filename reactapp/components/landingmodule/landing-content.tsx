@@ -17,15 +17,15 @@ const testimonials = [
   {
     name: "Élodie T",
     avatar: "./testimonialsID/selfie2.png",
-    title: "Etudiante",
+    title: "Étudiante",
     description:
       "J'ai été impressionnée par la richesse des fonctionnalités de ManagIA. " +
-      "En tant que personne formée, la possibilité de sauvegarder mes prompts favoris et de télécharger les résultats a vraiment enrichi mon expérience d'apprentissage.",
+      "En tant que personne formée, la possibilité de sauvegarder mes requêtes favorites et de télécharger les résultats a vraiment enrichi mon expérience d'apprentissage.",
   },
   {
     name: "Thibault G",
     avatar: "./testimonialsID/selfie3.png",
-    title: "Etudiant",
+    title: "Étudiant",
     description:
       "ManagIA m'a permis de personnaliser mes sessions de formation comme jamais auparavant. " +
       "La souplesse d'accès aux modèles d'IA et la facilité de partage des contenus sont des atouts majeurs pour un formateur moderne",
@@ -41,10 +41,10 @@ const testimonials = [
   {
     name: "Hayato D",
     avatar: "./testimonialsID/selfie5.png",
-    title: "Etudiant",
+    title: "Étudiant",
     description:
       "L'application Manag’IA est un vrai game changer pour le secteur de la formation. " +
-      "La possibilité d'ajout des pièces jointes dans les prompts et le téléchargement de conversations sont des fonctionnalités que j'apprécie particulièrement pour mon suivi post-formation.",
+      "La possibilité d'ajout des pièces jointes dans les requêtes et le téléchargement de conversations sont des fonctionnalités que j'apprécie particulièrement pour mon suivi post-formation.",
   },
 ];
 
@@ -141,7 +141,7 @@ export const LandingContent = () => {
           </div>
           <div className=" bg-gradient-to-r from-blue-500 to-emerald-600 transition-colors duration-300 text-[#202e4b] p-6 rounded-lg shadow-[#202e4b] shadow-inner text-center mt-8">
             <p className="text-xl font-semibold">
-              Maîtrisez le prompt engineering et apprenez à tirer parti des IA
+              Maîtrisez l&apos;ingénierie de requêtes et apprenez à tirer parti des IA
               génératives dans vos projets.
             </p>
           </div>

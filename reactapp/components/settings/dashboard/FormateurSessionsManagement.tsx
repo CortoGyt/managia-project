@@ -31,7 +31,7 @@ const FormateurSessionsManagement: React.FC = () => {
 
   const isFormateur = user?.roles?.includes('Formateur') && !user?.roles?.includes('Admin') && !user?.roles?.includes('SuperAdmin');
 
-  // Fetch templates available to Formateur
+  // Récupère les templates disponibles pour le Formateur
   useEffect(() => {
     if (!isFormateur) return;
 
@@ -48,7 +48,7 @@ const FormateurSessionsManagement: React.FC = () => {
           setTemplates([]);
         }
       } catch (err) {
-        console.error('Failed to fetch templates:', err);
+        console.error('Échec du chargement des templates :', err);
         setTemplates([]);
       } finally {
         setLoadingTemplates(false);
@@ -58,7 +58,7 @@ const FormateurSessionsManagement: React.FC = () => {
     fetchTemplates();
   }, [isFormateur, authFetch]);
 
-  // Fetch Formateur's own sessions
+  // Récupère les sessions du Formateur
   useEffect(() => {
     if (!isFormateur) return;
 
@@ -75,7 +75,7 @@ const FormateurSessionsManagement: React.FC = () => {
           setSessions([]);
         }
       } catch (err) {
-        console.error('Failed to fetch sessions:', err);
+        console.error('Échec du chargement des sessions :', err);
         setSessions([]);
       } finally {
         setLoadingSessions(false);
@@ -93,7 +93,7 @@ const FormateurSessionsManagement: React.FC = () => {
       await sessionTemplateService.cloneTemplate(templateId, cloneData);
       setCloningTemplate(null);
       alert('Session créée depuis le template avec succès');
-      // Refresh sessions list
+      // Rafraîchit la liste des sessions
       const result = await authFetch<Session[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
         { method: 'GET' }
@@ -119,7 +119,7 @@ const FormateurSessionsManagement: React.FC = () => {
       setEditingSession(null);
       setIsEditSheetOpen(false);
       alert('Session mise à jour avec succès');
-      // Refresh sessions
+      // Rafraîchit les sessions
       const result = await authFetch<Session[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
         { method: 'GET' }
@@ -144,7 +144,7 @@ const FormateurSessionsManagement: React.FC = () => {
         { method: 'DELETE' }
       );
       alert('Session supprimée avec succès');
-      // Refresh sessions
+      // Rafraîchit les sessions
       const result = await authFetch<Session[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
         { method: 'GET' }
@@ -176,7 +176,7 @@ const FormateurSessionsManagement: React.FC = () => {
 
       {error && <p className="text-red-600 mb-4">{error}</p>}
 
-      {/* Templates Section */}
+      {/* Section des templates */}
       <div className="mb-8">
         <h3 className="text-xl font-semibold mb-4">Créer une Session à partir d&apos;un Template</h3>
         {templates.length === 0 ? (
@@ -224,7 +224,7 @@ const FormateurSessionsManagement: React.FC = () => {
         )}
       </div>
 
-      {/* Sessions Section */}
+      {/* Section des sessions */}
       <div>
         <h3 className="text-xl font-semibold mb-4">Mes Sessions</h3>
         {sessions.length === 0 ? (
@@ -348,7 +348,7 @@ const CloneFormateurTemplateForm: React.FC<CloneFormateurTemplateFormProps> = ({
         description: description.trim() || undefined,
       });
     } catch (err) {
-      console.error('Submit error:', err);
+      console.error("Erreur lors de l'envoi :", err);
     } finally {
       setIsSubmitting(false);
     }
@@ -483,7 +483,7 @@ const EditSessionForm: React.FC<EditSessionFormProps> = ({
         status,
       });
     } catch (err) {
-      console.error('Submit error:', err);
+      console.error("Erreur lors de l'envoi :", err);
     } finally {
       setIsSubmitting(false);
     }

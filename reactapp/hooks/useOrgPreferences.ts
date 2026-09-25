@@ -9,9 +9,9 @@ interface OrgPreferencesResponse {
 }
 
 /**
- * useOrgPreferences - Fetch allowed models for an organization
+ * useOrgPreferences - Récupère les modèles autorisés pour un organisme
  *
- * @param orgId - Organization ID (undefined will disable the query)
+ * @param orgId - Identifiant de l'organisme (si undefined, la requête est désactivée)
  * @returns { allowedModels, isLoading, error, refetch }
  */
 export function useOrgPreferences(orgId: string | undefined) {

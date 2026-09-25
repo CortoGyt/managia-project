@@ -8,7 +8,7 @@ interface ModelInfo {
   display_name: string;
 }
 
-// Fallback mapping for model types in case API fails
+// Correspondance de repli des types de modèle en cas d'échec de l'API
 const MODEL_TYPE_MAPPING: Record<string, 'text' | 'image' | 'video'> = {
   'gpt-4o-mini': 'text',
   'llama3-8b-instruct-v1:0': 'text',
@@ -29,7 +29,7 @@ const useFetchModelHistory = (
   const authFetch = useAuthFetch();
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
 
-  // First, fetch available models to get type info
+  // D'abord, récupère les modèles disponibles pour connaître leur type
   useEffect(() => {
     const fetchModelInfo = async () => {
       if (!selectedModel) return;
@@ -54,7 +54,7 @@ const useFetchModelHistory = (
       } catch (err) {
       }
 
-      // Fallback: use hardcoded mapping if API fails
+      // Repli : utilise la correspondance codée en dur si l'API échoue
       const fallbackType = MODEL_TYPE_MAPPING[selectedModel as keyof typeof MODEL_TYPE_MAPPING];
       if (fallbackType) {
         setModelInfo({
@@ -81,9 +81,9 @@ const useFetchModelHistory = (
     try {
       let response: any;
 
-      // Fetch from appropriate endpoint based on model type
+      // Interroge l'endpoint adapté selon le type de modèle
       if (modelInfo.type === 'text') {
-        // Fetch from prompts
+        // Interroge les requêtes
         let apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_model?model_id=${selectedModel}`;
         if (page === 'conversation') {
           apiurl = `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=conversation`;
@@ -99,7 +99,7 @@ const useFetchModelHistory = (
           setMessages(transformedMessages);
         }
       } else if (modelInfo.type === 'image') {
-        // Fetch from images
+        // Interroge les images
         response = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/user-images/`,
           { method: 'GET' }
@@ -108,12 +108,12 @@ const useFetchModelHistory = (
         if (response.success && Array.isArray(response.data)) {
           const transformedMessages = response.data.flatMap((image: any) => [
             { role: 'user', content: image.prompt },
-            { role: 'api', content: `[Image Generated]\n${image.image_url}`, image: image.image_url }
+            { role: 'api', content: `[Image générée]\n${image.image_url}`, image: image.image_url }
           ]);
           setMessages(transformedMessages);
         }
       } else if (modelInfo.type === 'video') {
-        // Fetch from videos
+        // Interroge les vidéos
         response = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/user-videos/`,
           { method: 'GET' }
@@ -122,20 +122,20 @@ const useFetchModelHistory = (
         if (response.success && Array.isArray(response.data)) {
           const transformedMessages = response.data.flatMap((video: any) => [
             { role: 'user', content: video.prompt },
-            { role: 'api', content: `[Video Generated]\n${video.video_url || 'Processing...'}` }
+            { role: 'api', content: `[Vidéo générée]\n${video.video_url || 'Traitement en cours...'}` }
           ]);
           setMessages(transformedMessages);
         }
       }
 
       if (!response.success || !Array.isArray(response.data)) {
-        throw new Error(`Failed to fetch ${modelInfo.type} history`);
+        throw new Error(`Échec du chargement de l'historique du modèle IA`);
       }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('An unknown error occurred');
+        setError('Une erreur inconnue est survenue');
       }
     } finally {
       setLoading(false);

@@ -19,14 +19,14 @@ const General: React.FC = ({role}: GeneralProps) => {
                 return (
                     <>
                         <h2 className={'text-xl font-bold mt-2'}>Bienvenue SuperAdmin!</h2>
-                        <p className={'font-semibold mt-2'}>Cette espace vous est dédié, pour la création et gestion des Sessions, la visualisation des utilisateurs et l&apos;ajout de commentaires.</p>
+                        <p className={'font-semibold mt-2'}>Cet espace vous est dédié, pour la création et gestion des Sessions, la visualisation des utilisateurs et l&apos;ajout de commentaires.</p>
                         <p className={'mt-2'}>Voici quelques informations utiles :</p>
                         <ul className={'mt-2'}>
                             <li className={'p-2'}> . Créer une nouvelle session en cliquant sur &quot;Nouvelle Session&quot;.</li>
-                            <li className={'p-2'}> . Voir la liste des utilisateurs actifs en cliquant sur &quot;Liste Utilisateurs&quot;.</li>
-                            <li className={'p-2'}> . Voir la liste des sessions actives en cliquant sur &quot;Liste Sessions&quot;.</li>
+                            <li className={'p-2'}> . Voir la liste des utilisateurs actifs en cliquant sur &quot;Gestion des Utilisateurs&quot;.</li>
+                            <li className={'p-2'}> . Voir la liste des sessions actives en cliquant sur &quot;Liste des Sessions&quot;.</li>
                             <li className={'p-2'}> . Pouvoir laisser un commentaire en cliquant sur &quot;Support&quot;.</li>
-                            <li className={'p-2'}> . Gérer les modèles d&apos;IA en cliquant sur &quot;Configuration des Modèles&quot;.</li>
+                            <li className={'p-2'}> . Gérer les modèles d&apos;IA en cliquant sur &quot;Configuration des Modèles IA&quot;.</li>
                         </ul>
                     </>
                 );
@@ -67,7 +67,7 @@ const General: React.FC = ({role}: GeneralProps) => {
         }
     };
 
-    return <div>{user ? renderContent(user.roles[0]) : 'Loading...'}</div>;
+    return <div>{user ? renderContent(user.roles[0]) : 'Chargement...'}</div>;
 };
 
 export default General;

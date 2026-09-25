@@ -26,28 +26,28 @@ const tools: Tool[] = [
         bgColor: "bg-violet-500/10",
     },
     {
-        label: "Image Generator",
+        label: "Générateur d'Images",
         href: "/imagegenerator",
         icon: Camera,
         color: "text-blue-500",
         bgColor: "bg-blue-500/10",
     },
     {
-        label: "Video Generator",
+        label: "Générateur de Vidéos",
         href: "/videogenerator",
         icon: Clapperboard,
         color: "text-orange-500",
         bgColor: "bg-orange-500/10",
     },
     {
-        label: "Docs",
+        label: "Documentation",
         href: "/documentations",
         icon: Files,
         color: "text-pink-500",
         bgColor: "bg-pink-500/10",
     },
     {
-        label: "Settings",
+        label: "Paramètres",
         href: "/settings",
         icon: Settings,
         color: "text-red-500",
@@ -58,7 +58,7 @@ const tools: Tool[] = [
 const DashboardPage = () => {
     const router = useRouter();
 
-    // Filter tools based on user role
+    // Filtre les outils selon le rôle de l'utilisateur
     const visibleTools = tools;
 
     return (

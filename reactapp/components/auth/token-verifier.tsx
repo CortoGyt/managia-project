@@ -10,10 +10,10 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
   const [hasChecked, setHasChecked] = useState(false);
 
   useEffect(() => {
-    // Try to get token from both searchParams (Next.js) and window.location (browser)
+    // Tente de récupérer le jeton depuis searchParams (Next.js) puis window.location (navigateur)
     let token = searchParams.get("session_token");
 
-    // Fallback: if searchParams doesn't have it, try window.location.search
+    // Repli : si searchParams ne le contient pas, essaie window.location.search
     if (!token && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       token = params.get("session_token");
@@ -23,9 +23,9 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
       setIsReady(true);
       setHasChecked(true);
     } else {
-      // Mark as checked to avoid loops
+      // Marque comme vérifié pour éviter les boucles
       setHasChecked(true);
-      // Use a delay to ensure searchParams are fully ready before redirecting
+      // Utilise un délai pour s'assurer que searchParams est prêt avant de rediriger
       const timer = setTimeout(() => {
         router.push("/sign-in");
       }, 200);
@@ -33,7 +33,7 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
     }
   }, [searchParams, router]);
 
-  // Show loading state while checking
+  // Affiche l'état de chargement pendant la vérification
   if (!isReady) {
     return (
       <div className="flex items-center justify-center h-screen text-white">

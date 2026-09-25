@@ -18,22 +18,22 @@ export const OrganismeSelect: React.FC<OrganismeSelectProps> = ({
   onChange,
   disabled = false,
   isLoading = false,
-  placeholder = 'Search and select organization...',
+  placeholder = 'Rechercher et sélectionner un organisme...',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Filter organisations based on search input (case-insensitive substring match)
+  // Filtre les organismes selon la saisie (correspondance partielle, insensible à la casse)
   const filtered = organismes.filter((org) =>
     org.nom.toLowerCase().includes(searchInput.toLowerCase())
   );
 
-  // Get the display text for the selected value
+  // Texte affiché pour la valeur sélectionnée
   const selectedOrg = organismes.find((org) => org._id === value);
   const displayText = selectedOrg ? `${selectedOrg.nom} (${selectedOrg._id})` : '';
 
-  // Close dropdown when clicking outside
+  // Ferme la liste déroulante lors d'un clic à l'extérieur
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -78,11 +78,11 @@ export const OrganismeSelect: React.FC<OrganismeSelectProps> = ({
         <div className="absolute top-full left-0 right-0 mt-1 border dark:border-gray-600 rounded shadow-lg bg-white dark:bg-gray-700 z-50 max-h-64 overflow-y-auto">
           {isLoading ? (
             <div className="px-3 py-2 text-sm text-gray-600 dark:text-gray-400">
-              Loading organisations...
+              Chargement des organismes...
             </div>
           ) : filtered.length === 0 ? (
             <div className="px-3 py-2 text-sm text-gray-600 dark:text-gray-400">
-              No organisations found
+              Aucun organisme trouvé
             </div>
           ) : (
             filtered.map((org) => (

@@ -37,33 +37,33 @@ const routes: Route[] = [
         requiredModelType: 'text',
     },
     {
-        label: "Image Generator",
+        label: "Générateur d'Images",
         href: "/imagegenerator",
         icon: Camera,
         color: "text-blue-500",
         requiredModelType: 'image',
     },
     {
-        label: "Video Generator",
+        label: "Générateur de Vidéos",
         href: "/videogenerator",
         icon: Clapperboard,
         color: "text-orange-500",
         requiredModelType: 'video',
     },
     {
-        label: "Docs",
+        label: "Documentation",
         href: "/documentations",
         icon: Files,
         color: "text-pink-500",
     },
     {
-        label: "Settings",
+        label: "Paramètres",
         href: "/settings",
         icon: Settings,
         color: "text-red-500",
     },
     {
-        label: "Gestion Utilisateurs",
+        label: "Gestion des Utilisateurs",
         href: "/users",
         icon: Users,
         color: "text-cyan-500",
@@ -84,7 +84,7 @@ const routes: Route[] = [
         allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
     {
-        label: "Gestion des Modèles",
+        label: "Gestion des Modèles IA",
         href: "/models",
         icon: Sliders,
         color: "text-indigo-500",
@@ -122,8 +122,8 @@ const Sidebar = () => {
     const handleDownloadClick = () => setIsModalOpen(true);
     const handleCloseModal = () => setIsModalOpen(false);
 
-    // DIAGNOSTIC: Log context values every render
-    console.log('[Sidebar] availableModels:', availableModels, 'hasFetched:', hasFetched);
+    // DIAGNOSTIC : trace les valeurs du contexte à chaque rendu
+    console.log('[Sidebar] modèles disponibles :', availableModels, 'hasFetched :', hasFetched);
 
     useEffect(() => {
         setMounted(true);
@@ -131,34 +131,34 @@ const Sidebar = () => {
 
     if (!mounted) return null;
 
-    // DIAGNOSTIC: Log user object for SuperAdmin bypass verification
-    console.log('[Sidebar] user:', user, 'roles:', user?.roles);
+    // DIAGNOSTIC : trace l'objet utilisateur pour vérifier le contournement du SuperAdmin
+    console.log('[Sidebar] utilisateur :', user, 'rôles :', user?.roles);
 
-    // Filter routes based on user role
+    // Filtre les routes selon le rôle de l'utilisateur
     const visibleRoutes = routes.filter(route => {
-        // Role-based check
+        // Vérification selon le rôle
         if (route.allowedRoles) {
             return user?.roles?.some(role =>
                 route.allowedRoles!.includes(role)
             );
         }
 
-        // Model-type check (new logic)
-        // Only hide if we've successfully fetched AND the type is confirmed unavailable
+        // Vérification selon le type de modèle (nouvelle logique)
+        // Ne masque que si la récupération a réussi ET que le type est confirmé indisponible
         if (route.requiredModelType) {
-            // SuperAdmin always sees these links, bypass model-type gating
+            // Le SuperAdmin voit toujours ces liens, sans contrôle du type de modèle
             if (user?.roles?.includes('SuperAdmin')) {
-                console.log(`  [${route.label}] SuperAdmin, bypassing model-type check`);
+                console.log(`  [${route.label}] SuperAdmin : contrôle du type de modèle ignoré`);
                 return true;
             }
-            // If fetch not yet successful (loading or error), show the route
+            // Si la récupération n'a pas encore réussi (chargement ou erreur), affiche la route
             if (!hasFetched) {
-                console.log(`  [${route.label}] hasFetched=false, showing route (loading state)`);
+                console.log(`  [${route.label}] hasFetched=false : route affichée (état de chargement)`);
                 return true;
             }
-            // After successful fetch, only show if that model type is available
+            // Après une récupération réussie, n'affiche que si ce type de modèle est disponible
             const isAvailable = route.requiredModelType in availableModels;
-            console.log(`  [${route.label}] requires '${route.requiredModelType}', available=${isAvailable}, availableModels keys:`, Object.keys(availableModels));
+            console.log(`  [${route.label}] nécessite '${route.requiredModelType}', disponible=${isAvailable}, clés de availableModels :`, Object.keys(availableModels));
             return isAvailable;
         }
 
@@ -172,7 +172,7 @@ const Sidebar = () => {
                     <div className="relative p-2">
                         <div className="block dark:hidden">
                             <Image
-                                alt="Logo Light"
+                                alt="Logo (thème clair)"
                                 src="/aiexplorerwhite.png"
                                 width={250}
                                 height={50}
@@ -181,7 +181,7 @@ const Sidebar = () => {
                         </div>
                         <div className="hidden dark:block">
                             <Image
-                                alt="Logo Dark"
+                                alt="Logo (thème sombre)"
                                 src="/aiexplorerblack.png"
                                 width={250}
                                 height={50}
@@ -211,7 +211,7 @@ const Sidebar = () => {
                         )}
                     >
                         <Download className="w-5 h-5 mr-2 text-green-500" />
-                        <span className="text-white dark:text-black">Télécharger mes prompts</span>
+                        <span className="text-white dark:text-black">Télécharger mes requêtes</span>
                     </button>
                 </div>
             </div>

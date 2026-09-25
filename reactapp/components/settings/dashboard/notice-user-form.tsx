@@ -12,7 +12,7 @@ import {CommentFormData, FormProps} from "@/types";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 interface NoticeUserFormProps {
-  onSuccess?: () => void; // Callback fired after successful submission
+  onSuccess?: () => void; // Callback appelé après un envoi réussi
 }
 
 const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
@@ -36,7 +36,7 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
 
     try {
       setIsSubmitting(true);
-      //  Using useAuthFetch hook - token sent via HttpOnly cookie
+      //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<any>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
         {
@@ -46,18 +46,18 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
       );
 
       if (!result.success) {
-        throw new Error('Failed to submit comment');
+        throw new Error("Échec de l'envoi du commentaire");
       }
 
       alert('Commentaire envoyé avec succès !');
       reset();
 
-      // Trigger parent callback to refresh comments list
+      // Déclenche le callback du parent pour rafraîchir la liste des commentaires
       if (onSuccess) {
         onSuccess();
       }
     } catch (error) {
-      alert('Failed to submit comment');
+      alert("Échec de l'envoi du commentaire");
     } finally {
       setIsSubmitting(false);
     }

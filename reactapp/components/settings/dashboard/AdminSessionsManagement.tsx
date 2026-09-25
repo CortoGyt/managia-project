@@ -47,7 +47,7 @@ const AdminSessionsManagement: React.FC = () => {
 
   const isAdmin = user?.roles?.includes('Admin') && !user?.roles?.includes('SuperAdmin');
 
-  // DEBUG: Log hook values
+  // DEBUG : trace les valeurs du hook
   useEffect(() => {
     console.log('[AdminSessionsManagement DEBUG]', {
       userOrganismId: user?.organism_id,
@@ -59,7 +59,7 @@ const AdminSessionsManagement: React.FC = () => {
     });
   }, [user, orgAllowedModels, availableModels, isAdmin]);
 
-  // Form state for create
+  // État du formulaire de création
   const [createForm, setCreateForm] = useState({
     session_name: '',
     description: '',
@@ -70,7 +70,7 @@ const AdminSessionsManagement: React.FC = () => {
     model_allocation: [] as string[],
   });
 
-  // Form state for edit
+  // État du formulaire d'édition
   const [editForm, setEditForm] = useState({
     description: '',
     start_time: '',
@@ -78,7 +78,7 @@ const AdminSessionsManagement: React.FC = () => {
     status: '',
   });
 
-  // Fetch formaturs
+  // Récupère les formateurs
   useEffect(() => {
     const fetchFormaturs = async () => {
       try {
@@ -90,7 +90,7 @@ const AdminSessionsManagement: React.FC = () => {
           setFormaturs(result.data);
         }
       } catch (err) {
-        console.error('Failed to fetch formaturs:', err);
+        console.error('Échec du chargement des formateurs :', err);
       }
     };
 
@@ -99,7 +99,7 @@ const AdminSessionsManagement: React.FC = () => {
     }
   }, [user, authFetch]);
 
-  // Fetch available models
+  // Récupère les modèles IA disponibles
   useEffect(() => {
     const fetchModels = async () => {
       try {
@@ -115,21 +115,21 @@ const AdminSessionsManagement: React.FC = () => {
           setAvailableModels(models);
         }
       } catch (err) {
-        console.error('Failed to fetch models:', err);
+        console.error('Échec du chargement des modèles IA :', err);
       }
     };
 
     fetchModels();
   }, [authFetch]);
 
-  // Clean up selected models when allowed models change
+  // Nettoie les modèles sélectionnés lorsque les modèles autorisés changent
   useEffect(() => {
     setSelectedModelsForCreate((prev) =>
       prev.filter((modelId) => orgAllowedModels.includes(modelId))
     );
   }, [orgAllowedModels]);
 
-  // Fetch sessions for Admin's organization
+  // Récupère les sessions de l'organisme de l'Admin
   useEffect(() => {
     const fetchSessions = async () => {
       try {
@@ -140,13 +140,13 @@ const AdminSessionsManagement: React.FC = () => {
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          // Admin automatically sees only their org's sessions (backend enforces this)
+          // L'Admin ne voit automatiquement que les sessions de son organisme (le backend l'impose)
           setSessions(result.data);
         } else {
-          setError('Failed to fetch sessions');
+          setError('Échec du chargement des sessions');
         }
       } catch (err) {
-        setError('Failed to fetch sessions');
+        setError('Échec du chargement des sessions');
       } finally {
         setLoading(false);
       }
@@ -208,7 +208,7 @@ const AdminSessionsManagement: React.FC = () => {
         });
         setSelectedModelsForCreate([]);
         setError(null);
-        // Refetch sessions
+        // Recharge les sessions
         const refetch = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -259,7 +259,7 @@ const AdminSessionsManagement: React.FC = () => {
         setEditingSession(null);
         setEditForm({ description: '', start_time: '', end_time: '', status: '' });
         setError(null);
-        // Refetch sessions
+        // Recharge les sessions
         const refetch = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -288,7 +288,7 @@ const AdminSessionsManagement: React.FC = () => {
 
       if (result.success) {
         alert('Session supprimée');
-        // Refetch sessions
+        // Recharge les sessions
         const refetch = await authFetch<Session[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
           { method: 'GET' }
@@ -314,7 +314,7 @@ const AdminSessionsManagement: React.FC = () => {
 
   return (
     <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
-      <h2 className="text-2xl mb-4 p-2 border-b-2 border-black">Gestion des Sessions (Votre Organisation)</h2>
+      <h2 className="text-2xl mb-4 p-2 border-b-2 border-black">Gestion des Sessions (Votre Organisme)</h2>
 
       {error && <p className="text-red-600 mb-4">{error}</p>}
 
@@ -410,7 +410,7 @@ const AdminSessionsManagement: React.FC = () => {
               <label className="block font-semibold mb-2">Modèles IA</label>
               <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
                 {availableModels.filter((model) => orgAllowedModels.includes(model.id)).length === 0 ? (
-                  <p className="text-gray-500 text-sm">Aucun modèle autorisé pour votre organisme</p>
+                  <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour votre organisme</p>
                 ) : (
                   availableModels.filter((model) => orgAllowedModels.includes(model.id)).map((model) => (
                     <div key={model.id} className="flex items-center">
@@ -437,7 +437,7 @@ const AdminSessionsManagement: React.FC = () => {
             </div>
 
             <p className="text-sm text-gray-600 p-2 border-l-2 border-blue-500">
-              Note: L&apos;allocation des modèles est définie au moment de la création et ne peut pas être modifiée ultérieurement.
+              Note : L&apos;allocation des modèles IA est définie au moment de la création et ne peut pas être modifiée ultérieurement.
             </p>
 
             <Button type="submit" className="w-full bg-blue-600 text-white hover:bg-blue-700">
@@ -543,7 +543,7 @@ const AdminSessionsManagement: React.FC = () => {
                       </div>
 
                       <p className="text-sm text-gray-600 p-2 border-l-2 border-yellow-500">
-                        Les champs nom de la session, groupe, formateur, et organisation ne peuvent pas être modifiés.
+                        Les champs nom de la session, groupe, formateur et organisme ne peuvent pas être modifiés.
                       </p>
 
                       <Button type="submit" className="w-full bg-blue-600 text-white hover:bg-blue-700">

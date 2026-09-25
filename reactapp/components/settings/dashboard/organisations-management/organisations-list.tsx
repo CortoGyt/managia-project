@@ -16,7 +16,7 @@ const OrganisationsList: React.FC<OrganisationsListProps> = ({ organismes, onEdi
   if (organismes.length === 0) {
     return (
       <Card className="p-8 text-center text-muted-foreground">
-        <p>No organisations yet. Create your first one above!</p>
+        <p>Aucun organisme pour le moment. Créez le premier ci-dessus !</p>
       </Card>
     );
   }
@@ -62,12 +62,12 @@ const OrganisationsList: React.FC<OrganisationsListProps> = ({ organismes, onEdi
               <div className="flex items-center gap-2 mb-2">
                 <Shield className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  {org.admin_ids.length} Admin{org.admin_ids.length !== 1 ? "s" : ""}
+                  {org.admin_ids.length} administrateur{org.admin_ids.length !== 1 ? "s" : ""}
                 </span>
               </div>
               {org.primary_admin_id && (
                 <p className="text-xs text-blue-600 dark:text-blue-400">
-                  Primary: <span className="font-medium">{org.primary_admin_id}</span>
+                  Principal : <span className="font-medium">{org.primary_admin_id}</span>
                 </p>
               )}
             </div>
@@ -75,7 +75,7 @@ const OrganisationsList: React.FC<OrganisationsListProps> = ({ organismes, onEdi
 
           {org.created_at && (
             <div className="text-xs text-slate-500 dark:text-slate-500 mt-3">
-              Created: {new Date(org.created_at).toLocaleDateString()}
+              Créé le : {new Date(org.created_at).toLocaleDateString()}
             </div>
           )}
         </Card>

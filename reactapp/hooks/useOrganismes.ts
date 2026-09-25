@@ -14,9 +14,9 @@ export interface Organisme {
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api';
 
 /**
- * useOrganismes - Fetch list of all organizations
+ * useOrganismes - Récupère la liste de tous les organismes
  *
- * @param enabled - Whether to enable the query (default: true). Set to false to skip the fetch.
+ * @param enabled - Active ou non la requête (par défaut : true). Mettre à false pour ignorer la récupération.
  * @returns { organismes, isLoading, error, refetch }
  */
 export function useOrganismes(enabled: boolean = true) {
@@ -32,7 +32,7 @@ export function useOrganismes(enabled: boolean = true) {
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to fetch organisations: HTTP ${response.status}`);
+        throw new Error(`Échec du chargement des organismes : HTTP ${response.status}`);
       }
 
       const organismes: Organisme[] = await response.json();
@@ -41,7 +41,7 @@ export function useOrganismes(enabled: boolean = true) {
     {
       staleTime: 10 * 60 * 1000, // 10 minutes
       retry: 2,
-      enabled,  // react-query will skip the query if enabled is false
+      enabled,  // react-query ignore la requête si enabled vaut false
     }
   );
 

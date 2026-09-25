@@ -1,21 +1,21 @@
 /**
- * Group API Service Module
+ * Module de service de l'API des groupes
  *
- * Handles all group-related API calls to backend /groups endpoints
- * Service module pattern: no instantiation required, just import and use
+ * Gère tous les appels API relatifs aux groupes vers les endpoints /groups du backend
+ * Modèle de module de service : aucune instanciation, il suffit d'importer et d'utiliser
  *
- * FEATURES:
- * - Full CRUD for groups
- * - Member management (add, remove, list)
- * - User search for member dropdowns
- * - HttpOnly cookie auth (credentials: include)
+ * FONCTIONNALITÉS :
+ * - CRUD complet des groupes
+ * - Gestion des membres (ajout, retrait, liste)
+ * - Recherche d'utilisateurs pour les listes déroulantes de membres
+ * - Authentification par cookie HttpOnly (credentials: include)
  */
 
 import { Group, User, GroupMember, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
 
 /**
- * Legacy type export for backward compatibility with existing components
- * TODO: Remove once GroupMembers.tsx is rewritten in Phase 3
+ * Export de type hérité, conservé pour la compatibilité avec les composants existants
+ * TODO : à supprimer une fois GroupMembers.tsx réécrit (phase 3)
  */
 export type MemberDetails = GroupMember;
 
@@ -24,7 +24,7 @@ const GROUPS_URL = `${API_BASE_URL}/groups`;
 const USERS_URL = `${API_BASE_URL}/users`;
 
 /**
- * Helper: Transform API response from { _id, ... } to { id, ... }
+ * Utilitaire : transforme la réponse de l'API de { _id, ... } en { id, ... }
  */
 function transformGroupResponse(data: any): Group {
   return {
@@ -38,7 +38,7 @@ function transformGroupResponse(data: any): Group {
 }
 
 /**
- * Helper: Transform user response
+ * Utilitaire : transforme la réponse utilisateur
  */
 function transformUserResponse(data: any): User {
   return {
@@ -52,24 +52,24 @@ function transformUserResponse(data: any): User {
 }
 
 /**
- * Helper: Error handler for API responses
+ * Utilitaire : gestionnaire d'erreurs pour les réponses de l'API
  */
 async function handleApiError(response: Response): Promise<never> {
   try {
     const error = await response.json();
     throw new Error(error.message || error.detail || `HTTP ${response.status}`);
   } catch {
-    throw new Error(`HTTP ${response.status}: Request failed`);
+    throw new Error(`HTTP ${response.status} : la requête a échoué`);
   }
 }
 
 /**
- * GROUP SERVICE OBJECT
- * Module pattern: export const groupService = { methods }
+ * OBJET DU SERVICE DE GROUPES
+ * Modèle de module : export const groupService = { méthodes }
  */
 const groupServiceBase = {
   /**
-   * LIST: Get all groups, optionally filtered by organism
+   * LISTE : récupère tous les groupes, avec un filtre facultatif par organisme
    */
   list: async (organismId?: string): Promise<Group[]> => {
     const params = new URLSearchParams();
@@ -87,7 +87,7 @@ const groupServiceBase = {
   },
 
   /**
-   * CREATE: Create a new group
+   * CRÉATION : crée un nouveau groupe
    */
   create: async (payload: CreateGroupPayload): Promise<Group> => {
     const response = await fetch(`${GROUPS_URL}/create`, {
@@ -103,7 +103,7 @@ const groupServiceBase = {
   },
 
   /**
-   * READ: Get single group by ID
+   * LECTURE : récupère un groupe par son identifiant
    */
   get: async (groupId: string): Promise<Group> => {
     const response = await fetch(`${GROUPS_URL}/${groupId}`, {
@@ -117,7 +117,7 @@ const groupServiceBase = {
   },
 
   /**
-   * UPDATE: Update group (name only; organism_id is immutable)
+   * MISE À JOUR : met à jour un groupe (nom uniquement ; organism_id est immuable)
    */
   update: async (groupId: string, payload: UpdateGroupPayload): Promise<Group> => {
     const response = await fetch(`${GROUPS_URL}/${groupId}`, {
@@ -133,7 +133,7 @@ const groupServiceBase = {
   },
 
   /**
-   * DELETE: Delete group (requires confirm at UI level)
+   * SUPPRESSION : supprime un groupe (la confirmation est demandée côté interface)
    */
   delete: async (groupId: string): Promise<void> => {
     const response = await fetch(`${GROUPS_URL}/${groupId}`, {
@@ -145,7 +145,7 @@ const groupServiceBase = {
   },
 
   /**
-   * MEMBERS: List member IDs for a group
+   * MEMBRES : liste les identifiants des membres d'un groupe
    */
   listMembers: async (groupId: string): Promise<string[]> => {
     const response = await fetch(`${GROUPS_URL}/${groupId}/members`, {
@@ -159,8 +159,8 @@ const groupServiceBase = {
   },
 
   /**
-   * MEMBERS: Add user to group
-   * IDEMPOTENCE: Returns current group state if user already member
+   * MEMBRES : ajoute un utilisateur au groupe
+   * IDEMPOTENCE : renvoie l'état actuel du groupe si l'utilisateur en est déjà membre
    */
   addMember: async (groupId: string, userId: string): Promise<void> => {
     const response = await fetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
@@ -172,8 +172,8 @@ const groupServiceBase = {
   },
 
   /**
-   * MEMBERS: Remove user from group
-   * IDEMPOTENCE: No-op if user not in group
+   * MEMBRES : retire un utilisateur du groupe
+   * IDEMPOTENCE : sans effet si l'utilisateur n'est pas dans le groupe
    */
   removeMember: async (groupId: string, userId: string): Promise<void> => {
     const response = await fetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
@@ -185,10 +185,10 @@ const groupServiceBase = {
   },
 
   /**
-   * USERS: Get users accessible to the current user (for member dropdown)
-   * Returns users with their details (id, email, name, roles, organism_id),
-   * scoped server-side by role: SuperAdmin -> all, Admin -> own org,
-   * Formateur -> own group, Formé -> self only.
+   * UTILISATEURS : récupère les utilisateurs accessibles à l'utilisateur courant (pour la liste déroulante des membres)
+   * Renvoie les utilisateurs avec leurs détails (id, email, nom, rôles, organism_id),
+   * filtrés côté serveur selon le rôle : SuperAdmin -> tous, Admin -> son organisme,
+   * Formateur -> son groupe, Formé -> lui-même uniquement.
    */
   getAllUsers: async (): Promise<User[]> => {
     const response = await fetch(`${USERS_URL}/management/accessible`, {
@@ -203,9 +203,9 @@ const groupServiceBase = {
 };
 
 /**
- * LEGACY WRAPPER INTERFACE
- * Defines types for backward-compatible legacy methods
- * Ensures Phase 2+ code calling new methods still gets full type checking
+ * INTERFACE DES ENVELOPPES HÉRITÉES
+ * Définit les types des méthodes héritées, conservées pour la compatibilité
+ * Garantit que le code des phases 2 et suivantes qui appelle les nouvelles méthodes reste entièrement typé
  */
 interface LegacyWrappers {
   getAllGroups: (orgId?: string) => Promise<GroupResponse[]>;
@@ -216,7 +216,7 @@ interface LegacyWrappers {
   listMembersWithDetails: (groupId: string) => Promise<GroupMember[]>;
 }
 
-// Add legacy wrapper methods
+// Ajoute les méthodes d'enveloppe héritées
 const legacyWrappers: LegacyWrappers = {
   getAllGroups: async (orgId?: string): Promise<GroupResponse[]> => {
     const groups = await groupServiceBase.list(orgId);
@@ -274,9 +274,9 @@ export const groupService = { ...groupServiceBase, ...legacyWrappers };
 
 
 /**
- * LEGACY TYPE EXPORTS FOR BACKWARD COMPATIBILITY
- * These maintain the old interface shape for existing components
- * TODO: Remove once all components using these are refactored
+ * EXPORTS DE TYPES HÉRITÉS (COMPATIBILITÉ ASCENDANTE)
+ * Ils conservent l'ancienne forme d'interface pour les composants existants
+ * TODO : à supprimer une fois tous les composants concernés refactorisés
  */
 export interface GroupResponse {
   _id: string;

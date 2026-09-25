@@ -12,7 +12,7 @@ const Support = () => {
   }
 
   const handleCommentSubmitted = () => {
-    // Increment trigger to cause FetchComments to refetch
+    // Incrémente le déclencheur pour que FetchComments recharge les commentaires
     setRefreshTrigger(prev => prev + 1);
   };
 

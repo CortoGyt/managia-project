@@ -5,6 +5,7 @@ import { Zap, Coins, LayoutList, History, BarChart3, MessageSquare, Users, Build
 import { Card } from "@/components/ui/Card";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { libelleTypeModele } from "@/lib/modeles";
 import {
     Table,
     TableBody,
@@ -35,14 +36,14 @@ const UsageContent: React.FC = () => {
     const authFetch = useAuthFetch();
     const { user } = useUser();
 
-    // Helper: Get current user's role
+    // Utilitaire : rôle de l'utilisateur courant
     const userRole = user?.roles?.[0] || 'Formé';
     const isSuperAdmin = user?.roles?.includes('SuperAdmin');
     const isAdmin = user?.roles?.includes('Admin');
     const isFormateur = user?.roles?.includes('Formateur') || user?.roles?.includes('Formateur-int') || user?.roles?.includes('Formateur-ext');
     const isFormed = user?.roles?.includes('Formé');
 
-    // Fetch available filter options
+    // Récupère les options de filtre disponibles
     useEffect(() => {
         const fetchOptions = async () => {
             try {
@@ -60,7 +61,7 @@ const UsageContent: React.FC = () => {
         fetchOptions();
     }, [authFetch]);
 
-    // Fetch usage data
+    // Récupère les données de consommation
     useEffect(() => {
         const fetchUsage = async () => {
             try {
@@ -68,7 +69,7 @@ const UsageContent: React.FC = () => {
 
                 let url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy`;
 
-                // Build filter from cascade state
+                // Construit le filtre à partir de l'état en cascade
                 if (filterState.user) {
                     url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=user&filter_id=${encodeURIComponent(filterState.user)}`;
                 } else if (filterState.group) {
@@ -90,36 +91,36 @@ const UsageContent: React.FC = () => {
         fetchUsage();
     }, [authFetch, filterState]);
 
-    // Helper: Get filtered organizations (for SuperAdmin)
+    // Utilitaire : organismes filtrés (pour le SuperAdmin)
     const organizations = useMemo(() =>
         filterOptions?.available_filters?.filter((f: any) => f.type === "organization") || [],
         [filterOptions]
     );
 
-    // Helper: Get filtered groups based on selected organization
+    // Utilitaire : groupes filtrés selon l'organisme sélectionné
     const groupsFiltered = useMemo(() => {
         if (!filterOptions?.available_filters) return [];
         let groups = filterOptions.available_filters.filter((f: any) => f.type === "group");
 
-        // If organization selected, filter by that org
+        // Si un organisme est sélectionné, filtre selon cet organisme
         if (filterState.organization) {
             groups = groups.filter((g: any) => g.organism_id === filterState.organization);
         }
         return groups;
     }, [filterOptions, filterState.organization]);
 
-    // Helper: Get filtered users based on selected organization and group (cascading)
+    // Utilitaire : utilisateurs filtrés selon l'organisme et le groupe sélectionnés (en cascade)
     const usersFiltered = useMemo(() => {
         if (!filterOptions?.available_filters) return [];
         let users = filterOptions.available_filters.filter((f: any) => f.type === "user");
 
-        // First filter: by organization (if selected)
+        // Premier filtre : par organisme (s'il est sélectionné)
         if (filterState.organization) {
             users = users.filter((u: any) => u.organism_id === filterState.organization);
         }
 
-        // Second filter: by group (if selected)
-        // A user is in the group if their group_ids array includes the selected group
+        // Second filtre : par groupe (s'il est sélectionné)
+        // Un utilisateur appartient au groupe si son tableau group_ids contient le groupe sélectionné
         if (filterState.group) {
             users = users.filter((u: any) => {
                 const groupIds = u.group_ids || [];
@@ -162,15 +163,15 @@ const UsageContent: React.FC = () => {
 
         switch (level) {
             case 'all_users':
-                return { label: 'All Users', icon: Users, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20', desc: 'Viewing all system usage' };
+                return { label: 'Tous les utilisateurs', icon: Users, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20', desc: "Affichage de toute la consommation du système" };
             case 'organization':
-                return { label: 'Organization', icon: Building2, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20', desc: 'Viewing organization usage' };
+                return { label: 'Organisme', icon: Building2, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20', desc: "Affichage de la consommation de l'organisme" };
             case 'group':
-                return { label: 'Group', icon: Users2, color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20', desc: 'Viewing group usage' };
+                return { label: 'Groupe', icon: Users2, color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20', desc: 'Affichage de la consommation du groupe' };
             case 'personal':
-                return { label: 'Personal', icon: MessageSquare, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20', desc: 'Personal usage only' };
+                return { label: 'Personnel', icon: MessageSquare, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20', desc: 'Consommation personnelle uniquement' };
             default:
-                return { label: 'Unknown', icon: BarChart3, color: 'text-gray-600', bg: 'bg-gray-50', desc: 'Usage data' };
+                return { label: 'Inconnu', icon: BarChart3, color: 'text-gray-600', bg: 'bg-gray-50', desc: 'Données de consommation' };
         }
     };
 
@@ -183,30 +184,30 @@ const UsageContent: React.FC = () => {
                 <Zap className="w-6 h-6 text-yellow-500" />
                 <div>
                     <h2 className="text-lg font-bold">Consommation &amp; Coûts</h2>
-                    <p className="text-sm text-muted-foreground">Suivez en détail l&apos;utilisation de vos jetons et les coûts par modèle.</p>
+                    <p className="text-sm text-muted-foreground">Suivez en détail l&apos;utilisation de vos tokens et les coûts par modèle.</p>
                 </div>
             </div>
 
-            {/* ACCESS LEVEL & FILTER SELECTOR */}
+            {/* NIVEAU D'ACCÈS ET SÉLECTEUR DE FILTRES */}
             <div className={`p-4 rounded-lg border-2 border-dashed ${accessInfo.bg}`}>
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-3">
                         <AccessIcon className={`w-5 h-5 ${accessInfo.color}`} />
                         <div>
-                            <span className={`font-bold text-sm ${accessInfo.color}`}>{accessInfo.label} Access</span>
+                            <span className={`font-bold text-sm ${accessInfo.color}`}>Accès : {accessInfo.label}</span>
                             <p className="text-xs text-muted-foreground">{accessInfo.desc}</p>
                         </div>
                     </div>
 
-                    {/* ROLE-BASED CASCADING FILTERS */}
+                    {/* FILTRES EN CASCADE SELON LE RÔLE */}
                     {isSuperAdmin && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
-                            {/* SuperAdmin: Organization → Group → User */}
+                            {/* SuperAdmin : Organisme → Groupe → Utilisateur */}
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                {/* Organization Selector */}
+                                {/* Sélecteur d'organisme */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        🏢 Organization
+                                        🏢 Organisme
                                     </label>
                                     <Select
                                         value={filterState.organization || "_all"}
@@ -217,10 +218,10 @@ const UsageContent: React.FC = () => {
                                         })}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select organization..." />
+                                            <SelectValue placeholder="Sélectionner un organisme..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Organizations</SelectItem>
+                                            <SelectItem value="_all">Tous les organismes</SelectItem>
                                             {organizations.map((org: any) => (
                                                 <SelectItem key={org.id} value={org.id}>
                                                     {org.name}
@@ -230,10 +231,10 @@ const UsageContent: React.FC = () => {
                                     </Select>
                                 </div>
 
-                                {/* Group Selector */}
+                                {/* Sélecteur de groupe */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👥 Group
+                                        👥 Groupe
                                     </label>
                                     <Select
                                         value={filterState.group || "_all"}
@@ -245,10 +246,10 @@ const UsageContent: React.FC = () => {
                                         disabled={groupsFiltered.length === 0}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select group..." />
+                                            <SelectValue placeholder="Sélectionner un groupe..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Groups</SelectItem>
+                                            <SelectItem value="_all">Tous les groupes</SelectItem>
                                             {groupsFiltered.map((group: any) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
@@ -258,10 +259,10 @@ const UsageContent: React.FC = () => {
                                     </Select>
                                 </div>
 
-                                {/* User Selector */}
+                                {/* Sélecteur d'utilisateur */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👤 User
+                                        👤 Utilisateur
                                     </label>
                                     <Select
                                         value={filterState.user || "_all"}
@@ -272,10 +273,10 @@ const UsageContent: React.FC = () => {
                                         disabled={usersFiltered.length === 0}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select user..." />
+                                            <SelectValue placeholder="Sélectionner un utilisateur..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Users</SelectItem>
+                                            <SelectItem value="_all">Tous les utilisateurs</SelectItem>
                                             {usersFiltered.map((u: any) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}
@@ -286,13 +287,13 @@ const UsageContent: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Reset Button */}
+                            {/* Bouton de réinitialisation */}
                             {(filterState.organization || filterState.group || filterState.user) && (
                                 <button
                                     onClick={() => setFilterState({})}
                                     className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                                 >
-                                    Reset Filters
+                                    Réinitialiser les filtres
                                 </button>
                             )}
                         </div>
@@ -300,12 +301,12 @@ const UsageContent: React.FC = () => {
 
                     {isAdmin && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
-                            {/* Admin: Group → User */}
+                            {/* Admin : Groupe → Utilisateur */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                {/* Group Selector */}
+                                {/* Sélecteur de groupe */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👥 Group
+                                        👥 Groupe
                                     </label>
                                     <Select
                                         value={filterState.group || "_all"}
@@ -316,10 +317,10 @@ const UsageContent: React.FC = () => {
                                         })}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select group..." />
+                                            <SelectValue placeholder="Sélectionner un groupe..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Groups</SelectItem>
+                                            <SelectItem value="_all">Tous les groupes</SelectItem>
                                             {groupsFiltered.map((group: any) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
@@ -329,10 +330,10 @@ const UsageContent: React.FC = () => {
                                     </Select>
                                 </div>
 
-                                {/* User Selector */}
+                                {/* Sélecteur d'utilisateur */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👤 User
+                                        👤 Utilisateur
                                     </label>
                                     <Select
                                         value={filterState.user || "_all"}
@@ -343,10 +344,10 @@ const UsageContent: React.FC = () => {
                                         disabled={usersFiltered.length === 0}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select user..." />
+                                            <SelectValue placeholder="Sélectionner un utilisateur..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Users</SelectItem>
+                                            <SelectItem value="_all">Tous les utilisateurs</SelectItem>
                                             {usersFiltered.map((u: any) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}
@@ -357,13 +358,13 @@ const UsageContent: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Reset Button */}
+                            {/* Bouton de réinitialisation */}
                             {(filterState.group || filterState.user) && (
                                 <button
                                     onClick={() => setFilterState({})}
                                     className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                                 >
-                                    Reset Filters
+                                    Réinitialiser les filtres
                                 </button>
                             )}
                         </div>
@@ -371,12 +372,12 @@ const UsageContent: React.FC = () => {
 
                     {isFormateur && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
-                            {/* Formateur: Group → User */}
+                            {/* Formateur : Groupe → Utilisateur */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                {/* Group Selector (their group only) */}
+                                {/* Sélecteur de groupe (son groupe uniquement) */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👥 My Group
+                                        👥 Mon groupe
                                     </label>
                                     <Select
                                         value={filterState.group || "_all"}
@@ -387,10 +388,10 @@ const UsageContent: React.FC = () => {
                                         })}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select group..." />
+                                            <SelectValue placeholder="Sélectionner un groupe..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Groups</SelectItem>
+                                            <SelectItem value="_all">Tous les groupes</SelectItem>
                                             {groupsFiltered.map((group: any) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
@@ -400,10 +401,10 @@ const UsageContent: React.FC = () => {
                                     </Select>
                                 </div>
 
-                                {/* User Selector */}
+                                {/* Sélecteur d'utilisateur */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👤 Select a User
+                                        👤 Sélectionner un utilisateur
                                     </label>
                                     <Select
                                         value={filterState.user || "_all"}
@@ -414,10 +415,10 @@ const UsageContent: React.FC = () => {
                                         disabled={usersFiltered.length === 0}
                                     >
                                         <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Select user..." />
+                                            <SelectValue placeholder="Sélectionner un utilisateur..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_all">All Users</SelectItem>
+                                            <SelectItem value="_all">Tous les utilisateurs</SelectItem>
                                             {usersFiltered.map((u: any) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}
@@ -428,13 +429,13 @@ const UsageContent: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Reset Button */}
+                            {/* Bouton de réinitialisation */}
                             {(filterState.group || filterState.user) && (
                                 <button
                                     onClick={() => setFilterState({})}
                                     className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                                 >
-                                    Reset Filters
+                                    Réinitialiser les filtres
                                 </button>
                             )}
                         </div>
@@ -444,7 +445,7 @@ const UsageContent: React.FC = () => {
                         <div className="pt-3 border-t">
                             <div className="p-3 bg-green-50 dark:bg-green-900/10 rounded border border-green-200 dark:border-green-800/30">
                                 <p className="text-xs text-green-900 dark:text-green-100">
-                                    <span className="font-semibold">👤 Your Usage:</span> Showing your personal consumption only
+                                    <span className="font-semibold">👤 Votre consommation :</span> Affichage de votre consommation personnelle uniquement
                                 </p>
                             </div>
                         </div>
@@ -485,9 +486,9 @@ const UsageContent: React.FC = () => {
                                 <TableHead className="font-bold h-12 uppercase text-[10px]">Type</TableHead>
                                 <TableHead className="font-bold h-12 uppercase text-[10px]">Modèle</TableHead>
                                 <TableHead className="text-center font-bold h-12 uppercase text-[10px]">Requêtes</TableHead>
-                                <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens In</TableHead>
-                                <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens Out</TableHead>
-                                <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Total Tokens</TableHead>
+                                <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens en entrée</TableHead>
+                                <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens en sortie</TableHead>
+                                <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Total des tokens</TableHead>
                                 <TableHead className="text-right font-bold h-12 uppercase text-[10px] text-green-600">Coût ($)</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -495,7 +496,7 @@ const UsageContent: React.FC = () => {
                             {loading ? (
                                 <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Calcul des statistiques...</TableCell></TableRow>
                             ) : modelSummary.length === 0 ? (
-                                <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Aucune données d&apos;utilisation</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Aucune donnée d&apos;utilisation</TableCell></TableRow>
                             ) : modelSummary.map((m: any) => (
                                 <TableRow key={m.name} className="hover:bg-gray-50/30 dark:hover:bg-white/5 border-b last:border-0">
                                     <TableCell>
@@ -503,7 +504,7 @@ const UsageContent: React.FC = () => {
                                             m.type === 'image' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
                                                 'bg-gray-500/10 text-gray-600 border-gray-500/20'
                                             }`}>
-                                            {m.type}
+                                            {libelleTypeModele(m.type)}
                                         </span>
                                     </TableCell>
                                     <TableCell className="font-bold text-blue-600 dark:text-blue-400">{m.name}</TableCell>
@@ -528,7 +529,7 @@ const UsageContent: React.FC = () => {
                 <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-b flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <History className="w-4 h-4" />
-                        <span className="font-semibold text-sm text-muted-foreground">Historique des prompts</span>
+                        <span className="font-semibold text-sm text-muted-foreground">Historique des requêtes</span>
                     </div>
                     {!loading && usageData?.details && (
                         <span className="text-xs text-muted-foreground font-mono">{usageData.details.length} entrées</span>
@@ -544,8 +545,8 @@ const UsageContent: React.FC = () => {
                                 )}
                                 <TableHead className="w-[120px]">Date</TableHead>
                                 <TableHead>Modèle</TableHead>
-                                <TableHead className="hidden md:table-cell">Prompt</TableHead>
-                                <TableHead className="text-right">Tokens (In/Out)</TableHead>
+                                <TableHead className="hidden md:table-cell">Requête</TableHead>
+                                <TableHead className="text-right">Tokens (entrée/sortie)</TableHead>
                                 <TableHead className="text-right">Coût</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -564,7 +565,7 @@ const UsageContent: React.FC = () => {
                                     </TableCell>
                                     <TableCell className="text-xs">{item.modelused}</TableCell>
                                     <TableCell className="hidden md:table-cell text-xs italic text-muted-foreground max-w-[200px] truncate">
-                                        {item.prompt || "(Chat)"}
+                                        {item.prompt || "(Conversation)"}
                                     </TableCell>
                                     <TableCell className="text-right text-[10px] font-mono">
                                         {item.tokens_in} / {item.tokens_out}

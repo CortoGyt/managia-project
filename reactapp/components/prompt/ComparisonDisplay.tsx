@@ -22,7 +22,7 @@ interface ComparisonDisplayProps {
 const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
   const { userPrompt, responses } = entry;
   const renderContent = (content: string) => {
-    // Check if it's a URL (image or video)
+    // Vérifie s'il s'agit d'une URL (image ou vidéo)
     if (typeof content === 'string' && content.startsWith('http') && (content.includes('edenai') || content.includes('storage'))) {
       return (
         <div className="rounded-lg overflow-hidden border bg-white p-2">
@@ -39,7 +39,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
       );
     }
 
-    // Otherwise render as markdown
+    // Sinon, affiche en markdown
     return (
       <ReactMarkdown
         components={{
@@ -92,7 +92,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
 
   return (
     <div className="w-full">
-      {/* USER MESSAGE - FULL WIDTH */}
+      {/* MESSAGE DE L'UTILISATEUR : PLEINE LARGEUR */}
       <div className="p-10 w-full flex justify-end items-start gap-x-8 rounded-lg">
         <div className="flex flex-col items-end w-9/12">
           <div className="text-sm text-black bg-gray-300 dark:bg-gray-300 dark:border font-semibold p-4 rounded-lg w-full relative text-right">
@@ -102,7 +102,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
         <UserAvatar />
       </div>
 
-      {/* SIDE-BY-SIDE RESPONSES */}
+      {/* RÉPONSES CÔTE À CÔTE */}
       <div className="flex gap-4 p-10">
         {responses.map((response, index) => (
           <div

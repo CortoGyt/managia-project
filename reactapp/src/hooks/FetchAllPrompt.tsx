@@ -47,7 +47,7 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
             if (error instanceof Error) {
                 setError(error.message);
             } else {
-                setError('An unknown error occurred');
+                setError('Une erreur inconnue est survenue');
             }
         } finally {
             setLoading(false);

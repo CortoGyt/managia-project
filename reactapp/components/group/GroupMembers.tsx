@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { useGroupMembers } from '@/hooks/useGroupMembers';
 import { useUser } from '@/components/user/UserContext';
+import { libelleRole } from '@/lib/roles';
 
 interface GroupMembersProps {
   groupId: string;
@@ -26,13 +27,13 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
   const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Check if current user can manage members
+  // Vérifie si l'utilisateur courant peut gérer les membres
   const canManageMembers =
     user?.roles?.includes('SuperAdmin') ||
     user?.roles?.includes('Admin') ||
     user?.roles?.includes('Formateur');
 
-  // Filter addable users by search query
+  // Filtre les utilisateurs ajoutables selon la recherche
   const filteredAddableUsers = useMemo(() => {
     if (!searchQuery.trim()) return addableUsers;
     const query = searchQuery.toLowerCase();
@@ -45,7 +46,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
   }, [addableUsers, searchQuery]);
 
   const handleRemoveMember = async (userId: string, userName: string) => {
-    if (window.confirm(`Remove "${userName}" from this group?`)) {
+    if (window.confirm(`Retirer « ${userName} » de ce groupe ?`)) {
       try {
         await removeMember(userId);
       } catch (err) {
@@ -74,13 +75,13 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
   const handleBulkDelete = async () => {
     if (selectedMembers.size === 0) return;
     const count = selectedMembers.size;
-    if (window.confirm(`Remove ${count} member${count > 1 ? 's' : ''} from this group?`)) {
+    if (window.confirm(`Retirer ${count} membre${count > 1 ? 's' : ''} de ce groupe ?`)) {
       setIsDeleting(true);
       try {
         await Promise.all(Array.from(selectedMembers).map((memberId) => removeMember(memberId)));
         setSelectedMembers(new Set());
       } catch (err) {
-        // Error handled by component
+        // Erreur gérée par le composant
       } finally {
         setIsDeleting(false);
       }
@@ -90,21 +91,21 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
   const handleAddMember = async (userId: string) => {
     try {
       await addMember(userId);
-      setSearchQuery(''); // Clear search after add
+      setSearchQuery(''); // Efface la recherche après l'ajout
     } catch (err) {
-      // Error adding member - handled by error state in parent
+      // Erreur d'ajout d'un membre : gérée par l'état d'erreur du parent
     }
   };
 
   if (isLoading && (!members || members.length === 0)) {
-    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Loading members...</div>;
+    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Chargement des membres...</div>;
   }
 
-  const errorMessage = error instanceof Error ? error.message : error ? 'Error loading members' : null;
+  const errorMessage = error instanceof Error ? error.message : error ? 'Erreur lors du chargement des membres' : null;
 
   return (
     <div className="p-4 dark:text-white">
-      <h3 className="text-lg font-bold mb-4 dark:text-white">Group Members</h3>
+      <h3 className="text-lg font-bold mb-4 dark:text-white">Membres du groupe</h3>
 
       {errorMessage && (
         <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded text-red-800 dark:text-red-300 text-sm">
@@ -112,17 +113,17 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
         </div>
       )}
 
-      {/* Current Members Section */}
+      {/* Section des membres actuels */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-3">
-          <h4 className="font-semibold text-sm dark:text-gray-300">Current Members ({members?.length || 0})</h4>
+          <h4 className="font-semibold text-sm dark:text-gray-300">Membres actuels ({members?.length || 0})</h4>
           {canManageMembers && selectedMembers.size > 0 && (
             <button
               onClick={handleBulkDelete}
               disabled={isDeleting}
               className="px-3 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50 flex items-center gap-2"
             >
-              {isDeleting ? 'Deleting...' : `Delete Selected (${selectedMembers.size})`}
+              {isDeleting ? 'Retrait...' : `Retirer la sélection (${selectedMembers.size})`}
             </button>
           )}
         </div>
@@ -138,13 +139,13 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                         checked={members.length > 0 && selectedMembers.size === members.length}
                         onChange={handleSelectAll}
                         className="rounded"
-                        aria-label="Select all members"
+                        aria-label="Sélectionner tous les membres"
                       />
                     </th>
                   )}
-                  <th className="px-3 py-2 text-left dark:text-gray-200">Name</th>
+                  <th className="px-3 py-2 text-left dark:text-gray-200">Nom</th>
                   <th className="px-3 py-2 text-left dark:text-gray-200">Email</th>
-                  <th className="px-3 py-2 text-left dark:text-gray-200">Roles</th>
+                  <th className="px-3 py-2 text-left dark:text-gray-200">Rôles</th>
                   <th className="px-3 py-2 text-left dark:text-gray-200">Action</th>
                 </tr>
               </thead>
@@ -163,7 +164,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                           checked={selectedMembers.has(member.id)}
                           onChange={() => handleToggleMember(member.id)}
                           className="rounded"
-                          aria-label={`Select ${member.name}`}
+                          aria-label={`Sélectionner ${member.name}`}
                         />
                       </td>
                     )}
@@ -177,7 +178,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                               key={role}
                               className="inline-block px-2 py-0.5 text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded"
                             >
-                              {role}
+                              {libelleRole(role)}
                             </span>
                           ))
                         ) : (
@@ -192,7 +193,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                           disabled={isRemoving}
                           className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50"
                         >
-                          {isRemoving ? 'Removing...' : 'Remove'}
+                          {isRemoving ? 'Retrait...' : 'Retirer'}
                         </button>
                       )}
                     </td>
@@ -202,39 +203,39 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
             </table>
           </div>
         ) : (
-          <div className="p-3 text-center text-gray-500 dark:text-gray-400 text-sm">No members yet</div>
+          <div className="p-3 text-center text-gray-500 dark:text-gray-400 text-sm">Aucun membre pour le moment</div>
         )}
       </div>
 
-      {/* Add Member Section */}
+      {/* Section d'ajout d'un membre */}
       {canManageMembers && (
         <div className="border dark:border-gray-700 rounded p-4 bg-gray-50 dark:bg-gray-800">
-          <h4 className="font-semibold text-sm mb-3 dark:text-gray-200">Add Member</h4>
+          <h4 className="font-semibold text-sm mb-3 dark:text-gray-200">Ajouter un membre</h4>
 
           <div className="space-y-3">
-            {/* Search/Filter Input */}
+            {/* Champ de recherche / filtre */}
             <div>
               <label htmlFor="member-search" className="block text-xs font-medium mb-1 dark:text-gray-300">
-                Search by name or email
+                Rechercher par nom ou par email
               </label>
               <input
                 id="member-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Type to filter..."
+                placeholder="Saisissez pour filtrer..."
                 className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
                 disabled={isAdding}
               />
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Only users from the same organization can be added to this group.
+                Seuls les utilisateurs du même organisme peuvent être ajoutés à ce groupe.
               </p>
             </div>
 
-            {/* Member Dropdown Select */}
+            {/* Liste déroulante des membres */}
             <div>
               <label htmlFor="member-select" className="block text-xs font-medium mb-1 dark:text-gray-300">
-                Select user
+                Sélectionner un utilisateur
               </label>
               {filteredAddableUsers && filteredAddableUsers.length > 0 ? (
                 <div className="flex gap-2">
@@ -243,27 +244,27 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                     onChange={(e) => {
                       if (e.target.value) {
                         handleAddMember(e.target.value);
-                        e.target.value = ''; // Reset selection
+                        e.target.value = ''; // Réinitialise la sélection
                       }
                     }}
                     disabled={isAdding}
                     className="flex-1 px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
                     defaultValue=""
                   >
-                    <option value="">Select a user to add...</option>
+                    <option value="">Sélectionnez un utilisateur à ajouter...</option>
                     {filteredAddableUsers.map((user) => (
                       <option key={user.id} value={user.id}>
                         {user.firstName} {user.lastName} ({user.email})
                       </option>
                     ))}
                   </select>
-                  {isAdding && <span className="text-xs text-gray-600 dark:text-gray-400 py-2">Adding...</span>}
+                  {isAdding && <span className="text-xs text-gray-600 dark:text-gray-400 py-2">Ajout...</span>}
                 </div>
               ) : (
                 <div className="p-3 text-center text-gray-500 dark:text-gray-400 text-sm bg-white dark:bg-gray-700 border dark:border-gray-600 rounded">
                   {searchQuery
-                    ? 'No users match your search'
-                    : 'All available users are already members'}
+                    ? 'Aucun utilisateur ne correspond à votre recherche'
+                    : 'Tous les utilisateurs disponibles sont déjà membres'}
                 </div>
               )}
             </div>

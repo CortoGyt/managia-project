@@ -11,8 +11,8 @@ import { Group, CreateGroupPayload } from '@/types/group';
 import { useUser } from '@/components/user/UserContext';
 
 const groupFormSchema = z.object({
-  name: z.string().min(1, 'Group name is required').min(2, 'Name must be at least 2 characters'),
-  organism_id: z.string().min(1, 'Organization is required'),
+  name: z.string().min(1, 'Le nom du groupe est obligatoire').min(2, 'Le nom doit contenir au moins 2 caractères'),
+  organism_id: z.string().min(1, 'L\'organisme est obligatoire'),
 });
 
 type GroupFormData = z.infer<typeof groupFormSchema>;
@@ -29,10 +29,10 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
   const { user } = useUser();
   const isSuperAdmin = user?.roles?.includes('SuperAdmin');
 
-  // Determine if we should fetch organisations
+  // Détermine s'il faut charger les organismes
   const shouldFetchOrganismes = isSuperAdmin && !isEditMode;
 
-  // Always call the hook (Rules of Hooks), but enable the query conditionally
+  // Toujours appeler le hook (règles des hooks), mais activer la requête de façon conditionnelle
   const { organismes, isLoading: isLoadingOrganismes } = useOrganismes(shouldFetchOrganismes);
   const {
     isEditMode: formIsEditMode,
@@ -60,14 +60,14 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
 
   const organism_id = watch('organism_id');
 
-  // Prefill form in edit mode when group loads
+  // Pré-remplit le formulaire en mode édition une fois le groupe chargé
   useEffect(() => {
     if (isEditMode && existingGroup) {
       reset({
         name: existingGroup.name,
         organism_id: existingGroup.organism_id,
       });
-      // Notify parent component that group has loaded
+      // Prévient le composant parent que le groupe est chargé
       if (onGroupLoaded) {
         onGroupLoaded(existingGroup);
       }
@@ -76,7 +76,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
 
   const onSubmit = async (data: GroupFormData) => {
     try {
-      // For non-SuperAdmin in create mode, force organism_id from user's org
+      // Pour un non-SuperAdmin en création, impose l'organism_id de son propre organisme
       const finalOrganismId = !isEditMode && !isSuperAdmin
         ? user?.organism_id
         : data.organism_id;
@@ -95,15 +95,15 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
   };
 
   if (isEditMode && isLoadingExisting) {
-    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Loading group...</div>;
+    return <div className="p-4 text-center text-gray-600 dark:text-gray-400">Chargement du groupe...</div>;
   }
 
-  const errorMessage = error instanceof Error ? error.message : 'An error occurred';
+  const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue';
 
   return (
     <div className="p-4 max-w-md mx-auto dark:text-white">
       <h2 className="text-xl font-bold mb-4 dark:text-white">
-        {isEditMode ? 'Edit Group' : 'Create Group'}
+        {isEditMode ? 'Modifier le groupe' : 'Créer un groupe'}
       </h2>
 
       {error && (
@@ -113,16 +113,16 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {/* Group Name */}
+        {/* Nom du groupe */}
         <div>
           <label htmlFor="name" className="block text-sm font-medium mb-1 dark:text-gray-300">
-            Group Name
+            Nom du groupe
           </label>
           <input
             id="name"
             type="text"
             {...register('name')}
-            placeholder="Enter group name"
+            placeholder="Saisissez le nom du groupe"
             className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
             disabled={isSubmitting}
           />
@@ -131,13 +131,13 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
           )}
         </div>
 
-        {/* Organization ID */}
+        {/* Organisme */}
         <div>
           <label htmlFor="organism_id" className="block text-sm font-medium mb-1 dark:text-gray-300">
-            Organization
+            Organisme
           </label>
           {isEditMode || !isSuperAdmin ? (
-            // Edit mode, OR create mode for non-SuperAdmin: read-only display
+            // Mode édition, OU création par un non-SuperAdmin : affichage en lecture seule
             <div className="w-full px-3 py-2 border dark:border-gray-600 rounded text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
               {isEditMode && existingGroup
                 ? (() => {
@@ -148,16 +148,16 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
                   })()
                 : isEditMode
                 ? '—'
-                : (user?.organism_name || 'Your organization')}
+                : (user?.organism_name || 'Votre organisme')}
             </div>
           ) : (
-            // Create mode, SuperAdmin only: searchable dropdown
+            // Mode création, SuperAdmin uniquement : liste déroulante avec recherche
             <OrganismeSelect
               organismes={organismes}
               value={organism_id}
               onChange={(value) => setValue('organism_id', value)}
               isLoading={isLoadingOrganismes}
-              placeholder="Search and select organization..."
+              placeholder="Rechercher et sélectionner un organisme..."
             />
           )}
           {errors.organism_id && !isEditMode && isSuperAdmin && (
@@ -165,13 +165,13 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
           )}
         </div>
 
-        {/* Submit Button */}
+        {/* Bouton de validation */}
         <button
           type="submit"
           disabled={isSubmitting}
           className="w-full px-3 py-2 bg-blue-500 text-white rounded text-sm font-medium hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isSubmitting ? 'Saving...' : isEditMode ? 'Update Group' : 'Create Group'}
+          {isSubmitting ? 'Enregistrement...' : isEditMode ? 'Mettre à jour le groupe' : 'Créer le groupe'}
         </button>
       </form>
     </div>

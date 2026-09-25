@@ -9,9 +9,9 @@ import CreateFormateurModal from "@/components/modals/CreateFormateurModal";
 
 interface UserImportCSVProps {
     onImportComplete?: () => void;
-    // for tests: allow injecting preview data so UI renders create button without uploading file
+    // pour les tests : permet d'injecter des données d'aperçu afin que l'interface affiche le bouton de création sans téléverser de fichier
     initialPreviewData?: any[];
-    // Organization context for creating missing formateurs
+    // Contexte d'organisme pour créer les formateurs manquants
     organism_id?: string;
 }
 
@@ -23,7 +23,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const [formateurs_validation, setFormateurs_validation] = useState<any>(null);
     const authFetch = useAuthFetch();
 
-    // Modal state for CreateFormateurModal
+    // État du modal CreateFormateurModal
     const [showFormateurModal, setShowFormateurModal] = useState(false);
     const [selectedMissingFormateur, setSelectedMissingFormateur] = useState<any>(null);
 
@@ -57,13 +57,13 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         formData.append('file', file);
 
         try {
-            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
             const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/process`, {
                 method: 'POST',
                 body: formData,
             });
 
-            // Check if formateurs validation failed (missing formateurs)
+            // Vérifie si la validation des formateurs a échoué (formateurs manquants)
             if (result.data?.formateurs_validation?.missing_formateurs?.length > 0) {
                 setFormateurs_validation(result.data.formateurs_validation);
                 setStatus('missing_formateurs');
@@ -85,7 +85,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const handleConfirmImport = async () => {
         setStatus('confirming');
         try {
-            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
             const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/confirm`, {
                 method: 'POST',
                 body: JSON.stringify(previewData),
@@ -95,10 +95,10 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                 throw new Error(result.error || "Erreur lors de l'enregistrement final");
             }
 
-            // If backend reports errors in details, treat as failure and show errors to user
+            // Si le backend signale des erreurs dans les détails, on traite cela comme un échec et on les affiche à l'utilisateur
             const details = result.data?.details || (result.data || {});
             if (details && Array.isArray(details.errors) && details.errors.length > 0) {
-                // keep user in preview view and display errors so they can address missing formateur
+                // garde l'utilisateur sur l'aperçu et affiche les erreurs pour qu'il puisse traiter le formateur manquant
                 setStatus('preview');
                 setMessage(details.errors.join('\n'));
                 return;
@@ -107,7 +107,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             setStatus('success');
             setMessage("Données enregistrées, organismes liés et groupes mis à jour.");
 
-            // Call the callback after import succeeds
+            // Appelle le callback une fois l'import réussi
             if (onImportComplete) {
                 setTimeout(() => onImportComplete(), 1500);
             }
@@ -130,14 +130,14 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500 pb-10">
-            {/* Header */}
+            {/* En-tête */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">Importation massive</h2>
                     <p className="text-muted-foreground">Gestion des utilisateurs, organismes et groupes via CSV.</p>
                 </div>
                 <Button onClick={downloadTemplate} variant="outline" className="flex items-center gap-2 border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400">
-                    <Download className="w-4 h-4" /> Modèle CSV
+                    <Download className="w-4 h-4" /> Template CSV
                 </Button>
             </div>
 
@@ -192,7 +192,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                 <tr>
                                     <th className="p-4 font-bold text-muted-foreground">Email Formateur</th>
                                     <th className="p-4 font-bold text-muted-foreground">Groupes Affectés</th>
-                                    <th className="p-4 font-bold text-muted-foreground">Total Élèves</th>
+                                    <th className="p-4 font-bold text-muted-foreground">Total Formés</th>
                                     <th className="p-4 font-bold text-muted-foreground">Action</th>
                                 </tr>
                             </thead>
@@ -204,7 +204,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                             <div className="space-y-1">
                                                 {missing.affected_groups?.map((group: any, gIdx: number) => (
                                                     <div key={gIdx} className="text-muted-foreground">
-                                                        {group.groupe_name} ({group.eleve_count} élève{group.eleve_count !== 1 ? 's' : ''})
+                                                        {group.groupe_name} ({group.eleve_count} formé{group.eleve_count !== 1 ? 's' : ''})
                                                     </div>
                                                 ))}
                                             </div>
@@ -294,7 +294,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                                         <span className="text-muted-foreground mr-2">┗</span>
                                                         <span className="font-semibold">{eleve.Eleve_NOM}</span> {eleve.Eleve_Prenom}
                                                     </td>
-                                                    <td className="p-3"><span className="text-green-600 dark:text-green-400 font-medium">Élève</span></td>
+                                                    <td className="p-3"><span className="text-green-600 dark:text-green-400 font-medium">Formé</span></td>
                                                     <td className={`p-3 font-mono ${eleve.email_error ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
                                                         {eleve.Eleve_Mail}
                                                         {eleve.email_error && " ⚠️ format invalide"}
@@ -318,7 +318,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                 </Card>
             )}
 
-            {/* Modal for creating missing formateur - overlay rendered at top level, outside status conditionals */}
+            {/* Modal de création d'un formateur manquant : superposition rendue au niveau supérieur, en dehors des conditions de statut */}
             {showFormateurModal && selectedMissingFormateur && (
                 <CreateFormateurModal
                     email={selectedMissingFormateur.formateur_email}
@@ -326,7 +326,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     organism_id={organism_id}
                     onSuccess={() => {
                         setShowFormateurModal(false);
-                        handleInitialUpload(); // Phase 3: Re-validate CSV with same file, auto-detects if all formateurs now exist
+                        handleInitialUpload(); // Phase 3 : revalide le CSV avec le même fichier, détecte automatiquement si tous les formateurs existent désormais
                     }}
                     onClose={() => {
                         setShowFormateurModal(false);

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
+import { libelleRole } from "@/lib/roles";
 
 interface Organisme {
   _id: string;
@@ -68,10 +69,10 @@ const UsersManagementContent: React.FC = () => {
         setUsers(result.data);
         setError(null);
       } else {
-        setError(result.error || "Failed to fetch users");
+        setError(result.error || "Échec du chargement des utilisateurs");
       }
     } catch (err: any) {
-      setError(err.message || "Error fetching users");
+      setError(err.message || "Erreur lors du chargement des utilisateurs");
     } finally {
       setIsLoading(false);
     }
@@ -133,7 +134,7 @@ const UsersManagementContent: React.FC = () => {
   }, [currentUser, fetchOrganismes]);
 
   useEffect(() => {
-    // Fetch groups when organization changes or when creating
+    // Charge les groupes quand l'organisme change ou lors d'une création
     if (formData.organism_id) {
       fetchGroups(formData.organism_id);
     } else if (!formData.organism_id && currentUser?.organism_id) {
@@ -156,22 +157,22 @@ const UsersManagementContent: React.FC = () => {
     const isSuperAdminCreation = selectedRole === "SuperAdmin";
 
     if (!formData.email) {
-      alert("Email is required");
+      alert("L'email est obligatoire");
       return;
     }
 
     if (!formData.nom || !formData.nom.trim()) {
-      alert("Nom (last name) is required");
+      alert("Le nom est obligatoire");
       return;
     }
 
     if (!formData.prenom || !formData.prenom.trim()) {
-      alert("Prénom (first name) is required");
+      alert("Le prénom est obligatoire");
       return;
     }
 
     if (!isSuperAdminCreation && !formData.organism_id) {
-      alert("Organization is required for this role");
+      alert("L'organisme est obligatoire pour ce rôle");
       return;
     }
 
@@ -200,10 +201,10 @@ const UsersManagementContent: React.FC = () => {
         setUsers([...users, result.data]);
         resetForm();
       } else {
-        alert(result.error || "Failed to create user");
+        alert(result.error || "Échec de la création de l'utilisateur");
       }
     } catch (err: any) {
-      alert(err.message || "Error creating user");
+      alert(err.message || "Erreur lors de la création de l'utilisateur");
     }
   };
 
@@ -230,15 +231,15 @@ const UsersManagementContent: React.FC = () => {
         setEditingId(null);
         resetForm();
       } else {
-        alert(result.error || "Failed to update user");
+        alert(result.error || "Échec de la mise à jour de l'utilisateur");
       }
     } catch (err: any) {
-      alert(err.message || "Error updating user");
+      alert(err.message || "Erreur lors de la mise à jour de l'utilisateur");
     }
   };
 
   const handleDeleteUser = async (email: string) => {
-    if (!confirm(`Are you sure you want to delete ${email}?`)) return;
+    if (!confirm(`Êtes-vous sûr de vouloir supprimer ${email} ?`)) return;
 
     try {
       const result = await authFetch<{ success: boolean }>(
@@ -249,10 +250,10 @@ const UsersManagementContent: React.FC = () => {
       if (result.success) {
         setUsers(users.filter((u) => u.email !== email));
       } else {
-        alert(result.error || "Failed to delete user");
+        alert(result.error || "Échec de la suppression de l'utilisateur");
       }
     } catch (err: any) {
-      alert(err.message || "Error deleting user");
+      alert(err.message || "Erreur lors de la suppression de l'utilisateur");
     }
   };
 
@@ -274,16 +275,16 @@ const UsersManagementContent: React.FC = () => {
 
   const startEdit = (user: User) => {
     setEditingId(user.email);
-    // Only initialize fields that are editable in update mode: roles, is_active, group_id
-    // nom, prenom, organism_id are immutable and are not rendered in table edit form
+    // N'initialise que les champs modifiables en mode mise à jour : roles, is_active, group_id
+    // nom, prenom et organism_id sont immuables et ne sont pas affichés dans le formulaire d'édition du tableau
     setFormData({
-      email: user.email,  // Rendered as disabled input for context
-      nom: "",  // Not rendered in edit mode
-      prenom: "",  // Not rendered in edit mode
-      roles: user.roles || ["Formé"],  // Editable
-      is_active: user.is_active,  // Editable
-      organism_id: "",  // Not rendered in edit mode (shown as read-only text user.organism_name)
-      group_id: user.group_id || "",  // Editable
+      email: user.email,  // Affiché dans un champ désactivé pour le contexte
+      nom: "",  // Non affiché en mode édition
+      prenom: "",  // Non affiché en mode édition
+      roles: user.roles || ["Formé"],  // Modifiable
+      is_active: user.is_active,  // Modifiable
+      organism_id: "",  // Non affiché en mode édition (affiché en lecture seule via user.organism_name)
+      group_id: user.group_id || "",  // Modifiable
     });
     setGroupSearch("");
     setShowGroupSuggestions(false);
@@ -303,12 +304,12 @@ const UsersManagementContent: React.FC = () => {
       <div className="flex items-center gap-3 p-4 bg-blue-500/10 rounded-lg mb-6">
         <Users className="w-6 h-6 text-blue-500" />
         <div>
-          <h2 className="text-lg font-bold">User Management</h2>
-          <p className="text-sm text-muted-foreground">Manage users based on your role and organization</p>
+          <h2 className="text-lg font-bold">Gestion des Utilisateurs</h2>
+          <p className="text-sm text-muted-foreground">Gérez les utilisateurs selon votre rôle et votre organisme</p>
         </div>
       </div>
 
-      {/* Import CSV Section Toggle */}
+      {/* Bascule de la section d'import CSV */}
       <div className="mb-6 flex gap-3 flex-wrap">
         {!showImportCSV && (
           <Button
@@ -318,7 +319,7 @@ const UsersManagementContent: React.FC = () => {
             }}
             className="bg-green-500 hover:bg-green-600 text-white"
           >
-            Import CSV
+            Importer un CSV
           </Button>
         )}
         {showImportCSV && (
@@ -327,14 +328,14 @@ const UsersManagementContent: React.FC = () => {
             variant="outline"
             className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
           >
-            Back to User Management
+            Retour à la gestion des utilisateurs
           </Button>
         )}
       </div>
 
       {showImportCSV && (
         <Card className="p-6 mb-8 bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 border-green-200 dark:border-green-700">
-          <h2 className="text-2xl font-bold mb-4">Import Users from CSV</h2>
+          <h2 className="text-2xl font-bold mb-4">Importer des utilisateurs depuis un CSV</h2>
           <UserImportCSV
             organism_id={currentUser?.organism_id}
             onImportComplete={() => {
@@ -347,7 +348,7 @@ const UsersManagementContent: React.FC = () => {
       {!showImportCSV && isCreating && (
         <Card className="p-6 mb-8 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold">Create New User</h3>
+            <h3 className="text-lg font-semibold">Créer un nouvel utilisateur</h3>
             <button onClick={resetForm} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded">
               <X className="w-5 h-5" />
             </button>
@@ -366,10 +367,10 @@ const UsersManagementContent: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Nom (Last Name) <span className="text-red-500">*</span></label>
+              <label className="block text-sm font-medium mb-2">Nom <span className="text-red-500">*</span></label>
               <Input
                 type="text"
-                placeholder="Surname"
+                placeholder="Nom de famille"
                 value={formData.nom}
                 onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
                 className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -377,10 +378,10 @@ const UsersManagementContent: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Prénom (First Name) <span className="text-red-500">*</span></label>
+              <label className="block text-sm font-medium mb-2">Prénom <span className="text-red-500">*</span></label>
               <Input
                 type="text"
-                placeholder="Given name"
+                placeholder="Prénom"
                 value={formData.prenom}
                 onChange={(e) => setFormData({ ...formData, prenom: e.target.value })}
                 className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -388,7 +389,7 @@ const UsersManagementContent: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Role</label>
+              <label className="block text-sm font-medium mb-2">Rôle</label>
               <Select
                 value={formData.roles[0]}
                 onValueChange={(value) =>
@@ -409,12 +410,12 @@ const UsersManagementContent: React.FC = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Formé">Student</SelectItem>
-                  <SelectItem value="Formateur">Formateur</SelectItem>
+                  <SelectItem value="Formé">{libelleRole("Formé")}</SelectItem>
+                  <SelectItem value="Formateur">{libelleRole("Formateur")}</SelectItem>
                   {currentUser.roles?.[0] === "SuperAdmin" && (
                     <>
-                      <SelectItem value="Admin">Admin</SelectItem>
-                      <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
+                      <SelectItem value="Admin">{libelleRole("Admin")}</SelectItem>
+                      <SelectItem value="SuperAdmin">{libelleRole("SuperAdmin")}</SelectItem>
                     </>
                   )}
                 </SelectContent>
@@ -422,14 +423,14 @@ const UsersManagementContent: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Organization</label>
+              <label className="block text-sm font-medium mb-2">Organisme</label>
               {currentUser.roles?.[0] === "SuperAdmin" ? (
                 <Select
                   value={formData.organism_id}
                   onValueChange={(value) => setFormData({ ...formData, organism_id: value })}
                 >
                   <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                    <SelectValue placeholder={isLoadingOrganismes ? "Loading organisations..." : "Select an organisation"} />
+                    <SelectValue placeholder={isLoadingOrganismes ? "Chargement des organismes..." : "Sélectionner un organisme"} />
                   </SelectTrigger>
                   <SelectContent>
                     {organismes.map((org) => (
@@ -442,22 +443,22 @@ const UsersManagementContent: React.FC = () => {
                 </Select>
               ) : (
                 <Input
-                  value={currentUser.organism_id || "No organisation available"}
+                  value={currentUser.organism_id || "Aucun organisme disponible"}
                   disabled
                   className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 />
               )}
               {currentUser.roles?.[0] === "SuperAdmin" && !isLoadingOrganismes && organismes.length === 0 && (
-                <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">No organisations found. Create one first.</p>
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">Aucun organisme trouvé. Créez-en un d&apos;abord.</p>
               )}
             </div>
 
             {["Formateur", "Formé"].includes(formData.roles[0]) && (
               <div className="relative">
-                <label className="block text-sm font-medium mb-2">Group (optional)</label>
+                <label className="block text-sm font-medium mb-2">Groupe (optionnel)</label>
                 <div className="relative">
                   <Input
-                    placeholder="Type group name..."
+                    placeholder="Saisissez le nom du groupe..."
                     value={groupSearch}
                     onChange={(e) => {
                       setGroupSearch(e.target.value);
@@ -484,13 +485,13 @@ const UsersManagementContent: React.FC = () => {
                           </div>
                         ))}
                       {groups.filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
-                        <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">No groups found</div>
+                        <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Aucun groupe trouvé</div>
                       )}
                     </div>
                   )}
                   {formData.group_id && !groupSearch && (
                     <div className="text-xs text-green-600 dark:text-green-400 mt-1">
-                      ✓ Group selected: {groups.find((g) => g.id === formData.group_id)?.name || formData.group_id}
+                      ✓ Groupe sélectionné : {groups.find((g) => g.id === formData.group_id)?.name || formData.group_id}
                     </div>
                   )}
                 </div>
@@ -504,17 +505,17 @@ const UsersManagementContent: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                 className="w-4 h-4"
               />
-              <label className="text-sm font-medium">Active</label>
+              <label className="text-sm font-medium">Actif</label>
             </div>
           </div>
 
           <div className="flex gap-2 justify-end">
             <Button variant="outline" onClick={resetForm} className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-              Cancel
+              Annuler
             </Button>
             <Button onClick={handleCreateUser} className="bg-blue-500 hover:bg-blue-600 text-white">
               <Plus className="w-4 h-4 mr-2" />
-              Create User
+              Créer l&apos;utilisateur
             </Button>
           </div>
         </Card>
@@ -524,14 +525,14 @@ const UsersManagementContent: React.FC = () => {
         <div className="mb-6">
           <Button onClick={startCreate} className="bg-blue-500 hover:bg-blue-600 text-white">
             <Plus className="w-4 h-4 mr-2" />
-            New User
+            Nouvel utilisateur
           </Button>
         </div>
       )}
 
       {!showImportCSV && isLoading && (
         <Card className="p-8 text-center">
-          <p className="text-gray-500">Loading users...</p>
+          <p className="text-gray-500">Chargement des utilisateurs...</p>
         </Card>
       )}
 
@@ -558,10 +559,10 @@ const UsersManagementContent: React.FC = () => {
                 <tr>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Email</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Matricule</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Roles</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Organization</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Groups</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Status</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Rôles</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Organisme</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Groupes</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">Statut</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -600,12 +601,12 @@ const UsersManagementContent: React.FC = () => {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Formé">Student</SelectItem>
-                            <SelectItem value="Formateur">Formateur</SelectItem>
+                            <SelectItem value="Formé">{libelleRole("Formé")}</SelectItem>
+                            <SelectItem value="Formateur">{libelleRole("Formateur")}</SelectItem>
                             {currentUser.roles?.[0] === "SuperAdmin" && (
                               <>
-                                <SelectItem value="Admin">Admin</SelectItem>
-                                <SelectItem value="SuperAdmin">SuperAdmin</SelectItem>
+                                <SelectItem value="Admin">{libelleRole("Admin")}</SelectItem>
+                                <SelectItem value="SuperAdmin">{libelleRole("SuperAdmin")}</SelectItem>
                               </>
                             )}
                           </SelectContent>
@@ -614,7 +615,7 @@ const UsersManagementContent: React.FC = () => {
                         <div className="flex flex-wrap gap-1">
                           {user.roles?.map((role) => (
                             <span key={role} className="inline-block px-2 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded">
-                              {role}
+                              {libelleRole(role)}
                             </span>
                           ))}
                         </div>
@@ -629,7 +630,7 @@ const UsersManagementContent: React.FC = () => {
                       {editingId === user.email ? (
                         <div className="relative">
                           <Input
-                            placeholder="Type group name..."
+                            placeholder="Saisissez le nom du groupe..."
                             value={groupSearch}
                             onChange={(e) => {
                               setGroupSearch(e.target.value);
@@ -656,7 +657,7 @@ const UsersManagementContent: React.FC = () => {
                                   </div>
                                 ))}
                               {groups.filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
-                                <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">No groups found</div>
+                                <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Aucun groupe trouvé</div>
                               )}
                             </div>
                           )}
@@ -687,17 +688,17 @@ const UsersManagementContent: React.FC = () => {
                             onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                             className="w-4 h-4"
                           />
-                          <span className="text-sm">Active</span>
+                          <span className="text-sm">Actif</span>
                         </label>
                       ) : (
                         <div className="flex items-center gap-2">
                           {user.is_active ? (
                             <>
                               <CheckCircle className="w-4 h-4 text-green-500" />
-                              <span className="text-sm">Active</span>
+                              <span className="text-sm">Actif</span>
                             </>
                           ) : (
-                            <span className="text-sm text-gray-500">Inactive</span>
+                            <span className="text-sm text-gray-500">Inactif</span>
                           )}
                         </div>
                       )}
@@ -707,20 +708,20 @@ const UsersManagementContent: React.FC = () => {
                       <div className="flex gap-2">
                         {editingId === user.email ? (
                           <>
-                            <button onClick={() => handleUpdateUser(user.email)} className="p-2 hover:bg-green-100 dark:hover:bg-green-900/30 rounded" title="Save changes">
+                            <button onClick={() => handleUpdateUser(user.email)} className="p-2 hover:bg-green-100 dark:hover:bg-green-900/30 rounded" title="Enregistrer les modifications">
                               <Save className="w-4 h-4 text-green-500" />
                             </button>
-                            <button onClick={resetForm} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded" title="Cancel">
+                            <button onClick={resetForm} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded" title="Annuler">
                               <X className="w-4 h-4 text-gray-500" />
                             </button>
                           </>
                         ) : (
                           <>
-                            <button onClick={() => startEdit(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Edit user">
+                            <button onClick={() => startEdit(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Modifier l'utilisateur">
                               <Edit2 className="w-4 h-4 text-blue-500" />
                             </button>
                             {user.email !== currentUser.email && (
-                              <button onClick={() => handleDeleteUser(user.email)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded" title="Delete user">
+                              <button onClick={() => handleDeleteUser(user.email)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded" title="Supprimer l'utilisateur">
                                 <Trash2 className="w-4 h-4 text-red-500" />
                               </button>
                             )}
@@ -740,10 +741,10 @@ const UsersManagementContent: React.FC = () => {
       {!showImportCSV && !isLoading && users.length === 0 && (
         <Card className="p-8 text-center">
           <Users className="w-12 h-12 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-500 mb-4">No users found</p>
+          <p className="text-gray-500 mb-4">Aucun utilisateur trouvé</p>
           <Button onClick={startCreate} className="bg-blue-500 hover:bg-blue-600 text-white">
             <Plus className="w-4 h-4 mr-2" />
-            Create First User
+            Créer le premier utilisateur
           </Button>
         </Card>
       )}

@@ -1,52 +1,52 @@
 /**
- * Group Management Type Definitions
+ * Définitions de types pour la gestion des groupes
  *
- * Backend API reference:
- * - Field naming: organism_id (NOT org_id)
- * - ObjectIds returned as strings
- * - Timestamps: ISO 8601 format
+ * Référence de l'API backend :
+ * - Nommage des champs : organism_id (et NON org_id)
+ * - Les ObjectId sont renvoyés sous forme de chaînes
+ * - Horodatages : format ISO 8601
  */
 
 /**
- * Represents a single group in the system
- * Groups are collections of users within an organization
+ * Représente un groupe du système
+ * Un groupe est un ensemble d'utilisateurs au sein d'un organisme
  */
 export interface Group {
-  id: string; // MongoDB _id as string
-  name: string; // Display name (e.g., "Promo 2026 - Data Science")
-  organism_id: string; // Organization ID (immutable after creation)
-  membres: string[]; // Array of user IDs (strings)
-  created_at: string; // ISO 8601 timestamp
-  updated_at: string; // ISO 8601 timestamp
+  id: string; // _id MongoDB sous forme de chaîne
+  name: string; // Nom affiché (ex. : « Promo 2026 - Data Science »)
+  organism_id: string; // Identifiant de l'organisme (immuable après la création)
+  membres: string[]; // Tableau d'identifiants d'utilisateurs (chaînes)
+  created_at: string; // Horodatage ISO 8601
+  updated_at: string; // Horodatage ISO 8601
 }
 
 /**
- * User interface for member management
- * Includes fields needed for dropdown filtering and display
+ * Interface utilisateur pour la gestion des membres
+ * Inclut les champs nécessaires au filtrage des listes déroulantes et à l'affichage
  */
 export interface User {
-  id: string; // MongoDB _id as string
+  id: string; // _id MongoDB sous forme de chaîne
   email: string;
   firstName: string;
   lastName: string;
-  organism_id: string; // For org-scoped filtering
-  roles: string[]; // ['SuperAdmin', 'Admin', 'Formateur', 'Étudiant', etc.]
+  organism_id: string; // Pour le filtrage par organisme
+  roles: string[]; // ['SuperAdmin', 'Admin', 'Formateur', 'Formé', etc.]
 }
 
 /**
- * Represents a group member (user in context of group membership)
- * Includes details for displaying in member list with roles
+ * Représente un membre de groupe (utilisateur dans le contexte de l'appartenance à un groupe)
+ * Inclut les détails nécessaires à l'affichage de la liste des membres avec leurs rôles
  */
 export interface GroupMember {
-  id: string; // User MongoDB _id
+  id: string; // _id MongoDB de l'utilisateur
   email: string;
-  name: string; // Display name
-  roles: string[]; // Roles for display
+  name: string; // Nom affiché
+  roles: string[]; // Rôles à afficher
 }
 
 
 /**
- * Payload for creating a new group
+ * Charge utile pour la création d'un groupe
  */
 export interface CreateGroupPayload {
   name: string;
@@ -54,16 +54,16 @@ export interface CreateGroupPayload {
 }
 
 /**
- * Payload for updating an existing group
- * Note: organism_id is immutable (not included here)
+ * Charge utile pour la mise à jour d'un groupe existant
+ * Remarque : organism_id est immuable (donc absent ici)
  */
 export interface UpdateGroupPayload {
   name?: string;
-  // membres should be updated via separate add/remove member endpoints
+  // membres doit être modifié via les endpoints distincts d'ajout et de retrait de membre
 }
 
 /**
- * API error response shape
+ * Forme de la réponse d'erreur de l'API
  */
 export interface ApiError {
   error: string;
@@ -73,7 +73,7 @@ export interface ApiError {
 }
 
 /**
- * React Hook Form field values for group form
+ * Valeurs des champs React Hook Form pour le formulaire de groupe
  */
 export interface GroupFormFields {
   name: string;

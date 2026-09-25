@@ -80,7 +80,7 @@ const RegisterForm = () => {
   useEffect(() => {
     let token = searchParams.get("session_token");
 
-    // Fallback: if searchParams doesn't have it, try window.location.search
+    // Repli : si searchParams ne le contient pas, essaie window.location.search
     if (!token && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       token = params.get("session_token");

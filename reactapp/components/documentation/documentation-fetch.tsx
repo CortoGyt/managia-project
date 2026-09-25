@@ -13,7 +13,7 @@ const useFetchDocumentation = (category: string) => {
     const fetchDocs = async () => {
       try {
         if (category === 'all_docs') {
-          // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+          // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
           const result = await authFetch<DocumentationLink[]>(
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/documentation/all_docs/`,
             { method: 'GET' }
@@ -22,10 +22,10 @@ const useFetchDocumentation = (category: string) => {
           if (result.success && result.data) {
             setDocs(result.data);
           } else {
-            throw new Error('Network response was not ok');
+            throw new Error("La réponse du réseau n'est pas valide");
           }
         } else {
-          // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+          // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
           const result = await authFetch<DocumentationLink[]>(
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/documentation/docs/?categorie=${category}`,
             { method: 'GET' }
@@ -34,7 +34,7 @@ const useFetchDocumentation = (category: string) => {
           if (result.success && result.data) {
             setDocs(result.data);
           } else {
-            throw new Error('Network response was not ok');
+            throw new Error("La réponse du réseau n'est pas valide");
           }
         }
       } catch (error) {

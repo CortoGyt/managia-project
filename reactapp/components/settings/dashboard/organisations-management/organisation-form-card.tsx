@@ -44,12 +44,12 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
   return (
     <Card className="p-8 shadow-lg">
       <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-6">
-        {isEditing ? "Edit Organisation" : "Create New Organisation"}
+        {isEditing ? "Modifier l'organisme" : "Créer un nouvel organisme"}
       </h3>
 
       <div className="space-y-6">
         <div>
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Organisation Name *</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Nom de l&apos;organisme *</label>
           <Input
             type="text"
             value={formData.nom}
@@ -61,19 +61,19 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                 org_code: orgCodeManuallyEdited ? prev.org_code : suggestOrgCode(newNom),
               }));
             }}
-            placeholder="e.g., Tech Academy Paris"
+            placeholder="ex : Tech Academy Paris"
             className="w-full"
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Address *</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Adresse *</label>
           <Input
             type="text"
             value={formData.adresse}
             onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
-            placeholder="e.g., 123 Rue de la Paix"
+            placeholder="ex : 123 Rue de la Paix"
             className="w-full"
             required
           />
@@ -81,41 +81,41 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">City *</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Ville *</label>
             <Input
               type="text"
               value={formData.ville}
               onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
-              placeholder="e.g., Paris"
+              placeholder="ex : Paris"
               required
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Postal Code *</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Code postal *</label>
             <Input
               type="text"
               value={formData.code_postal}
               onChange={(e) => setFormData({ ...formData, code_postal: e.target.value })}
-              placeholder="e.g., 75001"
+              placeholder="ex : 75001"
               required
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Contact Email *</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Email de contact *</label>
           <Input
             type="email"
             value={formData.contact}
             onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-            placeholder="e.g., contact@organisation.com"
+            placeholder="ex : contact@organisation.com"
             className="w-full"
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Organisation Code *</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Code de l&apos;organisme *</label>
           <Input
             type="text"
             value={formData.org_code}
@@ -123,7 +123,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
               setOrgCodeManuallyEdited(true);
               setFormData({ ...formData, org_code: e.target.value });
             }}
-            placeholder="e.g., ISEN"
+            placeholder="ex : ISEN"
             className="w-full"
             required
           />
@@ -137,7 +137,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
             <div className="border-t border-slate-200 dark:border-slate-700 pt-6" />
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <h4 className="font-semibold text-slate-900 dark:text-slate-100">Admin Assignment (Optional)</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-slate-100">Affectation d&apos;un administrateur (optionnel)</h4>
             </div>
 
             <div className="space-y-3 bg-slate-50 dark:bg-slate-900/30 p-4 rounded-lg">
@@ -152,7 +152,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                     className="w-4 h-4"
                   />
                   <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {mode === "none" ? "No Admin (assign later)" : mode === "link_existing" ? "Link Existing Admin" : "Create New Admin"}
+                    {mode === "none" ? "Aucun administrateur (à affecter plus tard)" : mode === "link_existing" ? "Lier un administrateur existant" : "Créer un nouvel administrateur"}
                   </span>
                 </label>
               ))}
@@ -160,16 +160,16 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
 
             {adminAssignment.mode === "link_existing" && (
               <div className="space-y-3 bg-blue-50 dark:bg-blue-950/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Select Admin *</label>
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Sélectionner un administrateur *</label>
                 {loadingAdmins ? (
-                  <p className="text-sm text-slate-600 dark:text-slate-400">Loading admins...</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">Chargement des administrateurs...</p>
                 ) : eligibleAdmins.length > 0 ? (
                   <select
                     value={adminAssignment.admin_user_id || ""}
                     onChange={(e) => setAdminAssignment({ ...adminAssignment, admin_user_id: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-input rounded-md bg-background text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="">-- Select an admin --</option>
+                    <option value="">-- Sélectionner un administrateur --</option>
                     {eligibleAdmins.map((admin) => (
                       <option key={admin._id} value={admin._id}>
                         {admin.prenom} {admin.nom} ({admin.email})
@@ -177,7 +177,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                     ))}
                   </select>
                 ) : (
-                  <p className="text-sm text-orange-600 dark:text-orange-400">No admins available. Create one below instead.</p>
+                  <p className="text-sm text-orange-600 dark:text-orange-400">Aucun administrateur disponible. Créez-en un ci-dessous à la place.</p>
                 )}
               </div>
             )}
@@ -186,23 +186,23 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
               <div className="space-y-3 bg-green-50 dark:bg-green-950/30 p-4 rounded-lg border border-green-200 dark:border-green-800">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Prénom *</label>
                     <Input
                       type="text"
                       value={adminAssignment.prenom || ""}
                       onChange={(e) => setAdminAssignment({ ...adminAssignment, prenom: e.target.value })}
-                      placeholder="e.g., Jean"
+                      placeholder="ex : Jean"
                       className="w-full text-sm"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Last Name *</label>
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Nom *</label>
                     <Input
                       type="text"
                       value={adminAssignment.nom || ""}
                       onChange={(e) => setAdminAssignment({ ...adminAssignment, nom: e.target.value })}
-                      placeholder="e.g., Dupont"
+                      placeholder="ex : Dupont"
                       className="w-full text-sm"
                       required
                     />
@@ -215,23 +215,23 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                     type="email"
                     value={adminAssignment.email || ""}
                     onChange={(e) => setAdminAssignment({ ...adminAssignment, email: e.target.value })}
-                    placeholder="e.g., admin@organisation.com"
+                    placeholder="ex : admin@organisation.com"
                     className="w-full text-sm"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Password (optional)</label>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Mot de passe (optionnel)</label>
                   <Input
                     type="password"
                     value={adminAssignment.password || ""}
                     onChange={(e) => setAdminAssignment({ ...adminAssignment, password: e.target.value })}
-                    placeholder="Leave empty to create pending account and send reset link"
+                    placeholder="Laissez vide pour créer un compte en attente et envoyer un lien de réinitialisation"
                     className="w-full text-sm"
                   />
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    If empty, account is created with pending password and user sets it via reset email.
+                    S&apos;il est vide, le compte est créé avec un mot de passe en attente et l&apos;utilisateur le définit via l&apos;email de réinitialisation.
                   </p>
                 </div>
               </div>
@@ -241,14 +241,14 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
 
         <div className="flex gap-3 justify-end pt-4">
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            Annuler
           </Button>
           <Button
             onClick={onSubmit}
             className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white"
           >
             <Save className="h-4 w-4 mr-2" />
-            {isEditing ? "Update" : "Create"}
+            {isEditing ? "Mettre à jour" : "Créer"}
           </Button>
         </div>
       </div>

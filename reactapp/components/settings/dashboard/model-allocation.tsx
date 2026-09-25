@@ -7,6 +7,7 @@ import { useQueryClient } from "react-query";
 import { Loader2, AlertCircle, CheckCircle2, Save, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import { libelleTypeModele } from "@/lib/modeles";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -47,7 +48,7 @@ const ModelAllocationSettings: React.FC = () => {
   const authFetch = useAuthFetch();
   const queryClient = useQueryClient();
 
-  // State management
+  // Gestion de l'état
   const [models, setModels] = useState<ModelsByType>({
     text: [],
     image: [],
@@ -80,7 +81,7 @@ const ModelAllocationSettings: React.FC = () => {
   const [disableWarningVisible, setDisableWarningVisible] = useState(true);
   const [modelConflictWarning, setModelConflictWarning] = useState<string | null>(null);
 
-  // Fetch all models by type
+  // Récupère tous les modèles IA, groupés par type
   const fetchModels = useCallback(async () => {
     try {
       setLoading(true);
@@ -92,10 +93,10 @@ const ModelAllocationSettings: React.FC = () => {
       );
 
       if (!result.success || !result.data) {
-        throw new Error(result.error || "Failed to fetch models");
+        throw new Error(result.error || "Échec du chargement des modèles IA");
       }
 
-      // Group models by type
+      // Regroupe les modèles par type
       const grouped: ModelsByType = {
         text: [],
         image: [],
@@ -110,11 +111,11 @@ const ModelAllocationSettings: React.FC = () => {
 
       setModels(grouped);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error loading models");
+      setError(err instanceof Error ? err.message : "Erreur lors du chargement des modèles IA");
     }
   }, [authFetch]);
 
-  // Fetch all organisations for SuperAdmin
+  // Récupère tous les organismes pour le SuperAdmin
   const fetchOrganisations = useCallback(async () => {
     try {
       const result = await authFetch<Organisme[]>(
@@ -129,7 +130,7 @@ const ModelAllocationSettings: React.FC = () => {
     }
   }, [authFetch]);
 
-  // Fetch current preferences for organization
+  // Récupère les préférences actuelles de l'organisme
   const fetchPreferences = useCallback(async (organizationId: string) => {
     try {
       const result = await authFetch<PreferencesResponse>(
@@ -141,7 +142,7 @@ const ModelAllocationSettings: React.FC = () => {
         setAllowedModels(result.data.allowed_models || []);
       }
     } catch (err) {
-      // Don't show error if preferences don't exist yet (first time setup)
+      // N'affiche pas d'erreur si les préférences n'existent pas encore (première configuration)
       setAllowedModels([]);
     }
   }, [authFetch]);
@@ -155,34 +156,34 @@ const ModelAllocationSettings: React.FC = () => {
     setSelectedModels(nextSelected);
   }, [allowedModels, models]);
 
-  // Initialize: fetch models and get organization ID
+  // Initialisation : charge les modèles et récupère l'identifiant de l'organisme
   useEffect(() => {
     const initializeComponent = async () => {
       try {
-        // Get org ID from user context or headers
+        // Récupère l'identifiant de l'organisme depuis le contexte utilisateur ou les en-têtes
         const currentOrgId = currentUser?.organism_id || localStorage.getItem("org_id");
         const isSuperAdmin = currentUser?.roles?.includes("SuperAdmin");
 
-        // For SuperAdmin: fetch all organisations
+        // Pour le SuperAdmin : charge tous les organismes
         if (isSuperAdmin) {
           await fetchOrganisations();
-          // If SuperAdmin has an org, use it; otherwise set to null for dropdown selection
+          // Si le SuperAdmin a un organisme, on l'utilise ; sinon on met null pour la sélection via la liste déroulante
           if (currentOrgId) {
             setSelectedOrgId(currentOrgId);
             setOrgId(currentOrgId);
             await fetchModels();
             await fetchPreferences(currentOrgId);
           } else {
-            // SuperAdmin without org - need to select one from dropdown
+            // SuperAdmin sans organisme : il doit en sélectionner un dans la liste déroulante
             setSelectedOrgId(null);
             setOrgId(null);
             await fetchModels();
             setAllowedModels([]);
           }
         } else {
-          // Regular user - use their assigned org
+          // Utilisateur standard : utilise l'organisme qui lui est affecté
           if (!currentOrgId) {
-            setError("Organization ID not found");
+            setError("Identifiant de l'organisme introuvable");
             setLoading(false);
             return;
           }
@@ -202,7 +203,7 @@ const ModelAllocationSettings: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Handle organization selection
+  // Gère la sélection de l'organisme
   const handleSelectOrganisation = async (organisationId: string) => {
     try {
       setSelectedOrgId(organisationId);
@@ -210,14 +211,14 @@ const ModelAllocationSettings: React.FC = () => {
       setShowOrgDropdown(false);
       setSearchQuery("");
 
-      // Fetch preferences for selected organisation
+      // Récupère les préférences de l'organisme sélectionné
       await fetchPreferences(organisationId);
     } catch (err) {
-      setError("Failed to load preferences for selected organisation");
+      setError("Échec du chargement des préférences de l'organisme sélectionné");
     }
   };
 
-  // Handle checkbox toggle
+  // Gère le changement d'état de la case à cocher
   const handleModelToggle = (modelId: string, type: "text" | "image" | "video") => {
     setSelectedModels((prev) => {
       const modelList = prev[type];
@@ -232,10 +233,10 @@ const ModelAllocationSettings: React.FC = () => {
     });
   };
 
-  // Save preferences
+  // Enregistre les préférences
   const handleSavePreferences = async () => {
     if (!selectedOrgId) {
-      setError("Please select an organization first");
+      setError("Veuillez d'abord sélectionner un organisme");
       return;
     }
 
@@ -259,20 +260,20 @@ const ModelAllocationSettings: React.FC = () => {
       );
 
       if (!result.success) {
-        throw new Error(result.error || "Failed to save preferences");
+        throw new Error(result.error || "Échec de l'enregistrement des préférences");
       }
 
-      setSuccessMessage("Model allocations saved successfully!");
+      setSuccessMessage("Allocations de modèles IA enregistrées avec succès.");
       queryClient.invalidateQueries(['org-preferences', selectedOrgId]);
       setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error saving preferences");
+      setError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement des préférences");
     } finally {
       setSaving(false);
     }
   };
 
-  // Clear all selections for current tab
+  // Efface toutes les sélections de l'onglet courant
   const handleClearTab = () => {
     setSelectedModels((prev) => ({
       ...prev,
@@ -285,7 +286,7 @@ const ModelAllocationSettings: React.FC = () => {
       <Card className="p-6">
         <div className="flex items-center justify-center gap-2">
           <Loader2 className="h-5 w-5 animate-spin" />
-          <p>Loading model allocation settings...</p>
+          <p>Chargement des paramètres d&apos;allocation des modèles IA...</p>
         </div>
       </Card>
     );
@@ -296,20 +297,20 @@ const ModelAllocationSettings: React.FC = () => {
 
   return (
     <div className="w-full space-y-6">
-      {/* Header */}
+      {/* En-tête */}
       <div>
-        <h2 className="text-2xl font-bold">Model Allocation</h2>
+        <h2 className="text-2xl font-bold">Allocation des Modèles IA</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Select which AI models are available for your organization
+          Sélectionnez les modèles IA disponibles pour votre organisme
         </p>
       </div>
 
-      {/* Organization Selector - SuperAdmin only */}
+      {/* Sélecteur d'organisme (SuperAdmin uniquement) */}
       {currentUser?.roles?.includes("SuperAdmin") && (
         <Card className="p-4 bg-card border border-border">
           <div className="space-y-3">
             <label className="text-sm font-semibold text-foreground">
-              Select Organization
+              Sélectionner un organisme
             </label>
 
             <DropdownMenu open={showOrgDropdown} onOpenChange={setShowOrgDropdown}>
@@ -318,19 +319,19 @@ const ModelAllocationSettings: React.FC = () => {
                   <span className="text-sm">
                     {selectedOrgId
                       ? organisations.find((o) => o._id === selectedOrgId)?.nom ||
-                        "Select organization"
-                      : "Select organization"}
+                        "Sélectionner un organisme"
+                      : "Sélectionner un organisme"}
                   </span>
                   <ChevronDown className={`h-4 w-4 transition-transform ${showOrgDropdown ? 'rotate-180' : ''}`} />
                 </button>
               </DropdownMenuTrigger>
 
               <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width] max-h-96 overflow-y-auto p-0">
-                {/* Search input */}
+                {/* Champ de recherche */}
                 <div className="p-3 border-b sticky top-0 bg-popover">
                   <input
                     type="text"
-                    placeholder="Search organizations..."
+                    placeholder="Rechercher un organisme..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => e.stopPropagation()}
@@ -338,7 +339,7 @@ const ModelAllocationSettings: React.FC = () => {
                   />
                 </div>
 
-                {/* Organization list */}
+                {/* Liste des organismes */}
                 {organisations
                   .filter(
                     (org) =>
@@ -379,7 +380,7 @@ const ModelAllocationSettings: React.FC = () => {
                       .includes(searchQuery.toLowerCase())
                 ).length === 0 && (
                   <p className="text-center text-sm text-muted-foreground py-4">
-                    No organizations found
+                    Aucun organisme trouvé
                   </p>
                 )}
               </DropdownMenuContent>
@@ -388,7 +389,7 @@ const ModelAllocationSettings: React.FC = () => {
         </Card>
       )}
 
-      {/* Show message if SuperAdmin has no org and hasn't selected one */}
+      {/* Affiche un message si le SuperAdmin n'a pas d'organisme et n'en a pas sélectionné */}
       {currentUser?.roles?.includes("SuperAdmin") &&
         !selectedOrgId &&
         organisations.length > 0 && (
@@ -397,54 +398,54 @@ const ModelAllocationSettings: React.FC = () => {
               <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
               <div>
                 <p className="font-semibold text-amber-900">
-                  Select an Organization
+                  Sélectionnez un organisme
                 </p>
                 <p className="text-sm text-amber-800">
-                  You are a SuperAdmin. Select an organization from the dropdown
-                  above to allocate models to it.
+                  Vous êtes super administrateur. Sélectionnez un organisme dans la liste
+                  ci-dessus pour lui allouer des modèles IA.
                 </p>
               </div>
             </div>
           </Card>
         )}
 
-      {/* Error Message */}
+      {/* Message d'erreur */}
       {error && (
         <Card className="p-4 border-red-200 bg-red-50">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-red-900">Error</p>
+              <p className="font-semibold text-red-900">Erreur</p>
               <p className="text-sm text-red-800">{error}</p>
             </div>
           </div>
         </Card>
       )}
 
-      {/* Success Message */}
+      {/* Message de succès */}
       {successMessage && (
         <Card className="p-4 border-green-200 bg-green-50">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-green-900">Success</p>
+              <p className="font-semibold text-green-900">Succès</p>
               <p className="text-sm text-green-800">{successMessage}</p>
             </div>
           </div>
         </Card>
       )}
 
-      {/* Model Discontinuation Warning Banner */}
+      {/* Bandeau d'avertissement sur l'arrêt de modèles */}
       {disableWarningVisible && (
         <Card className="p-4 border-amber-200 bg-amber-50">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
             <div className="flex-1">
               <p className="font-semibold text-amber-900">
-                EdenAI Model Updates
+                Mises à jour des modèles EdenAI
               </p>
               <p className="text-sm text-amber-800 mt-1">
-                Some models may become unavailable due to EdenAI provider changes. Check with your administrator if a model allocation fails at runtime. Disabled models cannot be allocated to new sessions.
+                Certains modèles IA peuvent devenir indisponibles en raison de changements chez le fournisseur EdenAI. Contactez votre administrateur si l&apos;allocation d&apos;un modèle échoue à l&apos;exécution. Les modèles désactivés ne peuvent pas être alloués à de nouvelles sessions.
               </p>
             </div>
             <button
@@ -457,14 +458,14 @@ const ModelAllocationSettings: React.FC = () => {
         </Card>
       )}
 
-      {/* Session Conflict Warning - Shows if allocating models actively in use */}
+      {/* Avertissement de conflit de session : affiché si l'allocation concerne des modèles actuellement utilisés */}
       {modelConflictWarning && (
         <Card className="p-4 border-orange-200 bg-orange-50">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-orange-600 mt-0.5 flex-shrink-0" />
             <div>
               <p className="font-semibold text-orange-900">
-                Active Session Conflict
+                Conflit avec une session active
               </p>
               <p className="text-sm text-orange-800 mt-1">
                 {modelConflictWarning}
@@ -474,7 +475,7 @@ const ModelAllocationSettings: React.FC = () => {
         </Card>
       )}
 
-      {/* Tab Navigation */}
+      {/* Navigation par onglets */}
       <Card className="p-4">
         <div className="flex gap-2 border-b">
           {(["text", "image", "video"] as const).map((tab) => (
@@ -487,7 +488,7 @@ const ModelAllocationSettings: React.FC = () => {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {tab === "text" ? "Text Models" : tab === "image" ? "Image Models" : "Video Models"}
+              {`Modèles ${libelleTypeModele(tab)}`}
               <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-1 rounded">
                 {selectedModels[tab].length} / {models[tab].length}
               </span>
@@ -496,22 +497,22 @@ const ModelAllocationSettings: React.FC = () => {
         </div>
       </Card>
 
-      {/* Activated Models Summary - Show on top */}
+      {/* Résumé des modèles activés (affiché en haut) */}
       {currentSelected.length > 0 && (
         <Card className="p-4 border-primary/20 bg-primary/5">
           <div className="space-y-3">
             <h4 className="font-semibold text-base">
-              ✓ Active {activeTab === "text" ? "Text" : activeTab === "image" ? "Image" : "Video"} Models
+              ✓ Modèles {libelleTypeModele(activeTab)} actifs
             </h4>
             <div className="flex flex-wrap gap-3">
               {currentSelected.map((modelId) => {
-                // Get model from current tab models, or from all models if not found
+                // Récupère le modèle dans ceux de l'onglet courant, ou dans tous les modèles s'il est introuvable
                 let model = currentModels.find((m) => m.model_id === modelId);
                 if (!model) {
-                  // Search in all models arrays if not in current tab
+                  // Cherche dans tous les tableaux de modèles s'il n'est pas dans l'onglet courant
                   model = [...models.text, ...models.image, ...models.video].find((m) => m.model_id === modelId);
                 }
-                // Color mapping by type (matching consumption tab)
+                // Correspondance des couleurs par type (cohérente avec l'onglet consommation)
                 const getTypeColor = (type?: string) => {
                   switch(type) {
                     case 'text':
@@ -541,28 +542,24 @@ const ModelAllocationSettings: React.FC = () => {
         </Card>
       )}
 
-      {/* Models Grid */}
+      {/* Grille des modèles */}
       <Card className="p-6">
         <div className="space-y-4">
-          {/* Tab Header */}
+          {/* En-tête de l'onglet */}
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold">
-              {activeTab === "text"
-                ? "Text Models"
-                : activeTab === "image"
-                ? "Image Models"
-                : "Video Models"}
+              {`Modèles ${libelleTypeModele(activeTab)}`}
             </h3>
             <div className="text-sm text-muted-foreground">
-              {currentSelected.length} of {currentModels.length} selected
+              {currentSelected.length} sélectionné{currentSelected.length > 1 ? "s" : ""} sur {currentModels.length}
             </div>
           </div>
 
-          {/* Models Checkboxes */}
+          {/* Cases à cocher des modèles */}
           {currentModels.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {currentModels.map((model) => {
-                // Color mapping by type (matching consumption tab)
+                // Correspondance des couleurs par type (cohérente avec l'onglet consommation)
                 const getTypeStyles = (type?: string) => {
                   switch(type) {
                     case 'text':
@@ -598,7 +595,7 @@ const ModelAllocationSettings: React.FC = () => {
                           {model.display_name}
                         </p>
                         <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full border ${getTypeStyles(model.type)}`}>
-                          {model.type}
+                          {libelleTypeModele(model.type)}
                         </span>
                       </div>
                       {model.description && (
@@ -608,7 +605,7 @@ const ModelAllocationSettings: React.FC = () => {
                       )}
                       {model.provider && (
                         <p className="text-xs text-gray-500 mt-1">
-                          Provider: {model.provider}
+                          Fournisseur : {model.provider}
                         </p>
                       )}
                     </label>
@@ -618,7 +615,7 @@ const ModelAllocationSettings: React.FC = () => {
             </div>
           ) : (
             <p className="text-center py-8 text-muted-foreground">
-              No {activeTab} models available
+              Aucun modèle {libelleTypeModele(activeTab)} disponible
             </p>
           )}
         </div>
@@ -632,7 +629,7 @@ const ModelAllocationSettings: React.FC = () => {
             onClick={handleClearTab}
             disabled={currentSelected.length === 0 || saving}
           >
-            Clear Selection
+            Effacer la sélection
           </Button>
           <Button
             onClick={handleSavePreferences}
@@ -642,34 +639,34 @@ const ModelAllocationSettings: React.FC = () => {
             {!selectedOrgId ? (
               <>
                 <AlertCircle className="h-4 w-4 mr-2" />
-                Select Org First
+                Sélectionnez d&apos;abord un organisme
               </>
             ) : saving ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                Enregistrement...
               </>
             ) : (
               <>
                 <Save className="h-4 w-4 mr-2" />
-                Save Preferences
+                Enregistrer les préférences
               </>
             )}
           </Button>
         </div>
       </Card>
 
-      {/* Summary */}
+      {/* Résumé */}
       <Card className="p-4 bg-primary/5 border-primary/20">
         <p className="text-sm">
-          <strong>Summary:</strong> You have allocated{" "}
+          <strong>Résumé :</strong> Vous avez alloué{" "}
           <strong>
             {selectedModels.text.length + selectedModels.image.length + selectedModels.video.length}
           </strong>{" "}
-          models total (
-          <span className="text-primary">{selectedModels.text.length} text</span>,{" "}
+          modèles au total (
+          <span className="text-primary">{selectedModels.text.length} texte</span>,{" "}
           <span className="text-primary">{selectedModels.image.length} image</span>,{" "}
-          <span className="text-primary">{selectedModels.video.length} video</span>
+          <span className="text-primary">{selectedModels.video.length} vidéo</span>
           )
         </p>
       </Card>

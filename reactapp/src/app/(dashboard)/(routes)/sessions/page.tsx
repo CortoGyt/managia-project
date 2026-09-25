@@ -13,7 +13,7 @@ const SessionsPageContent = () => {
   const { user: currentUser } = useUser();
   const [activeTab, setActiveTab] = useState<"active" | "management" | "templates">("active");
 
-  // Page-level guard: only SuperAdmin, Admin, Formateur can access
+  // Garde au niveau de la page : seuls SuperAdmin, Admin et Formateur y ont accès
   if (!currentUser || !["SuperAdmin", "Admin", "Formateur"].includes(currentUser.roles?.[0])) {
     return null;
   }
@@ -24,9 +24,9 @@ const SessionsPageContent = () => {
 
   return (
     <div className="space-y-6">
-      {/* Tab Buttons */}
+      {/* Boutons d'onglets */}
       <div className="flex gap-2 border-b flex-wrap">
-        {/* Always visible: Sessions Actives */}
+        {/* Toujours visible : Sessions Actives */}
         <button
           onClick={() => setActiveTab("active")}
           className={`px-4 py-2 font-semibold transition-colors ${
@@ -38,7 +38,7 @@ const SessionsPageContent = () => {
           Sessions Actives
         </button>
 
-        {/* SuperAdmin or Admin only: Gestion des Sessions */}
+        {/* SuperAdmin ou Admin uniquement : Gestion des Sessions */}
         {(isSuperAdmin || isAdmin) && (
           <button
             onClick={() => setActiveTab("management")}
@@ -52,7 +52,7 @@ const SessionsPageContent = () => {
           </button>
         )}
 
-        {/* SuperAdmin, Admin, or Formateur: Templates */}
+        {/* SuperAdmin, Admin ou Formateur : Templates */}
         {(isSuperAdmin || isAdmin || isFormateur) && (
           <button
             onClick={() => setActiveTab("templates")}
@@ -67,7 +67,7 @@ const SessionsPageContent = () => {
         )}
       </div>
 
-      {/* Tab Content */}
+      {/* Contenu de l'onglet */}
       <div>
         {activeTab === "active" && <ActiveSessions />}
         {activeTab === "management" && (

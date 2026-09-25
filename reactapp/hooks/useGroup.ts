@@ -1,7 +1,7 @@
 /**
- * Custom hook for managing groups
+ * Hook personnalisé de gestion des groupes
  *
- * Provides state management and convenience methods for group operations
+ * Fournit la gestion d'état et des méthodes pratiques pour les opérations sur les groupes
  */
 
 'use client';
@@ -22,7 +22,7 @@ export const useGroup = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch all groups
+  // Récupère tous les groupes
   const fetchAllGroups = useCallback(async (organismId?: string) => {
     setLoading(true);
     setError(null);
@@ -31,7 +31,7 @@ export const useGroup = () => {
       setGroups(data);
       return data;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch groups';
+      const message = err instanceof Error ? err.message : 'Échec du chargement des groupes';
       setError(message);
       throw err;
     } finally {
@@ -39,7 +39,7 @@ export const useGroup = () => {
     }
   }, []);
 
-  // Fetch single group
+  // Récupère un seul groupe
   const fetchGroup = useCallback(async (groupId: string) => {
     setLoading(true);
     setError(null);
@@ -48,7 +48,7 @@ export const useGroup = () => {
       setCurrentGroup(data);
       return data;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch group';
+      const message = err instanceof Error ? err.message : 'Échec du chargement du groupe';
       setError(message);
       throw err;
     } finally {
@@ -56,7 +56,7 @@ export const useGroup = () => {
     }
   }, []);
 
-  // Create group
+  // Crée un groupe
   const createGroup = useCallback(async (data: GroupCreateRequest) => {
     setLoading(true);
     setError(null);
@@ -65,7 +65,7 @@ export const useGroup = () => {
       setGroups((prev) => [...prev, newGroup]);
       return newGroup;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create group';
+      const message = err instanceof Error ? err.message : 'Échec de la création du groupe';
       setError(message);
       throw err;
     } finally {
@@ -73,7 +73,7 @@ export const useGroup = () => {
     }
   }, []);
 
-  // Update group
+  // Met à jour un groupe
   const updateGroup = useCallback(
     async (groupId: string, data: GroupUpdateRequest) => {
       setLoading(true);
@@ -88,7 +88,7 @@ export const useGroup = () => {
         }
         return updated;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to update group';
+        const message = err instanceof Error ? err.message : 'Échec de la mise à jour du groupe';
         setError(message);
         throw err;
       } finally {
@@ -98,7 +98,7 @@ export const useGroup = () => {
     [currentGroup]
   );
 
-  // Delete group
+  // Supprime un groupe
   const deleteGroup = useCallback(async (groupId: string) => {
     setLoading(true);
     setError(null);
@@ -109,7 +109,7 @@ export const useGroup = () => {
         setCurrentGroup(null);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete group';
+      const message = err instanceof Error ? err.message : 'Échec de la suppression du groupe';
       setError(message);
       throw err;
     } finally {
@@ -117,14 +117,14 @@ export const useGroup = () => {
     }
   }, [currentGroup]);
 
-  // Add member to group
+  // Ajoute un membre au groupe
   const addMember = useCallback(
     async (groupId: string, userId: string) => {
       setLoading(true);
       setError(null);
       try {
         await groupService.addMember(groupId, userId);
-        // Re-fetch group to get updated state (addMember now returns void)
+        // Recharge le groupe pour obtenir l'état à jour (addMember ne renvoie plus de valeur)
         const updated = await groupService.getGroup(groupId);
         setGroups((prev) =>
           prev.map((g) => (g._id === groupId ? updated : g))
@@ -134,7 +134,7 @@ export const useGroup = () => {
         }
         return updated;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to add member';
+        const message = err instanceof Error ? err.message : 'Échec de l\'ajout du membre';
         setError(message);
         throw err;
       } finally {
@@ -144,14 +144,14 @@ export const useGroup = () => {
     [currentGroup]
   );
 
-  // Remove member from group
+  // Retire un membre du groupe
   const removeMember = useCallback(
     async (groupId: string, userId: string) => {
       setLoading(true);
       setError(null);
       try {
         await groupService.removeMember(groupId, userId);
-        // Re-fetch group to get updated state (removeMember now returns void)
+        // Recharge le groupe pour obtenir l'état à jour (removeMember ne renvoie plus de valeur)
         const updated = await groupService.getGroup(groupId);
         setGroups((prev) =>
           prev.map((g) => (g._id === groupId ? updated : g))
@@ -161,7 +161,7 @@ export const useGroup = () => {
         }
         return updated;
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to remove member';
+        const message = err instanceof Error ? err.message : 'Échec du retrait du membre';
         setError(message);
         throw err;
       } finally {
@@ -171,7 +171,7 @@ export const useGroup = () => {
     [currentGroup]
   );
 
-  // Fetch group members with details
+  // Récupère les membres du groupe avec leurs détails
   const fetchGroupMembers = useCallback(async (groupId: string) => {
     setLoading(true);
     setError(null);
@@ -180,7 +180,7 @@ export const useGroup = () => {
       setGroupMembers(data);
       return data;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch members';
+      const message = err instanceof Error ? err.message : 'Échec du chargement des membres';
       setError(message);
       throw err;
     } finally {
@@ -189,7 +189,7 @@ export const useGroup = () => {
   }, []);
 
   return {
-    // State
+    // État
     groups,
     currentGroup,
     groupMembers,
@@ -206,7 +206,7 @@ export const useGroup = () => {
     removeMember,
     fetchGroupMembers,
 
-    // Cleanup
+    // Nettoyage
     clearError: () => setError(null),
     clearCurrent: () => setCurrentGroup(null),
     clearMembers: () => setGroupMembers([]),

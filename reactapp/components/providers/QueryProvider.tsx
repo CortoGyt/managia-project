@@ -1,8 +1,8 @@
 /**
- * React Query Provider Wrapper
+ * Enveloppe du fournisseur React Query
  *
- * Provides shared QueryClient configuration for all data fetching hooks
- * in the application. This must wrap all components using useQuery/useMutation.
+ * Fournit une configuration QueryClient partagée pour tous les hooks de récupération
+ * de données de l'application. Il doit envelopper tous les composants utilisant useQuery/useMutation.
  */
 
 'use client';
@@ -10,7 +10,7 @@
 import React, { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from 'react-query';
 
-// Shared QueryClient instance with default configuration
+// Instance QueryClient partagée avec la configuration par défaut
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

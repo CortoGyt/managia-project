@@ -6,41 +6,41 @@ import { Group, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
 
 interface UseGroupFormInput {
   name: string;
-  organism_id?: string; // Only used in create mode
+  organism_id?: string; // Utilisé uniquement en mode création
 }
 
 /**
- * useGroupForm - Create or edit a group
+ * useGroupForm - Crée ou modifie un groupe
  *
- * @param groupId - If provided, enter edit mode; if undefined, create mode
+ * @param groupId - S'il est fourni, passe en mode édition ; s'il est indéfini, mode création
  * @returns { isEditMode, existingGroup, isLoadingExisting, submit, isSubmitting, error }
  */
 export function useGroupForm(groupId?: string) {
   const queryClient = useQueryClient();
   const isEditMode = !!groupId;
 
-  // In edit mode, fetch the existing group to prefill form
+  // En mode édition, récupère le groupe existant pour pré-remplir le formulaire
   const { data: existingGroup, isLoading: isLoadingExisting } = useQuery(
     ['group', groupId],
     () => groupService.get(groupId!),
     { enabled: isEditMode }
   );
 
-  // Submit mutation - handles both create and edit
+  // Mutation de soumission : gère à la fois la création et l'édition
   const { mutateAsync, isLoading: isSubmitting, error } = useMutation<
-    Group,  // return type
-    Error,  // error type
-    UseGroupFormInput  // variables type
+    Group,  // type de retour
+    Error,  // type d'erreur
+    UseGroupFormInput  // type des variables
   >(
     async (formData: UseGroupFormInput) => {
       if (isEditMode && groupId) {
-        // Edit mode: only send name (organism_id is immutable)
+        // Mode édition : envoie uniquement le nom (organism_id est immuable)
         const updatePayload: UpdateGroupPayload = { name: formData.name };
         return groupService.update(groupId, updatePayload);
       } else {
-        // Create mode: send name + organism_id
+        // Mode création : envoie le nom et organism_id
         if (!formData.organism_id) {
-          throw new Error('organism_id is required for group creation');
+          throw new Error('organism_id est requis pour créer un groupe');
         }
         const createPayload: CreateGroupPayload = {
           name: formData.name,
@@ -51,10 +51,10 @@ export function useGroupForm(groupId?: string) {
     },
     {
       onSuccess: () => {
-        // Invalidate groups list so it refetches
+        // Invalide la liste des groupes pour qu'elle se recharge
         queryClient.invalidateQueries('groups');
 
-        // If editing, also invalidate the specific group query
+        // En mode édition, invalide aussi la requête du groupe concerné
         if (isEditMode && groupId) {
           queryClient.invalidateQueries(['group', groupId]);
         }
@@ -62,7 +62,7 @@ export function useGroupForm(groupId?: string) {
     }
   );
 
-  // Wrapper to make it async - returns the created/updated group
+  // Enveloppe asynchrone : renvoie le groupe créé ou mis à jour
   const submit = async (formData: UseGroupFormInput) => mutateAsync(formData);
 
   return {
