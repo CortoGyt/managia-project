@@ -61,10 +61,7 @@ def should_backfill_account(user_doc):
     needs_nom = is_field_empty(nom)
     needs_matricule = is_field_empty(matricule)
 
-    if needs_prenom or needs_nom or needs_matricule:
-        return True
-    else:
-        return False
+    return needs_prenom or needs_nom or needs_matricule
 
 
 def generate_legacy_matricule(object_id):
@@ -255,8 +252,8 @@ def backfill_legacy_users(dry_run=True):
                 print(f" Aucun changement pour {email} ({user_id})")
 
         except Exception as e:
-            print(f"  ✗ ERREUR mise à jour {email} ({user_id}): {e}")
-            logger.exception(f"Échec de la mise à jour de l'utilisateur {user_id} : {e}")
+            print(f"  ERREUR mise à jour {email} ({user_id}): {e}")
+            logger.exception("Échec de la mise à jour de l'utilisateur {user_id} : {e}")
 
     print(f"\nTerminé : {updated_count}/{len(candidates)} compte(s) mis à jour.\n")
 
@@ -272,7 +269,7 @@ if __name__ == "__main__":
     try:
         backfill_legacy_users(dry_run=dry)
     except Exception as e:
-        logger.exception(f"Erreur du script : {e}")
+        logger.exception("Erreur du script : {e}")
         print(f"\nERREUR : {e}")
         sys.exit(1)
 
