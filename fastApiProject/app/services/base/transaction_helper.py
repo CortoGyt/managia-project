@@ -1,8 +1,8 @@
 """
-TransactionHelper: Reusable transaction wrapper for services needing atomicity.
+TransactionHelper: Wrapper de transaction réutilisable pour les services nécessitant l'atomicité.
 
-Handles MongoDB transactions with automatic fallback to non-transactional mode
-if replica set is not available. Detects replica set status once and caches result.
+Gère les transactions MongoDB avec basculement automatique en mode non-transactionnel
+si l'ensemble de réplicas n'est pas disponible. Détecte l'état de l'ensemble de réplicas une fois et met en cache le résultat.
 """
 from app.core.logger import get_logger
 from fastapi import HTTPException
@@ -12,121 +12,121 @@ logger = get_logger(__name__)
 
 
 class OptionalTransaction:
-    """Context manager for optional transactions with fallback.
+    """Gestionnaire de contexte pour les transactions optionnelles avec secours.
 
-    Usage:
+    Utilisation :
         with OptionalTransaction(client, enable=True) as session:
-            # Do work inside transaction
+            # Effectuer du travail dans la transaction
             collection.insert_one(doc, session=session)
-            # If session is None (fallback mode), operation runs without transaction
+            # Si session est None (mode de secours), l'opération s'exécute sans transaction
     """
 
     def __init__(self, client, enable: bool = True):
-        """Initialize transaction context.
+        """Initialiser le contexte de transaction.
 
         Args:
-            client: MongoDB client
-            enable: If True, attempt transaction. If False, skip entirely.
+            client: Client MongoDB
+            enable: Si True, tenter la transaction. Si False, l'ignorer entièrement.
         """
         self.client = client
         self.enable = enable
         self.session = None
 
     def __enter__(self):
-        """Start transaction if enabled. Return session or None."""
+        """Démarrer la transaction si activée. Retourner la session ou None."""
         if self.enable:
             try:
                 self.session = self.client.start_session()
                 self.session.start_transaction()
             except (OperationFailure, ConfigurationError) as e:
-                logger.warning(f"Transaction startup failed, running without: {e}")
+                logger.warning(f"Démarrage de la transaction échoué, exécution sans : {e}")
                 if self.session:
                     self.session.end_session()
                 self.session = None
         return self.session
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        """Commit or abort transaction."""
+        """Valider ou annuler la transaction."""
         if self.session:
             try:
                 if exc_type:
                     self.session.abort_transaction()
-                    logger.debug("Transaction aborted")
+                    logger.debug("Transaction annulée")
                 else:
                     self.session.commit_transaction()
-                    logger.debug("Transaction committed")
+                    logger.debug("Transaction validée")
             except PyMongoError:
-                logger.exception("Error ending transaction")
+                logger.exception("Erreur lors de la fin de la transaction")
             finally:
                 self.session.end_session()
 
 
 class TransactionHelper:
-    """Helper for managing MongoDB transactions with replica set detection.
+    """Assistant pour gérer les transactions MongoDB avec détection d'ensemble de réplicas.
 
-    Detects replica set availability once, caches result, falls back gracefully
-    to non-transactional mode if not available.
+    Détecte la disponibilité de l'ensemble de réplicas une seule fois, met en cache le résultat,
+    et bascule gracieusement en mode non-transactionnel s'il n'est pas disponible.
 
-    Usage:
+    Utilisation :
         helper = TransactionHelper(mongo_client)
         with helper.run_in_transaction(do_work_fn, fallback=True) as result:
-            # result is the return value of do_work_fn
+            # result est la valeur de retour de do_work_fn
     """
 
     def __init__(self, client):
-        """Initialize with MongoDB client.
+        """Initialiser avec le client MongoDB.
 
         Args:
-            client: pymongo.MongoClient instance
+            client: Instance pymongo.MongoClient
         """
         self.client = client
-        self._has_replica_set = None  # Cache replica set status
+        self._has_replica_set = None  # Mettre en cache l'état de l'ensemble de réplicas
 
     def _detect_replica_set(self) -> bool:
-        """Check if MongoDB is part of a replica set. Result is cached.
+        """Vérifier si MongoDB fait partie d'un ensemble de réplicas. Le résultat est mis en cache.
 
         Returns:
-            True if replica set available, False otherwise
+            True si l'ensemble de réplicas est disponible, False sinon
         """
         if self._has_replica_set is not None:
             return self._has_replica_set
 
         try:
-            # Try to get replica set status from server info
+            # Essayer d'obtenir l'état de l'ensemble de réplicas à partir des infos du serveur
             server_info = self.client.server_info()
             self._has_replica_set = "replicaSet" in server_info or \
                                     (self.client.topology_description.topology_type_name != "Single")
-            logger.info(f"Replica set detected: {self._has_replica_set}")
+            logger.info(f"Ensemble de réplicas détecté : {self._has_replica_set}")
         except (PyMongoError, ConnectionError) as e:
-            logger.warning(f"Could not detect replica set: {e}. Defaulting to non-transactional mode.")
+            logger.warning(f"Impossible de détecter l'ensemble de réplicas : {e}. Passage au mode non-transactionnel par défaut.")
             self._has_replica_set = False
 
         return self._has_replica_set
 
     def is_replica_set_available(self) -> bool:
-        """Public compatibility wrapper for replica set capability checks.
+        """Wrapper de compatibilité public pour les vérifications de capacité d'ensemble de réplicas.
 
-        Some integration tests and older call sites use this public method name.
-        Keep it to avoid skip-only behavior caused by attribute errors.
+        Certains tests d'intégration et anciens sites d'appel utilisent ce nom de méthode public.
+        Le conserver pour éviter un comportement de saut causé par des erreurs d'attribut.
         """
         return self._detect_replica_set()
 
     def run_in_transaction(self, fn, fallback: bool = True):
-        """Run a function inside an optional transaction.
+        """Exécuter une fonction à l'intérieur d'une transaction optionnelle.
 
         Args:
-            fn: Callable that performs MongoDB operations. Receives session as arg.
-               Can be None (non-transactional mode).
-            fallback: If True and replica set unavailable, run without transaction.
-                     If False, raise HTTPException if replica set not available.
+            fn: Fonction appelable qui effectue les opérations MongoDB. Reçoit la session comme argument.
+               Peut être None (mode non-transactionnel).
+            fallback: Si True et l'ensemble de réplicas indisponible, exécuter sans transaction.
+                     Si False, lever HTTPException si l'ensemble de réplicas n'est pas disponible.
 
         Returns:
-            OptionalTransaction context manager. Use with 'with' statement.
+            Gestionnaire de contexte OptionalTransaction. À utiliser avec l'instruction 'with'.
 
         Raises:
-            HTTPException: If replica set required but not available (when fallback=False)
+            HTTPException: Si l'ensemble de réplicas est requis mais non disponible (quand fallback=False)
 
-        Example:
+        Exemple :
             def do_work(session):
                 collection.insert_one(doc, session=session)
                 return result
@@ -139,7 +139,7 @@ class TransactionHelper:
         if not has_replica and not fallback:
             raise HTTPException(
                 status_code=503,
-                detail="Database transaction unavailable. Replica set required but not configured."
+                detail="Transaction de base de données indisponible. Ensemble de réplicas requis mais non configuré."
             )
 
         enable_tx = has_replica
