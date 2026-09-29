@@ -1,15 +1,13 @@
 #!/bin/bash
-# Pre-merge to production validation & confirmation
-# Runs safety checks and asks for user confirmation before merging
-# Run from project root: bash fastApiProject/scripts/merge-to-prod.sh
+# Validation et confirmation avant fusion production
+# Exécute les vérifications de sécurité et demande une confirmation avant la fusion
+# Exécuter depuis la racine du projet: bash fastApiProject/scripts/merge-to-prod.sh
 
 set -e
 
 echo ""
-echo "╔════════════════════════════════════════════════════════════╗"
-echo "║    PRODUCTION MERGE VERIFICATION & CONFIRMATION            ║"
-echo "║    This will trigger CI/CD and deploy to your server!     ║"
-echo "╚════════════════════════════════════════════════════════════╝"
+echo "VÉRIFICATION ET CONFIRMATION DE FUSION PRODUCTION"
+echo "Cela déclenchera l'IC/CD et déploiera sur votre serveur!"
 echo ""
 
 # Colors
@@ -21,39 +19,39 @@ NC='\033[0m'
 
 # 1. Check current branch
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-echo "📍 Current Branch: $CURRENT_BRANCH"
+echo "Branche actuelle: $CURRENT_BRANCH"
 
 if [ "$CURRENT_BRANCH" != "dev" ]; then
-    echo -e "${RED}❌ ERROR: You must be on 'dev' branch to merge to prod${NC}"
+    echo -e "${RED}ERREUR: Vous devez être sur la branche « dev » pour fusionner vers prod${NC}"
     exit 1
 fi
 
-echo -e "${GREEN}✓ On correct branch (dev)${NC}"
+echo -e "${GREEN}Sur la bonne branche (dev)${NC}"
 echo ""
 
 # 2. Run safety checks
-echo "🔒 Running production safety checks..."
+echo "Exécution des vérifications de sécurité production..."
 echo ""
 
 if [ -f ./fastApiProject/scripts/prod-safety-check.sh ]; then
     bash ./fastApiProject/scripts/prod-safety-check.sh
     SAFETY_STATUS=$?
 else
-    echo -e "${YELLOW}⚠️  Safety check script not found${NC}"
+    echo -e "${YELLOW}Script de vérification de sécurité introuvable${NC}"
     SAFETY_STATUS=0
 fi
 
 echo ""
 
 # 3. Show merge plan
-echo "📋 Merge Plan:"
-echo "   - Switch to prod branch"
-echo "   - Merge dev into prod (--no-ff flag)"
-echo "   - Push to origin/prod (triggers CI/CD)"
+echo "Plan de fusion:"
+echo "   - Basculer vers la branche prod"
+echo "   - Fusionner dev dans prod (drapeau --no-ff)"
+echo "   - Pousser vers origin/prod (déclenche l'IC/CD)"
 echo ""
 
 # 4. Show recent commits
-echo "📝 Recent commits in dev:"
+echo "Commits récents dans dev:"
 git log --oneline -5 dev
 
 echo ""
@@ -61,80 +59,79 @@ echo ""
 # 5. Get confirmation
 if [ $SAFETY_STATUS -eq 0 ]; then
     echo ""
-    echo -e "${BLUE}Ready to merge to production.${NC}"
+    echo -e "${BLUE}Prêt à fusionner vers la production.${NC}"
     echo ""
-    echo "Optional: Run tests before merge?"
-    echo "   (Recommended if you made code changes)"
-    echo "   (CI/CD will run tests anyway after merge)"
-    read -p "Run tests? (y/n, default n): " RUN_TESTS
+    echo "Exécuter les tests avant la fusion (facultatif)?"
+    echo "   (Recommandé si vous avez modifié le code)"
+    echo "   (L'IC/CD exécutera de toute façon les tests après la fusion)"
+    read -p "Exécuter les tests? (o/n, par défaut n): " RUN_TESTS
 
-    if [ "$RUN_TESTS" = "y" ] || [ "$RUN_TESTS" = "yes" ]; then
+    if [ "$RUN_TESTS" = "o" ] || [ "$RUN_TESTS" = "oui" ]; then
         echo ""
-        echo "Running tests (this will take ~80 seconds)..."
+        echo "Exécution des tests (cela prendra environ 80 secondes)..."
         docker exec api pytest /fastApiProject/app/tests/ -q --tb=line
         if [ $? -ne 0 ]; then
             echo ""
-            echo -e "${RED}❌ Tests failed. Fix errors before merging${NC}"
+            echo -e "${RED}Les tests ont échoué. Corrigez les erreurs avant de fusionner${NC}"
             exit 1
         fi
     fi
 
     echo ""
-    echo "⚠️  WARNING: This action will:"
-    echo "   • Merge dev → prod"
-    echo "   • Push to origin/prod"
-    echo "   • Trigger CI/CD pipeline"
-    echo "   • Deploy to your production server"
-    echo "   • Be LIVE to all users"
+    echo "ATTENTION: Cette action va:"
+    echo "   - Fusionner dev vers prod"
+    echo "   - Pousser vers origin/prod"
+    echo "   - Déclencher le pipeline CI/CD"
+    echo "   - Déployer sur votre serveur production"
+    echo "   - Être EN DIRECT pour tous les utilisateurs"
     echo ""
-    read -p "Do you want to proceed? Type 'yes' to confirm: " CONFIRM
+    read -p "Voulez-vous continuer? Tapez « oui » pour confirmer: " CONFIRM
 
-    if [ "$CONFIRM" != "yes" ]; then
+    if [ "$CONFIRM" != "oui" ]; then
         echo ""
-        echo -e "${YELLOW}Merge cancelled by user${NC}"
+        echo -e "${YELLOW}Fusion annulée par l'utilisateur${NC}"
         exit 0
     fi
 else
     echo ""
-    echo -e "${RED}❌ Safety checks failed${NC}"
-    echo "Fix issues above before merging"
+    echo -e "${RED}Les vérifications de sécurité ont échoué${NC}"
+    echo "Corrigez les problèmes ci-dessus avant de fusionner"
     exit 1
 fi
 
 # 6. Perform merge
 echo ""
-echo "🚀 Proceeding with merge..."
+echo "Progression de la fusion..."
 echo ""
 
-echo "1️⃣  Switching to prod branch..."
+echo "1. Basculement vers la branche prod..."
 git checkout prod
 
-echo "2️⃣  Pulling latest prod branch..."
+echo "2. Récupération de la dernière branche prod..."
 git pull origin prod
 
-echo "3️⃣  Merging dev into prod..."
-git merge --no-ff dev -m "Merge dev to prod: Model config management + optimizations ($(date +%Y-%m-%d))"
+echo "3. Fusion de dev dans prod..."
+git merge --no-ff dev -m "Fusion dev vers prod: Gestion de la configuration des modèles + optimisations ($(date +%Y-%m-%d))"
 
-echo "4️⃣  Pushing to origin/prod (THIS TRIGGERS CI/CD)..."
+echo "4. Poussée vers origin/prod (CECI DÉCLENCHE L'IC/CD)..."
 git push origin prod
 
 echo ""
-echo "✅ Merge completed successfully!"
+echo "Fusion complétée avec succès!"
 echo ""
-echo "📊 Deployment Status:"
-echo "   • Code pushed to origin/prod"
-echo "   • CI/CD pipeline triggered"
-echo "   • Check GitHub Actions for deployment progress"
+echo "État du déploiement:"
+echo "   - Code poussé vers origin/prod"
+echo "   - Pipeline IC/CD déclenché"
+echo "   - Vérifiez GitHub Actions pour la progression du déploiement"
 echo ""
-echo "⏱️  Typical deployment time: 5-10 minutes"
-echo "🔗 Monitor at: https://github.com/CortoGyt/managia-project"
+echo "Temps de déploiement typique: 5-10 minutes"
+echo "Surveillance sur: https://github.com/CortoGyt/managia-project"
 echo ""
 
 # 7. Switch back to dev
-echo "5️⃣  Switching back to dev for continued development..."
+echo "5. Retour à dev pour poursuivre le développement..."
 git checkout dev
 
 echo ""
-echo -e "${GREEN}╔════════════════════════════════════════════════════════════╗"
-echo "║         PRODUCTION MERGE COMPLETE & LIVE               ║"
-echo "╚════════════════════════════════════════════════════════════╝${NC}"
+echo -e "${GREEN}FUSION PRODUCTION COMPLÉTÉE ET EN DIRECT${NC}"
+echo ""

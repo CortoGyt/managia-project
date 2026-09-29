@@ -154,7 +154,7 @@ class TestSessionTemplateServiceCreate:
         with pytest.raises(Exception) as exc:
             service.create_template(duplicate, superadmin_user)
 
-        assert "already exists" in str(exc.value).lower() or "duplicate" in str(exc.value).lower()
+        assert "existe déjà" in str(exc.value).lower() or "duplicate" in str(exc.value).lower()
 
     def test_create_template_same_name_different_org_succeeds(self, service, org_id, other_org_id, superadmin_user, doc_tracker):
         """Same template name can exist in different orgs"""
@@ -351,7 +351,7 @@ class TestSessionTemplateServiceUpdate:
             service.update_template(global_tmpl.id, update_data, admin_user)
 
         assert exc.value.status_code == 403
-        assert "global" in exc.value.detail.lower()
+        assert "globaux" in exc.value.detail.lower()
 
     def test_superadmin_can_update_global_template(self, service, global_template, superadmin_user, doc_tracker):
         """SuperAdmin can UPDATE global templates"""
@@ -376,7 +376,7 @@ class TestSessionTemplateServiceDelete:
 
         result = service.delete_template(template_id, admin_user)
 
-        assert "deleted" in result["message"].lower()
+        assert "supprimé" in result["message"].lower()
         # Verify it's gone
         with pytest.raises(HTTPException) as exc:
             service.get_template(template_id, admin_user)
@@ -415,7 +415,7 @@ class TestSessionTemplateServiceDelete:
             service.delete_template(global_tmpl.id, admin_user)
 
         assert exc.value.status_code == 403
-        assert "global" in exc.value.detail.lower()
+        assert "globaux" in exc.value.detail.lower()
 
     def test_superadmin_can_delete_global_template(self, service, global_template, superadmin_user, doc_tracker):
         """SuperAdmin can DELETE global templates"""
@@ -425,7 +425,7 @@ class TestSessionTemplateServiceDelete:
 
         # SuperAdmin deletes it
         result = service.delete_template(template_id, superadmin_user)
-        assert "deleted" in result["message"].lower()
+        assert "supprimé" in result["message"].lower()
 
         # Verify it's gone
         with pytest.raises(HTTPException) as exc:

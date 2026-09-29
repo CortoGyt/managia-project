@@ -9,12 +9,12 @@ logger = get_logger(__name__)
 
 
 def _load_layered_env() -> None:
-    """Load layered env files without overriding real process env.
+    """Charge les fichiers d'environnement en couches sans écraser les variables d'environnement réelles du processus.
 
-    Priority (highest to lowest):
-    1) Existing process env (docker, shell exports, CI)
-    2) .env.<APP_ENV> (e.g. .env.dev / .env.prod)
-    3) Shared .env
+    Priorité (de la plus haute à la plus basse) :
+    1) Variables d'environnement existantes du processus (docker, exports shell, CI)
+    2) .env.<APP_ENV> (ex. : .env.dev / .env.prod)
+    3) .env partagé
     """
     project_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
     shared_env_path = os.path.join(project_root, '.env')
@@ -45,23 +45,23 @@ _load_layered_env()
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables.
+    """Paramètres de l'application, chargés depuis les variables d'environnement.
 
-    Authority: APP_ENV variable (dev or prod) auto-derives related settings.
-    If APP_ENV not set, ENV variable used for backward compatibility.
+    Autorité : la variable APP_ENV (dev ou prod) dérive automatiquement les paramètres associés.
+    Si APP_ENV n'est pas défini, la variable ENV est utilisée pour la compatibilité ascendante.
     """
 
-    # Single source of truth for environment
-    APP_ENV: str = os.getenv("APP_ENV", "dev")  # dev or prod
+    # Source unique de vérité pour l'environnement
+    APP_ENV: str = os.getenv("APP_ENV", "dev")  # dev ou prod
     ENV: str = os.getenv("ENV", "development")
 
-    # HTTPS_ENABLED auto-derived from APP_ENV if not explicitly set
+    # HTTPS_ENABLED dérivé automatiquement de APP_ENV s'il n'est pas défini explicitement
     @property
     def HTTPS_ENABLED(self) -> bool:
         explicit = os.getenv("HTTPS_ENABLED", "").lower()
         if explicit in ("true", "false"):
             return explicit == "true"
-        # Auto-derive from APP_ENV: prod → https, dev → http
+        # Dérive automatiquement de APP_ENV : prod → https, dev → http
         return self.APP_ENV == "prod"
 
     SECRET_KEY: SecretStr = SecretStr(os.getenv("SECRET_KEY", "change_this_in_production"))
@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     MONGO_DB_NAME: str = os.getenv("MONGO_DB")
     MONGO_HOST: str = os.getenv("MONGO_HOST", "mongodb")
 
-    # Redis configuration for caching and import preview
+    # Configuration Redis pour le cache et l'aperçu d'import
     REDIS_HOST: str = os.getenv("REDIS_HOST", "redis")
     REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
     REDIS_PASSWORD: str | None = os.getenv("REDIS_PASSWORD")
@@ -89,15 +89,15 @@ class Settings(BaseSettings):
 
     @property
     def REDIS_URL(self) -> str:
-        """Build Redis connection URL"""
+        """Construit l'URL de connexion Redis"""
         if self.REDIS_PASSWORD:
             return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
         return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
-    # Redis cache TTLs (in seconds)
-    REDIS_IMPORT_PREVIEW_TTL: int = 3600  # 1 hour for CSV import preview data
-    REDIS_SESSION_CACHE_TTL: int = 300    # 5 minutes for session cache
-    REDIS_GROUP_CACHE_TTL: int = 300      # 5 minutes for group cache
+    # Durées de vie du cache Redis (en secondes)
+    REDIS_IMPORT_PREVIEW_TTL: int = 3600  # 1 heure pour les données d'aperçu d'import CSV
+    REDIS_SESSION_CACHE_TTL: int = 300    # 5 minutes pour le cache de session
+    REDIS_GROUP_CACHE_TTL: int = 300      # 5 minutes pour le cache de groupe
 
     EDEN_API_KEY: str | None = os.getenv("EDEN_API_KEY")
 
@@ -126,17 +126,17 @@ settings = Settings()
 
 _secret = settings.SECRET_KEY.get_secret_value()
 if not _secret or _secret == "change_this_in_production":
-    raise RuntimeError("SECRET_KEY env var is not set or left as default. Set a strong secret in .env.")
+    raise RuntimeError("La variable d'environnement SECRET_KEY n'est pas définie ou a la valeur par défaut. Définissez un secret fort dans .env.")
 
 if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not settings.MONGO_DB_NAME:
-    raise RuntimeError("MONGO_USERNAME, MONGO_PASSWORD, and MONGO_DB must be set in environment variables.")
+    raise RuntimeError("MONGO_USERNAME, MONGO_PASSWORD et MONGO_DB doivent être définis dans les variables d'environnement.")
 
 
 def load_model_config() -> dict:
-    """Load model configuration from models_config.json (with legacy fallback).
+    """Charge la configuration des modèles depuis models_config.json (avec repli sur l'ancien format).
 
-    Returns sensible defaults if file not found (for tests/CI where models are
-    seeded directly into MongoDB).
+    Renvoie des valeurs par défaut sensées si le fichier est introuvable (pour les tests/CI où les
+    modèles sont directement injectés dans MongoDB).
     """
     import json
 
@@ -147,10 +147,10 @@ def load_model_config() -> dict:
     config_path = preferred_path if os.path.exists(preferred_path) else legacy_path
 
     if not os.path.exists(config_path):
-        # Return defaults for test/CI environments where models are seeded in MongoDB
+        # Renvoie les valeurs par défaut pour les environnements test/CI où les modèles sont injectés dans MongoDB
         logger.warning(
-            f"models_config.json not found at {preferred_path}. "
-            "Returning empty defaults (models should be available in MongoDB)."
+            f"models_config.json introuvable à {preferred_path}. "
+            "Renvoi de valeurs par défaut vides (les modèles devraient être disponibles dans MongoDB)."
         )
         return {"defaults": {}}
 

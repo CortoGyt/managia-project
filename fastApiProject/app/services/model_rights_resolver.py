@@ -1,7 +1,7 @@
 """
-Résolveur de droits sur les modèles — Détection de chevauchement et résolution par union
+Résolveur de droits sur les modèles, Détection de chevauchement et résolution par union
 
-Phase 2 : détection des chevauchements et résolution cumulative de l'allocation de modèles.
+détection des chevauchements et résolution cumulative de l'allocation de modèles.
 
 Met en œuvre une architecture à deux niveaux :
 1. Logique pure de chevauchement (testable sans base de données)

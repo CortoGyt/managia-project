@@ -1,8 +1,8 @@
 """
-Calendar utilities for pure calendar-month period calculations.
+Utilitaire de calendrier pour les calculs de périodes de mois calendaires purs.
 
-Used for the current consumption/budget aggregation feature, which uses
-standard calendar months (1st-to-1st for all users, simple and consistent).
+Utilisé pour la fonctionnalité d'agrégation de consommation/budget actuelle, qui utilise
+des mois calendaires standard (du 1er au 1er pour tous les utilisateurs, simple et cohérent).
 """
 
 from datetime import date, datetime, timezone
@@ -10,40 +10,40 @@ from datetime import date, datetime, timezone
 
 def get_current_calendar_month(reference_date: date | None = None) -> tuple[date, date]:
     """
-    Return the calendar month boundaries for a given reference date.
+    Renvoie les limites du mois calendaire pour une date de référence donnée.
 
-    Returns the month containing the reference date as [start, end)   start is
-    inclusive, end is exclusive. If no reference date is provided, uses today.
+    Renvoie le mois contenant la date de référence sous la forme [début, fin)   début inclus,
+    fin exclusive. Si aucune date de référence n'est fournie, utilise aujourd'hui.
 
     Args:
-        reference_date: The date to find the month for (date object).
-                       If None, defaults to today. Must be explicit for testability.
+        reference_date: La date pour laquelle trouver le mois (objet date).
+                       Si None, utilise aujourd'hui par défaut. Doit être explicite pour la testabilité.
 
     Returns:
-        Tuple[date, date]: (first_of_month, first_of_next_month)
-                          Represents [first_of_month, first_of_next_month)
-                          the entire calendar month containing reference_date.
+        Tuple[date, date]: (premier_du_mois, premier_du_mois_suivant)
+                          Représente [premier_du_mois, premier_du_mois_suivant)
+                          le mois calendaire entier contenant la date de référence.
 
-    Examples:
-        # Query for Jan 15, 2026 → Jan 1 to Feb 1
+    Exemples:
+        # Requête pour le 15 janvier 2026 → 1er janvier au 1er février
         get_current_calendar_month(date(2026, 1, 15))
         -> (date(2026, 1, 1), date(2026, 2, 1))
 
-        # Query for Dec 25, 2026 → Dec 1 to Jan 1 (year rollover)
+        # Requête pour le 25 décembre 2026 → 1er décembre au 1er janvier (changement d'année)
         get_current_calendar_month(date(2026, 12, 25))
         -> (date(2026, 12, 1), date(2027, 1, 1))
 
-        # Query for Jan 1, 2026 (month start) → still Jan 1 to Feb 1
+        # Requête pour le 1er janvier 2026 (début du mois) → toujours du 1er janvier au 1er février
         get_current_calendar_month(date(2026, 1, 1))
         -> (date(2026, 1, 1), date(2026, 2, 1))
     """
     if reference_date is None:
         reference_date = datetime.now(timezone.utc).date()
 
-    # First day of the month
+    # Premier jour du mois
     month_start = date(reference_date.year, reference_date.month, 1)
 
-    # First day of the next month (handles Dec → Jan rollover automatically)
+    # Premier jour du mois suivant (gère automatiquement le passage de décembre à janvier)
     if reference_date.month == 12:
         month_end = date(reference_date.year + 1, 1, 1)
     else:

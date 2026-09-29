@@ -1,6 +1,6 @@
 """
-Service layer for organization model preferences.
-Handles business logic for preference management.
+Couche service pour les préférences de modèles des organismes.
+Gère la logique métier de gestion des préférences.
 """
 
 import json
@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 
 class PreferencesService(ServiceBase):
-    """Service for managing organization model preferences."""
+    """Service de gestion des préférences de modèles des organismes."""
 
     def __init__(self):
         super().__init__()
@@ -25,14 +25,14 @@ class PreferencesService(ServiceBase):
 
     async def get_org_preferences(self, org_id: str) -> dict:
         """
-        Get organization's allowed models preference.
+        Récupère la préférence de modèles autorisés de l'organisme.
 
         Args:
-            org_id: Organization ID
+            org_id: ID de l'organisme
 
         Returns:
             dict: {organism_id, allowed_models, created_at, updated_at}
-                 Returns defaults if no preference exists
+                 Renvoie les valeurs par défaut si aucune préférence n'existe
         """
         try:
             pref = self.crud.get_preference(org_id)
@@ -44,9 +44,9 @@ class PreferencesService(ServiceBase):
                     "updated_at": pref.get("updated_at"),
                 }
 
-            # Return defaults if no preference doc exists
+            # Renvoie les valeurs par défaut si aucun document de préférence n'existe
             config = load_model_config()
-            # Flatten defaults from all types
+            # Aplatit les valeurs par défaut de tous les types
             defaults = config.get("defaults", {})
             default_models = []
             for model_list in defaults.values():
@@ -58,22 +58,22 @@ class PreferencesService(ServiceBase):
                 "updated_at": None,
             }
         except (PyMongoError, json.JSONDecodeError, FileNotFoundError) as e:
-            logger.error(f"Error fetching preferences for org {org_id}: {e}")
+            logger.error(f"Erreur lors de la récupération des préférences pour l'organisme {org_id} : {e}")
             raise
 
     async def update_org_preferences(self, org_id: str, allowed_models: list[str]) -> dict:
         """
-        Update allowed models for an organization.
+        Met à jour les modèles autorisés pour un organisme.
 
         Args:
-            org_id: Organization ID
-            allowed_models: List of model IDs allowed for this organization
+            org_id: ID de l'organisme
+            allowed_models: Liste des ID de modèles autorisés pour cet organisme
 
         Returns:
-            dict: Updated preference document
+            dict: Document de préférence mis à jour
 
         Raises:
-            ValueError: If invalid models are provided
+            ValueError: Si des modèles invalides sont fournis
         """
         try:
             config = load_model_config()
@@ -81,7 +81,7 @@ class PreferencesService(ServiceBase):
             for model in config.get("models", []):
                 all_valid_models.add(model["model_id"])
 
-            # If no models in config, try loading from database (for CI/test environments)
+            # Si aucun modèle dans la configuration, tente de charger depuis la base (pour les environnements CI/test)
             if not all_valid_models:
                 try:
                     models_col = self.get_collection("models_config_db")
@@ -90,18 +90,18 @@ class PreferencesService(ServiceBase):
                     for m in models:
                         if m.get("model_id"):
                             all_valid_models.add(m.get("model_id"))
-                    logger.info(f"No models in config, loaded {len(all_valid_models)} active models from DB for validation")
+                    logger.info(f"Aucun modèle dans la configuration, {len(all_valid_models)} modèle(s) actif(s) chargé(s) depuis la base pour validation")
                 except PyMongoError as db_e:
-                    logger.warning(f"Could not load models from DB for validation: {type(db_e).__name__} - {db_e}")
+                    logger.warning(f"Impossible de charger les modèles depuis la base pour validation : {type(db_e).__name__} - {db_e}")
 
             invalid_models = set(allowed_models) - all_valid_models
             if invalid_models:
-                raise ValueError(f"Invalid models: {invalid_models}")
+                raise ValueError(f"Modèles invalides : {invalid_models}")
 
             result = self.crud.create_or_update_preference(org_id, allowed_models)
 
             self.cache.invalidate(org_id)
-            logger.info(f"Updated preferences for org {org_id}: {allowed_models}")
+            logger.info(f"Préférences mises à jour pour l'organisme {org_id} : {allowed_models}")
 
             return {
                 "organism_id": result["organism_id"],
@@ -110,34 +110,34 @@ class PreferencesService(ServiceBase):
                 "updated_at": result.get("updated_at"),
             }
         except PyMongoError as e:
-            logger.error(f"Error updating preferences for org {org_id}: {e}")
+            logger.error(f"Erreur lors de la mise à jour des préférences pour l'organisme {org_id} : {e}")
             raise
 
     async def create_default_preferences(self, org_id: str) -> dict:
         """
-        Create default preference document for new organization.
-        Sets allowed_models to all available models from config.
+        Crée le document de préférence par défaut pour un nouvel organisme.
+        Définit allowed_models sur tous les modèles disponibles depuis la configuration.
 
         Args:
-            org_id: Organization ID
+            org_id: ID de l'organisme
 
         Returns:
-            dict: Created preference document
+            dict: Document de préférence créé
         """
         try:
             config = load_model_config()
-            # Flatten defaults from all types
+            # Aplatit les valeurs par défaut de tous les types
             defaults = config.get("defaults", {})
             default_models = []
             for model_list in defaults.values():
                 default_models.extend(model_list)
 
-            # Create in DB
+            # Crée en base
             result = self.crud.create_or_update_preference(org_id, default_models)
 
-            # Set in cache
+            # Définit en cache
             self.cache.set_allowed_models(org_id, default_models)
-            logger.info(f"Created default preferences for org {org_id}: {default_models}")
+            logger.info(f"Préférences par défaut créées pour l'organisme {org_id} : {default_models}")
 
             return {
                 "organism_id": result["organism_id"],
@@ -146,29 +146,29 @@ class PreferencesService(ServiceBase):
                 "updated_at": result.get("updated_at"),
             }
         except (PyMongoError, json.JSONDecodeError, FileNotFoundError) as e:
-            logger.error(f"Error creating default preferences for org {org_id}: {e}")
+            logger.error(f"Erreur lors de la création des préférences par défaut pour l'organisme {org_id} : {e}")
             raise
 
     async def delete_org_preferences(self, org_id: str) -> bool:
         """
-        Delete preference document for organization.
+        Supprime le document de préférence d'un organisme.
 
         Args:
-            org_id: Organization ID
+            org_id: ID de l'organisme
 
         Returns:
-            bool: True if a document was deleted, False otherwise
+            bool: True si un document a été supprimé, False sinon
         """
         try:
             deleted = self.crud.delete_preference(org_id)
             self.cache.invalidate(org_id)
             if deleted:
-                logger.info(f"Deleted preferences for org {org_id}")
+                logger.info(f"Préférences supprimées pour l'organisme {org_id}")
             return deleted
         except PyMongoError as e:
-            logger.error(f"Error deleting preferences for org {org_id}: {e}")
+            logger.error(f"Erreur lors de la suppression des préférences pour l'organisme {org_id} : {e}")
             return False
 
 
-# Singleton instance
+# Instance singleton
 preferences_service = PreferencesService()

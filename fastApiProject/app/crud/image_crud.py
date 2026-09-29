@@ -35,7 +35,7 @@ class ImageCRUD(BaseCRUD):
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
             return self._serialize_list(list(cursor))
         except PyMongoError as e:
-            logger.error(f"Error fetching images for user: {type(e).__name__}: {e}")
+            logger.error(f"Erreur lors de la récupération des images de l'utilisateur : {type(e).__name__}: {e}")
             return []
 
     def get_image_by_id(self, image_id: str) -> dict | None:
@@ -45,11 +45,11 @@ class ImageCRUD(BaseCRUD):
         try:
             result = self.db.delete_one({"_id": ObjectId(image_id)})
             if result.deleted_count == 1:
-                return {"message": "Image deleted", "deleted_count": 1}
-            return {"message": "Image not found", "deleted_count": 0}
+                return {"message": "Image supprimée", "deleted_count": 1}
+            return {"message": "Image non trouvée", "deleted_count": 0}
         except (InvalidId, ValueError, TypeError) as e:
-            logger.error(f"Invalid image id format: {type(e).__name__}: {e}")
-            return {"message": "Invalid image id format", "deleted_count": 0}
+            logger.error(f"Format d'ID d'image invalide : {type(e).__name__}: {e}")
+            return {"message": "Format d'ID d'image invalide", "deleted_count": 0}
         except PyMongoError as e:
-            logger.error(f"Error deleting image: {type(e).__name__}: {e}")
+            logger.error(f"Erreur lors de la suppression de l'image : {type(e).__name__}: {e}")
             return {"message": str(e), "deleted_count": 0}

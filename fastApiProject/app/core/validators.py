@@ -43,7 +43,7 @@ def validate_password(password: str) -> tuple[bool, str | None]:
     if len(password) > PASSWORD_MAX_LENGTH:
         return False, f"Le mot de passe ne doit pas dépasser {PASSWORD_MAX_LENGTH} caractères"
 
-    # Check for at least one uppercase, lowercase, digit
+    # Vérifie la présence d'au moins une majuscule, une minuscule et un chiffre
     has_upper = False
     for c in password:
         if c.isupper():
@@ -93,7 +93,7 @@ def validate_file_type(filename: str, allowed_types: list[str]) -> bool:
 
     Args:
         filename: Nom du fichier
-        allowed_types: List of allowed MIME types or extensions
+        allowed_types: Liste des types MIME ou extensions autorisés
 
     Returns:
         True si le type est autorisé
@@ -101,14 +101,14 @@ def validate_file_type(filename: str, allowed_types: list[str]) -> bool:
     if not filename:
         return False
 
-    # Get file extension
+    # Récupère l'extension du fichier
     file_ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ""
 
     for allowed in allowed_types:
-        # Check by extension
+        # Vérifie par extension
         if allowed.startswith('.') and file_ext == allowed[1:]:
             return True
-        # Check by MIME type (basic check)
+        # Vérifie par type MIME (contrôle basique)
         if allowed in filename or filename.endswith(allowed.split('/')[-1]):
             return True
 

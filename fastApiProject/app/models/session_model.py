@@ -6,81 +6,81 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 class SessionBase(BaseModel):
     """
-    REFACTORED Session model - Phase 1b Update
+    REFACTORED Session model refactoré
 
-    CHANGES (from previous version):
-    - REMOVED: participants (List[str]) - derive from group_id instead
-    - REMOVED: emails (List[str]) - derive from group_id instead
-    - REINTRODUCED: formateur_id (str) - reference to user._id (required on creation)
-    - UPDATED: formateur_name now Optional, server-side derived from formateur_id user record
-    - ADDED: group_id (required) - single link to group with all members
-    - ADDED: status ("En cours" / "Terminé") - track session lifecycle
-    - UPDATED: end_time now REQUIRED (user-set, not auto-derived), server validates end_time > start_time
-    - ADDED: source_template_id (optional) - reference to SessionTemplate if cloned (immutable)
+    CHANGEMENTS (from previous version):
+    - SUPPRIMÉ: participants (List[str]) : dérivé de group_id à la place
+    - SUPPRIMÉ: emails (List[str]) : dérivé de group_id à la place
+    - RÉINTRODUIT: formateur_id (str) : référence à user._id (requis à la création)
+    - MIS À JOUR: formateur_name maintenant Optionnel, dérivé côté serveur à partir de l'utilisateur formateur_id
+    - AJOUTÉ: group_id (requis) : lien unique vers le groupe avec tous les membres
+    - AJOUTÉ: status ("En cours" / "Terminé") : suivre le cycle de vie de la session
+    - MIS À JOUR: end_time maintenant REQUIS (défini par l'utilisateur, non dérivé automatiquement), le serveur valide end_time > start_time
+    - AJOUTÉ: source_template_id (optionnel) : référence à SessionTemplate si cloné (immuable)
 
     MongoDB collection: session_db
 
-    IMMUTABLE FIELDS (after creation):
+    CHAMPS IMMUTABLES (après création) :
     - session_name
     - group_id
     - formateur_id
-    - formateur_name (frozen at creation time)
+    - formateur_name (figé à la création)
     - organization_id
     - start_time
-    - end_time (frozen at creation time)
-    - model_allocation (frozen at creation time)
-    - source_template_id (frozen at creation time)
+    - end_time (figé à la création)
+    - model_allocation (figé à la création)
+    - source_template_id (figé à la création)
     """
     model_config = ConfigDict(protected_namespaces=())
 
-    session_name: str = Field(..., min_length=1, description="Session name")
-    description: str | None = Field(None, description="Optional session description")
-    start_time: datetime = Field(..., description="Session start timestamp")
-    end_time: datetime = Field(..., description="Session end timestamp (must be > start_time)")
-    formateur_id: str = Field(..., description="Reference to user._id (Formateur role required)")
-    formateur_name: str | None = Field(None, description="Cached trainer display name (server-derived from formateur_id)")
-    organization_id: str = Field(..., description="Organization ID")
-    group_id: str = Field(..., description="Group ID linking to group_db.membres")
+    session_name: str = Field(..., min_length=1, description="Nom de la session")
+    description: str | None = Field(None, description="Description optionnelle de la session")
+    start_time: datetime = Field(..., description="Horodatage de début de la session")
+    end_time: datetime = Field(..., description="Horodatage de fin de la session (doit être > start_time)")
+    formateur_id: str = Field(..., description="Référence à user._id (rôle Formateur requis)")
+    formateur_name: str | None = Field(None, description="Nom affiché du formateur mis en cache (dérivé côté serveur à partir de formateur_id)")
+    organization_id: str = Field(..., description="ID de l'organisation")
+    group_id: str = Field(..., description="ID du groupe lié à group_db.membres")
     model_allocation: list[str] = Field(
         default_factory=list,
-        description="AI model IDs allocated to this session (cumulative across overlapping sessions)"
+        description="IDs des modèles d'IA alloués à cette session (cumulatif pour les sessions qui se chevauchent)"
     )
     source_template_id: str | None = Field(
         None,
-        description="Reference to SessionTemplate._id if cloned from a template (immutable)"
+        description="Référence à SessionTemplate._id si cloné à partir d'un modèle (immuable)"
     )
     status: str = Field(
         default="En cours",
         pattern="^(En cours|Terminé)$",
-        description="Session status: 'En cours' or 'Terminé'"
+        description="Statut de la session : 'En cours' ou 'Terminé'"
     )
 
     @field_validator('group_id')
     def validate_group_id(cls, value):
         """group_id must be non-empty string"""
         if not value or not isinstance(value, str):
-            raise ValueError("group_id must be non-empty string")
+            raise ValueError("group_id doit être une chaîne non vide")
         return value
 
     @field_validator('status')
     def validate_status(cls, value):
-        """Status must be either 'En cours' or 'Terminé'"""
+        """Le statut doit être soit 'En cours' soit 'Terminé'"""
         if value not in ["En cours", "Terminé"]:
-            raise ValueError("Status must be 'En cours' or 'Terminé'")
+            raise ValueError("Le statut doit être 'En cours' ou 'Terminé'")
         return value
 
     @field_validator('start_time', 'end_time')
     def ensure_utc_tzinfo(cls, value):
         """
-        Attach UTC tzinfo to naive datetimes.
+        Attache le tzinfo UTC aux datetimes naïfs.
 
-        MongoDB (pymongo, not tz_aware) returns naive datetimes on read, even
-        though the stored instant is UTC. Without this, Pydantic serializes
-        them with no timezone marker, and the frontend's new Date(...) then
-        misreads the string as local time instead of UTC a confirmed
-        display offset bug (e.g. 11:30 entered, 9:30 shown).
-        Incoming values from JSON already carry a 'Z'/offset and parse as
-        tz-aware, so this is a no-op on creation and only matters on read.
+        MongoDB (pymongo, non tz_aware) renvoie des datetimes naïfs lors de la lecture, même
+        si l'instant stocké est en UTC. Sans cela, Pydantic sérialise
+        ces valeurs sans indicateur de fuseau horaire, et le nouveau Date(...) du frontend
+        interprète alors la chaîne comme heure locale au lieu de UTC, ce qui entraîne un
+        bug d'affichage confirmé (par ex. 11:30 saisi, 9:30 affiché).
+        Les valeurs entrantes depuis JSON portent déjà un 'Z'/offset et sont analysées comme
+        tz-aware, donc c'est une opération nulle lors de la création et ne concerne que la lecture.
         """
         if value and value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
@@ -90,32 +90,32 @@ class SessionBase(BaseModel):
     def validate_end_time_after_start_time(self):
         """end_time must be strictly after start_time"""
         if self.end_time and self.start_time and self.end_time <= self.start_time:
-            raise ValueError(f"end_time ({self.end_time}) must be strictly after start_time ({self.start_time})")
+            raise ValueError(f"end_time ({self.end_time}) doit être strictement après start_time ({self.start_time})")
         return self
 
 
 class SessionCreate(SessionBase):
-    """Model for creating a new session"""
+    """Modèle pour la création d'une nouvelle session"""
 
 
 class SessionDisplay(SessionBase):
-    """Model for API responses - includes _id, with optional legacy fields for backward compatibility"""
+    """Modèle pour les réponses API inclut _id, avec des champs hérités optionnels pour la compatibilité ascendante"""
     id: str = Field(default="", alias="_id")
 
-    # Override required fields to Optional for backward compatibility with legacy documents
+    # Override les champs requis en Optional pour la compatibilité ascendante avec les documents hérités
     formateur_id: str | None = Field(None, description="Reference to user._id (Formateur role required)")
     end_time: datetime | None = Field(None, description="Session end timestamp (must be > start_time)")
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
-        """Convert MongoDB ObjectId to string"""
+        """Converti MongoDB ObjectId en chaîne"""
         if isinstance(value, ObjectId):
             return str(value)
         return value or ""
 
 
 class SessionUpdate(BaseModel):
-    """Model for partial session updates - all fields optional"""
+    """Modèle pour les mises à jour partielles de session - tous les champs sont optionnels"""
     model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=True)
 
     description: str | None = None
@@ -123,7 +123,7 @@ class SessionUpdate(BaseModel):
     end_time: datetime | None = None
     status: str | None = Field(None, pattern="^(En cours|Terminé)$")
 
-    # NOTE: These fields are IMMUTABLE after creation (not fields on this model)
+    # REMARQUE : Ces champs sont IMMUTABLES après la création (ne sont pas des champs de ce modèle)
     # - session_name
     # - group_id
     # - formateur_id
@@ -134,7 +134,7 @@ class SessionUpdate(BaseModel):
 
 
 class SessionInDB(SessionBase):
-    """Model for sessions in database with timestamps"""
+    """Modèle pour les sessions dans la base de données avec des horodatages"""
     id: str | None = Field(None, alias="_id")
     created_at: datetime
     updated_at: datetime

@@ -1,11 +1,11 @@
 """
-Centralized error handling and response formatting for the FastAPI application.
+Gestion centralisée des erreurs et mise en forme des réponses pour l'application FastAPI.
 
-This module provides consistent error handling across all endpoints, ensuring:
-- Detailed logging for debugging
-- Safe, generic error messages for clients
-- Prevention of information leaks
-- Standardized error response format
+Ce module fournit une gestion des erreurs cohérente sur tous les endpoints, garantissant :
+- Une journalisation détaillée pour le débogage
+- Des messages d'erreur sûrs et génériques pour les clients
+- La prévention des fuites d'information
+- Un format de réponse d'erreur standardisé
 """
 
 from typing import Any
@@ -20,7 +20,7 @@ logger = get_logger(__name__)
 
 
 class ErrorResponse:
-    """Standardized error response format for API clients."""
+    """Format de réponse d'erreur standardisé pour les clients de l'API."""
 
     @staticmethod
     def format(
@@ -31,17 +31,17 @@ class ErrorResponse:
         additional_info: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         """
-        Format an error response.
+        Formate une réponse d'erreur.
 
         Args:
-            error_type: Type of error (e.g., 'validation_error', 'not_found')
-            message: User-friendly error message
-            status_code: HTTP status code
-            request_id: Optional request ID for tracking
-            additional_info: Optional additional context for client
+            error_type: Type d'erreur (ex. : 'validation_error', 'not_found')
+            message: Message d'erreur convivial pour l'utilisateur
+            status_code: Code de statut HTTP
+            request_id: ID de requête optionnel pour le suivi
+            additional_info: Contexte supplémentaire optionnel pour le client
 
         Returns:
-            Formatted error response dictionary
+            Dictionnaire de réponse d'erreur formaté
         """
         response = {
             "error": error_type,
@@ -60,20 +60,20 @@ class ErrorResponse:
 
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
     """
-    Global exception handler for AppException and its subclasses.
+    Gestionnaire d'exceptions global pour AppException et ses sous-classes.
 
-    Logs detailed error information internally while returning a safe
-    user-friendly message to the client.
+    Journalise les informations d'erreur détaillées en interne tout en renvoyant
+    un message sûr et convivial au client.
     """
     request_id = request.headers.get("X-Request-ID", "unknown")
 
-    # Log full details internally for debugging
+    # Journalise tous les détails en interne pour le débogage
     logger.error(
-        f"Application error [request_id={request_id}]: {exc.log_details}",
+        f"Erreur applicative [request_id={request_id}] : {exc.log_details}",
         exc_info=None
     )
 
-    # Return safe response to client
+    # Renvoie une réponse sûre au client
     error_response = ErrorResponse.format(
         error_type=exc.__class__.__name__,
         message=exc.message,
@@ -92,26 +92,26 @@ async def validation_exception_handler(
     exc: RequestValidationError
 ) -> JSONResponse:
     """
-    Handler for Pydantic validation errors.
+    Gestionnaire pour les erreurs de validation Pydantic.
 
-    Extracts relevant validation information without exposing
-    internal structure or sensitive data.
+    Extrait les informations de validation pertinentes sans exposer
+    la structure interne ni de données sensibles.
     """
     request_id = request.headers.get("X-Request-ID", "unknown")
 
-    # Log detailed validation errors
+    # Journalise les erreurs de validation détaillées
     logger.error(
-        f"Validation error [request_id={request_id}]: {len(exc.errors())} error(s) in request on {request.url.path}"
+        f"Erreur de validation [request_id={request_id}] : {len(exc.errors())} erreur(s) dans la requête sur {request.url.path}"
     )
 
-    # Extract field errors for client response
+    # Extrait les erreurs de champ pour la réponse au client
     field_errors = []
     for error in exc.errors():
         logger.error(
-            f"Validation field error: loc={error['loc']} msg={error['msg']} type={error['type']}"
+            f"Erreur de validation de champ : loc={error['loc']} msg={error['msg']} type={error['type']}"
         )
 
-        # Build user-friendly field error
+        # Construit une erreur de champ conviviale
         loc_parts = []
         for loc in error['loc']:
             loc_parts.append(str(loc))
@@ -122,10 +122,10 @@ async def validation_exception_handler(
             "type": error['type']
         })
 
-    # Return response with field-level details
+    # Renvoie la réponse avec les détails au niveau des champs
     error_response = ErrorResponse.format(
         error_type="validation_error",
-        message=f"Invalid request: {len(exc.errors())} validation error(s)",
+        message=f"Requête invalide : {len(exc.errors())} erreur(s) de validation",
         status_code=422,
         request_id=request_id,
         additional_info={"errors": field_errors}
@@ -139,49 +139,49 @@ async def validation_exception_handler(
 
 def log_security_event(event_type: str, user_identifier: str, **details):
     """
-    Log security-relevant events without exposing sensitive information.
+    Journalise les événements liés à la sécurité sans exposer d'informations sensibles.
 
     Args:
-        event_type: Type of security event (e.g., 'failed_login', 'unauthorized_access')
-        user_identifier: User identifier (email, username, or ID)
-        **details: Additional non-sensitive context about the event
+        event_type: Type d'événement de sécurité (ex. : 'failed_login', 'unauthorized_access')
+        user_identifier: Identifiant de l'utilisateur (email, nom d'utilisateur ou ID)
+        **details: Contexte supplémentaire non sensible sur l'événement
     """
     detail_parts = []
     for k, v in details.items():
         detail_parts.append(f"{k}={v}")
     logger.warning(
-        f"Security event [{event_type}]: user_id_hash={hash(user_identifier) % 10000} | {' | '.join(detail_parts)}"
+        f"Événement de sécurité [{event_type}] : user_id_hash={hash(user_identifier) % 10000} | {' | '.join(detail_parts)}"
     )
 
 
 def log_database_error(operation: str, collection: str, **context):
     """
-    Log database errors with context for debugging.
+    Journalise les erreurs de base de données avec du contexte pour le débogage.
 
-    Avoids logging actual data, only logs operation and context.
+    Évite de journaliser les données réelles, ne journalise que l'opération et le contexte.
 
     Args:
-        operation: Type of operation (e.g., 'insert', 'find', 'update')
-        collection: Collection name
-        **context: Additional context (timestamps, counts, etc.)
+        operation: Type d'opération (ex. : 'insert', 'find', 'update')
+        collection: Nom de la collection
+        **context: Contexte supplémentaire (horodatages, compteurs, etc.)
     """
     context_parts = []
     for k, v in context.items():
         context_parts.append(f"{k}={v}")
     logger.error(
-        f"Database error: operation={operation}, collection={collection} | {' | '.join(context_parts)}"
+        f"Erreur de base de données : opération={operation}, collection={collection} | {' | '.join(context_parts)}"
     )
 
 
 def log_file_operation(operation: str, filename: str | None = None, size: int | None = None, **context):
     """
-    Log file operations safely.
+    Journalise les opérations sur fichier en toute sécurité.
 
     Args:
-        operation: Type of operation (e.g., 'upload', 'parse', 'process')
-        filename: Original filename (sanitized)
-        size: File size in bytes
-        **context: Additional context
+        operation: Type d'opération (ex. : 'upload', 'parse', 'process')
+        filename: Nom de fichier d'origine (nettoyé)
+        size: Taille du fichier en octets
+        **context: Contexte supplémentaire
     """
     sanitized_filename = filename.split('\\')[-1].split('/')[-1] if filename else "unknown"
     log_parts = [f"operation={operation}", f"filename={sanitized_filename}"]
@@ -192,10 +192,10 @@ def log_file_operation(operation: str, filename: str | None = None, size: int | 
     for k, v in context.items():
         log_parts.append(f"{k}={v}")
 
-    logger.info(f"File operation: {' | '.join(log_parts)}")
+    logger.info(f"Opération sur fichier : {' | '.join(log_parts)}")
 
 
-# Mapping of error types to appropriate response status codes
+# Correspondance entre types d'erreur et codes de statut de réponse appropriés
 ERROR_STATUS_CODES = {
     "validation": 400,
     "authentication": 401,

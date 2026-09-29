@@ -7,7 +7,7 @@ from pydantic_core import core_schema
 
 class PyObjectId(ObjectId):
     """
-    Custom type to handle MongoDB ObjectId validation and serialization in Pydantic 2.
+    Type personnalisé pour gérer la validation et la sérialisation de l'ObjectId MongoDB dans Pydantic 2.
     """
     @classmethod
     def __get_pydantic_core_schema__(
@@ -26,7 +26,7 @@ class PyObjectId(ObjectId):
 
     @classmethod
     def __get_pydantic_json_schema__(cls, core_schema, handler):
-        # For OpenAPI/JSON Schema generation
+        # Pour la génération du schéma OpenAPI/JSON
         return {'type': 'string'}
 
 class CommentModel(BaseModel):
@@ -36,15 +36,15 @@ class CommentModel(BaseModel):
     )
 
     id: PyObjectId | None = Field(None, alias="_id")
-    user_email: str | None = Field(None, description="Email of the user who wrote the comment")
-    organism_id: str = Field(..., description="Organization ID")
-    titre: str = Field(..., min_length=1, max_length=100, description="Comment title")
-    rating: int = Field(..., ge=1, le=5, description="Rating from 1 (lowest) to 5 (highest)")
-    contenu: str = Field(..., min_length=1, description="Body of the comment")
+    user_email: str | None = Field(None, description="Email de l'utilisateur ayant écrit le commentaire")
+    organism_id: str = Field(..., description="ID de l'organisme")
+    titre: str = Field(..., min_length=1, max_length=100, description="Titre du commentaire")
+    rating: int = Field(..., ge=1, le=5, description="Note de 1 (la plus basse) à 5 (la plus haute)")
+    contenu: str = Field(..., min_length=1, description="Corps du commentaire")
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
-        """Ensure organism_id is string"""
+        """S'assure que organism_id est une chaîne"""
         if isinstance(value, ObjectId):
             return str(value)
         return value
@@ -53,12 +53,12 @@ class CommentModel(BaseModel):
 class CommentModelDisplay(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str = Field(..., alias="_id", description="MongoDB document ID")
-    user_email: str | None = Field(None, description="Email of the comment author")
-    organism_id: str = Field(..., description="Organization ID")
-    titre: str = Field(..., description="Comment title")
-    rating: int = Field(..., description="Rating from 1 to 5")
-    contenu: str = Field(..., description="Body of the comment")
+    id: str = Field(..., alias="_id", description="ID du document MongoDB")
+    user_email: str | None = Field(None, description="Email de l'auteur du commentaire")
+    organism_id: str = Field(..., description="ID de l'organisme")
+    titre: str = Field(..., description="Titre du commentaire")
+    rating: int = Field(..., description="Note de 1 à 5")
+    contenu: str = Field(..., description="Corps du commentaire")
 
     @field_validator('id', mode='before')
     @classmethod

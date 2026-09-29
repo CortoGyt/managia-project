@@ -1,22 +1,22 @@
 """
-Audit logging constants and utilities for compliance-critical write operations.
+Constantes et utilitaires de journalisation d'audit pour les opérations d'écriture critiques pour la conformité.
 
-Phase 6B Scope: 20 audit points across 5 categories
-- Authentication (3): login success/failure, logout
-- User Management (4): create, update, delete, password reset
-- Organisme Management (8): CRUD + admin assignment + group management
-- CSV Import (3): confirm, errors
-- Admin Operations (2): model toggle
+Périmètre phase 6B : 20 points d'audit répartis en 5 catégories
+- Authentification (3) : connexion réussie/échouée, déconnexion
+- Gestion des utilisateurs (4) : création, mise à jour, suppression, réinitialisation du mot de passe
+- Gestion des organismes (8) : CRUD + assignation d'admin + gestion des groupes
+- Import CSV (3) : confirmation, erreurs
+- Opérations admin (2) : bascule de modèle
 
-Out of Scope (future phases):
-- Session management (operational, not compliance)
-- Content generation (not write operations)
-- Comments (low value)
-- Read operations, internal cache operations
+Hors périmètre (phases futures) :
+- Gestion des sessions (opérationnel, pas de la conformité)
+- Génération de contenu (pas des opérations d'écriture)
+- Commentaires (faible valeur)
+- Opérations de lecture, opérations de cache internes
 
-Pattern: [AUDIT] {ACTION} | Actor: {actor} | Target: {target} | Org: {org_id} | Details: {details} | Result: {result}
+Motif : [AUDIT] {ACTION} | Acteur : {actor} | Cible : {target} | Organisme : {org_id} | Détails : {details} | Résultat : {result}
 
-Security: Never log passwords, tokens, or sensitive content.
+Sécurité : ne jamais journaliser les mots de passe, jetons ou contenus sensibles.
 """
 
 from enum import Enum
@@ -24,20 +24,20 @@ from typing import Any
 
 
 class AuditAction(str, Enum):
-    """Enumeration of auditable actions (Phase 6B scope: compliance-critical write operations)."""
+    """Énumération des actions auditables (périmètre phase 6B : opérations d'écriture critiques pour la conformité)."""
 
-    # AUTHENTICATION (3)
+    # AUTHENTIFICATION (3)
     USER_LOGIN = "USER_LOGIN"
     USER_LOGIN_FAILED = "USER_LOGIN_FAILED"
     USER_LOGOUT = "USER_LOGOUT"
 
-    # USER MANAGEMENT (4)
+    # GESTION DES UTILISATEURS (4)
     USER_CREATE = "USER_CREATE"
     USER_UPDATE = "USER_UPDATE"
     USER_DELETE = "USER_DELETE"
     USER_PASSWORD_RESET = "USER_PASSWORD_RESET"
 
-    # ORGANISME MANAGEMENT (8)
+    # GESTION DES ORGANISMES (8)
     ORGANISME_CREATE = "ORGANISME_CREATE"
     ORGANISME_UPDATE = "ORGANISME_UPDATE"
     ORGANISME_DELETE = "ORGANISME_DELETE"
@@ -47,20 +47,20 @@ class AuditAction(str, Enum):
     ORGANISME_GROUP_ADD = "ORGANISME_GROUP_ADD"
     ORGANISME_GROUP_DELETE = "ORGANISME_GROUP_DELETE"
 
-    # CSV IMPORT (4)
+    # IMPORT CSV (4)
     CSV_IMPORT_PROCESS = "CSV_IMPORT_PROCESS"
     CSV_IMPORT_CONFIRM = "CSV_IMPORT_CONFIRM"
     CSV_IMPORT_ERROR = "CSV_IMPORT_ERROR"
 
-    # ADMIN OPERATIONS (2)
+    # OPÉRATIONS ADMIN (2)
     ADMIN_MODEL_TOGGLE = "ADMIN_MODEL_TOGGLE"
 
 
 class AuditResult(str, Enum):
-    """Result status for audit events."""
+    """Statut de résultat pour les événements d'audit."""
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
-    PARTIAL = "PARTIAL"  # For operations with partial success (e.g., CSV with some errors)
+    PARTIAL = "PARTIAL"  # Pour les opérations partiellement réussies (ex. : CSV avec quelques erreurs)
 
 
 def build_audit_log(
@@ -73,19 +73,19 @@ def build_audit_log(
     error_reason: str | None = None,
 ) -> str:
     """
-    Build structured audit log message.
+    Construit un message de journal d'audit structuré.
 
     Args:
-        action: AuditAction enum value
-        actor_email: Email of user performing action
-        target: Target of action (email, ID, name) - optional
-        org_id: Organisation ID - optional but recommended
-        details: Additional context dict (count, fields changed, etc.)
-        result: SUCCESS, FAILURE, or PARTIAL
-        error_reason: Human-readable error reason (for failures)
+        action: Valeur de l'énumération AuditAction
+        actor_email: Email de l'utilisateur effectuant l'action
+        target: Cible de l'action (email, ID, nom) - optionnel
+        org_id: ID de l'organisme - optionnel mais recommandé
+        details: Dict de contexte supplémentaire (nombre, champs modifiés, etc.)
+        result: SUCCESS, FAILURE ou PARTIAL
+        error_reason: Motif d'erreur lisible (pour les échecs)
 
     Returns:
-        str: Formatted audit log message suitable for logging
+        str: Message de journal d'audit formaté, prêt à être journalisé
 
     Example:
         log_msg = build_audit_log(
@@ -101,22 +101,22 @@ def build_audit_log(
     parts = [f"[AUDIT] {action.value}"]
 
     if actor_email:
-        parts.append(f"Actor: {actor_email}")
+        parts.append(f"Acteur : {actor_email}")
 
     if target:
-        parts.append(f"Target: {target}")
+        parts.append(f"Cible : {target}")
 
     if org_id:
-        parts.append(f"Org: {org_id}")
+        parts.append(f"Organisme : {org_id}")
 
     if details:
-        # Format details dict as key=value pairs
+        # Formate le dict details en paires clé=valeur
         detail_str = " | ".join([f"{k}={v}" for k, v in details.items()])
-        parts.append(f"Details: {detail_str}")
+        parts.append(f"Détails : {detail_str}")
 
     if error_reason and result == AuditResult.FAILURE:
-        parts.append(f"Error: {error_reason}")
+        parts.append(f"Erreur : {error_reason}")
 
-    parts.append(f"Result: {result.value}")
+    parts.append(f"Résultat : {result.value}")
 
     return " | ".join(parts)

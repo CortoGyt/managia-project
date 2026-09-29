@@ -11,9 +11,9 @@ class GroupBase(BaseModel):
     MongoDB collection: group_db
 
     Attributes:
-    - name: Readable group name (e.g., "Promo 2026 - Data Science")
-    - organism_id: Organization reference
-    - membres: List of user IDs (strings) in this group
+    - nom: Nom lisible du groupe (par exemple, "Promo 2026 - Data Science")
+    - organism_id: Référence de l'organisation
+    - membres: Liste des identifiants d'utilisateurs (chaînes) dans ce groupe
     """
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
@@ -23,14 +23,14 @@ class GroupBase(BaseModel):
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
-        """Ensure organization_id is string"""
+        """Assure que organization_id est une string"""
         if isinstance(value, ObjectId):
             return str(value)
         return value
 
     @field_validator('membres', mode='before')
     def validate_membres(cls, value):
-        """Ensure all membres are strings"""
+        """Assure que tous les membres sont des strings"""
         if value is None:
             return []
         if isinstance(value, list):
@@ -45,13 +45,13 @@ class GroupBase(BaseModel):
 
 
 class GroupCreate(BaseModel):
-    """Model for creating a new group"""
+    """Modèle pour créer un nouveau groupe"""
     name: str = Field(..., min_length=1, description="Group name")
     organism_id: str = Field(..., description="Organization ID")
 
 
 class GroupDisplay(GroupBase):
-    """Model for API responses"""
+    """Modèle pour les réponses de l'API"""
     id: str | None = Field(default=None, alias="_id")
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -65,13 +65,13 @@ class GroupDisplay(GroupBase):
     @field_validator('created_at', 'updated_at')
     def ensure_utc_tzinfo(cls, value):
         """
-        Attach UTC tzinfo to naive datetimes.
+        Attache le tzinfo UTC aux datetimes naïfs.
 
-        tz_aware=True on the Mongo client fixes reads (GET /groups/all), but
-        create_group returns the in-memory dict it just built (never re-read
-        from Mongo), so its datetime.now(timezone.utc) value stays naive there
-        confirmed empirically: POST /groups/create response had no 'Z',
-        GET /groups/all right after did. Same fix as SessionBase.
+        tz_aware=True sur le client Mongo corrige les lectures (GET /groups/all), mais
+        create_group renvoie le dict en mémoire qu'il vient de construire (jamais relu
+        depuis Mongo), donc sa valeur datetime.now(timezone.utc) reste naïve là-bas
+        confirmé empiriquement : la réponse POST /groups/create n'avait pas de 'Z',
+        GET /groups/all juste après l'avait. Même correction que SessionBase.
         """
         if value and value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
@@ -79,7 +79,7 @@ class GroupDisplay(GroupBase):
 
 
 class GroupUpdate(BaseModel):
-    """Model for partial group updates"""
+    """Modèle pour les mises à jour partielles d'un groupe"""
     model_config = ConfigDict(extra='forbid')
 
     name: str | None = Field(None, min_length=1)
@@ -101,7 +101,7 @@ class GroupUpdate(BaseModel):
 
 
 class GroupInDB(GroupBase):
-    """Model for groups as stored in database"""
+    """Modèle pour les groupes tels qu'ils sont stockés dans la base de données"""
     id: str | None = Field(None, alias="_id")
     created_at: datetime
     updated_at: datetime

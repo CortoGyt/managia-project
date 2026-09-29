@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class LigneFacture(BaseModel):
-    """Model for a single invoice line item."""
+    """Modèle pour une ligne de facture."""
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -19,7 +19,7 @@ class LigneFacture(BaseModel):
 
 
 class FactureCreate(BaseModel):
-    """Request model for creating an invoice."""
+    """Modèle de requête pour créer une facture."""
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -39,7 +39,7 @@ class FactureCreate(BaseModel):
 
 
 class FactureDisplay(BaseModel):
-    """Invoice model for API responses."""
+    """Modèle de facture pour les réponses de l'API."""
     model_config = ConfigDict(populate_by_name=True)
     numero: str
     emetteur_id: str

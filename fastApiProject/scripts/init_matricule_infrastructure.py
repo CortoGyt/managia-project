@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-Initialize MongoDB indexes and data structures for matricule generation.
+Initialise les indexes MongoDB et les structures de données pour la génération des matricules.
 
-This script ensures:
-1. Unique index on organismes_db.org_code (to guarantee one code per org)
-2. counters_db exists and is ready for atomic increments
+Ce script assure :
+1. Index unique sur organismes_db.org_code (pour garantir un code par organisation)
+2. counters_db existe et est prêt pour les incréments atomiques
 
-Run this after schema changes and before deploying to production.
-Usage: python3 scripts/init_matricule_infrastructure.py
+Exécutez ceci après les modifications du schéma et avant le déploiement en production.
+Utilisation : python3 scripts/init_matricule_infrastructure.py
 """
 
 import sys
 from pathlib import Path
 
-# Add parent directory to path for imports
+# Ajoute le répertoire parent au chemin pour les imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.connector.connectorBDD import MongoAccess
@@ -25,12 +25,12 @@ logger = get_logger(__name__)
 
 
 def create_indexes():
-    """Create required indexes for matricule infrastructure."""
+    """Crée les indexes requis pour l'infrastructure des matricules."""
     mongo = MongoAccess()
 
-    logger.info("Initializing matricule infrastructure indexes")
+    logger.info("Initialisation des indexes de l'infrastructure des matricules")
 
-    # Index 1: Unique index on org_code
+    # Index 1: index unique sur org_code
     try:
         organismes_col = mongo.db["organismes_db"]
         result = organismes_col.create_index(
@@ -38,41 +38,41 @@ def create_indexes():
             unique=True,
             name="unique_org_code"
         )
-        logger.info(f"Created unique index on organismes_db.org_code: {result}")
+        logger.info(f"Création de l'index unique sur organismes_db.org_code: {result}")
     except OperationFailure as e:
         if "already exists" in str(e):
-            logger.info("Index already exists on organismes_db.org_code")
+            logger.info("L'index existe déjà sur organismes_db.org_code")
         else:
-            logger.error(f"Error creating index on organismes_db.org_code: {e}")
+            logger.error(f"Erreur lors de la création de l'index sur organismes_db.org_code: {e}")
             raise
     except PyMongoError as e:
-        logger.error(f"Error creating index on organismes_db.org_code: {e}")
+        logger.error(f"Erreur lors de la création de l'index sur organismes_db.org_code: {e}")
         raise
 
-    # Index 2: Index on counters_db for fast lookup
+    # Index 2: Index sur counters_db pour un accès rapide
     try:
         counters_col = mongo.db["counters_db"]
         result = counters_col.create_index(
             [("org_code", ASCENDING), ("initials", ASCENDING)],
             name="org_code_initials_idx"
         )
-        logger.info(f"Created index on counters_db (org_code, initials): {result}")
+        logger.info(f"Création de l'index sur counters_db (org_code, initials): {result}")
     except OperationFailure as e:
         if "already exists" in str(e):
-            logger.info("Index already exists on counters_db")
+            logger.info("L'index existe déjà sur counters_db")
         else:
-            logger.error(f"Error creating index on counters_db: {e}")
+            logger.error(f"Erreur lors de la création de l'index sur counters_db: {e}")
             raise
     except PyMongoError as e:
-        logger.error(f"Error creating index on counters_db: {e}")
+        logger.error(f"Erreur lors de la création de l'index sur counters_db: {e}")
         raise
 
-    logger.info("Matricule infrastructure initialization complete")
+    logger.info("Initialisation de l'infrastructure des matricules terminée")
 
 
 if __name__ == "__main__":
     try:
         create_indexes()
     except Exception as e:  # noqa: BLE001
-        logger.error(f"FATAL: Initialization failed: {e}")
+        logger.error(f"FATAL : L'initialisation a échoué : {e}")
         sys.exit(1)

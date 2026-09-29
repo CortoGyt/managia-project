@@ -93,7 +93,7 @@ class TestGetAllModels:
         with pytest.raises(AppException) as exc_info:
             service.get_all_models()
 
-        assert "Failed to fetch models" in exc_info.value.message
+        assert "Échec de la récupération des modèles" in exc_info.value.message
 
 
 class TestToggleModel:
@@ -132,7 +132,7 @@ class TestToggleModel:
         with pytest.raises(ValidationException) as exc_info:
             service.toggle_model("invalid-id", True)
 
-        assert "not found" in exc_info.value.message
+        assert "introuvable" in exc_info.value.message
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_toggle_model_db_update_fails(self, mock_crud_class, service):
@@ -148,7 +148,7 @@ class TestToggleModel:
         with pytest.raises(AppException) as exc_info:
             service.toggle_model("gpt-4o-mini", False)
 
-        assert "failed" in exc_info.value.message.lower()
+        assert "échec" in exc_info.value.message.lower()
 
     @patch("app.services.models_config_service.ModelCRUD")
     @patch.object(ModelsConfigService, "_update_json_config")
@@ -171,7 +171,7 @@ class TestToggleModel:
         with pytest.raises(AppException) as exc_info:
             service.toggle_model("gpt-4o-mini", False)
 
-        assert "configuration file" in exc_info.value.message.lower()
+        assert "fichier de configuration" in exc_info.value.message.lower()
 
 
 class TestUpdateJsonConfig:
@@ -206,7 +206,7 @@ class TestUpdateJsonConfig:
             with pytest.raises(AppException) as exc_info:
                 service._update_json_config("gpt-4o-mini", False)
 
-            assert "Configuration file not found" in exc_info.value.message
+            assert "Fichier de configuration introuvable" in exc_info.value.message
 
     def test_update_json_config_model_not_in_file(self, service):
         """Test when model_id not in JSON."""
@@ -221,7 +221,7 @@ class TestUpdateJsonConfig:
                 with pytest.raises(ValidationException) as exc_info:
                     service._update_json_config("gpt-4o-mini", False)
 
-                assert "not found in config file" in exc_info.value.message
+                assert "introuvable dans le fichier de configuration" in exc_info.value.message
         finally:
             os.unlink(temp_path)
 
@@ -236,7 +236,7 @@ class TestUpdateJsonConfig:
                 with pytest.raises(AppException) as exc_info:
                     service._update_json_config("gpt-4o-mini", False)
 
-                assert "Invalid configuration file format" in exc_info.value.message
+                assert "Format de fichier de configuration invalide" in exc_info.value.message
         finally:
             os.unlink(temp_path)
 
@@ -263,7 +263,7 @@ class TestTriggerSync:
         with pytest.raises(AppException) as exc_info:
             service._trigger_sync()
 
-        assert "Sync script not found" in exc_info.value.message
+        assert "Script de synchronisation introuvable" in exc_info.value.message
 
     @patch("app.services.models_config_service.subprocess.run")
     def test_trigger_sync_script_fails(self, mock_run, service):
@@ -289,7 +289,7 @@ class TestTriggerSync:
         with pytest.raises(AppException) as exc_info:
             service._trigger_sync()
 
-        assert "timed out" in exc_info.value.message.lower()
+        assert "a expiré" in exc_info.value.message.lower()
 
 
 class TestFormatModel:

@@ -4,18 +4,18 @@ from pydantic import BaseModel, Field
 
 
 class UsageStats(BaseModel):
-    id: str = Field(..., description="MongoDB document ID")
-    type: str = Field(..., description="Type of AI request: 'text', 'image', or 'video'")
-    modelused: str = Field(..., description="Identifier of the model used")
-    prompt: str = Field(..., description="The user's prompt text")
-    tokens_in: int = Field(0, description="Number of input tokens consumed")
-    tokens_out: int = Field(0, description="Number of output tokens generated")
-    total_tokens: int = Field(0, description="Total tokens consumed")
-    cost: float = Field(..., description="Cost of the request in USD")
-    created_at: datetime = Field(..., description="Timestamp of the request")
+    id: str = Field(..., description="ID de document MongoDB")
+    type: str = Field(..., description="Type de requête IA : 'text', 'image' ou 'video'")
+    modelused: str = Field(..., description="Identifiant du modèle utilisé")
+    prompt: str = Field(..., description="Texte du prompt de l'utilisateur")
+    tokens_in: int = Field(0, description="Nombre de tokens d'entrée consommés")
+    tokens_out: int = Field(0, description="Nombre de tokens de sortie générés")
+    total_tokens: int = Field(0, description="Total des tokens consommés")
+    cost: float = Field(..., description="Coût de la requête en USD")
+    created_at: datetime = Field(..., description="Horodatage de la requête")
 
 
 class UserGlobalUsage(BaseModel):
-    total_cost: float = Field(..., description="Total cost across all requests in USD")
-    total_requests: int = Field(..., description="Total number of AI requests made")
-    details: list[UsageStats] = Field(..., description="Per-request breakdown")
+    total_cost: float = Field(..., description="Coût total de toutes les requêtes en USD")
+    total_requests: int = Field(..., description="Nombre total de requêtes IA effectuées")
+    details: list[UsageStats] = Field(..., description="Répartition par requête")

@@ -1,15 +1,15 @@
 #!/bin/bash
 
-set -e  # Exit immediately on any error
+set -e  # Quittez immédiatement en cas d'erreur
 
-# Wait for MongoDB to be ready
-echo "Waiting for MongoDB to be ready..."
+# Attendre que MongoDB soit prêt
+echo "Attendre que MongoDB soit prêt..."
 sleep 5
 
-# Initialize replica set
-echo "Initializing MongoDB replica set..."
+# Initialise le replica set
+echo "Initialisation du replica set MongoDB..."
 
-# Capture output to check for "already initialized" error
+# Capturer la sortie pour vérifier l'erreur « déjà initialisé »
 output=$(mongosh --eval "
   rs.initiate({
     _id: 'rs0',
@@ -18,23 +18,23 @@ output=$(mongosh --eval "
     ]
   })
 " --authenticationDatabase admin -u "${MONGO_USERNAME}" -p "${MONGO_PASSWORD}" mongodb://mongodb:27017 2>&1) || {
-    # mongosh failed; check if it's the "already initialized" case
+    # mongosh a échoué, vérifier s'il s'agit du cas « déjà initialisé »
     if echo "$output" | grep -q "already initialized"; then
-        echo "Replica set already initialized (idempotent restart detected)"
-        echo "Replica set initialized successfully"
+        echo "Replica set déjà initialisé (redémarrage idempotent détecté)"
+        echo "Replica set initialisé avec succès"
         exit 0
     else
-        echo "ERROR: Failed to initialize replica set"
-        echo "mongosh output: $output"
+        echo "ERREUR: Impossible d'initialiser le replica set"
+        echo "Sortie mongosh: $output"
         exit 1
     fi
 }
 
-# Success case (no error from mongosh)
-echo "Replica set initialization output: $output"
+# Cas de succès (pas d'erreur de mongosh)
+echo "Sortie d'initialisation du replica set: $output"
 
-# Wait for replica set to stabilize
+# Attendre la stabilisation du replica set
 sleep 2
 
-echo "Replica set initialized successfully"
+echo "Replica set initialisé avec succès"
 exit 0

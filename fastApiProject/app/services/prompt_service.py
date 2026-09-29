@@ -14,14 +14,14 @@ from pymongo.errors import PyMongoError
 logger = get_logger(__name__)
 
 class PromptService(ServiceBase):
-    """Prompt service for LLM interactions and comparisons.
+    """Prompt service pour les interactions et comparaisons LLM.
 
-    REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+    REFACTORISÉ : étend ServiceBase pour un accès cohérent à MongoDB.
 
-    Direct DB access (create_prompt, create_comparison):
-    - Uses self.crud.db.insert_one() because PromptCRUD doesn't have create methods
-    - Simple document inserts don't require CRUD abstraction overhead
-    - Documents are built programmatically, not from user models
+    Accès direct à la base de données (create_prompt, create_comparison) :
+    - Utilise self.crud.db.insert_one() car PromptCRUD n'a pas de méthodes de création
+    - Les insertions simples de documents ne nécessitent pas la surcharge de l'abstraction CRUD
+    - Les documents sont construits de manière programmatique, pas à partir de modèles utilisateur
     """
     def __init__(self, eden_client: EdenAIClient):
         super().__init__()
@@ -31,34 +31,34 @@ class PromptService(ServiceBase):
         self._encoding = tiktoken.get_encoding("cl100k_base")
 
     def _count_tokens(self, text: str) -> int:
-        """Simple token count using tiktoken, fallback to word count."""
+        """Comptage simple des tokens utilisant tiktoken, retour au comptage des mots en cas d'échec."""
         try:
             return len(self._encoding.encode(text))
         except (AttributeError, TypeError, ImportError) as e:
-            logger.warning(f"tiktoken failed: {type(e).__name__} - {e}. Falling back to word count.")
+            logger.warning(f"tiktoken a échoué : {type(e).__name__} - {e}. Retour au comptage des mots.")
             return len(text.split())
 
     def _validate_prompt_length(self, user_prompt: str) -> int:
         """
-        Reject prompts over MAX_PROMPT_TOKENS before any external API call.
-        Returns tokens_in so callers don't have to count twice.
+        Rejette les prompts dépassant MAX_PROMPT_TOKENS avant tout appel à une API externe.
+        Retourne tokens_in pour que les appelants n'aient pas à compter deux fois.
         """
         tokens_in = self._count_tokens(user_prompt)
         if tokens_in > MAX_PROMPT_TOKENS:
             raise HTTPException(
                 status_code=413,
-                detail=f"Prompt too long: {tokens_in} tokens (max {MAX_PROMPT_TOKENS})"
+                detail=f"Prompt trop long : {tokens_in} tokens (max {MAX_PROMPT_TOKENS})"
             )
         return tokens_in
 
     async def _process_file(self, file: UploadFile | None) -> dict[str, Any]:
-        """Encode file as base64 for Vision models."""
+        """Encode le fichier en base64 pour les modèles Vision."""
         if file:
             content = await file.read()
             if len(content) > MAX_FILE_SIZE_BYTES:
                 raise HTTPException(
                     status_code=413,
-                    detail=f"File size exceeds maximum allowed ({MAX_FILE_SIZE_MB}MB)"
+                    detail=f"La taille du fichier dépasse le maximum autorisé ({MAX_FILE_SIZE_MB}Mo)"
                 )
             return {
                 "image_base64": base64.b64encode(content).decode("utf-8"),
@@ -74,18 +74,18 @@ class PromptService(ServiceBase):
         page: str,
         file: UploadFile | None = None
     ) -> dict[str, Any]:
-        """Full cycle: File -> EdenAI -> Tokens -> MongoDB."""
+        """Cycle complet : fichier -> EdenAI -> tokens -> MongoDB."""
         tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
 
-        logger.info(f"[PromptService.create_prompt] Model: {model_instance.model}, Page: {page}")
+        logger.info(f"[PromptService.create_prompt] Modèle : {model_instance.model}, Page : {page}")
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
-        logger.info(f"[EdenAI Response] {model_instance.model}: {eden_res}")
+        logger.info(f"[Réponse EdenAI] {model_instance.model} : {eden_res}")
 
         generated_response = eden_res.get("generated_response", "")
         tokens_out = self._count_tokens(generated_response)
 
-        logger.info(f"[OK] [Token Count] in={tokens_in}, out={tokens_out}, response_len={len(generated_response)}")
+        logger.info(f"[OK] [Comptage des tokens] in={tokens_in}, out={tokens_out}, response_len={len(generated_response)}")
 
         document = {
             "user_email": user_email,
@@ -107,7 +107,7 @@ class PromptService(ServiceBase):
             document["_id"] = str(result.inserted_id)
             return document
         except PyMongoError as e:
-            logger.error(f"MongoDB error storing prompt for {user_email}: {type(e).__name__} - {e}")
+            logger.error(f"Erreur MongoDB lors de l'enregistrement du prompt pour {user_email} : {type(e).__name__} - {e}")
             raise
 
     async def create_comparison(
@@ -119,7 +119,7 @@ class PromptService(ServiceBase):
         page: str,
         file: UploadFile | None = None
     ) -> dict[str, Any]:
-        """Parallel call to models and storage."""
+        """Appel parallèle aux modèles et stockage."""
         tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
         import uuid
@@ -163,7 +163,7 @@ class PromptService(ServiceBase):
             document["_id"] = str(result.inserted_id)
             return document
         except PyMongoError as e:
-            logger.error(f"MongoDB error storing comparison for {user_email}: {type(e).__name__} - {e}")
+            logger.error(f"Erreur MongoDB lors de l'enregistrement de la comparaison pour {user_email} : {type(e).__name__} - {e}")
             raise
 
     async def list_prompts_by_model_and_page(self, email: str, model_id: str, page: str) -> list[dict[str, Any]]:
@@ -221,5 +221,5 @@ class PromptService(ServiceBase):
                 reverse=True
             )
         except (KeyError, TypeError, AttributeError) as e:
-            logger.error(f"Sorting error: {e}")
+            logger.error(f"Erreur de tri : {e}")
         return items

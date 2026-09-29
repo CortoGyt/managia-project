@@ -18,12 +18,12 @@ logger = get_logger(__name__)
 
 class SessionTemplateService:
     """
-    Service layer for SessionTemplate with org-scoping and access control.
+    Couche de service pour SessionTemplate avec gestion de l'organisation et contrôle d'accès.
 
-    ORG-SCOPING:
-    - SuperAdmin: can access/modify templates from any org
-    - Admin/Formateur: can only access/modify templates from their own org
-    - Organization_id is IMMUTABLE after template creation
+    PORTÉE PAR ORGANISME :
+    - SuperAdmin : peut accéder/modifier les modèles de n'importe quelle organisation
+    - Admin/Formateur : ne peut accéder/modifier que les modèles de sa propre organisation
+    - Organization_id est IMMUTABLE après la création du modèle
     """
 
     def __init__(self):
@@ -32,25 +32,25 @@ class SessionTemplateService:
 
     def _get_visible_templates_query(self, current_user, requested_org_id: str | None = None) -> dict:
         """
-        Build MongoDB query for visible templates based on user role.
+        Construire la requête MongoDB pour les modèles visibles en fonction du rôle de l'utilisateur.
 
-        With nullable organization_id:
-        - null = global template (visible to all)
-        - "org123" = private to that org
+        Avec organization_id nullable :
+        - null = modèle global (visible par tous)
+        - "org123" = privé pour cette organisation
 
-        Access control:
-        - SuperAdmin: can see all templates (global + any org)
-        - Admin/Formateur: can see global + their org's private templates
+        Contrôle d'accès :
+        - SuperAdmin : peut voir tous les modèles (globaux + toutes les organisations)
+        - Admin/Formateur : peut voir les modèles globaux + ceux privés de sa propre organisation
 
         Args:
-            current_user: UserDisplay with roles and organism_id
-            requested_org_id: Optional org ID to filter by (ignored for non-SuperAdmin)
+            current_user: UserDisplay avec roles et organism_id
+            requested_org_id: ID d'organisation optionnel pour filtrer (ignoré pour les non-SuperAdmin)
 
         Returns:
             dict: MongoDB query
 
         Raises:
-            HTTPException 403 if not authorized
+            HTTPException 403 si non autorisé
         """
         roles = current_user.roles or []
         current_org = current_user.organism_id
@@ -61,22 +61,22 @@ class SessionTemplateService:
         )
 
         if "SuperAdmin" not in roles and "Admin" not in roles and "Formateur" not in roles:
-            raise HTTPException(status_code=403, detail="Not authorized to access session templates")
+            raise HTTPException(status_code=403, detail="Non autorisé à accéder aux templates de session")
 
         if "SuperAdmin" in roles:
-            # SuperAdmin sees all templates
+            # SuperAdmin voit tous les templates
             if requested_org_id:
-                # Specific org: global + that org's private
+                # Organisation spécifique : global + privé de cette organisation
                 query = {"$or": [{"organization_id": None}, {"organization_id": requested_org_id}]}
-                logger.debug(f"  SuperAdmin filtering by org {requested_org_id}")
+                logger.debug(f"  SuperAdmin filtrage par org {requested_org_id}")
             else:
-                # All orgs: return all templates (global + all private)
+                # Toutes les organisations : retourner tous les templates (globaux + tous les privés)
                 query = {}
-                logger.debug("  SuperAdmin seeing all templates")
+                logger.debug("  SuperAdmin voit tous les templates")
         else:
-            # Admin/Formateur: see global + their org only
+            # Admin/Formateur : voir global + leur organisation uniquement
             query = {"$or": [{"organization_id": None}, {"organization_id": current_org}]}
-            logger.debug(f"  {roles[0]} seeing global + org {current_org}")
+            logger.debug(f"  {roles[0]} voit global + org {current_org}")
 
         return query
 
@@ -84,45 +84,45 @@ class SessionTemplateService:
         self, template_data: SessionTemplateCreate, current_user
     ) -> SessionTemplateDisplay:
         """
-        Create a new template with role-based org assignment.
+        Créer un nouveau template avec affectation d'organisation basée sur le rôle.
 
-        VALIDATION:
-        - User must have SuperAdmin or Admin role
-        - SuperAdmin: can set organization_id to null (global) or specific org
-        - Admin: organization_id is forced to their own org (cannot create global)
+        VALIDATION :
+        - L'utilisateur doit avoir le rôle SuperAdmin ou Admin
+        - SuperAdmin : peut définir organization_id sur null (global) ou une organisation spécifique
+        - Admin : organization_id est forcé à leur propre organisation (ne peut pas créer de template global)
 
-        IMMUTABLE after creation:
+        IMMUTABLE après la création :
         - template_type
         - name
         - organization_id
 
         Args:
             template_data: SessionTemplateCreate
-            current_user: UserDisplay with roles
+            current_user: UserDisplay avec roles
 
         Returns:
-            SessionTemplateDisplay with created template ID
+            SessionTemplateDisplay avec l'ID du template créé
 
         Raises:
-            HTTPException 403 if user not authorized
-            ValidationException if validation fails
+            HTTPException 403 si l'utilisateur n'est pas autorisé
+            ValidationException si la validation échoue
         """
         roles = current_user.roles or []
         if "SuperAdmin" not in roles and "Admin" not in roles:
             raise HTTPException(
                 status_code=403,
-                detail="Only SuperAdmin or Admin can create templates"
+                detail="Seul SuperAdmin ou Admin peut créer des templates"
             )
 
-        # Enforce org-scoping: Admin cannot create global templates
+        # Applique la portée par organisme : un Admin ne peut pas créer de template global
         if "Admin" in roles and "SuperAdmin" not in roles:
             template_data.organization_id = current_user.organism_id
 
         logger.info(
-            f"Creating template: {template_data.name} for org {template_data.organization_id}"
+            f"Création du template : {template_data.name} pour l'organisme {template_data.organization_id}"
         )
 
-        # Check for duplicate name within org (null templates are globally unique)
+        # Vérifie l'absence de doublon de nom dans l'organisme (les templates null sont uniques globalement)
         existing = self.crud.get_all_templates(
             {
                 "name": template_data.name,
@@ -131,7 +131,7 @@ class SessionTemplateService:
         )
         if existing:
             raise ValidationException(
-                message=f"Template with name '{template_data.name}' already exists",
+                message=f"Un template nommé '{template_data.name}' existe déjà",
                 log_details={
                     "template_name": template_data.name,
                     "organization_id": template_data.organization_id,
@@ -139,9 +139,9 @@ class SessionTemplateService:
                 }
             )
 
-        # Create template
+        # Crée le template
         template_doc = self.crud.create_template(template_data)
-        logger.info(f"Template created: {template_doc.get('_id')}")
+        logger.info(f"Template créé: {template_doc.get('_id')}")
 
         return SessionTemplateDisplay(**template_doc)
 
@@ -149,21 +149,21 @@ class SessionTemplateService:
         self, current_user, org_id: str | None = None
     ) -> list[SessionTemplateDisplay]:
         """
-        List all visible templates (global + org-scoped) respecting access control.
+        Lister tous les templates visibles (globaux + spécifiques à l'organisation) en respectant le contrôle d'accès.
 
         Visibility:
-        - SuperAdmin: can see all templates (global + any org's private)
-        - Admin/Formateur: can see global + their org's private templates only
+        - SuperAdmin : peut voir tous les templates (globaux + privés de n'importe quelle organisation)
+        - Admin/Formateur : peut voir les templates globaux + privés de leur organisation uniquement
 
         Args:
-            current_user: UserDisplay with roles and organism_id
-            org_id: Optional org ID to filter by (ignored for non-SuperAdmin)
+            current_user: UserDisplay avec roles et organism_id
+            org_id: ID d'organisation optionnel pour filtrer (ignoré pour les non-SuperAdmin)
 
         Returns:
-            List of SessionTemplateDisplay objects
+            Liste d'objets SessionTemplateDisplay
 
         Raises:
-            HTTPException 403 if not authorized
+            HTTPException 403 si non autorisé
         """
         query = self._get_visible_templates_query(current_user, org_id)
 
@@ -172,9 +172,9 @@ class SessionTemplateService:
             f"query: {query}"
         )
 
-        # Fetch
+        # Récupère
         templates = self.crud.get_all_templates(query)
-        logger.info(f"  → Returned {len(templates)} templates")
+        logger.info(f"  → {len(templates)} template(s) renvoyé(s)")
 
         result = []
         for t in templates:
@@ -183,41 +183,41 @@ class SessionTemplateService:
 
     def get_template(self, template_id: str, current_user) -> SessionTemplateDisplay:
         """
-        Get single template with access control.
+        Récupérer un template unique avec contrôle d'accès.
 
         Access control:
-        - SuperAdmin: can read any template (global + any org's private)
-        - Admin/Formateur: can read global + their org's private templates only
+        - SuperAdmin : peut lire n'importe quel template (global + privé de n'importe quelle organisation)
+        - Admin/Formateur : peut lire les templates globaux + privés de leur organisation uniquement
 
         Args:
-            template_id: MongoDB template ID
+            template_id: ID du template MongoDB
             current_user: UserDisplay
 
         Returns:
-            SessionTemplateDisplay
+            SessionTemplateDisplay correspondant au template demandé
 
         Raises:
-            HTTPException 403 if user cannot access this template
-            HTTPException 404 if template not found
+            HTTPException 403 si l'utilisateur ne peut pas accéder à ce template
+            HTTPException 404 si le template n'est pas trouvé
         """
         template = self.crud.get_template(template_id)
         if not template:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
-        # Check visibility: global templates visible to all, private only to org
+        # Vérifie la visibilité : les templates globaux sont visibles par tous, les privés uniquement par l'organisation
         template_org = template.get("organization_id")
         current_org = current_user.organism_id
         roles = current_user.roles or []
 
         if template_org is None:
-            # Global template: everyone can read
-            logger.info(f"Retrieved global template: {template_id}")
+            # Template global : tout le monde peut lire
+            logger.info(f"Template global récupéré: {template_id}")
         elif template_org == current_org or "SuperAdmin" in roles:
-            # Org-specific template: only that org or SuperAdmin
-            logger.info(f"Retrieved template from org {template_org}: {template_id}")
+            # Template spécifique à l'organisation : seule cette organisation ou SuperAdmin peut lire
+            logger.info(f"Template de l'organisation {template_org} récupéré: {template_id}")
         else:
-            # Different org, not SuperAdmin - return 404 to not leak existence
-            raise HTTPException(status_code=404, detail="Template not found")
+            # Organisation différente, pas SuperAdmin - renvoyer 404 pour ne pas divulguer l'existence
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
         return SessionTemplateDisplay(**template)
 
@@ -225,152 +225,152 @@ class SessionTemplateService:
         self, template_id: str, template_data: SessionTemplateUpdate, current_user
     ) -> SessionTemplateDisplay:
         """
-        Update template (partial update).
+        Mise à jour du template (mise à jour partielle).
 
-        IMMUTABLE FIELDS (cannot be updated):
+        CHAMPS IMMUTABLES (ne peuvent pas être mis à jour) :
         - name
         - template_type
         - organization_id
 
-        MUTATION RESTRICTIONS:
-        - SuperAdmin: can update any template (global + org-specific)
-        - Admin: can update only their org's private templates (NOT global)
-        - Formateur: cannot update any template
+        RESTRICTIONS DE MUTATION :
+        - SuperAdmin : peut mettre à jour n'importe quel template (global + spécifique à l'organisation)
+        - Admin : peut mettre à jour uniquement les templates privés de leur organisation (PAS les globaux)
+        - Formateur : ne peut mettre à jour aucun template
 
         Args:
-            template_id: MongoDB template ID
+            template_id: ID du template MongoDB
             template_data: SessionTemplateUpdate
             current_user: UserDisplay
 
         Returns:
-            Updated SessionTemplateDisplay
+            SessionTemplateDisplay mis à jour
 
         Raises:
-            HTTPException 403 if user not authorized to mutate this template
-            HTTPException 404 if template not found
+            HTTPException 403 si l'utilisateur n'est pas autorisé à modifier ce template
+            HTTPException 404 si le template n'est pas trouvé
         """
-        # Get template
+        # Récupère le template
         template = self.crud.get_template(template_id)
         if not template:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
-        # Check mutation permissions
+        # Vérifie les permissions de mutation
         roles = current_user.roles or []
         template_org = template.get("organization_id")
         current_org = current_user.organism_id
 
         if "SuperAdmin" not in roles and "Admin" not in roles:
-            raise HTTPException(status_code=403, detail="Only Admin or SuperAdmin can update templates")
+            raise HTTPException(status_code=403, detail="Seul Admin ou SuperAdmin peut mettre à jour les templates")
 
-        # Admin cannot mutate global templates (organization_id=None)
+        # Admin ne peut pas modifier les templates globaux (organization_id=None)
         if "Admin" in roles and "SuperAdmin" not in roles and template_org is None:
             raise HTTPException(
                 status_code=403,
-                detail="Admin cannot modify global templates (SuperAdmin-only)"
+                detail="Admin ne peut pas modifier les templates globaux (réservé aux SuperAdmin)"
             )
 
-        # Admin can only mutate their own org's templates
+        # Admin ne peut modifier que les templates de sa propre organisation
         if "Admin" in roles and "SuperAdmin" not in roles and template_org != current_org:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
-        logger.info(f"Updating template: {template_id}")
+        logger.info(f"Mise à jour du template : {template_id}")
 
-        # Update
+        # Met à jour
         updated = self.crud.update_template(template_id, template_data)
         if not updated:
-            raise HTTPException(status_code=404, detail="Template not found after update")
+            raise HTTPException(status_code=404, detail="Template non trouvé après mise à jour")
 
-        logger.info(f"Template updated: {template_id}")
+        logger.info(f"Template mis à jour : {template_id}")
         return SessionTemplateDisplay(**updated)
 
     def delete_template(self, template_id: str, current_user) -> dict:
         """
-        Delete template.
+        Supprimer un template.
 
-        DELETION RESTRICTIONS:
-        - SuperAdmin: can delete any template (global + org-specific)
-        - Admin: can delete only their org's private templates (NOT global)
-        - Formateur: cannot delete any template
+        RESTRICTIONS DE SUPPRESSION :
+        - SuperAdmin : peut supprimer n'importe quel template (global + spécifique à l'organisation)
+        - Admin : peut supprimer uniquement les templates privés de leur organisation (PAS les globaux)
+        - Formateur : ne peut supprimer aucun template
 
         Args:
-            template_id: MongoDB template ID
+            template_id: ID du template MongoDB
             current_user: UserDisplay
 
         Returns:
-            dict with message
+            dict avec message
 
         Raises:
-            HTTPException 403 if user not authorized to delete this template
-            HTTPException 404 if template not found
+            HTTPException 403 si l'utilisateur n'est pas autorisé à supprimer ce template
+            HTTPException 404 si le template n'est pas trouvé
         """
-        # Get template
+        # Récupère le template
         template = self.crud.get_template(template_id)
         if not template:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
-        # Check deletion permissions
+        # Vérifie les permissions pour la suppression
         roles = current_user.roles or []
         template_org = template.get("organization_id")
         current_org = current_user.organism_id
 
         if "SuperAdmin" not in roles and "Admin" not in roles:
-            raise HTTPException(status_code=403, detail="Only Admin or SuperAdmin can delete templates")
+            raise HTTPException(status_code=403, detail="Seul Admin ou SuperAdmin peut supprimer les templates")
 
-        # Admin cannot delete global templates (organization_id=None)
+        # Admin ne peut pas supprimer les templates globaux (organization_id=None)
         if "Admin" in roles and "SuperAdmin" not in roles and template_org is None:
             raise HTTPException(
                 status_code=403,
-                detail="Admin cannot delete global templates (SuperAdmin-only)"
+                detail="Admin ne peut pas supprimer les templates globaux (réservé au SuperAdmin)"
             )
 
-        # Admin can only delete their own org's templates
+        # Admin ne peut supprimer que les templates de leur propre organisation
         if "Admin" in roles and "SuperAdmin" not in roles and template_org != current_org:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
-        logger.info(f"Deleting template: {template_id}")
+        logger.info(f"Suppression du template : {template_id}")
 
         success = self.crud.delete_template(template_id)
         if not success:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise HTTPException(status_code=404, detail="Template non trouvé")
 
-        logger.info(f"Template deleted: {template_id}")
-        return {"message": f"Template {template_id} deleted"}
+        logger.info(f"Template supprimé: {template_id}")
+        return {"message": f"Template {template_id} supprimé"}
 
     def clone_template_into_session(
         self, template_id: str, clone_request: CloneSessionTemplateRequest, current_user
     ) -> SessionDisplay:
         """
-        Clone a SessionTemplate into a real Session instance.
+        Cloner un SessionTemplate en une véritable instance de Session.
 
-        WORKFLOW:
-        1. Fetch template with visibility check (respects org-scoping)
-        2. Validate template exists and is visible to user
-        3. Derive end_time if not provided (start_time + template.default_duration)
-        4. Build SessionCreate payload combining template fields + request fields
-        5. Call session_service.create_session() (reuses all its validation)
-        6. Store source_template_id for traceability
+        DÉROULEMENT :
+        1. Récupérer le template avec vérification de visibilité (respecte le périmètre de l'organisation)
+        2. Valider que le template existe et est visible par l'utilisateur
+        3. Déduire end_time si non fourni (start_time + template.default_duration)
+        4. Construire le payload SessionCreate en combinant les champs du template et de la requête
+        5. Appeler session_service.create_session() (réutilise toutes ses validations)
+        6. Stocker source_template_id pour la traçabilité
 
-        ACCESS CONTROL:
-        - User can only clone templates they can see (global or their org's private)
+        CONTRÔLE D'ACCÈS:
+        - L'utilisateur ne peut cloner que les templates qu'il peut voir (globaux ou privés de son organisation)
 
-        VALIDATION (delegated to create_session):
-        - formateur_id must exist and have Formateur role
-        - group_id must exist
-        - session_name + formateur_id + group_id must be unique
+        VALIDATION (déléguée à create_session):
+        - formateur_id doit exister et avoir le rôle Formateur
+        - group_id doit exister
+        - session_name + formateur_id + group_id doit être unique
         - end_time > start_time
 
         Args:
-            template_id: MongoDB template ID
+            template_id: ID MongoDB du template
             clone_request: CloneSessionTemplateRequest (group_id, formateur_id, start_time, end_time, session_name, description)
-            current_user: UserDisplay with roles and organism_id
+            current_user: UserDisplay avec roles et organism_id
 
         Returns:
-            SessionDisplay (newly created session)
+            SessionDisplay (session nouvellement créée)
 
         Raises:
-            HTTPException 404 if template not found or not visible
-            HTTPException 403 if not authorized to clone
-            HTTPException 400 if clone request invalid (from create_session validation)
+            HTTPException 404 si le template n'est pas trouvé ou non visible
+            HTTPException 403 si non autorisé à cloner
+            HTTPException 400 si la requête de clonage est invalide (d'après la validation de create_session)
         """
         logger.info(
             f"[clone_template_into_session] template_id: {template_id}, "
@@ -378,41 +378,41 @@ class SessionTemplateService:
             f"formateur: {clone_request.formateur_id}, start_time: {clone_request.start_time}"
         )
 
-        # ROLE CHECK: Only SuperAdmin, Admin, Formateur can clone templates
+        # VÉRIFICATION DU RÔLE : seuls SuperAdmin, Admin, Formateur peuvent cloner les templates
         allowed_roles = {"SuperAdmin", "Admin", "Formateur"}
         user_roles = set(current_user.roles or [])
         if not user_roles.intersection(allowed_roles):
             logger.warning(
-                f"[clone_template_into_session] Access denied for user {current_user.email} with roles {user_roles}. "
-                f"Only {allowed_roles} can clone templates."
+                f"[clone_template_into_session] Accès refusé pour l'utilisateur {current_user.email} avec les rôles {user_roles}. "
+                f"Seuls {allowed_roles} peuvent cloner les templates."
             )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access Denied: Only SuperAdmin, Admin, and Formateur roles can clone templates.",
+                detail="Accès refusé : seuls les rôles SuperAdmin, Admin et Formateur peuvent cloner les templates.",
             )
 
-        # Step 1: Fetch template with visibility check
+        # Étape 1 : récupérer le template avec vérification de visibilité
         template = self.get_template(template_id, current_user)
-        logger.info(f"Template retrieved successfully: {template_id}")
+        logger.info(f"Template récupéré avec succès : {template_id}")
 
-        # Step 2: Derive end_time if not provided
+        # Étape 2 : déduire end_time si non fourni
         if clone_request.end_time is None:
-            # Add default_duration (in minutes) to start_time
+            # ajouter default_duration (en minutes) à start_time
             end_time = clone_request.start_time + timedelta(minutes=template.default_duration)
             logger.info(
-                f"Derived end_time from template.default_duration ({template.default_duration}min): {end_time}"
+                f" end_time dérivé du template.default_duration ({template.default_duration}min): {end_time}"
             )
         else:
             end_time = clone_request.end_time
 
-        # Step 3: Determine session_name (use request or template name)
+        # Étape 3 : déterminer session_name (utiliser la requête ou le nom du template)
         session_name = clone_request.session_name or template.name
         logger.info(f"Session name: {session_name}")
 
-        # Step 4: Determine description (use request or template description)
+        # Étape 4 : déterminer la description (utiliser la requête ou la description du template)
         description = clone_request.description if clone_request.description is not None else template.description
 
-        # Step 5: Build SessionCreate payload
+        # Étape 5 : construire le payload SessionCreate
         session_create = SessionCreate(
             session_name=session_name,
             description=description,
@@ -420,19 +420,19 @@ class SessionTemplateService:
             end_time=end_time,
             formateur_id=clone_request.formateur_id,
             group_id=clone_request.group_id,
-            organization_id=current_user.organism_id,  # Use current user's org
-            model_allocation=template.model_allocation,  # Copy from template
-            source_template_id=str(template.id),  # Store reference for traceability
-            status="En cours",  # Default status for new sessions
+            organization_id=current_user.organism_id,  # Utiliser l'organisation de l'utilisateur actuel
+            model_allocation=template.model_allocation,  # Copier depuis le template
+            source_template_id=str(template.id),  # Stocker la référence pour la traçabilité
+            status="En cours",  # Statut par défaut pour les nouvelles sessions
         )
 
         logger.debug(
-            f"Built SessionCreate payload: session_name={session_create.session_name}, "
+            f"Payload SessionCreate construit: session_name={session_create.session_name}, "
             f"start={session_create.start_time}, end={session_create.end_time}"
         )
 
-        # Step 6: Call create_session (reuses all validation)
+        # Étape 6 : appeler create_session (réutilise toutes les validations)
         session = self.session_service.create_session(session_create, formateur_id=str(current_user.id))
-        logger.info(f"Session created from template clone: {session.id}")
+        logger.info(f"Session créée à partir du clonage du template: {session.id}")
 
         return session

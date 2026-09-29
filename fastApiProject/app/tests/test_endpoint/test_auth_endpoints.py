@@ -76,7 +76,7 @@ class TestLoginEndpoints:
         response = client.get("/auth/logout", headers=headers)
 
         assert response.status_code == 200
-        assert "successfully" in response.json()["message"].lower()
+        assert "réussie" in response.json()["message"].lower()
 
     def test_protected_route_with_valid_token(self, client, login_tokens):
         """Test access with valid token from session-fixture."""

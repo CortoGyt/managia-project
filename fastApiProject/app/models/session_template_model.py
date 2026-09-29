@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TemplateType(str, Enum):
-    """Session template types"""
+    """types de template de session"""
     VIDEO_COURSE = "video_course"
     TEXT_COURSE = "text_course"
     IMAGE_COURSE = "image_course"
@@ -14,15 +14,15 @@ class TemplateType(str, Enum):
 
 class SessionTemplateBase(BaseModel):
     """
-    SessionTemplate model - reusable session blueprint
+    Modèle SessionTemplate plan de session réutilisable
 
     DESIGN:
-    - Standalone entity, NOT a Session variant
-    - Stores only reusable, non-instance parts: type, model_allocation, default_duration, org
-    - NO instance-specific fields: group_id, formateur_id, start_time, end_time
-    - Templates become Sessions later via separate "clone" action (future phase)
+    - entité autonome, PAS une variante de Session
+    - Stocke uniquement les parties réutilisables, non spécifiques à l'instance : type, model_allocation, default_duration, org
+    - PAS de champs spécifiques à l'instance : group_id, formateur_id, start_time, end_time
+    - Les modèles deviennent des sessions plus tard via une action "clone" séparée (phase future)
 
-    IMMUTABLE FIELDS (after creation):
+    CHAMPS IMMUABLES (après la création):
     - template_type
     - name
     - organization_id
@@ -31,37 +31,37 @@ class SessionTemplateBase(BaseModel):
     """
     model_config = ConfigDict(protected_namespaces=())
 
-    name: str = Field(..., min_length=1, max_length=255, description="Template name (unique per org)")
-    description: str | None = Field(None, max_length=1000, description="Optional template description")
-    template_type: TemplateType = Field(..., description="Template type: video_course or text_course")
+    name: str = Field(..., min_length=1, max_length=255, description="Nom du template (unique par organisation)")
+    description: str | None = Field(None, max_length=1000, description="Description optionnelle du modèle")
+    template_type: TemplateType = Field(..., description="Type de template : video_course ou text_course")
     model_allocation: list[str] = Field(
         default_factory=list,
-        description="AI model IDs allocated to sessions created from this template"
+        description="IDs des modèles d'IA alloués aux sessions créées à partir de ce template"
     )
     default_duration: int = Field(
         ...,
         gt=0,
-        description="Default session duration in minutes (must be > 0)"
+        description="Durée par défaut de la session en minutes (doit être > 0)"
     )
     organization_id: str | None = Field(
         None,
-        description="Organization ID: null=global template (all orgs), string=private to org"
+        description="ID de l'organisation : null=template global (toutes les organisations), string=privé à l'organisation"
     )
 
 
 class SessionTemplateCreate(SessionTemplateBase):
-    """Model for creating a new template"""
+    """Modèle pour la création d'un nouveau modèle"""
 
 
 class SessionTemplateDisplay(SessionTemplateBase):
-    """Model for API responses - includes _id and timestamps"""
+    """Modèle pour les réponses API - inclut _id et des horodatages"""
     id: str = Field(default="", alias="_id")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
     @field_validator('id', mode='before')
     def validate_id(cls, value):
-        """Convert MongoDB ObjectId to string"""
+        """Converti MongoDB ObjectId en chaîne"""
         if isinstance(value, ObjectId):
             return str(value)
         return value or ""
@@ -69,10 +69,10 @@ class SessionTemplateDisplay(SessionTemplateBase):
     @field_validator('created_at', 'updated_at')
     def ensure_utc_tzinfo(cls, value):
         """
-        Attach UTC tzinfo to naive datetimes   same fix as GroupDisplay/SessionBase.
-        Covers the create-response case where the in-memory dict (built with
-        datetime.now(timezone.utc)) is returned directly without a Mongo read round-trip,
-        which tz_aware=True on the client alone does not fix.
+        Attache le tzinfo UTC aux datetimes naïfs   même correctif que GroupDisplay/SessionBase.
+        Couvre le cas de la réponse de création où le dict en mémoire (construit avec
+        datetime.now(timezone.utc)) est renvoyé directement sans un passage par Mongo,
+        ce que tz_aware=True côté client seul ne corrige pas.
         """
         if value and value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
@@ -80,21 +80,21 @@ class SessionTemplateDisplay(SessionTemplateBase):
 
 
 class SessionTemplateUpdate(BaseModel):
-    """Model for partial template updates - all fields optional except immutables"""
+    """Modèle pour les mises à jour partielles de template - tous les champs optionnels sauf les immuables"""
     model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=True, protected_namespaces=())
 
     description: str | None = Field(None, max_length=1000)
     model_allocation: list[str] | None = None
     default_duration: int | None = Field(None, gt=0)
 
-    # NOTE: These fields are IMMUTABLE after creation and will be rejected if sent:
+    # REMARQUE : Ces champs sont IMMUTABLES après la création et seront rejetés s'ils sont envoyés :
     # - name
     # - template_type
     # - organization_id
 
 
 class SessionTemplateInDB(SessionTemplateBase):
-    """Model for templates in database with timestamps"""
+    """Modèle pour les templates dans la base de données avec des horodatages"""
     id: str | None = Field(None, alias="_id")
     created_at: datetime
     updated_at: datetime
@@ -108,38 +108,38 @@ class SessionTemplateInDB(SessionTemplateBase):
 
 class CloneSessionTemplateRequest(BaseModel):
     """
-    Request payload for cloning a SessionTemplate into a Session.
+    Payload de requête pour cloner un SessionTemplate en une Session.
 
-    DESIGN:
-    - template_id: from URL path
-    - group_id: instance-specific group
-    - formateur_id: instance-specific trainer (must have Formateur role)
-    - start_time: instance-specific start timestamp
-    - end_time: (optional) instance-specific end timestamp; if None, derive from start_time + template.default_duration
-    - session_name: (optional) name for the cloned session; if None, use template name
-    - description: (optional) override template description or leave None
+    CONCEPTION :
+    - template_id : depuis le chemin URL
+    - group_id : groupe spécifique à l'instance
+    - formateur_id : formateur spécifique à l'instance (doit avoir le rôle Formateur)
+    - start_time : horodatage de début spécifique à l'instance
+    - end_time : horodatage de fin spécifique à l'instance (optionnel) ; si None, dérivé de start_time + template.default_duration
+    - session_name : nom de la session clonée (optionnel) ; si None, utilise le nom du template
+    - description : remplacement facultatif de la description du template ou laisser None
 
-    VALIDATION:
-    - All fields required except end_time, session_name, description
-    - start_time must be valid datetime
-    - If end_time provided, must be > start_time (validated in service layer)
-    - group_id and formateur_id validated by create_session service
+    VALIDATION :
+    - Tous les champs sont obligatoires sauf end_time, session_name, description
+    - start_time doit être un datetime valide
+    - Si end_time est fourni, il doit être > start_time (validé dans la couche service)
+    - group_id et formateur_id validés par le service create_session
     """
-    group_id: str = Field(..., min_length=1, description="Group ID for the cloned session")
-    formateur_id: str = Field(..., min_length=1, description="Trainer ID (must have Formateur role)")
-    start_time: datetime = Field(..., description="Session start timestamp")
+    group_id: str = Field(..., min_length=1, description="ID du groupe pour la session clonée")
+    formateur_id: str = Field(..., min_length=1, description="ID du formateur (doit avoir le rôle Formateur)")
+    start_time: datetime = Field(..., description="Horodatage de début de la session")
     end_time: datetime | None = Field(
         None,
-        description="Session end timestamp (must be > start_time); if None, derived from start_time + template.default_duration"
+        description="Horodatage de fin de la session (doit être > start_time) ; si None, dérivé de start_time + template.default_duration"
     )
     session_name: str | None = Field(
         None,
         min_length=1,
         max_length=255,
-        description="Name for cloned session; if None, uses template name"
+        description="Nom de la session clonée ; si None, utilise le nom du template"
     )
     description: str | None = Field(
         None,
         max_length=1000,
-        description="Optional description override; if None, uses template description"
+        description="Remplacement facultatif de la description ; si None, utilise la description du template"
     )

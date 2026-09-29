@@ -372,8 +372,8 @@ class TestVideoAccessControl:
             f"Expected 403, got {response.status_code}: {response.text}"
         )
         error_detail = response.json().get("detail", "")
-        assert "Not authorized" in error_detail or "not authorized" in error_detail.lower(), (
-            f"Expected 'Not authorized' in error message, got: {error_detail}"
+        assert "Non autorisé" in error_detail or "non autorisé" in error_detail.lower(), (
+            f"Expected 'Non autorisé' in error message, got: {error_detail}"
         )
 
         print("[OK] Admin_A gets 403 when trying to access videos of user from other org")

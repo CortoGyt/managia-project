@@ -1,8 +1,8 @@
 """
 Models Configuration Service
 
-Handles model enable/disable operations, retrieval of all models,
-and sync logic with models_config.json.
+Gère les opérations d’activation/désactivation des modèles, la récupération de tous les modèles,
+et la synchronisation de la logique avec models_config.json.
 """
 
 import json
@@ -19,10 +19,10 @@ from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
-# Compute paths - use absolute paths to avoid issues with relative path resolution
+# Calculer des chemins, utiliser des chemins absolus pour éviter les problèmes avec la résolution de chemin relatifs
 def _get_json_path():
-    """Get absolute path to models_config.json"""
-    # Try using __file__ from current module
+    """Obtenez le chemin absolu vers models_config.json"""
+    # Essayez d’utiliser __file__ à partir du module actuel
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         json_path = os.path.join(root, 'connector', 'models_config.json')
@@ -31,17 +31,17 @@ def _get_json_path():
     except (OSError, FileNotFoundError):
         pass
 
-    # Fallback: try from PYTHONPATH or known locations
+    # Solution de repli : essayez à partir de PYTHONPATH ou des emplacements connus
     for base_path in ['/fastApiProject', '/app', os.getcwd()]:
         json_path = os.path.join(base_path, 'app', 'connector', 'models_config.json')
         if os.path.exists(json_path):
             return json_path
 
-    # Return best guess
+    # Retourner la meilleure estimation
     return os.path.join('/fastApiProject', 'app', 'connector', 'models_config.json')
 
 def _get_sync_script():
-    """Get absolute path to sync_models_config.py"""
+    """Obtenez le chemin absolu vers sync_models_config.py"""
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
@@ -50,7 +50,7 @@ def _get_sync_script():
     except (OSError, FileNotFoundError):
         pass
 
-    # Fallback
+    # Solution de repli
     for base_path in ['/fastApiProject', '/app', os.getcwd()]:
         script = os.path.join(base_path, 'scripts', 'sync_models_config.py')
         if os.path.exists(script):
@@ -64,8 +64,8 @@ SYNC_SCRIPT = _get_sync_script()
 
 class ModelsConfigService(ServiceBase):
     """
-    Service for managing model configurations.
-    Handles toggling model states and syncing with JSON config.
+    Service pour la gestion des configurations de modèles.
+    Gère l’activation/désactivation des modèles et la synchronisation avec la configuration JSON.
     """
 
     def __init__(self):
@@ -75,8 +75,8 @@ class ModelsConfigService(ServiceBase):
 
     def get_all_models(self) -> list[dict]:
         """
-        Get all models (active and inactive) with their current state.
-        Grouped and formatted for UI.
+        Récupère tous les modèles (actifs et inactifs) avec leur état actuel.
+        Groupés et formatés pour l’interface utilisateur.
         """
         try:
             models = self.crud.list_all_models()
@@ -85,18 +85,18 @@ class ModelsConfigService(ServiceBase):
                 result.append(self._format_model(m))
             return result
         except PyMongoError as e:
-            logger.error(f"Error fetching all models: {e!s}")
+            logger.error(f"Erreur lors de la récupération de tous les modèles : {e!s}")
             raise AppException(
-                message="Failed to fetch models",
-                log_details=f"Error in get_all_models: {e!s}"
+                message="Échec de la récupération des modèles",
+                log_details=f"Erreur dans get_all_models : {e!s}"
             )
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: catch-all fallback for errors PyMongoError doesn't cover (AttributeError,
-            # TypeError, etc.); client message stays generic, full detail kept in log_details
-            logger.error(f"Unexpected error fetching all models: {e!s}")
+            # INTENTIONNEL : solution de repli pour les erreurs que PyMongoError ne couvre pas (AttributeError,
+            # TypeError, etc.); le message du client reste générique, les détails complets sont conservés dans log_details
+            logger.error(f"Erreur inattendue lors de la récupération de tous les modèles : {e!s}")
             raise AppException(
-                message="Failed to fetch models",
-                log_details=f"Unexpected error in get_all_models: {e!s}"
+                message="Échec de la récupération des modèles",
+                log_details=f"Erreur inattendue dans get_all_models : {e!s}"
             )
 
     def toggle_model(
@@ -107,34 +107,34 @@ class ModelsConfigService(ServiceBase):
         disabled_by: str | None = None
     ) -> dict:
         """
-        Toggle model active/inactive state and trigger sync.
+        Basculer l’état actif/inactif du modèle et déclencher la synchronisation.
 
-        If disabling (is_active=False), checks that no active/future sessions
-        currently allocate this model.
+        Si désactivation (is_active=False), vérifie qu’aucune session active/à venir
+        n’alloue actuellement ce modèle.
 
-        Args:
-            model_id: Model ID to toggle
-            is_active: New state (True = active, False = inactive)
-            disabled_reason: Required if is_active is False; reason for disabling
-            disabled_by: User email performing the action (for audit)
+        Arguments :
+            model_id : ID du modèle à basculer
+            is_active : Nouvel état (True = actif, False = inactif)
+            disabled_reason : Obligatoire si is_active est False ; raison de la désactivation
+            disabled_by : Email de l’utilisateur effectuant l’action (pour l’audit)
 
-        Returns:
-            Updated model dict
+        Retourne :
+            Dictionnaire du modèle mis à jour
 
-        Raises:
-            ValidationException: If model_id not found, or if model is in use by active sessions
-            AppException: If sync fails
+        Lève :
+            ValidationException : Si model_id introuvable, ou si le modèle est utilisé par des sessions actives
+            AppException : Si la synchronisation échoue
         """
-        # Check model exists
+        # Vérifie que le modèle existe
         model = self.crud.get_model_by_id(model_id)
         if not model:
-            logger.warning(f"Model not found: {model_id}")
+            logger.warning(f"Modèle introuvable : {model_id}")
             raise ValidationException(
-                message=f"Model '{model_id}' not found",
-                log_details=f"Attempted to toggle non-existent model: {model_id}"
+                message=f"Modèle '{model_id}' introuvable",
+                log_details=f"Tentative de basculement d’un modèle non existant : {model_id}"
             )
 
-        # If disabling, check for active sessions using this model
+        # Si désactivation, vérifier les sessions actives utilisant ce modèle
         if not is_active:
             active_sessions = self._find_sessions_using_model(model_id)
             if active_sessions:
@@ -142,15 +142,15 @@ class ModelsConfigService(ServiceBase):
                 for s in active_sessions[:3]:
                     session_ids.append(str(s.get("_id", "?")))
                 logger.warning(
-                    f"Cannot disable model {model_id}: in use by {len(active_sessions)} session(s). "
-                    f"Examples: {', '.join(session_ids)}"
+                    f"Impossible de désactiver le modèle {model_id} : utilisé par {len(active_sessions)} session(s). "
+                    f"Exemples : {', '.join(session_ids)}"
                 )
                 raise ValidationException(
-                    message=f"Cannot disable model '{model_id}': actively allocated to {len(active_sessions)} current/future session(s)",
-                    log_details=f"Model {model_id} in use by sessions: {', '.join(session_ids)}"
+                    message=f"Impossible de désactiver le modèle '{model_id}' : alloué activement à {len(active_sessions)} session(s) actuelle(s)/future(s)",
+                    log_details=f"Modèle {model_id} utilisé par les sessions : {', '.join(session_ids)}"
                 )
 
-        # Update in DB
+        # Met à jour en base
         try:
             success = self.crud.update_model_active_state(
                 model_id,
@@ -161,46 +161,46 @@ class ModelsConfigService(ServiceBase):
             )
             if not success:
                 raise AppException(
-                    message="Failed to update model state in database",
-                    log_details=f"Database update failed for model: {model_id}"
+                    message="Échec de la mise à jour de l’état du modèle dans la base de données",
+                    log_details=f"Échec de la mise à jour dans la base de données pour le modèle : {model_id}"
                 )
         except PyMongoError as e:
-            logger.error(f"Error updating model state: {e!s}")
+            logger.error(f"Erreur lors de la mise à jour de l’état du modèle : {e!s}")
             raise AppException(
-                message="Failed to update model state",
+                message="Échec de la mise à jour de l’état du modèle",
                 log_details=str(e)
             )
 
-        # Update JSON config
+        # # Met à jour la configuration JSON
         try:
             self._update_json_config(model_id, is_active)
         except AppException as e:
-            logger.error(f"Error updating JSON config: {e!s}")
+            logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
             raise AppException(
-                message="Failed to update configuration file",
+                message="Échec de la mise à jour du fichier de configuration",
                 log_details=str(e)
             )
         except (FileNotFoundError, OSError) as e:
-            logger.error(f"Error updating JSON config: {e!s}")
+            logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
             raise AppException(
-                message="Failed to update configuration file",
+                message="Échec de la mise à jour du fichier de configuration",
                 log_details=str(e)
             )
 
-        # Trigger sync script
+        # Déclenche le script de synchronisation
         try:
             self._trigger_sync()
         except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
-            logger.error(f"Error triggering sync: {e!s}")
-            # Don't fail - sync is secondary to DB update
-            logger.warning(f"Sync may have failed for model {model_id}, but DB was updated")
+            logger.error(f"Erreur lors du déclenchement de la synchronisation : {e!s}")
+            # Ne pas échouer la synchronisation est secondaire par rapport à la mise à jour de la base de données
+            logger.warning(f"La synchronisation peut avoir échoué pour le modèle {model_id}, mais la base de données a été mise à jour")
 
-        # Return updated model
+        # Retourner le modèle mis à jour
         updated_model = self.crud.get_model_by_id(model_id)
         return self._format_model(updated_model)
 
     def _format_model(self, model: dict) -> dict:
-        """Format MongoDB model doc for API response"""
+        """Formater le document du modèle MongoDB pour la réponse de l'API"""
         return {
             "model_id": model.get("model_id"),
             "display_name": model.get("display_name", model.get("model_id")),
@@ -216,22 +216,22 @@ class ModelsConfigService(ServiceBase):
 
     def _find_sessions_using_model(self, model_id: str) -> list[dict]:
         """
-        Find all active/future sessions that have allocated this model.
+        Trouver toutes les sessions actives/futures qui ont alloué ce modèle.
 
-        Queries sessions_collection for:
-        - model_allocation contains model_id
-        - status = "En cours" (active sessions)
-        - start_time <= now (started or starting soon)
-        - end_time > now (not expired)
+        Interroge sessions_collection pour :
+        - model_allocation contient model_id
+        - status = "En cours" (sessions actives)
+        - start_time <= maintenant (démarré ou démarrant bientôt)
+        - end_time > maintenant (non expiré)
 
         Args:
-            model_id: Model ID to search for
+            model_id: ID du modèle à rechercher
 
         Returns:
-            List of session documents using this model
+            Liste des documents de session utilisant ce modèle
 
         Raises:
-            AppException: If database query fails
+            AppException: Si la requête de la base de données échoue
         """
         try:
             now = datetime.now(timezone.utc)
@@ -243,71 +243,71 @@ class ModelsConfigService(ServiceBase):
             }
 
             sessions = list(self.mongo_access.sessions_collection.find(query))
-            logger.debug(f"Found {len(sessions)} active sessions using model {model_id}")
+            logger.debug(f"{len(sessions)} sessions actives utilisant le modèle {model_id} trouvées")
             return sessions
 
         except PyMongoError as e:
-            logger.error(f"Error querying sessions for model {model_id}: {e!s}")
+            logger.error(f"Erreur lors de la requête des sessions pour le modèle {model_id} : {e!s}")
             raise AppException(
-                message="Failed to check session usage",
-                log_details=f"Database error checking sessions: {e!s}"
+                message="Échec de la vérification de l'utilisation des sessions",
+                log_details=f"Erreur de base de données lors de la vérification des sessions : {e!s}"
             )
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: catch-all fallback for errors PyMongoError doesn't cover (AttributeError,
-            # TypeError, etc.); client message stays generic, full detail kept in log_details
-            logger.error(f"Unexpected error checking session usage: {e!s}")
+            # INTENTIONNEL : capture de secours pour les erreurs que PyMongoError ne couvre pas (AttributeError,
+            # TypeError, etc.) ; le message client reste générique, le détail complet est conservé dans log_details
+            logger.error(f"Erreur inattendue lors de la vérification de l'utilisation des sessions : {e!s}")
             raise AppException(
-                message="Failed to check session usage",
-                log_details=f"Unexpected error: {e!s}"
+                message="Échec de la vérification de l'utilisation des sessions",
+                log_details=f"Erreur inattendue : {e!s}"
             )
 
     def _update_json_config(self, model_id: str, is_active: bool):
         """
-        Update models_config.json with new is_active state.
+        Met à jour models_config.json avec le nouvel état is_active.
 
         Args:
-            model_id: Model to update
-            is_active: New state
+            model_id: Modèle à mettre à jour
+            is_active: Nouvel état
         """
         if not os.path.exists(JSON_PATH):
-            logger.error(f"JSON config not found: {JSON_PATH}")
+            logger.error(f"Fichier de configuration JSON introuvable : {JSON_PATH}")
             raise AppException(
-                message="Configuration file not found",
-                log_details=f"models_config.json missing at {JSON_PATH}"
+                message="Fichier de configuration introuvable",
+                log_details=f"models_config.json manquant à {JSON_PATH}"
             )
 
         try:
             with open(JSON_PATH, 'r', encoding='utf-8') as f:
                 data = json.load(f)
 
-            logger.debug(f"Loaded JSON config, type: {type(data)}")
+            logger.debug(f"Configuration JSON chargée, type : {type(data)}")
 
-            # Handle both array format and object format with "models" key
+            # Gère à la fois le format tableau et le format objet avec la clé "models"
             found = False
             models_list = []
 
             if isinstance(data, list):
-                # Format: direct array of models
-                logger.debug(f"Config is array format with {len(data)} items")
+                # Format : tableau direct de modèles
+                logger.debug(f"La configuration est au format tableau avec {len(data)} éléments")
                 models_list = data
             elif isinstance(data, dict):
                 if 'models' in data:
-                    # Format: object with "models" key
-                    logger.debug(f"Config is dict with 'models' key, {len(data['models'])} models")
+                    # Format : objet avec la clé "models"
+                    logger.debug(f"La configuration est un dictionnaire avec la clé 'models', {len(data['models'])} modèles")
                     models_list = data['models']
                 else:
-                    logger.error(f"Config dict has keys: {list(data.keys())}")
+                    logger.error(f"Le dictionnaire de configuration a les clés : {list(data.keys())}")
                     raise ValidationException(
-                        message="Invalid configuration file structure",
-                        log_details=f"Config file dict should have 'models' key. Has keys: {list(data.keys())}"
+                        message="Structure de fichier de configuration invalide",
+                        log_details=f"Le dictionnaire du fichier de configuration doit avoir la clé 'models'. A les clés : {list(data.keys())}"
                     )
             else:
                 raise ValidationException(
-                    message="Invalid configuration file structure",
-                    log_details=f"Config file should be array or object with 'models' key, got {type(data)}"
+                    message="Structure de fichier de configuration invalide",
+                    log_details=f"Le fichier de configuration doit être un tableau ou un objet avec la clé 'models', obtenu {type(data)}"
                 )
 
-            # Update model in the list
+            # Met à jour le modèle dans la liste
             for model in models_list:
                 if isinstance(model, dict) and (model.get('model_id') == model_id or model.get('model_path') == model_id):
                     model['is_active'] = is_active
@@ -316,43 +316,46 @@ class ModelsConfigService(ServiceBase):
 
             if not found:
                 raise ValidationException(
-                    message=f"Model '{model_id}' not found in config file",
-                    log_details=f"Model ID not found when updating JSON: {model_id}"
+                    message=f"Modèle '{model_id}' introuvable dans le fichier de configuration",
+                    log_details=f"ID du modèle introuvable lors de la mise à jour du JSON : {model_id}"
                 )
 
-            # Write back
+            # Réécrit le fichier
             with open(JSON_PATH, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=4, ensure_ascii=False)
 
-            logger.info(f"Updated JSON config for model: {model_id}, is_active: {is_active}")
+            logger.info(f"Configuration JSON mise à jour pour le modèle : {model_id}, is_active : {is_active}")
 
         except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON in config file: {e!s}")
+            logger.error(f"JSON invalide dans le fichier de configuration : {e!s}")
             raise AppException(
-                message="Invalid configuration file format",
-                log_details=f"JSON decode error: {e!s}"
+                message="Format de fichier de configuration invalide",
+                log_details=f"Erreur de décodage JSON : {e!s}"
             )
         except (FileNotFoundError, OSError) as e:
-            logger.error(f"Error updating JSON config: {e!s}")
-            raise
+            logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
+            raise AppException(
+                message="Erreur lors de la mise à jour de la configuration JSON",
+                log_details=str(e)
+            )
 
     def _trigger_sync(self):
         """
-        Trigger sync_models_config.py --apply to sync JSON to MongoDB.
+        Déclenche sync_models_config.py --apply pour synchroniser le JSON avec MongoDB.
         """
         if not os.path.exists(SYNC_SCRIPT):
-            logger.warning(f"Sync script not found: {SYNC_SCRIPT}")
+            logger.warning(f"Script de synchronisation introuvable : {SYNC_SCRIPT}")
             raise AppException(
-                message="Sync script not found",
-                log_details=f"sync_models_config.py missing at {SYNC_SCRIPT}"
+                message="Script de synchronisation introuvable",
+                log_details=f"sync_models_config.py manquant à {SYNC_SCRIPT}"
             )
 
         try:
-            # Run sync script with --apply
+            # Exécuter le script de synchronisation avec --apply
             env = os.environ.copy()
-            # PYTHONPATH must point to /fastApiProject for app imports
-            # Extract /fastApiProject from JSON_PATH which is /fastApiProject/app/connector/models_config.json
-            app_root = os.path.dirname(os.path.dirname(os.path.dirname(JSON_PATH)))  # Get /fastApiProject
+            # PYTHONPATH doit pointer vers /fastApiProject pour les imports de l'application
+            # Extraire /fastApiProject depuis JSON_PATH qui est /fastApiProject/app/connector/models_config.json
+            app_root = os.path.dirname(os.path.dirname(os.path.dirname(JSON_PATH)))  # Récupère /fastApiProject
             env['PYTHONPATH'] = app_root
 
             result = subprocess.run(
@@ -365,25 +368,25 @@ class ModelsConfigService(ServiceBase):
             )
 
             if result.returncode != 0:
-                error_msg = result.stderr or "Unknown error"
-                logger.error(f"Sync script failed: {error_msg}")
+                error_msg = result.stderr or "Erreur inconnue"
+                logger.error(f"Échec du script de synchronisation : {error_msg}")
                 raise AppException(
-                    message="Sync process failed",
-                    log_details=f"Sync script returned {result.returncode}: {error_msg}"
+                    message="Échec du processus de synchronisation",
+                    log_details=f"Le script de synchronisation a retourné {result.returncode} : {error_msg}"
                 )
 
-            logger.info("Sync completed successfully")
-            logger.debug(f"Sync output: {result.stdout}")
+            logger.info("Synchronisation terminée avec succès")
+            logger.debug(f"Sortie de la synchronisation : {result.stdout}")
 
         except subprocess.TimeoutExpired:
-            logger.error("Sync script timed out")
+            logger.error("Le script de synchronisation a expiré")
             raise AppException(
-                message="Sync process timed out",
-                log_details="sync_models_config.py exceeded 30s timeout"
+                message="Le processus de synchronisation a expiré",
+                log_details="sync_models_config.py a dépassé le délai de 30 s"
             )
         except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
-            logger.error(f"Error running sync script: {e!s}")
+            logger.error(f"Erreur lors de l'exécution du script de synchronisation : {e!s}")
             raise AppException(
-                message="Failed to trigger sync",
+                message="Échec du déclenchement de la synchronisation",
                 log_details=str(e)
             )

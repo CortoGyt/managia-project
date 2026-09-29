@@ -6,13 +6,13 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class AdminAssignmentLink(BaseModel):
-    """Link existing admin to organisation."""
+    """Lie un administrateur existant à un organisme."""
     mode: Literal["link_existing"]
-    admin_user_id: str = Field(..., description="ObjectId of existing admin user")
+    admin_user_id: str = Field(..., description="ObjectId de l'administrateur existant")
 
 
 class AdminAssignmentCreate(BaseModel):
-    """Create new admin for organisation."""
+    """Crée un nouvel administrateur pour l'organisme."""
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -26,11 +26,11 @@ class AdminAssignmentCreate(BaseModel):
     mode: Literal["create_new"]
     email: EmailStr
     password: str | None = None
-    prenom: str = Field(..., description="Admin's first name (required)")
-    nom: str = Field(..., description="Admin's last name (required)")
+    prenom: str = Field(..., description="Prénom de l'administrateur (requis)")
+    nom: str = Field(..., description="Nom de l'administrateur (requis)")
 
     def validate_password_strength(self):
-        """Validate password meets security requirements."""
+        """Valide que le mot de passe respecte les exigences de sécurité."""
         if not self.password:
             return
         is_valid, error_message = validate_password(self.password)
@@ -39,16 +39,16 @@ class AdminAssignmentCreate(BaseModel):
 
 
 class AdminAssignmentNone(BaseModel):
-    """No admin assignment."""
+    """Aucune assignation d'administrateur."""
     mode: Literal["none"]
 
 
-# Union type for admin assignment
+# Type union pour l'assignation d'administrateur
 AdminAssignment = AdminAssignmentLink | AdminAssignmentCreate | AdminAssignmentNone
 
 
 class AdminDisplay(BaseModel):
-    """Display admin user info linked to organisation."""
+    """Affiche les informations d'un administrateur lié à un organisme."""
     model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(..., alias="_id")
@@ -62,9 +62,9 @@ class AdminDisplay(BaseModel):
     @field_validator('created_at')
     def ensure_utc_tzinfo(cls, value):
         """
-        Attach UTC tzinfo to naive datetimes   same fix as GroupDisplay/
-        SessionBase/SessionTemplateDisplay. Confirmed via users_crud.py
-        writing datetime.now(timezone.utc) naive.
+        Attache le fuseau horaire UTC aux datetime naïfs, même correctif que pour GroupDisplay/
+        SessionBase/SessionTemplateDisplay. Confirmé via users_crud.py qui écrit
+        datetime.now(timezone.utc) de façon naïve.
         """
         if value and value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)

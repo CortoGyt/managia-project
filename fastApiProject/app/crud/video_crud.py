@@ -32,22 +32,22 @@ class VideoCRUD(BaseCRUD):
 
     async def get_all_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc") -> list[dict[str, Any]]:
         query = {"user_email": user_email} if user_email else {}
-        # Convert sort_direction string to MongoDB sort value: 1 for asc, -1 for desc
+        # Convertit la chaîne sort_direction en valeur de tri MongoDB : 1 pour asc, -1 pour desc
         sort_value = 1 if sort_direction.lower() == "asc" else -1
         cursor = self.db.find(query).sort(sort_by, sort_value)
         return self._serialize_list(list(cursor))
 
     async def get_all_videos_for_emails(self, user_emails: list[str], sort_by: str = "created_at", sort_direction: str = "desc") -> list[dict[str, Any]]:
         """
-        Retrieve all videos for multiple users (typically entire organization).
+        Récupère toutes les vidéos de plusieurs utilisateurs (typiquement tout un organisme).
 
         Args:
-            user_emails: List of user email addresses
-            sort_by: Field to sort by (default: created_at)
-            sort_direction: Sort direction - 'asc' or 'desc' (default: 'desc')
+            user_emails: Liste d'adresses email d'utilisateurs
+            sort_by: Champ de tri (par défaut : created_at)
+            sort_direction: Sens du tri - 'asc' ou 'desc' (par défaut : 'desc')
 
         Returns:
-            List of video documents matching any of the provided emails
+            Liste des documents vidéo correspondant à l'un des emails fournis
         """
         if not user_emails:
             return []
@@ -64,9 +64,9 @@ class VideoCRUD(BaseCRUD):
         try:
             res = self.db.delete_one({"_id": bson.ObjectId(video_id)})
             if res.deleted_count == 1:
-                return {"message": "Video deleted successfully"}
-            return {"message": "Video not found"}
+                return {"message": "Vidéo supprimée avec succès"}
+            return {"message": "Vidéo introuvable"}
         except (InvalidId, ValueError, TypeError) as e:
-            raise RuntimeError(f"Invalid video id format: {e}") from e
+            raise RuntimeError(f"Format d'ID de vidéo invalide : {e}") from e
         except PyMongoError as e:
-            raise RuntimeError(f"Failed to delete video: {e}") from e
+            raise RuntimeError(f"Échec de la suppression de la vidéo : {e}") from e

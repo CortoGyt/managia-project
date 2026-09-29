@@ -17,7 +17,7 @@ class Preference(BaseModel):
     )
 
     id: str | None = Field(default=None, alias="_id")
-    organism_id: str  # ObjectId as string
+    organism_id: str  # ObjectId en string
     allowed_models: list[str]  # ["mistral-small", "gpt-4o-mini", "dall-e-3", "amazon-nova-reel-1-0"]
     created_at: datetime | None = None
     updated_at: datetime | None = None

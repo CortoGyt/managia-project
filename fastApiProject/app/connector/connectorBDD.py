@@ -16,117 +16,117 @@ logger = get_logger(__name__)
 class MongoAccess:
     _instance = None
     _lock = threading.Lock()
-    _MAX_RETRY_ATTEMPTS = 30  # Max retries on connection failure
-    _RETRY_DELAY_SECONDS = 1  # Wait between retries
+    _MAX_RETRY_ATTEMPTS = 30  # Nombre maximal de tentatives en cas d'échec de connexion
+    _RETRY_DELAY_SECONDS = 1  # Attente entre les tentatives
 
     def __new__(cls):
-        """Clean Singleton: Only one connection pool allowed (thread-safe).
+        """Singleton propre : un seul pool de connexions autorisé (thread-safe).
 
-        Includes production safeguards:
-        1. MONGO_HOST validation - raises error if missing/empty
-        2. Retry logic - retries connection for up to 30 seconds on failure
+        Comprend des garde-fous de production :
+        1. Validation de MONGO_HOST - lève une erreur si absent/vide
+        2. Logique de nouvelle tentative - réessaie la connexion pendant jusqu'à 30 secondes en cas d'échec
         """
         if cls._instance is None:
             with cls._lock:
-                # Double-check pattern: check again inside lock
+                # Schéma de double vérification : revérifie à l'intérieur du verrou
                 if cls._instance is None:
                     cls._instance = super().__new__(cls)
 
-                    # Production safeguard #1: MONGO_HOST must be explicitly set
+                    # Garde-fou de production n°1 : MONGO_HOST doit être défini explicitement
                     host = getattr(settings, "MONGO_HOST", None)
                     if not host:
-                        error_msg = "MONGO_HOST environment variable is required but not set or empty. Check .env configuration."
+                        error_msg = "La variable d'environnement MONGO_HOST est requise mais absente ou vide. Vérifiez la configuration .env."
                         logger.error(error_msg)
                         cls._instance = None
                         raise ValueError(error_msg)
 
                     try:
-                        # Build URI using Pydantic settings
+                        # Construit l'URI à partir des paramètres Pydantic
                         user = quote_plus(settings.MONGO_DB_USERNAME)
                         password = quote_plus(settings.MONGO_DB_PASSWORD)
                         db_name = settings.MONGO_DB_NAME
 
                         uri = f"mongodb://{user}:{password}@{host}/{db_name}?authSource=admin&directConnection=true"
 
-                        # Production safeguard #2: Retry logic for MongoDB startup
-                        # Handles slow startup or transient connection issues in production
+                        # Garde-fou de production n°2 : logique de nouvelle tentative pour le démarrage de MongoDB
+                        # Gère les démarrages lents ou les problèmes de connexion transitoires en production
                         client = None
                         last_error = None
 
                         for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
                             try:
                                 client = MongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True)
-                                # Test connection with ping
+                                # Teste la connexion avec un ping
                                 client.admin.command("ping")
-                                logger.info(f"[OK] MongoDB connected successfully on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                logger.info(f"[OK] MongoDB connecté avec succès à la tentative {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
                                 break
                             except (ConnectionError, TimeoutError, OSError) as e:
                                 last_error = e
                                 if attempt < cls._MAX_RETRY_ATTEMPTS:
                                     logger.warning(
-                                        f"MongoDB connection attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS} failed. "
-                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s... (error: {type(e).__name__})"
+                                        f"Échec de la tentative de connexion à MongoDB {attempt}/{cls._MAX_RETRY_ATTEMPTS}. "
+                                        f"Nouvelle tentative dans {cls._RETRY_DELAY_SECONDS}s... (erreur : {type(e).__name__})"
                                     )
                                     time.sleep(cls._RETRY_DELAY_SECONDS)
                                 else:
                                     logger.error(
-                                        f"MongoDB connection failed after {cls._MAX_RETRY_ATTEMPTS} attempts. "
-                                        f"Last error: {last_error}"
+                                        f"Échec de la connexion à MongoDB après {cls._MAX_RETRY_ATTEMPTS} tentatives. "
+                                        f"Dernière erreur : {last_error}"
                                     )
 
                         if client is None:
                             cls._instance = None
                             raise RuntimeError(
-                                f"Failed to connect to MongoDB at {host} after {cls._MAX_RETRY_ATTEMPTS} attempts. "
-                                f"Last error: {last_error}"
+                                f"Échec de la connexion à MongoDB sur {host} après {cls._MAX_RETRY_ATTEMPTS} tentatives. "
+                                f"Dernière erreur : {last_error}"
                             )
 
-                        # Verify PRIMARY status before proceeding (replica set readiness)
-                        # This prevents NotPrimaryError when initializing collections/indexes
+                        # Vérifie le statut PRIMARY avant de continuer (disponibilité du replica set)
+                        # Cela évite une NotPrimaryError lors de l'initialisation des collections/index
                         primary_verified = False
                         for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
                             try:
                                 status = client.admin.command("replSetGetStatus")
-                                # Check if node is PRIMARY
+                                # Vérifie si le nœud est PRIMARY
                                 if status.get("members", []):
                                     for member in status["members"]:
                                         if member.get("stateStr") == "PRIMARY":
                                             primary_verified = True
-                                            logger.info(f"[OK] MongoDB PRIMARY detected on attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
+                                            logger.info(f"[OK] PRIMARY MongoDB détecté à la tentative {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
                                             break
                                 if primary_verified:
                                     break
                                 if attempt < cls._MAX_RETRY_ATTEMPTS:
                                     logger.debug(
-                                        f"PRIMARY not ready (attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}). "
-                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s..."
+                                        f"PRIMARY pas encore prêt (tentative {attempt}/{cls._MAX_RETRY_ATTEMPTS}). "
+                                        f"Nouvelle tentative dans {cls._RETRY_DELAY_SECONDS}s..."
                                     )
                                     time.sleep(cls._RETRY_DELAY_SECONDS)
                             except PyMongoError as e:
-                                # replSetGetStatus may fail with PyMongoError if replica set not initialized yet
-                                # Narrow catch: only PyMongoError (NotFound, ServerSelectionTimeout, etc.)
+                                # replSetGetStatus peut échouer avec PyMongoError si le replica set n'est pas encore initialisé
+                                # Capture ciblée : uniquement PyMongoError (NotFound, ServerSelectionTimeout, etc.)
                                 if attempt < cls._MAX_RETRY_ATTEMPTS:
                                     logger.debug(
-                                        f"Replica set check failed (attempt {attempt}/{cls._MAX_RETRY_ATTEMPTS}): {type(e).__name__}. "
-                                        f"Retrying in {cls._RETRY_DELAY_SECONDS}s..."
+                                        f"Échec de la vérification du replica set (tentative {attempt}/{cls._MAX_RETRY_ATTEMPTS}) : {type(e).__name__}. "
+                                        f"Nouvelle tentative dans {cls._RETRY_DELAY_SECONDS}s..."
                                     )
                                     time.sleep(cls._RETRY_DELAY_SECONDS)
                                 else:
                                     logger.warning(
-                                        f"Could not verify PRIMARY status after {cls._MAX_RETRY_ATTEMPTS} attempts. "
-                                        f"Proceeding with caution. Last error: {type(e).__name__}"
+                                        f"Impossible de vérifier le statut PRIMARY après {cls._MAX_RETRY_ATTEMPTS} tentatives. "
+                                        f"Poursuite avec prudence. Dernière erreur : {type(e).__name__}"
                                     )
 
                         cls._instance.client = client
                         cls._instance.db = cls._instance.client[db_name]
-                        logger.info(f"Database ready: {db_name}")
+                        logger.info(f"Base de données prête : {db_name}")
                     except (ConnectionError, TimeoutError, OSError) as e:
-                        logger.error(f"Database connection failed: {e}")
-                        cls._instance = None  # Reset on failed init for retry
+                        logger.error(f"Échec de la connexion à la base de données : {e}")
+                        cls._instance = None  # Réinitialise en cas d'échec d'initialisation pour permettre une nouvelle tentative
                         raise
         return cls._instance
 
-    # --- Properties: Standardized to '_collection' ---
+    # --- Propriétés : standardisées en '_collection' ---
     @property
     def users_collection(self) -> Collection: return self.db["users_db"]
     @property
@@ -154,21 +154,21 @@ class MongoAccess:
     @property
     def session_templates_collection(self) -> Collection: return self.db["session_templates_db"]
 
-    # --- Legacy Bridge ---
+    # --- Pont de compatibilité (legacy) ---
     def __getattr__(self, name):
-        """Routes legacy .something_db calls to the correct collection."""
+        """Route les appels .something_db hérités vers la bonne collection."""
         if name.endswith("_db"):
             return self.db[name]
         raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 
     def get_db_access(self):
-        """Legacy method for ModelCRUD compatibility."""
+        """Méthode héritée pour la compatibilité avec ModelCRUD."""
         return self.db
 
     def initialize_db(self):
-        """Systematic initialization: Collection -> Seeding -> Indexes.
+        """Initialisation systématique : collection -> amorçage -> index.
 
-        Retries on NotPrimaryError to handle replica set election delays.
+        Réessaie en cas de NotPrimaryError pour gérer les délais d'élection du replica set.
         """
         seed_map = {
             "documentation_db": "doc_link.json",
@@ -176,27 +176,27 @@ class MongoAccess:
             "organismes_db": "organismes_seed.json"
         }
 
-        # Retry logic for replica set election timing
-        # Catches NotPrimaryError specifically when replica set is still electing
+        # Logique de nouvelle tentative pour le délai d'élection du replica set
+        # Capture spécifiquement NotPrimaryError quand le replica set est encore en cours d'élection
         max_retries = 30
         retry_delay = 1
 
         for attempt in range(1, max_retries + 1):
             try:
                 existing = self.db.list_collection_names()
-                break  # Success, exit retry loop
+                break  # Succès, sort de la boucle de nouvelle tentative
             except PyMongoError as e:
-                # PyMongoError includes NotPrimaryError, ServerSelectionTimeoutError, etc.
-                # Narrow catch: replica set timing errors are PyMongoError subclasses
+                # PyMongoError inclut NotPrimaryError, ServerSelectionTimeoutError, etc.
+                # Capture ciblée : les erreurs de timing du replica set sont des sous-classes de PyMongoError
                 from pymongo.errors import NotPrimaryError
                 if isinstance(e, NotPrimaryError) and attempt < max_retries:
                     logger.debug(
-                        f"NotPrimaryError during initialize_db (attempt {attempt}/{max_retries}). "
-                        f"Retrying in {retry_delay}s..."
+                        f"NotPrimaryError pendant initialize_db (tentative {attempt}/{max_retries}). "
+                        f"Nouvelle tentative dans {retry_delay}s..."
                     )
                     time.sleep(retry_delay)
                 else:
-                    # Not a NotPrimaryError or final attempt
+                    # Ce n'est pas une NotPrimaryError, ou c'est la dernière tentative
                     raise
         required = list(seed_map.keys()) + [
             "users_db", "sessions_db", "session_templates_db", "prompt_db", "image_db",
@@ -213,7 +213,7 @@ class MongoAccess:
                 else:
                     self.db.create_collection(col_name)
 
-        # If seed-backed collections exist but are empty, reseed them.
+        # Si les collections amorcées existent mais sont vides, les ré-amorce.
         for col_name, seed_file in seed_map.items():
             if col_name in self.db.list_collection_names() and self.db[col_name].count_documents({}) == 0:
                 self._load_seed(col_name, seed_file)
@@ -234,9 +234,9 @@ class MongoAccess:
 
                     if docs_to_insert:
                         self.db[col_name].insert_many(docs_to_insert)
-                        logger.info(f"Seeded {col_name}")
+                        logger.info(f"Amorçage effectué pour {col_name}")
             except (PyMongoError, ValueError, TypeError, KeyError) as e:
-                logger.error(f"Seeding error for {col_name}: {e}")
+                logger.error(f"Erreur d'amorçage pour {col_name} : {e}")
 
     def create_superadmin(self):
         email, pwd = settings.SUPERADMIN_EMAIL, settings.SUPERADMIN_PASSWORD
@@ -248,7 +248,7 @@ class MongoAccess:
                 "is_active": True,
                 "is_configured": True
             })
-            logger.info(f"Superadmin {email} created.")
+            logger.info(f"Superadmin {email} créé.")
 
     def create_indexes(self):
         try:
@@ -257,6 +257,6 @@ class MongoAccess:
             self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.organismes_collection.create_index("name", unique=True, sparse=True)
             self.preference_collection.create_index([("organism_id", 1)], unique=True)
-            logger.info("Indexes synchronized.")
+            logger.info("Index synchronisés.")
         except PyMongoError as e:
-            logger.error(f"Index sync failed: {e}")
+            logger.error(f"Échec de la synchronisation des index : {e}")

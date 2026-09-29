@@ -8,7 +8,7 @@ logger = get_logger(__name__)
 
 
 class PreferenceCache:
-    """Redis-based cache for model preferences per organization."""
+    """Cache basé sur Redis pour les préférences de modèles par organisme."""
 
     def __init__(self):
         self.redis_client = redis.Redis(
@@ -19,19 +19,19 @@ class PreferenceCache:
         self.ttl = 600  # 10 minutes
 
     def get_allowed_models(self, org_id: str) -> list[str] | None:
-        """Get from cache. Returns None on miss or error."""
+        """Récupère depuis le cache. Renvoie None en cas d'échec ou d'erreur."""
         try:
             cached = self.redis_client.get(f"prefs:{org_id}")
             if cached:
                 return json.loads(cached)
         except redis.ConnectionError:
-            logger.warning(f"Redis connection failed for org {org_id}")
+            logger.warning(f"Échec de la connexion Redis pour l'organisme {org_id}")
         except json.JSONDecodeError:
-            logger.error(f"Cache corruption for org {org_id}")
+            logger.error(f"Cache corrompu pour l'organisme {org_id}")
         return None
 
     def set_allowed_models(self, org_id: str, models: list[str]) -> None:
-        """Set in cache with TTL. Fail gracefully if Redis down."""
+        """Enregistre dans le cache avec un TTL. Échoue proprement si Redis est indisponible."""
         try:
             self.redis_client.set(
                 f"prefs:{org_id}",
@@ -39,17 +39,17 @@ class PreferenceCache:
                 ex=self.ttl
             )
         except redis.ConnectionError:
-            logger.warning(f"Could not cache prefs for org {org_id}. Proceeding without cache.")
-            # Still proceed, DB will be hit next time
+            logger.warning(f"Impossible de mettre en cache les préférences pour l'organisme {org_id}. Poursuite sans cache.")
+            # Poursuit quand même, la base sera interrogée la prochaine fois
 
     def invalidate(self, org_id: str) -> None:
-        """Manual invalidate (for cache-busting on preference updates)."""
+        """Invalidation manuelle (pour vider le cache lors des mises à jour de préférences)."""
         try:
             self.redis_client.delete(f"prefs:{org_id}")
-            logger.info(f"Cache invalidated for org {org_id}")
+            logger.info(f"Cache invalidé pour l'organisme {org_id}")
         except redis.ConnectionError:
-            logger.warning(f"Could not invalidate cache for org {org_id}")
+            logger.warning(f"Impossible d'invalider le cache pour l'organisme {org_id}")
 
 
-# Singleton instance
+# Instance singleton
 cache = PreferenceCache()

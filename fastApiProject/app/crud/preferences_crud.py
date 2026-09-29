@@ -17,39 +17,39 @@ class PreferenceCRUD(BaseCRUD):
         self.db = self.mongo_access.preference_collection
 
     def get_preference(self, org_id: str) -> dict | None:
-        """Get org preference doc. Returns None if not found.
+        """Récupère le document de préférence de l'organisme. Renvoie None si introuvable.
 
         Args:
-            org_id: Organization ID as string
+            org_id: ID de l'organisme sous forme de chaîne
 
         Returns:
-            Preference document or None
+            Document de préférence ou None
         """
         try:
-            # Convert org_id to ObjectId for consistent database queries (Option C)
+            # Convertit org_id en ObjectId pour des requêtes cohérentes en base (option C)
             org_id_obj = to_object_id(org_id)
             pref = self.db.find_one({"organism_id": org_id_obj})
             return self._serialize(pref)
         except ValueError as e:
-            logger.error(f"Invalid org_id format {org_id}: {e}")
+            logger.error(f"Format de org_id invalide {org_id} : {e}")
             return None
         except PyMongoError as e:
-            logger.error(f"Error fetching preference for org {org_id}: {type(e).__name__}: {e}")
+            logger.error(f"Erreur lors de la récupération de la préférence pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return None
 
     def create_or_update_preference(self, org_id: str, allowed_models: list[str]) -> dict | None:
-        """Upsert preference doc.
+        """Upsert du document de préférence.
 
         Args:
-            org_id: Organization ID as string
-            allowed_models: List of allowed model IDs
+            org_id: ID de l'organisme sous forme de chaîne
+            allowed_models: Liste des ID de modèles autorisés
 
         Returns:
-            Updated preference document or None
+            Document de préférence mis à jour ou None
         """
         try:
             now = datetime.now(timezone.utc)
-            # Convert org_id to ObjectId for consistent database storage (Option C)
+            # Convertit org_id en ObjectId pour un stockage cohérent en base (option C)
             org_id_obj = to_object_id(org_id)
             pref = self.db.find_one_and_update(
                 {"organism_id": org_id_obj},
@@ -59,7 +59,7 @@ class PreferenceCRUD(BaseCRUD):
                         "updated_at": now
                     },
                     "$setOnInsert": {
-                        "organism_id": org_id_obj,  # Ensure stored as ObjectId
+                        "organism_id": org_id_obj,  # Garantit le stockage en tant qu'ObjectId
                         "created_at": now
                     }
                 },
@@ -68,67 +68,67 @@ class PreferenceCRUD(BaseCRUD):
             )
             return self._serialize(pref)
         except ValueError as e:
-            logger.error(f"Invalid org_id format {org_id}: {e}")
+            logger.error(f"Format de org_id invalide {org_id} : {e}")
             return None
         except PyMongoError as e:
-            logger.error(f"Error creating/updating preference for org {org_id}: {type(e).__name__}: {e}")
+            logger.error(f"Erreur lors de la création/mise à jour de la préférence pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return None
 
     def delete_preference(self, org_id: str) -> bool:
-        """Delete preference document for organization.
+        """Supprime le document de préférence d'un organisme.
 
         Args:
-            org_id: Organization ID as string
+            org_id: ID de l'organisme sous forme de chaîne
 
         Returns:
-            True if a document was deleted, False otherwise
+            True si un document a été supprimé, False sinon
         """
         try:
-            # Convert org_id to ObjectId for consistent database queries
+            # Convertit org_id en ObjectId pour des requêtes cohérentes en base
             org_id_obj = to_object_id(org_id)
             result = self.db.delete_one({"organism_id": org_id_obj})
             return result.deleted_count > 0
         except ValueError as e:
-            logger.error(f"Invalid org_id format {org_id}: {e}")
+            logger.error(f"Format de org_id invalide {org_id} : {e}")
             return False
         except PyMongoError as e:
-            logger.error(f"Error deleting preference for org {org_id}: {type(e).__name__}: {e}")
+            logger.error(f"Erreur lors de la suppression de la préférence pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return False
 
     def get_allowed_models_for_org_sync(self, org_id: str) -> list[str]:
-        """Get allowed models synchronously (cache → DB → defaults).
+        """Récupère les modèles autorisés de façon synchrone (cache → base → valeurs par défaut).
 
-        Used by sync contexts (e.g., session_service.py).
-        This is the core logic; async version delegates to this.
+        Utilisé par les contextes synchrones (ex. : session_service.py).
+        C'est la logique principale ; la version asynchrone délègue à celle-ci.
 
         Args:
-            org_id: Organization ID as string
+            org_id: ID de l'organisme sous forme de chaîne
 
         Returns:
-            List of allowed model IDs. Empty list if no preferences and defaults unavailable.
+            Liste des ID de modèles autorisés. Liste vide si aucune préférence et aucune valeur par défaut disponible.
         """
-        # 1. Try cache first
+        # 1. Essaie d'abord le cache
         cached = cache.get_allowed_models(org_id)
         if cached:
-            logger.debug(f"Cache HIT for org {org_id}")
+            logger.debug(f"Cache HIT pour l'organisme {org_id}")
             return cached
 
-        # 2. DB miss → query DB (sync)
+        # 2. Cache manqué → interroge la base (synchrone)
         pref = self.get_preference(org_id)
         if pref:
             models = pref["allowed_models"]
             cache.set_allowed_models(org_id, models)
-            logger.debug(f"Cache MISS, loaded from DB for org {org_id}")
+            logger.debug(f"Cache MISS, chargé depuis la base pour l'organisme {org_id}")
             return models
 
-        # 3. No doc → use defaults
+        # 3. Aucun document → utilise les valeurs par défaut
         try:
             config = load_model_config()
             defaults = []
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
 
-            # If no defaults from file, try loading all active models from DB
+            # Si aucune valeur par défaut dans le fichier, tente de charger tous les modèles actifs depuis la base
             if not defaults:
                 try:
                     models = self.mongo_access.models_config_collection.find({"is_active": True})
@@ -136,25 +136,25 @@ class PreferenceCRUD(BaseCRUD):
                     for m in models:
                         if m.get("model_id"):
                             defaults.append(m.get("model_id"))
-                    logger.info(f"No defaults in config file, loaded {len(defaults)} active models from DB")
+                    logger.info(f"Aucune valeur par défaut dans le fichier de configuration, {len(defaults)} modèle(s) actif(s) chargé(s) depuis la base")
                 except PyMongoError as db_e:
-                    logger.warning(f"Could not load models from DB: {type(db_e).__name__}: {db_e}")
+                    logger.warning(f"Impossible de charger les modèles depuis la base : {type(db_e).__name__}: {db_e}")
 
             cache.set_allowed_models(org_id, defaults)
-            logger.info(f"No preferences for org {org_id}, using defaults: {defaults}")
+            logger.info(f"Aucune préférence pour l'organisme {org_id}, utilisation des valeurs par défaut : {defaults}")
             return defaults
         except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
-            logger.error(f"Error loading defaults for org {org_id}: {type(e).__name__}: {e}")
+            logger.error(f"Erreur lors du chargement des valeurs par défaut pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return []
 
     async def get_allowed_models_for_org(self, org_id: str) -> list[str]:
-        """Get allowed models asynchronously (cache → DB → defaults).
+        """Récupère les modèles autorisés de façon asynchrone (cache → base → valeurs par défaut).
 
-        Async wrapper around get_allowed_models_for_org_sync.
-        Used by async contexts (e.g., middleware).
+        Enveloppe asynchrone autour de get_allowed_models_for_org_sync.
+        Utilisé par les contextes asynchrones (ex. : middleware).
         """
         return self.get_allowed_models_for_org_sync(org_id)
 
 
-# Singleton instance
+# Instance singleton
 preferences_crud = PreferenceCRUD()

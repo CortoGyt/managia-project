@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class PromptBase(BaseModel):
-    """Base validation for user prompt input."""
+    """Base validation  pour l'entrée de prompt utilisateur."""
     user_prompt: str
 
     @field_validator('user_prompt')
@@ -17,7 +17,7 @@ class PromptBase(BaseModel):
 
 
 class PromptDisplay(PromptBase):
-    """Output model for the dashboard (consistent with Image/Video responses)."""
+    """Modèle de sortie pour le tableau de bord (cohérent avec les réponses Image/Video)."""
     id: str = Field(alias="_id", serialization_alias="id")
     user_email: str
     user_prompt: str
@@ -45,7 +45,7 @@ class PromptDisplay(PromptBase):
     )
 
 class PromptUpdate(BaseModel):
-    """Model for partial prompt updates."""
+    """Modèle pour les mises à jour partielles de prompt."""
     model_config = ConfigDict(extra='forbid')
 
     user_prompt: str | None = None
@@ -54,7 +54,7 @@ class PromptUpdate(BaseModel):
 
 
 class PromptRequest(BaseModel):
-    """Request body for submitting a prompt via JSON."""
+    """Corps de la requête pour soumettre un prompt via JSON."""
     model_config = ConfigDict(protected_namespaces=())
     user_prompt: str
     model_id: str
@@ -62,7 +62,7 @@ class PromptRequest(BaseModel):
 
 
 class ComparisonResponse(BaseModel):
-    """Single model response within a comparison."""
+    """Réponse d'un seul modèle dans le cadre d'une comparaison."""
     model_id: str
     generated_response: str
     cost: float = 0.0
@@ -72,7 +72,7 @@ class ComparisonResponse(BaseModel):
 
 
 class ComparisonDisplay(BaseModel):
-    """Output model for a two-model prompt comparison."""
+    """Modèle de sortie pour une comparaison de prompt entre deux modèles."""
     id: str = Field(alias="_id", serialization_alias="id")
     comparison_id: str
     user_email: str

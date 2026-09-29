@@ -1,40 +1,40 @@
 #!/bin/bash
 
-# CloudWatch MongoDB Health Monitor
-# Sends metrics to CloudWatch when MongoDB status changes
+# Moniteur de santé MongoDB CloudWatch
+# Envoie les métriques à CloudWatch quand l'état de MongoDB change
 
 MONGO_CONTAINER="mongodb"
-# Try to get instance ID from metadata service, fall back to the hardcoded value
+# Essayer d'obtenir l'ID instance du service de métadonnées, revenir à la valeur codée en dur
 DEFAULT_INSTANCE_ID="i-01344265fb053e572"
 INSTANCE_ID=$(curl -s --connect-timeout 2 http://169.254.169.254/latest/meta-data/instance-id || echo "$DEFAULT_INSTANCE_ID")
-# Region can be overridden by env; default to eu-north-1
+# La région peut être remplacée par une variable d'env; par défaut eu-north-1
 REGION="${REGION:-eu-north-1}"
 NAMESPACE="ManagiaMongoDB"
 LOG_FILE="/home/ubuntu/managia-project/logs/mongodb-monitor.log"
 
-# Create log directory if it doesn't exist
+# Créer le répertoire de journal s'il n'existe pas
 mkdir -p "$(dirname "$LOG_FILE")"
 
-# Check if MongoDB container is running
+# Vérifier si le conteneur MongoDB est en cours d'exécution
 if docker ps | grep -q "$MONGO_CONTAINER"; then
     CONTAINER_STATUS="running"
-    # Check if healthy (via healthcheck)
+    # Vérifier s'il est sain (via le contrôle de santé)
     HEALTH=$(docker inspect "$MONGO_CONTAINER" --format='{{.State.Health.Status}}' 2>/dev/null)
     if [ "$HEALTH" = "healthy" ]; then
         METRIC_VALUE=1
-        STATUS="Healthy"
+        STATUS="Sain"
     else
         METRIC_VALUE=0
-        STATUS="Unhealthy ($HEALTH)"
+        STATUS="Non sain ($HEALTH)"
     fi
 else
     METRIC_VALUE=0
-    STATUS="Not Running"
+    STATUS="Non en cours d'exécution"
 fi
 
-# Send to CloudWatch (only if INSTANCE_ID is valid)
+# Envoyer à CloudWatch (seulement si INSTANCE_ID est valide)
 if [ -n "$INSTANCE_ID" ] && [ "$INSTANCE_ID" != "unknown" ]; then
-    # Use proper dimensions syntax: Name=...,Value=...
+    # Utiliser la syntaxe appropriée des dimensions: Name=...,Value=...
     aws cloudwatch put-metric-data \
       --namespace "$NAMESPACE" \
       --metric-name MongoDBHealth \
@@ -44,21 +44,21 @@ if [ -n "$INSTANCE_ID" ] && [ "$INSTANCE_ID" != "unknown" ]; then
 
     AWS_EXIT=$?
     if [ $AWS_EXIT -eq 0 ]; then
-        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch metric sent: $STATUS (Instance=$INSTANCE_ID, Region=$REGION)" >> "$LOG_FILE"
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] Métrique CloudWatch envoyée: $STATUS (Instance=$INSTANCE_ID, Region=$REGION)" >> "$LOG_FILE"
     else
-        echo "[$(date +'%Y-%m-%d %H:%M:%S')] CloudWatch failed: $AWS_EXIT" >> "$LOG_FILE"
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] Échec de CloudWatch: $AWS_EXIT" >> "$LOG_FILE"
     fi
 else
-    echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERROR: Could not get INSTANCE_ID from metadata service" >> "$LOG_FILE"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] ERREUR: Impossible d'obtenir INSTANCE_ID du service de métadonnées" >> "$LOG_FILE"
 fi
 
-# Log status change if unhealthy
+# Consigner le changement d'état s'il n'est pas sain
 if [ "$METRIC_VALUE" -eq 0 ]; then
-    echo "[$(date +'%Y-%m-%d %H:%M:%S')] MongoDB Alert: $STATUS" >> "$LOG_FILE"
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] Alerte MongoDB: $STATUS" >> "$LOG_FILE"
 
-    # Optional: Send SNS notification (requires SNS topic setup)
+    # Facultatif: Envoyer une notification SNS (nécessite la configuration du sujet SNS)
     # aws sns publish --topic-arn "arn:aws:sns:eu-west-1:ACCOUNT_ID:MongoDBAlerts" \
-    #   --message "MongoDB is $STATUS on $(hostname)" \
+    #   --message "MongoDB est $STATUS sur $(hostname)" \
     #   --region "$REGION"
 fi
 

@@ -21,19 +21,19 @@ class ImageService(ServiceBase):
         try:
             return len(self._encoding.encode(text))
         except (TypeError, AttributeError, ValueError) as e:
-            logger.warning(f"tiktoken failed, falling back to word count: {e}")
+            logger.warning(f"Échec de tiktoken, repli sur le comptage de mots : {e}")
             return len(text.split())
 
     async def create_image(self, model_instance, prompt: str, user_email: str):
-        # 1. Call EdenAI
+        # 1. Appelle EdenAI
         result = await self.eden_client.call_factory_model(model_instance, prompt)
         image_url = result.get("image_url")
         if not image_url:
-            error_msg = f"Failed to generate image: No image_url in response. Response: {result}"
+            error_msg = f"Échec de la génération de l'image : aucun image_url dans la réponse. Réponse : {result}"
             logger.error(error_msg)
             raise RuntimeError(error_msg)
 
-        # 2. Build doc
+        # 2. Construit le document
         image_document = {
             "prompt": prompt,
             "image_url": image_url,
@@ -45,16 +45,16 @@ class ImageService(ServiceBase):
             "created_at": datetime.now(timezone.utc)
         }
 
-        # 3. Insert DB
+        # 3. Insère en base
         return self.crud.insert_image_document(image_document)
 
     async def get_images_by_user(self, email: str) -> list[dict[str, Any]]:
-        # Wrap CRUD get_images_by_user
+        # Enveloppe get_images_by_user du CRUD
         return await self.crud.get_images_by_user(email)
 
     async def delete_image_by_id(self, image_id: str, current_user) -> dict:
         image = self.crud.get_image_by_id(image_id)
         if not image:
-            return {"message": "Image not found", "deleted_count": 0}
+            return {"message": "Image non trouvée", "deleted_count": 0}
         self.check_resource_access(image, current_user, "delete")
         return await self.crud.delete_image_by_id(image_id)

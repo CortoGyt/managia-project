@@ -1,4 +1,4 @@
-"""Pydantic models for CSV import/export operations."""
+"""Modèles Pydantic pour les opérations d'import/export CSV."""
 
 from typing import Literal
 
@@ -7,21 +7,21 @@ from pydantic import BaseModel, Field
 
 class CSVRowData(BaseModel):
     """
-    One row from a CSV import preview, as echoed back to POST /confirm.
+    Une ligne d'un aperçu d'import CSV, telle que renvoyée à POST /confirm.
 
-    Mirrors exactly the shape produced by CsvService._group_rows() (the
-    preview step). All fields are required so a malformed or hand-crafted
-    payload   a missing key, a typo'd column name, a client bug that skips
-    /process entirely   is rejected with a clear 422 at the API boundary,
-    instead of silently defaulting to "" via dict.get() deeper in
-    csv_service.py and creating users with blank names.
+    Reflète exactement la forme produite par CsvService._group_rows() (l'étape
+    d'aperçu). Tous les champs sont requis afin qu'une charge malformée ou fabriquée
+    à la main — une clé manquante, un nom de colonne mal orthographié, un bug client
+    qui saute complètement /process — soit rejetée avec un 422 clair à la frontière
+    de l'API, plutôt que de retomber silencieusement sur "" via dict.get() plus loin
+    dans csv_service.py et de créer des utilisateurs avec des noms vides.
 
-    Deliberately NOT EmailStr on Formateur_mail/Eleve_Mail: depending on
-    "type", one of the two is legitimately empty (a "formateur" row's
-    Eleve_Mail is empty unless that same CSV row also carries a student).
-    Email format is already validated upstream via EMAIL_REGEX, surfaced
-    here through formateur_email_error/email_error - this model closes the
-    "wrong shape" gap, not a re-validation of email syntax.
+    Volontairement PAS EmailStr sur Formateur_mail/Eleve_Mail : selon "type", l'un
+    des deux est légitimement vide (le Eleve_Mail d'une ligne "formateur" est vide,
+    sauf si cette même ligne CSV porte aussi un formé). Le format de l'email est déjà
+    validé en amont via EMAIL_REGEX, remonté ici via formateur_email_error/email_error
+    - ce modèle comble l'écart de "mauvaise forme", pas une revalidation de la syntaxe
+    de l'email.
     """
     Groupe: str = Field(..., min_length=1)
     Formateur_NOM: str
@@ -36,81 +36,81 @@ class CSVRowData(BaseModel):
 
 
 class CSVError(BaseModel):
-    """Structured error from CSV processing with location and context."""
-    field: str = Field(..., description="The CSV field/column that caused the error")
-    error_message: str = Field(..., description="Human-readable error description")
+    """Erreur structurée issue du traitement CSV, avec localisation et contexte."""
+    field: str = Field(..., description="Le champ/colonne CSV à l'origine de l'erreur")
+    error_message: str = Field(..., description="Description d'erreur lisible par un humain")
     row_context: str | None = Field(
         default=None,
-        description="Context about which row/group failed (e.g., 'Groupe: Group1, Eleve: student@example.com')"
+        description="Contexte sur la ligne/le groupe en échec (ex. : 'Groupe: Group1, Eleve: student@example.com')"
     )
 
 
 class CSVPreviewResponse(BaseModel):
-    """Response from CSV preview endpoint."""
-    success: bool = Field(..., description="Whether preview was successful")
-    count: int = Field(default=0, description="Number of rows parsed")
-    invalid_emails: int = Field(default=0, description="Number of rows with invalid emails")
-    preview: list[dict] = Field(default_factory=list, description="Grouped preview data")
+    """Réponse de l'endpoint d'aperçu CSV."""
+    success: bool = Field(..., description="Indique si l'aperçu a réussi")
+    count: int = Field(default=0, description="Nombre de lignes analysées")
+    invalid_emails: int = Field(default=0, description="Nombre de lignes avec des emails invalides")
+    preview: list[dict] = Field(default_factory=list, description="Données d'aperçu groupées")
     errors: list[CSVError] = Field(
         default_factory=list,
-        description="Any validation errors encountered during parsing"
+        description="Erreurs de validation rencontrées pendant l'analyse"
     )
 
 
 class CSVImportResponse(BaseModel):
-    """Response from CSV confirm import endpoint."""
-    success: bool = Field(..., description="Whether import was successful")
-    users: int = Field(default=0, description="Number of users created")
-    groups: int = Field(default=0, description="Number of groups created/updated")
-    emails_sent: int = Field(default=0, description="Number of invitation emails sent")
+    """Réponse de l'endpoint de confirmation d'import CSV."""
+    success: bool = Field(..., description="Indique si l'import a réussi")
+    users: int = Field(default=0, description="Nombre d'utilisateurs créés")
+    groups: int = Field(default=0, description="Nombre de groupes créés/mis à jour")
+    emails_sent: int = Field(default=0, description="Nombre d'emails d'invitation envoyés")
     errors: list[CSVError] = Field(
         default_factory=list,
-        description="List of errors encountered during import, per-row with field information"
+        description="Liste des erreurs rencontrées pendant l'import, par ligne avec l'information du champ"
     )
 
 
 class AffectedGroup(BaseModel):
-    """Group affected by a missing formateur."""
-    groupe_name: str = Field(..., description="Name of the group")
-    eleve_count: int = Field(..., description="Number of students in this group")
+    """Groupe affecté par un formateur manquant."""
+    groupe_name: str = Field(..., description="Nom du groupe")
+    eleve_count: int = Field(..., description="Nombre de formés dans ce groupe")
 
 
 class FormateursValidationError(BaseModel):
-    """Per-formateur validation report: missing formateur with affected groups."""
-    formateur_email: str = Field(..., description="Email of missing formateur")
+    """Rapport de validation par formateur : formateur manquant avec les groupes affectés."""
+    formateur_email: str = Field(..., description="Email du formateur manquant")
     affected_groups: list[AffectedGroup] = Field(
         ...,
-        description="Groups affected by this missing formateur"
+        description="Groupes affectés par ce formateur manquant"
     )
-    total_eleves: int = Field(..., description="Total students affected across all groups")
+    total_eleves: int = Field(..., description="Total des formés affectés sur tous les groupes")
     reason: str | None = Field(
         default=None,
-        description="Reason for validation failure: 'not_found' or 'wrong_organization'"
+        description="Motif de l'échec de validation : 'not_found' ou 'wrong_organization'"
     )
 
 
 class FormateursValidationReport(BaseModel):
-    """Validation report for formateurs during CSV preview."""
+    """Rapport de validation des formateurs pendant l'aperçu CSV."""
     missing_formateurs: list[FormateursValidationError] = Field(
         ...,
-        description="List of missing formateurs and their impact"
+        description="Liste des formateurs manquants et de leur impact"
     )
-    total_missing_formateurs: int = Field(..., description="Count of missing formateurs")
-    total_affected_eleves: int = Field(..., description="Total students affected by missing formateurs")
-    total_affected_groups: int = Field(..., description="Total groups affected")
+    total_missing_formateurs: int = Field(..., description="Nombre de formateurs manquants")
+    total_affected_eleves: int = Field(..., description="Total des formés affectés par les formateurs manquants")
+    total_affected_groups: int = Field(..., description="Total des groupes affectés")
 
 
 class CSVPreviewResponseWithValidation(BaseModel):
-    """Extended preview response that can include formateur validation report."""
-    success: bool = Field(..., description="Whether preview was successful (formateurs validated)")
-    count: int = Field(default=0, description="Number of rows parsed")
-    invalid_emails: int = Field(default=0, description="Number of rows with invalid emails")
-    preview: list[dict] = Field(default_factory=list, description="Grouped preview data (empty if validation failed)")
+    """Réponse d'aperçu étendue pouvant inclure le rapport de validation des formateurs."""
+    success: bool = Field(..., description="Indique si l'aperçu a réussi (formateurs validés)")
+    count: int = Field(default=0, description="Nombre de lignes analysées")
+    invalid_emails: int = Field(default=0, description="Nombre de lignes avec des emails invalides")
+    preview: list[dict] = Field(default_factory=list, description="Données d'aperçu groupées (vide si la validation a échoué)")
     errors: list[CSVError] = Field(
         default_factory=list,
-        description="Any validation errors encountered during parsing"
+        description="Erreurs de validation rencontrées pendant l'analyse"
     )
     formateurs_validation: FormateursValidationReport | None = Field(
         default=None,
-        description="Formateurs validation report (present if any formateurs missing)"
+        description="Rapport de validation des formateurs (présent si des formateurs sont manquants)"
     )

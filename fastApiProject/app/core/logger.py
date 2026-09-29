@@ -1,5 +1,5 @@
 """
-Structured logging configuration for the application.
+Configuration de journalisation structurée pour l'application.
 """
 
 import logging
@@ -8,15 +8,15 @@ import os
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
-# Per-request ID injected by middleware
+# ID par requête, injecté par le middleware
 request_id_var: ContextVar[str] = ContextVar('request_id', default='-')
 
-# Create logs directory if it doesn't exist
+# Crée le dossier de logs s'il n'existe pas
 LOGS_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'logs')
 os.makedirs(LOGS_DIR, exist_ok=True)
 
 class JSONFormatter(logging.Formatter):
-    """Format logs as JSON for better parsing."""
+    """Formate les logs en JSON pour une meilleure exploitation."""
 
     def format(self, record: logging.LogRecord) -> str:
         import json
@@ -38,19 +38,19 @@ class JSONFormatter(logging.Formatter):
 
 
 def get_logger(name: str) -> logging.Logger:
-    """Get configured logger instance."""
+    """Renvoie une instance de logger configurée."""
     logger = logging.getLogger(name)
 
-    # Prevent duplicate handlers and propagation
+    # Évite les gestionnaires en double et la propagation
     logger.propagate = False
 
-    # Avoid duplicate handlers - clear if reloading
+    # Évite les gestionnaires en double - repartir de zéro en cas de rechargement
     if logger.handlers:
         return logger
 
     logger.setLevel(logging.INFO)
 
-    # Console handler
+    # Gestionnaire console
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
     console_formatter = logging.Formatter(
@@ -68,11 +68,11 @@ def get_logger(name: str) -> logging.Logger:
     )
     console_handler.setFormatter(console_formatter)
 
-    # File handler (JSON format)
+    # Gestionnaire de fichier (format JSON)
     log_file = os.path.join(LOGS_DIR, 'app.log')
     file_handler = logging.handlers.RotatingFileHandler(
         log_file,
-        maxBytes=10 * 1024 * 1024,  # 10MB
+        maxBytes=10 * 1024 * 1024,  # 10 Mo
         backupCount=5
     )
     file_handler.setLevel(logging.DEBUG)
@@ -84,5 +84,5 @@ def get_logger(name: str) -> logging.Logger:
     return logger
 
 
-# Application logger
+# Logger de l'application
 app_logger = get_logger('app')

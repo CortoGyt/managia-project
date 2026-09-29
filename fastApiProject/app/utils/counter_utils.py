@@ -1,6 +1,6 @@
 """
-Utilities for atomic counter management and matricule generation.
-Handles scoped counters per (org_code, initials) pair.
+Utilitaires pour la gestion atomique des compteurs et la génération de matricules.
+Gère les compteurs scoped (portée) par paire (org_code, initials).
 """
 
 import unicodedata
@@ -15,23 +15,23 @@ logger = get_logger(__name__)
 
 def normalize_initials(prenom: str, nom: str) -> str:
     """
-    Extract and normalize initials from first and last names.
+    Extrait et normalise les initiales à partir du prénom et du nom.
 
-    Strips accents/diacritics and returns uppercase initials.
+    Supprime les accents/diacritiques et renvoie les initiales en majuscules.
 
     Args:
-        prenom: First name (may contain accents, e.g., "Thierry", "José")
-        nom: Last name (may contain accents, e.g., "Margoulin", "García")
+        prenom: Prénom (peut contenir des accents, par ex., "Thierry", "José")
+        nom: Nom de famille (peut contenir des accents, par ex., "Margoulin", "García")
 
     Returns:
-        str: Two-character uppercase initials (e.g., "TM", "JG")
+        str: Initiales en majuscules sur deux caractères (par ex., "TM", "JG")
 
-    Example:
+    Exemple:
         normalize_initials("Thierry", "Margoulin") -> "TM"
         normalize_initials("José", "García") -> "JG"
     """
     def strip_accents(text: str) -> str:
-        """Remove accents and diacritics from text."""
+        """Supprime les accents et les diacritiques du texte."""
         nfkd = unicodedata.normalize('NFKD', text)
         ascii_text = nfkd.encode('ascii', 'ignore').decode('utf-8')
         return ascii_text.strip()
@@ -39,7 +39,7 @@ def normalize_initials(prenom: str, nom: str) -> str:
     prenom_clean = strip_accents(prenom)
     nom_clean = strip_accents(nom)
 
-    # Ensure we have at least one character from each
+    # S'assurer que nous avons au moins un caractère de chaque
     prenom_initial = prenom_clean[0].upper() if prenom_clean else "X"
     nom_initial = nom_clean[0].upper() if nom_clean else "X"
 
@@ -48,25 +48,25 @@ def normalize_initials(prenom: str, nom: str) -> str:
 
 def get_next_matricule_sequence(org_code: str, initials: str) -> int:
     """
-    Atomically increments and returns the next matricule sequence number.
+    Incrémente de manière atomique et renvoie le prochain numéro de séquence de matricule.
 
-    Uses MongoDB atomic find_one_and_update to ensure thread-safe increment
-    for a given (org_code, initials) pair. Creates counter document on first call.
+    Utilise find_one_and_update atomique de MongoDB pour garantir un incrément sûr pour les threads
+    pour une paire donnée (org_code, initials). Crée le document du compteur lors du premier appel.
 
     Args:
-        org_code: Organization code (e.g., "ISEN", "ESTACA", "SYSADMIN")
-        initials: Two-character uppercase initials (e.g., "TM", "LG")
+        org_code: Code de l'organisation (par ex., "ISEN", "ESTACA", "SYSADMIN")
+        initials: Initiales en majuscules sur deux caractères (par ex., "TM", "LG")
 
     Returns:
-        int: Next sequence number (1 for first user, 2 for second, etc.)
+        int: Prochain numéro de séquence (1 pour le premier utilisateur, 2 pour le deuxième, etc.)
 
     Raises:
-        DatabaseException: If MongoDB operation fails
+        DatabaseException: Si l'opération MongoDB échoue
 
-    Example:
-        seq1 = get_next_matricule_sequence("ISEN", "TM")  # Returns 1
-        seq2 = get_next_matricule_sequence("ISEN", "TM")  # Returns 2
-        seq3 = get_next_matricule_sequence("ISEN", "LG")  # Returns 1 (different initials)
+    Exemple:
+        seq1 = get_next_matricule_sequence("ISEN", "TM")  # Renvoie 1
+        seq2 = get_next_matricule_sequence("ISEN", "TM")  # Renvoie 2
+        seq3 = get_next_matricule_sequence("ISEN", "LG")  # Renvoie 1 (initiales différentes)
     """
     mongo = MongoAccess()
     counters_col = mongo.db["counters_db"]
@@ -85,48 +85,48 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
                 }
             },
             upsert=True,
-            return_document=True  # Return updated document
+            return_document=True  # Renvois un document mis à jour
         )
 
         sequence = result.get("seq", 1)
-        logger.debug(f"Counter incremented: {counter_id} -> seq={sequence}")
+        logger.debug(f"Compteur incrémenté: {counter_id} -> seq={sequence}")
         return sequence
 
     except PyMongoError:
-        logger.exception(f"Error incrementing counter for {counter_id}")
+        logger.exception(f"Erreur lors de l'incrémentation du compteur pour {counter_id}")
         raise
 
 
 def generate_matricule(organisme_code: str, prenom: str, nom: str) -> str:
     """
-    Generates a unique matricule in format: ORG_CODE-INITIALS-###
+    Génère un matricule unique au format : ORG_CODE-INITIALS-###
 
-    Process:
-    1. Normalize prenom/nom to extract clean initials (accents stripped)
-    2. Atomically increment counter scoped to (org_code, initials)
-    3. Format: f"{org_code}-{initials}-{seq:03d}"
+    Processus :
+    1. Normaliser prenom/nom pour extraire des initiales propres (accents supprimés)
+    2. Incrémenter de manière atomique le compteur pour (org_code, initials)
+    3. Format : f"{org_code}-{initials}-{seq:03d}"
 
     Args:
-        organisme_code: Organization code (e.g., "ISEN", "ESTACA", "SYSADMIN")
-        prenom: First name (may contain accents)
-        nom: Last name (may contain accents)
+        organisme_code: Code de l'organisation (par ex., "ISEN", "ESTACA", "SYSADMIN")
+        prenom: Prénom (peut contenir des accents)
+        nom: Nom de famille (peut contenir des accents)
 
     Returns:
-        str: Generated matricule (e.g., "ISEN-TM-001", "ESTACA-LG-042")
+        str: Matricule généré (par ex., "ISEN-TM-001", "ESTACA-LG-042")
 
-    Example:
+    Exemple:
         generate_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-001"
-        generate_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-002"  # Next TM
+        generate_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-002"  # Suivant TM
         generate_matricule("ESTACA", "Laurent", "Gaubil") -> "ESTACA-LG-001"
     """
-    # Step 1: Extract and normalize initials
+    # Etape 1: Extraire et normaliser les initiales
     initials = normalize_initials(prenom, nom)
     logger.debug(f"Extracted initials: {prenom} {nom} -> {initials}")
 
-    # Step 2: Get next sequence number (atomic increment)
+    # Etape 2: Obtenir le prochain numéro de séquence (incrémentation atomique)
     seq = get_next_matricule_sequence(organisme_code, initials)
 
-    # Step 3: Format matricule
+    # Etape 3: Formater le matricule
     matricule = f"{organisme_code}-{initials}-{seq:03d}"
     logger.info(f"Generated matricule: {matricule} (org={organisme_code}, initials={initials}, seq={seq})")
 

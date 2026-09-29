@@ -14,7 +14,7 @@ logger = get_logger(__name__)
 
 class AIModelFactory:
     """
-    Factory for dynamically instantiating AI models (Text, Image, Video).
+    Factory pour instancier dynamiquement les modèles IA (Texte, Image, Vidéo).
     """
 
     MODEL_MAP: ClassVar[dict[str, type[AIModel]]] = {
@@ -31,30 +31,30 @@ class AIModelFactory:
 
     async def create(self, model_id: str) -> AIModel:
         """
-        Retrieves config from the database and returns a ready-to-use model instance.
+        Récupère la configuration depuis la base de données et renvoie une instance de modèle prête à l'emploi.
         """
-        logger.debug(f"[FACTORY] Starting create for model_id: {model_id}")
+        logger.debug(f"[FACTORY] Démarrage de create pour model_id : {model_id}")
 
         config = await self.config_repo.get_by_id(model_id)
-        logger.debug(f"[FACTORY] Config retrieved: {'Success' if config else 'None'}")
+        logger.debug(f"[FACTORY] Configuration récupérée : {'Succès' if config else 'Aucune'}")
 
         if not config:
-            logger.debug(f"[FACTORY] Attempting fallback to get_by_path for: {model_id}")
+            logger.debug(f"[FACTORY] Tentative de repli sur get_by_path pour : {model_id}")
             config = await self.config_repo.get_by_path(model_id)
 
         if not config:
-            raise ModelNotFoundError(f"No configuration found for model: {model_id}")
+            raise ModelNotFoundError(f"Aucune configuration trouvée pour le modèle : {model_id}")
 
         raw_type = config.get("type", "").lower()
         ModelClass = self.MODEL_MAP.get(raw_type)
-        logger.debug(f"[FACTORY] Model type: {raw_type} -> Class: {ModelClass.__name__ if ModelClass else 'None'}")
+        logger.debug(f"[FACTORY] Type de modèle : {raw_type} -> Classe : {ModelClass.__name__ if ModelClass else 'Aucune'}")
 
         if not ModelClass:
-            raise UnsupportedModelTypeError(f"Unsupported model type: '{raw_type}'")
+            raise UnsupportedModelTypeError(f"Type de modèle non pris en charge : '{raw_type}'")
 
         instance = ModelClass(config)
 
         is_coro = inspect.iscoroutine(instance)
-        logger.debug(f"[FACTORY] Instance type: {type(instance).__name__}, is_coroutine: {is_coro}")
+        logger.debug(f"[FACTORY] Type d'instance : {type(instance).__name__}, is_coroutine : {is_coro}")
 
         return instance

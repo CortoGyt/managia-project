@@ -13,7 +13,7 @@ _COLLECTIONS = [
 class StatsService(ServiceBase):
     def __init__(self):
         super().__init__()
-        # self.db already set by ServiceBase.__init__()
+        # self.db déjà configuré par ServiceBase.__init__()
 
     async def get_global_usage(self, user_email: str) -> list:
         summary = []

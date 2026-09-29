@@ -1,97 +1,97 @@
 """
-Rate limiting configuration and utilities for FastAPI application.
+Configuration et utilitaires de limitation de débit pour l'application FastAPI.
 
-This module provides rate limiting configuration that can be used across
-the application to prevent abuse and ensure fair API usage.
+Ce module fournit une configuration de limitation de débit utilisable dans toute
+l'application pour prévenir les abus et garantir un usage équitable de l'API.
 
-Rate Limit Tiers:
-- STRICT: 20 requests/minute (Auth, Login, Password reset - brute force protection)
-- MODERATE: 30 requests/minute (Data operations, CSV imports, PDF generation)
-- STANDARD: 100 requests/minute (General API endpoints)
-- HIGH: 200 requests/minute (Documentation, read-heavy endpoints)
+Paliers de limitation :
+- STRICT : 20 requêtes/minute (Auth, Login, réinitialisation du mot de passe - protection contre le brute force)
+- MODÉRÉ : 30 requêtes/minute (opérations sur les données, imports CSV, génération de PDF)
+- STANDARD : 100 requêtes/minute (endpoints généraux de l'API)
+- ÉLEVÉ : 200 requêtes/minute (documentation, endpoints à forte lecture)
 """
 
 from fastapi import FastAPI
 
-# Rate limit constants
-RATE_LIMIT_AUTH = "20/minute"  # Strict limit for authentication endpoints (brute force protection)
-RATE_LIMIT_DATA_OPS = "30/minute"  # Moderate limit for data-intensive operations
-RATE_LIMIT_STANDARD = "100/minute"  # Standard limit for most endpoints
-RATE_LIMIT_HIGH = "200/minute"  # Higher limit for read-heavy endpoints
+# Constantes de limitation de débit
+RATE_LIMIT_AUTH = "20/minute"  # Limite stricte pour les endpoints d'authentification (protection contre le brute force)
+RATE_LIMIT_DATA_OPS = "30/minute"  # Limite modérée pour les opérations intensives sur les données
+RATE_LIMIT_STANDARD = "100/minute"  # Limite standard pour la plupart des endpoints
+RATE_LIMIT_HIGH = "200/minute"  # Limite plus élevée pour les endpoints à forte lecture
 
-# Configuration mapping for different endpoint types
+# Correspondance de configuration selon le type d'endpoint
 RATE_LIMIT_CONFIG = {
-    "auth": RATE_LIMIT_AUTH,  # login, password reset, user creation
-    "data_operation": RATE_LIMIT_DATA_OPS,  # CSV import, data cleaning
-    "pdf_maker": RATE_LIMIT_DATA_OPS,  # PDF generation - computationally intensive
-    "facture_pdf_maker": RATE_LIMIT_DATA_OPS,  # Invoice PDF generation
-    "image": RATE_LIMIT_DATA_OPS,  # Image processing
-    "video": RATE_LIMIT_DATA_OPS,  # Video processing
-    "file_import": RATE_LIMIT_DATA_OPS,  # File imports
-    "documentation": RATE_LIMIT_HIGH,  # Documentation endpoints - read-only
-    "users": RATE_LIMIT_STANDARD,  # User management
-    "sessions": RATE_LIMIT_STANDARD,  # Session management
-    "prompts": RATE_LIMIT_STANDARD,  # Prompt operations
+    "auth": RATE_LIMIT_AUTH,  # connexion, réinitialisation du mot de passe, création d'utilisateur
+    "data_operation": RATE_LIMIT_DATA_OPS,  # import CSV, nettoyage de données
+    "pdf_maker": RATE_LIMIT_DATA_OPS,  # génération de PDF - coûteux en calcul
+    "facture_pdf_maker": RATE_LIMIT_DATA_OPS,  # génération de PDF de facture
+    "image": RATE_LIMIT_DATA_OPS,  # traitement d'images
+    "video": RATE_LIMIT_DATA_OPS,  # traitement de vidéos
+    "file_import": RATE_LIMIT_DATA_OPS,  # imports de fichiers
+    "documentation": RATE_LIMIT_HIGH,  # endpoints de documentation - lecture seule
+    "users": RATE_LIMIT_STANDARD,  # gestion des utilisateurs
+    "sessions": RATE_LIMIT_STANDARD,  # gestion des sessions
+    "prompts": RATE_LIMIT_STANDARD,  # opérations sur les requêtes
 }
 
 def get_rate_limit_for_endpoint(endpoint_type: str) -> str:
     """
-    Get the appropriate rate limit for an endpoint type.
+    Renvoie la limite de débit appropriée pour un type d'endpoint.
 
     Args:
-        endpoint_type: Type of endpoint (e.g., 'auth', 'data_operation', 'users')
+        endpoint_type: Type d'endpoint (ex. : 'auth', 'data_operation', 'users')
 
     Returns:
-        Rate limit string in the format "requests/timeframe" (e.g., "20/minute")
+        Chaîne de limite de débit au format "requêtes/période" (ex. : "20/minute")
     """
     return RATE_LIMIT_CONFIG.get(endpoint_type, RATE_LIMIT_STANDARD)
 
 
 def apply_rate_limits(app: FastAPI, limiter) -> None:
     """
-    Apply rate limits to FastAPI app routers.
+    Applique les limites de débit aux routeurs de l'application FastAPI.
 
-    This function can be called after all routers are included to apply
-    consistent rate limiting across the application.
+    Cette fonction peut être appelée après l'inclusion de tous les routeurs pour
+    appliquer une limitation de débit cohérente dans toute l'application.
 
     Args:
-        app: FastAPI application instance
-        limiter: Limiter instance from slowapi
+        app: Instance de l'application FastAPI
+        limiter: Instance Limiter de slowapi
 
-    Usage:
+    Usage :
         from app.core.rate_limit import apply_rate_limits
 
-        # In main.py, after including all routers:
+        # Dans main.py, après avoir inclus tous les routeurs :
         # apply_rate_limits(app, limiter)
     """
-    # Note: Direct router rate limiting after inclusion is not easily available
-    # Use the limiter directly in endpoint decorators instead
+    # Note : la limitation de débit directe sur les routeurs après inclusion n'est pas facilement disponible
+    # Utilisez plutôt le limiter directement dans les décorateurs d'endpoint
 
 
-# Example usage documentation:
+# Documentation d'exemple d'utilisation :
 """
-To apply rate limiting to an endpoint in a router:
+Pour appliquer une limitation de débit à un endpoint dans un routeur :
 
 from fastapi import APIRouter, Depends
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
 
-# In your router file:
+# Dans votre fichier de routeur :
 limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
-# For auth endpoints (strict limit):
+# Pour les endpoints d'authentification (limite stricte) :
 @router.post("/login")
 @limiter.limit(RATE_LIMIT_AUTH)
 async def login(request: Request, credentials: LoginRequest):
-    # endpoint implementation
+    # implémentation de l'endpoint
     pass
 
-# For standard endpoints:
+# Pour les endpoints standards :
 @router.get("/users/{user_id}")
 @limiter.limit(RATE_LIMIT_STANDARD)
 async def get_user(request: Request, user_id: str):
-    # endpoint implementation
+    # implémentation de l'endpoint
     pass
 """

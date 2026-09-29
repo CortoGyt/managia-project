@@ -1,10 +1,10 @@
 #!/bin/bash
-# Pre-merge production safety checklist
-# Validates configuration before deploying to production
-# Run from project root: bash fastApiProject/scripts/prod-safety-check.sh
+# Liste de contrôle de sécurité production avant fusion
+# Valide la configuration avant le déploiement en production
+# Exécuter depuis la racine du projet: bash fastApiProject/scripts/prod-safety-check.sh
 
-echo "🔒 PRODUCTION DEPLOYMENT SAFETY CHECK"
-echo "======================================"
+echo "VÉRIFICATION DE SÉCURITÉ DÉPLOIEMENT PRODUCTION"
+echo "----------------------------------------------"
 
 ERRORS=0
 WARNINGS=0
@@ -16,150 +16,150 @@ GREEN='\033[0;32m'
 NC='\033[0m' # No Color
 
 check_pass() {
-    echo -e "${GREEN}✓${NC} $1"
+    echo "[OK] $1"
 }
 
 check_fail() {
-    echo -e "${RED}✗${NC} $1"
+    echo "[ERREUR] $1"
     ((ERRORS++))
 }
 
 check_warn() {
-    echo -e "${YELLOW}⚠${NC} $1"
+    echo "[AVERTISSEMENT] $1"
     ((WARNINGS++))
 }
 
 # 1. Check .env file
 echo ""
-echo "1. Environment Configuration"
+echo "1. Configuration de l'environnement"
 if [ -f ./fastApiProject/.env ]; then
     if grep -q "^APP_ENV=prod" ./fastApiProject/.env; then
-        check_pass ".env has APP_ENV=prod"
+        check_pass ".env contient APP_ENV=prod"
     else
-        check_fail ".env does NOT have APP_ENV=prod"
+        check_fail ".env ne contient PAS APP_ENV=prod"
     fi
 
     if grep -q "^MONGO_USERNAME=" ./fastApiProject/.env && grep -q "^MONGO_PASSWORD=" ./fastApiProject/.env; then
-        check_pass "MongoDB credentials configured"
+        check_pass "Identifiants MongoDB configurés"
     else
-        check_fail "MongoDB credentials not configured"
+        check_fail "Identifiants MongoDB non configurés"
     fi
 
     if grep -q "^SECRET_KEY=" ./fastApiProject/.env && [ "$(grep '^SECRET_KEY=' ./fastApiProject/.env | cut -d= -f2 | wc -c)" -gt 20 ]; then
-        check_pass "SECRET_KEY is configured and long"
+        check_pass "SECRET_KEY est configurée et longue"
     else
-        check_fail "SECRET_KEY is missing or too short"
+        check_fail "SECRET_KEY manque ou est trop courte"
     fi
 else
-    check_fail ".env file not found"
+    check_fail "Fichier .env introuvable"
 fi
 
 # 2. Check docker-compose.yml for production settings
 echo ""
-echo "2. Docker Compose Configuration (Production)"
+echo "2. Configuration Docker Compose (Production)"
 if [ -f ./docker-compose.yml ]; then
     if grep -q "restart: unless-stopped" ./docker-compose.yml; then
-        check_pass "Containers set to restart unless-stopped"
+        check_pass "Conteneurs configurés pour redémarrer sauf arrêt"
     else
-        check_warn "Containers may not restart on failure"
+        check_warn "Les conteneurs peuvent ne pas redémarrer en cas d'échec"
     fi
 
     if grep -q "NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api" ./docker-compose.yml; then
-        check_pass "API base URL set to prod server IP"
+        check_pass "URL de base de l’API définie sur l’adresse IP du serveur prod"
     else
-        check_fail "API base URL not set to prod server IP"
+        check_fail "URL de base de l’API NON DEFINIE sur l’adresse IP du serveur prod"
     fi
 
     if grep -q "healthcheck:" ./docker-compose.yml; then
-        check_pass "Health checks configured"
+        check_pass "Contrôles de santé configurés"
     else
-        check_warn "Health checks not configured"
+        check_warn "Contrôles de santé NON configurés"
     fi
 
     if grep -q "memory:" ./docker-compose.yml; then
-        check_pass "Memory limits configured"
+        check_pass "Limitations de la mémoire configurées"
     else
-        check_warn "Memory limits not configured"
+        check_warn "Limitations de la mémoire NON configurées"
     fi
 
     # Check no dev volumes in prod
     if grep -q "\./" ./docker-compose.yml && grep "volumes:" ./docker-compose.yml | head -5 | grep -q "\.\/"; then
-        check_warn "Prod compose may have local volumes (check logs config)"
+        check_warn "Prod compose peut avoir des volumes locaux (vérifiez la configuration des logs)"
     else
-        check_pass "No problematic dev volumes in prod"
+        check_pass "Pas de volumes problématiques dans Prod"
     fi
 else
-    check_fail "docker-compose.yml not found"
+    check_fail "docker-compose.yml introuvable"
 fi
 
 # 3. Check nginx configuration
 echo ""
-echo "3. Nginx Configuration"
+echo "3. Configuration Nginx"
 if [ -f ./nginx/nginx.conf ] && [ -f ./nginx/conf.d/default.conf ]; then
     if grep -q "listen 80" ./nginx/conf.d/default.conf; then
-        check_pass "Nginx listening on port 80"
+        check_pass "Nginx écoute sur le port 80"
     else
-        check_fail "Nginx not configured for port 80"
+        check_fail "Nginx non configuré pour le port 80"
     fi
 
     if grep -q "server_name" ./nginx/conf.d/default.conf; then
-        check_pass "Server name configured in nginx"
+        check_pass "Nom du serveur configuré dans nginx"
     else
-        check_warn "Server name not configured"
+        check_warn "Nom du serveur non configuré"
     fi
 else
-    check_fail "Nginx configuration files not found"
+    check_fail "Fichiers de configuration Nginx introuvables"
 fi
 
 # 4. Check ports
 echo ""
-echo "4. Port Configuration"
+echo "4. Configuration des ports"
 PROD_PORTS=("80" "443" "8080" "8002" "3000" "27017")
-check_pass "Expected prod ports: ${PROD_PORTS[*]}"
+check_pass "Ports prod attendus: ${PROD_PORTS[*]}"
 
 # 5. Check git status
 echo ""
-echo "5. Git Status"
+echo "5. État Git"
 if [ "$(git status --porcelain | wc -l)" -eq 0 ]; then
-    check_pass "All changes committed"
+    check_pass "Tous les changements validés"
 else
-    check_fail "Uncommitted changes exist:"
+    check_fail "Des changements non validés existent:"
     git status --short | head -10
 fi
 
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 if [ "$CURRENT_BRANCH" = "dev" ]; then
-    check_pass "Currently on dev branch"
+    check_pass "Actuellement sur la branche dev"
 elif [ "$CURRENT_BRANCH" = "prod" ] || [ "$CURRENT_BRANCH" = "stageprod" ]; then
-    check_warn "Currently on prod/stageprod branch (should merge FROM dev TO prod)"
+    check_warn "Actuellement sur la branche prod/stageprod (devrait fusionner dev VERS prod)"
 else
-    check_fail "Not on dev or prod branch (currently: $CURRENT_BRANCH)"
+    check_fail "Pas sur la branche dev ou prod (actuellement: $CURRENT_BRANCH)"
 fi
 
 # 6. Check tests
 echo ""
-echo "6. Test Status"
-check_warn "Tests validation skipped (will run in CI/CD)"
-check_pass "Run manually before merge: docker exec api pytest /fastApiProject/app/tests/ -q"
+echo "6. État des tests"
+check_warn "Validation des tests ignorée (s'exécutera en IC/CD)"
+check_pass "Exécuter manuellement avant fusion: docker exec api pytest /fastApiProject/app/tests/ -q"
 
 echo ""
 echo ""
-echo "======================================"
-echo "Summary:"
-echo -e "${GREEN}Checks Passed${NC}"
-echo -e "${RED}Errors: $ERRORS${NC}"
-echo -e "${YELLOW}Warnings: $WARNINGS${NC}"
+echo "----------------------------------------------"
+echo "Résumé:"
+echo "Vérifications réussies"
+echo "Erreurs: $ERRORS"
+echo "Avertissements: $WARNINGS"
 
 if [ $ERRORS -gt 0 ]; then
     echo ""
-    echo -e "${RED}❌ DEPLOYMENT NOT SAFE - Fix errors above before deploying${NC}"
+    echo "DÉPLOIEMENT NON SUR, Corrigez les erreurs ci-dessus avant déploiement"
     exit 1
 elif [ $WARNINGS -gt 0 ]; then
     echo ""
-    echo -e "${YELLOW}⚠️  DEPLOYMENT POSSIBLE but review warnings${NC}"
+    echo "DÉPLOIEMENT POSSIBLE mais examiner les avertissements"
     exit 0
 else
     echo ""
-    echo -e "${GREEN}✅ ALL CHECKS PASSED - SAFE TO DEPLOY${NC}"
+    echo "TOUS LES CONTRÔLES RÉUSSIS, SUR À DÉPLOYER"
     exit 0
 fi

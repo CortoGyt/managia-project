@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ImageRequest(BaseModel):
-    """Schema for image generation requests."""
+    """Schema pour les requêtes de génération d'images."""
     model_config = ConfigDict(protected_namespaces=())
     prompt: str = Field(..., json_schema_extra={"example": "A futuristic city skyline at sunset"})
     model_id: str = Field(..., json_schema_extra={"example": "dall-e-3"})
@@ -13,7 +13,7 @@ class ImageRequest(BaseModel):
 
 
 class ImageResponse(BaseModel):
-    """Schema for image data returned to the frontend."""
+    """Schema pour les données d'image renvoyées au frontend."""
     model_config = ConfigDict(
         populate_by_name=True,
         from_attributes=True
@@ -30,7 +30,7 @@ class ImageResponse(BaseModel):
     @field_validator('id', mode='before')
     @classmethod
     def validate_id(cls, value):
-        """Converts a MongoDB ObjectId to string."""
+        """Convertit un ObjectId MongoDB en chaîne."""
         if isinstance(value, ObjectId):
             return str(value)
         return value

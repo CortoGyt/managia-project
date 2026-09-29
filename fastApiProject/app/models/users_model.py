@@ -14,13 +14,13 @@ DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
 
 class UserBase(BaseModel):
     """
-    CLEANED UP User model - Phase 1 Cleanup
+    CLEAN UP User model
 
-    CHANGES:
-    - [ERROR] REMOVED: group_id users NO LONGER have direct group reference
+    CHANGEMENTS:
+    - [ERREUR] SUPPRIMÉ : group_id les utilisateurs n'ont PLUS de référence directe au groupe
 
-    REASON: Users can be in multiple groups (via group_db.membres[])
-    This is the multi-group foundation for future features.
+    RAISON : Les utilisateurs peuvent appartenir à plusieurs groupes (via group_db.membres[])
+    Il s'agit de la base multi-groupes pour les fonctionnalités futures.
 
     MongoDB collection: users_db
     """
@@ -28,49 +28,49 @@ class UserBase(BaseModel):
 
     email: EmailStr = Field(
         ...,
-        description="User's email address (login identifier)",
+        description="Email de l'utilisateur (identifiant de connexion)",
     )
-    hashed_password: str = Field(..., description="Bcrypt-hashed password")
-    is_active: bool = Field(True, description="Whether user account is active")
-    is_configured: bool = Field(False, description="Whether user completed setup")
+    hashed_password: str = Field(..., description="Mot de passe haché avec Bcrypt")
+    is_active: bool = Field(True, description="Indique si le compte utilisateur est actif")
+    is_configured: bool = Field(False, description="Indique si l'utilisateur a terminé la configuration")
     roles: list[str] = Field(
         default_factory=lambda: [DEFAULT_ROLE],
-        description="List of assigned roles"
+        description="Liste des rôles attribués"
     )
     organism_id: str | None = Field(
         default=None,
         alias="organism",
-        description="Organization ID reference"
+        description="Référence à l'ID de l'organisation"
     )
     prenom: str = Field(
         ...,
-        description="User's first name (required)"
+        description="Prénom de l'utilisateur (obligatoire)"
     )
     nom: str = Field(
         ...,
-        description="User's last name (required)"
+        description="Nom de l'utilisateur (obligatoire)"
     )
     matricule: str = Field(
         ...,
-        description="Unique user matricule (server-generated, format: ORG_CODE-INITIALS-###)"
+        description="Matricule unique de l'utilisateur (généré par le serveur, format : ORG_CODE-INITIALS-###)"
     )
-    # [ERROR] group_id REMOVED   See comment above
+    # [ERROR] group_id REMOVED   voir le commentaire plus haut
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
-        """Convert MongoDB ObjectId to string"""
+        """Convertit l'ObjectId MongoDB en chaîne de caractères"""
         logger.debug(f"[validate_organism_id] Input: {value} (type: {type(value).__name__})")
         if value is None:
             return None
         if isinstance(value, ObjectId):
             result = str(value)
-            logger.debug(f"  → Converted ObjectId to: {result}")
+            logger.debug(f"  → Converti l'ObjectId en: {result}")
             return result
         return value
 
     @field_validator('roles')
     def validate_role(cls, value):
-        """Validate all roles exist in ROLES config"""
+        """Valide que tous les rôles existent dans la configuration ROLES"""
         if isinstance(value, list):
             for role in value:
                 if role not in ROLES:
@@ -83,18 +83,18 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     """
-    Model for user creation.
-    - password is optional (defaults to "PENDING" for CSV imports)
-    - matricule is optional at input (None), will be server-generated in UserCRUD.create_user()
-    - User receives reset link to set their own password
+    Model pour la création d'utilisateur.
+    - le mot de passe est optionnel (par défaut "PENDING" pour les importations CSV)
+    - le matricule est optionnel à l'entrée (None), sera généré par le serveur dans UserCRUD.create_user()
+    - L'utilisateur reçoit un lien de réinitialisation pour définir son propre mot de passe
     """
     hashed_password: str = "PENDING"
     password: str | None = None
-    matricule: str | None = None  # Override to make not required at construction; server-generated only
+    matricule: str | None = None  # Override pour rendre non requis à la construction ; généré uniquement par le serveur
 
     @field_validator('password')
     def validate_password_field(cls, value: str) -> str:
-        """Validate password meets security requirements"""
+        """Valide que le mot de passe respecte les exigences de sécurité"""
         if value is None:
             return value
         is_valid, error_message = validate_password(value)
@@ -105,11 +105,11 @@ class UserCreate(UserBase):
 
 class UserDisplay(UserBase):
     """
-    Model for API responses.
-    - Includes user ID
-    - Excludes hashed_password from serialization
-    - matricule is optional (handles legacy users without matricule field)
-    - prenom and nom are optional (handles legacy users without name fields)
+    Modèle pour les réponses API.
+    - Inclut l'ID de l'utilisateur
+    - Exclut hashed_password de la sérialisation
+    - matricule est optionnel (gère les utilisateurs hérités sans champ matricule)
+    - prenom et nom sont optionnels (gère les utilisateurs hérités sans champs de nom)
     """
     model_config = ConfigDict(
         populate_by_name=True,
@@ -143,25 +143,25 @@ class UserDisplay(UserBase):
 
 class UserDisplayEnhanced(UserDisplay):
     """
-    Enhanced user response model with organization and group details.
-    Used for user management pages where additional context is needed.
+    Modèle de réponse utilisateur enrichi avec les détails de l'organisation et du groupe.
+    Utilisé pour les pages de gestion des utilisateurs où un contexte supplémentaire est nécessaire.
 
-    Extends UserDisplay with:
-    - organism_name: Human-readable organization name
-    - group_names: List of human-readable group names (user can be in multiple groups)
+    Étend UserDisplay avec :
+    - organism_name : Nom de l'organisation lisible par l'homme
+    - group_names : Liste des noms de groupes lisibles par l'homme (l'utilisateur peut appartenir à plusieurs groupes)
     """
     organism_name: str | None = Field(
         default=None,
-        description="Organization name (from organismes collection)"
+        description="Nom de l'organisation (à partir de la collection organismes)"
     )
     group_names: list[str] = Field(
         default_factory=list,
-        description="List of group names user belongs to (from group_db collection)"
+        description="Liste des noms de groupes auxquels l'utilisateur appartient (à partir de la collection group_db)"
     )
 
 
 class UserInDB(UserBase):
-    """Model for users as stored in database"""
+    """Modèle pour les utilisateurs tels que stockés dans la base de données"""
     model_config = ConfigDict(
         populate_by_name=True,
         from_attributes=True,
@@ -181,18 +181,18 @@ class UserInDB(UserBase):
 
 
 class UserUpdate(BaseModel):
-    """Model for partial user updates"""
+    """Modèle pour les mises à jour partielles des utilisateurs"""
     model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=False)
 
     email: str | None = None
     is_active: bool | None = None
     is_configured: bool | None = None
     roles: list[str] | None = None
-    # NOTE: organism_id, matricule, and id are immutable (not fields on this model)
+    # NOTE: organism_id, matricule, et id sont immuables (ne sont pas des champs de ce modèle)
 
 
 class PasswordChange(BaseModel):
-    """Model for password change requests"""
+    """Modèle pour les demandes de changement de mot de passe"""
     old_password: str
     new_password: str
     confirm_new_password: str
@@ -200,5 +200,5 @@ class PasswordChange(BaseModel):
     @field_validator('new_password')
     def validate_password_match(cls, value, info):
         if value != info.data.get('confirm_new_password'):
-            raise ValueError('New passwords do not match')
+            raise ValueError('Les nouveaux mots de passe ne correspondent pas')
         return value

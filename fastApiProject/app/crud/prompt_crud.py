@@ -35,7 +35,7 @@ class PromptCRUD(BaseCRUD):
         try:
             prompt = self.db.find_one({"_id": bson.ObjectId(prompt_id)})
         except (InvalidId, ValueError, TypeError):
-            # Fallback: try as string ID
+            # Repli : essaie avec l'ID sous forme de chaîne
             prompt = self.db.find_one({"_id": prompt_id})
         return self._serialize(prompt)
 
@@ -48,7 +48,7 @@ class PromptCRUD(BaseCRUD):
             try:
                 self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": data})
             except (InvalidId, ValueError, TypeError):
-                # Fallback: try as string ID
+                # Repli : essaie avec l'ID sous forme de chaîne
                 self.db.update_one({"_id": prompt_id}, {"$set": data})
         return self.get_prompt_by_id(prompt_id)
 
@@ -56,7 +56,7 @@ class PromptCRUD(BaseCRUD):
         try:
             return self.db.delete_one({"_id": bson.ObjectId(prompt_id)})
         except (InvalidId, ValueError, TypeError):
-            # Fallback: try as string ID
+            # Repli : essaie avec l'ID sous forme de chaîne
             return self.db.delete_one({"_id": prompt_id})
 
     def get_comparisons_by_page(self, page: str):

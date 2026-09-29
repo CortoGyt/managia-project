@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-Out-of-the-box generator for sign-up / password-reset link.
+generateur "Out-of-the-box" pour le lien d'inscription / réinitialisation de mot de passe.
 
-Run from `fastApiProject` directory:
+Exécuter depuis le répertoire `fastApiProject`:
   source ../.mangiavenv/bin/activate
   python scripts/generate_signup_link.py user@example.com [days]
     python scripts/generate_signup_link.py --email user@example.com --env dev
 
-The script ensures the local `fastApiProject` package is importable and
-prints a single URL containing a signed session token valid for `days`.
+Ce script garantit que le package local `fastApiProject` est importable et
+affiche une URL unique contenant un jeton de session signé valide pendant `days`.
 """
 import argparse
 import os
 import sys
 from datetime import timedelta
 
-# Ensure project root (fastApiProject) is on sys.path so `import app` works
+# Assure que le répertoire racine du projet (fastApiProject) est dans sys.path pour que `import app` fonctionne
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
@@ -64,54 +64,54 @@ def _read_env_value(env_file_name: str, key: str):
 try:
     from app.auth.oauth2 import create_session_token
 except Exception as e:  # noqa: BLE001
-    print("Failed to import application modules. Make sure you're running this from the fastApiProject directory and that dependencies are installed.")
-    print("Error:", e)
+    print("Erreur lors de l'importation des modules de l'application. Assurez-vous d'exécuter ce script depuis le répertoire fastApiProject et que les dépendances sont installées.")
+    print("Erreur:", e)
     sys.exit(2)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate a sign-up/password-reset link for a single user"
+        description="Génère un lien d'inscription / réinitialisation de mot de passe pour un seul utilisateur"
     )
     parser.add_argument(
         "email_positional",
         nargs="?",
-        help="Target email (backward-compatible positional arg)",
+        help="email cible (argument positionnel rétro-compatible)",
     )
     parser.add_argument(
         "days_positional",
         nargs="?",
         type=int,
-        help="Expiry in days (backward-compatible positional arg)",
+        help="Durée de validité en jours (argument positionnel rétro-compatible)",
     )
-    parser.add_argument("--email", dest="email_flag", help="Target user email")
+    parser.add_argument("--email", dest="email_flag", help="Email de l'utilisateur cible")
     parser.add_argument(
         "--days",
         type=int,
         default=None,
-        help="Token expiry in days (default: 1)",
+        help="Durée de validité du jeton en jours (par défaut : 1)",
     )
     parser.add_argument(
         "--minutes",
         type=int,
         default=None,
-        help="Token expiry in minutes (overrides --days if provided)",
+        help="Durée de validité du jeton en minutes (remplace --days si fourni)",
     )
     parser.add_argument(
         "--base-url",
         default=None,
-        help="Frontend base URL. Defaults to FRONTEND_BASE_URL env var or http://16.192.3.43",
+        help="URL de base du frontend. Par défaut : variable d'environnement FRONTEND_BASE_URL ou http://16.192.3.43",
     )
     parser.add_argument(
         "--env",
         choices=["current", "dev", "prod"],
         default="current",
-        help="Resolve frontend URL from current env var (default) or from .env.dev/.env.prod",
+        help="Résout l'URL du frontend à partir de la variable d'environnement actuelle (par défaut) ou à partir de .env.dev/.env.prod",
     )
     parser.add_argument(
         "--local",
         action="store_true",
-        help="Shortcut for --env dev",
+        help="Raccourci pour --env dev",
     )
     args = parser.parse_args()
 
@@ -120,20 +120,20 @@ def main():
 
     email = args.email_flag or args.email_positional
     if not email:
-        print("Usage: generate_signup_link.py <email> [days]")
-        print("   or: generate_signup_link.py --email <email> [--days N | --minutes N]")
+        print("Utilisation: generate_signup_link.py <email> [days]")
+        print("   ou: generate_signup_link.py --email <email> [--days N | --minutes N]")
         sys.exit(1)
 
     if args.minutes is not None and args.minutes <= 0:
-        print("minutes must be > 0")
+        print("minutes doit être > 0")
         sys.exit(1)
 
     if args.days is not None and args.days <= 0:
-        print("days must be > 0")
+        print("jours doit être > 0")
         sys.exit(1)
 
     if args.days_positional is not None and args.days_positional <= 0:
-        print("days must be > 0")
+        print("jours doit être > 0")
         sys.exit(1)
 
     days = args.days
@@ -145,7 +145,7 @@ def main():
     try:
         token = create_session_token(email=email, session_name="password_reset", expires_delta=expires_delta)
     except Exception as e:  # noqa: BLE001
-        print("Failed to create session token:", e)
+        print("erreur lors de la création du jeton de session :", e)
         sys.exit(3)
 
     if args.base_url:

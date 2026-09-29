@@ -254,7 +254,7 @@ class UserService(ServiceBase):
         if not raw_user:
             raise ResourceNotFoundException(
                 "User",
-                log_details=f"User not found by email: {user_email}"
+                log_details=f"User introuvable par email: {user_email}"
             )
 
         # Convertit en UserDisplay normalisé (ObjectId → str, rôles normalisés)
@@ -262,7 +262,7 @@ class UserService(ServiceBase):
         if not user_display:
             raise ResourceNotFoundException(
                 "User",
-                log_details=f"Failed to format user: {user_email}"
+                log_details=f"Échec du formatage de l'utilisateur: {user_email}"
             )
 
         # Collections pour enrichissement

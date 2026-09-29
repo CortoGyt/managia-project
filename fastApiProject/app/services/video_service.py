@@ -13,13 +13,13 @@ from pymongo.errors import PyMongoError
 logger = get_logger(__name__)
 
 class VideoService(ServiceBase):
-	"""Video service for video generation and polling.
+	"""Video service pour la génération et le suivi des vidéos.
 
-	REFACTORED: Now extends ServiceBase for consistent MongoDB access.
+	REFACTORISÉ : étend maintenant ServiceBase pour un accès cohérent à MongoDB.
 
-	Direct CRUD access:
-	- Uses self.crud.insert_video(), update_video_status(), etc. for straightforward operations
-	- VideoCRUD handles all document structure/serialization (no direct db access)
+	Accès CRUD direct :
+	- Utilise self.crud.insert_video(), update_video_status(), etc. pour des opérations simples
+	- VideoCRUD gère toute la structure/serialization des documents (pas d'accès direct à la base de données)
 	"""
 	def __init__(self, edenai_client: EdenAIClient):
 		super().__init__()
@@ -31,7 +31,7 @@ class VideoService(ServiceBase):
 			encoding = tiktoken.get_encoding("cl100k_base")
 			return len(encoding.encode(text))
 		except (AttributeError, TypeError, ImportError) as e:
-			logger.warning(f"tiktoken failed: {type(e).__name__} - {e}. Falling back to word count.")
+			logger.warning(f"tiktoken échoue: {type(e).__name__} - {e}. Retour au comptage des mots.")
 			return len(text.split())
 
 	@staticmethod
@@ -64,101 +64,101 @@ class VideoService(ServiceBase):
 		return video_data
 
 	async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str):
-		logger.info(f"!!! Background task started for public_id {public_id} !!!")
+		logger.info(f"!!! tâche en arrière-plan démarrée pour public_id {public_id} !!!")
 		try:
 			target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
 			final_url, final_cost = await self.edenai_client.wait_for_video(public_id, provider)
 			if final_url:
 				self.crud.update_video_status(target_id, final_url, final_cost, "COMPLETED")
-				logger.info(f"DB updated: video ready for {public_id}")
+				logger.info(f"Base de données mise à jour : vidéo prête pour {public_id}")
 			else:
 				self.crud.update_video_status(target_id, "FAILED", final_cost, "FAILED")
-				logger.warning(f"DB updated: video failed for {public_id}")
+				logger.warning(f"Base de données mise à jour : échec de la vidéo pour {public_id}")
 		except PyMongoError as e:
-			logger.error(f"MongoDB error in background task: {type(e).__name__} - {e}")
+			logger.error(f"Erreur MongoDB dans la tâche en arrière-plan : {type(e).__name__} - {e}")
 			try:
 				target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
 				self.crud.update_video_error(target_id, str(e))
 			except PyMongoError as inner_e:
-				logger.error(f"Could not update error status in DB: {type(inner_e).__name__} - {inner_e}")
+				logger.error(f"Impossible de mettre à jour le statut d'erreur dans la base de données : {type(inner_e).__name__} - {inner_e}")
 		except (TimeoutError, ValueError, RuntimeError, TypeError, KeyError) as e:
-			logger.error(f"Critical background task error: {type(e).__name__} - {e}")
+			logger.error(f"Erreur critique dans la tâche en arrière-plan : {type(e).__name__} - {e}")
 
 	async def get_videos_by_user(self, user_email: str) -> list[dict[str, Any]]:
 		return await self.crud.get_videos_by_user(user_email)
 
 	async def get_all_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc", current_user=None) -> list[dict[str, Any]]:
 		"""
-		Retrieve videos with ownership/scoping enforcement.
+		Récupère les vidéos avec application des droits de propriété et de portée.
 
-		Access control:
-		- SuperAdmin: can request any user_email or None (retrieves all videos across all users)
-		- Admin: if user_email provided, must belong to same organization; if None, retrieves all videos from own organization
-		- Formateur/Formé: user_email parameter ignored, forced to current_user.email
+		Contrôle d'accès :
+		- SuperAdmin : peut demander n'importe quel user_email ou None (récupère toutes les vidéos de tous les utilisateurs)
+		- Admin : si user_email fourni, doit appartenir à la même organisation ; si None, récupère toutes les vidéos de sa propre organisation
+		- Formateur/Formé : le paramètre user_email est ignoré, forcé à current_user.email
 
-		Args:
-			user_email: Optional email filter
-			sort_by: Field to sort by (default: created_at)
-			sort_direction: Sort direction - 'asc' or 'desc' (default: 'desc')
-			current_user: Current authenticated user (required for access control)
+		Arguments :
+			user_email : Filtre d'email optionnel
+			sort_by : Champ par lequel trier (par défaut : created_at)
+			sort_direction : Direction du tri - 'asc' ou 'desc' (par défaut : 'desc')
+			current_user : Utilisateur authentifié actuel (requis pour le contrôle d'accès)
 
-		Returns:
-			List of video documents
+		Retourne :
+			Liste des documents vidéo
 
-		Raises:
-			HTTPException(403): If user lacks permission to view requested videos
-			HTTPException(404): If requested user not found (Admin case)
+		Exceptions levées :
+			HTTPException(403) : Si l'utilisateur n'a pas la permission de voir les vidéos demandées
+			HTTPException(404) : Si l'utilisateur demandé est introuvable (cas Admin)
 		"""
 		if not current_user:
-			raise HTTPException(status_code=403, detail="Authentication required")
+			raise HTTPException(status_code=403, detail="Authentification requise")
 
 		roles = current_user.roles or []
 
-		# ========== SUPERADMIN: No restrictions ==========
+		# ========== SUPERADMIN: Pas de restrictions ==========
 		if "SuperAdmin" in roles:
-			logger.info(f"[get_all_videos] SuperAdmin {current_user.email} access, user_email filter: {user_email}")
+			logger.info(f"[get_all_videos] SuperAdmin {current_user.email} accès, user_email filter: {user_email}")
 			return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
 
-		# ========== ADMIN: Scoped to organization ==========
+		# ========== ADMIN: Limité à l'organisation ==========
 		if "Admin" in roles:
 			if user_email:
-				# Admin requesting specific user's videos: verify same org
+				# Admin demandant les vidéos d'un utilisateur spécifique : vérifier la même organisation
 				from app.crud.users_crud import UserCRUD
 				try:
 					target_user = UserCRUD().get_user_by_email(user_email)
 				except ResourceNotFoundException:
-					raise HTTPException(status_code=404, detail="User not found")
+					raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
 				target_org = target_user.get("organism_id")
 				admin_org = current_user.organism_id
 				if str(target_org) != str(admin_org):
-					logger.warning(f"[get_all_videos] Admin {current_user.email} (org {admin_org}) tried to access videos of user {user_email} (org {target_org})")
-					raise HTTPException(status_code=403, detail="Not authorized to view videos for this user")
+					logger.warning(f"[get_all_videos] Admin {current_user.email} (organisme {admin_org}) a tenté d'accéder aux vidéos de l'utilisateur {user_email} (organisme {target_org})")
+					raise HTTPException(status_code=403, detail="Non autorisé à voir les vidéos de cet utilisateur")
 
-				logger.info(f"[get_all_videos] Admin {current_user.email} access to {user_email}'s videos (same org)")
+				logger.info(f"[get_all_videos] Admin {current_user.email} accède aux vidéos de {user_email} (même organisme)")
 				return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
 			else:
-				# Admin without user_email: retrieve all videos from own organization
+				# Admin sans user_email : récupérer toutes les vidéos de sa propre organisation
 				from app.crud.users_crud import UserCRUD
-				logger.info(f"[get_all_videos] Admin {current_user.email} requesting all org videos, fetching users from org {current_user.organism_id}")
+				logger.info(f"[get_all_videos] Admin {current_user.email} demande toutes les vidéos de l'organisme, récupération des utilisateurs de l'organisme {current_user.organism_id}")
 
 				users_in_org = UserCRUD().get_users_by_organism(current_user.organism_id)
 				user_emails_in_org = [u.get("email") for u in users_in_org if u.get("email")]
 
 				if not user_emails_in_org:
-					logger.debug(f"[get_all_videos] Admin {current_user.email}: org {current_user.organism_id} has no users")
+					logger.debug(f"[get_all_videos] Admin {current_user.email} : l'organisme {current_user.organism_id} n'a aucun utilisateur")
 					return []
 
-				logger.info(f"[get_all_videos] Admin {current_user.email}: querying videos for {len(user_emails_in_org)} users in org")
+				logger.info(f"[get_all_videos] Admin {current_user.email}: requête des vidéos pour {len(user_emails_in_org)} utilisateurs dans l'organisation")
 				return await self.crud.get_all_videos_for_emails(user_emails_in_org, sort_by, sort_direction)
 
-		# ========== FORMATEUR / FORMÉ: Owner-only ==========
-		logger.info(f"[get_all_videos] Formateur/Formé {current_user.email} access (ignoring user_email={user_email})")
+		# ========== FORMATEUR / FORMÉ: Propriétaire uniquement ==========
+		logger.info(f"[get_all_videos] Formateur/Formé {current_user.email} accès (ignore user_email={user_email})")
 		return await self.crud.get_all_videos(current_user.email, sort_by, sort_direction)
 
 	async def delete_video_by_id(self, video_id: str, current_user) -> dict[str, str]:
 		video = self.crud.get_video_by_id(video_id)
 		if not video:
-			return {"message": "Video not found"}
+			return {"message": "Vidéo introuvable"}
 		self.check_resource_access(video, current_user, "delete")
 		return await self.crud.delete_video_by_id(video_id)

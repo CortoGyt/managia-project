@@ -3,14 +3,14 @@ from pydantic import BaseModel
 
 class DocBase(BaseModel):
     """
-    Base model for a documentation entry.
+    Model de base pour une entrée de documentation.
 
     Attributes:
-        title: Title of the document.
-        url: URL where the document can be accessed.
-        avatar: Avatar/icon associated with the document.
-        description: Short description of the document.
-        categorie: Category the document belongs to.
+        title: Titre du document.
+        url: URL où le document peut être consulté.
+        avatar: Avatar/icône associé au document.
+        description: Brève description du document.
+        categorie: Catégorie à laquelle le document appartient.
     """
     title: str
     url: str
@@ -20,7 +20,7 @@ class DocBase(BaseModel):
 
 
 class DocDisplay(BaseModel):
-    """Document model for API responses."""
+    """Modèle de document pour les réponses de l'API."""
     title: str
     url: str
     description: str

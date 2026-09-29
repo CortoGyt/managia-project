@@ -1,18 +1,18 @@
 """
-ID Conversion Utilities for Option C: ObjectId in DB, Strings in API
+utilitaire de conversion d'ID pour l'Option C : ObjectId dans la BD, chaînes dans l'API
 
-This module provides consistent conversion between MongoDB ObjectIds and strings
-across the entire application. All database operations use ObjectId internally,
-but the Python/FastAPI layer works exclusively with strings.
+Ce module fournit une conversion cohérente entre les ObjectIds de MongoDB et les chaînes
+dans l'ensemble de l'application. Toutes les opérations de base de données utilisent ObjectId en interne,
+mais la couche Python/FastAPI fonctionne exclusivement avec des chaînes.
 
-Usage:
+Utilisation :
     from app.utils.id_utils import to_object_id, ensure_string_id
 
-    # When querying MongoDB
+    # Lors de la requête à MongoDB
     user_id_obj = to_object_id(user_id_str)
     result = db.users.find_one({"_id": user_id_obj})
 
-    # When returning data (automatic via models with alias="_id")
+    # Lors du retour des données (automatique via les modèles avec alias="_id")
     user_doc["id"] = ensure_string_id(user_doc.get("_id"))
 """
 
@@ -22,7 +22,7 @@ from bson import ObjectId
 
 
 def is_valid_object_id(value: Any) -> bool:
-    """Check if a value is a valid ObjectId or string representation of one."""
+    """Vérifie si une valeur est un ObjectId valide ou une représentation sous forme de chaîne."""
     if isinstance(value, ObjectId):
         return True
     if isinstance(value, str):
@@ -32,16 +32,16 @@ def is_valid_object_id(value: Any) -> bool:
 
 def to_object_id(value: str | ObjectId) -> ObjectId:
     """
-    Convert string or ObjectId to ObjectId.
+    Convertit une chaîne ou un ObjectId en ObjectId.
 
     Args:
-        value: String representation or ObjectId
+        value: Représentation sous forme de chaîne ou ObjectId
 
     Returns:
         ObjectId instance
 
     Raises:
-        ValueError: If value is not a valid ObjectId string
+        ValueError: Si la valeur n'est pas une chaîne ObjectId valide
     """
     if isinstance(value, ObjectId):
         return value
@@ -52,13 +52,13 @@ def to_object_id(value: str | ObjectId) -> ObjectId:
 
 def ensure_string_id(value: str | ObjectId | None) -> str | None:
     """
-    Convert ObjectId or string to string representation.
+    Convertit un ObjectId ou une chaîne en représentation sous forme de chaîne.
 
     Args:
-        value: ObjectId, string, or None
+        value: ObjectId, chaîne ou None
 
     Returns:
-        String representation of ObjectId, or the string itself, or None
+        Représentation sous forme de chaîne de l'ObjectId, ou la chaîne elle-même, ou None
     """
     if value is None:
         return None
@@ -71,14 +71,14 @@ def ensure_string_id(value: str | ObjectId | None) -> str | None:
 
 def serialize_doc(doc: dict, id_fields: list[str] | None = None) -> dict:
     """
-    Serialize a MongoDB document by converting ObjectIds to strings.
+    Sérialise un document MongoDB en convertissant les ObjectIds en chaînes.
 
     Args:
-        doc: MongoDB document (may contain ObjectId objects)
-        id_fields: List of field names to convert (defaults to ["_id"])
+        doc: Document MongoDB (peut contenir des objets ObjectId)
+        id_fields: Liste des noms de champs à convertir (par défaut ["_id"])
 
     Returns:
-        Document with ObjectIds converted to strings
+        Document avec les ObjectIds convertis en chaînes
     """
     if not doc:
         return doc

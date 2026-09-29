@@ -17,7 +17,7 @@ async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2
         except httpx.RequestError:
             pass
         await asyncio.sleep(backoff ** attempt)
-    raise RuntimeError("EdenAI unreachable after retries")
+    raise RuntimeError("EdenAI injoignable après plusieurs tentatives")
 
 logger = get_logger(__name__)
 
@@ -25,7 +25,7 @@ class EdenAIClient:
     def __init__(self, api_key: str | None = None):
         self.api_key = api_key or os.getenv("EDEN_API_KEY")
         if not self.api_key:
-            raise ValueError("EdenAI API key is required.")
+            raise ValueError("La clé API EdenAI est requise.")
 
     @property
     def _headers(self):
@@ -35,7 +35,7 @@ class EdenAIClient:
         }
 
     def _recursive_find_cost(self, data: Any) -> float:
-        """Recursively search JSON for the first 'cost' value > 0."""
+        """Recherche récursivement dans le JSON la première valeur 'cost' > 0."""
         if isinstance(data, dict):
             if "cost" in data and data["cost"] is not None:
                 try:
@@ -53,7 +53,7 @@ class EdenAIClient:
         return 0.0
 
     def _extract_video_url(self, data: dict, provider: str) -> str | None:
-        """Recursively search for any key containing a video URL."""
+        """Recherche récursivement toute clé contenant une URL de vidéo."""
         def find_vid(d):
             if isinstance(d, dict):
                 for k in ["video_resource_url", "video_url", "resource_url"]:
@@ -76,29 +76,29 @@ class EdenAIClient:
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
 
-        logger.debug(f"Sending request to: {url} (provider: {provider})")
+        logger.debug(f"Envoi de la requête à : {url} (fournisseur : {provider})")
 
         response = await edenai_post_with_retry(url, self._headers, payload)
         data = response.json()
 
         class_name = ai_model_instance.__class__.__name__.lower()
-        logger.debug(f"EdenAI response received. Class: {class_name}, Provider: {provider}")
+        logger.debug(f"Réponse EdenAI reçue. Classe : {class_name}, Fournisseur : {provider}")
 
         extracted_cost = self._recursive_find_cost(data)
 
-        # --- LOGIQUE TEXTE (The part usually missing for empty strings) ---
+        # --- LOGIQUE TEXTE (la partie souvent manquante pour les chaînes vides) ---
         if "text" in class_name:
-            logger.info(f"[TEXT_MODEL] Provider: {provider}, Model: {ai_model_instance.model}")
-            logger.info(f"   Full EdenAI response keys: {list(data.keys())}")
+            logger.info(f"[TEXT_MODEL] Fournisseur : {provider}, Modèle : {ai_model_instance.model}")
+            logger.info(f"   Clés complètes de la réponse EdenAI : {list(data.keys())}")
 
-            # Check if provider returned error
+            # Vérifie si le fournisseur a renvoyé une erreur
             provider_data = data.get(provider, {})
-            logger.info(f"   Provider '{provider}' data keys: {list(provider_data.keys()) if isinstance(provider_data, dict) else 'NOT A DICT'}")
+            logger.info(f"   Clés des données du fournisseur '{provider}' : {list(provider_data.keys()) if isinstance(provider_data, dict) else 'PAS UN DICT'}")
 
             if isinstance(provider_data, dict) and provider_data.get("error"):
                 error_msg = provider_data.get("error")
-                logger.error(f"   [ERROR] EdenAI ERROR from {provider}: {error_msg}")
-                logger.error(f"   Full error response: {provider_data}")
+                logger.error(f"   [ERREUR] ERREUR EdenAI depuis {provider} : {error_msg}")
+                logger.error(f"   Réponse d'erreur complète : {provider_data}")
                 return {
                     "generated_response": "",
                     "cost": extracted_cost,
@@ -106,22 +106,22 @@ class EdenAIClient:
                 }
 
             generated_text = provider_data.get("generated_text", "")
-            logger.info(f"   generated_text from provider: '{generated_text[:50] if generated_text else 'EMPTY'}'")
+            logger.info(f"   generated_text depuis le fournisseur : '{generated_text[:50] if generated_text else 'VIDE'}'")
 
-            # If not there, try common nested structures
+            # Si absent, tente les structures imbriquées courantes
             if not generated_text:
                 generated_text = data.get("generated_text", "")
-                logger.info(f"   Fallback to root generated_text: '{generated_text[:50] if generated_text else 'EMPTY'}'")
+                logger.info(f"   Repli sur generated_text à la racine : '{generated_text[:50] if generated_text else 'VIDE'}'")
 
             if not generated_text:
-                logger.warning("   [WARNING] NO TEXT FOUND - Searching all keys in response...")
+                logger.warning("   [AVERTISSEMENT] AUCUN TEXTE TROUVÉ - Recherche dans toutes les clés de la réponse...")
                 for key, value in data.items():
                     if isinstance(value, dict):
-                        logger.info(f"      Key '{key}' has keys: {list(value.keys())}")
+                        logger.info(f"      La clé '{key}' a les clés : {list(value.keys())}")
                     elif isinstance(value, str) and value:
-                        logger.info(f"      Key '{key}' has value: {value[:50]}")
+                        logger.info(f"      La clé '{key}' a pour valeur : {value[:50]}")
 
-            logger.info(f"   [OK] Returning generated_response: '{generated_text[:80] if generated_text else 'EMPTY'}'")
+            logger.info(f"   [OK] Renvoi de generated_response : '{generated_text[:80] if generated_text else 'VIDE'}'")
             return {
                 "generated_response": generated_text,
                 "cost": extracted_cost
@@ -162,39 +162,39 @@ class EdenAIClient:
 
                 img_url = find_image_url(data)
 
-            logger.debug(f"Image generation result: image_url={img_url}, cost={extracted_cost}")
+            logger.debug(f"Résultat de la génération d'image : image_url={img_url}, cost={extracted_cost}")
             return {"image_url": img_url, "cost": extracted_cost}
 
-        # Fallback return
+        # Renvoi de repli
         return {"data": data, "cost": extracted_cost}
 
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[str | None, float]:
-        """Poll EdenAI until video generation completes. Returns (url, cost)."""
+        """Interroge EdenAI jusqu'à ce que la génération de vidéo soit terminée. Renvoie (url, cost)."""
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
 
         async with httpx.AsyncClient(timeout=None) as client:
-            for i in range(90): # Max 30 minutes (90 * 20s)
+            for i in range(90): # Maximum 30 minutes (90 * 20s)
                 await asyncio.sleep(20)
                 res = await client.get(url, headers=self._headers)
                 status_data = res.json()
 
                 status = status_data.get("status")
-                logger.debug(f"Polling attempt {i+1} - Status: {status}")
+                logger.debug(f"Interrogation, tentative {i+1} - Statut : {status}")
 
-                # Check for errors in the results (even when status == "finished")
+                # Vérifie la présence d'erreurs dans les résultats (même quand status == "finished")
                 results = status_data.get("results", {})
                 if results and isinstance(results, dict):
                     for provider_result in results.values():
                         if isinstance(provider_result, dict):
-                            # Check for error in the result
+                            # Vérifie la présence d'une erreur dans le résultat
                             if provider_result.get("error"):
-                                error_msg = provider_result.get("error", "Unknown error")
-                                logger.error(f"Error in EdenAI results: {error_msg}")
+                                error_msg = provider_result.get("error", "Erreur inconnue")
+                                logger.error(f"Erreur dans les résultats EdenAI : {error_msg}")
                                 final_cost = self._recursive_find_cost(status_data)
                                 return None, final_cost
                             if provider_result.get("final_status") == "failed":
-                                error_msg = provider_result.get("error", "Generation failed")
-                                logger.error(f"Provider returned failed status: {error_msg}")
+                                error_msg = provider_result.get("error", "Échec de la génération")
+                                logger.error(f"Le fournisseur a renvoyé un statut d'échec : {error_msg}")
                                 final_cost = self._recursive_find_cost(status_data)
                                 return None, final_cost
 
@@ -207,10 +207,10 @@ class EdenAIClient:
                         return None, final_cost
 
                     if video_url:
-                        logger.info(f"Video generation complete. Final cost: {final_cost}")
+                        logger.info(f"Génération de vidéo terminée. Coût final : {final_cost}")
                         return video_url, final_cost
 
-                    logger.debug("Status finished but URL not yet available (S3 latency).")
+                    logger.debug("Statut terminé mais URL pas encore disponible (latence S3).")
 
                 elif status == "failed":
                     final_cost = self._recursive_find_cost(status_data)

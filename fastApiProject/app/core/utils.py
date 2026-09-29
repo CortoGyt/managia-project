@@ -1,7 +1,7 @@
 import json
 import os
 
-# Use absolute path based on module location, not relative to working directory
+# Utilise un chemin absolu basé sur l'emplacement du module, pas relatif au répertoire
 ROLES_FILEPATH = os.path.join(os.path.dirname(__file__), 'auth_roles.json')
 
 

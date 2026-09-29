@@ -1,11 +1,11 @@
 """
-Redis client singleton and utility functions.
+Singleton client Redis et fonctions utilitaires.
 
-Provides:
-- Redis connection pool management
-- Atomic operations for import preview data
-- Cache helpers with TTL
-- Session-based transactions
+Fournit :
+- Gestion du pool de connexions Redis
+- Opérations atomiques pour les données d'aperçu d'import
+- Utilitaires de cache avec TTL
+- Transactions basées sur des sessions
 """
 
 import redis
@@ -17,12 +17,12 @@ logger = get_logger(__name__)
 
 
 class RedisClient:
-    """Singleton Redis connection pool"""
+    """Pool de connexions Redis en singleton"""
     _instance: redis.Redis | None = None
 
     @classmethod
     def get_client(cls) -> redis.Redis:
-        """Get or create Redis connection"""
+        """Récupère ou crée la connexion Redis"""
         if cls._instance is None:
             try:
                 cls._instance = redis.from_url(
@@ -32,40 +32,40 @@ class RedisClient:
                     socket_keepalive=True,
                     retry_on_timeout=True
                 )
-                # Test connection
+                # Teste la connexion
                 cls._instance.ping()
-                logger.info(f"Redis connected: {settings.REDIS_HOST}:{settings.REDIS_PORT}")
+                logger.info(f"Redis connecté : {settings.REDIS_HOST}:{settings.REDIS_PORT}")
             except (redis.exceptions.RedisError, ConnectionError) as e:
-                logger.error(f"Redis connection failed: {type(e).__name__}: {e}")
+                logger.error(f"Échec de la connexion Redis : {type(e).__name__}: {e}")
                 raise
         return cls._instance
 
     @classmethod
     def close(cls) -> None:
-        """Close Redis connection"""
+        """Ferme la connexion Redis"""
         if cls._instance:
             cls._instance.close()
             cls._instance = None
-            logger.info("Redis connection closed")
+            logger.info("Connexion Redis fermée")
 
 
 def get_redis() -> redis.Redis:
-    """Get Redis client instance"""
+    """Récupère l'instance du client Redis"""
     return RedisClient.get_client()
 
 
-# Import preview cache operations
+# Opérations de cache pour l'aperçu d'import
 def cache_import_preview(import_id: str, preview_data: str, ttl: int | None = None) -> bool:
     """
-    Cache import preview data with atomic write.
+    Met en cache les données d'aperçu d'import avec une écriture atomique.
 
     Args:
-        import_id: Unique import session ID
-        preview_data: JSON string of ImportPreviewData
-        ttl: Time to live in seconds (defaults to REDIS_IMPORT_PREVIEW_TTL)
+        import_id: ID unique de la session d'import
+        preview_data: Chaîne JSON de ImportPreviewData
+        ttl: Durée de vie en secondes (par défaut REDIS_IMPORT_PREVIEW_TTL)
 
     Returns:
-        True if set successfully
+        True si l'enregistrement a réussi
     """
     if ttl is None:
         ttl = settings.REDIS_IMPORT_PREVIEW_TTL
@@ -74,31 +74,31 @@ def cache_import_preview(import_id: str, preview_data: str, ttl: int | None = No
         client = get_redis()
         key = f"import:{import_id}"
         result = client.set(key, preview_data, ex=ttl)
-        logger.debug(f"Cached import preview: {key} (ttl={ttl}s)")
+        logger.debug(f"Aperçu d'import mis en cache : {key} (ttl={ttl}s)")
         return result
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis set failed for key={key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de l'écriture Redis pour key={key!r} : {type(e).__name__}: {e}")
         return False
 
 
 def get_import_preview(import_id: str) -> str | None:
     """
-    Atomically get and delete import preview data (idempotence).
+    Récupère puis supprime atomiquement les données d'aperçu d'import (idempotence).
 
-    CRITICAL: Uses pipeline to ensure GET and DEL happen in same Redis cycle.
-    This prevents double-click processing window.
+    CRITIQUE : utilise un pipeline pour garantir que GET et DEL s'exécutent dans le même cycle Redis.
+    Cela évite la fenêtre de traitement en cas de double clic.
 
     Args:
-        import_id: Unique import session ID
+        import_id: ID unique de la session d'import
 
     Returns:
-        Preview data JSON string, or None if not found/already retrieved
+        Chaîne JSON des données d'aperçu, ou None si introuvable/déjà récupéré
     """
     try:
         client = get_redis()
         key = f"import:{import_id}"
 
-        # Atomic GET + DEL in single pipeline
+        # GET + DEL atomique dans un seul pipeline
         pipe = client.pipeline()
         pipe.get(key)
         pipe.delete(key)
@@ -106,51 +106,51 @@ def get_import_preview(import_id: str) -> str | None:
 
         preview_data = results[0]
         if preview_data:
-            logger.debug(f"Retrieved and deleted import preview: {key}")
+            logger.debug(f"Aperçu d'import récupéré et supprimé : {key}")
         else:
-            logger.warning(f"Import preview not found or already retrieved: {key}")
+            logger.warning(f"Aperçu d'import introuvable ou déjà récupéré : {key}")
 
         return preview_data
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis pipeline failed for key={key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec du pipeline Redis pour key={key!r} : {type(e).__name__}: {e}")
         return None
 
 
 def delete_import_preview(import_id: str) -> bool:
     """
-    Explicitly delete import preview data.
+    Supprime explicitement les données d'aperçu d'import.
 
     Args:
-        import_id: Unique import session ID
+        import_id: ID unique de la session d'import
 
     Returns:
-        True if deleted
+        True si supprimé
     """
     try:
         client = get_redis()
         key = f"import:{import_id}"
         result = client.delete(key)
         if result:
-            logger.debug(f"Deleted import preview: {key}")
+            logger.debug(f"Aperçu d'import supprimé : {key}")
         return result > 0
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis delete failed for key={key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de la suppression Redis pour key={key!r} : {type(e).__name__}: {e}")
         return False
 
 
-# General cache operations
+# Opérations de cache générales
 def cache_set(key: str, value: str, ttl: int | None = None, prefix: str = "cache") -> bool:
     """
-    Set cache value with TTL.
+    Enregistre une valeur en cache avec un TTL.
 
     Args:
-        key: Cache key (will be prefixed with prefix:)
-        value: JSON string or plain string
-        ttl: Time to live in seconds
-        prefix: Cache key prefix
+        key: Clé de cache (sera préfixée par prefix:)
+        value: Chaîne JSON ou chaîne simple
+        ttl: Durée de vie en secondes
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        True if set successfully
+        True si l'enregistrement a réussi
     """
     try:
         client = get_redis()
@@ -158,40 +158,40 @@ def cache_set(key: str, value: str, ttl: int | None = None, prefix: str = "cache
         result = client.set(full_key, value, ex=ttl)
         return result
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis set failed for key={full_key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de l'écriture Redis pour key={full_key!r} : {type(e).__name__}: {e}")
         return False
 
 
 def cache_get(key: str, prefix: str = "cache") -> str | None:
     """
-    Get cache value.
+    Récupère une valeur en cache.
 
     Args:
-        key: Cache key
-        prefix: Cache key prefix
+        key: Clé de cache
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        Cached value or None if not found
+        Valeur mise en cache, ou None si introuvable
     """
     try:
         client = get_redis()
         full_key = f"{prefix}:{key}"
         return client.get(full_key)
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis get failed for key={full_key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de la lecture Redis pour key={full_key!r} : {type(e).__name__}: {e}")
         return None
 
 
 def cache_delete(key: str, prefix: str = "cache") -> bool:
     """
-    Delete cache value.
+    Supprime une valeur en cache.
 
     Args:
-        key: Cache key
-        prefix: Cache key prefix
+        key: Clé de cache
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        True if deleted
+        True si supprimé
     """
     try:
         client = get_redis()
@@ -199,62 +199,62 @@ def cache_delete(key: str, prefix: str = "cache") -> bool:
         result = client.delete(full_key)
         return result > 0
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis delete failed for key={full_key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de la suppression Redis pour key={full_key!r} : {type(e).__name__}: {e}")
         return False
 
 
 def cache_exists(key: str, prefix: str = "cache") -> bool:
     """
-    Check if cache key exists.
+    Vérifie si une clé de cache existe.
 
     Args:
-        key: Cache key
-        prefix: Cache key prefix
+        key: Clé de cache
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        True if key exists
+        True si la clé existe
     """
     try:
         client = get_redis()
         full_key = f"{prefix}:{key}"
         return client.exists(full_key) > 0
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis exists failed for key={full_key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de la vérification Redis pour key={full_key!r} : {type(e).__name__}: {e}")
         return False
 
 
 def cache_increment(key: str, amount: int = 1, prefix: str = "cache") -> int | None:
     """
-    Increment counter in cache.
+    Incrémente un compteur en cache.
 
     Args:
-        key: Cache key
-        amount: Increment amount
-        prefix: Cache key prefix
+        key: Clé de cache
+        amount: Montant de l'incrément
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        New counter value or None on error
+        Nouvelle valeur du compteur, ou None en cas d'erreur
     """
     try:
         client = get_redis()
         full_key = f"{prefix}:{key}"
         return client.incrby(full_key, amount)
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis incrby failed for key={full_key!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de l'incrémentation Redis pour key={full_key!r} : {type(e).__name__}: {e}")
         return None
 
 
-# Bulk operations
+# Opérations groupées
 def cache_mget(keys: list, prefix: str = "cache") -> dict[str, str | None]:
     """
-    Get multiple cache values.
+    Récupère plusieurs valeurs en cache.
 
     Args:
-        keys: List of cache keys
-        prefix: Cache key prefix
+        keys: Liste de clés de cache
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        Dictionary mapping keys to values (None if not found)
+        Dictionnaire associant les clés aux valeurs (None si introuvable)
     """
     try:
         client = get_redis()
@@ -264,7 +264,7 @@ def cache_mget(keys: list, prefix: str = "cache") -> dict[str, str | None]:
         values = client.mget(full_keys)
         return dict(zip(keys, values))
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis mget failed for keys={keys}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec du mget Redis pour keys={keys} : {type(e).__name__}: {e}")
         result_dict = {}
         for k in keys:
             result_dict[k] = None
@@ -273,20 +273,20 @@ def cache_mget(keys: list, prefix: str = "cache") -> dict[str, str | None]:
 
 def cache_mset(data: dict[str, str], ttl: int | None = None, prefix: str = "cache") -> bool:
     """
-    Set multiple cache values (without TTL per key, all share same TTL).
+    Enregistre plusieurs valeurs en cache (sans TTL par clé, toutes partagent le même TTL).
 
     Args:
-        data: Dictionary of key: value pairs
-        ttl: Time to live in seconds (applied to all)
-        prefix: Cache key prefix
+        data: Dictionnaire de paires clé/valeur
+        ttl: Durée de vie en secondes (appliquée à toutes)
+        prefix: Préfixe de la clé de cache
 
     Returns:
-        True if all set successfully
+        True si toutes les écritures ont réussi
     """
     try:
         client = get_redis()
 
-        # Build full keys
+        # Construit les clés complètes
         pipe = client.pipeline()
         for k, v in data.items():
             full_key = f"{prefix}:{k}"
@@ -295,21 +295,21 @@ def cache_mset(data: dict[str, str], ttl: int | None = None, prefix: str = "cach
         results = pipe.execute()
         return all(results)
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis mset failed: {type(e).__name__}: {e}")
+        logger.warning(f"Échec du mset Redis : {type(e).__name__}: {e}")
         return False
 
 
-# Pattern-based operations
+# Opérations basées sur un motif
 def cache_delete_pattern(pattern: str, prefix: str = "cache") -> int:
     """
-    Delete all keys matching pattern.
+    Supprime toutes les clés correspondant au motif.
 
     Args:
-        pattern: Redis key pattern (e.g., "session:*")
-        prefix: Cache key prefix to prepend
+        pattern: Motif de clé Redis (ex. : "session:*")
+        prefix: Préfixe de clé de cache à ajouter
 
     Returns:
-        Number of keys deleted
+        Nombre de clés supprimées
     """
     try:
         client = get_redis()
@@ -319,21 +319,21 @@ def cache_delete_pattern(pattern: str, prefix: str = "cache") -> int:
             return client.delete(*keys)
         return 0
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis keys/delete failed for pattern={full_pattern!r}: {type(e).__name__}: {e}")
+        logger.warning(f"Échec du keys/delete Redis pour pattern={full_pattern!r} : {type(e).__name__}: {e}")
         return 0
 
 
-# Health check
+# Vérification de santé
 def redis_health_check() -> bool:
     """
-    Check Redis connection health.
+    Vérifie l'état de santé de la connexion Redis.
 
     Returns:
-        True if Redis is accessible
+        True si Redis est accessible
     """
     try:
         client = get_redis()
         return client.ping()
     except (redis.exceptions.RedisError, ConnectionError) as e:
-        logger.warning(f"Redis health check failed: {type(e).__name__}: {e}")
+        logger.warning(f"Échec de la vérification de santé Redis : {type(e).__name__}: {e}")
         return False

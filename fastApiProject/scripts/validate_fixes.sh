@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Validation script to verify critical fixes
-# Usage: bash scripts/validate_fixes.sh
+# Script de validation pour vérifier les correctifs critiques
+# Utilisation: bash scripts/validate_fixes.sh
 
 set -e
 
-echo "🔍 Validating Critical Fixes Implementation..."
+echo "Vérification de l'implémentation des correctifs critiques..."
 echo "================================================"
 
 # Color codes
@@ -16,20 +16,20 @@ NC='\033[0m' # No Color
 
 ERRORS=0
 
-# Function to check if file exists
+# Fonction pour vérifier l'existence d'un fichier
 check_file() {
     local file=$1
     local description=$2
 
     if [ -f "$file" ]; then
-        echo -e "${GREEN}✓${NC} $description exists"
+        echo -e "${GREEN}✓${NC} $description existe"
     else
-        echo -e "${RED}✗${NC} $description NOT FOUND: $file"
+        echo -e "${RED}✗${NC} $description NON TROUVÉ: $file"
         ERRORS=$((ERRORS+1))
     fi
 }
 
-# Function to check if content exists in file
+# Fonction pour vérifier l'existence du contenu dans le fichier
 check_content() {
     local file=$1
     local content=$2
@@ -38,90 +38,90 @@ check_content() {
     if grep -q "$content" "$file" 2>/dev/null; then
         echo -e "${GREEN}✓${NC} $description"
     else
-        echo -e "${RED}✗${NC} $description NOT FOUND in $file"
+        echo -e "${RED}✗${NC} $description NON TROUVÉ dans $file"
         ERRORS=$((ERRORS+1))
     fi
 }
 
 echo ""
-echo "📁 Checking new files..."
+echo "Vérification des nouveaux fichiers..."
 echo "------------------------"
 
-check_file "fastApiProject/app/core/constants.py" "Constants module"
-check_file "fastApiProject/app/core/logger.py" "Logger module"
-check_file "fastApiProject/app/core/validators.py" "Validators module"
-check_file "reactapp/hooks/useAuthFetch.ts" "useAuthFetch hook"
-check_file "CRITICAL_FIXES_IMPLEMENTED.md" "Fixes documentation"
+check_file "fastApiProject/app/core/constants.py" "Module de constantes"
+check_file "fastApiProject/app/core/logger.py" "Module de logger"
+check_file "fastApiProject/app/core/validators.py" "Module de validateurs"
+check_file "reactapp/hooks/useAuthFetch.ts" "Crochet useAuthFetch"
+check_file "CRITICAL_FIXES_IMPLEMENTED.md" "Documentation des correctifs"
 
 echo ""
-echo "🔒 Checking security fixes..."
+echo "Vérification des correctifs de sécurité..."
 echo "-----------------------------"
 
 # Check password hashing fix
 check_content "fastApiProject/app/models/users_model.py" \
     "validate_password_field" \
-    "Password validator fixed (no hashing in validator)"
+    "Validateur de mot de passe corrigé (pas de hachage dans le validateur)"
 
 check_content "fastApiProject/app/crud/users_crud.py" \
     "hash_password(plain_password)" \
-    "Password hashing in CRUD layer"
+    "Hachage du mot de passe dans la couche CRUD"
 
 # Check error handling
 check_content "fastApiProject/app/api/endpoints/csv_import.py" \
     "except pd.errors.ParserError" \
-    "Specific CSV parser error handling"
+    "Gestion spécifique des erreurs d'analyseur CSV"
 
 check_content "fastApiProject/app/api/endpoints/csv_import.py" \
     "except UnicodeDecodeError" \
-    "Specific encoding error handling"
+    "Gestion spécifique des erreurs d'encodage"
 
 # Check logging
 check_content "fastApiProject/app/connector/connectorBDD.py" \
     "logger.info" \
-    "MongoDB logger implemented"
+    "Logger MongoDB implémenté"
 
 check_content "fastApiProject/app/api/endpoints/csv_import.py" \
     "logger.info\|logger.error" \
-    "CSV import logging"
+    "Journalisation de l'import CSV"
 
 # Check CORS
 check_content "fastApiProject/main.py" \
     'allow_methods=\["GET"' \
-    "Restrictive CORS methods"
+    "Méthodes CORS restrictives"
 
 check_content "fastApiProject/main.py" \
     'allow_headers=\["authorization"' \
-    "Restrictive CORS headers"
+    "En-têtes CORS restrictifs"
 
 # Check input validation references
 check_content "fastApiProject/app/api/endpoints/csv_import.py" \
     "MAX_FILE_SIZE_BYTES" \
-    "File size validation using constants"
+    "Validation de la taille des fichiers avec les constantes"
 
 check_content "fastApiProject/app/core/csv_import.py" \
     "validate_email" \
-    "Email validation function"
+    "Fonction de validation de l'email"
 
 echo ""
-echo "📝 Checking configuration..."
+echo "Vérification de la configuration..."
 echo "----------------------------"
 
 check_content "fastApiProject/main.py" \
     "/health" \
-    "Health check endpoint added"
+    "Point de terminaison de contrôle de santé ajouté"
 
 check_content "fastApiProject/app/core/constants.py" \
     "EMAIL_REGEX\|PASSWORD_MIN_LENGTH\|MAX_FILE_SIZE_BYTES" \
-    "Constants centralized"
+    "Constantes centralisées"
 
 echo ""
 echo "================================================"
 
 if [ $ERRORS -eq 0 ]; then
-    echo -e "${GREEN}✓ All critical fixes validated successfully!${NC}"
+    echo -e "${GREEN}✓ Tous les correctifs critiques ont été validés avec succès!${NC}"
     exit 0
 else
-    echo -e "${RED}✗ Found $ERRORS missing items${NC}"
-    echo -e "${YELLOW}Please review the CRITICAL_FIXES_IMPLEMENTED.md file${NC}"
+    echo -e "${RED}✗ $ERRORS éléments manquants trouvés${NC}"
+    echo -e "${YELLOW}Veuillez consulter le fichier CRITICAL_FIXES_IMPLEMENTED.md${NC}"
     exit 1
 fi

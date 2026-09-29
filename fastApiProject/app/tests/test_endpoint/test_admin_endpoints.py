@@ -133,7 +133,7 @@ class TestGetModelsConfig:
         try:
             response = client.get("/admin/models-config")
             assert response.status_code == 500
-            assert "models configuration" in response.json()["detail"].lower()
+            assert "modèles" in response.json()["detail"].lower()
         finally:
             client.app.dependency_overrides.clear()
 
@@ -196,7 +196,7 @@ class TestToggleModel:
 
             # Endpoint validates and returns 400 for missing fields
             assert response.status_code == 400
-            assert "missing" in response.json()["detail"].lower() or "required" in response.json()["detail"].lower()
+            assert "manquant" in response.json()["detail"].lower() or "requis" in response.json()["detail"].lower()
         finally:
             client.app.dependency_overrides.clear()
 

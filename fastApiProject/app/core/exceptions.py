@@ -1,16 +1,16 @@
 """
-Custom exception classes for the FastAPI application.
+Classes d'exception personnalisées pour l'application FastAPI.
 
-These exceptions are designed to provide consistent error handling across the application
-while preventing information leaks to clients. All exceptions log detailed information
-internally but return sanitized messages to API users.
+Ces exceptions sont conçues pour fournir une gestion des erreurs cohérente dans toute l'application
+tout en évitant les fuites d'information vers les clients. Toutes les exceptions journalisent des
+informations détaillées en interne mais renvoient des messages nettoyés aux utilisateurs de l'API.
 """
 
 from fastapi import HTTPException, status
 
 
 class AppException(Exception):
-    """Base exception class for application errors."""
+    """Classe d'exception de base pour les erreurs applicatives."""
 
     def __init__(
         self,
@@ -20,13 +20,13 @@ class AppException(Exception):
         log_details: str | None = None
     ):
         """
-        Initialize an app exception.
+        Initialise une exception applicative.
 
         Args:
-            message: User-friendly error message (safe to expose to API clients)
-            status_code: HTTP status code to return
-            detail: Alias for message (for FastAPI compatibility)
-            log_details: Detailed error message for internal logging (kept from API response)
+            message: Message d'erreur convivial (sûr à exposer aux clients de l'API)
+            status_code: Code de statut HTTP à renvoyer
+            detail: Alias de message (pour la compatibilité FastAPI)
+            log_details: Message d'erreur détaillé pour la journalisation interne (exclu de la réponse API)
         """
         self.message = message or detail
         self.status_code = status_code
@@ -34,15 +34,15 @@ class AppException(Exception):
         super().__init__(self.log_details)
 
     def to_http_exception(self) -> HTTPException:
-        """Convert to FastAPI HTTPException with sanitized detail."""
+        """Convertit en HTTPException FastAPI avec un detail nettoyé."""
         return HTTPException(
             status_code=self.status_code,
-            detail=self.message  # Only user-friendly message is exposed
+            detail=self.message  # Seul le message convivial est exposé
         )
 
 
 class ValidationException(AppException):
-    """Raised when input validation fails."""
+    """Levée quand la validation des entrées échoue."""
 
     def __init__(self, message: str, log_details: str | None = None):
         super().__init__(
@@ -53,9 +53,9 @@ class ValidationException(AppException):
 
 
 class AuthenticationException(AppException):
-    """Raised when authentication fails."""
+    """Levée quand l'authentification échoue."""
 
-    def __init__(self, message: str = "Authentication failed", log_details: str | None = None):
+    def __init__(self, message: str = "Échec de l'authentification", log_details: str | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -64,9 +64,9 @@ class AuthenticationException(AppException):
 
 
 class AuthorizationException(AppException):
-    """Raised when user lacks required permissions."""
+    """Levée quand l'utilisateur n'a pas les permissions requises."""
 
-    def __init__(self, message: str = "Insufficient permissions", log_details: str | None = None):
+    def __init__(self, message: str = "Permissions insuffisantes", log_details: str | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_403_FORBIDDEN,
@@ -75,7 +75,7 @@ class AuthorizationException(AppException):
 
 
 class ResourceNotFoundException(AppException):
-    """Raised when a requested resource is not found."""
+    """Levée quand une ressource demandée est introuvable."""
 
     def __init__(self, resource_type: str = "Resource", log_details: str | None = None):
         message = f"{resource_type} not found"
@@ -87,7 +87,7 @@ class ResourceNotFoundException(AppException):
 
 
 class DuplicateResourceException(AppException):
-    """Raised when attempting to create a duplicate resource."""
+    """Levée lors d'une tentative de création d'une ressource en doublon."""
 
     def __init__(self, resource_type: str = "Resource", log_details: str | None = None):
         message = f"{resource_type} already exists"
@@ -99,9 +99,9 @@ class DuplicateResourceException(AppException):
 
 
 class DatabaseException(AppException):
-    """Raised when database operations fail."""
+    """Levée quand les opérations de base de données échouent."""
 
-    def __init__(self, message: str = "Database operation failed", log_details: str | None = None):
+    def __init__(self, message: str = "Échec de l'opération en base de données", log_details: str | None = None):
         super().__init__(
             message=message,
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -110,10 +110,10 @@ class DatabaseException(AppException):
 
 
 class ExternalServiceException(AppException):
-    """Raised when external service calls fail."""
+    """Levée quand les appels à un service externe échouent."""
 
     def __init__(self, service_name: str, log_details: str | None = None):
-        message = "External service temporarily unavailable"
+        message = "Service externe temporairement indisponible"
         super().__init__(
             message=message,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -122,7 +122,7 @@ class ExternalServiceException(AppException):
 
 
 class InvalidFileException(AppException):
-    """Raised when file upload/processing fails."""
+    """Levée quand le téléversement/traitement de fichier échoue."""
 
     def __init__(self, message: str, log_details: str | None = None):
         super().__init__(
@@ -132,15 +132,15 @@ class InvalidFileException(AppException):
         )
 
 
-# Exception mapping for common scenarios
+# Correspondance d'exceptions pour les scénarios courants
 EXCEPTION_MAP = {
     "email_exists": DuplicateResourceException("Email", "Attempted to create user with existing email"),
     "user_not_found": ResourceNotFoundException("User"),
     "session_not_found": ResourceNotFoundException("Session"),
-    "auth_failed": AuthenticationException("Invalid credentials"),
+    "auth_failed": AuthenticationException("Identifiants invalides"),
     "not_configured": AuthenticationException(
-        "Account not configured",
-        "User attempted login with unconfigured account"
+        "Compte non configuré",
+        "Tentative de connexion avec un compte non configuré"
     ),
-    "account_disabled": AuthorizationException("Account disabled"),
+    "account_disabled": AuthorizationException("Compte désactivé"),
 }

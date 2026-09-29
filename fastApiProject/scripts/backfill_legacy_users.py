@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
 """
-Backfill legacy user accounts with missing prenom, nom, matricule fields.
+Remplir les comptes utilisateurs hérités manquants avec les champs prenom, nom, matricule.
 
-USAGE:
-  DRY RUN (default):
+UTILISATION:
+  EXÉCUTION SIMULÉE (par défaut):
     docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/backfill_legacy_users.py
 
-  APPLY CHANGES:
+  APPLIQUER LES MODIFICATIONS:
     docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/backfill_legacy_users.py --apply
 
-CONTEXT:
-  - 18+ user accounts are missing required fields (prenom, nom, matricule)
-  - This breaks UserInDB validation on login (ValidationError → 500)
-  - Script backfills with safe, temporary values
-  - Skips accounts that already have all 3 fields populated (non-null, non-empty)
+CONTEXTE:
+  - 18+ comptes utilisateurs sont manquants des champs requis (prenom, nom, matricule)
+  - Cela casse la validation UserInDB lors de la connexion (ValidationError → 500)
+  - Le script remplit avec des valeurs temporaires sûres
+  - Ignore les comptes qui ont déjà les 3 champs remplis (non nuls, non vides)
 
-DEFAULTS:
-  - prenom: "À renseigner" (clearly temporary, French: "To be filled in")
+VALEURS PAR DÉFAUT:
+  - prenom: "À renseigner" (clairement temporaire, français : "À remplir")
   - nom: "À renseigner"
-  - matricule: "LEGACY-" + last 8 chars of account ObjectId.hex
-    (uses random + counter portion of ObjectId, ensures uniqueness)
+  - matricule: "LEGACY-" + 8 derniers caractères de l'hexadécimal de l'ObjectId
+    (utilise les portions aléatoires + compteur de l'ObjectId, garantit l'unicité)
 
-CONSTRAINTS:
-  - Unique sparse index exists on matricule field (verified via db.users_db.getIndexes())
-  - Generated matricules respect this constraint
-  - Do NOT overwrite accounts with all 3 fields already populated
-  - Before --apply, script validates all generated matricules are unique
+CONTRAINTES:
+  - Index unique sparse existe sur le champ matricule (vérifié via db.users_db.getIndexes())
+  - Les matricules générés respectent cette contrainte
+  - Ne PAS écraser les comptes avec les 3 champs déjà remplis
+  - Avant --apply, le script valide que tous les matricules générés sont uniques
 """
 
-import sys
 import os
+import sys
 
-# Add project root to sys.path so imports work
+# Ajoute le répertoire racine du projet à sys.path pour que les imports fonctionnent
 ROOT = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, ROOT)
 
@@ -42,16 +42,16 @@ logger = get_logger(__name__)
 
 
 def is_field_empty(value):
-    """Check if a field is missing, None, or empty string."""
+    """Vérifie si un champ est manquant, None ou une chaîne vide."""
     return value is None or value == ""
 
 
 def should_backfill_account(user_doc):
     """
-    Determine if an account needs backfilling.
+    Détermine si un compte nécessite un remplissage.
 
-    Returns True if ANY of the 3 fields (prenom, nom, matricule) is missing/empty/null.
-    Returns False if ALL 3 fields exist and are non-empty.
+    Retourne True si UN DES 3 champs (prenom, nom, matricule) est manquant/vide/null.
+    Retourne False si TOUS LES 3 champs existent et sont non vides.
     """
     prenom = user_doc.get("prenom")
     nom = user_doc.get("nom")
@@ -61,23 +61,23 @@ def should_backfill_account(user_doc):
     needs_nom = is_field_empty(nom)
     needs_matricule = is_field_empty(matricule)
 
-    if not (needs_prenom or needs_nom or needs_matricule):
+    if needs_prenom or needs_nom or needs_matricule:
+        return True
+    else:
         return False
-
-    return True
 
 
 def generate_legacy_matricule(object_id):
     """
-    Generate a unique matricule for legacy accounts.
+    Génère un matricule unique pour les comptes hérités.
 
-    Format: LEGACY-<last 8 chars of ObjectId hex>
+    Format : LEGACY-<8 derniers caractères de l'hexadécimal de l'ObjectId>
 
-    Uses last 8 characters which include random + counter portions of ObjectId,
-    ensuring uniqueness even for accounts created within seconds of each other.
-    ObjectId hex format: [timestamp(8)][random(5)][counter(3)] = 24 chars total
+    Utilise les 8 derniers caractères qui incluent les portions aléatoires + compteur de l'ObjectId,
+    garantissant l'unicité même pour les comptes créés à quelques secondes d'intervalle.
+    Format hexadécimal de l'ObjectId : [timestamp(8)][random(5)][counter(3)] = 24 caractères au total
 
-    Example:
+    Exemple :
       ObjectId('507f1f77bcf86cd799439011') -> "LEGACY-99439011"  # pragma: allowlist secret
     """
     obj_id_hex = str(object_id)
@@ -86,16 +86,16 @@ def generate_legacy_matricule(object_id):
 
 def validate_generated_matricules_unique(candidates):
     """
-    Validate that all generated matricules are unique within the batch.
+    Valide que tous les matricules générés sont uniques au sein du lot.
 
-    Checks for collisions BEFORE applying any updates.
-    Uses only explicit for loops (no list comprehensions).
+    Vérifie les collisions AVANT d'appliquer les mises à jour.
+    Utilise uniquement des boucles for explicites (pas de compréhensions de liste).
 
     Args:
-        candidates: List of user documents to backfill
+        candidates: Liste des documents utilisateur à remplir
 
     Returns:
-        bool: True if all matricules are unique, False if duplicates found
+        bool: True si tous les matricules sont uniques, False si des doublons sont trouvés
     """
     generated_matricules = {}
     duplicates = []
@@ -131,17 +131,17 @@ def validate_generated_matricules_unique(candidates):
 
     if duplicates:
         print("\n" + "="*70)
-        print("ERROR: Matricule collisions detected in batch!")
+        print("ERREUR: Collisions de matricules détectées dans le lot !")
         print("="*70 + "\n")
 
         for dup in duplicates:
-            print(f"  Matricule '{dup['matricule']}' would be assigned to:")
+            print(f"  Matricule '{dup['matricule']}'  sera attribué à :")
             for idx in range(len(dup['emails'])):
                 email_val = dup['emails'][idx]
                 id_val = dup['ids'][idx]
                 print(f"    - {email_val} (_id: {id_val})")
 
-        print("\n❌ ABORTING: Cannot apply with duplicates. No changes made.\n")
+        print("\n ABANDON: Impossible d'appliquer avec des doublons. Aucune modification effectuée.\n")
         return False
 
     return True
@@ -149,18 +149,22 @@ def validate_generated_matricules_unique(candidates):
 
 def backfill_legacy_users(dry_run=True):
     """
-    Backfill legacy user accounts.
+    Remplit les comptes utilisateur hérités.
 
     Args:
-        dry_run: If True, only print what would be done.
-                 If False, actually perform updates.
+        dry_run: Si True, affiche uniquement ce qui serait fait.
+                 Si False, applique réellement les mises à jour.
     """
     mongo = MongoAccess()
     users_col = mongo.users_collection
 
-    mode_str = "DRY RUN" if dry_run else "APPLY MODE"
+    if dry_run:
+        mode_str = "EXÉCUTION SIMULÉE"
+    else:
+        mode_str = "APPLICATION (MODIFICATIONS RÉELLES)"
+
     print(f"\n{'='*70}")
-    print(f"BACKFILL LEGACY USERS - {mode_str}")
+    print(f"Remplissage des comptes utilisateur hérités - {mode_str}")
     print(f"{'='*70}\n")
 
     candidates = []
@@ -169,10 +173,10 @@ def backfill_legacy_users(dry_run=True):
         if should_backfill_account(user_doc):
             candidates.append(user_doc)
 
-    print(f"Found {len(candidates)} account(s) needing backfill:\n")
+    print(f"{len(candidates)} compte(s) nécessitant un remplissage :\n")
 
     if not candidates:
-        print("  No accounts need backfilling.")
+        print("  Aucun compte ne nécessite de remplissage.")
         return
 
     for idx, user_doc in enumerate(candidates, 1):
@@ -186,26 +190,37 @@ def backfill_legacy_users(dry_run=True):
         print(f"       _id: {user_id}")
         print(f"       Current: prenom={prenom!r}, nom={nom!r}, matricule={matricule!r}")
 
-        new_prenom = prenom if not is_field_empty(prenom) else "À renseigner"
-        new_nom = nom if not is_field_empty(nom) else "À renseigner"
-        new_matricule = matricule if not is_field_empty(matricule) else generate_legacy_matricule(user_id)
+        if not is_field_empty(prenom):
+            new_prenom = prenom
+        else:
+            new_prenom = "À renseigner"
+
+        if not is_field_empty(nom):
+            new_nom = nom
+        else:
+            new_nom = "À renseigner"
+
+        if not is_field_empty(matricule):
+            new_matricule = matricule
+        else:
+            new_matricule = generate_legacy_matricule(user_id)
 
         print(f"       Would set: prenom={new_prenom!r}, nom={new_nom!r}, matricule={new_matricule!r}")
         print()
 
-    print(f"Total: {len(candidates)} account(s) to backfill\n")
+    print(f"Total : {len(candidates)} compte(s) à remplir\n")
 
     if dry_run:
-        print("DRY RUN - No changes made. Run with --apply to execute.\n")
+        print("EXÉCUTION SIMULÉE - Aucune modification effectuée. Exécutez avec --apply pour appliquer les changements.\n")
         return
 
-    print("Validating matricule uniqueness in batch...")
+    print("Validation de l'unicité des matricules dans le lot...")
     if not validate_generated_matricules_unique(candidates):
         return
 
-    print("✓ All generated matricules are unique.\n")
+    print("Tous les matricules générés sont uniques.\n")
 
-    print("APPLYING CHANGES...\n")
+    print("APPLICATION DES MODIFICATIONS...\n")
 
     updated_count = 0
     for user_doc in candidates:
@@ -234,16 +249,16 @@ def backfill_legacy_users(dry_run=True):
 
             if result.modified_count > 0:
                 updated_count += 1
-                print(f"  ✓ Updated {email} ({user_id})")
-                print(f"    Set: {update_dict}")
+                print(f" Mis à jour {email} ({user_id})")
+                print(f" Défini: {update_dict}")
             else:
-                print(f"  ⚠ No changes for {email} ({user_id})")
+                print(f" Aucun changement pour {email} ({user_id})")
 
         except Exception as e:
-            print(f"  ✗ ERROR updating {email} ({user_id}): {e}")
-            logger.exception(f"Failed to update user {user_id}: {e}")
+            print(f"  ✗ ERREUR mise à jour {email} ({user_id}): {e}")
+            logger.exception(f"Échec de la mise à jour de l'utilisateur {user_id} : {e}")
 
-    print(f"\nCompleted: {updated_count}/{len(candidates)} accounts updated.\n")
+    print(f"\nTerminé : {updated_count}/{len(candidates)} compte(s) mis à jour.\n")
 
 
 if __name__ == "__main__":
@@ -252,13 +267,13 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in ("--apply", "apply"):
         dry = False
 
-    print(f"\nMode: {'DRY RUN' if dry else 'APPLY (REAL CHANGES)'}")
+    print(f"\nMode : {'EXÉCUTION SIMULÉE' if dry else 'APPLICATION (MODIFICATIONS RÉELLES)'}")
 
     try:
         backfill_legacy_users(dry_run=dry)
     except Exception as e:
-        logger.exception(f"Script failed: {e}")
-        print(f"\nERROR: {e}")
+        logger.exception(f"Erreur du script : {e}")
+        print(f"\nERREUR : {e}")
         sys.exit(1)
 
-    print("\nDone.\n")
+    print("\nTerminé.\n")

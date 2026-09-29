@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Migration script to create MongoDB index on preferences collection.
-Run once: python scripts/init_preferences_index.py
+script de migration pour créer un index MongoDB sur la collection preferences.
+À exécuter une seule fois : python scripts/init_preferences_index.py
 """
 
 import os
@@ -9,7 +9,7 @@ import sys
 
 from pymongo import ASCENDING
 
-# Add project root to path
+# Ajoute le répertoire racine du projet au chemin
 ROOT = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, ROOT)
 
@@ -24,20 +24,20 @@ def main():
         db = MongoAccess()
         preferences_col = db.preference_collection
 
-        # Create unique index on organism_id
+        # Crée un index unique sur organism_id
         result = preferences_col.create_index([("organism_id", ASCENDING)], unique=True)
-        logger.info(f"Index created successfully: {result}")
+        logger.info(f"Index créé avec succès : {result}")
 
-        # Verify index exists
+        # Vérifie que l'index existe
         indexes = preferences_col.list_indexes()
         for index in indexes:
             if "organism_id" in index.get("key", {}):
-                logger.info(f"Verified index: {index}")
+                logger.info(f"Index vérifié : {index}")
 
-        logger.info("Migration complete!")
+        logger.info("Migration terminée !")
         return 0
     except Exception as e:  # noqa: BLE001
-        logger.error(f"Error creating index: {e}")
+        logger.error(f"Erreur lors de la création de l'index sur preferences : {e}")
         return 1
 
 if __name__ == "__main__":

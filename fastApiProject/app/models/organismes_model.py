@@ -15,15 +15,15 @@ class Organisme(BaseModel):
     contact: EmailStr
     org_code: str = Field(
         ...,
-        description="Unique organization code for matricule generation (e.g., ISEN, ESTACA)"
+        description="code unique pour la génération de matricule (e.g., ISEN, ESTACA)"
     )
     created_at: datetime | None = None
-    admin_ids: list[str] | None = Field(default_factory=list, description="List of admin user IDs linked to this organisation")
-    primary_admin_id: str | None = Field(default=None, description="ObjectId of the primary admin for this organisation")
+    admin_ids: list[str] | None = Field(default_factory=list, description="Liste des IDs des administrateurs liés à cet organisme")
+    primary_admin_id: str | None = Field(default=None, description="ObjectId de l'administrateur principal pour cet organisme")
 
 
 class OrganismeCreate(BaseModel):
-    """Organisme creation with optional admin assignment."""
+    """Création d'un organisme avec affectation optionnelle d'un administrateur."""
     model_config = ConfigDict(populate_by_name=True)
 
     nom: str
@@ -33,9 +33,9 @@ class OrganismeCreate(BaseModel):
     contact: EmailStr
     org_code: str = Field(
         ...,
-        description="Unique organization code for matricule generation (e.g., ISEN, ESTACA)"
+        description="code unique pour la génération de matricule (e.g., ISEN, ESTACA)"
     )
-    admin_assignment: AdminAssignment | None = Field(default=None, description="Optional admin assignment config")
+    admin_assignment: AdminAssignment | None = Field(default=None, description="Configuration d'affectation d'administrateur optionnelle")
 
 
 class OrganismeUpdate(BaseModel):

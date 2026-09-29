@@ -1,46 +1,46 @@
-# sync_models_config.py   README
+# sync_models_config.py - README
 
-Purpose
-- Safe helper to sync `is_active` flags from `app/connector/models_config.json` into the MongoDB `models_config_db` collection.
+Objectif
+- Assistant sûr pour synchroniser les indicateurs `is_active` de `app/connector/models_config.json` dans la collection MongoDB `models_config_db`.
 
-Behavior
-- By default the script runs in *dry-run* mode and prints planned updates (no DB writes).
-- In `--apply` mode it updates only the `is_active` field on existing documents matched by `model_id`.
-- The script does NOT insert new documents or delete anything.
+Comportement
+- Par défaut, le script s'exécute en mode *exécution simulée* et affiche les mises à jour prévues (pas d'écritures DB).
+- En mode `--apply`, il met à jour uniquement le champ `is_active` sur les documents existants correspondant à `model_id`.
+- Le script n'insère pas de nouveaux documents ni ne supprime rien.
 
-Location
+Emplacement
 - Script: fastApiProject/scripts/sync_models_config.py
-- Seed JSON: fastApiProject/app/connector/models_config.json
+- JSON de seed: fastApiProject/app/connector/models_config.json
 
-Usage (inside running `api` container)
+Utilisation (à l'intérieur du conteneur `api` en cours d'exécution)
 ```
-# Dry-run (recommended first)
+# Exécution simulée (recommandé en premier)
 docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/sync_models_config.py
 
-# Apply planned changes
+# Appliquer les modifications prévues
 docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/sync_models_config.py --apply
 ```
 
-Usage (locally from repo root)
+Utilisation (localement depuis la racine du repo)
 ```
-# with virtualenv activated and working directory at repo root
+# avec virtualenv activé et répertoire de travail à la racine du repo
 PYTHONPATH=./fastApiProject python fastApiProject/scripts/sync_models_config.py
 
-# apply
+# appliquer
 PYTHONPATH=./fastApiProject python fastApiProject/scripts/sync_models_config.py --apply
 ```
 
-Safety notes
-- Always run the dry-run first to inspect planned changes.
-- The script only updates `is_active` and only on documents that already exist in the DB.
-- To back up the collection before applying changes:
+Remarques de sécurité
+- Exécutez toujours l'exécution simulée en premier pour inspecter les modifications prévues.
+- Le script met uniquement à jour `is_active` et uniquement sur les documents qui existent déjà dans la DB.
+- Pour sauvegarder la collection avant d'appliquer les modifications:
 ```
 docker exec -it mongodb mongosh --eval 'db.getSiblingDB("managia").models_config_db.find().toArray()' > models_config_backup.json
 ```
 
-Troubleshooting
-- If you see `ModuleNotFoundError: No module named 'app'`, run the script with `PYTHONPATH=/fastApiProject` (see examples above).
-- If a model doesn't update after `--apply`, confirm the DB document's `model_id` matches the JSON `model_id` exactly.
+Dépannage
+- Si vous voyez `ModuleNotFoundError: No module named 'app'`, exécutez le script avec `PYTHONPATH=/fastApiProject` (voir les exemples ci-dessus).
+- Si un modèle ne se met pas à jour après `--apply`, confirmez que le `model_id` du document DB correspond exactement au `model_id` du JSON.
 
 Contact
-- Created by automation   if you want changes (filter by `type`, upsert, or logging), ask and I can extend the script.
+- Créé par automation - si vous voulez des modifications (filtrer par `type`, upsert ou journalisation), demandez et je peux étendre le script.

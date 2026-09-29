@@ -1,8 +1,8 @@
 #!/bin/bash
 # ============================================================================
-# Preferences Feature - Manual Test Commands
+# Fonctionnalité Préférences - Commandes de test manuel
 # ============================================================================
-# Run these commands one by one in your terminal
+# Exécutez ces commandes une par une dans votre terminal
 # ============================================================================
 
 BASE_URL="http://localhost:8002/api"
@@ -13,48 +13,48 @@ SUPERADMIN_PASS="testtest"
 TEST_ORG_ID="69c2ab6efc63cb82d941e919"
 
 echo "===================================="
-echo "Preferences Testing - Manual Commands"
+echo "Test des préférences - Commandes manuelles"
 echo "===================================="
 echo ""
-echo "Using test org: $TEST_ORG_ID"
+echo "Utilisation de l'org de test: $TEST_ORG_ID"
 echo ""
 
 # ============================================================================
-# STEP 1: Login and get token
+# ÉTAPE 1: Connexion et obtention du jeton
 # ============================================================================
-echo "[STEP 1] Login as SuperAdmin and get token"
+echo "[ÉTAPE 1] Connexion en tant que SuperAdmin et obtention du jeton"
 echo "---"
-echo "Command:"
+echo "Commande:"
 cat << 'EOF'
 curl -X POST "http://localhost:8002/api/auth/token" \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=test.superadmin@test.com&password=testtest" | jq .
 
-# Save the access_token from response as: SUPERADMIN_TOKEN
-# Example:
+# Enregistrez le access_token de la réponse comme: SUPERADMIN_TOKEN
+# Exemple:
 # export SUPERADMIN_TOKEN="eyJhbGciOiJIUzI1NiIs..."
 EOF
 echo ""
 
 # ============================================================================
-# STEP 2: Get current preferences (should be defaults)
+# ÉTAPE 2: Récupérer les préférences actuelles (devrait être les valeurs par défaut)
 # ============================================================================
 echo ""
-echo "[STEP 2] Get current preferences (will return defaults if not set)"
+echo "[ÉTAPE 2] Récupérer les préférences actuelles (retournera les valeurs par défaut si non défini)"
 echo "---"
-echo "Command:"
+echo "Commande:"
 echo "curl -X GET \"http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences\" \\"
 echo "  -H \"Authorization: Bearer \$SUPERADMIN_TOKEN\" \\"
 echo "  -H \"X-Organism-ID: 69c2ab6efc63cb82d941e919\" | jq ."
 echo ""
 
 # ============================================================================
-# STEP 3: Set preferences (restrict to specific models)
+# ÉTAPE 3: Définir les préférences (restreindre aux modèles spécifiques)
 # ============================================================================
 echo ""
-echo "[STEP 3] Set preferences - allow only mistral-small and gpt-4o-mini"
+echo "[ÉTAPE 3] Définir les préférences - autoriser uniquement mistral-small et gpt-4o-mini"
 echo "---"
-echo "Command:"
+echo "Commande:"
 cat << 'EOF'
 curl -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences" \
   -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
@@ -67,24 +67,24 @@ EOF
 echo ""
 
 # ============================================================================
-# STEP 4: Verify preferences were updated
+# ÉTAPE 4: Vérifier que les préférences ont été mises à jour
 # ============================================================================
 echo ""
-echo "[STEP 4] Verify preferences were saved"
+echo "[ÉTAPE 4] Vérifier que les préférences ont été enregistrées"
 echo "---"
-echo "Command:"
+echo "Commande:"
 echo "curl -X GET \"http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences\" \\"
 echo "  -H \"Authorization: Bearer \$SUPERADMIN_TOKEN\" \\"
 echo "  -H \"X-Organism-ID: 69c2ab6efc63cb82d941e919\" | jq ."
 echo ""
 
 # ============================================================================
-# STEP 5: Test invalid model rejection
+# ÉTAPE 5: Test du rejet de modèle invalide
 # ============================================================================
 echo ""
-echo "[STEP 5] Try to set invalid model (should fail)"
+echo "[ÉTAPE 5] Essayer de définir un modèle invalide (devrait échouer)"
 echo "---"
-echo "Command:"
+echo "Commande:"
 cat << 'EOF'
 curl -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences" \
   -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
@@ -97,44 +97,44 @@ EOF
 echo ""
 
 # ============================================================================
-# STEP 6: Test access control (non-admin should fail)
+# ÉTAPE 6: Test du contrôle d'accès (non-administrateur devrait échouer)
 # ============================================================================
 echo ""
-echo "[STEP 6] Try to modify preferences as non-admin (should get 403)"
+echo "[ÉTAPE 6] Essayer de modifier les préférences en tant que non-administrateur (devrait obtenir 403)"
 echo "---"
-echo "First, login as Formateur:"
+echo "D'abord, connectez-vous en tant que Formateur:"
 echo "FORMATEUR_TOKEN=\$(curl -s -X POST \"http://localhost:8002/api/auth/token\" \\"
 echo "  -H \"Content-Type: application/x-www-form-urlencoded\" \\"
 echo "  -d \"username=test.formateur@test.com&password=testtest\" | jq -r '.access_token')"
 echo ""
-echo "Then try to update:"
+echo "Ensuite, essayez de mettre à jour:"
 cat << 'EOF'
 curl -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences" \
   -H "Authorization: Bearer $FORMATEUR_TOKEN" \
   -H "X-Organism-ID: 69c2ab6efc63cb82d941e919" \
   -H "Content-Type: application/json" \
   -d '{"allowed_models": ["dall-e-3"]}' | jq .
-# Should return 403 Forbidden
+# Devrait retourner 403 Forbidden
 EOF
 echo ""
 
 # ============================================================================
-# STEP 7: Check all available models
+# ÉTAPE 7: Vérifier tous les modèles disponibles
 # ============================================================================
 echo ""
-echo "[STEP 7] View model_config.json to see all available models"
+echo "[ÉTAPE 7] Afficher model_config.json pour voir tous les modèles disponibles"
 echo "---"
-echo "Command:"
+echo "Commande:"
 echo "cat fastApiProject/app/connector/model_config.json | jq ."
 echo ""
 
 # ============================================================================
-# STEP 8: Change preferences to different models
+# ÉTAPE 8: Changer les préférences en différents modèles
 # ============================================================================
 echo ""
-echo "[STEP 8] Change preferences to different models"
+echo "[ÉTAPE 8] Changer les préférences en différents modèles"
 echo "---"
-echo "Command:"
+echo "Commande:"
 cat << 'EOF'
 curl -X PUT "http://localhost:8002/api/organisations/69c2ab6efc63cb82d941e919/preferences" \
   -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
@@ -148,7 +148,7 @@ echo ""
 
 echo ""
 echo "===================================="
-echo "Copy-paste friendly combined workflow:"
+echo "Flux de travail combiné facile à copier-coller:"
 echo "===================================="
 cat << 'EOF'
 

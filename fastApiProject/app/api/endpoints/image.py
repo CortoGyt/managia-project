@@ -123,6 +123,6 @@ async def delete_image(image_id: str, current_user = Security(get_current_user))
         dict: Un message confirmant le succès de l'opération ou le nombre de documents supprimés.
     """
     result = await image_service.delete_image_by_id(image_id, current_user)
-    if result.get("message") == "Image not found":
+    if result.get("message") == "Image non trouvée":
         raise HTTPException(status_code=404, detail="Image non trouvée")
     return result
