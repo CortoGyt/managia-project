@@ -57,255 +57,251 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "prompts": [],
     }
 
-    try:
-        # 1. Création du second organisme (ORG_B)
-        org_b_id = ObjectId()
-        mongo.organismes_collection.insert_one({
-            "_id": org_b_id,
-            "nom": "Test Organization B",
-            "adresse": "2 Test Street B",
-            "ville": "Test City B",
-            "code_postal": "00001",
-            "contact": "testb@test.org",
-            "org_code": "TESTORG_B",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("organismes", org_b_id)
-        created_docs["orgs"].append(org_b_id)
+    # 1. Création du second organisme (ORG_B)
+    org_b_id = ObjectId()
+    mongo.organismes_collection.insert_one({
+        "_id": org_b_id,
+        "nom": "Test Organization B",
+        "adresse": "2 Test Street B",
+        "ville": "Test City B",
+        "code_postal": "00001",
+        "contact": "testb@test.org",
+        "org_code": "TESTORG_B",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("organismes", org_b_id)
+    created_docs["orgs"].append(org_b_id)
 
-        # 2. Création des utilisateurs pour ORG_A
-        admin_a_id = ObjectId()
-        admin_a_email = "test.admin.a.prompt@test.org"
-        mongo.users_collection.insert_one({
-            "_id": admin_a_id,
-            "email": admin_a_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "AdminA",
-            "roles": ["Admin"],
-            "organism_id": ID_ORG_TEST,
-            "matricule": "PROMPT-ADMIN-A-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", admin_a_id)
-        created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
+    # 2. Création des utilisateurs pour ORG_A
+    admin_a_id = ObjectId()
+    admin_a_email = "test.admin.a.prompt@test.org"
+    mongo.users_collection.insert_one({
+        "_id": admin_a_id,
+        "email": admin_a_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "AdminA",
+        "roles": ["Admin"],
+        "organism_id": ID_ORG_TEST,
+        "matricule": "PROMPT-ADMIN-A-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", admin_a_id)
+    created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
 
-        formateur_a_id = ObjectId()
-        formateur_a_email = "test.formateur.a.prompt@test.org"
-        mongo.users_collection.insert_one({
-            "_id": formateur_a_id,
-            "email": formateur_a_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FmtA",
-            "roles": ["Formateur"],
-            "organism_id": ID_ORG_TEST,
-            "matricule": "PROMPT-FORM-A-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", formateur_a_id)
-        created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
+    formateur_a_id = ObjectId()
+    formateur_a_email = "test.formateur.a.prompt@test.org"
+    mongo.users_collection.insert_one({
+        "_id": formateur_a_id,
+        "email": formateur_a_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FmtA",
+        "roles": ["Formateur"],
+        "organism_id": ID_ORG_TEST,
+        "matricule": "PROMPT-FORM-A-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", formateur_a_id)
+    created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
 
-        forme_a_id = ObjectId()
-        forme_a_email = "test.forme.a.prompt@test.org"
-        mongo.users_collection.insert_one({
-            "_id": forme_a_id,
-            "email": forme_a_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FormeA",
-            "roles": ["Formé"],
-            "organism_id": ID_ORG_TEST,
-            "matricule": "PROMPT-STUD-A-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", forme_a_id)
-        created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
+    forme_a_id = ObjectId()
+    forme_a_email = "test.forme.a.prompt@test.org"
+    mongo.users_collection.insert_one({
+        "_id": forme_a_id,
+        "email": forme_a_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FormeA",
+        "roles": ["Formé"],
+        "organism_id": ID_ORG_TEST,
+        "matricule": "PROMPT-STUD-A-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", forme_a_id)
+    created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
-        # 3. Création des utilisateurs pour ORG_B
-        admin_b_id = ObjectId()
-        admin_b_email = "test.admin.b.prompt@test.org"
-        mongo.users_collection.insert_one({
-            "_id": admin_b_id,
-            "email": admin_b_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "AdminB",
-            "roles": ["Admin"],
-            "organism_id": org_b_id,
-            "matricule": "PROMPT-ADMIN-B-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", admin_b_id)
-        created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
+    # 3. Création des utilisateurs pour ORG_B
+    admin_b_id = ObjectId()
+    admin_b_email = "test.admin.b.prompt@test.org"
+    mongo.users_collection.insert_one({
+        "_id": admin_b_id,
+        "email": admin_b_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "AdminB",
+        "roles": ["Admin"],
+        "organism_id": org_b_id,
+        "matricule": "PROMPT-ADMIN-B-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", admin_b_id)
+    created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
-        formateur_b_id = ObjectId()
-        formateur_b_email = "test.formateur.b.prompt@test.org"
-        mongo.users_collection.insert_one({
-            "_id": formateur_b_id,
-            "email": formateur_b_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FmtB",
-            "roles": ["Formateur"],
-            "organism_id": org_b_id,
-            "matricule": "PROMPT-FORM-B-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", formateur_b_id)
-        created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
+    formateur_b_id = ObjectId()
+    formateur_b_email = "test.formateur.b.prompt@test.org"
+    mongo.users_collection.insert_one({
+        "_id": formateur_b_id,
+        "email": formateur_b_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FmtB",
+        "roles": ["Formateur"],
+        "organism_id": org_b_id,
+        "matricule": "PROMPT-FORM-B-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", formateur_b_id)
+    created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
 
-        forme_b_id = ObjectId()
-        forme_b_email = "test.forme.b.prompt@test.org"
-        mongo.users_collection.insert_one({
-            "_id": forme_b_id,
-            "email": forme_b_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FormeB",
-            "roles": ["Formé"],
-            "organism_id": org_b_id,
-            "matricule": "PROMPT-STUD-B-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", forme_b_id)
-        created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
+    forme_b_id = ObjectId()
+    forme_b_email = "test.forme.b.prompt@test.org"
+    mongo.users_collection.insert_one({
+        "_id": forme_b_id,
+        "email": forme_b_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FormeB",
+        "roles": ["Formé"],
+        "organism_id": org_b_id,
+        "matricule": "PROMPT-STUD-B-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", forme_b_id)
+    created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
-        # 4. Création des requêtes pour ORG_A (3 requêtes de 3 utilisateurs différents)
-        # Requête A1 : appartenant à Admin_A
-        prompt_a1 = {
-            "_id": ObjectId(),
-            "user_email": admin_a_email,
-            "user_prompt": "Explain quantum computing",
-            "generated_response": "Quantum computing uses quantum bits...",
-            "modelused": "gpt-4",
-            "page": "ai-tools",
-            "type": "text",
-            "image_name": None,
-            "cost": 0.05,
-            "tokens_in": 20,
-            "tokens_out": 150,
-            "total_tokens": 170,
-            "created_at": datetime.now(timezone.utc)
+    # 4. Création des requêtes pour ORG_A (3 requêtes de 3 utilisateurs différents)
+    # Requête A1 : appartenant à Admin_A
+    prompt_a1 = {
+        "_id": ObjectId(),
+        "user_email": admin_a_email,
+        "user_prompt": "Explain quantum computing",
+        "generated_response": "Quantum computing uses quantum bits...",
+        "modelused": "gpt-4",
+        "page": "ai-tools",
+        "type": "text",
+        "image_name": None,
+        "cost": 0.05,
+        "tokens_in": 20,
+        "tokens_out": 150,
+        "total_tokens": 170,
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    # Requête A2 : appartenant à Formateur_A
+    prompt_a2 = {
+        "_id": ObjectId(),
+        "user_email": formateur_a_email,
+        "user_prompt": "What is machine learning?",
+        "generated_response": "Machine learning is a subset of AI...",
+        "modelused": "gpt-4",
+        "page": "ai-tools",
+        "type": "text",
+        "image_name": None,
+        "cost": 0.05,
+        "tokens_in": 18,
+        "tokens_out": 140,
+        "total_tokens": 158,
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    # Requête A3 : appartenant à Formé_A
+    prompt_a3 = {
+        "_id": ObjectId(),
+        "user_email": forme_a_email,
+        "user_prompt": "Explain neural networks",
+        "generated_response": "Neural networks are inspired by the brain...",
+        "modelused": "gpt-4",
+        "page": "ai-tools",
+        "type": "text",
+        "image_name": None,
+        "cost": 0.05,
+        "tokens_in": 16,
+        "tokens_out": 130,
+        "total_tokens": 146,
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    mongo.prompt_collection.insert_many([prompt_a1, prompt_a2, prompt_a3])
+    doc_tracker.track("prompt", prompt_a1["_id"])
+    doc_tracker.track("prompt", prompt_a2["_id"])
+    doc_tracker.track("prompt", prompt_a3["_id"])
+    created_docs["prompts"].extend([prompt_a1, prompt_a2, prompt_a3])
+
+    # 5. Création des requêtes pour ORG_B (2 requêtes de 2 utilisateurs différents)
+    # Requête B1 : appartenant à Admin_B
+    prompt_b1 = {
+        "_id": ObjectId(),
+        "user_email": admin_b_email,
+        "user_prompt": "How does blockchain work?",
+        "generated_response": "Blockchain is a distributed ledger...",
+        "modelused": "gpt-4",
+        "page": "tech-concepts",
+        "type": "text",
+        "image_name": None,
+        "cost": 0.06,
+        "tokens_in": 22,
+        "tokens_out": 160,
+        "total_tokens": 182,
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    # Requête B2 : appartenant à Formateur_B
+    prompt_b2 = {
+        "_id": ObjectId(),
+        "user_email": formateur_b_email,
+        "user_prompt": "Explain cloud computing",
+        "generated_response": "Cloud computing provides on-demand computing...",
+        "modelused": "gpt-4",
+        "page": "tech-concepts",
+        "type": "text",
+        "image_name": None,
+        "cost": 0.06,
+        "tokens_in": 21,
+        "tokens_out": 155,
+        "total_tokens": 176,
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    mongo.prompt_collection.insert_many([prompt_b1, prompt_b2])
+    doc_tracker.track("prompt", prompt_b1["_id"])
+    doc_tracker.track("prompt", prompt_b2["_id"])
+    created_docs["prompts"].extend([prompt_b1, prompt_b2])
+
+    yield {
+        "orgs": {
+            "org_a": str(ID_ORG_TEST),
+            "org_b": str(org_b_id),
+        },
+        "users": {
+            "admin_a": {"id": str(admin_a_id), "email": admin_a_email},
+            "formateur_a": {"id": str(formateur_a_id), "email": formateur_a_email},
+            "forme_a": {"id": str(forme_a_id), "email": forme_a_email},
+            "admin_b": {"id": str(admin_b_id), "email": admin_b_email},
+            "formateur_b": {"id": str(formateur_b_id), "email": formateur_b_email},
+            "forme_b": {"id": str(forme_b_id), "email": forme_b_email},
+        },
+        "prompts": {
+            "a1": {"id": str(prompt_a1["_id"]), "owner": admin_a_email},
+            "a2": {"id": str(prompt_a2["_id"]), "owner": formateur_a_email},
+            "a3": {"id": str(prompt_a3["_id"]), "owner": forme_a_email},
+            "b1": {"id": str(prompt_b1["_id"]), "owner": admin_b_email},
+            "b2": {"id": str(prompt_b2["_id"]), "owner": formateur_b_email},
         }
+    }
 
-        # Requête A2 : appartenant à Formateur_A
-        prompt_a2 = {
-            "_id": ObjectId(),
-            "user_email": formateur_a_email,
-            "user_prompt": "What is machine learning?",
-            "generated_response": "Machine learning is a subset of AI...",
-            "modelused": "gpt-4",
-            "page": "ai-tools",
-            "type": "text",
-            "image_name": None,
-            "cost": 0.05,
-            "tokens_in": 18,
-            "tokens_out": 140,
-            "total_tokens": 158,
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        # Requête A3 : appartenant à Formé_A
-        prompt_a3 = {
-            "_id": ObjectId(),
-            "user_email": forme_a_email,
-            "user_prompt": "Explain neural networks",
-            "generated_response": "Neural networks are inspired by the brain...",
-            "modelused": "gpt-4",
-            "page": "ai-tools",
-            "type": "text",
-            "image_name": None,
-            "cost": 0.05,
-            "tokens_in": 16,
-            "tokens_out": 130,
-            "total_tokens": 146,
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        mongo.prompt_collection.insert_many([prompt_a1, prompt_a2, prompt_a3])
-        doc_tracker.track("prompt", prompt_a1["_id"])
-        doc_tracker.track("prompt", prompt_a2["_id"])
-        doc_tracker.track("prompt", prompt_a3["_id"])
-        created_docs["prompts"].extend([prompt_a1, prompt_a2, prompt_a3])
-
-        # 5. Création des requêtes pour ORG_B (2 requêtes de 2 utilisateurs différents)
-        # Requête B1 : appartenant à Admin_B
-        prompt_b1 = {
-            "_id": ObjectId(),
-            "user_email": admin_b_email,
-            "user_prompt": "How does blockchain work?",
-            "generated_response": "Blockchain is a distributed ledger...",
-            "modelused": "gpt-4",
-            "page": "tech-concepts",
-            "type": "text",
-            "image_name": None,
-            "cost": 0.06,
-            "tokens_in": 22,
-            "tokens_out": 160,
-            "total_tokens": 182,
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        # Requête B2 : appartenant à Formateur_B
-        prompt_b2 = {
-            "_id": ObjectId(),
-            "user_email": formateur_b_email,
-            "user_prompt": "Explain cloud computing",
-            "generated_response": "Cloud computing provides on-demand computing...",
-            "modelused": "gpt-4",
-            "page": "tech-concepts",
-            "type": "text",
-            "image_name": None,
-            "cost": 0.06,
-            "tokens_in": 21,
-            "tokens_out": 155,
-            "total_tokens": 176,
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        mongo.prompt_collection.insert_many([prompt_b1, prompt_b2])
-        doc_tracker.track("prompt", prompt_b1["_id"])
-        doc_tracker.track("prompt", prompt_b2["_id"])
-        created_docs["prompts"].extend([prompt_b1, prompt_b2])
-
-        yield {
-            "orgs": {
-                "org_a": str(ID_ORG_TEST),
-                "org_b": str(org_b_id),
-            },
-            "users": {
-                "admin_a": {"id": str(admin_a_id), "email": admin_a_email},
-                "formateur_a": {"id": str(formateur_a_id), "email": formateur_a_email},
-                "forme_a": {"id": str(forme_a_id), "email": forme_a_email},
-                "admin_b": {"id": str(admin_b_id), "email": admin_b_email},
-                "formateur_b": {"id": str(formateur_b_id), "email": formateur_b_email},
-                "forme_b": {"id": str(forme_b_id), "email": forme_b_email},
-            },
-            "prompts": {
-                "a1": {"id": str(prompt_a1["_id"]), "owner": admin_a_email},
-                "a2": {"id": str(prompt_a2["_id"]), "owner": formateur_a_email},
-                "a3": {"id": str(prompt_a3["_id"]), "owner": forme_a_email},
-                "b1": {"id": str(prompt_b1["_id"]), "owner": admin_b_email},
-                "b2": {"id": str(prompt_b2["_id"]), "owner": formateur_b_email},
-            }
-        }
-
-    except Exception:
-
-        raise
 
 
 @pytest.mark.prompts

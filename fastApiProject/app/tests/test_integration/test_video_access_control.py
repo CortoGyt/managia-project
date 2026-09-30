@@ -53,232 +53,227 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "videos": [],
     }
 
-    try:
-        # 1. Création du second organisme (ORG_B)
-        org_b_id = ObjectId()
-        mongo.organismes_collection.insert_one({
-            "_id": org_b_id,
-            "nom": "Test Organization B",
-            "adresse": "2 Test Street B",
-            "ville": "Test City B",
-            "code_postal": "00001",
-            "contact": "testb@test.org",
-            "org_code": "TESTORG_B",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("organismes", org_b_id)
-        created_docs["orgs"].append(org_b_id)
+    # 1. Création du second organisme (ORG_B)
+    org_b_id = ObjectId()
+    mongo.organismes_collection.insert_one({
+        "_id": org_b_id,
+        "nom": "Test Organization B",
+        "adresse": "2 Test Street B",
+        "ville": "Test City B",
+        "code_postal": "00001",
+        "contact": "testb@test.org",
+        "org_code": "TESTORG_B",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("organismes", org_b_id)
+    created_docs["orgs"].append(org_b_id)
 
-        # 2. Création des utilisateurs pour ORG_A (réutilise les fixtures admin/formateur existantes ou en crée de nouvelles)
-        admin_a_id = ObjectId()
-        admin_a_email = "test.admin.a@test.org"
-        mongo.users_collection.insert_one({
-            "_id": admin_a_id,
-            "email": admin_a_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "AdminA",
-            "roles": ["Admin"],
-            "organism_id": ID_ORG_TEST,
-            "matricule": "VIDEO-ADMIN-A-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", admin_a_id)
-        created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
+    # 2. Création des utilisateurs pour ORG_A (réutilise les fixtures admin/formateur existantes ou en crée de nouvelles)
+    admin_a_id = ObjectId()
+    admin_a_email = "test.admin.a@test.org"
+    mongo.users_collection.insert_one({
+        "_id": admin_a_id,
+        "email": admin_a_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "AdminA",
+        "roles": ["Admin"],
+        "organism_id": ID_ORG_TEST,
+        "matricule": "VIDEO-ADMIN-A-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", admin_a_id)
+    created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
 
-        formateur_a_id = ObjectId()
-        formateur_a_email = "test.formateur.a.video@test.org"
-        mongo.users_collection.insert_one({
-            "_id": formateur_a_id,
-            "email": formateur_a_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FmtA",
-            "roles": ["Formateur"],
-            "organism_id": ID_ORG_TEST,
-            "matricule": "VIDEO-FORM-A-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", formateur_a_id)
-        created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
+    formateur_a_id = ObjectId()
+    formateur_a_email = "test.formateur.a.video@test.org"
+    mongo.users_collection.insert_one({
+        "_id": formateur_a_id,
+        "email": formateur_a_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FmtA",
+        "roles": ["Formateur"],
+        "organism_id": ID_ORG_TEST,
+        "matricule": "VIDEO-FORM-A-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", formateur_a_id)
+    created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
 
-        forme_a_id = ObjectId()
-        forme_a_email = "test.forme.a.video@test.org"
-        mongo.users_collection.insert_one({
-            "_id": forme_a_id,
-            "email": forme_a_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FormeA",
-            "roles": ["Formé"],
-            "organism_id": ID_ORG_TEST,
-            "matricule": "VIDEO-STUD-A-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", forme_a_id)
-        created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
+    forme_a_id = ObjectId()
+    forme_a_email = "test.forme.a.video@test.org"
+    mongo.users_collection.insert_one({
+        "_id": forme_a_id,
+        "email": forme_a_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FormeA",
+        "roles": ["Formé"],
+        "organism_id": ID_ORG_TEST,
+        "matricule": "VIDEO-STUD-A-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", forme_a_id)
+    created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
-        # 3. Création des utilisateurs pour ORG_B
-        admin_b_id = ObjectId()
-        admin_b_email = "test.admin.b.video@test.org"
-        mongo.users_collection.insert_one({
-            "_id": admin_b_id,
-            "email": admin_b_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "AdminB",
-            "roles": ["Admin"],
-            "organism_id": org_b_id,
-            "matricule": "VIDEO-ADMIN-B-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", admin_b_id)
-        created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
+    # 3. Création des utilisateurs pour ORG_B
+    admin_b_id = ObjectId()
+    admin_b_email = "test.admin.b.video@test.org"
+    mongo.users_collection.insert_one({
+        "_id": admin_b_id,
+        "email": admin_b_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "AdminB",
+        "roles": ["Admin"],
+        "organism_id": org_b_id,
+        "matricule": "VIDEO-ADMIN-B-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", admin_b_id)
+    created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
-        formateur_b_id = ObjectId()
-        formateur_b_email = "test.formateur.b.video@test.org"
-        mongo.users_collection.insert_one({
-            "_id": formateur_b_id,
-            "email": formateur_b_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FmtB",
-            "roles": ["Formateur"],
-            "organism_id": org_b_id,
-            "matricule": "VIDEO-FORM-B-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", formateur_b_id)
-        created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
+    formateur_b_id = ObjectId()
+    formateur_b_email = "test.formateur.b.video@test.org"
+    mongo.users_collection.insert_one({
+        "_id": formateur_b_id,
+        "email": formateur_b_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FmtB",
+        "roles": ["Formateur"],
+        "organism_id": org_b_id,
+        "matricule": "VIDEO-FORM-B-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", formateur_b_id)
+    created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
 
-        forme_b_id = ObjectId()
-        forme_b_email = "test.forme.b.video@test.org"
-        mongo.users_collection.insert_one({
-            "_id": forme_b_id,
-            "email": forme_b_email,
-            "hashed_password": hash_password("testtest"),
-            "is_active": True,
-            "is_configured": True,
-            "nom": "Test",
-            "prenom": "FormeB",
-            "roles": ["Formé"],
-            "organism_id": org_b_id,
-            "matricule": "VIDEO-STUD-B-001",
-            "created_at": datetime.now(timezone.utc)
-        })
-        doc_tracker.track("users", forme_b_id)
-        created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
+    forme_b_id = ObjectId()
+    forme_b_email = "test.forme.b.video@test.org"
+    mongo.users_collection.insert_one({
+        "_id": forme_b_id,
+        "email": forme_b_email,
+        "hashed_password": hash_password("testtest"),
+        "is_active": True,
+        "is_configured": True,
+        "nom": "Test",
+        "prenom": "FormeB",
+        "roles": ["Formé"],
+        "organism_id": org_b_id,
+        "matricule": "VIDEO-STUD-B-001",
+        "created_at": datetime.now(timezone.utc)
+    })
+    doc_tracker.track("users", forme_b_id)
+    created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
-        # 4. Création des vidéos pour ORG_A (3 vidéos de 3 utilisateurs différents)
-        video_a1 = {
-            "_id": ObjectId(),
-            "user_email": admin_a_email,
-            "prompt": "Video A1 owned by Admin A",
-            "video_url": "https://example.com/a1.mp4",
-            "public_id": "a1_public",
-            "cost": 0.50,
-            "tokens_in": 10,
-            "modelused": "amazon-nova-reel-1-0",
-            "type": "video",
-            "created_at": datetime.now(timezone.utc)
+    # 4. Création des vidéos pour ORG_A (3 vidéos de 3 utilisateurs différents)
+    video_a1 = {
+        "_id": ObjectId(),
+        "user_email": admin_a_email,
+        "prompt": "Video A1 owned by Admin A",
+        "video_url": "https://example.com/a1.mp4",
+        "public_id": "a1_public",
+        "cost": 0.50,
+        "tokens_in": 10,
+        "modelused": "amazon-nova-reel-1-0",
+        "type": "video",
+        "created_at": datetime.now(timezone.utc)
+    }
+    video_a2 = {
+        "_id": ObjectId(),
+        "user_email": formateur_a_email,
+        "prompt": "Video A2 owned by Formateur A",
+        "video_url": "https://example.com/a2.mp4",
+        "public_id": "a2_public",
+        "cost": 0.50,
+        "tokens_in": 10,
+        "modelused": "amazon-nova-reel-1-0",
+        "type": "video",
+        "created_at": datetime.now(timezone.utc)
+    }
+    video_a3 = {
+        "_id": ObjectId(),
+        "user_email": forme_a_email,
+        "prompt": "Video A3 owned by Formé A",
+        "video_url": "https://example.com/a3.mp4",
+        "public_id": "a3_public",
+        "cost": 0.50,
+        "tokens_in": 10,
+        "modelused": "amazon-nova-reel-1-0",
+        "type": "video",
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    mongo.video_collection.insert_many([video_a1, video_a2, video_a3])
+    doc_tracker.track("video", video_a1["_id"])
+    doc_tracker.track("video", video_a2["_id"])
+    doc_tracker.track("video", video_a3["_id"])
+    created_docs["videos"].extend([video_a1, video_a2, video_a3])
+
+    # 5. Création des vidéos pour ORG_B (2 vidéos de 2 utilisateurs différents)
+    video_b1 = {
+        "_id": ObjectId(),
+        "user_email": admin_b_email,
+        "prompt": "Video B1 owned by Admin B",
+        "video_url": "https://example.com/b1.mp4",
+        "public_id": "b1_public",
+        "cost": 0.50,
+        "tokens_in": 10,
+        "modelused": "amazon-nova-reel-1-0",
+        "type": "video",
+        "created_at": datetime.now(timezone.utc)
+    }
+    video_b2 = {
+        "_id": ObjectId(),
+        "user_email": formateur_b_email,
+        "prompt": "Video B2 owned by Formateur B",
+        "video_url": "https://example.com/b2.mp4",
+        "public_id": "b2_public",
+        "cost": 0.50,
+        "tokens_in": 10,
+        "modelused": "amazon-nova-reel-1-0",
+        "type": "video",
+        "created_at": datetime.now(timezone.utc)
+    }
+
+    mongo.video_collection.insert_many([video_b1, video_b2])
+    doc_tracker.track("video", video_b1["_id"])
+    doc_tracker.track("video", video_b2["_id"])
+    created_docs["videos"].extend([video_b1, video_b2])
+
+    yield {
+        "orgs": {
+            "org_a": str(ID_ORG_TEST),
+            "org_b": str(org_b_id),
+        },
+        "users": {
+            "admin_a": {"id": str(admin_a_id), "email": admin_a_email},
+            "formateur_a": {"id": str(formateur_a_id), "email": formateur_a_email},
+            "forme_a": {"id": str(forme_a_id), "email": forme_a_email},
+            "admin_b": {"id": str(admin_b_id), "email": admin_b_email},
+            "formateur_b": {"id": str(formateur_b_id), "email": formateur_b_email},
+            "forme_b": {"id": str(forme_b_id), "email": forme_b_email},
+        },
+        "videos": {
+            "a1": {"id": str(video_a1["_id"]), "owner": admin_a_email},
+            "a2": {"id": str(video_a2["_id"]), "owner": formateur_a_email},
+            "a3": {"id": str(video_a3["_id"]), "owner": forme_a_email},
+            "b1": {"id": str(video_b1["_id"]), "owner": admin_b_email},
+            "b2": {"id": str(video_b2["_id"]), "owner": formateur_b_email},
         }
-        video_a2 = {
-            "_id": ObjectId(),
-            "user_email": formateur_a_email,
-            "prompt": "Video A2 owned by Formateur A",
-            "video_url": "https://example.com/a2.mp4",
-            "public_id": "a2_public",
-            "cost": 0.50,
-            "tokens_in": 10,
-            "modelused": "amazon-nova-reel-1-0",
-            "type": "video",
-            "created_at": datetime.now(timezone.utc)
-        }
-        video_a3 = {
-            "_id": ObjectId(),
-            "user_email": forme_a_email,
-            "prompt": "Video A3 owned by Formé A",
-            "video_url": "https://example.com/a3.mp4",
-            "public_id": "a3_public",
-            "cost": 0.50,
-            "tokens_in": 10,
-            "modelused": "amazon-nova-reel-1-0",
-            "type": "video",
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        mongo.video_collection.insert_many([video_a1, video_a2, video_a3])
-        doc_tracker.track("video", video_a1["_id"])
-        doc_tracker.track("video", video_a2["_id"])
-        doc_tracker.track("video", video_a3["_id"])
-        created_docs["videos"].extend([video_a1, video_a2, video_a3])
-
-        # 5. Création des vidéos pour ORG_B (2 vidéos de 2 utilisateurs différents)
-        video_b1 = {
-            "_id": ObjectId(),
-            "user_email": admin_b_email,
-            "prompt": "Video B1 owned by Admin B",
-            "video_url": "https://example.com/b1.mp4",
-            "public_id": "b1_public",
-            "cost": 0.50,
-            "tokens_in": 10,
-            "modelused": "amazon-nova-reel-1-0",
-            "type": "video",
-            "created_at": datetime.now(timezone.utc)
-        }
-        video_b2 = {
-            "_id": ObjectId(),
-            "user_email": formateur_b_email,
-            "prompt": "Video B2 owned by Formateur B",
-            "video_url": "https://example.com/b2.mp4",
-            "public_id": "b2_public",
-            "cost": 0.50,
-            "tokens_in": 10,
-            "modelused": "amazon-nova-reel-1-0",
-            "type": "video",
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        mongo.video_collection.insert_many([video_b1, video_b2])
-        doc_tracker.track("video", video_b1["_id"])
-        doc_tracker.track("video", video_b2["_id"])
-        created_docs["videos"].extend([video_b1, video_b2])
-
-        yield {
-            "orgs": {
-                "org_a": str(ID_ORG_TEST),
-                "org_b": str(org_b_id),
-            },
-            "users": {
-                "admin_a": {"id": str(admin_a_id), "email": admin_a_email},
-                "formateur_a": {"id": str(formateur_a_id), "email": formateur_a_email},
-                "forme_a": {"id": str(forme_a_id), "email": forme_a_email},
-                "admin_b": {"id": str(admin_b_id), "email": admin_b_email},
-                "formateur_b": {"id": str(formateur_b_id), "email": formateur_b_email},
-                "forme_b": {"id": str(forme_b_id), "email": forme_b_email},
-            },
-            "videos": {
-                "a1": {"id": str(video_a1["_id"]), "owner": admin_a_email},
-                "a2": {"id": str(video_a2["_id"]), "owner": formateur_a_email},
-                "a3": {"id": str(video_a3["_id"]), "owner": forme_a_email},
-                "b1": {"id": str(video_b1["_id"]), "owner": admin_b_email},
-                "b2": {"id": str(video_b2["_id"]), "owner": formateur_b_email},
-            }
-        }
-
-    except Exception:
-
-        raise
+    }
 
 
 @pytest.mark.videos
