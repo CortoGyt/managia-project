@@ -5,22 +5,22 @@ import pytest
 
 @pytest.mark.prompts
 class TestPromptsEndpoints:
-    """Tests for prompt lifecycle: creation, retrieval, and deletion."""
+    """Tests du cycle de vie des requêtes : création, récupération et suppression."""
 
     def test_create_prompt_requires_auth(self, client):
-        """Verify 401/403 when no token is provided."""
+        """Vérifie le code 401/403 quand aucun jeton n'est fourni."""
         model_id = "gpt-4o-mini"
         payload = {"user_prompt": "What is machine learning?"}
 
-        # Test without headers (form data)
+        # Test sans en-têtes (données de formulaire)
         resp = client.post(f"/prompts/create_prompt/{model_id}?page=test", data=payload)
         assert resp.status_code in [401, 403]
 
     def test_create_prompt_empty_content(self, client, superadmin_headers):
-        """Verify validation error (422) for empty prompts."""
+        """Vérifie l'erreur de validation (422) pour une requête vide."""
         model_id = "gpt-4o-mini"
 
-        # Sending empty string (form data)
+        # Envoi d'une chaîne vide (données de formulaire)
         resp = client.post(
             f"/prompts/create_prompt/{model_id}?page=test",
             data={"user_prompt": ""},
@@ -30,8 +30,8 @@ class TestPromptsEndpoints:
 
     def test_prompt_lifecycle(self, client, superadmin_headers, doc_tracker):
         """
-        Full CRUD cycle: Create -> Get -> Update -> Delete.
-        Uses mocking to avoid external AI API calls.
+        Cycle CRUD complet : Création -> Lecture -> Mise à jour -> Suppression.
+        Utilise des mocks pour éviter les appels réels à l'API IA externe.
         """
         model_id = "gpt-4o-mini"
 
@@ -41,7 +41,7 @@ class TestPromptsEndpoints:
             "provider": "openai"
         }
 
-        # 1. CREATE
+        # 1. CRÉATION
         with patch("app.connector.eden_client.EdenAIClient.call_factory_model", return_value=mock_eden_res):
             create_resp = client.post(
                 f"/prompts/create_prompt/{model_id}?page=test",
@@ -52,20 +52,20 @@ class TestPromptsEndpoints:
             prompt_data = create_resp.json()
             prompt_id = prompt_data["id"]
 
-            # Track for cleanup in case test fails halfway
+            # Suivi pour le nettoyage en cas d'échec du test en cours de route
             doc_tracker.track("prompt", prompt_id)
 
         # ------------------------
 
-        # 2. READ (Single)
+        # 2. LECTURE (unique)
         get_resp = client.get(f"/prompts/get/{prompt_id}", headers=superadmin_headers)
-        # Debugging print in case it still fails in CI logs
+        # Affichage de débogage au cas où l'échec persiste dans les logs CI
         if get_resp.status_code == 404:
-            print(f"\nDEBUG: Prompt {prompt_id} not found immediately after creation.")
+            print(f"\nDEBUG : requête {prompt_id} introuvable immédiatement après sa création.")
         assert get_resp.status_code == 200
         assert get_resp.json()["user_prompt"] == "Hello AI"
 
-        # 3. UPDATE
+        # 3. MISE À JOUR
         update_payload = {
             "user_prompt": "Updated Prompt",
             "generated_response": "Manual Answer"
@@ -74,16 +74,16 @@ class TestPromptsEndpoints:
         assert put_resp.status_code == 200
         assert put_resp.json()["user_prompt"] == "Updated Prompt"
 
-        # 4. DELETE
+        # 4. SUPPRESSION
         del_resp = client.delete(f"/prompts/delete/{prompt_id}", headers=superadmin_headers)
         assert del_resp.status_code == 200
 
-        # 5. VERIFY 404
+        # 5. VÉRIFICATION DU 404
         verify_resp = client.get(f"/prompts/get/{prompt_id}", headers=superadmin_headers)
         assert verify_resp.status_code == 404
 
     def test_list_user_prompts(self, client, superadmin_headers):
-        """Verify the listing endpoint returns a list."""
+        """Vérifie que l'endpoint de liste renvoie bien une liste."""
         response = client.get("/prompts/list_prompt_user", headers=superadmin_headers)
         assert response.status_code == 200
         assert isinstance(response.json(), list)

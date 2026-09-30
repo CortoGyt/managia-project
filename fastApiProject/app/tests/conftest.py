@@ -1,18 +1,18 @@
 """
-Shared pytest fixtures and configuration for API tests.
-Optimized for speed and reliable authentication in CI environments.
+Fixtures pytest partagées et configuration pour les tests API.
+Optimisé pour la vitesse et une authentification fiable dans les environnements CI.
 """
 
 # ============================================================================
-# CRITICAL: Set APP_ENV=test BEFORE any imports
+# CRITIQUE : Définir APP_ENV=test AVANT tout import
 # ============================================================================
-# This must run BEFORE importing config.py, so that config.py's module-level
-# _load_layered_env() will correctly load .env.test instead of base .env
+# Cela doit s'exécuter AVANT l'importation de config.py, afin que le niveau de module de config.py
+# _load_layered_env() charge correctement .env.test au lieu de .env de base
 import os
 from typing import ClassVar
 
 os.environ["APP_ENV"] = "test"
-os.environ["DISABLE_RATE_LIMIT"] = "1"  # Disable rate-limiting in tests by default
+os.environ["DISABLE_RATE_LIMIT"] = "1"  # Désactive la limitation de débit dans les tests par défaut
 
 import sys
 import time
@@ -22,21 +22,21 @@ import pytest
 from bson import ObjectId
 from starlette.testclient import TestClient
 
-# Ensure tests use the host-mapped Mongo when running locally/CI where
-# the service hostname `mongodb` may not be resolvable from the test runner.
+# Assure que les tests utilisent le Mongo mappé à l'hôte lorsqu'ils s'exécutent localement/CI où
+# le nom d'hôte du service `mongodb` peut ne pas être résolvable depuis le lanceur de tests.
 os.environ.setdefault('MONGO_HOST', os.getenv('MONGO_HOST', '127.0.0.1'))
 
-# Ensure tests default to dry-run mailer unless SES credentials are explicitly set
-# (No Mailgun configuration in tests; prefer SES or dry-run behavior.)
+# Assure que les tests utilisent par défaut le mailer en mode dry-run sauf si les identifiants SES sont explicitement définis
+# (Pas de configuration Mailgun dans les tests ; privilégier SES ou le comportement dry-run.)
 
-# Ensure `fastApiProject` directory is on sys.path so tests can import
-# the package as `fastApiProject` when pytest is run from the repository root.
+# Assure que le répertoire `fastApiProject` est dans sys.path afin que les tests puissent importer
+# le package en tant que `fastApiProject` lorsque pytest est exécuté depuis la racine du dépôt.
 HERE = os.path.abspath(os.path.dirname(__file__))
 FASTAPI_PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if FASTAPI_PROJECT not in sys.path:
     sys.path.insert(0, FASTAPI_PROJECT)
 
-# Use absolute imports for compatibility
+# Utiliser des imports absolus pour la compatibilité
 from fastApiProject.app.connector.connectorBDD import MongoAccess
 from fastApiProject.app.core.logger import get_logger
 from fastApiProject.app.core.security import hash_password
@@ -48,11 +48,11 @@ ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ID_GROUPE_TEST = ObjectId()
 
 # ============================================================================
-# DOCUMENT TRACKER (CLEANUP)
+# SUIVI DES DOCUMENTS (NETTOYAGE)
 # ============================================================================
 
 class DocumentTracker:
-    # Valid MongoAccess collection names (without _collection suffix or _db suffix)
+    # Valide les noms de collections MongoAccess (sans suffixe _collection ou _db)
     VALID_COLLECTIONS: ClassVar[set[str]] = {
         "users",
         "sessions",
@@ -74,19 +74,19 @@ class DocumentTracker:
 
     def track(self, collection_name: str, doc_id: ObjectId) -> None:
         """
-        Track a document for cleanup. Validates collection name against known MongoAccess properties.
+        Suit un document pour le nettoyage. Valide le nom de la collection par rapport aux propriétés connues de MongoAccess.
 
-        Raises ValueError immediately if collection_name doesn't match MongoAccess properties,
-        turning this class of bug into an instant test failure.
+        Lève immédiatement une ValueError si collection_name ne correspond pas aux propriétés de MongoAccess,
+        transformant ce type de bug en échec de test instantané.
         """
-        # VALIDATION: Check collection name against known set
+        # VALIDATION : Vérifie le nom de la collection par rapport à l'ensemble connu
         if collection_name not in self.VALID_COLLECTIONS:
             invalid_msg = (
-                f"[ERROR] INVALID COLLECTION NAME IN TRACKING: '{collection_name}'\n"
-                f"   Valid collections: {sorted(self.VALID_COLLECTIONS)}\n"
-                f"   This is likely a bug: collection names should match MongoAccess properties without '_db' suffix.\n"
-                f"   Examples: track('users', id) NOT track('users_db', id)\n"
-                f"             track('organismes', id) NOT track('organismes_db', id)"
+                f"[ERREUR] NOM DE COLLECTION INVALIDE DANS LE SUIVI : '{collection_name}'\n"
+                f"   Collections valides : {sorted(self.VALID_COLLECTIONS)}\n"
+                f"   Il s'agit probablement d'un bug : les noms de collections doivent correspondre aux propriétés de MongoAccess sans le suffixe '_db'.\n"
+                f"   Exemples : track('users', id) PAS track('users_db', id)\n"
+                f"             track('organismes', id) PAS track('organismes_db', id)"
             )
             raise ValueError(invalid_msg)
 
@@ -102,56 +102,69 @@ class DocumentTracker:
 
         for collection_name, doc_ids in self.tracked_docs.items():
             if not doc_ids:
-                log.info(f"  Skipping {collection_name}: no docs to clean")
+                log.info(f"  passer à côté de {collection_name}: pas de documents à nettoyer")
                 continue
 
             collection = getattr(mongo_access, f"{collection_name}_collection", None)
             attr_name = f"{collection_name}_collection"
-            log.info(f"  Looking for attribute: {attr_name}")
-            log.info(f"  Got collection: {collection is not None} (type: {type(collection).__name__ if collection is not None else 'None'})")
+            log.info(f"  Recherche de l'attribut : {attr_name}")
+            log.info(f"  Collection obtenue : {collection is not None} (type : {type(collection).__name__ if collection is not None else 'None'})")
 
-            if collection is not None:  # PyMongo Collections don't support bool()
-                # Convert IDs intelligently: ObjectIds stay as-is, strings stay as strings
-                # This handles both MongoDB ObjectIds and UUID strings
+            if collection is not None:  # Les collections pyMongo de PyMongo ne supportent pas bool()
+                # Conversion intelligente des IDs : les ObjectIds restent tels quels, les chaînes restent des chaînes
+                # Cela gère à la fois les ObjectIds de MongoDB et les chaînes UUID
                 cleaned_ids = []
                 for doc_id in doc_ids:
                     if isinstance(doc_id, ObjectId):
                         cleaned_ids.append(doc_id)
                     elif isinstance(doc_id, str):
-                        # Try to convert if it looks like hex (MongoDB ObjectId)
-                        if len(doc_id) == 24 and all(c in '0123456789abcdefABCDEF' for c in doc_id):
+                        # essayer de convertir si cela ressemble à un hex (MongoDB ObjectId)
+                        # 1. On vérifie d'abord la longueur
+                        if len(doc_id) == 24:
+
+                            # 2. On prépare une liste pour stocker les caractères valides
+                            caracteres_valides = []
+
+                            # 3. On boucle sur chaque caractère du doc_id
+                            for c in doc_id:
+                                if c in '0123456789abcdefABCDEF':
+                                    caracteres_valides.append(c)
+
+                            # 4. Si tous les caractères étaient bons, les deux longueurs sont égales
+                            if len(caracteres_valides) == 24:
+                                print("Valide")
                             try:
                                 converted = ObjectId(doc_id)
                                 cleaned_ids.append(converted)
-                                log.info(f"    Converted string '{doc_id}' to ObjectId: {converted}")
+                                log.info(f"    Chaîne convertie '{doc_id}' en ObjectId : {converted}")
                             except Exception as e:  # noqa: BLE001
-                                log.warning(f"    Failed to convert '{doc_id}': {e}, using as string")
+                                log.warning(f"    Échec de la conversion de '{doc_id}' : {e}, utilisation en tant que chaîne")
                                 cleaned_ids.append(doc_id)
                         else:
-                            log.info(f"    String '{doc_id}' doesn't look like ObjectId hex, keeping as string")
+                            log.info(f"    La chaîne '{doc_id}' ne ressemble pas à un hex ObjectId, conservée en tant que chaîne")
                             cleaned_ids.append(doc_id)
                     else:
-                        log.info(f"    Unknown type {type(doc_id).__name__}: {doc_id}")
+                        log.info(f"    Type inconnu {type(doc_id).__name__} : {doc_id}")
                         cleaned_ids.append(doc_id)
 
-                log.info(f"  Final cleaned_ids for {collection_name}: {len(cleaned_ids)} IDs (types: {[type(x).__name__ for x in cleaned_ids]})")
+                log.info(f"  les IDs finaux nettoyés pour {collection_name}: {len(cleaned_ids)} IDs (types: {[type(x).__name__ for x in cleaned_ids]})")
 
                 if cleaned_ids:
                     try:
                         query = {"_id": {"$in": cleaned_ids}}
-                        log.info(f"  Executing delete_many with {len(cleaned_ids)} IDs")
+                        log.info(f"  Exécution de delete_many avec {len(cleaned_ids)} IDs")
                         result = collection.delete_many(query)
-                        log.info(f"  Delete result: deleted_count={result.deleted_count}")
+                        log.info(f"  Résultat de la suppression : deleted_count={result.deleted_count}")
 
-                        # VERIFY the delete actually worked
+                        # VÉRIFIE que la suppression a réellement fonctionné
                         remaining = collection.count_documents(query)
-                        log.info(f"  Verification: {remaining} documents still match the query")
+                        log.info(f"  Vérification : {remaining} documents correspondent encore à la requête")
                         if remaining > 0:
-                            log.error(f"   WARNING: Delete reported success but {remaining} docs still exist!")
+                            log.error(f"   ATTENTION : La suppression a été signalée comme réussie mais {remaining} documents existent encore !")
                     except Exception as e:
-                        log.warning(f"  Failed to cleanup {collection_name}: {e}", exc_info=True)
+                        log.warning(f"  erreur lors du nettoyage de {collection_name}: {e}", exc_info=True)
             else:
-                log.warning(f"  Collection property '{attr_name}' not found on {type(mongo_access).__name__}")
+                log.warning(f"  Propriété de collection '{attr_name}' introuvable sur {type(mongo_access).__name__}")
 
         self.tracked_docs.clear()
         log.info("=== CLEANUP END === tracked_docs cleared")
@@ -160,10 +173,10 @@ class DocumentTracker:
 
 def track_users_by_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker, emails: list) -> None:
     """
-    Helper function to track users by email for cleanup.
-    Use this after API endpoints create users (e.g., CSV import, user management).
+    Fonction d'aide pour suivre les utilisateurs par e-mail pour le nettoyage.
+    Utilisez ceci après que les points de terminaison de l'API ont créé des utilisateurs (par exemple, importation CSV, gestion des utilisateurs).
 
-    Example:
+    Exemple :
         track_users_by_email(mongo_access, doc_tracker, ["alice@test.com", "bob@test.com"])
     """
     for email in emails:
@@ -172,7 +185,7 @@ def track_users_by_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker
             doc_tracker.track("users", user_doc["_id"])
 
 # ============================================================================
-# SESSION-SCOPED FIXTURES (Run ONCE per test session)
+# FIXTURES À PORTÉE DE SESSION (Exécutées UNE SEULE FOIS par session de test)
 # ============================================================================
 
 
@@ -181,43 +194,43 @@ def pytest_addoption(parser):
         "--run-smoke-mail",
         action="store_true",
         default=False,
-        help="Run smoke mail integration tests",
+        help="lancer les tests d'intégration de smoke mail",
     )
     parser.addoption(
         "--run-smoke-mail-real",
         action="store_true",
         default=False,
-        help="Allow real sends within smoke mail tests (use with --run-smoke-mail)",
+        help="Autoriser les envois réels dans les tests de smoke mail (à utiliser avec --run-smoke-mail)",
     )
 
 
 @pytest.fixture(scope="session")
 def mongo_access_session():
-    """Shared MongoDB access for session-level setup."""
+    """accès partagé MongoDB pour la configuration au niveau de la session."""
     return MongoAccess()
 
 def _initialize_mongodb_replica_set(mongo_client):
-    """Initialize MongoDB as a single-node replica set for transaction support in tests."""
+    """Initialiser MongoDB en tant que replica set à nœud unique pour le support des transactions dans les tests."""
 
     try:
-        # Check if replica set is already initialized
+        # vérifié si le replica set est déjà initialisé
         repl_status = mongo_client.admin.command("replSetGetStatus")
-        logger.info(f"[OK] MongoDB replica set already initialized: {repl_status.get('set', 'unknown')}")
+        logger.info(f"[OK] Replica set MongoDB déjà initialisé : {repl_status.get('set', 'unknown')}")
         return True
     except Exception as init_check_err:  # noqa: BLE001
-        logger.debug(f"Replica set not yet initialized: {init_check_err}")
-        # Not initialized yet, proceed with initialization
+        logger.debug(f"Replica set pas encore initialisé : {init_check_err}")
+        # Pas encore initialisé, procéder à l'initialisation
 
     try:
-        logger.info("→ Waiting for MongoDB to be ready...")
+        logger.info("→ En attente que MongoDB soit prêt...")
         import os
         host = os.getenv("MONGO_HOST", "mongodb")
 
-        # Wait up to 30 seconds for MongoDB to be fully ready
+        # Attend jusqu'à 30 secondes que MongoDB soit complètement prêt
         for attempt in range(30):
             try:
                 mongo_client.admin.command("ping")
-                logger.info(f"[OK] MongoDB ping successful on attempt {attempt + 1}")
+                logger.info(f"[OK] ping MongoDB réussi à la tentative {attempt + 1}")
                 break
             except Exception:
                 if attempt < 29:
@@ -225,7 +238,7 @@ def _initialize_mongodb_replica_set(mongo_client):
                 else:
                     raise
 
-        logger.info("→ Initializing MongoDB single-node replica set...")
+        logger.info("→ Initialisation du replica set MongoDB à nœud unique...")
 
         initiate_config = {
             "_id": "rs0",
@@ -237,8 +250,8 @@ def _initialize_mongodb_replica_set(mongo_client):
 
         mongo_client.admin.command("replSetInitiate", initiate_config)
 
-        # Wait up to 20 seconds for replica set to be ready
-        logger.info("→ Waiting for replica set to stabilize...")
+        # Attend jusqu'à 20 secondes que le replica set se stabilise
+        logger.info("→ En attente que le replica set se stabilise...")
         for attempt in range(20):
             time.sleep(1)
             try:
@@ -248,88 +261,88 @@ def _initialize_mongodb_replica_set(mongo_client):
                         m.get('state') == 1 for m in repl_status.get('members', [])
                     )
                     if primary_ready:
-                        logger.info(f"[OK] MongoDB replica set ready after {attempt + 1}s")
+                        logger.info(f"[OK] Replica set MongoDB après {attempt + 1}s")
                         return True
             except Exception as wait_err:  # noqa: BLE001
-                logger.debug(f"  Waiting... attempt {attempt + 1}: {wait_err}")
+                logger.debug(f"  En attente... essais {attempt + 1}: {wait_err}")
 
-        logger.warning("[WARNING] Replica set may not be fully ready, but proceeding anyway")
+        logger.warning("[WARNING] Le replica set peut ne pas être entièrement prêt, mais on continue quand même")
         return True
     except Exception as e:  # noqa: BLE001
-        logger.error(f"[FAIL] Failed to initialize replica set: {type(e).__name__}: {e}")
-        logger.error("  Transactions will NOT work in tests!")
+        logger.error(f"[FAIL] Échec de l'initialisation du replica set : {type(e).__name__}: {e}")
+        logger.error("  Les transactions NE fonctionneront PAS dans les tests !")
         return False
 
 @pytest.fixture(scope="session")
 def wipe_test_database(mongo_access_session):
     """
-    Session-scoped fixture that wipes the test database at the start of each test session.
+    Session-scoped fixture qui efface la base de données de test au début de chaque session de test.
 
-    Runs ONCE before any tests (when depended on by another fixture).
-    SAFETY: Hard assertion that target database name ends in '_test' prevents accidental
-    wipe of production databases (managia, testdb, etc.).
+    S'exécute UNE FOIS avant tous les tests (lorsqu'il est utilisé par une autre fixture).
+    SÉCURITÉ : Une assertion stricte que le nom de la base de données cible se termine par '_test' empêche la suppression accidentelle
+    des bases de données de production (managia, testdb, etc.).
 
     Workflow:
-    1. Initialize replica set for transaction support
-    2. Assert target database is a test-only database (_test suffix)
-    3. Drop entire database to guarantee clean slate
-    4. Log clearly what was done
+    1. Initialiser le replica set pour le support des transactions
+    2. Vérifier que la base de données cible est uniquement destinée aux tests (suffixe _test)
+    3. Supprimer l'intégralité de la base de données pour garantir un état vierge
+    4. Journaliser clairement ce qui a été fait
     """
     mongo = mongo_access_session
 
-    # Step 1: Ensure replica set is ready
-    logger.info("→ Initializing replica set for test database isolation...")
+    # Étape 1 : assurer que le replica set est prêt
+    logger.info("→ Initialisation du replica set pour l'isolation de la base de données de test...")
     replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
     if not replica_set_ready:
-        logger.warning("[WARNING] Replica set initialization incomplete; proceeding anyway")
+        logger.warning("[WARNING] Initialisation du replica set incomplète ; on continue quand même")
     else:
-        logger.info("[OK] MongoDB replica set ready")
+        logger.info("[OK] Replica set MongoDB prêt")
 
-    # Step 2: Get the configured database name from environment
+    # Étape 2 : Récupérer le nom de la base de données configurée à partir de l'environnement
     db_name = os.getenv("MONGO_DB", "unknown").strip()
 
-    # CRITICAL SAFETY CHECK: Refuse to wipe if database name doesn't indicate it's a test DB
+    # CHECK DE SECURITE: Refuse de supprimer si le nom de la base de données n'indique pas qu'il s'agit d'une base de test
     if not db_name.endswith("_test"):
         error_msg = (
-            f"SAFETY VIOLATION: Cannot wipe database '{db_name}'   "
-            f"only databases ending in '_test' are allowed. "
-            f"This prevents accidental deletion of production data. "
-            f"Current MONGO_DB env var: {os.getenv('MONGO_DB', 'NOT SET')}. "
-            f"Expected: managia_test or similar _test suffix."
+            f"VIOLATION DE SÉCURITÉ : impossible d'effacer la base de données '{db_name}'   "
+            f"seules les bases de données se terminant par '_test' sont autorisées. "
+            f"Cela empêche la suppression accidentelle des données de production. "
+            f"Variable d'environnement MONGO_DB actuelle : {os.getenv('MONGO_DB', 'NON DÉFINIE')}. "
+            f"Attendu : managia_test ou un suffixe _test similaire."
         )
         logger.error(f"[FAIL] {error_msg}")
         raise ValueError(error_msg)
 
-    # Step 3: Explicit verification before wipe   Log the exact database name
-    logger.info(f"[OK] DATABASE WIPE VERIFICATION: Target db_name = '{db_name}' (ends with '_test'? {db_name.endswith('_test')})")
-    # DO NOT PROCEED PAST THIS POINT UNTIL USER CONFIRMS THE LOGGED db_name VALUE
+    # Étape 3 : Vérification explicite avant la suppression, journaliser le nom exact de la base de données
+    logger.info(f"[OK] VÉRIFICATION DE LA SUPPRESSION DE LA BASE DE DONNÉES : Base de données cible = '{db_name}' (se termine par '_test'? {db_name.endswith('_test')})")
+    # NE PAS CONTINUER AU-DELÀ DE CE POINT TANT QUE L'UTILISATEUR N'A PAS CONFIRMÉ LA VALEUR DU NOM DE LA BASE DE DONNÉES JOURNALISÉE
 
-    # Step 4: Drop the test database to guarantee clean slate
+    # Étape 4 : Drop la base de données de test pour garantir un état propre
     try:
-        logger.info(f"→ Wiping database '{db_name}' (test isolation)...")
+        logger.info(f"→ Suppression de la base de données '{db_name}' (isolation des tests)...")
         mongo.client.drop_database(db_name)
-        logger.info(f"[OK] Wiped '{db_name}' for clean test run   all collections dropped")
+        logger.info(f"[OK] Base de données '{db_name}' supprimée pour un test propre   toutes les collections ont été supprimées")
     except Exception as e:
-        logger.error(f"[FAIL] Failed to wipe database '{db_name}': {type(e).__name__}: {e}")
+        logger.error(f"[FAIL] Échec de la suppression de la base de données '{db_name}': {type(e).__name__}: {e}")
         raise
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_users(mongo_access_session, wipe_test_database):
-    """Creates the 4 test users once at the start of the session."""
+    """Créer les 4 utilisateurs de test une seule fois au début de la session."""
     mongo = mongo_access_session
 
-    # Initialize replica set for transaction support (MUST complete before tests)
+    # Initialiser le replica set pour la prise en charge des transactions (DOIT être terminé avant les tests)
     replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
     if not replica_set_ready:
-        logger.warning("[WARNING] REPLICA SET NOT READY - Transactions will be DISABLED in tests")
-        # Mark globally that transactions are NOT available
+        logger.warning("[AVERTISSEMENT] REPLICA SET NON PRÊT - Les transactions seront DÉSACTIVÉES dans les tests")
+        # Marquer globalement que les transactions ne sont PAS disponibles
         os.environ["DISABLE_TRANSACTIONS"] = "1"
     else:
-        logger.info("[OK] REPLICA SET READY - Transactions ENABLED")
+        logger.info("[OK] REPLICA SET PRÊT - Transactions ACTIVÉES")
         os.environ.pop("DISABLE_TRANSACTIONS", None)
 
-    # Attempt DB operations, but if MongoDB is unreachable, skip setup so gated
-    # integration tests can be collected without requiring DB.
+    # Essais des opérations DB, mais si MongoDB est inaccessible, ignorer la configuration afin que les
+    # tests d'intégration conditionnels puissent être collectés sans nécessiter de DB.
     try:
         test_emails = [
             "test.superadmin@test.com",
@@ -338,7 +351,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             "test.forme@test.com"
         ]
 
-        # 1. Create test organism (Option C: ObjectId in DB, strings in API)
+        # 1. Création de l'organisme de test (ObjectId dans la DB, chaînes dans l'API)
         result = mongo.organismes_collection.replace_one({"_id": ID_ORG_TEST}, {
             "_id": ID_ORG_TEST,
             "nom": "Test Organization",
@@ -349,10 +362,10 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             "org_code": "TESTORG",
             "created_at": datetime.now(timezone.utc)
         }, upsert=True)
-        logger.info(f"[OK] Created test organization: {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
-        print(f"[OK] SETUP: Created test organization: {ID_ORG_TEST}", file=sys.stderr)
+        logger.info(f"[OK] Organisme de test créé : {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")
+        print(f"[OK] SETUP : organisme de test créé : {ID_ORG_TEST}", file=sys.stderr)
 
-        # Keep deterministic group reference available for test users.
+        # On conserve une référence de groupe déterministe disponible pour les utilisateurs de test.
         mongo.group_collection.update_one(
             {"_id": ID_GROUPE_TEST},
             {"$setOnInsert": {
@@ -364,7 +377,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             upsert=True,
         )
 
-        # 2. Create test users
+        # 2. Création des utilisateurs de test
         test_users = [
             {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"], "organization_id": None, "matricule": "TEST-SA-001"},
             {"email": "test.admin@test.com", "roles": ["Admin"], "organization_id": ID_ORG_TEST, "matricule": "TEST-AD-001"},
@@ -380,11 +393,11 @@ def setup_test_users(mongo_access_session, wipe_test_database):
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
-                "prenom": user["roles"][0],  # Use role as prenom for easy identification
+                "prenom": user["roles"][0],  # Utiliser le rôle comme prénom pour une identification facile
                 "roles": user["roles"],
-                # Store organism_id as ObjectId (None for SuperAdmin, ID_ORG_TEST for others)
+                # Stocker organism_id en tant qu'ObjectId (None pour SuperAdmin, ID_ORG_TEST pour les autres)
                 "organism_id": user.get("organization_id"),
-                "matricule": user.get("matricule"),  # Distinct per role from test_users
+                "matricule": user.get("matricule"),  # Distinction par rôle à partir de test_users
                 "created_at": datetime.now(timezone.utc)
             }
             if "group_id" in user:
@@ -400,29 +413,29 @@ def setup_test_users(mongo_access_session, wipe_test_database):
 
         yield created_users
 
-        # Cleanup: Delete exactly what we created (unconditional, no snapshot comparison)
+        # Nettoyage : Supprimer exactement ce que nous avons créé (inconditionnel, sans comparaison de snapshot)
         try:
             mongo.organismes_collection.delete_one({"_id": ID_ORG_TEST})
             for email in test_emails:
                 mongo.users_collection.delete_one({"email": email})
             mongo.group_collection.delete_one({"_id": ID_GROUPE_TEST})
         except Exception as e:  # noqa: BLE001
-            logger.error(f"Failed to cleanup test fixtures (users/org/group): {e}")
+            logger.error(f"Échec du nettoyage des fixtures de test (utilisateurs/org/groupe) : {e}")
     except Exception as e:  # noqa: BLE001
-        # Log and continue - some test runs (smoke only) may not have Mongo available
-        logger.warning(f"Skipping DB test setup: {e}")
+        # Logger et continuer, certaines exécutions de tests (smoke uniquement) peuvent ne pas avoir Mongo disponible
+        logger.warning(f"Configuration des tests DB ignorée : {e}")
         yield {}
 
 @pytest.fixture(scope="session")
 def setup_test_models(wipe_test_database, mongo_access_session):
-    """Seeds test models into models_config_collection once at session start.
+    """Seed les modèles de test dans models_config_collection une fois au début de la session.
 
-    Depends on wipe_test_database to ensure the database is wiped first, then seeds complete models.
+    Dépend de wipe_test_database pour s'assurer que la base de données est d'abord effacée, puis insère les modèles complets.
     """
     try:
         mongo = mongo_access_session
 
-        # Seed test models matching model_config.json
+        # Seed test models correspondant à model_config.json
         test_models = [
             {
                 "model_id": "gpt-4o-mini",
@@ -481,7 +494,9 @@ def setup_test_models(wipe_test_database, mongo_access_session):
             }
         ]
 
-        model_ids = [model["model_id"] for model in test_models]
+        model_ids = []
+        for model in test_models:
+            model_ids.append(model["model_id"])
         original_models_by_id = {}
         for existing_model in mongo.models_config_collection.find({"model_id": {"$in": model_ids}}):
             original_models_by_id[existing_model["model_id"]] = existing_model
@@ -493,14 +508,14 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 upsert=True
             )
 
-        # Verify models were inserted
+        # Vérifier que les modèles ont été insérés
         inserted_count = mongo.models_config_collection.count_documents({"model_id": {"$in": model_ids}})
-        print(f"[OK] setup_test_models seeded {inserted_count} models to DB", file=sys.stderr)
-        logger.info(f"setup_test_models: Seeded {inserted_count} models")
+        print(f"[OK] setup_test_models a inséré {inserted_count} modèles dans la DB", file=sys.stderr)
+        logger.info(f"setup_test_models : {inserted_count} modèles insérés")
 
         yield test_models
 
-        # Restore original docs if they existed before tests; otherwise remove test-only inserts.
+        # Restaurer les documents originaux s'ils existaient avant les tests ; sinon supprimer les insertions réservées aux tests.
         for model in test_models:
             model_id = model["model_id"]
             original_model = original_models_by_id.get(model_id)
@@ -515,46 +530,49 @@ def setup_test_models(wipe_test_database, mongo_access_session):
             else:
                 mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
-        print(f"[FAIL] setup_test_models FAILED: {e}", file=sys.stderr)
+        print(f"[ÉCHEC] setup_test_models A ÉCHOUÉ : {e}", file=sys.stderr)
         import traceback
         traceback.print_exc()
-        logger.error(f"setup_test_models failed: {e}")
+        logger.error(f"setup_test_models a échoué : {e}")
         raise
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_test_models):
-    """Creates default preferences for the test organization with all models.
+    """Création des préférences par défaut pour l'organisation de test avec tous les modèles autorisés.
 
-    Depends on setup_test_models to ensure complete model documents (with type field)
-    are seeded before this fixture runs.
+    Dépend de setup_test_models pour s'assurer que les documents de modèles complets (avec le champ type)
+    sont insérés avant l'exécution de cette fixture.
     """
     import sys
     mongo = mongo_access_session
 
     print("\n" + "="*80, file=sys.stderr)
-    print("[FIXTURE] setup_test_org_preferences STARTING", file=sys.stderr)
+    print("[FIXTURE] DÉMARRAGE DE setup_test_org_preferences", file=sys.stderr)
     print("="*80, file=sys.stderr)
 
     try:
-        # Get all active models (setup_test_models already seeded them)
-        # NOTE: setup_test_models is now a dependency, so complete models with 'type' field exist
+        # Récupérer tous les modèles actifs (setup_test_models les a déjà insérés)
+        # REMARQUE : setup_test_models est maintenant une dépendance, donc les modèles complets avec le champ 'type' existent
         active_models = list(mongo.models_config_collection.find({"is_active": True}))
-        allowed_model_ids = [model["model_id"] for model in active_models if model.get("model_id")]
-        print(f"[OK] Found {len(allowed_model_ids)} active models: {allowed_model_ids}", file=sys.stderr)
-        logger.info(f"Found {len(allowed_model_ids)} active models in DB: {allowed_model_ids}")
+        allowed_model_ids = []
+        for model in active_models:
+            if model.get("model_id"):
+                allowed_model_ids.append(model["model_id"])
+        print(f"[OK] {len(allowed_model_ids)} modèles actifs trouvés : {allowed_model_ids}", file=sys.stderr)
+        logger.info(f"{len(allowed_model_ids)} modèles actifs trouvés en base : {allowed_model_ids}")
 
-        # If query fails or returns nothing, this is an error - we should NOT have incomplete models
+        # Si la requête échoue ou ne renvoie rien, c'est une erreur - nous ne devrions PAS avoir de modèles incomplets
         if not allowed_model_ids:
-            print("[FAIL] ERROR: No active models in DB after setup_test_models! Models were not seeded.", file=sys.stderr)
-            logger.error("No active models found in DB after setup_test_models dependency ran")
-            raise RuntimeError("setup_test_models failed to seed models")
+            print("[ÉCHEC] ERREUR : Aucun modèle actif dans la DB après setup_test_models ! Les modèles n'ont pas été insérés.", file=sys.stderr)
+            logger.error("Aucun modèle actif trouvé dans la DB après l'exécution de la dépendance setup_test_models")
+            raise RuntimeError("setup_test_models n'a pas réussi à insérer les modèles")
     except Exception as e:
-        print(f"[FAIL] Failed to query models: {e}", file=sys.stderr)
-        logger.error(f"Failed to query models: {e}")
+        print(f"[ÉCHEC] Échec de la requête des modèles : {e}", file=sys.stderr)
+        logger.error(f"Échec de la requête des modèles : {e}")
         raise
 
     try:
-        # Create/update preferences with all active models allowed
+        # Créer/met à jour les préférences avec tous les modèles actifs autorisés
         mongo.preference_collection.update_one(
             {"organism_id": ID_ORG_TEST},
             {
@@ -567,48 +585,55 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
             },
             upsert=True
         )
-        print(f"[OK] Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}", file=sys.stderr)
-        logger.info(f"Created preferences for org {ID_ORG_TEST} with models: {allowed_model_ids}")
+        print(f"[OK] Création des préférences pour l'organisation {ID_ORG_TEST} avec les modèles : {allowed_model_ids}", file=sys.stderr)
+        logger.info(f"Créé les préférences pour l'organisation {ID_ORG_TEST} avec les modèles : {allowed_model_ids}")
     except Exception as e:  # noqa: BLE001
-        print(f"[FAIL] Failed to setup preferences: {e}", file=sys.stderr)
-        logger.error(f"Failed to setup preferences: {e}")
-        # Ensure we have models even if creation fails
-        logger.warning(f"Using fallback models directly: {allowed_model_ids}")
+        print(f"[ÉCHEC] Échec de la configuration des préférences : {e}", file=sys.stderr)
+        logger.error(f"Échec de la configuration des préférences : {e}")
+        # Assurez-vous d'avoir des modèles même si la création échoue
+        logger.warning(f"Utilisation directe des modèles de secours : {allowed_model_ids}")
 
-    print("[OK] FIXTURE: setup_test_org_preferences COMPLETE", file=sys.stderr)
+    print("[OK] FIXTURE : setup_test_org_preferences TERMINÉE", file=sys.stderr)
     print("="*80 + "\n", file=sys.stderr)
 
-    # Always yield, even if preferences setup failed
+    # Toujours yield, même si la configuration des préférences a échoué
     yield
 
-    # Cleanup: Delete exactly what we created (unconditional, no snapshot comparison)
+    # Nettoyage : Supprime exactement ce que nous avons créé (inconditionnel, sans comparaison de snapshot)
     try:
         mongo.preference_collection.delete_one({"organism_id": ID_ORG_TEST})
     except Exception as e:  # noqa: BLE001
-        logger.error(f"Failed to cleanup preferences: {e}")
+        logger.error(f"Échec du nettoyage des préférences : {e}")
 
     try:
         for model_id in allowed_model_ids:
             mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:  # noqa: BLE001
-        logger.error(f"Failed to cleanup models_config: {e}")
+        logger.error(f"Échec du nettoyage des models_config : {e}")
 
 @pytest.fixture
 def client():
-    # Import `app` lazily to avoid initializing the full application (and
-    # MongoDB connections) during pytest collection for gated/integration tests
-    # that may be skipped by environment flags.
+    # Importer `app` paresseusement pour éviter d'initialiser l'application complète (et
+    # les connexions MongoDB) pendant la collecte pytest pour les tests conditionnels/d'intégration
+    # qui peuvent être ignorés en fonction des indicateurs d'environnement.
+    #
+    # CORRECTIF : utiliser TestClient en tant que context manager pour déclencher les événements
+    # lifespan de FastAPI (notamment app.state.model_crud = ModelCRUD() dans main.py). Sans le
+    # `with`, le lifespan ne s'exécute jamais et app.state.model_crud n'existe pas, ce qui fait
+    # échouer silencieusement le contournement SuperAdmin dans PreferenceMiddleware
+    # (_get_all_active_models) avec une AttributeError avalée, retombant sur allowed_models=[].
     from fastApiProject.main import app
-    return TestClient(app)
+    with TestClient(app) as test_client:
+        yield test_client
 
 
-# Autouse fixture to monkeypatch MailService.send_invite to a no-op during tests.
-# This prevents DryRunMailer from writing files and avoids external network calls.
+# utiliser Autouse fixture pour remplacer MailService.send_invite par une opération nulle pendant les tests.
+# Cela empêche DryRunMailer d'écrire des fichiers et évite les appels réseau externes.
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_edenai_mock_env():
-    """Set a fake EdenAI API key to prevent real HTTP calls to edenai.com."""
+    """définir une fausse clé API EdenAI pour empêcher les appels HTTP réels à edenai.com."""
     original_key = os.environ.get("EDENAI_API_KEY")
     os.environ["EDENAI_API_KEY"] = "test-key-fake-not-real-prevents-real-calls"  # pragma: allowlist secret
     yield
@@ -621,7 +646,7 @@ def setup_edenai_mock_env():
 
 @pytest.fixture(scope="session")
 def login_tokens(setup_test_users):
-    """Logs in all test users once. Uses a throwaway client to avoid polluting the shared client with auth cookies."""
+    """Logs dans tous les utilisateurs de test une fois. Utilise un client jetable pour éviter de polluer le client partagé avec des cookies d'authentification."""
     tokens = {}
     if not setup_test_users:
         return tokens
@@ -638,14 +663,14 @@ def login_tokens(setup_test_users):
                 if response.status_code == 200:
                     tokens[key] = response.json()["access_token"]
                 else:
-                    logger.warning(f"Failed to login {key} user ({user['email']}): status={response.status_code}")
+                    logger.warning(f"Échec de la connexion de l'utilisateur {key} ({user['email']}) : statut={response.status_code}")
             except Exception as e:  # noqa: BLE001
-                logger.warning(f"Error logging in {key} user: {e}")
+                logger.warning(f"Erreur de connexion de l'utilisateur {key} : {e}")
 
-        # Ensure formateur token is present (needed for test_preferences_endpoints.py tests)
-        # MOVED INSIDE the `with` block to fix scope bug
+        # assurer que le token formateur est présent (nécessaire pour les tests test_preferences_endpoints.py)
+        # BOUGÉ À L'INTÉRIEUR du bloc `with` pour corriger le bug de portée
         if "formateur" not in tokens and setup_test_users.get("formateur"):
-            logger.warning("Formateur token missing - retrying login for formateur")
+            logger.warning("Token formateur manquant - nouvelle tentative de connexion pour formateur")
             try:
                 user = setup_test_users["formateur"]
                 response = login_client.post(
@@ -654,19 +679,16 @@ def login_tokens(setup_test_users):
                 )
                 if response.status_code == 200:
                     tokens["formateur"] = response.json()["access_token"]
-                    logger.info("Successfully created formateur token on retry")
+                    logger.info("Token formateur créé avec succès lors de la nouvelle tentative")
             except Exception as e:  # noqa: BLE001
-                logger.warning(f"Failed to create formateur token even on retry: {e}")
+                logger.warning(f"Échec de la création du token formateur même lors de la nouvelle tentative : {e}")
 
     return tokens
 
 
 
-
-
-
 # ============================================================================
-# FUNCTION-SCOPED FIXTURES (Run for EACH test)
+# FIXTURES À PORTÉE DE FONCTION (Exécuté pour CHAQUE test)
 # ============================================================================
 
 @pytest.fixture(scope="function")
@@ -683,28 +705,28 @@ def cleanup_after_test(mongo_access, doc_tracker):
     doc_tracker.cleanup(mongo_access)
 
 # ============================================================================
-# HELPER FIXTURES
+# FIXTURES UTILITAIRES
 # ============================================================================
 
 @pytest.fixture
 def org_id_str():
-    """Return test organization ID as a string."""
+    """Retourne l'ID de l'organisation de test sous forme de chaîne."""
     return str(ID_ORG_TEST)
 
 
 @pytest.fixture
 def valid_but_missing_objectid():
-    """Return a valid ObjectId that doesn't exist in the database."""
+    """Retourne un ObjectId valide qui n'existe pas dans la base de données."""
     return str(ObjectId())
 
 
 # ============================================================================
-# CSV TEST DATA FIXTURES (shared across all test types)
+# FIXTURES DE DONNÉES CSV DE TEST (partagées entre tous les types de tests)
 # ============================================================================
 
 @pytest.fixture
 def csv_valid():
-    """Valid CSV content for user import with correct column names."""
+    """Contenu CSV valide pour l'importation d'utilisateurs avec les noms de colonnes corrects."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
 Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
 Python101,DUPONT,Jean,jean.dupont@test.com,BERNARD,Bob,bob.bernard@test.com
@@ -713,7 +735,7 @@ Python102,SMITH,Marie,marie.smith@test.com,GARCIA,Carlos,carlos.garcia@test.com"
 
 @pytest.fixture
 def csv_duplicates():
-    """CSV with duplicate student emails (should fail validation)."""
+    """CSV avec des emails d'élèves en double (devrait échouer la validation)."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
 Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
 Python101,SMITH,Marie,marie.smith@test.com,MARTIN,Alice,alice.martin@test.com
@@ -722,7 +744,7 @@ Python102,JOHNSON,Bob,bob.johnson@test.com,GARCIA,Carlos,carlos.garcia@test.com"
 
 @pytest.fixture
 def csv_bad_organisme():
-    """CSV with rows - note: organisme validation happens at confirm stage, not preview."""
+    """CSV avec des lignes - note : la validation de l'organisme se fait à l'étape de confirmation, pas à l'aperçu."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
 BadOrg,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
 BadOrg,SMITH,Marie,marie.smith@test.com,BERNARD,Bob,bob.bernard@test.com"""
@@ -730,27 +752,27 @@ BadOrg,SMITH,Marie,marie.smith@test.com,BERNARD,Bob,bob.bernard@test.com"""
 
 @pytest.fixture
 def csv_missing_password_field():
-    """CSV with missing required columns (simulates upload with wrong format)."""
+    """CSV avec des colonnes requises manquantes (simule un téléchargement avec un format incorrect)."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM
 Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN
 Python101,SMITH,Marie,marie.smith@test.com,BERNARD"""
 
 
 # ============================================================================
-# PREFERENCES FIXTURES (shared across all test types)
+# FIXTURES DE PRÉFÉRENCES (partagées entre tous les types de tests)
 # ============================================================================
 
 @pytest.fixture
 def test_org_id():
-    """Generate a test organization ID as ObjectId (Option C)."""
+    """Génère un ID d'organisation de test sous forme d'ObjectId."""
     return ObjectId()
 
 
 @pytest.fixture
 def test_preference_doc(test_org_id):
-    """Create a test preference document with organism_id as ObjectId (Option C)."""
+    """Crée un document de préférence de test avec organism_id sous forme d'ObjectId (Option C)."""
     return {
-        "organism_id": test_org_id,  # Store as ObjectId
+        "organism_id": test_org_id,  # Stocké en ObjectId (Option C)
         "allowed_models": ["mistral-small", "gpt-4o-mini"],
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc),

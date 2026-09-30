@@ -1,5 +1,5 @@
 """
-Test for enhanced user management endpoint with organization and group details.
+Test de l'endpoint enrichi de gestion des utilisateurs avec les détails d'organisme et de groupe.
 """
 
 import json
@@ -9,67 +9,67 @@ def test_enhanced_endpoint_returns_organism_and_group_fields(
     authenticated_client, mongo_access, doc_tracker
 ):
     """
-    Verify /management/accessible returns all users with:
-    - organism_name: Organization name from organismes collection
-    - group_names: List of group names from group_db collection
+    Vérifie que /management/accessible renvoie tous les utilisateurs avec :
+    - organism_name : le nom de l'organisme depuis la collection organismes
+    - group_names : la liste des noms de groupe depuis la collection group_db
 
-    This test verifies the response structure matches the enhanced model.
+    Ce test vérifie que la structure de la réponse correspond au modèle enrichi.
     """
-    # Call the enhanced endpoint - should return existing test users
+    # Appel de l'endpoint enrichi - devrait renvoyer les utilisateurs de test existants
     response = authenticated_client.get("/users/management/accessible")
 
-    assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+    assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
     resp_json = response.json()
-    print("\n=== ENHANCED USER MANAGEMENT RESPONSE ===")
+    print("\n=== RÉPONSE ENRICHIE DE GESTION DES UTILISATEURS ===")
     print(json.dumps(resp_json, indent=2, default=str))
 
-    # Should return a list
-    assert isinstance(resp_json, list), "Response should be a list of users"
-    assert len(resp_json) > 0, "Should return accessible users"
+    # Devrait renvoyer une liste
+    assert isinstance(resp_json, list), "La réponse devrait être une liste d'utilisateurs"
+    assert len(resp_json) > 0, "Devrait renvoyer des utilisateurs accessibles"
 
-    # Check that all users have the enhanced fields
+    # Vérifie que tous les utilisateurs ont les champs enrichis
     for user in resp_json:
-        assert "email" in user, "Should have email field"
-        assert "roles" in user, "Should have roles field"
-        assert "organism_name" in user, "Should have organism_name field"
-        assert "group_names" in user, "Should have group_names field"
-        assert isinstance(user["group_names"], list), "group_names should be a list"
+        assert "email" in user, "Devrait avoir le champ email"
+        assert "roles" in user, "Devrait avoir le champ roles"
+        assert "organism_name" in user, "Devrait avoir le champ organism_name"
+        assert "group_names" in user, "Devrait avoir le champ group_names"
+        assert isinstance(user["group_names"], list), "group_names devrait être une liste"
 
-    print("\n[OK] All users have enhanced fields:")
-    print("   - organism_name: Present in all users")
-    print("   - group_names: Present in all users (as list)")
+    print("\n[OK] Tous les utilisateurs ont les champs enrichis :")
+    print("   - organism_name : présent chez tous les utilisateurs")
+    print("   - group_names : présent chez tous les utilisateurs (en liste)")
 
-    # Log details for first user
+    # Journalise les détails du premier utilisateur
     if resp_json:
         first_user = resp_json[0]
-        print("\nFirst user details:")
-        print(f"   Email: {first_user['email']}")
-        print(f"   Roles: {first_user['roles']}")
-        print(f"   Organization: {first_user['organism_name']}")
-        print(f"   Groups: {first_user['group_names']}")
+        print("\nDétails du premier utilisateur :")
+        print(f"   Email : {first_user['email']}")
+        print(f"   Rôles : {first_user['roles']}")
+        print(f"   Organisme : {first_user['organism_name']}")
+        print(f"   Groupes : {first_user['group_names']}")
 
 
 def test_enhanced_endpoint_handles_null_organization_name(
     authenticated_client, mongo_access, doc_tracker
 ):
     """
-    Verify that users with null organism_id or non-existent org ID
-    properly show organism_name as None.
+    Vérifie que les utilisateurs avec un organism_id nul ou un ID d'organisme
+    inexistant affichent correctement organism_name à None.
     """
     response = authenticated_client.get("/users/management/accessible")
 
     assert response.status_code == 200
     resp_json = response.json()
 
-    # Verify all responses have the enhanced fields (even if None/empty)
+    # Vérifie que toutes les réponses ont les champs enrichis (même si None/vides)
     for user in resp_json:
-        # organism_name can be None or string
-        assert "organism_name" in user, "Should have organism_name field"
+        # organism_name peut être None ou une chaîne
+        assert "organism_name" in user, "Devrait avoir le champ organism_name"
         assert (user["organism_name"] is None or isinstance(user["organism_name"], str)), \
-            "organism_name should be None or string"
+            "organism_name devrait être None ou une chaîne"
 
-        # group_names should always be list
-        assert isinstance(user.get("group_names", []), list), "group_names should be list or missing"
+        # group_names devrait toujours être une liste
+        assert isinstance(user.get("group_names", []), list), "group_names devrait être une liste ou absent"
 
-    print("[SUCCESS] Null organization names are handled correctly")
+    print("[SUCCÈS] Les noms d'organisme nuls sont correctement gérés")

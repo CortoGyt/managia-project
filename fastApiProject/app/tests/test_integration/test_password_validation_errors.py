@@ -1,18 +1,20 @@
 """
-Integration tests for password validation error messages in authentication endpoints.
-Tests that proper error messages are returned when password doesn't meet requirements.
+Tests d'intégration pour les messages d'erreur de validation du mot de passe
+dans les endpoints d'authentification.
+Teste que les messages d'erreur appropriés sont renvoyés quand le mot de passe
+ne respecte pas les exigences.
 """
 
 
 
 class TestPasswordValidationErrors:
-    """Test password validation error messages are properly returned."""
+    """Teste que les messages d'erreur de validation du mot de passe sont correctement renvoyés."""
 
     def test_finalize_signup_weak_password_no_uppercase(self, client):
         """
-        Verify that finalize-signup returns validation error when password has no uppercase.
+        Vérifie que finalize-signup renvoie une erreur de validation quand le mot de passe n'a pas de majuscule.
         """
-        # Password: test123 (missing uppercase)
+        # Mot de passe : test123 (majuscule manquante)
         response = client.post(
             "/auth/finalize-signup",
             json={
@@ -21,18 +23,18 @@ class TestPasswordValidationErrors:
             }
         )
 
-        # Should fail with 422 (validation error) or 400 (bad request)
-        assert response.status_code in [400, 422], f"Expected 400 or 422, got {response.status_code}"
+        # Devrait échouer avec 422 (erreur de validation) ou 400 (requête invalide)
+        assert response.status_code in [400, 422], f"Attendu 400 ou 422, obtenu {response.status_code}"
         data = response.json()
         assert "detail" in data
         assert "majuscule" in data["detail"].lower() or "uppercase" in data["detail"].lower(), \
-            f"Error message should mention uppercase requirement: {data['detail']}"
+            f"Le message d'erreur devrait mentionner l'exigence de majuscule : {data['detail']}"
 
     def test_finalize_signup_weak_password_too_short(self, client):
         """
-        Verify that finalize-signup returns validation error when password too short.
+        Vérifie que finalize-signup renvoie une erreur de validation quand le mot de passe est trop court.
         """
-        # Password: Abc1 (only 4 characters)
+        # Mot de passe : Abc1 (seulement 4 caractères)
         response = client.post(
             "/auth/finalize-signup",
             json={
@@ -45,13 +47,13 @@ class TestPasswordValidationErrors:
         data = response.json()
         assert "detail" in data
         assert "6" in data["detail"], \
-            f"Error message should mention minimum 6 characters: {data['detail']}"
+            f"Le message d'erreur devrait mentionner le minimum de 6 caractères : {data['detail']}"
 
     def test_finalize_signup_weak_password_no_digit(self, client):
         """
-        Verify that finalize-signup returns validation error when password has no digit.
+        Vérifie que finalize-signup renvoie une erreur de validation quand le mot de passe n'a pas de chiffre.
         """
-        # Password: AbcDefg (no digits)
+        # Mot de passe : AbcDefg (aucun chiffre)
         response = client.post(
             "/auth/finalize-signup",
             json={
@@ -64,14 +66,14 @@ class TestPasswordValidationErrors:
         data = response.json()
         assert "detail" in data
         assert "chiffre" in data["detail"].lower() or "digit" in data["detail"].lower(), \
-            f"Error message should mention digit requirement: {data['detail']}"
+            f"Le message d'erreur devrait mentionner l'exigence de chiffre : {data['detail']}"
 
     def test_finalize_signup_valid_password_then_invalid_token(self, client):
         """
-        Verify that valid passwords pass validation but fail on invalid token.
-        This tests that password validation happens BEFORE token validation.
+        Vérifie qu'un mot de passe valide passe la validation mais échoue à cause d'un jeton invalide.
+        Ce test vérifie que la validation du mot de passe a lieu AVANT la validation du jeton.
         """
-        # Password: ValidPass123 (meets all requirements)
+        # Mot de passe : ValidPass123 (respecte toutes les exigences)
         response = client.post(
             "/auth/finalize-signup",
             json={
@@ -80,21 +82,21 @@ class TestPasswordValidationErrors:
             }
         )
 
-        # Should fail due to invalid token, NOT password validation
-        # Error message should be about token, not password
+        # Devrait échouer à cause du jeton invalide, PAS de la validation du mot de passe
+        # Le message d'erreur devrait concerner le jeton, pas le mot de passe
         assert response.status_code in [400, 401]
         data = response.json()
         assert "detail" in data
-        # Check the error is about token/activation, not password requirements
+        # Vérifie que l'erreur concerne le jeton/l'activation, pas les exigences du mot de passe
         error_lower = data["detail"].lower()
         assert "invalid" in error_lower or "expiré" in error_lower or "expired" in error_lower, \
-            f"Error should be about token, got: {data['detail']}"
+            f"L'erreur devrait concerner le jeton, obtenu : {data['detail']}"
 
     def test_finalize_signup_strong_password_format(self, client):
         """
-        Verify that a properly formatted password passes validation.
+        Vérifie qu'un mot de passe correctement formé passe la validation.
         """
-        # Password: StrongPassword123 (meets all requirements)
+        # Mot de passe : StrongPassword123 (respecte toutes les exigences)
         response = client.post(
             "/auth/finalize-signup",
             json={
@@ -103,14 +105,14 @@ class TestPasswordValidationErrors:
             }
         )
 
-        # Should fail due to invalid token, NOT password validation error (422/validation)
-        # If it returns 422, that's a password validation error we don't want
+        # Devrait échouer à cause du jeton invalide, PAS d'une erreur de validation du mot de passe (422/validation)
+        # Si ça renvoie 422, c'est une erreur de validation du mot de passe qu'on ne veut pas
         assert response.status_code != 422, \
-            f"Strong password should not trigger validation error (422). Got: {response.status_code}, {response.json()}"
+            f"Un mot de passe fort ne devrait pas déclencher d'erreur de validation (422). Obtenu : {response.status_code}, {response.json()}"
 
-        # Should be 400 (bad request) due to invalid token instead
+        # Devrait plutôt être 400 (requête invalide) à cause du jeton invalide
         data = response.json()
         assert "detail" in data
         error_lower = data["detail"].lower()
         assert "invalid" in error_lower or "expiré" in error_lower or "expired" in error_lower or "token" in error_lower, \
-            f"Error should be about token validation, not password: {data['detail']}"
+            f"L'erreur devrait concerner la validation du jeton, pas le mot de passe : {data['detail']}"

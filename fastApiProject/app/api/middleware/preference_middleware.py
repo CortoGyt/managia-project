@@ -16,202 +16,202 @@ logger = get_logger(__name__)
 
 class PreferenceMiddleware(BaseHTTPMiddleware):
     """
-    Middleware to validate org existence and load allowed models for each request.
-    Adds org_id and allowed_models to request.state for downstream use.
+    Middleware qui valide l'existence de l'organisme et charge les modèles autorisés pour chaque requête.
+    Ajoute org_id et allowed_models à request.state pour une utilisation en aval.
     """
 
-    # Routes that don't require org context
+    # Routes ne nécessitant pas de contexte d'organisme
     SKIP_ROUTES: ClassVar[list[str]] = [
         "/docs",
         "/openapi.json",
         "/health",
         "/redoc",
-        "/auth",  # Auth endpoints don't need org context
-        # User-specific endpoints that don't need org validation (just auth)
+        "/auth",  # Les endpoints d'authentification n'ont pas besoin de contexte d'organisme
+        # Endpoints propres à l'utilisateur qui n'ont pas besoin de validation d'organisme (juste l'authentification)
         "/prompts/list_prompt_user",
-        "/prompts/list_prompts_page",  # Also doesn't need org
+        "/prompts/list_prompts_page",  # N'a pas non plus besoin d'organisme
         "/prompts/list_comparisons_user",
         "/images/fetch_images_user",
         "/videos/fetch_videos_user",
     ]
 
-    # Routes that require org context
+    # Routes nécessitant un contexte d'organisme
     PROTECTED_ROUTES: ClassVar[list[str]] = [
-        "/prompts/create_prompt",  # Create conversation/prompt
-        "/prompts/compare",  # Model comparison
-        "/images/generate-image",  # Image generation
-        "/videos/generate-video"  # Video generation
+        "/prompts/create_prompt",  # Création d'une conversation/requête
+        "/prompts/compare",  # Comparaison de modèles
+        "/images/generate-image",  # Génération d'image
+        "/videos/generate-video"  # Génération de vidéo
     ]
 
     async def dispatch(self, request: Request, call_next):
-        logger.info(f"[PreferenceMiddleware] Path: {request.url.path} | Method: {request.method}")
+        logger.info(f"[PreferenceMiddleware] Chemin : {request.url.path} | Méthode : {request.method}")
 
-        # 1. Handle CORS preflight requests - let FastAPI CORS middleware handle them
+        # 1. Gère les requêtes préliminaires CORS (preflight) - laisse le middleware CORS de FastAPI s'en occuper
         if request.method == "OPTIONS":
-            logger.info("[OK] Skipping CORS preflight (OPTIONS) request")
+            logger.info("[OK] Requête préliminaire CORS (OPTIONS) ignorée")
             return await call_next(request)
 
-        # Normalize path to remove /api prefix for route matching
+        # Normalise le chemin pour retirer le préfixe /api avant la correspondance des routes
         normalized_path = self._normalize_path(request.url.path)
-        logger.info(f"Normalized path: {normalized_path}")
+        logger.info(f"Chemin normalisé : {normalized_path}")
 
-        # 2. Skip docs/auth routes - these don't need org context
+        # 2. Ignore les routes de documentation/authentification - elles n'ont pas besoin de contexte d'organisme
         for skip_route in self.SKIP_ROUTES:
             if normalized_path.startswith(skip_route):
-                logger.info(f"[OK] Skipping {skip_route} route")
+                logger.info(f"[OK] Route {skip_route} ignorée")
                 return await call_next(request)
 
-        # 2. Check if route requires org context
+        # 2. Vérifie si la route nécessite un contexte d'organisme
         requires_org = False
         for protected_route in self.PROTECTED_ROUTES:
             if normalized_path.startswith(protected_route):
                 requires_org = True
-                logger.info(f"[OK] Route requires org context: {protected_route}")
+                logger.info(f"[OK] La route nécessite un contexte d'organisme : {protected_route}")
                 break
 
         if requires_org:
-            # Check if user is SuperAdmin FIRST (SuperAdmin bypass org requirement)
+            # Vérifie D'ABORD si l'utilisateur est SuperAdmin (le SuperAdmin contourne l'exigence d'organisme)
             email = self._extract_user_email_from_jwt(request)
             if email:
                 roles = get_user_roles_from_email(email)
-                logger.info(f"[AUTH] User email: {email}, roles: {roles}")
+                logger.info(f"[AUTH] Email utilisateur : {email}, rôles : {roles}")
 
                 if "SuperAdmin" in roles:
-                    logger.info("[OK] SuperAdmin detected - bypassing org check, loading ALL models")
+                    logger.info("[OK] SuperAdmin détecté - contournement du contrôle d'organisme, chargement de TOUS les modèles")
                     request.state.org_id = "superadmin"
                     all_models = self._get_all_active_models(request)
                     request.state.allowed_models = all_models
-                    logger.info(f"[OK] SuperAdmin allowed_models: {request.state.allowed_models}")
+                    logger.info(f"[OK] allowed_models du SuperAdmin : {request.state.allowed_models}")
                     response = await call_next(request)
                     return response
 
-            # Not SuperAdmin → require org_id
+            # Pas SuperAdmin → org_id requis
             org_id = self._extract_org_id(request)
-            logger.info(f"[INSPECT] Extracted org_id: {org_id}")
+            logger.info(f"[INSPECTION] org_id extrait : {org_id}")
 
             if not org_id:
-                logger.error(f"[ERROR] No org_id found for protected route {request.url.path}")
+                logger.error(f"[ERREUR] Aucun org_id trouvé pour la route protégée {request.url.path}")
                 return JSONResponse(
                     status_code=401,
-                    content={"detail": "Missing Organization ID. Provide via X-Organism-ID header or org_id query param"}
+                    content={"detail": "ID d'organisme manquant. Fournissez-le via l'en-tête X-Organism-ID ou le paramètre de requête org_id"}
                 )
 
             try:
-                # 3. Verify org exists
+                # 3. Vérifie que l'organisme existe
                 organisms_crud = OrganismeCRUD()
                 org = organisms_crud.get_organisme(org_id)
                 if not org:
-                    logger.error(f"[ERROR] Organism not found: {org_id}")
+                    logger.error(f"[ERREUR] Organisme introuvable : {org_id}")
                     return JSONResponse(
                         status_code=404,
-                        content={"detail": f"Organism '{org_id}' not found"}
+                        content={"detail": f"Organisme '{org_id}' introuvable"}
                     )
 
-                # 4. Get allowed models (cache → DB → defaults)
+                # 4. Récupère les modèles autorisés (cache → base de données → valeurs par défaut)
                 allowed_models = await preferences_crud.get_allowed_models_for_org(org_id)
-                logger.info(f"[OK] Loaded allowed_models for {org_id}: {allowed_models}")
+                logger.info(f"[OK] allowed_models chargés pour {org_id} : {allowed_models}")
 
-                # 5. Add to request context
+                # 5. Ajoute au contexte de la requête
                 request.state.org_id = org_id
                 request.state.allowed_models = allowed_models
-                logger.info(f"[OK] Set request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
+                logger.info(f"[OK] Définition de request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
 
             except Exception:
-                # INTENTIONAL: Catch unexpected errors as fallback
-                # Log full traceback for debugging
-                logger.exception(f"[ERROR] Unexpected error during org validation for {org_id}")
+                # INTENTIONNEL : capture les erreurs inattendues en dernier recours
+                # Journalise la trace complète pour le débogage
+                logger.exception(f"[ERREUR] Erreur inattendue lors de la validation de l'organisme pour {org_id}")
                 return JSONResponse(
                     status_code=500,
-                    content={"detail": "Internal server error during org validation"}
+                    content={"detail": "Erreur interne du serveur lors de la validation de l'organisme"}
                 )
 
         response = await call_next(request)
         return response
 
     def _normalize_path(self, path: str) -> str:
-        """Remove /api prefix if present for route matching."""
+        """Retire le préfixe /api s'il est présent, pour la correspondance des routes."""
         if path.startswith("/api"):
             return path[4:]
         return path
 
     def _extract_user_email_from_jwt(self, request: Request) -> str | None:
-        """Extract user email from JWT token in cookie or header."""
+        """Extrait l'email de l'utilisateur depuis le jeton JWT présent dans le cookie ou l'en-tête."""
         try:
-            # Try cookie first (most secure)
+            # Essaie d'abord le cookie (le plus sûr)
             token = request.cookies.get("access_token")
             if not token:
-                # Try Authorization header
+                # Essaie l'en-tête Authorization
                 auth_header = request.headers.get("Authorization")
                 if auth_header and auth_header.startswith("Bearer "):
                     token = auth_header[7:]
 
             if not token:
-                logger.debug("No JWT token found in cookie or header")
+                logger.debug("Aucun jeton JWT trouvé dans le cookie ou l'en-tête")
                 return None
 
             payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
             email = payload.get("sub")
             if email:
-                logger.info(f"  - Email from JWT: {email}")
+                logger.info(f"  - Email depuis le JWT : {email}")
                 return email
         except JWTError as e:
-            logger.warning(f"Failed to decode JWT: {str(e)[:50]}")
+            logger.warning(f"Échec du décodage du JWT : {str(e)[:50]}")
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: graceful degradation, fallback to None on any JWT parsing failure
-            # Handle unexpected JWT parsing errors gracefully
-            logger.warning(f"Error extracting email from JWT: {e}")
+            # INTENTIONNEL : dégradation gracieuse, repli sur None en cas d'échec d'analyse du JWT
+            # Gère avec souplesse les erreurs inattendues d'analyse du JWT
+            logger.warning(f"Erreur lors de l'extraction de l'email depuis le JWT : {e}")
 
         return None
 
     def _get_all_active_models(self, request: Request) -> list:
-        """Get all active models for SuperAdmin (from DB only)."""
+        """Récupère tous les modèles actifs pour le SuperAdmin (depuis la base de données uniquement)."""
         try:
-            # For SuperAdmin, query DB via ModelCRUD singleton for ALL active models (not limited to config)
+            # Pour le SuperAdmin, interroge la base via le singleton ModelCRUD pour TOUS les modèles actifs (pas limité à la configuration)
             model_crud = request.app.state.model_crud
             models = model_crud.list_models()
             all_models = []
             for m in models:
                 if m.get("model_id"):
                     all_models.append(m.get("model_id"))
-            logger.info(f"[OK] Loaded {len(all_models)} active models from DB for SuperAdmin")
+            logger.info(f"[OK] {len(all_models)} modèles actifs chargés depuis la base pour le SuperAdmin")
             return all_models
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: graceful degradation, fallback to [] on model DB query failure
-            # Non-blocking: return empty list if DB query fails, middleware continues
-            logger.error(f"Error loading all active models for SuperAdmin: {e}")
+            # INTENTIONNEL : dégradation gracieuse, repli sur [] en cas d'échec de la requête sur les modèles
+            # Non bloquant : renvoie une liste vide si la requête en base échoue, le middleware continue
+            logger.error(f"Erreur lors du chargement de tous les modèles actifs pour le SuperAdmin : {e}")
             return []
 
     def _extract_org_id(self, request: Request) -> str | None:
         """
-        Extract org_id from (in priority order):
-        1. X-Organism-ID header
-        2. org_id query param
-        3. URL path (for /organismes/{org_id}/... routes)
-        4. JWT token (user's organism_id field)
+        Extrait org_id (par ordre de priorité) depuis :
+        1. L'en-tête X-Organism-ID
+        2. Le paramètre de requête org_id
+        3. Le chemin de l'URL (pour les routes /organismes/{org_id}/...)
+        4. Le jeton JWT (champ organism_id de l'utilisateur)
 
-        Returns org_id as string or None.
+        Renvoie org_id sous forme de chaîne, ou None.
         """
-        # Try header first
+        # Essaie d'abord l'en-tête
         org_id = request.headers.get("X-Organism-ID")
         if org_id:
-            logger.info(f"  - org_id from header: {org_id}")
+            logger.info(f"  - org_id depuis l'en-tête : {org_id}")
             return org_id
 
-        # Try query param
+        # Essaie le paramètre de requête
         org_id = request.query_params.get("org_id")
         if org_id:
-            logger.info(f"  - org_id from query param: {org_id}")
+            logger.info(f"  - org_id depuis le paramètre de requête : {org_id}")
             return org_id
 
-        # Try URL path (/organismes/{org_id}/...)
+        # Essaie le chemin de l'URL (/organismes/{org_id}/...)
         normalized_path = self._normalize_path(request.url.path)
         match = re.match(r"^/organismes/([^/]+)", normalized_path)
         if match:
             org_id = match.group(1)
-            logger.info(f"  - org_id from URL path: {org_id}")
+            logger.info(f"  - org_id depuis le chemin de l'URL : {org_id}")
             return org_id
 
-        # Try JWT token (user's organism_id)
+        # Essaie le jeton JWT (organism_id de l'utilisateur)
         try:
             email = self._extract_user_email_from_jwt(request)
             if email:
@@ -220,11 +220,11 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 user = user_crud.get_user_by_email(email=email)
                 if user and user.get("organism_id"):
                     org_id = str(user.get("organism_id"))
-                    logger.info(f"  - org_id from JWT user.organism_id: {org_id}")
+                    logger.info(f"  - org_id depuis user.organism_id du JWT : {org_id}")
                     return org_id
         except Exception as e:  # noqa: BLE001
-            # INTENTIONAL: graceful degradation, fallback to None on JWT user lookup failure
-            # Gracefully handle any errors during JWT token processing
-            logger.debug(f"Could not extract org_id from JWT: {e}")
+            # INTENTIONNEL : dégradation gracieuse, repli sur None en cas d'échec de recherche de l'utilisateur via le JWT
+            # Gère avec souplesse toute erreur pendant le traitement du jeton JWT
+            logger.debug(f"Impossible d'extraire org_id depuis le JWT : {e}")
 
         return None

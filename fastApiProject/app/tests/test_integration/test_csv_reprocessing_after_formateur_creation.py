@@ -1,48 +1,50 @@
 """
-Test: Backend CSV Re-processing After Formateur Creation
+Test : retraitement CSV côté backend après création d'un formateur
 
-Tests that the backend API correctly re-processes CSV files when formateurs are created.
-This verifies the infrastructure that Phase 3 frontend re-validation relies on:
-- When /api/users/import/process is called with the same CSV file after a formateur is created,
-  the API should detect that the formateur now exists and update the missing formateurs list.
+Teste que l'API backend retraite correctement les fichiers CSV lorsque des
+formateurs sont créés. Vérifie l'infrastructure dont dépend la revalidation
+du front :
+- Lorsque /api/users/import/process est appelé avec le même fichier CSV après
+  la création d'un formateur, l'API doit détecter que ce formateur existe
+  désormais et mettre à jour la liste des formateurs manquants.
 
-Backend behavior being tested (not frontend implementation):
-1. Upload CSV with 2 missing formateurs → API returns missing list with 2
-2. Create formateur via /api/users/management/create endpoint
-3. Re-call /api/users/import/process with same CSV → API detects formateur now exists
-4. Verify: missing list is updated (1 still missing or 0 if all created)
+Comportement backend testé (pas l'implémentation front) :
+1. Envoi d'un CSV avec 2 formateurs manquants → l'API renvoie la liste des 2 manquants
+2. Création d'un formateur via l'endpoint /api/users/management/create
+3. Nouvel appel à /api/users/import/process avec le même CSV → l'API détecte que le formateur existe désormais
+4. Vérification : la liste des manquants est mise à jour (1 encore manquant, ou 0 si tous créés)
 
-Note: Frontend Phase 3 just calls handleInitialUpload() which invokes this API endpoint.
-This test validates that the endpoint works correctly for the re-validation workflow.
+Note : le front appelle simplement handleInitialUpload(), qui invoque cet
+endpoint. Ce test valide que l'endpoint fonctionne correctement pour le flux de revalidation.
 """
 import io
 import json
 
 from bson import ObjectId
 
-# Match conftest constants
+# Correspond aux constantes du conftest
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ORG_ID_STRING = str(ID_ORG_TEST)  # "69c2ab6efc63cb82d941e919"
 
 
 def test_phase3_revalidation_after_single_formateur_creation(authenticated_client, mongo_access, doc_tracker):
     """
-    Backend CSV Re-processing: Partial Success
+    Retraitement CSV côté backend : succès partiel
 
-    Scenario (testing backend API behavior):
-    1. Upload CSV with 2 missing formateurs via /api/users/import/process
-    2. Verify API returns both as missing
-    3. Create first formateur via /api/users/management/create
-    4. Re-call /api/users/import/process with same CSV
-    5. Verify API correctly detects first formateur now exists
-    6. Verify only 1 formateur remains in missing list
+    Scénario (test du comportement de l'API backend) :
+    1. Envoi d'un CSV avec 2 formateurs manquants via /api/users/import/process
+    2. Vérifie que l'API renvoie bien les deux comme manquants
+    3. Création du premier formateur via /api/users/management/create
+    4. Nouvel appel à /api/users/import/process avec le même CSV
+    5. Vérifie que l'API détecte correctement que le premier formateur existe désormais
+    6. Vérifie qu'il ne reste plus qu'un formateur dans la liste des manquants
 
-    This tests that the backend properly re-validates when called repeatedly.
-    Frontend Phase 3 calls this re-validation by invoking handleInitialUpload()
-    after the modal closes.
+    Ce test vérifie que le backend revalide correctement lors d'appels répétés.
+    Le du front déclenche cette revalidation en appelant handleInitialUpload()
+    après la fermeture de la modale.
     """
 
-    # Test CSV with 2 missing formateurs
+    # CSV de test avec 2 formateurs manquants
     csv_content = """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
 ISEN-Phase3-01,MARTIN,Alice,alice.phase3@test.com,DUPONT,Jean,jean.dupont@test.com
 ISEN-Phase3-01,MARTIN,Alice,alice.phase3@test.com,BERNARD,Marie,marie.bernard@test.com
@@ -51,33 +53,35 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     formateur1_email = "alice.phase3@test.com"
     formateur2_email = "bob.phase3@test.com"
 
-    # Clean up
+    # Nettoyage
     mongo_access.users_collection.delete_many(
         {"email": {"$in": [formateur1_email, formateur2_email, "jean.dupont@test.com", "marie.bernard@test.com", "paul.thomas@test.com"]}}
     )
 
-    print("\n=== PHASE 3 TEST: Initial CSV upload ===")
+    print("\n=== TEST : envoi initial du CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp1 = authenticated_client.post("/api/users/import/process", files=files)
+    resp1 = authenticated_client.post("/users/import/process", files=files)
 
     assert resp1.status_code == 200
     data1 = resp1.json()
 
-    # Should have formateurs_validation with missing formateurs
+    # Doit contenir formateurs_validation avec les formateurs manquants
     assert "formateurs_validation" in data1
     assert "missing_formateurs" in data1["formateurs_validation"]
     missing_1 = data1["formateurs_validation"]["missing_formateurs"]
-    assert len(missing_1) == 2, f"Should have 2 missing formateurs, got {len(missing_1)}"
+    assert len(missing_1) == 2, f"Devrait avoir 2 formateurs manquants, obtenu {len(missing_1)}"
 
-    missing_emails_1 = {f["formateur_email"] for f in missing_1}
+    missing_emails_1 = set()
+    for f in missing_1:
+        missing_emails_1.add(f["formateur_email"])
     assert formateur1_email in missing_emails_1
     assert formateur2_email in missing_emails_1
 
-    print(f"[OK] Initial upload: {len(missing_1)} formateurs missing")
-    print(f"  Missing: {missing_emails_1}")
+    print(f"[OK] Envoi initial : {len(missing_1)} formateurs manquants")
+    print(f"  Manquants : {missing_emails_1}")
 
-    # === CREATE FIRST FORMATEUR ===
-    print("\n=== PHASE 3 TEST: Create first formateur ===")
+    # === CRÉATION DU PREMIER FORMATEUR ===
+    print("\n=== TEST : création du premier formateur ===")
     create_formateur_data = {
         "email": formateur1_email,
         "nom": "Test",
@@ -87,66 +91,68 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
         "organism_id": ORG_ID_STRING
     }
     resp_create = authenticated_client.post(
-        "/api/users/management/create",
+        "/users/management/create",
         json=create_formateur_data
     )
-    assert resp_create.status_code == 201, f"Failed to create formateur: {resp_create.text}"
-    print(f"[OK] Created formateur: {formateur1_email}")
+    assert resp_create.status_code == 201, f"Échec de la création du formateur : {resp_create.text}"
+    print(f"[OK] Formateur créé : {formateur1_email}")
 
-    # Track the created formateur for cleanup
+    # Suivi du formateur créé pour le nettoyage
     formateur_doc = mongo_access.users_collection.find_one({"email": formateur1_email})
     if formateur_doc:
         doc_tracker.track('users', formateur_doc['_id'])
 
-    # === RE-VALIDATE CSV ===
-    print("\n=== PHASE 3 TEST: Re-validate CSV after creating formateur ===")
+    # === REVALIDATION DU CSV ===
+    print("\n=== TEST : revalidation du CSV après création du formateur ===")
     files2 = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp2 = authenticated_client.post("/api/users/import/process", files=files2)
+    resp2 = authenticated_client.post("/users/import/process", files=files2)
 
     assert resp2.status_code == 200
     data2 = resp2.json()
 
-    # After creating alice, only bob should be missing
+    # Après la création d'alice, seul bob devrait rester manquant
     assert "formateurs_validation" in data2
     missing_2 = data2["formateurs_validation"]["missing_formateurs"]
 
-    # alice should no longer be missing
-    missing_emails_2 = {f["formateur_email"] for f in missing_2}
-    assert formateur1_email not in missing_emails_2, f"alice should not be missing anymore, but missing list is: {missing_emails_2}"
+    # alice ne devrait plus être manquante
+    missing_emails_2 = set()
+    for f in missing_2:
+        missing_emails_2.add(f["formateur_email"])
+    assert formateur1_email not in missing_emails_2, f"alice ne devrait plus être manquante, mais la liste est : {missing_emails_2}"
 
-    # bob should still be missing
-    assert formateur2_email in missing_emails_2, f"bob should still be missing, but missing list is: {missing_emails_2}"
+    # bob devrait toujours être manquant
+    assert formateur2_email in missing_emails_2, f"bob devrait toujours être manquant, mais la liste est : {missing_emails_2}"
 
-    print(f"[OK] After creating alice: {len(missing_2)} formateur(s) still missing")
-    print(f"  Still missing: {missing_emails_2}")
+    print(f"[OK] Après création d'alice : {len(missing_2)} formateur(s) encore manquant(s)")
+    print(f"  Toujours manquant(s) : {missing_emails_2}")
 
-    # === VERIFY PHASE 3 LOGIC ===
-    # This proves that re-uploading the same file correctly:
-    # 1. Detected that alice now exists (removed from missing list)
-    # 2. Kept bob in missing list (still doesn't exist)
-    # 3. Did NOT proceed to preview (because bob is still missing)
+    # === VÉRIFICATION DE LA LOGIQUE  ===
+    # Cela prouve que le renvoi du même fichier détecte correctement :
+    # 1. Qu'alice existe désormais (retirée de la liste des manquants)
+    # 2. Que bob reste dans la liste des manquants (n'existe toujours pas)
+    # 3. Que le passage à l'aperçu n'a PAS eu lieu (car bob est toujours manquant)
 
-    print("\n[OK] PHASE 3 RE-VALIDATION TEST PASSED")
-    print("  CSV correctly re-validates after formateur creation")
-    print(f"  Stage 1: {len(missing_1)} formateurs missing")
-    print(f"  Stage 2: {len(missing_2)} formateurs missing (after creating 1)")
-    print("  Partial success verified - loading state would show updated table")
+    print("\n[OK] TEST DE REVALIDATION RÉUSSI")
+    print("  Le CSV se revalide correctement après la création d'un formateur")
+    print(f"  Étape 1 : {len(missing_1)} formateurs manquants")
+    print(f"  Étape 2 : {len(missing_2)} formateurs manquants (après création d'1)")
+    print("  Succès partiel vérifié - l'état de chargement afficherait le tableau mis à jour")
 
 
 def test_phase3_full_revalidation_success(authenticated_client, mongo_access, doc_tracker):
     """
-    Backend CSV Re-processing: Full Success
+    Retraitement CSV côté backend : succès complet
 
-    Scenario (testing backend API behavior):
-    1. Pre-create formateur in database
-    2. Upload CSV containing that formateur via /api/users/import/process
-    3. Verify API returns formateurs_validation=null (all formateurs valid)
-    4. Verify API returns preview data (no missing formateurs, ready to import)
+    Scénario (test du comportement de l'API backend) :
+    1. Pré-création d'un formateur en base
+    2. Envoi d'un CSV contenant ce formateur via /api/users/import/process
+    3. Vérifie que l'API renvoie formateurs_validation=null (tous les formateurs valides)
+    4. Vérifie que l'API renvoie les données d'aperçu (aucun formateur manquant, prêt pour l'import)
 
-    This tests that when all formateurs exist, the API skips the
-    missing_formateurs status and proceeds directly to preview.
-    Frontend Phase 3 benefits from this: after creating missing formateurs,
-    re-validation may jump straight to preview status.
+    Ce test vérifie que lorsque tous les formateurs existent, l'API ignore
+    l'étape missing_formateurs et passe directement à l'aperçu.
+    Le front en bénéficie : après création des formateurs manquants,
+    la revalidation peut passer directement au statut d'aperçu.
     """
 
     csv_content = """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
@@ -154,13 +160,13 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
 
     formateur_email = "charlie.phase3.complete@test.com"
 
-    # Clean up
+    # Nettoyage
     mongo_access.users_collection.delete_many(
         {"email": {"$in": [formateur_email, "frank.smith@test.com"]}}
     )
 
-    # Create formateur BEFORE upload (so no missing formateurs)
-    print("\n=== PHASE 3 FULL SUCCESS TEST: Pre-create formateur ===")
+    # Création du formateur AVANT l'envoi (afin qu'il n'y ait aucun formateur manquant)
+    print("\n=== TEST DE SUCCÈS COMPLET : pré-création du formateur ===")
     create_data = {
         "email": formateur_email,
         "nom": "Test",
@@ -169,38 +175,41 @@ ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,
         "is_active": True,
         "organism_id": ORG_ID_STRING
     }
-    resp_create = authenticated_client.post("/api/users/management/create", json=create_data)
+    resp_create = authenticated_client.post("/users/management/create", json=create_data)
     assert resp_create.status_code == 201
-    print(f"[OK] Pre-created formateur: {formateur_email}")
+    print(f"[OK] Formateur pré-créé : {formateur_email}")
 
-    # Track the created formateur for cleanup
+    # Suivi du formateur créé pour le nettoyage
     formateur_doc = mongo_access.users_collection.find_one({"email": formateur_email})
     if formateur_doc:
         doc_tracker.track('users', formateur_doc['_id'])
 
-    # Upload CSV - should go straight to preview (no missing formateurs)
-    print("\n=== PHASE 3 FULL SUCCESS TEST: Upload CSV ===")
+    # Envoi du CSV - devrait passer directement à l'aperçu (aucun formateur manquant)
+    print("\n=== TEST DE SUCCÈS COMPLET : envoi du CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp = authenticated_client.post("/api/users/import/process", files=files)
+    resp = authenticated_client.post("/users/import/process", files=files)
 
-    assert resp.status_code == 200, f"Upload failed: {resp.status_code} - {resp.text}"
+    assert resp.status_code == 200, f"Échec de l'envoi : {resp.status_code} - {resp.text}"
     data = resp.json()
 
-    print(f"Response data: {json.dumps(data, indent=2, default=str)}")
+    print(f"Données de la réponse : {json.dumps(data, indent=2, default=str)}")
 
-    # When all formateurs are valid, formateurs_validation is None
-    # and we proceed directly to preview status
+    # Quand tous les formateurs sont valides, formateurs_validation vaut None
+    # et on passe directement au statut d'aperçu
     if data.get("formateurs_validation") is None:
-        # All formateurs validated successfully - should have preview data
-        print("[OK] All formateurs validated (formateurs_validation is None)")
-        assert "preview" in data, "Should have preview when all formateurs valid"
-        assert len(data["preview"]) > 0, "Preview should have user data"
-        print(f"[OK] CSV generated preview with {len(data['preview'])} users")
+        # Tous les formateurs validés avec succès - devrait avoir des données d'aperçu
+        print("[OK] Tous les formateurs validés (formateurs_validation est None)")
+        assert "preview" in data, "Devrait avoir un aperçu quand tous les formateurs sont valides"
+        assert len(data["preview"]) > 0, "L'aperçu devrait contenir des données utilisateur"
+        print(f"[OK] Le CSV a généré un aperçu avec {len(data['preview'])} utilisateurs")
     else:
-        # There are missing formateurs
+        # Il reste des formateurs manquants
         missing = data.get("formateurs_validation", {}).get("missing_formateurs", [])
-        print(f"[FAIL] Still have {len(missing)} missing formateurs: {[f.get('formateur_email') for f in missing]}")
-        raise AssertionError("Expected all formateurs to be valid but found missing list")
-    print("\n[SUCCESS] PHASE 3 FULL SUCCESS TEST PASSED")
-    print("  When all formateurs exist, CSV proceeds directly to preview")
-    print("  No re-validation needed, user sees full import ready")
+        missing_emails = []
+        for f in missing:
+            missing_emails.append(f.get('formateur_email'))
+        print(f"[ÉCHEC] Il reste {len(missing)} formateurs manquants : {missing_emails}")
+        raise AssertionError("Tous les formateurs devraient être valides, mais une liste de manquants a été trouvée")
+    print("\n[SUCCÈS] TEST DE SUCCÈS COMPLET RÉUSSI")
+    print("  Quand tous les formateurs existent, le CSV passe directement à l'aperçu")
+    print("  Aucune revalidation nécessaire, l'utilisateur voit l'import prêt en entier")

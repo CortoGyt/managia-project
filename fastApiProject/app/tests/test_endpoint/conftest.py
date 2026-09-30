@@ -1,6 +1,6 @@
 """
-Pytest fixtures for endpoint tests.
-Provides request/response fixtures, authenticated clients, factories, and CSV test data.
+Fixtures pytest pour les tests d'endpoint.
+Fournit des fixtures de requête/réponse, des clients authentifiés, des usines et des données de test CSV.
 """
 
 import os
@@ -14,25 +14,25 @@ from fastApiProject.app.core.security import hash_password
 
 logger = get_logger(__name__)
 
-# Redefine constants for endpoint test independence
+# Redéfinir les constantes pour l'indépendance des tests d'endpoint
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ID_GROUPE_TEST = ObjectId()
 
 
 # ============================================================================
-# AUTOUSE FIXTURE: Mock mail service for endpoint tests
+# AUTOUSE FIXTURE : Mock du service mail pour les tests d'endpoint
 # ============================================================================
 
 @pytest.fixture(autouse=True)
 def _mock_mail_send(monkeypatch, request):
-    """Autouse fixture to mock MailService.send_invite in endpoint tests.
+    """Autouse fixture pour mocker MailService.send_invite dans les tests d'endpoint.
 
-    Exceptions: tests that specifically verify `MailService` behavior (files
-    named `test_mailer_unit.py` or `test_mailer_unit_from_unit_tests.py`) must
-    run the real implementation, so we skip the monkeypatch for them.
+    Exceptions : les tests qui vérifient spécifiquement le comportement de `MailService` (fichiers
+    nommés `test_mailer_unit.py` ou `test_mailer_unit_from_unit_tests.py`) doivent
+    exécuter la véritable implémentation, donc nous sautons le monkeypatch pour eux.
     """
     skip_modules = ("test_mailer_unit.py", "test_mailer_unit_from_unit_tests.py")
-    # Prefer a filesystem path check (more robust than nodeid string matching)
+    # Préférer une vérification du chemin du système de fichiers (plus robuste que la correspondance de chaîne nodeid)
     fspath = None
     try:
         fspath = getattr(request, "fspath", None) or getattr(request, "node", None) and getattr(request.node, "fspath", None)
@@ -40,7 +40,7 @@ def _mock_mail_send(monkeypatch, request):
         fspath = None
     basename = os.path.basename(str(fspath)) if fspath else ""
     if basename in skip_modules:
-        # do not mock in mailer unit tests
+        # ne pas mocker dans les tests unitaires du mailer
         yield
         return
 
@@ -57,12 +57,12 @@ def _mock_mail_send(monkeypatch, request):
 
 
 # ============================================================================
-# REQUEST/RESPONSE FIXTURES
+# FIXTURES DE REQUÊTE/RÉPONSE
 # ============================================================================
 
 @pytest.fixture
 def superadmin_credentials():
-    """Provides default superadmin credentials."""
+    """Fournit les identifiants par défaut du superadmin."""
     return {
         "email": "test.superadmin@test.com",
         "password": "testtest"  # pragma: allowlist secret
@@ -71,7 +71,7 @@ def superadmin_credentials():
 
 @pytest.fixture
 def formateur_credentials():
-    """Provides default formateur credentials."""
+    """Fournit les identifiants par défaut du formateur."""
     return {
         "email": "test.formateur@test.com",
         "password": "testtest"  # pragma: allowlist secret
@@ -80,7 +80,7 @@ def formateur_credentials():
 
 @pytest.fixture
 def sample_comment_data():
-    """Provides sample data for comment tests (French field names kept   API contract)."""
+    """Fournit des données d'exemple pour les tests de commentaires (noms de champs en français conservés conformément au contrat API)."""
     return {
         "titre": "Test Comment",
         "rating": 5,
@@ -91,6 +91,7 @@ def sample_comment_data():
 
 @pytest.fixture
 def sample_prompt_data():
+    """Fournit des données d'exemple pour les tests de prompts."""
     return {
         "user_prompt": "What is machine learning?",
         "answer": "Machine learning is...",
@@ -100,7 +101,7 @@ def sample_prompt_data():
 
 
 # ============================================================================
-# AUTH HEADER FIXTURES
+# FIXTURES D'EN-TÊTE D'AUTHENTIFICATION
 # ============================================================================
 
 @pytest.fixture
@@ -110,7 +111,7 @@ def headers_superadmin(login_tokens):
 
 @pytest.fixture
 def superadmin_headers(login_tokens):
-    """Get auth headers for superadmin user with organization context (Option C)."""
+    """Fournit les en-têtes d'authentification pour l'utilisateur superadmin avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("superadmin")
     if token:
         return {
@@ -122,7 +123,7 @@ def superadmin_headers(login_tokens):
 
 @pytest.fixture
 def admin_headers(login_tokens):
-    """Get auth headers for admin user with organization context (Option C)."""
+    """Fournit les en-têtes d'authentification pour l'utilisateur admin avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("admin")
     if token:
         return {
@@ -134,7 +135,7 @@ def admin_headers(login_tokens):
 
 @pytest.fixture
 def formateur_headers(login_tokens):
-    """Get auth headers for formateur user with organization context (Option C)."""
+    """Fournit les en-têtes d'authentification pour l'utilisateur formateur avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("formateur")
     if token:
         return {
@@ -146,6 +147,7 @@ def formateur_headers(login_tokens):
 
 @pytest.fixture
 def student_headers(login_tokens):
+    """Fournit les en-têtes d'authentification pour l'utilisateur student avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("student")
     if token:
         return {
@@ -156,40 +158,40 @@ def student_headers(login_tokens):
 
 
 # ============================================================================
-# AUTHENTICATED CLIENT FIXTURES
+# FIXTURES DE CLIENT AUTHENTIFIÉ
 # ============================================================================
 
 @pytest.fixture
 def authenticated_client(client, admin_headers):
-    """Return the test client with admin auth headers pre-applied."""
+    """Retourne le client de test avec les en-têtes d'authentification admin pré-appliqués."""
     client.headers.update(admin_headers)
     return client
 
 
 @pytest.fixture
 def authenticated_superadmin_client(client, superadmin_headers):
-    """Return the test client with superadmin auth headers pre-applied."""
+    """Retourne le client de test avec les en-têtes d'authentification superadmin pré-appliqués."""
     client.headers.update(superadmin_headers)
     return client
 
 
 # ============================================================================
-# UTILITY FIXTURES FOR ENDPOINT TESTS
+# FIXTURES UTILITAIRES POUR LES TESTS D'ENDPOINTS
 # ============================================================================
 
 @pytest.fixture
 def org_id_str():
-    """Return test organization ID as a string (for endpoint tests)."""
+    """Retourne l'ID de l'organisation de test sous forme de chaîne (pour les tests d'endpoints)."""
     return str(ID_ORG_TEST)
 
 
 # ============================================================================
-# FACTORY FIXTURES (Auto-cleanup via doc_tracker)
+# FIXTURES DE FACTORY (Nettoyage automatique via doc_tracker)
 # ============================================================================
 
 @pytest.fixture
 def db_user_factory(mongo_access, doc_tracker):
-    """Factory to create test users in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des utilisateurs de test dans MongoDB, nettoyés automatiquement après le test."""
     def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
         roles = roles or ["Formé"]
@@ -212,7 +214,7 @@ def db_user_factory(mongo_access, doc_tracker):
         result = mongo_access.users_collection.insert_one(user_data)
         doc_tracker.track("users", result.inserted_id)  # Enable auto-cleanup!
 
-        # Return the inserted document with ObjectId as-is (caller serializes if needed)
+        # Renvoie le document inséré avec ObjectId tel quel (le client sérialise si nécessaire)
         return mongo_access.users_collection.find_one({"_id": result.inserted_id})
 
     return _create_user
@@ -220,7 +222,7 @@ def db_user_factory(mongo_access, doc_tracker):
 
 @pytest.fixture
 def db_group_factory(mongo_access, doc_tracker):
-    """Factory to create test groups in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des groupes de test dans MongoDB, nettoyés automatiquement après le test."""
     def _create_group(name=None, organism_id=None, **kwargs):
         name = name or f"test-group-{ObjectId()}"
         organism_id = organism_id or ID_ORG_TEST
@@ -233,9 +235,9 @@ def db_group_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.group_collection.insert_one(group_data)
-        doc_tracker.track("group", result.inserted_id)  # Enable auto-cleanup!
+        doc_tracker.track("group", result.inserted_id)  # Nettoyage automatique activé
 
-        # Return the inserted document with ObjectId as-is
+        # Renvoie le document inséré avec ObjectId tel quel
         return mongo_access.group_collection.find_one({"_id": result.inserted_id})
 
     return _create_group
@@ -243,7 +245,7 @@ def db_group_factory(mongo_access, doc_tracker):
 
 @pytest.fixture
 def db_session_factory(mongo_access, doc_tracker):
-    """Factory to create test sessions in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des sessions de test dans MongoDB, nettoyées automatiquement après le test."""
     def _create_session(name=None, organism_id=None, **kwargs):
         name = name or f"test-session-{ObjectId()}"
         organism_id = organism_id or ID_ORG_TEST
@@ -257,9 +259,9 @@ def db_session_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.sessions_collection.insert_one(session_data)
-        doc_tracker.track("sessions", result.inserted_id)  # Enable auto-cleanup! (use 'sessions' not 'session')
+        doc_tracker.track("sessions", result.inserted_id)  # Nettoyage automatique activé ! (utiliser 'sessions' et non 'session')
 
-        # Return the inserted document with ObjectId as-is
+        # Renvoie le document inséré avec ObjectId tel quel
         return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
 
     return _create_session
@@ -271,16 +273,16 @@ def db_session_factory(mongo_access, doc_tracker):
 
 @pytest.fixture
 def enable_rate_limit_for_test():
-    """Enable rate limiting for specific tests that need to verify rate-limit behavior.
+    """Active la limitation de débit pour les tests spécifiques qui doivent vérifier le comportement de la limitation de débit.
 
-    Toggles the limiter.enabled attribute directly, since slowapi's Limiter
-    evaluates the `enabled` kwarg once at construction time - setting the
-    DISABLE_RATE_LIMIT env var after import has no effect on an already-built
-    Limiter instance.
+    Bascule directement l’attribut limiter.enabled, puisque le Limiter de slowapi
+    évalue le `enabled` une fois au moment de la construction - définir la
+    variable d’environnement DISABLE_RATE_LIMIT après l’importation n’a aucun effet sur une
+    instance de limiteur.
 
-    Usage:
-        def test_rate_limited(self, client, enable_rate_limit_for_test):
-            # Rate limiting will be active for this test
+    Utilisation :
+        def test_rate_limited(self, client, enable_rate_limit_for_test) :
+            # La limitation de débit sera active pour ce test
             ...
     """
     from app.api.endpoints.login import limiter

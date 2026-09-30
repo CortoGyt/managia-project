@@ -1,7 +1,7 @@
 """
-Tests for admin endpoints.
+Tests des endpoints d'administration.
 
-Coverage:
+Couverture :
 - GET /admin/models-config
 - POST /admin/models-config/toggle
 """
@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from app.api.dependencies import get_current_user
 
-# Mock minimal app for testing
+# Application minimale pour les tests
 from app.api.endpoints.admin import get_admin_service, router
 from app.core.exceptions import AppException, ValidationException
 from app.models.users_model import UserDisplay
@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def superadmin_dependency():
-    """Override for get_current_user to return SuperAdmin"""
+    """Surcharge de get_current_user pour retourner un SuperAdmin"""
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
@@ -36,7 +36,7 @@ def superadmin_dependency():
 
 @pytest.fixture
 def client():
-    """Create test client with admin router"""
+    """Crée un client de test avec le routeur admin"""
     app = FastAPI()
     app.include_router(router)
     return TestClient(app)
@@ -44,7 +44,7 @@ def client():
 
 @pytest.fixture
 def superadmin_user():
-    """Mock superadmin user"""
+    """Utilisateur SuperAdmin simulé"""
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
@@ -59,7 +59,7 @@ def superadmin_user():
 
 @pytest.fixture
 def admin_user():
-    """Mock admin user"""
+    """Utilisateur Admin simulé"""
     return UserDisplay(
         _id="test_id",
         email="admin@test.com",
@@ -73,16 +73,16 @@ def admin_user():
 
 
 class TestGetModelsConfig:
-    """Tests for GET /admin/models-config"""
+    """Tests de GET /admin/models-config"""
 
     def test_get_models_config_success(self, client, superadmin_dependency):
-        """Test successful retrieval of all models"""
-        # Mock service return
+        """Test de récupération réussie de tous les modèles"""
+        # Retour simulé du service
         mock_models = [
             {
                 "model_id": "gpt-4o-mini",
                 "display_name": "GPT-4o Mini",
-                "description": "OpenAI model",
+                "description": "Modèle OpenAI",
                 "type": "text",
                 "provider": "openai",
                 "is_active": True,
@@ -91,7 +91,7 @@ class TestGetModelsConfig:
             {
                 "model_id": "dall-e-3",
                 "display_name": "DALL-E 3",
-                "description": "Image generation",
+                "description": "Génération d'images",
                 "type": "image",
                 "provider": "openai",
                 "is_active": False,
@@ -101,7 +101,7 @@ class TestGetModelsConfig:
         mock_service = MagicMock()
         mock_service.get_models_config.return_value = mock_models
 
-        # Override get_current_user to return superadmin
+        # Surcharge de get_current_user pour retourner le superadmin
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
         client.app.dependency_overrides[get_admin_service] = lambda: mock_service
 
@@ -110,23 +110,26 @@ class TestGetModelsConfig:
             assert response.status_code == 200
             data = response.json()
             assert len(data) >= 1
-            assert all("model_id" in m for m in data)
-            # Verify at least the expected models are present
-            model_ids = [m["model_id"] for m in data]
+            for m in data:
+                assert "model_id" in m
+            # Vérifie qu'au moins les modèles attendus sont présents
+            model_ids = []
+            for m in data:
+                model_ids.append(m["model_id"])
             assert "gpt-4o-mini" in model_ids or "dall-e-3" in model_ids or len(model_ids) > 0
         finally:
             client.app.dependency_overrides.clear()
 
     def test_get_models_config_error(self, client, superadmin_dependency):
-        """Test error handling when service fails."""
-        # Mock the service to raise AppException
+        """Test de la gestion d'erreur lorsque le service échoue."""
+        # Simule une AppException levée par le service
         mock_service = MagicMock()
         mock_service.get_models_config.side_effect = AppException(
-            message="Database error",
-            log_details="Connection failed"
+            message="Erreur de base de données",
+            log_details="Échec de la connexion"
         )
 
-        # Override the dependency
+        # Surcharge des dépendances
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
         client.app.dependency_overrides[get_admin_service] = lambda: mock_service
 
@@ -139,30 +142,30 @@ class TestGetModelsConfig:
 
     @patch('app.api.endpoints.admin.require_roles')
     def test_get_models_config_unauthorized(self, mock_require_roles, client):
-        """Test unauthorized access (non-superadmin)"""
-        # Mock to raise 403
+        """Test d'accès non autorisé (utilisateur non SuperAdmin)"""
+        # Simule une erreur 403
         def raise_403(*args, **kwargs):
-            raise HTTPException(status_code=403, detail="Access Denied")
+            raise HTTPException(status_code=403, detail="Accès refusé")
 
         mock_require_roles.return_value = raise_403
 
-        # Since we can't easily test Depends in isolation, we verify the route exists
-        # and has the right decorator in the code
+        # Depends ne se teste pas facilement de manière isolée : on vérifie donc
+        # que la route existe et que le décorateur approprié figure dans le code
         assert router is not None
 
 
 class TestToggleModel:
-    """Tests for POST /admin/models-config/toggle"""
+    """Tests de POST /admin/models-config/toggle"""
 
     def test_toggle_model_success(self, client, superadmin_dependency):
-        """Test successful model toggle"""
+        """Test d'activation/désactivation réussie d'un modèle"""
         mock_updated = {
             "model_id": "gpt-4o-mini",
             "display_name": "GPT-4o Mini",
-            "description": "OpenAI model",
+            "description": "Modèle OpenAI",
             "type": "text",
             "provider": "openai",
-            "is_active": False,  # Toggled off
+            "is_active": False,  # Désactivé
             "endpoint": "https://api.openai.com"
         }
         mock_service = MagicMock()
@@ -186,26 +189,26 @@ class TestToggleModel:
             client.app.dependency_overrides.clear()
 
     def test_toggle_model_missing_fields(self, client, superadmin_dependency):
-        """Test missing required fields"""
+        """Test avec des champs obligatoires manquants"""
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
         try:
-            # Missing is_active
+            # Champ is_active manquant
             payload = {"model_id": "gpt-4o-mini"}
             response = client.post("/admin/models-config/toggle", json=payload)
 
-            # Endpoint validates and returns 400 for missing fields
+            # L'endpoint valide et retourne 400 en cas de champs manquants
             assert response.status_code == 400
             assert "manquant" in response.json()["detail"].lower() or "requis" in response.json()["detail"].lower()
         finally:
             client.app.dependency_overrides.clear()
 
     def test_toggle_model_not_found(self, client, superadmin_dependency):
-        """Test toggling non-existent model"""
+        """Test d'activation/désactivation d'un modèle inexistant"""
         mock_service = MagicMock()
         mock_service.toggle_model.side_effect = ValidationException(
-            message="Model 'invalid-id' not found",
-            log_details="Model not in database"
+            message="Modèle 'invalid-id' introuvable",
+            log_details="Modèle absent de la base de données"
         )
 
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
@@ -219,16 +222,16 @@ class TestToggleModel:
             response = client.post("/admin/models-config/toggle", json=payload)
 
             assert response.status_code == 400
-            assert "not found" in response.json()["detail"].lower()
+            assert "introuvable" in response.json()["detail"].lower()
         finally:
             client.app.dependency_overrides.clear()
 
     def test_toggle_model_sync_error(self, client, superadmin_dependency):
-        """Test error during sync process"""
+        """Test d'une erreur pendant le processus de synchronisation"""
         mock_service = MagicMock()
         mock_service.toggle_model.side_effect = AppException(
-            message="Failed to trigger sync",
-            log_details="Sync script crashed"
+            message="Échec du déclenchement de la synchronisation",
+            log_details="Le script de synchronisation a planté"
         )
 
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
@@ -242,21 +245,23 @@ class TestToggleModel:
             response = client.post("/admin/models-config/toggle", json=payload)
 
             assert response.status_code == 500
-            assert "sync" in response.json()["detail"].lower() or "model configuration" in response.json()["detail"].lower()
+            assert "synchronisation" in response.json()["detail"].lower()
         finally:
             client.app.dependency_overrides.clear()
 
 
 class TestAdminRouterIntegration:
-    """Integration tests for admin router"""
+    """Tests d'intégration du routeur admin"""
 
     def test_router_is_configured(self):
-        """Verify router has correct prefix and tags"""
+        """Vérifie que le routeur a le bon préfixe et les bons tags"""
         assert router.prefix == "/admin"
         assert "admin" in router.tags
 
     def test_router_routes_exist(self):
-        """Verify expected routes are registered"""
-        routes = [route.path for route in router.routes]
+        """Vérifie que les routes attendues sont enregistrées"""
+        routes = []
+        for route in router.routes:
+            routes.append(route.path)
         assert "/admin/models-config" in routes
         assert "/admin/models-config/toggle" in routes

@@ -1,7 +1,7 @@
 """
-Pytest fixtures for integration tests.
-Provides fixtures for email testing and EdenAI mocking.
-Also imports endpoint fixtures that integration tests may use.
+fixtures Pytest pour les tests d'intégration.
+Fixtures pour les tests d'email et le mock d'EdenAI.
+Importe également les fixtures d'endpoint que les tests d'intégration peuvent utiliser.
 """
 
 import os
@@ -16,7 +16,7 @@ from fastApiProject.app.core.security import hash_password
 
 logger = get_logger(__name__)
 
-# Redefine constants for integration test independence
+# Redéfinir les constantes pour l'indépendance des tests d'intégration
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ID_GROUPE_TEST = ObjectId()
 
@@ -27,20 +27,20 @@ ID_GROUPE_TEST = ObjectId()
 
 @pytest.fixture(scope="session")
 def test_email():
-    """Email fixture for integration tests that send real emails."""
+    """Email fixture pour les tests d'intégration qui envoient de vrais emails."""
     email = os.getenv("TEST_EMAIL")
     if email:
         return email
 
-    # If SES configured, provide sensible default so tests can run with a
-    # known test address. Only do this when AWS creds present to avoid
-    # accidental external sends during local dev without provider.
+    # si SES est configuré, fournir une valeur par défaut raisonnable afin que les tests puissent s'exécuter avec une
+    # adresse de test connue. Ne le faites que lorsque les identifiants AWS sont présents pour éviter
+    # les envois externes accidentels lors du développement local sans fournisseur.
     if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
         default = os.getenv("SUPERADMIN_EMAIL") or "gayetcorto909@gmail.com"
         os.environ["TEST_EMAIL"] = default
         return default
 
-    pytest.skip("TEST_EMAIL not set for mail integration tests")
+    pytest.skip("TEST_EMAIL non défini pour les tests d'intégration des emails")
 
 
 # ============================================================================
@@ -49,12 +49,12 @@ def test_email():
 
 @pytest.fixture
 def mock_edenai(monkeypatch):
-    """Mock EdenAI to prevent real API calls and credit usage.
+    """Mock EdenAI pour éviter les appels API réels et l'utilisation de crédits.
 
-    Usage: Add 'mock_edenai' as a fixture parameter to any test that needs it.
+    Usage: Ajouter 'mock_edenai' comme paramètre de fixture à tout test qui en a besoin.
     """
 
-    # Mock response from EdenAI
+    # reponse Mockée d'EdenAI
     mock_response = {
         "openai": {
             "generated_text": "Mock response from OpenAI",
@@ -64,10 +64,10 @@ def mock_edenai(monkeypatch):
         }
     }
 
-    # Create async mock for edenai_post_with_retry
+    # Créer un mock asynchrone pour edenai_post_with_retry
     async_mock = AsyncMock(return_value=mock_response)
 
-    # Patch the function at the module level where it's imported
+    # Patch de la fonction au niveau du module où elle est importée
     try:
         from fastApiProject.app.connector import eden_client
         monkeypatch.setattr(
@@ -83,19 +83,19 @@ def mock_edenai(monkeypatch):
 
 
 # ============================================================================
-# ENDPOINT FIXTURES (integration tests use these too)
+# FIXTURES D'ENDPOINT (les tests d'intégration les utilisent aussi)
 # ============================================================================
 
 @pytest.fixture(autouse=True)
 def _mock_mail_send(monkeypatch, request):
-    """Autouse fixture to mock MailService.send_invite in endpoint tests.
+    """Fixture autouse pour mocker MailService.send_invite dans les tests d'endpoint.
 
-    Exceptions: tests that specifically verify `MailService` behavior (files
-    named `test_mailer_unit.py` or `test_mailer_unit_from_unit_tests.py`) must
-    run the real implementation, so we skip the monkeypatch for them.
+    Exceptions: les tests qui vérifient spécifiquement le comportement de `MailService` (fichiers
+    nommés `test_mailer_unit.py` ou `test_mailer_unit_from_unit_tests.py`) doivent
+    exécuter la véritable implémentation, donc nous sautons le monkeypatch pour eux.
     """
     skip_modules = ("test_mailer_unit.py", "test_mailer_unit_from_unit_tests.py")
-    # Prefer a filesystem path check (more robust than nodeid string matching)
+    # Préférer une vérification du chemin du système de fichiers (plus robuste que la correspondance de chaîne nodeid)
     fspath = None
     try:
         fspath = getattr(request, "fspath", None) or getattr(request, "node", None) and getattr(request.node, "fspath", None)
@@ -103,7 +103,7 @@ def _mock_mail_send(monkeypatch, request):
         fspath = None
     basename = os.path.basename(str(fspath)) if fspath else ""
     if basename in skip_modules:
-        # do not mock in mailer unit tests
+        # ne pas mocker dans les tests unitaires du mailer
         yield
         return
 
@@ -121,7 +121,7 @@ def _mock_mail_send(monkeypatch, request):
 
 @pytest.fixture
 def superadmin_credentials():
-    """Provides default superadmin credentials."""
+    """Fournit les identifiants par défaut du superadmin."""
     return {
         "email": "test.superadmin@test.com",
         "password": "testtest"  # pragma: allowlist secret
@@ -130,7 +130,7 @@ def superadmin_credentials():
 
 @pytest.fixture
 def formateur_credentials():
-    """Provides default formateur credentials."""
+    """Fournit les identifiants par défaut du formateur."""
     return {
         "email": "test.formateur@test.com",
         "password": "testtest"  # pragma: allowlist secret
@@ -139,13 +139,13 @@ def formateur_credentials():
 
 @pytest.fixture
 def org_id_str():
-    """Return test organization ID as a string (for endpoint tests)."""
+    """Retourne l'ID de l'organisation de test sous forme de chaîne (pour les tests d'endpoint)."""
     return str(ID_ORG_TEST)
 
 
 @pytest.fixture
 def db_user_factory(mongo_access, doc_tracker):
-    """Factory to create test users in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des utilisateurs de test dans MongoDB, automatiquement nettoyés après le test."""
     def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
         roles = roles or ["Formé"]
@@ -168,7 +168,7 @@ def db_user_factory(mongo_access, doc_tracker):
         result = mongo_access.users_collection.insert_one(user_data)
         doc_tracker.track("users", result.inserted_id)  # Enable auto-cleanup!
 
-        # Return the inserted document with ObjectId as-is (caller serializes if needed)
+        # Retourne le document inséré avec ObjectId tel quel (l'appelant le sérialise si nécessaire)
         return mongo_access.users_collection.find_one({"_id": result.inserted_id})
 
     return _create_user
@@ -176,7 +176,7 @@ def db_user_factory(mongo_access, doc_tracker):
 
 @pytest.fixture
 def db_organisme_factory(mongo_access, doc_tracker):
-    """Factory to create test organismes in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des organismes de test dans MongoDB, automatiquement nettoyés après le test."""
     def _create_organisme(nom=None, org_code=None, **kwargs):
         nom = nom or f"Test Org {ObjectId()}"
         org_code = org_code or "TESTORG"
@@ -195,7 +195,7 @@ def db_organisme_factory(mongo_access, doc_tracker):
         result = mongo_access.organismes_collection.insert_one(organisme_data)
         doc_tracker.track("organismes", result.inserted_id)  # Enable auto-cleanup!
 
-        # Return the inserted document with ObjectId as-is
+        # Retourne le document inséré avec ObjectId tel quel
         return mongo_access.organismes_collection.find_one({"_id": result.inserted_id})
 
     return _create_organisme
@@ -203,7 +203,7 @@ def db_organisme_factory(mongo_access, doc_tracker):
 
 @pytest.fixture
 def db_group_factory(mongo_access, doc_tracker):
-    """Factory to create test groups in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des groupes de test dans MongoDB, automatiquement nettoyés après le test."""
     def _create_group(name=None, organism_id=None, **kwargs):
         name = name or f"test-group-{ObjectId()}"
         organism_id = organism_id or ID_ORG_TEST
@@ -218,7 +218,7 @@ def db_group_factory(mongo_access, doc_tracker):
         result = mongo_access.group_collection.insert_one(group_data)
         doc_tracker.track("group", result.inserted_id)  # Enable auto-cleanup!
 
-        # Return the inserted document with ObjectId as-is
+        # Retourne le document inséré avec ObjectId tel quel
         return mongo_access.group_collection.find_one({"_id": result.inserted_id})
 
     return _create_group
@@ -226,7 +226,7 @@ def db_group_factory(mongo_access, doc_tracker):
 
 @pytest.fixture
 def db_session_factory(mongo_access, doc_tracker):
-    """Factory to create test sessions in MongoDB, auto-cleaned up after test."""
+    """Factory pour créer des sessions de test dans MongoDB, automatiquement nettoyés après le test."""
     def _create_session(name=None, organism_id=None, **kwargs):
         name = name or f"test-session-{ObjectId()}"
         organism_id = organism_id or ID_ORG_TEST
@@ -242,19 +242,19 @@ def db_session_factory(mongo_access, doc_tracker):
         result = mongo_access.sessions_collection.insert_one(session_data)
         doc_tracker.track("sessions", result.inserted_id)  # Enable auto-cleanup! (use 'sessions' not 'session')
 
-        # Return the inserted document with ObjectId as-is
+        # Retourne le document inséré avec ObjectId tel quel
         return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
 
     return _create_session
 
 
 # ============================================================================
-# AUTH HEADER FIXTURES (also needed by integration tests)
+# FIXTURES D'EN-TÊTE D'AUTH (également nécessaires pour les tests d'intégration)
 # ============================================================================
 
 @pytest.fixture
 def superadmin_headers(login_tokens):
-    """Get auth headers for superadmin user with organization context (Option C)."""
+    """Obtient les en-têtes d'auth pour l'utilisateur superadmin avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("superadmin")
     if token:
         return {
@@ -266,7 +266,7 @@ def superadmin_headers(login_tokens):
 
 @pytest.fixture
 def admin_headers(login_tokens):
-    """Get auth headers for admin user with organization context (Option C)."""
+    """Obtient les en-têtes d'auth pour l'utilisateur admin avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("admin")
     if token:
         return {
@@ -278,7 +278,7 @@ def admin_headers(login_tokens):
 
 @pytest.fixture
 def formateur_headers(login_tokens):
-    """Get auth headers for formateur user with organization context (Option C)."""
+    """Obtient les en-têtes d'auth pour l'utilisateur formateur avec le contexte de l'organisation (Option C)."""
     token = login_tokens.get("formateur")
     if token:
         return {
@@ -305,19 +305,19 @@ def headers_superadmin(login_tokens):
 
 
 # ============================================================================
-# AUTHENTICATED CLIENT FIXTURES (also needed by integration tests)
+# AUTHENTICATED CLIENT FIXTURES (également nécessaires pour les tests d'intégration)
 # ============================================================================
 
 @pytest.fixture
 def authenticated_client(client, admin_headers):
-    """Return the test client with admin auth headers pre-applied."""
+    """Retourne le client de test avec les en-têtes d'auth admin pré-appliqués."""
     client.headers.update(admin_headers)
     return client
 
 
 @pytest.fixture
 def authenticated_superadmin_client(client, superadmin_headers):
-    """Return the test client with superadmin auth headers pre-applied."""
+    """Retourne le client de test avec les en-têtes d'auth superadmin pré-appliqués."""
     client.headers.update(superadmin_headers)
     return client
 
@@ -325,9 +325,9 @@ def authenticated_superadmin_client(client, superadmin_headers):
 @pytest.fixture
 def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
     """
-    Create 8 test sessions (2 users × 4 allocation states) for menu visibility QA.
+    Créer 8 sessions de test (2 utilisateurs × 4 états d'allocation) pour la QA de la visibilité du menu.
 
-    Returns:
+    Retourne:
         dict: {
             "admin": {
                 "zero": session_id,
@@ -348,7 +348,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
     """
 
     # ========================================================================
-    # STEP 1: Query real models from models_config by type
+    # STEP 1: requête des modèles réels à partir de models_config par type
     # ========================================================================
 
     models_by_type = {
@@ -364,7 +364,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
         if model_type in models_by_type:
             models_by_type[model_type].append(model["model_id"])
 
-    # Fallback: if no active models, create minimal test models for this fixture
+    # Solution de repli : si aucun modèle actif, créer des modèles de test minimaux pour ce fixture
     if not any(models_by_type.values()):
         test_models = [
             {
@@ -395,9 +395,10 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             models_by_type[model["type"]].append(str(result.inserted_id))
 
     # ========================================================================
-    # STEP 2: Get or create test users (admin, formateur)
+    # STEP 2: Obtenir ou créer des utilisateurs de test (admin, formateur)
     # ========================================================================
 
+    # Récupérer l'utilisateur admin de test ou le créer s'il n'existe pas
     admin_user = mongo_access.users_collection.find_one({"email": "test.admin@test.com"})
     if not admin_user:
         admin_data = {
@@ -416,6 +417,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
         doc_tracker.track("users", result.inserted_id)
         admin_user = mongo_access.users_collection.find_one({"_id": result.inserted_id})
 
+    # Récupérer l'utilisateur formateur de test ou le créer s'il n'existe pas
     formateur_user = mongo_access.users_collection.find_one({"email": "test.formateur@test.com"})
     if not formateur_user:
         formateur_data = {
@@ -438,7 +440,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
     admin_id = str(admin_user["_id"])
     formateur_id = str(formateur_user["_id"])
 
-    # Add both users to the group's membres list for session access
+    # Ajouter les deux utilisateurs à la liste des membres du groupe pour l'accès aux sessions
     mongo_access.group_collection.update_one(
         {"_id": ID_GROUPE_TEST},
         {
@@ -454,18 +456,18 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
     )
 
     # ========================================================================
-    # STEP 3: Define 4 allocation states with STAGGERED time windows
+    # ÉTAPE 3 : Définir 4 états d'allocation avec des fenêtres temporelles DÉCALÉES
     # ========================================================================
-    # CRITICAL: Each state has non-overlapping time windows so that queries
-    # at different timestamps isolate behavior per state (not union of overlapping).
+    # CRITIQUE : Chaque état a des fenêtres temporelles non chevauchantes afin que les requêtes
+    # à différents moments isolent le comportement par état (et non l'union des chevauchements).
     #
-    # Example timeline:
+    # Exemple de chronologie :
     #   now-4h [-----zero-----] now-3h
     #   now-2h [-----partial-----] now-1h
     #   now-30m [-----full-----] now+30m
-    #   now-6h [-----expired-----] now-5h (already past at query time "now")
+    #   now-6h [-----expired-----] now-5h (déjà passé au moment de la requête "now")
     #
-    # Tests query at different timestamps to isolate each state's models.
+    # Les tests interrogent à différents moments pour isoler les modèles de chaque état.
 
     now = datetime.now(timezone.utc)
 
@@ -495,13 +497,13 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "model_allocation": models_by_type["image"] + models_by_type["video"],
             "start_time": now - timedelta(hours=6),
             "end_time": now - timedelta(hours=5),  # Expired: end < now
-            "query_timestamp": now - timedelta(hours=4, minutes=30),  # Between expired end (now-5h) and zero start (now-4h), outside all windows
+            "query_timestamp": now - timedelta(hours=4, minutes=30),  # entre la fin de la session expirée (now-5h) et le début de la session zéro (now-4h), en dehors de toutes les fenêtres
             "label": "Expired session (end_time < now)"
         }
     }
 
     # ========================================================================
-    # STEP 4: Create 8 sessions (2 users × 4 states)
+    # ÉTAPE 4 : Créer 8 sessions (2 utilisateurs × 4 états)
     # ========================================================================
 
     sessions = {
@@ -516,7 +518,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "description": state_config["label"],
             "start_time": state_config["start_time"],
             "end_time": state_config["end_time"],
-            "formateur_id": ObjectId(admin_id),  # Self-formateur for simplicity
+            "formateur_id": ObjectId(admin_id),  # Self-formateur pour la simplicité
             "organization_id": ObjectId(ID_ORG_TEST),
             "group_id": ObjectId(ID_GROUPE_TEST),
             "model_allocation": state_config["model_allocation"],
@@ -545,10 +547,10 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
         sessions["formateur"][state_name] = str(result.inserted_id)
 
     # ========================================================================
-    # STEP 5: Return fixture data with query timestamps for test isolation
+    # ÉTAPE 5 : Retourner les données de fixture avec les horodatages de requête pour l'isolation des tests
     # ========================================================================
 
-    # Extract query timestamps for each state
+    # Extraire les horodatages de requête pour chaque état
     query_timestamps = {state_name: state_config["query_timestamp"].isoformat()
                         for state_name, state_config in states.items()}
 
@@ -567,18 +569,18 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
 @pytest.fixture
 def matricule_disambiguation_users(mongo_access, doc_tracker):
     """
-    Create 2 test users with identical nom+prenom but different matricules.
+    Crée 2 utilisateurs de test avec un nom+prénom identique mais des matricules différents.
 
-    Both are Formateur role in the same org/group, ensuring they appear in
-    dropdowns and search results for differentiation testing.
+    Les deux ont le rôle de Formateur dans la même organisation/groupe, garantissant qu'ils apparaissent dans
+    les listes déroulantes et les résultats de recherche pour les tests de différenciation.
 
-    Returns:
-        tuple: (user1_doc, user2_doc) where each is the full MongoDB document
-               including _id (ObjectId), email, nom, prenom, matricule, etc.
+    Retourne :
+        tuple : (user1_doc, user2_doc) où chacun est le document MongoDB complet
+                incluant _id (ObjectId), email, nom, prenom, matricule, etc.
     """
 
     # ========================================================================
-    # STEP 1: Create User 1
+    # ÉTAPE 1 : Créer l'utilisateur 1
     # ========================================================================
 
     user1_data = {
@@ -600,7 +602,7 @@ def matricule_disambiguation_users(mongo_access, doc_tracker):
     user1_doc = mongo_access.users_collection.find_one({"_id": result1.inserted_id})
 
     # ========================================================================
-    # STEP 2: Create User 2 (identical name, different matricule)
+    # ÉTAPE 2 : Créer l'utilisateur 2 (nom identique, matricule différent)
     # ========================================================================
 
     user2_data = {
@@ -622,7 +624,7 @@ def matricule_disambiguation_users(mongo_access, doc_tracker):
     user2_doc = mongo_access.users_collection.find_one({"_id": result2.inserted_id})
 
     # ========================================================================
-    # STEP 3: Return both documents
+    # ÉTAPE 3 : Retourner les deux documents
     # ========================================================================
 
     return (user1_doc, user2_doc)

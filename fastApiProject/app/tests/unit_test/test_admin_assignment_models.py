@@ -1,4 +1,4 @@
-"""Unit tests for admin assignment model validation."""
+"""Tests unitaires pour la validation du modèle d'assignation d'administrateur."""
 
 import pytest
 from bson import ObjectId
@@ -11,10 +11,10 @@ from fastApiProject.app.models.admin_assignment_model import (
 
 
 class TestAdminAssignmentModels:
-    """Test admin assignment model validation."""
+    """Teste la validation du modèle d'assignation d'administrateur."""
 
     def test_admin_assignment_link_model(self):
-        """Test AdminAssignmentLink model validation."""
+        """Test de validation du modèle AdminAssignmentLink."""
         admin_id = str(ObjectId())
         assignment = AdminAssignmentLink(mode="link_existing", admin_user_id=admin_id)
 
@@ -22,7 +22,7 @@ class TestAdminAssignmentModels:
         assert assignment.admin_user_id == admin_id
 
     def test_admin_assignment_create_model(self):
-        """Test AdminAssignmentCreate model validation."""
+        """Test de validation du modèle AdminAssignmentCreate."""
         assignment = AdminAssignmentCreate(
             mode="create_new",
             email="newadmin@example.com",
@@ -36,7 +36,7 @@ class TestAdminAssignmentModels:
         assignment.validate_password_strength()
 
     def test_admin_assignment_create_weak_password(self):
-        """Test that weak password fails validation."""
+        """Test qu'un mot de passe faible échoue à la validation."""
         assignment = AdminAssignmentCreate(
             mode="create_new",
             email="newadmin@example.com",
@@ -49,6 +49,6 @@ class TestAdminAssignmentModels:
             assignment.validate_password_strength()
 
     def test_admin_assignment_none_model(self):
-        """Test AdminAssignmentNone model."""
+        """Test du modèle AdminAssignmentNone."""
         assignment = AdminAssignmentNone(mode="none")
         assert assignment.mode == "none"

@@ -1,47 +1,46 @@
-
 import pytest
 
 
 @pytest.mark.errors
 class TestSecurityAndValidation:
-    """Tests for proper error handling and info-leak prevention."""
+    """Tests de la bonne gestion des erreurs et de la prévention des fuites d'informations."""
 
     def test_invalid_registration_data(self, client, login_tokens):
-        """Verify 422 for malformed emails and weak passwords."""
+        """Vérifie le code 422 pour les emails mal formés et les mots de passe faibles."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
-        # Test Case 1: Bad Email
+        # Cas de test 1 : email invalide
         res = client.post("/users/register", headers=headers, json={
             "email": "not-an-email", "password": "ValidPass123!", "role": "student"
         })
         assert res.status_code == 422
 
-        # Test Case 2: Weak Password
+        # Cas de test 2 : mot de passe faible
         res = client.post("/users/register", headers=headers, json={
             "email": "valid@test.com", "password": "123", "role": "student"
         })
         assert res.status_code == 422
 
     def test_no_sensitive_leaks_on_failure(self, client):
-        """Ensure error messages don't leak internal paths or user existence."""
-        # 1. Login attempt with fake user
+        """Garantit que les messages d'erreur ne divulguent ni chemins internes ni existence d'utilisateur."""
+        # 1. Tentative de connexion avec un faux utilisateur
         response = client.post("/auth/token", data={
             "username": "ghost@example.com", "password": "password"
         })
         assert response.status_code in [401, 403]
-        # Ensure the error message is generic
+        # Vérifie que le message d'erreur est générique
         detail = str(response.json().get("detail", "")).lower()
         assert "ghost@example.com" not in detail
 
     def test_database_query_error_handling(self, client, login_tokens):
-        """Test that malformed queries don't leak DB stack traces."""
+        """Test que des requêtes mal formées ne divulguent pas de traces de pile de la base de données."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
-        # Passing a non-UUID where a UUID is expected often triggers DB layer errors
+        # Passer un non-UUID là où un UUID est attendu déclenche souvent des erreurs de la couche base de données
         response = client.get("/users/invalid-uuid-format", headers=headers)
 
         if response.status_code >= 500:
-            # If the server crashes, check that no traceback is shown
+            # Si le serveur plante, vérifie qu'aucune trace de pile n'est affichée
             assert "traceback" not in response.text.lower()
             assert "pymongo" not in response.text.lower()
         else:
@@ -49,39 +48,39 @@ class TestSecurityAndValidation:
 
 @pytest.mark.errors
 class TestRateLimiting:
-    """Isolated rate limit testing."""
+    """Test isolé de la limitation de débit."""
 
     def test_rate_limit_behavior(self, client):
         """
-        Check for 429.
-        Note: If this fails in CI, ensure the RateLimiter is enabled for 'test' env.
+        Vérifie le code 429.
+        Note : si ce test échoue en CI, vérifier que le RateLimiter est activé pour l'environnement 'test'.
         """
         triggered = False
-        # Limit the loop to avoid hanging the whole suite
+        # Limite la boucle pour éviter de bloquer toute la suite de tests
         for _ in range(30):
-            response = client.get("/health") # Use a lightweight endpoint
+            response = client.get("/health") # Utilise un endpoint léger
             if response.status_code == 429:
                 triggered = True
                 break
 
-        # We don't necessarily 'assert True' here because some test runners
-        # disable middleware, but it's good to log if it's working.
+        # On ne fait pas forcément un 'assert True' ici, car certains exécuteurs de tests
+        # désactivent le middleware, mais il est utile de consigner si cela fonctionne.
         if triggered:
             assert response.status_code == 429
-            assert "too many" in str(response.json()).lower()
+            assert "limite de débit" in str(response.json()).lower()
 
 @pytest.mark.errors
 class TestAuthEdgeCases:
-    """Tests for token tampering and expiration."""
+    """Tests de falsification et d'expiration des jetons."""
 
 
     def test_tampered_token(self, client):
-        """Verify that modifying a JWT signature results in 401."""
+        """Vérifie que la modification de la signature d'un JWT entraîne un code 401."""
         headers = {"Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake.signature"}
         response = client.get("/users/users/me", headers=headers)
         assert response.status_code == 401
 
     def test_missing_auth_header(self, client):
-        """Verify protection on a restricted route."""
+        """Vérifie la protection d'une route restreinte."""
         response = client.get("/users/users/me")
         assert response.status_code == 401

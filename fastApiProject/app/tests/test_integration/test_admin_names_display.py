@@ -1,6 +1,6 @@
 """
-Integration tests for admin names display in organization admins endpoint.
-Tests that prenom and nom fields are properly returned and displayed.
+Tests d'intégration pour l'affichage des noms d'administrateur dans l'endpoint des admins d'organisme.
+Vérifie que les champs prenom et nom sont correctement renvoyés et affichés.
 """
 
 import uuid
@@ -14,15 +14,15 @@ from fastApiProject.app.services.organisme_service import organisme_service
 
 
 class TestAdminNamesDisplay:
-    """Test admin names are properly displayed in the endpoint."""
+    """Teste que les noms d'administrateur sont correctement affichés par l'endpoint."""
 
     def test_get_org_admins_returns_prenom_nom_fields(self, client, doc_tracker, headers_superadmin):
         """
-        Verify that GET /organismes/{org_id}/admins returns admin objects with prenom and nom fields.
+        Vérifie que GET /organismes/{org_id}/admins renvoie des objets admin avec les champs prenom et nom.
         """
         users_crud = UserCRUD()
 
-        # Create admin user for the org with prenom/nom (now required)
+        # Création de l'utilisateur admin pour l'organisme avec prenom/nom (désormais requis)
         unique_email = f"admin.no.names.{uuid.uuid4().hex[:8]}@test.com"
         admin_user = UserCreate(
             email=unique_email,
@@ -37,7 +37,7 @@ class TestAdminNamesDisplay:
         admin_id = str(created_admin["_id"])
         doc_tracker.track("users", ObjectId(admin_id))
 
-        # Create test org
+        # Création de l'organisme de test
         unique_org_name = f"Test Org for Admin Names {uuid.uuid4().hex[:8]}"
         org_data = {
             "nom": unique_org_name,
@@ -51,11 +51,11 @@ class TestAdminNamesDisplay:
         org_id = str(created_org["_id"])
         doc_tracker.track("organismes", created_org["_id"])
 
-        # Link admin to org
+        # Liaison de l'admin à l'organisme
         organisme_service._link_existing_admin(org_id, admin_id)
 
-        # Get org admins endpoint with auth
-        response = client.get(f"/api/organismes/{org_id}/admins", headers=headers_superadmin)
+        # Appel de l'endpoint des admins de l'organisme avec authentification
+        response = client.get(f"/organismes/{org_id}/admins", headers=headers_superadmin)
 
         assert response.status_code == 200
         admins = response.json()
@@ -63,7 +63,7 @@ class TestAdminNamesDisplay:
         assert len(admins) > 0
         first_admin = admins[0]
 
-        # Check that all expected fields are present
+        # Vérifie que tous les champs attendus sont présents
         assert "id" in first_admin or "_id" in first_admin
         assert "email" in first_admin
         assert "prenom" in first_admin
@@ -71,15 +71,15 @@ class TestAdminNamesDisplay:
         assert "is_active" in first_admin
         assert "is_primary" in first_admin
 
-        print(f"Admin response: {first_admin}")
+        print(f"Réponse admin : {first_admin}")
 
     def test_get_org_admins_with_names(self, client, doc_tracker, headers_superadmin):
         """
-        Test that when admins have prenom/nom values, they are returned correctly.
+        Teste que lorsque les admins ont des valeurs prenom/nom, elles sont correctement renvoyées.
         """
         users_crud = UserCRUD()
 
-        # Create admin user WITH prenom and nom
+        # Création de l'utilisateur admin AVEC prenom et nom
         unique_email = f"admin_with_name.{uuid.uuid4().hex[:8]}@test.com"
         admin_user = UserCreate(
             email=unique_email,
@@ -94,7 +94,7 @@ class TestAdminNamesDisplay:
         admin_id = str(created_admin["_id"])
         doc_tracker.track("users", ObjectId(admin_id))
 
-        # Create test org
+        # Création de l'organisme de test
         unique_org_name = f"Test Org for Admin With Names {uuid.uuid4().hex[:8]}"
         org_data = {
             "nom": unique_org_name,
@@ -108,11 +108,11 @@ class TestAdminNamesDisplay:
         org_id = str(created_org["_id"])
         doc_tracker.track("organismes", created_org["_id"])
 
-        # Link admin to org
+        # Liaison de l'admin à l'organisme
         organisme_service._link_existing_admin(org_id, admin_id)
 
-        # Get org admins endpoint with auth
-        response = client.get(f"/api/organismes/{org_id}/admins", headers=headers_superadmin)
+        # Appel de l'endpoint des admins de l'organisme avec authentification
+        response = client.get(f"/organismes/{org_id}/admins", headers=headers_superadmin)
 
         assert response.status_code == 200
         admins = response.json()
@@ -120,8 +120,8 @@ class TestAdminNamesDisplay:
         assert len(admins) > 0
         first_admin = admins[0]
 
-        # Check that prenom and nom are populated
+        # Vérifie que prenom et nom sont bien renseignés
         assert first_admin.get("prenom") == "Jean"
         assert first_admin.get("nom") == "Dupont"
         assert first_admin.get("email") == unique_email
-        print(f"Admin with names: {first_admin}")
+        print(f"Admin avec noms : {first_admin}")

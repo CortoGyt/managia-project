@@ -1,70 +1,82 @@
 """
-Test: Users Matricule Disambiguation - Backend API Validation
+Test : désambiguïsation du matricule des utilisateurs - Validation de l'API backend
 
-Tests that the backend correctly handles users with identical nom+prenom but distinct matricules,
-ensuring no data collision, swapping, or merging occurs across:
+Vérifie que le backend gère correctement des utilisateurs ayant un nom+prénom
+identiques mais des matricules distincts, garantissant l'absence de collision,
+d'échange ou de fusion de données sur :
   - GET /users/management/formaturs
   - GET /users/management/accessible
 
-This validates the precondition for frontend search/display to work correctly.
+Cela valide la précondition nécessaire au bon fonctionnement de la recherche/
+de l'affichage côté front.
 
-Scenario: Two Formateur users both named "Jean Dupont" but with different matricules
-  - User 1: Jean Dupont, matricule="TEST-FO-DUP-001"
-  - User 2: Jean Dupont, matricule="TEST-FO-DUP-002"
+Scénario : deux utilisateurs Formateur nommés tous deux "Jean Dupont" mais avec
+des matricules différents
+  - Utilisateur 1 : Jean Dupont, matricule="TEST-FO-DUP-001"
+  - Utilisateur 2 : Jean Dupont, matricule="TEST-FO-DUP-002"
 """
 
 
 
 class TestFormateursEndpoint:
-    """GET /users/management/formaturs - Formateur role filtering"""
+    """GET /users/management/formaturs - Filtrage par rôle Formateur"""
 
     def test_formaturs_both_users_appear_as_distinct_entries(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert both duplicate-name users appear in /formaturs response as separate entries.
+        Vérifie que les deux utilisateurs au nom identique apparaissent dans la
+        réponse de /formaturs comme des entrées distinctes.
 
-        Validates:
-        - Both users are returned (not silently merged)
-        - Each has distinct _id and email
-        - Response is correctly formatted
+        Valide :
+        - Les deux utilisateurs sont renvoyés (pas fusionnés silencieusement)
+        - Chacun a un _id et un email distincts
+        - La réponse est correctement formatée
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
-        # Use SuperAdmin token to access all formaturs across orgs
+        # Utilise le jeton SuperAdmin pour accéder à tous les formateurs, tous organismes confondus
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
         response = client.get("/users/management/formaturs", headers=headers)
 
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
         users = response.json()
-        assert isinstance(users, list), "Response should be list of users"
+        assert isinstance(users, list), "La réponse devrait être une liste d'utilisateurs"
 
-        # Find our two test users by email
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        # Recherche de nos deux utilisateurs de test par email
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
-        assert user1_resp is not None, f"User 1 (email={user1_doc['email']}) not found in response"
-        assert user2_resp is not None, f"User 2 (email={user2_doc['email']}) not found in response"
+        assert user1_resp is not None, f"Utilisateur 1 (email={user1_doc['email']}) introuvable dans la réponse"
+        assert user2_resp is not None, f"Utilisateur 2 (email={user2_doc['email']}) introuvable dans la réponse"
 
-        # Verify they are distinct (different _id)
-        assert user1_resp["id"] != user2_resp["id"], "Users should have different IDs despite same name"
+        # Vérifie qu'ils sont distincts (_id différent)
+        assert user1_resp["id"] != user2_resp["id"], "Les utilisateurs devraient avoir des ID différents malgré le même nom"
 
-        print("\n[OK] Both users appear as distinct entries in /formaturs response")
-        print(f"   User 1 ID: {user1_resp['id']}")
-        print(f"   User 2 ID: {user2_resp['id']}")
+        print("\n[OK] Les deux utilisateurs apparaissent comme des entrées distinctes dans la réponse de /formaturs")
+        print(f"   ID utilisateur 1 : {user1_resp['id']}")
+        print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
     def test_formaturs_matricule_correctly_attributed_per_user(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert each user has the correct matricule (not swapped, merged, or missing).
+        Vérifie que chaque utilisateur a le bon matricule (ni échangé, ni fusionné, ni manquant).
 
-        Validates:
-        - User 1 has matricule="TEST-FO-DUP-001"
-        - User 2 has matricule="TEST-FO-DUP-002"
-        - Both matricules are present (not null/missing)
+        Valide :
+        - L'utilisateur 1 a le matricule="TEST-FO-DUP-001"
+        - L'utilisateur 2 a le matricule="TEST-FO-DUP-002"
+        - Les deux matricules sont présents (ni nuls, ni manquants)
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
@@ -75,37 +87,45 @@ class TestFormateursEndpoint:
 
         users = response.json()
 
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
-        # Assert both found
+        # Vérifie que les deux ont été trouvés
         assert user1_resp is not None and user2_resp is not None
 
-        # Assert correct matricules
+        # Vérifie les matricules corrects
         assert user1_resp["matricule"] == user1_doc["matricule"], \
-            f"User 1 matricule mismatch: expected '{user1_doc['matricule']}', got '{user1_resp.get('matricule')}'"
+            f"Matricule de l'utilisateur 1 incohérent : attendu '{user1_doc['matricule']}', obtenu '{user1_resp.get('matricule')}'"
 
         assert user2_resp["matricule"] == user2_doc["matricule"], \
-            f"User 2 matricule mismatch: expected '{user2_doc['matricule']}', got '{user2_resp.get('matricule')}'"
+            f"Matricule de l'utilisateur 2 incohérent : attendu '{user2_doc['matricule']}', obtenu '{user2_resp.get('matricule')}'"
 
-        # Assert neither is null/missing
-        assert user1_resp["matricule"] is not None, "User 1 matricule should not be null"
-        assert user2_resp["matricule"] is not None, "User 2 matricule should not be null"
+        # Vérifie qu'aucun n'est nul/manquant
+        assert user1_resp["matricule"] is not None, "Le matricule de l'utilisateur 1 ne devrait pas être nul"
+        assert user2_resp["matricule"] is not None, "Le matricule de l'utilisateur 2 ne devrait pas être nul"
 
-        print("\n[OK] Matricules correctly attributed per user in /formaturs:")
-        print(f"   User 1 ({user1_resp['email']}): matricule={user1_resp['matricule']}")
-        print(f"   User 2 ({user2_resp['email']}): matricule={user2_resp['matricule']}")
+        print("\n[OK] Matricules correctement attribués par utilisateur dans /formaturs :")
+        print(f"   Utilisateur 1 ({user1_resp['email']}) : matricule={user1_resp['matricule']}")
+        print(f"   Utilisateur 2 ({user2_resp['email']}) : matricule={user2_resp['matricule']}")
 
     def test_formaturs_both_have_duplicate_name(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Confirm the duplicate-name scenario is actually in the data:
-        both users have nom="Dupont" and prenom="Jean".
+        Confirme que le scénario de nom en doublon est bien présent dans les données :
+        les deux utilisateurs ont nom="Dupont" et prenom="Jean".
 
-        Validates:
-        - Fixture correctly created identical name scenario
-        - Endpoint returns these name fields intact
+        Valide :
+        - La fixture a correctement créé le scénario de nom identique
+        - L'endpoint renvoie ces champs de nom intacts
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
@@ -116,83 +136,100 @@ class TestFormateursEndpoint:
 
         users = response.json()
 
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
         assert user1_resp is not None and user2_resp is not None
 
-        # Assert identical names
-        assert user1_resp["nom"] == user1_doc["nom"], "User 1 nom mismatch"
-        assert user1_resp["prenom"] == user1_doc["prenom"], "User 1 prenom mismatch"
+        # Vérifie les noms identiques
+        assert user1_resp["nom"] == user1_doc["nom"], "Incohérence sur le nom de l'utilisateur 1"
+        assert user1_resp["prenom"] == user1_doc["prenom"], "Incohérence sur le prénom de l'utilisateur 1"
 
-        assert user2_resp["nom"] == user2_doc["nom"], "User 2 nom mismatch"
-        assert user2_resp["prenom"] == user2_doc["prenom"], "User 2 prenom mismatch"
+        assert user2_resp["nom"] == user2_doc["nom"], "Incohérence sur le nom de l'utilisateur 2"
+        assert user2_resp["prenom"] == user2_doc["prenom"], "Incohérence sur le prénom de l'utilisateur 2"
 
-        # Confirm they are identical
-        assert user1_resp["nom"] == user2_resp["nom"], "Users should have identical nom"
-        assert user1_resp["prenom"] == user2_resp["prenom"], "Users should have identical prenom"
+        # Confirme qu'ils sont identiques
+        assert user1_resp["nom"] == user2_resp["nom"], "Les utilisateurs devraient avoir un nom identique"
+        assert user1_resp["prenom"] == user2_resp["prenom"], "Les utilisateurs devraient avoir un prénom identique"
 
-        print("\n[OK] Both users have identical nom/prenom (confirming duplicate-name scenario):")
-        print(f"   User 1: {user1_resp['prenom']} {user1_resp['nom']}")
-        print(f"   User 2: {user2_resp['prenom']} {user2_resp['nom']}")
+        print("\n[OK] Les deux utilisateurs ont un nom/prénom identiques (confirmant le scénario de nom en doublon) :")
+        print(f"   Utilisateur 1 : {user1_resp['prenom']} {user1_resp['nom']}")
+        print(f"   Utilisateur 2 : {user2_resp['prenom']} {user2_resp['nom']}")
 
 
 class TestAccessibleUsersEndpoint:
-    """GET /users/management/accessible - Accessible users for current user's org/group"""
+    """GET /users/management/accessible - Utilisateurs accessibles pour l'organisme/le groupe de l'utilisateur courant"""
 
     def test_accessible_both_users_appear_as_distinct_entries(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert both duplicate-name users appear in /management/accessible as separate entries.
+        Vérifie que les deux utilisateurs au nom identique apparaissent dans
+        /management/accessible comme des entrées distinctes.
 
-        Validates:
-        - Both users are returned (not merged)
-        - Each has distinct _id and email
-        - Response includes enhanced fields (organism_name, group_names)
+        Valide :
+        - Les deux utilisateurs sont renvoyés (pas fusionnés)
+        - Chacun a un _id et un email distincts
+        - La réponse inclut les champs enrichis (organism_name, group_names)
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
-        # Use Admin token (can access users in their own org)
+        # Utilise le jeton Admin (peut accéder aux utilisateurs de son propre organisme)
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         response = client.get("/users/management/accessible", headers=headers)
 
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
         users = response.json()
-        assert isinstance(users, list), "Response should be list of users"
+        assert isinstance(users, list), "La réponse devrait être une liste d'utilisateurs"
 
-        # Find our two test users by email
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        # Recherche de nos deux utilisateurs de test par email
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
-        assert user1_resp is not None, "User 1 not found in /accessible response"
-        assert user2_resp is not None, "User 2 not found in /accessible response"
+        assert user1_resp is not None, "Utilisateur 1 introuvable dans la réponse de /accessible"
+        assert user2_resp is not None, "Utilisateur 2 introuvable dans la réponse de /accessible"
 
-        # Verify they are distinct (different _id)
-        assert user1_resp["id"] != user2_resp["id"], "Users should have different IDs despite same name"
+        # Vérifie qu'ils sont distincts (_id différent)
+        assert user1_resp["id"] != user2_resp["id"], "Les utilisateurs devraient avoir des ID différents malgré le même nom"
 
-        # Verify enhanced fields exist
-        assert "organism_name" in user1_resp, "Should include organism_name"
-        assert "group_names" in user1_resp, "Should include group_names"
-        assert "organism_name" in user2_resp, "Should include organism_name"
-        assert "group_names" in user2_resp, "Should include group_names"
+        # Vérifie la présence des champs enrichis
+        assert "organism_name" in user1_resp, "Devrait inclure organism_name"
+        assert "group_names" in user1_resp, "Devrait inclure group_names"
+        assert "organism_name" in user2_resp, "Devrait inclure organism_name"
+        assert "group_names" in user2_resp, "Devrait inclure group_names"
 
-        print("\n[OK] Both users appear as distinct entries in /accessible response")
-        print(f"   User 1 ID: {user1_resp['id']}")
-        print(f"   User 2 ID: {user2_resp['id']}")
+        print("\n[OK] Les deux utilisateurs apparaissent comme des entrées distinctes dans la réponse de /accessible")
+        print(f"   ID utilisateur 1 : {user1_resp['id']}")
+        print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
     def test_accessible_matricule_correctly_attributed_per_user(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert each user in /accessible has the correct matricule (not swapped or merged).
+        Vérifie que chaque utilisateur de /accessible a le bon matricule (ni échangé, ni fusionné).
 
-        Validates:
-        - User 1 has correct matricule from fixture
-        - User 2 has correct matricule from fixture
-        - Neither is null/missing/swapped
+        Valide :
+        - L'utilisateur 1 a le bon matricule de la fixture
+        - L'utilisateur 2 a le bon matricule de la fixture
+        - Aucun n'est nul/manquant/échangé
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
@@ -203,38 +240,48 @@ class TestAccessibleUsersEndpoint:
 
         users = response.json()
 
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
         assert user1_resp is not None and user2_resp is not None
 
-        # Assert correct matricules
+        # Vérifie les matricules corrects
         assert user1_resp["matricule"] == user1_doc["matricule"], \
-            f"User 1 matricule mismatch: expected '{user1_doc['matricule']}', got '{user1_resp.get('matricule')}'"
+            f"Matricule de l'utilisateur 1 incohérent : attendu '{user1_doc['matricule']}', obtenu '{user1_resp.get('matricule')}'"
 
         assert user2_resp["matricule"] == user2_doc["matricule"], \
-            f"User 2 matricule mismatch: expected '{user2_doc['matricule']}', got '{user2_resp.get('matricule')}'"
+            f"Matricule de l'utilisateur 2 incohérent : attendu '{user2_doc['matricule']}', obtenu '{user2_resp.get('matricule')}'"
 
-        # Assert neither is null/missing
-        assert user1_resp["matricule"] is not None, "User 1 matricule should not be null"
-        assert user2_resp["matricule"] is not None, "User 2 matricule should not be null"
+        # Vérifie qu'aucun n'est nul/manquant
+        assert user1_resp["matricule"] is not None, "Le matricule de l'utilisateur 1 ne devrait pas être nul"
+        assert user2_resp["matricule"] is not None, "Le matricule de l'utilisateur 2 ne devrait pas être nul"
 
-        print("\n[OK] Matricules correctly attributed per user in /accessible:")
-        print(f"   User 1 ({user1_resp['email']}): matricule={user1_resp['matricule']}")
-        print(f"   User 2 ({user2_resp['email']}): matricule={user2_resp['matricule']}")
+        print("\n[OK] Matricules correctement attribués par utilisateur dans /accessible :")
+        print(f"   Utilisateur 1 ({user1_resp['email']}) : matricule={user1_resp['matricule']}")
+        print(f"   Utilisateur 2 ({user2_resp['email']}) : matricule={user2_resp['matricule']}")
 
     def test_accessible_backend_returns_both_distinctly_precondition_for_frontend_search(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Confirm backend returns both users distinctly, validating the precondition for
-        frontend client-side search/filtering to work correctly.
+        Confirme que le backend renvoie les deux utilisateurs distinctement, validant
+        la précondition nécessaire à la recherche/au filtrage côté client sur le front.
 
-        NOTE: This test does NOT simulate frontend search logic (which filters on email, nom, prenom, matricule).
-        It only validates that the backend returns both users as separate entries, which is the
-        prerequisite for any frontend search to work at all.
+        NOTE : ce test ne simule PAS la logique de recherche du front (qui filtre sur
+        email, nom, prenom, matricule). Il vérifie seulement que le backend renvoie les
+        deux utilisateurs comme des entrées séparées, ce qui est le prérequis pour que
+        toute recherche côté front puisse fonctionner.
 
-        If the backend merges/loses one user, no client-side search can recover it.
+        Si le backend fusionne/perd un utilisateur, aucune recherche côté client ne peut
+        le récupérer.
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
@@ -245,36 +292,38 @@ class TestAccessibleUsersEndpoint:
 
         users = response.json()
 
-        # Count how many of our test users appear
-        matching_users = [
-            u for u in users
-            if u["email"] in [user1_doc["email"], user2_doc["email"]]
-        ]
+        # Compte combien de nos utilisateurs de test apparaissent
+        matching_users = []
+        for u in users:
+            if u["email"] in [user1_doc["email"], user2_doc["email"]]:
+                matching_users.append(u)
 
         assert len(matching_users) == 2, \
-            f"Expected exactly 2 matching users, got {len(matching_users)}. " \
-            f"Backend must return both distinctly for frontend search to work."
+            f"Exactement 2 utilisateurs correspondants attendus, {len(matching_users)} obtenus. " \
+            f"Le backend doit renvoyer les deux distinctement pour que la recherche côté front fonctionne."
 
-        # Verify they have different emails (distinct records)
-        emails = {u["email"] for u in matching_users}
-        assert len(emails) == 2, "Users should have different emails"
+        # Vérifie qu'ils ont des emails différents (enregistrements distincts)
+        emails = set()
+        for u in matching_users:
+            emails.add(u["email"])
+        assert len(emails) == 2, "Les utilisateurs devraient avoir des emails différents"
 
-        print("\n[OK] Backend returns both users distinctly (precondition for frontend search):")
-        print(f"   Found {len(matching_users)} users")
-        print(f"   Distinct emails: {emails}")
+        print("\n[OK] Le backend renvoie les deux utilisateurs distinctement (précondition pour la recherche côté front) :")
+        print(f"   {len(matching_users)} utilisateurs trouvés")
+        print(f"   Emails distincts : {emails}")
 
 
 class TestMatriculeDataIntegrity:
-    """Explicit no data collision test - validates data is never lost/merged"""
+    """Test explicite d'absence de collision de données - vérifie qu'aucune donnée n'est jamais perdue/fusionnée"""
 
     def test_both_users_have_distinct_ids_despite_identical_names(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert that despite identical nom+prenom, each user has a distinct _id.
+        Vérifie que malgré un nom+prénom identiques, chaque utilisateur a un _id distinct.
 
-        This validates that MongoDB ObjectIds are correctly preserved and returned,
-        i.e., no accidental merging or de-duplication by name is happening server-side.
+        Cela valide que les ObjectId MongoDB sont correctement préservés et renvoyés,
+        c'est-à-dire qu'aucune fusion ou déduplication accidentelle par nom n'a lieu côté serveur.
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
@@ -285,44 +334,52 @@ class TestMatriculeDataIntegrity:
 
         users = response.json()
 
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
         assert user1_resp is not None and user2_resp is not None
 
-        # Get fixture data (as strings for comparison)
+        # Récupère les données de la fixture (en chaînes pour comparaison)
         user1_fixture_id = str(user1_doc["_id"])
         user2_fixture_id = str(user2_doc["_id"])
 
-        # Assert API returns the correct IDs for each user
+        # Vérifie que l'API renvoie les bons ID pour chaque utilisateur
         assert user1_resp["id"] == user1_fixture_id, \
-            f"User 1 ID mismatch: expected {user1_fixture_id}, got {user1_resp['id']}"
+            f"ID de l'utilisateur 1 incohérent : attendu {user1_fixture_id}, obtenu {user1_resp['id']}"
         assert user2_resp["id"] == user2_fixture_id, \
-            f"User 2 ID mismatch: expected {user2_fixture_id}, got {user2_resp['id']}"
+            f"ID de l'utilisateur 2 incohérent : attendu {user2_fixture_id}, obtenu {user2_resp['id']}"
 
-        # Assert they are different
-        assert user1_fixture_id != user2_fixture_id, "Fixture should create distinct IDs"
-        assert user1_resp["id"] != user2_resp["id"], "API should return distinct IDs"
+        # Vérifie qu'ils sont différents
+        assert user1_fixture_id != user2_fixture_id, "La fixture devrait créer des ID distincts"
+        assert user1_resp["id"] != user2_resp["id"], "L'API devrait renvoyer des ID distincts"
 
-        print("\n[SUCCESS] Both users have distinct _id values despite identical names:")
-        print(f"   User 1 ID: {user1_resp['id']}")
-        print(f"   User 2 ID: {user2_resp['id']}")
+        print("\n[SUCCÈS] Les deux utilisateurs ont des valeurs _id distinctes malgré des noms identiques :")
+        print(f"   ID utilisateur 1 : {user1_resp['id']}")
+        print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
     def test_matricule_never_null_missing_for_either_user(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert that matricule is never null/missing for either user.
+        Vérifie que le matricule n'est jamais nul/manquant pour l'un ou l'autre utilisateur.
 
-        A common bug pattern would be:
-        - One user's matricule is correct
-        - The other user's matricule is null/missing (lost during fetching/serialization)
+        Un schéma de bug courant serait :
+        - Le matricule d'un utilisateur est correct
+        - Le matricule de l'autre est nul/manquant (perdu pendant la récupération/sérialisation)
 
-        This test validates that both are present and non-null.
+        Ce test vérifie que les deux sont présents et non nuls.
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
-        # Test both endpoints
+        # Teste les deux endpoints
         for endpoint_name, endpoint_path, role_key in [
             ("formaturs", "/users/management/formaturs", "superadmin"),
             ("accessible", "/users/management/accessible", "admin"),
@@ -330,36 +387,44 @@ class TestMatriculeDataIntegrity:
             headers = {"Authorization": f"Bearer {login_tokens[role_key]}"}
 
             response = client.get(endpoint_path, headers=headers)
-            assert response.status_code == 200, f"{endpoint_name} returned {response.status_code}"
+            assert response.status_code == 200, f"{endpoint_name} a renvoyé {response.status_code}"
 
             users = response.json()
 
-            user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-            user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+            user1_resp = None
+            for u in users:
+                if u["email"] == user1_doc["email"]:
+                    user1_resp = u
+                    break
+            user2_resp = None
+            for u in users:
+                if u["email"] == user2_doc["email"]:
+                    user2_resp = u
+                    break
 
-            assert user1_resp is not None, f"User 1 not found in {endpoint_name}"
-            assert user2_resp is not None, f"User 2 not found in {endpoint_name}"
+            assert user1_resp is not None, f"Utilisateur 1 introuvable dans {endpoint_name}"
+            assert user2_resp is not None, f"Utilisateur 2 introuvable dans {endpoint_name}"
 
-            # Assert matricule field exists and is not null
-            assert "matricule" in user1_resp, f"User 1 missing 'matricule' field in {endpoint_name}"
-            assert "matricule" in user2_resp, f"User 2 missing 'matricule' field in {endpoint_name}"
+            # Vérifie que le champ matricule existe et n'est pas nul
+            assert "matricule" in user1_resp, f"Champ 'matricule' manquant pour l'utilisateur 1 dans {endpoint_name}"
+            assert "matricule" in user2_resp, f"Champ 'matricule' manquant pour l'utilisateur 2 dans {endpoint_name}"
 
-            assert user1_resp["matricule"] is not None, f"User 1 matricule is null in {endpoint_name}"
-            assert user2_resp["matricule"] is not None, f"User 2 matricule is null in {endpoint_name}"
+            assert user1_resp["matricule"] is not None, f"Le matricule de l'utilisateur 1 est nul dans {endpoint_name}"
+            assert user2_resp["matricule"] is not None, f"Le matricule de l'utilisateur 2 est nul dans {endpoint_name}"
 
-            print(f"\n[SUCCESS] {endpoint_name} endpoint: both matricules present (not null/missing)")
-            print(f"   User 1 matricule: {user1_resp['matricule']}")
-            print(f"   User 2 matricule: {user2_resp['matricule']}")
+            print(f"\n[SUCCÈS] Endpoint {endpoint_name} : les deux matricules sont présents (ni nuls, ni manquants)")
+            print(f"   Matricule utilisateur 1 : {user1_resp['matricule']}")
+            print(f"   Matricule utilisateur 2 : {user2_resp['matricule']}")
 
     def test_matricule_never_swapped_between_users(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
-        Assert that matricules are not swapped between users (a subtle but serious bug).
+        Vérifie que les matricules ne sont pas échangés entre utilisateurs (un bug subtil mais sérieux).
 
-        Validates:
-        - Each user has their OWN matricule, not the other user's
-        - Specifically: email-to-matricule mapping is preserved
+        Valide :
+        - Chaque utilisateur a SON PROPRE matricule, pas celui de l'autre
+        - Plus précisément : l'association email → matricule est préservée
         """
         user1_doc, user2_doc = matricule_disambiguation_users
 
@@ -370,8 +435,16 @@ class TestMatriculeDataIntegrity:
 
         users = response.json()
 
-        user1_resp = next((u for u in users if u["email"] == user1_doc["email"]), None)
-        user2_resp = next((u for u in users if u["email"] == user2_doc["email"]), None)
+        user1_resp = None
+        for u in users:
+            if u["email"] == user1_doc["email"]:
+                user1_resp = u
+                break
+        user2_resp = None
+        for u in users:
+            if u["email"] == user2_doc["email"]:
+                user2_resp = u
+                break
 
         assert user1_resp is not None and user2_resp is not None
 
@@ -380,18 +453,18 @@ class TestMatriculeDataIntegrity:
         fixture_user2_email = user2_doc["email"]
         fixture_user2_matricule = user2_doc["matricule"]
 
-        # Assert no swap: User 1's response has User 1's matricule, not User 2's
+        # Vérifie l'absence d'échange : la réponse de l'utilisateur 1 a bien le matricule de l'utilisateur 1, pas celui de l'utilisateur 2
         assert user1_resp["matricule"] == fixture_user1_matricule, \
-            f"User 1 matricule swapped: expected {fixture_user1_matricule}, got {user1_resp['matricule']}"
+            f"Matricule de l'utilisateur 1 échangé : attendu {fixture_user1_matricule}, obtenu {user1_resp['matricule']}"
         assert user1_resp["matricule"] != fixture_user2_matricule, \
-            f"User 1 has User 2's matricule! Expected {fixture_user1_matricule}, got {user1_resp['matricule']}"
+            f"L'utilisateur 1 a le matricule de l'utilisateur 2 ! Attendu {fixture_user1_matricule}, obtenu {user1_resp['matricule']}"
 
-        # Assert no swap: User 2's response has User 2's matricule, not User 1's
+        # Vérifie l'absence d'échange : la réponse de l'utilisateur 2 a bien le matricule de l'utilisateur 2, pas celui de l'utilisateur 1
         assert user2_resp["matricule"] == fixture_user2_matricule, \
-            f"User 2 matricule swapped: expected {fixture_user2_matricule}, got {user2_resp['matricule']}"
+            f"Matricule de l'utilisateur 2 échangé : attendu {fixture_user2_matricule}, obtenu {user2_resp['matricule']}"
         assert user2_resp["matricule"] != fixture_user1_matricule, \
-            f"User 2 has User 1's matricule! Expected {fixture_user2_matricule}, got {user2_resp['matricule']}"
+            f"L'utilisateur 2 a le matricule de l'utilisateur 1 ! Attendu {fixture_user2_matricule}, obtenu {user2_resp['matricule']}"
 
-        print("\n[SUCCESS] Matricules are not swapped between users:")
+        print("\n[SUCCÈS] Les matricules ne sont pas échangés entre utilisateurs :")
         print(f"   {fixture_user1_email} → {user1_resp['matricule']} [OK]")
         print(f"   {fixture_user2_email} → {user2_resp['matricule']} [OK]")

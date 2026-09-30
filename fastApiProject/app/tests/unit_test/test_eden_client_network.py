@@ -41,10 +41,10 @@ class EdenAIClient:
                             result["cost"] = 0.0
                         return result
 
-                    logger.warning(f"EdenAI Error {response.status_code} on attempt {attempt + 1}")
+                    logger.warning(f"Erreur EdenAI {response.status_code} à la tentative {attempt + 1}")
 
             except (httpx.RequestError, httpx.TimeoutException) as e:
-                logger.error(f"Network error on attempt {attempt + 1}: {e}")
+                logger.error(f"Erreur réseau à la tentative {attempt + 1} : {e}")
 
                 # Si c'est le dernier essai, on sort de la boucle pour lever l'erreur
                 if attempt == self.max_retries - 1:

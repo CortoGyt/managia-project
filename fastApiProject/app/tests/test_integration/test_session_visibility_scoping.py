@@ -1,24 +1,24 @@
 """
-Phase 1-SCOPING: Role-based Session Visibility Tests
+Tests de contrôle d'accès différencié selon les rôles utilisateur :
+- SuperAdmin : accès sans restriction
+- Admin : accès cloisonné par organisme
+- Formateur : cloisonnement personnel par formateur_id
+- Formé : cloisonnement par appartenance à un groupe
 
-Tests for differential access control across user roles:
-- SuperAdmin: unrestricted access
-- Admin: organization-scoped access
-- Formateur: personal formateur_id scoping
-- Formé: group membership scoping
-
-VERIFICATION MATRIX:
-[OK] SuperAdmin sees all sessions across orgs
-[OK] Admin sees only their org's sessions
-[OK] Formateur sees only their assigned sessions
-[OK] Formé sees only group membership sessions
-[OK] Direct fetch out-of-scope → 404
-[OK] SessionDisplay legacy fields (optional formateur_id, end_time) still work
+MATRICE DE VÉRIFICATION :
+[OK] Le SuperAdmin voit toutes les sessions, tous organismes confondus
+[OK] L'Admin ne voit que les sessions de son organisme
+[OK] Le Formateur ne voit que ses sessions assignées
+[OK] Le Formé ne voit que les sessions liées à son appartenance de groupe
+[OK] Une récupération directe hors périmètre → 404
+[OK] Les champs historiques de SessionDisplay (formateur_id, end_time optionnels) fonctionnent toujours
 """
 
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from app.auth.oauth2 import create_session_token
 from bson import ObjectId
 
 from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
@@ -27,22 +27,22 @@ from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 @pytest.fixture
 def setup_multi_org_sessions(mongo_access, doc_tracker):
     """
-    Create multi-org, multi-formateur test data for visibility verification.
+    Crée des données de test multi-organismes et multi-formateurs pour vérifier la visibilité.
 
-    Session layout:
-    - ORG_A (test org):
-      - Session A1: formateur_1, group_A
-      - Session A2: formateur_2, group_A
-    - ORG_B (new org):
-      - Session B1: formateur_3, group_B
-    - ORG_C (new org):
-      - Session C1: formateur_1 (cross-org), group_C
+    Structure des sessions :
+    - ORG_A (organisme de test) :
+      - Session A1 : formateur_1, group_A
+      - Session A2 : formateur_2, group_A
+    - ORG_B (nouvel organisme) :
+      - Session B1 : formateur_3, group_B
+    - ORG_C (nouvel organisme) :
+      - Session C1 : formateur_1 (inter-organismes), group_C
 
-    This tests that:
-    - Admin of ORG_A cannot see B or C
-    - Formateur_1 only sees A1 (not B1 or C1 even though they own them)
-    - Formé in group_A sees A1, A2
-    - Formé in group_B sees B1
+    Ce test vérifie que :
+    - L'Admin d'ORG_A ne peut voir ni B ni C
+    - Formateur_1 ne voit que A1 (pas B1 ni C1, même s'il en est propriétaire)
+    - Le Formé du group_A voit A1, A2
+    - Le Formé du group_B voit B1
     """
     mongo = mongo_access
     created_docs = {
@@ -53,7 +53,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
     }
 
     try:
-        # 1. Create second and third organizations
+        # 1. Création des deuxième et troisième organismes
         org_b_id = ObjectId()
         org_c_id = ObjectId()
 
@@ -83,37 +83,37 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         doc_tracker.track("organismes", org_c_id)
         created_docs["orgs"].extend([org_b_id, org_c_id])
 
-        # 2. Create test users for each org
-        # Formateur for org_a (already exists as test.formateur@test.com)
+        # 2. Création des utilisateurs de test pour chaque organisme
+        # Formateur pour org_a (existe déjà en tant que test.formateur@test.com)
         formateur_1_email = "test.formateur@test.com"
         formateur_1_doc = mongo.users_collection.find_one({"email": formateur_1_email})
         formateur_1_id = str(formateur_1_doc["_id"])
 
-        # Formateur for org_b (new)
+        # Formateur pour org_b (nouveau)
         formateur_2_id = ObjectId()
         formateur_2_email = "test.formateur2@test.org"
         mongo.users_collection.insert_one({
             "_id": formateur_2_id,
             "email": formateur_2_email,
-            "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
+            "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
             "is_active": True,
             "nom": "Test",
             "prenom": "Formateur2",
             "roles": ["Formateur"],
-            "organism_id": ID_ORG_TEST,  # Still org_a
+            "organism_id": ID_ORG_TEST,  # Toujours org_a
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("users", formateur_2_id)
         created_docs["users"].append({"email": formateur_2_email, "id": formateur_2_id})
 
-        # Formateur for org_b
+        # Formateur pour org_b
         formateur_3_id = ObjectId()
         formateur_3_email = "test.formateur3@test.org"
         mongo.users_collection.insert_one({
             "_id": formateur_3_id,
             "email": formateur_3_email,
-            "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
+            "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
             "is_active": True,
             "nom": "Test",
             "prenom": "Formateur3",
@@ -125,13 +125,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         doc_tracker.track("users", formateur_3_id)
         created_docs["users"].append({"email": formateur_3_email, "id": formateur_3_id})
 
-        # Admin for org_b
+        # Admin pour org_b
         admin_b_id = ObjectId()
         admin_b_email = "test.admin.b@test.org"
         mongo.users_collection.insert_one({
             "_id": admin_b_id,
             "email": admin_b_email,
-            "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
+            "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
             "is_active": True,
             "nom": "Test",
             "prenom": "AdminB",
@@ -143,13 +143,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         doc_tracker.track("users", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
-        # Formé user for group_a
+        # Utilisateur Formé pour group_a
         forme_a_id = ObjectId()
         forme_a_email = "test.forme.a@test.org"
         mongo.users_collection.insert_one({
             "_id": forme_a_id,
             "email": forme_a_email,
-            "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
+            "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
             "is_active": True,
             "nom": "Test",
             "prenom": "FormeA",
@@ -161,13 +161,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         doc_tracker.track("users", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
-        # Formé user for group_b
+        # Utilisateur Formé pour group_b
         forme_b_id = ObjectId()
         forme_b_email = "test.forme.b@test.org"
         mongo.users_collection.insert_one({
             "_id": forme_b_id,
             "email": forme_b_email,
-            "hashed_password": "hashed",  # pragma: allowlist secret (test fixture)
+            "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
             "is_active": True,
             "nom": "Test",
             "prenom": "FormeB",
@@ -179,22 +179,22 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         doc_tracker.track("users", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
-        # 3. Create groups with members
+        # 3. Création des groupes avec leurs membres
         group_a_id = ID_GROUPE_TEST
         group_b_id = ObjectId()
         group_c_id = ObjectId()
 
-        # group_a already exists, update with members
+        # group_a existe déjà, mise à jour avec les membres
         mongo.group_collection.update_one(
             {"_id": group_a_id},
             {"$set": {
-                "membres": [str(forme_a_id)],  # forme_a is member
+                "membres": [str(forme_a_id)],  # forme_a est membre
                 "organization_id": ID_ORG_TEST,
             }},
             upsert=True
         )
 
-        # Create group_b with forme_b as member
+        # Création de group_b avec forme_b comme membre
         mongo.group_collection.insert_one({
             "_id": group_b_id,
             "name": "test-group-b",
@@ -205,18 +205,18 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         doc_tracker.track("group", group_b_id)
         created_docs["groups"].append(group_b_id)
 
-        # Create group_c (cross-org test)
+        # Création de group_c (test inter-organismes)
         mongo.group_collection.insert_one({
             "_id": group_c_id,
             "name": "test-group-c",
             "organization_id": org_c_id,
-            "membres": [str(forme_a_id)],  # forme_a crosses to group_c
+            "membres": [str(forme_a_id)],  # forme_a traverse jusqu'à group_c
             "created_at": datetime.now(timezone.utc)
         })
         doc_tracker.track("group", group_c_id)
         created_docs["groups"].append(group_c_id)
 
-        # 4. Create sessions
+        # 4. Création des sessions
         start_time = datetime(2025, 3, 1, 9, 0, 0, tzinfo=timezone.utc)
         end_time = start_time + timedelta(hours=2)
 
@@ -282,7 +282,10 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         mongo.sessions_collection.insert_many(sessions)
         for session in sessions:
             doc_tracker.track("sessions", session["_id"])
-        created_docs["sessions"].extend([s["_id"] for s in sessions])
+        session_ids = []
+        for s in sessions:
+            session_ids.append(s["_id"])
+        created_docs["sessions"].extend(session_ids)
 
         yield {
             "orgs": {
@@ -312,24 +315,24 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         }
 
     except Exception as e:
-        # If anything goes wrong during setup, log it but don't fail the fixture
-        # doc_tracker cleanup will still work to remove any partially-created docs
-        import sys
-        print(f"Error in setup_multi_org_sessions: {e}", file=sys.stderr)
+        # Si quelque chose échoue pendant la préparation, on journalise mais on ne fait
+        # pas échouer la fixture. Le nettoyage de doc_tracker fonctionnera quand même pour
+        # supprimer les documents partiellement créés.
+        print(f"Erreur dans setup_multi_org_sessions : {e}", file=sys.stderr)
         raise
 
 
 @pytest.mark.sessions
 class TestSessionVisibilityScoping:
     """
-    Comprehensive tests for Phase 1-SCOPING role-based session visibility.
+    Tests complets pour la visibilité des sessions basée sur les rôles (Phase 1-SCOPING).
     """
 
     def test_superadmin_sees_all_sessions_across_orgs(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: SuperAdmin can see all 4 sessions (A1, A2, B1, C1) across all orgs.
+        VÉRIFICATION : le SuperAdmin peut voir les 4 sessions (A1, A2, B1, C1), tous organismes confondus.
         """
         superadmin_token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {superadmin_token}"}
@@ -338,13 +341,15 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 200
         sessions = response.json()
 
-        # Track all returned sessions for cleanup
+        # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
                 doc_tracker.track("sessions", session["_id"])
 
-        # Should have at least our 4 test sessions (may have others from other tests)
-        session_names = {s["session_name"] for s in sessions}
+        # Devrait avoir au moins nos 4 sessions de test (peut en avoir d'autres provenant d'autres tests)
+        session_names = set()
+        for s in sessions:
+            session_names.add(s["session_name"])
         expected = {
             "Session A1 (formateur_1, org_a)",
             "Session A2 (formateur_2, org_a)",
@@ -352,13 +357,13 @@ class TestSessionVisibilityScoping:
             "Session C1 (formateur_1, org_c)",
         }
         assert expected.issubset(session_names), \
-            f"SuperAdmin should see all sessions. Got: {session_names}"
+            f"Le SuperAdmin devrait voir toutes les sessions. Obtenu : {session_names}"
 
     def test_admin_sees_only_their_org_sessions(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: Admin of org_a sees only A1, A2 (not B1 or C1).
+        VÉRIFICATION : l'Admin d'org_a ne voit que A1, A2 (pas B1 ni C1).
         """
         admin_a_token = login_tokens["admin"]  # test.admin@test.com → org_a
         headers = {"Authorization": f"Bearer {admin_a_token}"}
@@ -367,18 +372,20 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 200
         sessions = response.json()
 
-        # Track all returned sessions for cleanup
+        # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
                 doc_tracker.track("sessions", session["_id"])
 
-        session_names = {s["session_name"] for s in sessions}
+        session_names = set()
+        for s in sessions:
+            session_names.add(s["session_name"])
 
-        # Should see A1, A2
+        # Devrait voir A1, A2
         assert "Session A1 (formateur_1, org_a)" in session_names
         assert "Session A2 (formateur_2, org_a)" in session_names
 
-        # Should NOT see B1, C1 (different orgs)
+        # Ne devrait PAS voir B1, C1 (organismes différents)
         assert "Session B1 (formateur_3, org_b)" not in session_names
         assert "Session C1 (formateur_1, org_c)" not in session_names
 
@@ -386,17 +393,16 @@ class TestSessionVisibilityScoping:
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: Formateur sees only sessions where formateur_id == their user_id.
-        - Formateur_1 sees A1 and C1 (both assigned to formateur_1)
-        - Formateur_1 does NOT see A2 (assigned to formateur_2) or B1 (assigned to formateur_3)
-        - Formateur visibility is PERSONAL (formateur_id == user.id), not org-scoped
+        VÉRIFICATION : le Formateur ne voit que les sessions où formateur_id == son user_id.
+        - Formateur_1 voit A1 et C1 (toutes deux assignées à formateur_1)
+        - Formateur_1 ne voit PAS A2 (assignée à formateur_2) ni B1 (assignée à formateur_3)
+        - La visibilité du Formateur est PERSONNELLE (formateur_id == user.id), pas cloisonnée par organisme
         """
-        # Get formateur_1 token
+        # Récupère le token de formateur_1
         formateur_1_email = "test.formateur@test.com"
-        # Need to log in as formateur_1
-        # For test simplicity, use direct token generation or login endpoint
-        # Let's use the existing test.formateur token from setup
-        from app.auth.oauth2 import create_session_token
+        # Il faut se connecter en tant que formateur_1
+        # Pour la simplicité du test, on génère directement un token plutôt que de passer par l'endpoint de connexion
+        # Utilisons le token existant de test.formateur depuis la préparation
         token = create_session_token(
             email=formateur_1_email,
             session_name="Formateur Session",
@@ -408,18 +414,20 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 200
         sessions = response.json()
 
-        # Track all returned sessions for cleanup
+        # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
                 doc_tracker.track("sessions", session["_id"])
 
-        session_names = {s["session_name"] for s in sessions}
+        session_names = set()
+        for s in sessions:
+            session_names.add(s["session_name"])
 
-        # Should see A1 and C1 (both where formateur_id == formateur_1)
+        # Devrait voir A1 et C1 (toutes deux où formateur_id == formateur_1)
         assert "Session A1 (formateur_1, org_a)" in session_names
         assert "Session C1 (formateur_1, org_c)" in session_names
 
-        # Should NOT see A2 (formateur_2) or B1 (formateur_3)
+        # Ne devrait PAS voir A2 (formateur_2) ni B1 (formateur_3)
         assert "Session A2 (formateur_2, org_a)" not in session_names
         assert "Session B1 (formateur_3, org_b)" not in session_names
 
@@ -427,13 +435,12 @@ class TestSessionVisibilityScoping:
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: Formé sees only sessions for groups they're members of.
-        - Forme_a (in group_a) sees A1, A2 (both for group_a)
-        - Forme_a does NOT see B1 (group_b) or C1 (different group even though in group_c)
+        VÉRIFICATION : le Formé ne voit que les sessions des groupes dont il est membre.
+        - Forme_a (dans group_a) voit A1, A2 (toutes deux pour group_a)
+        - Forme_a ne voit PAS B1 (group_b) ni C1 (groupe différent même s'il est dans group_c)
 
-        NOTE: This test requires Formé login token.
+        NOTE : ce test nécessite un jeton de connexion Formé.
         """
-        from app.auth.oauth2 import create_session_token
 
         forme_a_email = "test.forme.a@test.org"
         token = create_session_token(
@@ -447,69 +454,71 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 200
         sessions = response.json()
 
-        # Track all returned sessions for cleanup
+        # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
                 doc_tracker.track("sessions", session["_id"])
 
-        session_names = {s["session_name"] for s in sessions}
+        session_names = set()
+        for s in sessions:
+            session_names.add(s["session_name"])
 
-        # Should see A1, A2 (both for group_a where forme_a is member)
+        # Devrait voir A1, A2 (toutes deux pour group_a dont forme_a est membre)
         assert "Session A1 (formateur_1, org_a)" in session_names
         assert "Session A2 (formateur_2, org_a)" in session_names
 
-        # Should NOT see B1 (group_b) - forme_a not a member
+        # Ne devrait PAS voir B1 (group_b) - forme_a n'en est pas membre
         assert "Session B1 (formateur_3, org_b)" not in session_names
 
     def test_direct_fetch_out_of_scope_returns_404(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: Fetching an out-of-scope session directly returns 404 (not 403).
-        - Admin of org_a tries to fetch session B1 (org_b) → 404
+        VÉRIFICATION : la récupération directe d'une session hors périmètre renvoie 404 (pas 403).
+        - L'Admin d'org_a tente de récupérer la session B1 (org_b) → 404
         """
         admin_a_token = login_tokens["admin"]
         headers = {"Authorization": f"Bearer {admin_a_token}"}
 
-        # Get session B1 ID
+        # Récupère l'ID de la session B1
         b1_session = mongo_access.sessions_collection.find_one({
             "session_name": "Session B1 (formateur_3, org_b)"
         })
         assert b1_session is not None
         b1_id = str(b1_session["_id"])
-        doc_tracker.track("sessions", b1_id)  # Track for cleanup
+        doc_tracker.track("sessions", b1_id)  # Suivi pour le nettoyage
 
-        # Try to fetch B1 as admin_a
+        # Tente de récupérer B1 en tant qu'admin_a
         response = client.get(f"/sessions/get/{b1_id}", headers=headers)
 
-        # Should return 404 (not visible), not 403 (forbidden)
+        # Devrait renvoyer 404 (non visible), pas 403 (interdit)
         assert response.status_code == 404, \
-            f"Expected 404 for out-of-scope session, got {response.status_code}: {response.text}"
+            f"Attendu 404 pour une session hors périmètre, obtenu {response.status_code} : {response.text}"
 
     def test_sessiondisplay_legacy_fields_optional(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        REGRESSION CHECK: SessionDisplay still tolerates optional formateur_id, end_time
-        (legacy tolerance hotfix from previous phase).
+        VÉRIFICATION DE NON-RÉGRESSION : SessionDisplay tolère toujours formateur_id et
+        end_time optionnels (correctif de tolérance historique d'une phase précédente).
 
-        Fetch session A1 as SuperAdmin, verify:
-        - formateur_id is present
-        - end_time is present
-        - No errors in serialization
+        Récupère la session A1 en tant que SuperAdmin, vérifie que :
+        - formateur_id est présent
+        - end_time est présent
+        - aucune erreur de sérialisation
         """
         superadmin_token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {superadmin_token}"}
 
-        # Get session A1 ID
+        # Récupère l'ID de la session A1
         a1_session = mongo_access.sessions_collection.find_one({
             "session_name": "Session A1 (formateur_1, org_a)"
         })
         assert a1_session is not None
         a1_id = str(a1_session["_id"])
-        doc_tracker.track("sessions", a1_id)  # Track for cleanup
+        doc_tracker.track("sessions", a1_id)  # Suivi pour le nettoyage
 
-        # Fetch A1
+        # Récupération de A1
         response = client.get(f"/sessions/get/{a1_id}", headers=headers)
         assert response.status_code == 200
 
@@ -522,9 +531,8 @@ class TestSessionVisibilityScoping:
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: Admin_b (org_b) cannot see sessions from org_a.
+        VÉRIFICATION : Admin_b (org_b) ne peut pas voir les sessions d'org_a.
         """
-        from app.auth.oauth2 import create_session_token
 
         admin_b_email = "test.admin.b@test.org"
         token = create_session_token(
@@ -538,17 +546,19 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 200
         sessions = response.json()
 
-        # Track all returned sessions for cleanup
+        # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
                 doc_tracker.track("sessions", session["_id"])
 
-        session_names = {s["session_name"] for s in sessions}
+        session_names = set()
+        for s in sessions:
+            session_names.add(s["session_name"])
 
-        # Should see only B1
+        # Devrait voir uniquement B1
         assert "Session B1 (formateur_3, org_b)" in session_names
 
-        # Should NOT see A1, A2, C1
+        # Ne devrait PAS voir A1, A2, C1
         assert "Session A1 (formateur_1, org_a)" not in session_names
         assert "Session A2 (formateur_2, org_a)" not in session_names
         assert "Session C1 (formateur_1, org_c)" not in session_names
@@ -557,11 +567,9 @@ class TestSessionVisibilityScoping:
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
-        VERIFY: Formateur_2 can only see A2 (their session), not A1 (formateur_1).
-        This tests the core Phase 1-SCOPING fix that was regressing.
+        VÉRIFICATION : Formateur_2 ne peut voir que A2 (sa session), pas A1 (formateur_1).
+        Ce test vérifie le correctif central de la Phase 1-SCOPING qui régressait.
         """
-        from app.auth.oauth2 import create_session_token
-
         formateur_2_email = "test.formateur2@test.org"
         token = create_session_token(
             email=formateur_2_email,
@@ -574,17 +582,19 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 200
         sessions = response.json()
 
-        # Track all returned sessions for cleanup
+        # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
                 doc_tracker.track("sessions", session["_id"])
 
-        session_names = {s["session_name"] for s in sessions}
+        session_names = set()
+        for s in sessions:
+            session_names.add(s["session_name"])
 
-        # Should see only A2
+        # Devrait voir uniquement A2
         assert "Session A2 (formateur_2, org_a)" in session_names
 
-        # Should NOT see A1, B1, C1
+        # Ne devrait PAS voir A1, B1, C1
         assert "Session A1 (formateur_1, org_a)" not in session_names
         assert "Session B1 (formateur_3, org_b)" not in session_names
         assert "Session C1 (formateur_1, org_c)" not in session_names

@@ -1,6 +1,7 @@
 """
-Comprehensive tests for Organisme CRUD endpoints with service layer.
-Tests all CRUD operations, validation, security, and default preferences creation.
+Tests complets des endpoints CRUD Organisme avec la couche service.
+Teste toutes les opérations CRUD, la validation, la sécurité et la création
+des préférences par défaut.
 """
 
 import pytest
@@ -9,11 +10,11 @@ from app.utils.id_utils import to_object_id
 
 @pytest.mark.organismes
 class TestOrganismeCRUD:
-    """Complete CRUD lifecycle tests for Organisations."""
+    """Tests du cycle de vie CRUD complet pour les Organismes."""
 
     @pytest.fixture
     def valid_org_data(self):
-        """Valid organisation data for testing."""
+        """Données d'organisme valides pour les tests."""
         return {
             "nom": "Test Organisation",
             "adresse": "123 Test Street",
@@ -25,18 +26,18 @@ class TestOrganismeCRUD:
 
     @pytest.fixture
     def superadmin_headers(self, login_tokens):
-        """Headers with superadmin authorization."""
+        """En-têtes avec autorisation superadmin."""
         return {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
     @pytest.fixture
     def formateur_headers(self, login_tokens):
-        """Headers with formateur authorization."""
+        """En-têtes avec autorisation formateur."""
         return {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
-    # --- CREATE TESTS ---
+    # --- TESTS DE CRÉATION ---
 
     def test_create_organisme_success(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
-        """Verify superadmin can create new organization."""
+        """Vérifie que le superadmin peut créer un nouvel organisme."""
         response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
 
         assert response.status_code in [200, 201]
@@ -48,18 +49,18 @@ class TestOrganismeCRUD:
         assert data.get("contact") == valid_org_data["contact"]
         assert "_id" in data or "id" in data
 
-        # Track for cleanup
+        # Suivi pour le nettoyage
         org_id = data.get("_id") or data.get("id")
         if org_id:
             doc_tracker.track("organismes", org_id)
-            # Track auto-created preference for this org
+            # Suivi de la préférence créée automatiquement pour cet organisme
             org_id_obj = to_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
                 doc_tracker.track("preference", pref["_id"])
 
     def test_create_organisme_missing_field(self, client, valid_org_data, superadmin_headers):
-        """Verify validation fails when required fields are missing."""
+        """Vérifie que la validation échoue quand des champs obligatoires sont manquants."""
         invalid_data = valid_org_data.copy()
         del invalid_data["nom"]
 
@@ -67,7 +68,7 @@ class TestOrganismeCRUD:
         assert response.status_code in [422, 400]
 
     def test_create_organisme_invalid_email(self, client, valid_org_data, superadmin_headers):
-        """Verify validation fails for invalid email contact."""
+        """Vérifie que la validation échoue pour un email de contact invalide."""
         invalid_data = valid_org_data.copy()
         invalid_data["contact"] = "not-an-email"
 
@@ -75,35 +76,35 @@ class TestOrganismeCRUD:
         assert response.status_code in [422, 400]
 
     def test_create_organisme_forbidden_for_formateur(self, client, valid_org_data, formateur_headers):
-        """Verify trainers cannot create organisations."""
+        """Vérifie que les formateurs ne peuvent pas créer d'organismes."""
         response = client.post("/organismes/", json=valid_org_data, headers=formateur_headers)
         assert response.status_code in [403, 401]
 
     def test_create_organisme_forbidden_for_unauthenticated(self, client, valid_org_data):
-        """Verify unauthenticated users cannot create organisations."""
+        """Vérifie que les utilisateurs non authentifiés ne peuvent pas créer d'organismes."""
         response = client.post("/organismes/", json=valid_org_data)
         assert response.status_code in [403, 401]
 
     def test_create_organisme_auto_creates_preferences(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
-        """Verify default preferences are created for new organization."""
+        """Vérifie que des préférences par défaut sont créées pour le nouvel organisme."""
         response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert response.status_code in [200, 201]
 
         org_id = response.json().get("_id") or response.json().get("id")
         if org_id:
             doc_tracker.track("organismes", org_id)
-            # Track auto-created preference for this org
+            # Suivi de la préférence créée automatiquement pour cet organisme
             org_id_obj = to_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
                 doc_tracker.track("preference", pref["_id"])
 
-            # Verify preferences exist
+            # Vérifie l'existence des préférences
             pref_response = client.get(
                 f"/preferences/{org_id}",
                 headers=superadmin_headers
             )
-            # Should either find preferences or return empty (both valid)
+            # Doit soit trouver des préférences, soit renvoyer un résultat vide (les deux sont valides)
             assert pref_response.status_code in [200, 404]
 
     def test_create_organisme_with_invalid_admin_password_does_not_create_org(
@@ -112,7 +113,7 @@ class TestOrganismeCRUD:
         superadmin_headers,
         mongo_access,
     ):
-        """Verify org is not created if create_new admin password is invalid."""
+        """Vérifie que l'organisme n'est pas créé si le mot de passe de l'admin create_new est invalide."""
         org_name = f"Org_Invalid_Admin_Password_{id(self)}"
         payload = {
             "nom": org_name,
@@ -130,39 +131,39 @@ class TestOrganismeCRUD:
             },
         }
 
-        # DIAGNOSTIC: Capture preference count before POST
+        # DIAGNOSTIC : capture le nombre de préférences avant le POST
         pref_before = mongo_access.preference_collection.count_documents({})
-        print(f"\n[DIAGNOSTIC] Preference count BEFORE POST /organismes/: {pref_before}")
+        print(f"\n[DIAGNOSTIC] Nombre de préférences AVANT POST /organismes/ : {pref_before}")
 
         response = client.post("/organismes/", json=payload, headers=superadmin_headers)
 
-        # DIAGNOSTIC: Capture preference count after POST
+        # DIAGNOSTIC : capture le nombre de préférences après le POST
         pref_after = mongo_access.preference_collection.count_documents({})
-        print(f"[DIAGNOSTIC] Preference count AFTER POST /organismes/: {pref_after}")
-        print(f"[DIAGNOSTIC] Delta: {pref_after - pref_before:+d}")
+        print(f"[DIAGNOSTIC] Nombre de préférences APRÈS POST /organismes/ : {pref_after}")
+        print(f"[DIAGNOSTIC] Différence : {pref_after - pref_before:+d}")
 
         assert response.status_code == 400
 
         created_org = mongo_access.organismes_collection.find_one({"nom": org_name})
         assert created_org is None
 
-    # --- READ/LIST TESTS ---
+    # --- TESTS DE LECTURE / LISTE ---
 
     def test_list_organismes_success(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
-        """Verify superadmin can list all organisations."""
-        # Create one first
+        """Vérifie que le superadmin peut lister tous les organismes."""
+        # Crée d'abord un organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         if create_response.status_code in [200, 201]:
             org_id = create_response.json().get("_id") or create_response.json().get("id")
             if org_id:
                 doc_tracker.track("organismes", org_id)
-                # Track auto-created preference for this org
+                # Suivi de la préférence créée automatiquement pour cet organisme
                 org_id_obj = to_object_id(org_id)
                 pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
                 if pref:
                     doc_tracker.track("preference", pref["_id"])
 
-        # List all
+        # Liste tous les organismes
         response = client.get("/organismes/", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
@@ -170,35 +171,35 @@ class TestOrganismeCRUD:
         assert len(data) >= 1
 
     def test_list_organismes_empty(self, client, superadmin_headers):
-        """Verify list returns empty array when no orgs exist."""
+        """Vérifie que la liste renvoie un tableau vide en l'absence d'organismes."""
         response = client.get("/organismes/", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
 
     def test_list_organismes_forbidden_for_formateur(self, client, formateur_headers):
-        """Verify trainers cannot list organisations."""
+        """Vérifie que les formateurs ne peuvent pas lister les organismes."""
         response = client.get("/organismes/", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
     def test_get_organisme_by_id(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
-        """Verify superadmin can fetch specific organisation by ID."""
-        # Create org
+        """Vérifie que le superadmin peut récupérer un organisme précis par son ID."""
+        # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         if not org_id:
-            pytest.skip("Failed to create org")
+            pytest.skip("Échec de la création de l'organisme")
 
         doc_tracker.track("organismes", org_id)
-        # Track auto-created preference for this org
+        # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = to_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
-        # Fetch it
+        # Récupération de l'organisme
         response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
@@ -206,31 +207,31 @@ class TestOrganismeCRUD:
         assert data.get("contact") == valid_org_data["contact"]
 
     def test_get_nonexistent_organisme(self, client, superadmin_headers):
-        """Verify 404 when fetching non-existent organisation."""
+        """Vérifie le code 404 lors de la récupération d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.get(f"/organismes/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
-    # --- UPDATE TESTS ---
+    # --- TESTS DE MISE À JOUR ---
 
     def test_update_organisme_partial(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
-        """Verify partial update of organisation."""
-        # Create org
+        """Vérifie la mise à jour partielle d'un organisme."""
+        # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         if not org_id:
-            pytest.skip("Failed to create org")
+            pytest.skip("Échec de la création de l'organisme")
 
         doc_tracker.track("organismes", org_id)
-        # Track auto-created preference for this org
+        # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = to_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
-        # Update only some fields
+        # Mise à jour de certains champs seulement
         update_data = {
             "nom": "Updated Org Name",
             "ville": "Lyon"
@@ -241,27 +242,27 @@ class TestOrganismeCRUD:
         updated_org = response.json()
         assert updated_org.get("nom") == "Updated Org Name"
         assert updated_org.get("ville") == "Lyon"
-        # Other fields should remain unchanged
+        # Les autres champs doivent rester inchangés
         assert updated_org.get("adresse") == valid_org_data["adresse"]
 
     def test_update_organisme_full(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
-        """Verify full update of organisation."""
-        # Create org
+        """Vérifie la mise à jour complète d'un organisme."""
+        # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         if not org_id:
-            pytest.skip("Failed to create org")
+            pytest.skip("Échec de la création de l'organisme")
 
         doc_tracker.track("organismes", org_id)
-        # Track auto-created preference for this org
+        # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = to_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
-        # Update all fields
+        # Mise à jour de tous les champs
         update_data = {
             "nom": "Completely New Name",
             "adresse": "456 New Street",
@@ -277,23 +278,23 @@ class TestOrganismeCRUD:
             assert updated_org.get(key) == value
 
     def test_update_organisme_invalid_email(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
-        """Verify validation fails on invalid email during update."""
-        # Create org
+        """Vérifie que la validation échoue pour un email invalide lors d'une mise à jour."""
+        # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         if not org_id:
-            pytest.skip("Failed to create org")
+            pytest.skip("Échec de la création de l'organisme")
 
         doc_tracker.track("organismes", org_id)
-        # Track auto-created preference for this org
+        # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = to_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
-        # Try to update with invalid email
+        # Tentative de mise à jour avec un email invalide
         response = client.put(
             f"/organismes/{org_id}",
             json={"contact": "invalid-email"},
@@ -302,7 +303,7 @@ class TestOrganismeCRUD:
         assert response.status_code in [422, 400]
 
     def test_update_nonexistent_organisme(self, client, superadmin_headers):
-        """Verify 404 when updating non-existent organisation."""
+        """Vérifie le code 404 lors de la mise à jour d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.put(
             f"/organismes/{fake_id}",
@@ -312,8 +313,8 @@ class TestOrganismeCRUD:
         assert response.status_code == 404
 
     def test_update_organisme_forbidden_for_formateur(self, client, formateur_headers, valid_org_data, doc_tracker):
-        """Verify trainers cannot update organisations."""
-        # Create as superadmin first
+        """Vérifie que les formateurs ne peuvent pas mettre à jour les organismes."""
+        # Créé d'abord en tant que superadmin
         fake_id = "000000000000000000000000"
 
         response = client.put(
@@ -323,53 +324,53 @@ class TestOrganismeCRUD:
         )
         assert response.status_code in [403, 401]
 
-    # --- DELETE TESTS ---
+    # --- TESTS DE SUPPRESSION ---
 
     def test_delete_organisme_success(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
-        """Verify superadmin can delete organisation."""
-        # Create org
+        """Vérifie que le superadmin peut supprimer un organisme."""
+        # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         if not org_id:
-            pytest.skip("Failed to create org")
+            pytest.skip("Échec de la création de l'organisme")
 
         doc_tracker.track("organismes", org_id)
-        # Track auto-created preference for this org
+        # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = to_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
-        # Delete it
+        # Suppression de l'organisme
         response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)
         assert response.status_code in [200, 204]
 
-        # Verify it's gone
+        # Vérifie qu'il a bien disparu
         get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
         assert get_response.status_code == 404
 
     def test_delete_nonexistent_organisme(self, client, superadmin_headers):
-        """Verify 404 when deleting non-existent organisation."""
+        """Vérifie le code 404 lors de la suppression d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.delete(f"/organismes/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
     def test_delete_organisme_forbidden_for_formateur(self, client, formateur_headers):
-        """Verify trainers cannot delete organisations."""
+        """Vérifie que les formateurs ne peuvent pas supprimer les organismes."""
         fake_id = "000000000000000000000000"
         response = client.delete(f"/organismes/{fake_id}", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
-    # --- ERROR HANDLING TESTS ---
+    # --- TESTS DE GESTION DES ERREURS ---
 
     def test_invalid_organisme_id_format(self, client, superadmin_headers):
-        """Verify proper error handling for invalid ID format."""
+        """Vérifie la bonne gestion d'erreur pour un format d'ID invalide."""
         response = client.get("/organismes/invalid-id-format", headers=superadmin_headers)
         assert response.status_code in [404, 400]
 
     def test_empty_json_body(self, client, superadmin_headers):
-        """Verify proper error handling for empty JSON body."""
+        """Vérifie la bonne gestion d'erreur pour un corps JSON vide."""
         response = client.post("/organismes/", json={}, headers=superadmin_headers)
         assert response.status_code in [422, 400]

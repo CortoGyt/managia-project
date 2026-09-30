@@ -1,10 +1,10 @@
 """
-Unit Tests for Model Rights Resolver
+Tests unitaires du résolveur de droits sur les modèles
 
-Tests cover:
-- Pure overlap logic (no DB calls)
-- Rights resolution with mocked DB
-- Edge cases: no overlap, partial overlap, full containment, adjacent sessions, instant sessions
+Couverture des tests :
+- Logique de chevauchement pure (aucun appel à la base)
+- Résolution des droits avec une base simulée
+- Cas limites : aucun chevauchement, chevauchement partiel, inclusion totale, sessions adjacentes, sessions instantanées
 """
 
 from datetime import datetime
@@ -12,22 +12,23 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-# Import resolver functions
+# Import des fonctions du résolveur
+from app.api.endpoints.sessions import group_models_by_type
 from app.services.model_rights_resolver import (
     resolve_model_rights,
     sessions_overlapping_pure,
 )
 from bson import ObjectId
 
-# Mark all tests as unit tests (no DB required)
+# Marque tous les tests comme des tests unitaires (aucune base requise)
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 
 class TestSessionsOverlappingPure:
-    """Test pure overlap logic (no DB calls, no fixtures needed)"""
+    """Teste la logique de chevauchement pure (aucun appel à la base, aucune fixture requise)"""
 
     def test_no_overlap(self):
-        """Sessions completely before or after timestamp should not overlap"""
+        """Des sessions complètement avant ou après l'horodatage ne devraient pas chevaucher"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
         sessions = [
@@ -47,7 +48,7 @@ class TestSessionsOverlappingPure:
         assert overlapping == []
 
     def test_single_overlapping_session(self):
-        """Session containing the timestamp should overlap"""
+        """Une session contenant l'horodatage devrait chevaucher"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
         sessions = [
@@ -63,7 +64,7 @@ class TestSessionsOverlappingPure:
         assert overlapping[0]["_id"] == "session1"
 
     def test_partial_overlap(self):
-        """Session starting before and ending after timestamp"""
+        """Une session commençant avant et se terminant après l'horodatage"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
         sessions = [
@@ -78,7 +79,7 @@ class TestSessionsOverlappingPure:
         assert len(overlapping) == 1
 
     def test_full_containment(self):
-        """Timestamp exactly at session start (inclusive)"""
+        """Horodatage exactement au début de la session (inclusif)"""
         timestamp = datetime(2026, 7, 15, 10, 0, 0)
 
         sessions = [
@@ -93,7 +94,7 @@ class TestSessionsOverlappingPure:
         assert len(overlapping) == 1
 
     def test_timestamp_at_end_excluded(self):
-        """Timestamp exactly at session end should NOT overlap (closed-open: [start, end))"""
+        """Horodatage exactement à la fin de la session ne devrait PAS chevaucher (intervalle fermé-ouvert : [start, end))"""
         timestamp = datetime(2026, 7, 15, 14, 0, 0)
 
         sessions = [
@@ -108,8 +109,8 @@ class TestSessionsOverlappingPure:
         assert overlapping == []
 
     def test_back_to_back_sessions(self):
-        """Two adjacent sessions (end of A == start of B) should not overlap at junction"""
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)  # End of first session
+        """Deux sessions adjacentes (fin de A == début de B) ne devraient pas chevaucher à la jonction"""
+        timestamp = datetime(2026, 7, 15, 12, 0, 0)  # Fin de la première session
 
         sessions = [
             {
@@ -125,14 +126,14 @@ class TestSessionsOverlappingPure:
         ]
 
         overlapping = sessions_overlapping_pure(timestamp, sessions)
-        # Timestamp 12:00 is:
-        # - NOT in [10:00, 12:00) (end is excluded)
-        # - IS in [12:00, 14:00) (start is included)
+        # L'horodatage 12:00 :
+        # - N'EST PAS dans [10:00, 12:00) (la fin est exclue)
+        # - EST dans [12:00, 14:00) (le début est inclus)
         assert len(overlapping) == 1
         assert overlapping[0]["_id"] == "session2"
 
     def test_zero_duration_session(self):
-        """Instant session (start == end, edge case) should handle gracefully"""
+        """Une session instantanée (start == end, cas limite) devrait être gérée correctement"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
         sessions = [
@@ -143,12 +144,12 @@ class TestSessionsOverlappingPure:
             }
         ]
 
-        # [12:00, 12:00) is an empty interval, nothing can overlap
+        # [12:00, 12:00) est un intervalle vide, rien ne peut chevaucher
         overlapping = sessions_overlapping_pure(timestamp, sessions)
         assert overlapping == []
 
     def test_multiple_overlapping_sessions(self):
-        """Multiple sessions overlapping at same timestamp"""
+        """Plusieurs sessions chevauchant au même horodatage"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
         sessions = [
@@ -171,23 +172,25 @@ class TestSessionsOverlappingPure:
 
         overlapping = sessions_overlapping_pure(timestamp, sessions)
         assert len(overlapping) == 3
-        session_ids = {s["_id"] for s in overlapping}
+        session_ids = set()
+        for s in overlapping:
+            session_ids.add(s["_id"])
         assert session_ids == {"session1", "session2", "session3"}
 
     def test_missing_time_fields(self):
-        """Sessions without start_time or end_time should be skipped"""
+        """Les sessions sans start_time ou end_time devraient être ignorées"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
         sessions = [
             {
                 "start_time": datetime(2026, 7, 15, 10, 0, 0),
                 "_id": "session_no_end"
-                # Missing end_time
+                # end_time manquant
             },
             {
                 "end_time": datetime(2026, 7, 15, 14, 0, 0),
                 "_id": "session_no_start"
-                # Missing start_time
+                # start_time manquant
             },
             {
                 "start_time": datetime(2026, 7, 15, 10, 0, 0),
@@ -201,38 +204,38 @@ class TestSessionsOverlappingPure:
         assert overlapping[0]["_id"] == "session_complete"
 
     def test_empty_session_list(self):
-        """Empty session list should return empty overlapping"""
+        """Une liste de sessions vide devrait renvoyer un chevauchement vide"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
         overlapping = sessions_overlapping_pure(timestamp, [])
         assert overlapping == []
 
 
 class TestResolveModelRights:
-    """Test rights resolution with mocked DB"""
+    """Teste la résolution des droits avec une base simulée"""
 
     @pytest.fixture
     def mock_db_client(self):
-        """Create a mock MongoDB client that supports __getitem__"""
+        """Crée un client MongoDB simulé prenant en charge __getitem__"""
         return MagicMock()
 
     @pytest.fixture
     def mock_groups_col(self):
-        """Create a mock groups collection"""
+        """Crée une collection groups simulée"""
         col = Mock()
         return col
 
     @pytest.fixture
     def mock_sessions_col(self):
-        """Create a mock sessions collection"""
+        """Crée une collection sessions simulée"""
         col = Mock()
         return col
 
     def test_no_overlapping_sessions(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """User with no overlapping sessions resolves to empty set"""
+        """Un utilisateur sans session chevauchante résout vers un ensemble vide"""
         user_id = "user1"
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
-        # All sessions are before or after timestamp
+        # Toutes les sessions sont avant ou après l'horodatage
         all_sessions = [
             {
                 "_id": ObjectId(),
@@ -250,7 +253,7 @@ class TestResolveModelRights:
         assert result == set()
 
     def test_user_not_in_group(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """User in overlapping session but not in group => resolves to empty set"""
+        """Utilisateur dans une session chevauchante mais pas dans le groupe => résout vers un ensemble vide"""
         user_id = "user1"
         group_id = ObjectId()
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
@@ -265,10 +268,10 @@ class TestResolveModelRights:
             }
         ]
 
-        # Group exists but user is not a member
+        # Le groupe existe mais l'utilisateur n'en est pas membre
         group_doc = {
             "_id": group_id,
-            "membres": ["user2", "user3"]  # user1 not here
+            "membres": ["user2", "user3"]  # user1 absent
         }
 
         mock_sessions_col.find.return_value = all_sessions
@@ -279,7 +282,7 @@ class TestResolveModelRights:
         assert result == set()
 
     def test_single_overlapping_session(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """User in one overlapping session with model allocation"""
+        """Utilisateur dans une session chevauchante avec une allocation de modèles"""
         user_id = "user1"
         group_id = ObjectId()
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
@@ -307,7 +310,7 @@ class TestResolveModelRights:
         assert result == {"model1", "model2"}
 
     def test_multiple_overlapping_sessions_union(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """Multiple overlapping sessions: cumulative union of model_allocation"""
+        """Plusieurs sessions chevauchantes : union cumulative de model_allocation"""
         user_id = "user1"
         group_id_1 = ObjectId()
         group_id_2 = ObjectId()
@@ -333,7 +336,7 @@ class TestResolveModelRights:
         group_doc_1 = {"_id": group_id_1, "membres": ["user1"]}
         group_doc_2 = {"_id": group_id_2, "membres": ["user1"]}
 
-        # Mock groups_col.find_one to return correct group for each call
+        # Simule groups_col.find_one pour renvoyer le bon groupe à chaque appel
         def mock_find_one(query):
             group_id = query.get("_id")
             if group_id == group_id_1:
@@ -347,11 +350,11 @@ class TestResolveModelRights:
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
         result = resolve_model_rights(user_id, timestamp, mock_db_client)
-        # Union: {model1, model2} ∪ {model2, model3} = {model1, model2, model3}
+        # Union : {model1, model2} ∪ {model2, model3} = {model1, model2, model3}
         assert result == {"model1", "model2", "model3"}
 
     def test_overlapping_with_empty_model_allocation(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """Session overlapping but with empty model_allocation list"""
+        """Session chevauchante mais avec une liste model_allocation vide"""
         user_id = "user1"
         group_id = ObjectId()
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
@@ -362,7 +365,7 @@ class TestResolveModelRights:
                 "group_id": str(group_id),
                 "start_time": datetime(2026, 7, 15, 10, 0, 0),
                 "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": []  # Empty
+                "model_allocation": []  # Vide
             }
         ]
 
@@ -376,7 +379,7 @@ class TestResolveModelRights:
         assert result == set()
 
     def test_user_across_multiple_groups(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """User member of multiple groups with overlapping sessions"""
+        """Utilisateur membre de plusieurs groupes avec des sessions chevauchantes"""
         user_id = "user1"
         group_id_1 = ObjectId()
         group_id_2 = ObjectId()
@@ -418,7 +421,7 @@ class TestResolveModelRights:
         assert result == {"model_a", "model_b"}
 
     def test_group_not_found(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """Session references non-existent group => skip that session"""
+        """Une session référençant un groupe inexistant => cette session est ignorée"""
         user_id = "user1"
         group_id = ObjectId()
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
@@ -433,7 +436,7 @@ class TestResolveModelRights:
             }
         ]
 
-        # Group doesn't exist
+        # Le groupe n'existe pas
         mock_sessions_col.find.return_value = all_sessions
         mock_groups_col.find_one.return_value = None
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
@@ -442,7 +445,7 @@ class TestResolveModelRights:
         assert result == set()
 
     def test_model_allocation_as_none(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """Session with model_allocation=None (defensive coding)"""
+        """Session avec model_allocation=None (programmation défensive)"""
         user_id = "user1"
         group_id = ObjectId()
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
@@ -467,7 +470,7 @@ class TestResolveModelRights:
         assert result == set()
 
     def test_no_sessions_in_db(self, mock_db_client, mock_sessions_col, mock_groups_col):
-        """Empty sessions collection"""
+        """Collection sessions vide"""
         user_id = "user1"
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
@@ -480,12 +483,10 @@ class TestResolveModelRights:
 
 @pytest.mark.unit
 class TestGroupModelsByType:
-    """Unit tests for the group_models_by_type() pure function (no DB calls, no fixtures)"""
+    """Tests unitaires de la fonction pure group_models_by_type() (aucun appel à la base, aucune fixture)"""
 
     def test_group_models_by_type_normal_grouping(self):
-        """Test grouping with models of different types."""
-        from app.api.endpoints.sessions import group_models_by_type
-
+        """Test du groupement avec des modèles de types différents."""
         enriched_models = [
             {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
             {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"},
@@ -505,18 +506,14 @@ class TestGroupModelsByType:
         assert result["image"][0]["model_id"] == "dall-e-3"
 
     def test_group_models_by_type_empty_input(self):
-        """Test that empty input returns empty dict."""
-        from app.api.endpoints.sessions import group_models_by_type
-
+        """Test qu'une entrée vide renvoie un dictionnaire vide."""
         result = group_models_by_type([])
 
         assert result == {}
         assert isinstance(result, dict)
 
     def test_group_models_by_type_single_type(self):
-        """Test input with only one type returns single-key dict."""
-        from app.api.endpoints.sessions import group_models_by_type
-
+        """Test qu'une entrée avec un seul type renvoie un dictionnaire à une seule clé."""
         enriched_models = [
             {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
             {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"}
@@ -529,9 +526,7 @@ class TestGroupModelsByType:
         assert len(result["text"]) == 2
 
     def test_group_models_by_type_omits_empty_types(self):
-        """Test that types with no models are omitted from result."""
-        from app.api.endpoints.sessions import group_models_by_type
-
+        """Test que les types sans modèle sont omis du résultat."""
         enriched_models = [
             {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
             {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"}
@@ -539,7 +534,7 @@ class TestGroupModelsByType:
 
         result = group_models_by_type(enriched_models)
 
-        # Result should have text and image, but NOT video
+        # Le résultat devrait avoir text et image, mais PAS video
         assert "text" in result
         assert "image" in result
         assert "video" not in result

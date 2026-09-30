@@ -1,19 +1,25 @@
 """
-Test matricule field persistence and null-handling.
+Test de la persistance et de la gestion des valeurs nulles du champ matricule.
 """
 from datetime import datetime, timezone
 
+from app.api.endpoints.users import serialize_user_response
+from app.core.exceptions import DuplicateResourceException
+from app.crud.users_crud import UserCRUD
+from app.models.users_model import UserCreate, UserDisplay
 from bson import ObjectId
+from fastapi import status
+from pymongo.errors import DuplicateKeyError
 
 
 def test_new_user_creation_persists_matricule(client, mongo_access, headers_superadmin, doc_tracker):
     """
-    Test: New user creation persists matricule on the document.
+    Test : la création d'un nouvel utilisateur persiste le matricule sur le document.
 
-    Verifies that when a user is created via UserCRUD.create_user(), the matricule
-    field is generated and persisted in the database document.
+    Vérifie que lors de la création d'un utilisateur via UserCRUD.create_user(), le
+    champ matricule est généré et persisté dans le document en base de données.
     """
-    # Create test organisation
+    # Création de l'organisme de test
     org = {
         "nom": "MatriculePersistTest Org",
         "adresse": "1 Rue Test",
@@ -27,7 +33,7 @@ def test_new_user_creation_persists_matricule(client, mongo_access, headers_supe
     org_id = str(res_org.inserted_id)
     doc_tracker.track('organismes', res_org.inserted_id)
 
-    # Create a new user via the management endpoint
+    # Création d'un nouvel utilisateur via l'endpoint de gestion
     test_email = "matricule.test.user@example.com"
     mongo_access.users_collection.delete_many({"email": test_email})
 
@@ -45,44 +51,44 @@ def test_new_user_creation_persists_matricule(client, mongo_access, headers_supe
         headers=headers_superadmin,
         json=user_data
     )
-    assert response.status_code == 201, f"Failed to create user: {response.text}"
+    assert response.status_code == 201, f"Échec de la création de l'utilisateur : {response.text}"
     resp_json = response.json()
 
-    # Verify matricule is in API response
-    assert "matricule" in resp_json, "Response missing matricule field"
+    # Vérifie que le matricule est présent dans la réponse API
+    assert "matricule" in resp_json, "matricule manquant dans la réponse"
     returned_matricule = resp_json["matricule"]
-    assert returned_matricule is not None, "Returned matricule is None"
-    assert isinstance(returned_matricule, str), f"Matricule should be string, got {type(returned_matricule)}"
-    assert returned_matricule.startswith("MATPRS-"), f"Matricule should start with MATPRS- prefix, got {returned_matricule}"
-    print(f"[OK] API response includes matricule: {returned_matricule}")
+    assert returned_matricule is not None, "Le matricule renvoyé est None"
+    assert isinstance(returned_matricule, str), f"Le matricule devrait être une chaîne, obtenu {type(returned_matricule)}"
+    assert returned_matricule.startswith("MATPRS-"), f"Le matricule devrait commencer par le préfixe MATPRS-, obtenu {returned_matricule}"
+    print(f"[OK] La réponse API inclut le matricule : {returned_matricule}")
 
-    # Query database directly to verify matricule persisted
+    # Interroge directement la base pour vérifier la persistance du matricule
     user_from_db = mongo_access.users_collection.find_one({"email": test_email})
-    assert user_from_db is not None, "User not found in database"
+    assert user_from_db is not None, "Utilisateur introuvable en base"
     doc_tracker.track('users', user_from_db['_id'])
 
-    assert "matricule" in user_from_db, "Database document missing matricule field"
+    assert "matricule" in user_from_db, "Le document en base ne contient pas le champ matricule"
     db_matricule = user_from_db["matricule"]
-    assert db_matricule is not None, "Database matricule is None"
-    assert isinstance(db_matricule, str), f"Database matricule should be string, got {type(db_matricule)}"
-    print(f"[OK] Database document persisted matricule: {db_matricule}")
+    assert db_matricule is not None, "Le matricule en base est None"
+    assert isinstance(db_matricule, str), f"Le matricule en base devrait être une chaîne, obtenu {type(db_matricule)}"
+    print(f"[OK] Le document en base a persisté le matricule : {db_matricule}")
 
-    # Verify API response matricule matches database
-    assert returned_matricule == db_matricule, f"Mismatch: API returned {returned_matricule}, DB has {db_matricule}"
-    print("[OK] API response matricule matches database matricule")
+    # Vérifie que le matricule de la réponse API correspond à celui de la base
+    assert returned_matricule == db_matricule, f"Incohérence : l'API a renvoyé {returned_matricule}, la base a {db_matricule}"
+    print("[OK] Le matricule de la réponse API correspond au matricule en base")
 
-    print("\n[OK] TEST PASSED: New user creation persists matricule on document")
+    print("\n[OK] TEST RÉUSSI : la création d'un nouvel utilisateur persiste le matricule sur le document")
 
 
 def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_superadmin, doc_tracker):
     """
-    Test: Unique index rejects a duplicate matricule value.
+    Test : l'index unique rejette une valeur de matricule en doublon.
 
-    Verifies that the sparse unique index on matricule field prevents duplicate values.
-    Attempts to insert a second document with a matricule that already exists,
-    and confirms MongoDB raises an E11000 duplicate key error.
+    Vérifie que l'index unique creux (sparse) sur le champ matricule empêche les
+    valeurs en doublon. Tente d'insérer un second document avec un matricule déjà
+    existant, et confirme que MongoDB lève une erreur de clé dupliquée E11000.
     """
-    # Create test organisation
+    # Création de l'organisme de test
     org = {
         "nom": "DuplicateMatriculeTest Org",
         "adresse": "2 Rue Test",
@@ -96,7 +102,7 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
     org_id = str(res_org.inserted_id)
     doc_tracker.track('organismes', res_org.inserted_id)
 
-    # Create first user via API (generates unique matricule)
+    # Création du premier utilisateur via l'API (génère un matricule unique)
     test_email_1 = "duplicate.test.user1@example.com"
     mongo_access.users_collection.delete_many({"email": test_email_1})
 
@@ -114,66 +120,66 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
         headers=headers_superadmin,
         json=user_data_1
     )
-    assert response_1.status_code == 201, f"Failed to create first user: {response_1.text}"
+    assert response_1.status_code == 201, f"Échec de la création du premier utilisateur : {response_1.text}"
     first_user_matricule = response_1.json()["matricule"]
 
-    # Track the first user for cleanup
+    # Suivi du premier utilisateur pour le nettoyage
     first_user_db = mongo_access.users_collection.find_one({"email": test_email_1})
-    assert first_user_db is not None, "First user should exist in database after creation"
+    assert first_user_db is not None, "Le premier utilisateur devrait exister en base après création"
     doc_tracker.track('users', first_user_db['_id'])
-    print(f"[OK] First user created with matricule: {first_user_matricule}")
+    print(f"[OK] Premier utilisateur créé avec le matricule : {first_user_matricule}")
 
-    # Now attempt to directly insert a document with the SAME matricule value
-    # This bypasses the API generation logic and directly violates the unique index
+    # Tente désormais d'insérer directement un document avec la MÊME valeur de matricule
+    # Cela contourne la logique de génération de l'API et enfreint directement l'index unique
     duplicate_user = {
         "email": "duplicate.test.user2@example.com",
         "prenom": "Test",
         "nom": "User2",
         "organism_id": ObjectId(org_id),
         "roles": ["Formateur"],
-        "matricule": first_user_matricule,  # DUPLICATE MATRICULE
+        "matricule": first_user_matricule,  # MATRICULE EN DOUBLON
         "password_hash": "fake_hash",  # pragma: allowlist secret
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc)
     }
 
-    # Attempt direct insert that should trigger E11000
-    print(f"[OK] Attempting to insert duplicate matricule: {first_user_matricule}")
-    from pymongo.errors import DuplicateKeyError
+    # Tentative d'insertion directe qui devrait déclencher une E11000
+    print(f"[OK] Tentative d'insertion d'un matricule en doublon : {first_user_matricule}")
     try:
         result = mongo_access.users_collection.insert_one(duplicate_user)
-        # If we reach here, the insert succeeded (should not happen)
+        # Si on arrive ici, l'insertion a réussi (ne devrait pas se produire)
         doc_tracker.track('users', result.inserted_id)
-        raise AssertionError("Duplicate matricule was inserted without error - index not working!")
+        raise AssertionError("Le matricule en doublon a été inséré sans erreur - l'index ne fonctionne pas !")
     except DuplicateKeyError as e:
-        # This is the expected error
+        # C'est l'erreur attendue
         error_msg = str(e)
-        print("[OK] Caught DuplicateKeyError as expected")
-        print("\n=== RAW EXCEPTION OUTPUT ===")
+        print("[OK] DuplicateKeyError capturée comme attendu")
+        print("\n=== SORTIE BRUTE DE L'EXCEPTION ===")
         print(f"{e.__class__.__name__}: {error_msg}")
-        print("=== END RAW EXCEPTION OUTPUT ===\n")
+        print("=== FIN DE LA SORTIE BRUTE DE L'EXCEPTION ===\n")
 
-        # Verify error mentions the matricule field
-        assert "matricule" in error_msg, f"Error should mention matricule field: {error_msg}"
-        assert "E11000" in error_msg or "duplicate" in error_msg.lower(), f"Error should be a duplicate key error: {error_msg}"
-        print("[OK] Error correctly identifies matricule as the duplicate field")
+        # Vérifie que l'erreur mentionne le champ matricule
+        assert "matricule" in error_msg, f"L'erreur devrait mentionner le champ matricule : {error_msg}"
+        assert "E11000" in error_msg or "duplicate" in error_msg.lower(), f"L'erreur devrait être une erreur de clé dupliquée : {error_msg}"
+        print("[OK] L'erreur identifie correctement matricule comme le champ en doublon")
 
-    print("\n[OK] TEST PASSED: Unique index correctly rejects duplicate matricule")
+    print("\n[OK] TEST RÉUSSI : l'index unique rejette correctement le matricule en doublon")
 
 
 def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_superadmin, doc_tracker):
     """
-    Test: A legacy user without matricule field doesn't break anything.
+    Test : un utilisateur historique sans champ matricule ne casse rien.
 
-    Verifies that:
-    - A document with missing matricule field can coexist (sparse index allows it)
-    - UserDisplay/serialize_user_response handles missing matricule gracefully
-    - GET endpoint returns 200 with matricule: null in response
-    - No collision with the unique index
+    Vérifie que :
+    - Un document sans champ matricule peut coexister (l'index creux le permet)
+    - UserDisplay/serialize_user_response gère correctement l'absence de matricule
+    - L'endpoint GET renvoie 200 avec matricule: null dans la réponse
+    - Aucune collision avec l'index unique
 
-    Uses a dedicated test-only document (not touching real legacy records).
+    Utilise un document dédié aux tests uniquement (sans toucher aux vrais
+    enregistrements historiques).
     """
-    # Create test organisation
+    # Création de l'organisme de test
     org = {
         "nom": "LegacyNullMatriculeTest Org",
         "adresse": "3 Rue Test",
@@ -187,8 +193,8 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     org_id = str(res_org.inserted_id)
     doc_tracker.track('organismes', res_org.inserted_id)
 
-    # Create a legacy user document WITHOUT matricule field (simulating pre-feature data)
-    # Note: not matricule: null, but the key doesn't exist at all
+    # Création d'un document utilisateur historique SANS champ matricule (simule des données antérieures à la fonctionnalité)
+    # Note : pas matricule: null, mais la clé n'existe pas du tout
     legacy_user_doc = {
         "email": "legacy.test.user@example.com",
         "prenom": "Legacy",
@@ -200,101 +206,102 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
         "is_configured": False,
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc)
-        # NOTE: NO matricule field at all   simulating legacy document
+        # NOTE : AUCUN champ matricule : simule un document historique
     }
 
-    # Insert directly into MongoDB (bypassing API to simulate legacy data)
+    # Insertion directe dans MongoDB (en contournant l'API pour simuler des données historiques)
     result = mongo_access.users_collection.insert_one(legacy_user_doc)
     legacy_user_id = result.inserted_id
     doc_tracker.track('users', legacy_user_id)
-    print(f"[OK] Created legacy user document without matricule field: {legacy_user_id}")
+    print(f"[OK] Document utilisateur historique créé sans champ matricule : {legacy_user_id}")
 
-    # Test 1: Sparse index doesn't collide with missing matricule
-    # (If we can insert without error, sparse index is working correctly)
-    print("[OK] Document inserted successfully - sparse index permits missing matricule field")
+    # Test 1 : l'index creux n'entre pas en collision avec un matricule manquant
+    # (si l'insertion réussit sans erreur, l'index creux fonctionne correctement)
+    print("[OK] Document inséré avec succès - l'index creux autorise l'absence du champ matricule")
 
-    # Test 2: Query database to confirm no matricule field exists
+    # Test 2 : interroge la base pour confirmer qu'aucun champ matricule n'existe
     db_user = mongo_access.users_collection.find_one({"_id": legacy_user_id})
-    assert db_user is not None, "Legacy user should exist in database"
-    assert "matricule" not in db_user, "Document should NOT have matricule key at all"
-    print("[OK] Database confirms: no matricule field in legacy document")
+    assert db_user is not None, "L'utilisateur historique devrait exister en base"
+    assert "matricule" not in db_user, "Le document ne devrait PAS avoir de clé matricule du tout"
+    print("[OK] La base confirme : aucun champ matricule dans le document historique")
 
-    # Test 3: UserDisplay/serialize_user_response handles missing matricule gracefully
-    from app.api.endpoints.users import serialize_user_response
-    from app.models.users_model import UserDisplay
-
-    # Attempt to create a UserDisplay object from the DB document
-    # This tests that the Pydantic model can handle missing matricule field
+    # Test 3 : UserDisplay/serialize_user_response gère correctement l'absence de matricule
+    # Tente de créer un objet UserDisplay à partir du document de la base
+    # Cela teste que le modèle Pydantic peut gérer l'absence du champ matricule
     try:
         user_display = UserDisplay(**db_user)
-        print("[OK] UserDisplay created successfully from legacy document (no matricule field)")
+        print("[OK] UserDisplay créé avec succès à partir du document historique (sans champ matricule)")
     except Exception as e:  # noqa: BLE001
-        raise AssertionError(f"UserDisplay failed to handle missing matricule: {e}")
+        raise AssertionError(f"UserDisplay n'a pas géré correctement l'absence de matricule : {e}")
 
-    # Serialize it to dict
+    # Sérialisation en dictionnaire
     user_display_dict = serialize_user_response(user_display)
-    print("[OK] serialize_user_response executed without error")
+    print("[OK] serialize_user_response exécuté sans erreur")
 
-    # Verify matricule is None in serialized response
-    assert "matricule" in user_display_dict, "Response should include matricule key"
-    assert user_display_dict["matricule"] is None, f"Matricule should be null, got {user_display_dict['matricule']}"
-    print("[OK] Serialized response includes matricule: null")
+    # Vérifie que matricule est None dans la réponse sérialisée
+    assert "matricule" in user_display_dict, "La réponse devrait inclure la clé matricule"
+    assert user_display_dict["matricule"] is None, f"Le matricule devrait être null, obtenu {user_display_dict['matricule']}"
+    print("[OK] La réponse sérialisée inclut matricule: null")
 
-    # Test 4: GET endpoint returns 200 with matricule: null
+    # Test 4 : l'endpoint GET renvoie 200 avec matricule: null
     response = client.get(
         f"/users/management/user/{legacy_user_doc['email']}",
         headers=headers_superadmin
     )
-    assert response.status_code == 200, f"GET endpoint failed with {response.status_code}: {response.text}"
+    assert response.status_code == 200, f"L'endpoint GET a échoué avec {response.status_code} : {response.text}"
     response_json = response.json()
-    print("[OK] GET endpoint returned HTTP 200")
+    print("[OK] L'endpoint GET a renvoyé HTTP 200")
 
-    assert "matricule" in response_json, "Response should include matricule field"
-    assert response_json["matricule"] is None, f"Matricule should be null in API response, got {response_json['matricule']}"
-    print("[OK] API response includes matricule: null")
+    assert "matricule" in response_json, "La réponse devrait inclure le champ matricule"
+    assert response_json["matricule"] is None, f"Le matricule devrait être null dans la réponse API, obtenu {response_json['matricule']}"
+    print("[OK] La réponse API inclut matricule: null")
 
-    # Test 5: Verify no error when listing users (which may include this legacy user)
-    # This tests the scenario where a user list contains both new users with matricules
-    # and legacy users without
+    # Test 5 : vérifie l'absence d'erreur lors du listing des utilisateurs (qui peut inclure cet utilisateur historique)
+    # Cela teste le scénario où une liste d'utilisateurs contient à la fois de nouveaux
+    # utilisateurs avec matricule et des utilisateurs historiques sans
     list_response = client.get(
         "/users/management/accessible",
         headers=headers_superadmin
     )
-    assert list_response.status_code == 200, f"User list endpoint failed with {list_response.status_code}"
+    assert list_response.status_code == 200, f"L'endpoint de liste des utilisateurs a échoué avec {list_response.status_code}"
 
-    # Verify legacy user appears in the list response
+    # Vérifie que l'utilisateur historique apparaît dans la réponse de la liste
     list_data = list_response.json()
-    assert isinstance(list_data, list), f"Expected list response, got {type(list_data)}"
-    legacy_in_list = any(u["email"] == legacy_user_doc["email"] for u in list_data)
-    assert legacy_in_list, f"Legacy user {legacy_user_doc['email']} not found in list response"
-    print("[OK] User list endpoint returned HTTP 200 (includes legacy user in response)")
+    assert isinstance(list_data, list), f"Réponse en liste attendue, obtenu {type(list_data)}"
+    legacy_in_list = False
+    for u in list_data:
+        if u["email"] == legacy_user_doc["email"]:
+            legacy_in_list = True
+            break
+    assert legacy_in_list, f"Utilisateur historique {legacy_user_doc['email']} introuvable dans la réponse de la liste"
+    print("[OK] L'endpoint de liste des utilisateurs a renvoyé HTTP 200 (inclut l'utilisateur historique dans la réponse)")
 
-    # Find our legacy user in the response and verify matricule is null
-    legacy_in_response = next((u for u in list_data if u["email"] == legacy_user_doc["email"]), None)
-    assert legacy_in_response is not None, "Legacy user should be in list response"
-    assert legacy_in_response["matricule"] is None, f"Legacy user matricule should be null, got {legacy_in_response['matricule']}"
-    print("[OK] Legacy user confirmed in list response with matricule: null")
+    # Recherche de notre utilisateur historique dans la réponse et vérifie que matricule est null
+    legacy_in_response = None
+    for u in list_data:
+        if u["email"] == legacy_user_doc["email"]:
+            legacy_in_response = u
+            break
+    assert legacy_in_response is not None, "L'utilisateur historique devrait être dans la réponse de la liste"
+    assert legacy_in_response["matricule"] is None, f"Le matricule de l'utilisateur historique devrait être null, obtenu {legacy_in_response['matricule']}"
+    print("[OK] Utilisateur historique confirmé dans la réponse de la liste avec matricule: null")
 
-    print("\n[OK][OK][OK] TEST PASSED: Legacy user without matricule doesn't break UserDisplay or endpoints")
+    print("\n[OK][OK][OK] TEST RÉUSSI : un utilisateur historique sans matricule ne casse ni UserDisplay ni les endpoints")
 
 
 def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, monkeypatch):
     """
-    Test: DuplicateKeyError on matricule is caught and converted to 409 Conflict.
+    Test : une DuplicateKeyError sur le matricule est capturée et convertie en 409 Conflict.
 
-    Verifies that when a user creation attempts to insert a document with a duplicate
-    matricule (unique index violation), the DuplicateKeyError is caught at the CRUD layer
-    and converted to DuplicateResourceException with HTTP 409, not a raw 500 error.
+    Vérifie que lorsqu'une création d'utilisateur tente d'insérer un document avec un
+    matricule en doublon (violation de l'index unique), la DuplicateKeyError est
+    capturée au niveau de la couche CRUD et convertie en DuplicateResourceException
+    avec le code HTTP 409, et non une erreur 500 brute.
 
-    This tests the service layer directly since the atomic counter design prevents
-    generating the same matricule twice in normal operation.
+    Ce test passe directement par la couche service, car la conception du compteur
+    atomique empêche de générer deux fois le même matricule en fonctionnement normal.
     """
-    from app.core.exceptions import DuplicateResourceException
-    from app.crud.users_crud import UserCRUD
-    from app.models.users_model import UserCreate
-    from fastapi import status
-
-    # Create test organisation
+    # Création de l'organisme de test
     org = {
         "nom": "DuplicateMatriculeTest Org",
         "adresse": "1 Rue Test",
@@ -307,18 +314,18 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
     doc_tracker.track('organismes', res_org.inserted_id)
-    print(f"[OK] Created test org: {org_id}")
+    print(f"[OK] Organisme de test créé : {org_id}")
 
-    # Mock generate_matricule to always return the same value
-    # This simulates a collision scenario (in production, the atomic counter prevents this)
+    # Simule generate_matricule pour toujours renvoyer la même valeur
+    # Cela simule un scénario de collision (en production, le compteur atomique l'empêche)
     fixed_matricule = "DUPMAT-MC-999"
     monkeypatch.setattr(
         "app.crud.users_crud.generate_matricule",
         lambda org_code, prenom, nom: fixed_matricule
     )
-    print(f"[OK] Mocked generate_matricule to return fixed value: {fixed_matricule}")
+    print(f"[OK] generate_matricule simulé pour renvoyer la valeur fixe : {fixed_matricule}")
 
-    # Create first user with the mocked matricule
+    # Création du premier utilisateur avec le matricule simulé
     user_crud = UserCRUD()
     user1_data = UserCreate(
         email="duptest.user1@example.com",
@@ -329,17 +336,17 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
     )
     result1 = user_crud.create_user(user1_data)
     doc_tracker.track('users', result1["_id"])
-    assert result1["matricule"] == fixed_matricule, f"Expected matricule {fixed_matricule}, got {result1['matricule']}"
-    print(f"[OK] Created first user with matricule: {fixed_matricule}")
+    assert result1["matricule"] == fixed_matricule, f"Matricule {fixed_matricule} attendu, obtenu {result1['matricule']}"
+    print(f"[OK] Premier utilisateur créé avec le matricule : {fixed_matricule}")
 
-    # Verify the document is in the database
+    # Vérifie que le document est bien en base
     db_doc1 = mongo_access.users_collection.find_one({"email": "duptest.user1@example.com"})
-    assert db_doc1 is not None, "First user should exist in database"
-    assert db_doc1["matricule"] == fixed_matricule, "Database document should have the matricule"
-    print(f"[OK] Verified first user persisted in database with matricule: {db_doc1['matricule']}")
+    assert db_doc1 is not None, "Le premier utilisateur devrait exister en base"
+    assert db_doc1["matricule"] == fixed_matricule, "Le document en base devrait avoir le matricule"
+    print(f"[OK] Vérifié : le premier utilisateur est persisté en base avec le matricule : {db_doc1['matricule']}")
 
-    # Attempt to create second user with the same mocked matricule
-    # This should trigger DuplicateKeyError from the unique index
+    # Tente de créer un second utilisateur avec le même matricule simulé
+    # Cela devrait déclencher une DuplicateKeyError à partir de l'index unique
     user2_data = UserCreate(
         email="duptest.user2@example.com",
         prenom="Different",
@@ -348,43 +355,43 @@ def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, mon
         password="SecurePass123!"  # pragma: allowlist secret
     )
 
-    # Catch the DuplicateResourceException and verify its properties
+    # Capture la DuplicateResourceException et vérifie ses propriétés
     exception_caught = None
     try:
         user_crud.create_user(user2_data)
-        assert False, "Should have raised DuplicateResourceException for duplicate matricule"
+        assert False, "Aurait dû lever une DuplicateResourceException pour un matricule en doublon"
     except DuplicateResourceException as e:
         exception_caught = e
-        print("[OK] DuplicateResourceException caught as expected")
+        print("[OK] DuplicateResourceException capturée comme attendu")
 
-    # Verify the exception has the correct HTTP status code (409)
+    # Vérifie que l'exception a le bon code de statut HTTP (409)
     assert exception_caught.status_code == status.HTTP_409_CONFLICT, \
-        f"Expected status 409, got {exception_caught.status_code}"
-    print("[OK] Exception status code is 409 Conflict")
+        f"Statut 409 attendu, obtenu {exception_caught.status_code}"
+    print("[OK] Le code de statut de l'exception est 409 Conflict")
 
-    # Verify the user-facing message is specific to matricule (not generic)
+    # Vérifie que le message destiné à l'utilisateur est spécifique au matricule (pas générique)
     assert exception_caught.message == "Matricule already exists", \
-        f"Expected message 'Matricule already exists', got '{exception_caught.message}'"
-    print(f"[OK] User-facing message: '{exception_caught.message}'")
+        f"Message 'Matricule already exists' attendu, obtenu '{exception_caught.message}'"
+    print(f"[OK] Message destiné à l'utilisateur : '{exception_caught.message}'")
 
-    # Verify the server-side log details include the actual matricule value
+    # Vérifie que les détails de log côté serveur incluent la valeur réelle du matricule
     assert fixed_matricule in exception_caught.log_details, \
-        f"Log details should include matricule {fixed_matricule}, got: {exception_caught.log_details}"
+        f"Les détails de log devraient inclure le matricule {fixed_matricule}, obtenu : {exception_caught.log_details}"
     assert "duptest.user2@example.com" in exception_caught.log_details, \
-        f"Log details should include email, got: {exception_caught.log_details}"
-    print("[OK] Server-side log details include matricule and email for tracing")
+        f"Les détails de log devraient inclure l'email, obtenu : {exception_caught.log_details}"
+    print("[OK] Les détails de log côté serveur incluent le matricule et l'email pour la traçabilité")
 
-    # Verify HTTPException conversion (what the API would return to client)
+    # Vérifie la conversion en HTTPException (ce que l'API renverrait au client)
     http_exc = exception_caught.to_http_exception()
     assert http_exc.status_code == status.HTTP_409_CONFLICT, \
-        f"HTTPException should have status 409, got {http_exc.status_code}"
+        f"HTTPException devrait avoir le statut 409, obtenu {http_exc.status_code}"
     assert http_exc.detail == "Matricule already exists", \
-        f"HTTPException detail should be 'Matricule already exists', got '{http_exc.detail}'"
-    print("[OK] HTTPException conversion correct (status=409, detail='Matricule already exists')")
+        f"Le detail de HTTPException devrait être 'Matricule already exists', obtenu '{http_exc.detail}'"
+    print("[OK] Conversion HTTPException correcte (status=409, detail='Matricule already exists')")
 
-    # Verify second user was NOT created in database
+    # Vérifie que le second utilisateur n'a PAS été créé en base
     db_doc2 = mongo_access.users_collection.find_one({"email": "duptest.user2@example.com"})
-    assert db_doc2 is None, "Second user should NOT exist in database (creation failed)"
-    print("[OK] Verified second user was NOT persisted (creation correctly rejected)")
+    assert db_doc2 is None, "Le second utilisateur ne devrait PAS exister en base (création échouée)"
+    print("[OK] Vérifié : le second utilisateur n'a PAS été persisté (création correctement rejetée)")
 
-    print("\n[OK][OK][OK] TEST PASSED: Duplicate matricule returns 409 Conflict (not 500)")
+    print("\n[OK][OK][OK] TEST RÉUSSI : un matricule en doublon renvoie 409 Conflict (pas 500)")

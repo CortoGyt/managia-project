@@ -5,16 +5,16 @@ import pytest
 
 @pytest.mark.csv
 class TestCSVImport:
-    """Consolidated tests for CSV processing and confirmation."""
+    """Tests consolidés du traitement et de la confirmation des imports CSV."""
 
-    # --- HELPER DATA ---
+    # --- DONNÉES UTILITAIRES ---
     VALID_CSV = (
         "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
         "Test Org,Group A,DUPONT,Jean,jean@test.com,MARTIN,Marie,marie@test.com"
     ).encode()
 
     def test_csv_upload_and_preview_success(self, client, login_tokens):
-        """Test the standard upload flow for a SuperAdmin."""
+        """Test du flux standard d'envoi de fichier pour un SuperAdmin."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         files = {"file": ("data.csv", BytesIO(self.VALID_CSV), "text/csv")}
 
@@ -25,25 +25,25 @@ class TestCSVImport:
         assert "preview" in data or "count" in data or "rows" in data
 
     def test_csv_upload_validation_errors(self, client, login_tokens):
-        """Test various failure modes for CSV uploads."""
+        """Test de différents cas d'échec lors de l'envoi de fichiers CSV."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
-        # 1. Missing Columns
+        # 1. Colonnes manquantes
         bad_csv = b"Organisme,Groupe\nTest,A"
         files = {"file": ("bad.csv", BytesIO(bad_csv), "text/csv")}
         res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
-        # 2. Empty File
+        # 2. Fichier vide
         files = {"file": ("empty.csv", BytesIO(b""), "text/csv")}
         res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
     def test_csv_normalization_logic(self, client, login_tokens, mongo_access, doc_tracker):
-        """Verify that the API cleans up messy input (whitespace/casing)."""
+        """Vérifie que l'API nettoie les données désordonnées (espaces et casse)."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
-        # Create a formateur to satisfy validation
+        # Création d'un formateur pour satisfaire la validation
         formateur_email = "jean@test.com"
         mongo_access.users_collection.delete_one({"email": formateur_email})
         result = mongo_access.users_collection.insert_one({
@@ -65,28 +65,29 @@ class TestCSVImport:
 
         assert response.status_code == 200
         data = response.json()
-        assert data.get("success") is True  # Should succeed now that formateur exists
+        assert data.get("success") is True  # Doit réussir maintenant que le formateur existe
         data_str = str(data).lower()
-        # Verify email was lowercased and name was processed
+        # Vérifie que l'email a été mis en minuscules et que le nom a été traité
         assert "jean@test.com" in data_str
         assert "dupont" in data_str
 
     def test_confirm_import_requires_auth(self, client):
-        """Verify endpoint protection. Empty (but valid) body so a 401 here
-        is unambiguously about auth, not about body shape validation."""
+        """Vérifie la protection de l'endpoint. Corps vide (mais valide) : un 401 ici
+        concerne donc sans ambiguïté l'authentification, et non la validation de la
+        forme du corps de la requête."""
         response = client.post("/users/import/confirm", json=[])
         assert response.status_code == 401
 
     @pytest.mark.performance
     def test_csv_upload_size_limit(self, client, login_tokens):
-        """Verify limit handling without crashing the test runner."""
+        """Vérifie la gestion de la limite de taille sans faire planter l'exécuteur de tests."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
-        # Create a 11MB file (assuming 10MB limit)
-        # Much faster than a 200k row loop
+        # Création d'un fichier de 11 Mo (en supposant une limite de 10 Mo)
+        # Bien plus rapide qu'une boucle de 200 000 lignes
         large_content = b"a" * (11 * 1024 * 1024)
         files = {"file": ("too_large.csv", BytesIO(large_content), "text/csv")}
 
         response = client.post("/users/import/process", files=files, headers=headers)
-        # Expecting 413 Payload Too Large or 400
+        # Attendu : 413 (Payload Too Large) ou 400
         assert response.status_code in [413, 400]

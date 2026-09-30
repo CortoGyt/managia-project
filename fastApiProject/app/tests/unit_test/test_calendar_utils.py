@@ -1,5 +1,5 @@
 """
-Unit tests for calendar_utils.py   pure calendar month boundary calculations.
+Tests unitaires pour calendar_utils.py : calculs purs des bornes du mois civil.
 """
 
 from datetime import date
@@ -9,64 +9,64 @@ from app.utils.calendar_utils import get_current_calendar_month
 
 
 class TestCalendarMonthBoundaries:
-    """Test suite for get_current_calendar_month()."""
+    """Suite de tests pour get_current_calendar_month()."""
 
     def test_mid_month_date_returns_month_boundaries(self):
-        """Mid-month date should return 1st of that month to 1st of next month."""
+        """Une date en milieu de mois devrait renvoyer le 1er de ce mois jusqu'au 1er du mois suivant."""
         ref_date = date(2026, 3, 15)
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2026, 3, 1)
         assert end == date(2026, 4, 1)
 
     def test_start_of_month_date(self):
-        """Date on 1st of month should return same month boundaries."""
+        """Une date au 1er du mois devrait renvoyer les mêmes bornes de mois."""
         ref_date = date(2026, 5, 1)
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2026, 5, 1)
         assert end == date(2026, 6, 1)
 
     def test_end_of_month_date(self):
-        """Date on last day of month should return that month's boundaries."""
-        ref_date = date(2026, 3, 31)  # March has 31 days
+        """Une date au dernier jour du mois devrait renvoyer les bornes de ce mois."""
+        ref_date = date(2026, 3, 31)  # Mars compte 31 jours
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2026, 3, 1)
         assert end == date(2026, 4, 1)
 
     def test_december_year_rollover(self):
-        """December date should roll over to January of next year."""
+        """Une date de décembre devrait basculer sur janvier de l'année suivante."""
         ref_date = date(2026, 12, 25)
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2026, 12, 1)
         assert end == date(2027, 1, 1)
 
     def test_december_1st(self):
-        """December 1st should return Dec 1 to Jan 1."""
+        """Le 1er décembre devrait renvoyer du 1er décembre au 1er janvier."""
         ref_date = date(2026, 12, 1)
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2026, 12, 1)
         assert end == date(2027, 1, 1)
 
     def test_february_leap_year(self):
-        """February in leap year should return correct boundaries."""
-        # 2024 is a leap year
+        """Février d'une année bissextile devrait renvoyer les bonnes bornes."""
+        # 2024 est une année bissextile
         ref_date = date(2024, 2, 15)
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2024, 2, 1)
         assert end == date(2024, 3, 1)
 
     def test_february_non_leap_year(self):
-        """February in non-leap year should return correct boundaries."""
-        # 2023 is not a leap year
+        """Février d'une année non bissextile devrait renvoyer les bonnes bornes."""
+        # 2023 n'est pas une année bissextile
         ref_date = date(2023, 2, 15)
         start, end = get_current_calendar_month(ref_date)
         assert start == date(2023, 2, 1)
         assert end == date(2023, 3, 1)
 
     def test_default_to_today_when_no_reference_date(self):
-        """When no reference_date provided, should use today's date."""
-        # This test just confirms it doesn't raise an error and returns valid boundaries
+        """En l'absence de reference_date, la date du jour devrait être utilisée."""
+        # Ce test confirme simplement qu'aucune erreur n'est levée et que les bornes renvoyées sont valides
         start, end = get_current_calendar_month()
-        # start should be 1st of current month, end should be 1st of next month
+        # start devrait être le 1er du mois en cours, end le 1er du mois suivant
         today = date.today()
         expected_start = date(today.year, today.month, 1)
         if today.month == 12:
@@ -77,7 +77,7 @@ class TestCalendarMonthBoundaries:
         assert end == expected_end
 
     def test_all_12_months(self):
-        """Verify month boundaries for all 12 months of a year."""
+        """Vérifie les bornes de mois pour les 12 mois d'une année."""
         year = 2026
         expected_ends = [
             date(2026, 2, 1), date(2026, 3, 1), date(2026, 4, 1),

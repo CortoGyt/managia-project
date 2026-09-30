@@ -88,7 +88,7 @@ const routes: Route[] = [
         href: "/models",
         icon: Sliders,
         color: "text-indigo-500",
-        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
+        allowedRoles: ["SuperAdmin", "Admin"],
     },
     {
         label: "Support",

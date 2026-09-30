@@ -1,10 +1,10 @@
 """
-Tests for validate_model_rights() enforcement and integration with generation endpoints.
+Tests de l'application de validate_model_rights() et de son intégration avec les endpoints de génération.
 
-Tests cover:
-1. Unit tests for validate_model_rights() behavior
-2. Integration tests proving the block happens BEFORE expensive API calls (EdenAI, etc.)
-3. Verification that Admin/SuperAdmin bypass works end-to-end
+Couverture des tests :
+1. Tests unitaires du comportement de validate_model_rights()
+2. Tests d'intégration prouvant que le blocage a lieu AVANT les appels API coûteux (EdenAI, etc.)
+3. Vérification que le contournement Admin/SuperAdmin fonctionne de bout en bout
 """
 
 from datetime import datetime, timezone
@@ -16,16 +16,16 @@ from app.models.users_model import UserDisplay
 from fastapi import HTTPException, status
 
 # ============================================================================
-# UNIT TESTS FOR validate_model_rights()
+# TESTS UNITAIRES POUR validate_model_rights()
 # ============================================================================
 
 class TestValidateModelRightsUnit:
-    """Unit tests for the validate_model_rights() function."""
+    """Tests unitaires de la fonction validate_model_rights()."""
 
     @pytest.mark.asyncio
     async def test_superadmin_bypass_no_session(self):
-        """SuperAdmin with NO session rights should bypass check (not raise 403)."""
-        # Setup: SuperAdmin user with no model rights
+        """Le SuperAdmin SANS droits de session devrait contourner le contrôle (pas de 403)."""
+        # Préparation : utilisateur SuperAdmin sans droits sur les modèles
         user = UserDisplay(
             id="user123",
             email="admin@test.com",
@@ -33,18 +33,18 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        # Mock resolve_model_rights to return empty set (no session allocation)
-        # Note: resolve_model_rights is imported in dependencies.py, so patch it there
+        # Simule resolve_model_rights pour renvoyer un ensemble vide (pas d'allocation de session)
+        # Note : resolve_model_rights est importé dans dependencies.py, on le patche donc là-bas
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
-            mock_resolve.return_value = set()  # Empty   no rights
+            mock_resolve.return_value = set()  # Vide : aucun droit
 
-            # Should NOT raise, should return None (successful bypass)
+            # Ne devrait PAS lever d'exception, devrait renvoyer None (contournement réussi)
             result = await validate_model_rights(user, "gpt-4o-mini")
-            assert result is None  # No exception raised
+            assert result is None  # Aucune exception levée
 
     @pytest.mark.asyncio
     async def test_admin_bypass_no_session(self):
-        """Admin with NO session rights should bypass check (not raise 403)."""
+        """L'Admin SANS droits de session devrait contourner le contrôle (pas de 403)."""
         user = UserDisplay(
             id="user123",
             email="admin@test.com",
@@ -52,18 +52,18 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        # Mock should not even be called (admin bypasses before calling resolve)
+        # Le mock ne devrait même pas être appelé (l'admin contourne avant l'appel à resolve)
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = set()
 
             result = await validate_model_rights(user, "gpt-4o-mini")
             assert result is None
-            # Confirm resolve_model_rights was NOT called (bypass worked)
+            # Confirme que resolve_model_rights n'a PAS été appelé (le contournement a fonctionné)
             mock_resolve.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_forme_with_model_in_rights(self):
-        """Formé with model in resolved rights should pass (no exception)."""
+        """Le Formé avec le modèle dans ses droits résolus devrait passer (pas d'exception)."""
         user = UserDisplay(
             id="user456",
             email="forme@test.com",
@@ -71,17 +71,17 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        # Mock resolve_model_rights to return the requested model
+        # Simule resolve_model_rights pour renvoyer le modèle demandé
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = {"gpt-4o-mini", "claude-3-opus"}
 
             result = await validate_model_rights(user, "gpt-4o-mini")
-            assert result is None  # No exception
+            assert result is None  # Aucune exception
             mock_resolve.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_forme_without_model_in_rights(self):
-        """Formé without model in resolved rights should raise 403."""
+        """Le Formé sans le modèle dans ses droits résolus devrait lever un 403."""
         user = UserDisplay(
             id="user456",
             email="forme@test.com",
@@ -89,20 +89,20 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        # Mock resolve_model_rights to return different models (not the requested one)
+        # Simule resolve_model_rights pour renvoyer des modèles différents (pas celui demandé)
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
-            mock_resolve.return_value = {"mistral-small"}  # gpt-4o-mini NOT included
+            mock_resolve.return_value = {"mistral-small"}  # gpt-4o-mini NON inclus
 
             with pytest.raises(HTTPException) as exc_info:
                 await validate_model_rights(user, "gpt-4o-mini")
 
-            # Verify 403 status and French error message
+            # Vérifie le statut 403 et le message d'erreur en français
             assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
             assert "Vous n'avez pas accès à ce modèle" in exc_info.value.detail
 
     @pytest.mark.asyncio
     async def test_formateur_with_model_in_rights(self):
-        """Formateur with model in resolved rights should pass."""
+        """Le Formateur avec le modèle dans ses droits résolus devrait passer."""
         user = UserDisplay(
             id="user789",
             email="formateur@test.com",
@@ -119,7 +119,7 @@ class TestValidateModelRightsUnit:
 
     @pytest.mark.asyncio
     async def test_formateur_without_model_in_rights(self):
-        """Formateur without model in resolved rights should raise 403."""
+        """Le Formateur sans le modèle dans ses droits résolus devrait lever un 403."""
         user = UserDisplay(
             id="user789",
             email="formateur@test.com",
@@ -128,7 +128,7 @@ class TestValidateModelRightsUnit:
         )
 
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
-            mock_resolve.return_value = set()  # Empty rights
+            mock_resolve.return_value = set()  # Droits vides
 
             with pytest.raises(HTTPException) as exc_info:
                 await validate_model_rights(user, "dall-e-3")
@@ -137,7 +137,7 @@ class TestValidateModelRightsUnit:
 
     @pytest.mark.asyncio
     async def test_forme_with_empty_rights(self):
-        """Formé with NO session rights (empty set) should raise 403."""
+        """Le Formé SANS droits de session (ensemble vide) devrait lever un 403."""
         user = UserDisplay(
             id="user456",
             email="forme@test.com",
@@ -146,7 +146,7 @@ class TestValidateModelRightsUnit:
         )
 
         with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
-            mock_resolve.return_value = set()  # Completely empty
+            mock_resolve.return_value = set()  # Complètement vide
 
             with pytest.raises(HTTPException) as exc_info:
                 await validate_model_rights(user, "gpt-4o-mini")
@@ -155,19 +155,19 @@ class TestValidateModelRightsUnit:
 
 
 # ============================================================================
-# INTEGRATION TESTS: Prove block happens BEFORE expensive calls
+# TESTS D'INTÉGRATION : prouver que le blocage a lieu AVANT les appels coûteux
 # ============================================================================
 
 class TestModelRightsIntegrationEndpointBlock:
-    """Integration tests proving model rights check blocks before expensive API calls."""
+    """Tests d'intégration prouvant que le contrôle des droits sur les modèles bloque avant les appels API coûteux."""
 
     def test_create_prompt_blocks_restricted_model_before_edenai_call(self, client, mongo_access, doc_tracker):
         """
-        Integration: POST /prompts/create_prompt/{restricted_model} as Formé
-        - User has session with access to model A only
-        - Request model B (not in allocation)
-        - Assert: 403 response
-        - Assert: EdenAI mock was NEVER called (proves early block)
+        Intégration : POST /prompts/create_prompt/{restricted_model} en tant que Formé
+        - L'utilisateur a une session avec accès uniquement au modèle A
+        - Demande le modèle B (hors allocation)
+        - Vérifie : réponse 403
+        - Vérifie : le mock EdenAI n'a JAMAIS été appelé (prouve le blocage précoce)
         """
         from datetime import timedelta
         from uuid import uuid4
@@ -178,7 +178,7 @@ class TestModelRightsIntegrationEndpointBlock:
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.blocked.{uuid4().hex[:8]}@test.com"
 
-        # Setup: Create test user (Formé)
+        # Préparation : création de l'utilisateur de test (Formé)
         forme_user = {
             "email": unique_email,
             "hashed_password": hash_password("testtest"),
@@ -195,7 +195,7 @@ class TestModelRightsIntegrationEndpointBlock:
         user_id = user_result.inserted_id
         doc_tracker.track("users", user_id)
 
-        # Create test group with Formé as member
+        # Création du groupe de test avec le Formé comme membre
         group_doc = {
             "name": "Test Group Block",
             "organism_id": org_id,
@@ -206,15 +206,15 @@ class TestModelRightsIntegrationEndpointBlock:
         group_id = group_result.inserted_id
         doc_tracker.track("group", group_id)
 
-        # Create session with model A only (not model B)
+        # Création de la session avec le modèle A uniquement (pas le modèle B)
         now = datetime.now(timezone.utc)
         session_doc = {
             "name": "Test Session Block",
             "start_time": now - timedelta(hours=1),
             "end_time": now + timedelta(hours=1),
             "group_id": group_id,
-            "organization_id": org_id,  # CRITICAL: use organization_id not organism_id
-            "model_allocation": ["gpt-4o-mini"],  # Only model A
+            "organization_id": org_id,  # CRITIQUE : utiliser organization_id, pas organism_id
+            "model_allocation": ["gpt-4o-mini"],  # Modèle A uniquement
             "status": "À venir",
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
@@ -222,40 +222,40 @@ class TestModelRightsIntegrationEndpointBlock:
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
 
-        # Authenticate as Formé via /auth/token endpoint
+        # Authentification en tant que Formé via l'endpoint /auth/token
         login_resp = client.post(
             "/auth/token",
             data={"username": unique_email, "password": "testtest"}  # pragma: allowlist secret
         )
-        assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
+        assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        # Mock EdenAI client to track if it's called
+        # Simule le client EdenAI pour vérifier s'il est appelé
         with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
-            # Request model B (not in session allocation)
+            # Demande le modèle B (hors allocation de session)
             response = client.post(
-                "/prompts/create_prompt/mistral-small",  # Model B (restricted)
+                "/prompts/create_prompt/mistral-small",  # Modèle B (restreint)
                 params={"page": "test"},
                 data={"user_prompt": "Test prompt"},
                 headers={"Authorization": f"Bearer {token}"}
             )
 
-            # Assert: 403 response
-            assert response.status_code == status.HTTP_403_FORBIDDEN, f"Expected 403, got {response.status_code}: {response.json()}"
+            # Vérifie : réponse 403
+            assert response.status_code == status.HTTP_403_FORBIDDEN, f"Attendu 403, obtenu {response.status_code} : {response.json()}"
             assert "Vous n'avez pas accès" in response.json()["detail"]
 
-            # Assert: EdenAI was NEVER called (block happened early)
+            # Vérifie : EdenAI n'a JAMAIS été appelé (le blocage a eu lieu tôt)
             mock_call.assert_not_called()
 
     def test_create_prompt_allows_allocated_model_and_calls_edenai(self, client, mongo_access, doc_tracker):
         """
-        Integration: POST /prompts/create_prompt/{allocated_model} as Formé
-        - User has session with access to model A
-        - Request model A (is in allocation)
-        - Assert: Success (2xx)
-        - Assert: EdenAI mock WAS called (proves no block)
+        Intégration : POST /prompts/create_prompt/{allocated_model} en tant que Formé
+        - L'utilisateur a une session avec accès au modèle A
+        - Demande le modèle A (dans l'allocation)
+        - Vérifie : succès (2xx)
+        - Vérifie : le mock EdenAI A ÉTÉ appelé (prouve l'absence de blocage)
         """
         from datetime import timedelta
 
@@ -296,8 +296,8 @@ class TestModelRightsIntegrationEndpointBlock:
             "start_time": now - timedelta(hours=1),
             "end_time": now + timedelta(hours=1),
             "group_id": group_id,
-            "organization_id": org_id,  # CRITICAL: use organization_id not organism_id
-            "model_allocation": ["gpt-4o-mini"],  # Model IS in allocation
+            "organization_id": org_id,  # CRITIQUE : utiliser organization_id, pas organism_id
+            "model_allocation": ["gpt-4o-mini"],  # Le modèle EST dans l'allocation
             "status": "À venir",
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
@@ -305,18 +305,18 @@ class TestModelRightsIntegrationEndpointBlock:
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
 
-        # Authenticate as Formé via /auth/token
+        # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
             "/auth/token",
             data={"username": "forme.allowed@test.com", "password": "testtest"}  # pragma: allowlist secret
         )
-        assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
+        assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
         with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
-            # Request model A (which IS in allocation)
+            # Demande le modèle A (qui EST dans l'allocation)
             response = client.post(
                 "/prompts/create_prompt/gpt-4o-mini",
                 params={"page": "test"},
@@ -324,19 +324,19 @@ class TestModelRightsIntegrationEndpointBlock:
                 headers={"Authorization": f"Bearer {token}"}
             )
 
-            # Assert: Success (should be 201)
-            assert response.status_code in [200, 201], f"Expected 2xx, got {response.status_code}: {response.json()}"
+            # Vérifie : succès (devrait être 201)
+            assert response.status_code in [200, 201], f"Attendu 2xx, obtenu {response.status_code} : {response.json()}"
 
-            # Assert: EdenAI WAS called (block did NOT happen)
+            # Vérifie : EdenAI A ÉTÉ appelé (aucun blocage n'a eu lieu)
             mock_call.assert_called()
 
     def test_superadmin_bypasses_allocation_check_end_to_end(self, client, mongo_access, doc_tracker):
         """
-        Integration: POST /prompts/create_prompt/{any_model} as SuperAdmin
-        - SuperAdmin has NO sessions
-        - Request any org-level model
-        - Assert: Success (not blocked by allocation check)
-        - Assert: EdenAI was called (bypass worked)
+        Intégration : POST /prompts/create_prompt/{any_model} en tant que SuperAdmin
+        - Le SuperAdmin n'a AUCUNE session
+        - Demande n'importe quel modèle au niveau de l'organisme
+        - Vérifie : succès (pas bloqué par le contrôle d'allocation)
+        - Vérifie : EdenAI a été appelé (le contournement a fonctionné)
         """
         from uuid import uuid4
 
@@ -361,8 +361,8 @@ class TestModelRightsIntegrationEndpointBlock:
         user_result = mongo_access.users_collection.insert_one(admin_user)
         doc_tracker.track("users", user_result.inserted_id)
 
-        # Ensure org has preferences with allowed models (required for org-level check)
-        # Even though SuperAdmin bypasses user-level checks, org-level check still applies
+        # Garantit que l'organisme a des préférences avec des modèles autorisés (requis pour le contrôle au niveau organisme)
+        # Même si le SuperAdmin contourne les contrôles au niveau utilisateur, le contrôle au niveau organisme s'applique toujours
         pref_doc = {
             "organism_id": org_id,
             "allowed_models": ["gpt-4o-mini", "mistral-small", "dall-e-3"],
@@ -375,20 +375,20 @@ class TestModelRightsIntegrationEndpointBlock:
         )
         doc_tracker.track("preference", pref_result.upserted_id) if pref_result.upserted_id else None
 
-        # NO sessions created for SuperAdmin (intentional   testing bypass of user-level allocation)
+        # AUCUNE session créée pour le SuperAdmin (intentionnel : on teste le contournement de l'allocation au niveau utilisateur)
 
-        # Authenticate as SuperAdmin via /auth/token
+        # Authentification en tant que SuperAdmin via /auth/token
         login_resp = client.post(
             "/auth/token",
             data={"username": unique_email, "password": "testtest"}  # pragma: allowlist secret
         )
-        assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
+        assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
         with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
-            # SuperAdmin requests a model (any model in org's allowed list)
+            # Le SuperAdmin demande un modèle (n'importe lequel de la liste autorisée de l'organisme)
             response = client.post(
                 "/prompts/create_prompt/gpt-4o-mini",
                 params={"page": "test"},
@@ -396,22 +396,22 @@ class TestModelRightsIntegrationEndpointBlock:
                 headers={"Authorization": f"Bearer {token}"}
             )
 
-            # Assert: Success (user-level allocation check was bypassed)
-            assert response.status_code in [200, 201], f"Expected 2xx, got {response.status_code}: {response.json()}"
+            # Vérifie : succès (le contrôle d'allocation au niveau utilisateur a été contourné)
+            assert response.status_code in [200, 201], f"Attendu 2xx, obtenu {response.status_code} : {response.json()}"
 
-            # Assert: EdenAI was called (confirmed bypass)
+            # Vérifie : EdenAI a été appelé (contournement confirmé)
             mock_call.assert_called()
 
 
 # ============================================================================
-# INTEGRATION TESTS: /compare endpoint (dual model validation)
+# TESTS D'INTÉGRATION : endpoint /compare (validation de deux modèles)
 # ============================================================================
 
 class TestModelRightsCompareEndpoint:
-    """Integration tests for POST /compare with dual model validation."""
+    """Tests d'intégration pour POST /compare avec validation de deux modèles."""
 
     def test_compare_blocks_if_first_model_restricted(self, client, mongo_access, doc_tracker):
-        """POST /compare blocks if Formé lacks access to model_id_1."""
+        """POST /compare bloque si le Formé n'a pas accès à model_id_1."""
         from datetime import timedelta
         from uuid import uuid4
 
@@ -454,7 +454,7 @@ class TestModelRightsCompareEndpoint:
             "end_time": now + timedelta(hours=1),
             "group_id": group_id,
             "organization_id": org_id,
-            "model_allocation": ["mistral-small"],  # Only mistral, not gpt-4o-mini
+            "model_allocation": ["mistral-small"],  # Mistral uniquement, pas gpt-4o-mini
             "status": "À venir",
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
@@ -462,12 +462,12 @@ class TestModelRightsCompareEndpoint:
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
 
-        # Authenticate as Formé via /auth/token
+        # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
             "/auth/token",
             data={"username": unique_email, "password": "testtest"}  # pragma: allowlist secret
         )
-        assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
+        assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
         with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
@@ -480,11 +480,11 @@ class TestModelRightsCompareEndpoint:
                 headers={"Authorization": f"Bearer {token}"}
             )
 
-            # Should block because model_id_1 is not in allocation
-            assert response.status_code == status.HTTP_403_FORBIDDEN, f"Expected 403, got {response.status_code}: {response.json()}"
+            # Devrait bloquer car model_id_1 n'est pas dans l'allocation
+            assert response.status_code == status.HTTP_403_FORBIDDEN, f"Attendu 403, obtenu {response.status_code} : {response.json()}"
 
     def test_compare_blocks_if_second_model_restricted(self, client, mongo_access, doc_tracker):
-        """POST /compare blocks if Formé lacks access to model_id_2."""
+        """POST /compare bloque si le Formé n'a pas accès à model_id_2."""
         from datetime import timedelta
         from uuid import uuid4
 
@@ -527,7 +527,7 @@ class TestModelRightsCompareEndpoint:
             "end_time": now + timedelta(hours=1),
             "group_id": group_id,
             "organization_id": org_id,
-            "model_allocation": ["gpt-4o-mini"],  # Only gpt-4o-mini, not mistral
+            "model_allocation": ["gpt-4o-mini"],  # gpt-4o-mini uniquement, pas mistral
             "status": "À venir",
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
@@ -535,12 +535,12 @@ class TestModelRightsCompareEndpoint:
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
 
-        # Authenticate as Formé via /auth/token
+        # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
             "/auth/token",
             data={"username": unique_email, "password": "testtest"}  # pragma: allowlist secret
         )
-        assert login_resp.status_code == 200, f"Login failed: {login_resp.json()}"
+        assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
         with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
@@ -553,5 +553,5 @@ class TestModelRightsCompareEndpoint:
                 headers={"Authorization": f"Bearer {token}"}
             )
 
-            # Should block because model_id_2 is not in allocation
-            assert response.status_code == status.HTTP_403_FORBIDDEN, f"Expected 403, got {response.status_code}: {response.json()}"
+            # Devrait bloquer car model_id_2 n'est pas dans l'allocation
+            assert response.status_code == status.HTTP_403_FORBIDDEN, f"Attendu 403, obtenu {response.status_code} : {response.json()}"

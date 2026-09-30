@@ -5,10 +5,10 @@ from bson import ObjectId
 
 def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadmin, doc_tracker):
     """
-    Integration test for CSV import flow where a missing formateur is created
-    and the import is re-run to successfully create élèves and the group.
+    Test d'intégration pour le flux d'import CSV où un formateur manquant est
+    créé, puis l'import est relancé pour créer avec succès les élèves et le groupe.
     """
-    # Prepare organisation in DB
+    # Préparation de l'organisme en base
     org = {
         "nom": "Test Org",
         "adresse": "1 Rue Test",
@@ -20,33 +20,33 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     }
     res = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res.inserted_id)
-    # Track inserted org for cleanup
+    # Suivi de l'organisme inséré pour le nettoyage
     doc_tracker.track('organismes', res.inserted_id)
 
-    # Ensure test users are not present
+    # Garantit que les utilisateurs de test ne sont pas présents
     formateur_email = "missing.formateur@example.com"
     eleve_email = "jean.eleve@example.com"
     mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, eleve_email]}})
 
-    # Build CSV content with one group, one formateur (missing) and one eleve
+    # Construction du contenu CSV avec un groupe, un formateur (manquant) et un élève
     csv_content = (
         "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
         f"TEST-G1,DOE,John,{formateur_email},DUPONT,Jean,{eleve_email}\n"
     )
 
-    # Upload for preview - expect validation failure (formateur missing)
+    # Envoi pour aperçu - on attend un échec de validation (formateur manquant)
     files = {"file": ("test.csv", csv_content, "text/csv")}
-    resp = client.post("/api/users/import/process", headers=headers_superadmin, files=files)
+    resp = client.post("/users/import/process", headers=headers_superadmin, files=files)
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    # Should fail validation because formateur doesn't exist
+    # Doit échouer à la validation car le formateur n'existe pas
     assert data.get("success") is False
     validation_report = data.get("formateurs_validation")
     assert validation_report is not None
     assert validation_report.get("total_missing_formateurs", 0) >= 1
 
-    # Create the missing formateur directly in the database (bypass management API
-    # which may enforce organization restrictions in some environments).
+    # Création du formateur manquant directement en base (contourne l'API de gestion
+    # qui peut appliquer des restrictions d'organisme selon l'environnement).
     formateur_doc = {
         "email": formateur_email,
         "nom": "FORMATEUR",
@@ -62,23 +62,24 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     created_db = mongo_access.users_collection.find_one({"_id": res_user.inserted_id})
     assert created_db is not None
 
-    # Re-upload CSV for preview now that formateur exists
+    # Renvoi du CSV pour aperçu maintenant que le formateur existe
     files = {"file": ("test.csv", csv_content, "text/csv")}
-    resp2 = client.post("/api/users/import/process", headers=headers_superadmin, files=files)
+    resp2 = client.post("/users/import/process", headers=headers_superadmin, files=files)
     assert resp2.status_code == 200, resp2.text
     data2 = resp2.json()
-    # Should succeed now that formateur exists
+    # Doit réussir maintenant que le formateur existe
     assert data2.get("success") is True
     preview = data2.get("preview")
     assert isinstance(preview, list) and len(preview) >= 1
 
-    # Confirm import with the valid preview - should succeed and create eleve and group
-    resp_confirm2 = client.post("/api/users/import/confirm", headers=headers_superadmin, json=preview)
+    # Confirmation de l'import avec l'aperçu valide - doit réussir et créer l'élève et le groupe
+    resp_confirm2 = client.post("/users/import/confirm", headers=headers_superadmin, json=preview)
     assert resp_confirm2.status_code == 200, resp_confirm2.text
     confirm2 = resp_confirm2.json()
     assert confirm2.get("success") is True
-    # The import should have created the user and the group. Email sending may
-    # fail in CI (no mail provider or invalid keys)   accept mail-related errors.
+    # L'import devrait avoir créé l'utilisateur et le groupe. L'envoi de mail peut
+    # échouer en CI (pas de fournisseur de mail ou clés invalides) : on accepte
+    # les erreurs liées au mail.
     assert confirm2.get("users", 0) >= 1
     errors2 = confirm2.get("errors") or []
     non_mail_errors = []
@@ -86,15 +87,19 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
         msg = e.get("error_message", "") if isinstance(e, dict) else str(e)
         if "Mail" not in msg and "invite" not in msg and "send" not in msg:
             non_mail_errors.append(msg)
-    assert not any(non_mail_errors), f"Unexpected non-mail errors: {non_mail_errors}"
+    found_non_mail_error = False
+    for err in non_mail_errors:
+        found_non_mail_error = True
+        break
+    assert not found_non_mail_error, f"Erreurs inattendues non liées au mail : {non_mail_errors}"
 
-    # Verify eleve exists in DB and belongs to the organisation
+    # Vérifie que l'élève existe en base et appartient à l'organisme
     eleve_db = mongo_access.users_collection.find_one({"email": eleve_email})
     assert eleve_db is not None
     assert str(eleve_db.get("organism_id")) == org_id
     doc_tracker.track('users', eleve_db.get('_id'))
 
-    # Verify group was created/updated
+    # Vérifie que le groupe a été créé/mis à jour
     group = mongo_access.group_db.find_one({"nom_identifiant": "TEST-G1"})
     assert group is not None
     doc_tracker.track('group', group.get('_id'))

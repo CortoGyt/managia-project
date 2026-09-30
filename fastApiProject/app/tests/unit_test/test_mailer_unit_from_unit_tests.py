@@ -1,7 +1,9 @@
+from app.services.mail_service import MailService
+from app.services.user_service import UserService
 
 
 def test_mailservice_send_invite(monkeypatch):
-    # Ensure no AWS creds so MailService falls back to DryRunMailer
+    # Garantit l'absence d'identifiants AWS pour que MailService se replie sur DryRunMailer
     monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
     monkeypatch.delenv("AWS_SECRET_ACCESS_KEY", raising=False)
     monkeypatch.delenv("AWS_REGION", raising=False)
@@ -15,8 +17,6 @@ def test_mailservice_send_invite(monkeypatch):
         return {"dryrun_path": "/tmp/fake.html", "meta": {"to": to}}
 
     monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
-
-    from app.services.mail_service import MailService
 
     svc = MailService()
     res = svc.send_invite("user@example.com", "TestSession")
@@ -28,7 +28,7 @@ def test_mailservice_send_invite(monkeypatch):
 
 
 def test_userservice_password_reset_calls_resend(monkeypatch):
-    # Ensure no AWS creds so UserService uses DryRunMailer
+    # Garantit l'absence d'identifiants AWS pour que UserService utilise DryRunMailer
     monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
     monkeypatch.delenv("AWS_SECRET_ACCESS_KEY", raising=False)
     monkeypatch.delenv("AWS_REGION", raising=False)
@@ -42,8 +42,6 @@ def test_userservice_password_reset_calls_resend(monkeypatch):
         return {"dryrun_path": "/tmp/fake.html", "meta": {"to": to}}
 
     monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
-
-    from app.services.user_service import UserService
 
     svc = UserService()
     svc._send_password_reset_email("resetme@example.com")

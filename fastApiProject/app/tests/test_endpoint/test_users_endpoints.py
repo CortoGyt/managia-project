@@ -7,13 +7,13 @@ from fastApiProject.app.tests.conftest import ID_ORG_TEST
 
 @pytest.mark.users
 class TestUserLifecycle:
-    """Comprehensive tests for User creation, RBAC, and cleanup."""
+    """Tests complets pour la création des utilisateurs, le RBAC et le nettoyage."""
 
     def test_create_user_success(self, client, login_tokens, doc_tracker):
-        """Test that a Superadmin can create a new user."""
-        # Debug: print login_tokens to ensure correct mapping
-        print("LOGIN TOKENS:", login_tokens)
-        assert 'superadmin' in login_tokens, "Superadmin token missing in login_tokens fixture"
+        """Test qu'un Superadmin peut créer un nouvel utilisateur."""
+        # Debug : affiche login_tokens pour vérifier le bon mapping
+        print("LOGIN TOKENS :", login_tokens)
+        assert 'superadmin' in login_tokens, "Jeton superadmin manquant dans la fixture login_tokens"
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         unique_email = f"test_user_{int(datetime.now().timestamp())}@example.com"
 
@@ -31,23 +31,23 @@ class TestUserLifecycle:
         assert response.status_code in [200, 201]
         data = response.json()
 
-        # Track the ID for automatic cleanup
+        # Suivi de l'ID pour le nettoyage automatique
         user_id = data.get("id") or data.get("_id")
         doc_tracker.track("users", user_id)
         assert data["email"] == unique_email
 
     def test_rbac_restrictions(self, client, login_tokens):
-        """Verify that Students and Trainers cannot create users."""
+        """Vérifie que les Élèves et les Formateurs ne peuvent pas créer d'utilisateurs."""
         user_data = {"email": "illegal@example.com", "nom": "Test", "prenom": "User", "roles": ["Admin"]}
 
         for role in ["student", "formateur"]:
             headers = {"Authorization": f"Bearer {login_tokens[role]}"}
             response = client.post("/users/management/create", json=user_data, headers=headers)
-            # Expecting Forbidden (403) or Unauthorized (401)
-            assert response.status_code in [400, 401, 403], f"Role {role} should not be able to create users"
+            # Attendu : Forbidden (403) ou Unauthorized (401)
+            assert response.status_code in [400, 401, 403], f"Le rôle {role} ne devrait pas pouvoir créer d'utilisateurs"
 
     def test_get_user_by_email(self, client, login_tokens, superadmin_credentials):
-        """Verify we can retrieve a specific user profile."""
+        """Vérifie qu'on peut récupérer le profil d'un utilisateur précis."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         email = superadmin_credentials["email"]
 
@@ -56,7 +56,7 @@ class TestUserLifecycle:
         assert response.json()["email"] == email
 
     def test_update_user_flow(self, client, login_tokens, doc_tracker):
-        """Test updating user roles on an isolated test user."""
+        """Test de mise à jour des rôles utilisateur sur un utilisateur de test isolé."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
         create_email = f"update_me_{int(datetime.now().timestamp())}@example.com"
@@ -69,7 +69,7 @@ class TestUserLifecycle:
             "organism_id": str(ID_ORG_TEST)
         }
         create_resp = client.post("/users/management/create", json=create_payload, headers=headers)
-        assert create_resp.status_code in [200, 201], f"Expected 200/201, got {create_resp.status_code}: {create_resp.text}"
+        assert create_resp.status_code in [200, 201], f"Attendu 200/201, obtenu {create_resp.status_code} : {create_resp.text}"
         created = create_resp.json()
         created_id = created.get("id") or created.get("_id")
         if created_id:
@@ -78,21 +78,21 @@ class TestUserLifecycle:
         update_payload = {"roles": ["Admin", "Formateur"]}
         response = client.put(f"/users/management/update/{create_email}", json=update_payload, headers=headers)
 
-        # Some APIs return 204 No Content on update, others 200 OK with the object
+        # Certaines API renvoient 204 No Content lors d'une mise à jour, d'autres 200 OK avec l'objet
         assert response.status_code in [200, 204]
 
     def test_delete_user(self, client, login_tokens, doc_tracker):
-        """Create a user as superadmin, then delete that user."""
-        # Debug: print login_tokens and assert superadmin token is present
-        print("LOGIN TOKENS (delete_user):", login_tokens)
-        assert 'superadmin' in login_tokens, "Superadmin token missing in login_tokens fixture"
+        """Crée un utilisateur en tant que superadmin, puis le supprime."""
+        # Debug : affiche login_tokens et vérifie la présence du jeton superadmin
+        print("LOGIN TOKENS (delete_user) :", login_tokens)
+        assert 'superadmin' in login_tokens, "Jeton superadmin manquant dans la fixture login_tokens"
         superadmin_token = login_tokens['superadmin']
-        print("USING SUPERADMIN TOKEN:", superadmin_token)
+        print("UTILISATION DU JETON SUPERADMIN :", superadmin_token)
         headers = {
             "Authorization": f"Bearer {superadmin_token}",
             "X-Organism-ID": str(ID_ORG_TEST)
         }
-        # 1. Create a user
+        # 1. Création d'un utilisateur
         unique_email = f"delete_me_{int(datetime.now().timestamp())}@example.com"
         user_data = {
             "email": unique_email,
@@ -103,21 +103,21 @@ class TestUserLifecycle:
             "organism_id": str(ID_ORG_TEST)
         }
         create_resp = client.post("/users/management/create", json=user_data, headers=headers)
-        print("CREATE USER RESPONSE STATUS:", create_resp.status_code)
-        print("CREATE USER RESPONSE BODY:", create_resp.text)
-        assert create_resp.status_code in [200, 201], f"Expected 200/201, got {create_resp.status_code} with body: {create_resp.text}"
+        print("STATUT DE LA RÉPONSE DE CRÉATION D'UTILISATEUR :", create_resp.status_code)
+        print("CORPS DE LA RÉPONSE DE CRÉATION D'UTILISATEUR :", create_resp.text)
+        assert create_resp.status_code in [200, 201], f"Attendu 200/201, obtenu {create_resp.status_code} avec le corps : {create_resp.text}"
         data = create_resp.json()
         user_id = data.get("id") or data.get("_id")
         doc_tracker.track("users", user_id)
-        # 2. Delete the user
+        # 2. Suppression de l'utilisateur
         response = client.delete(f"/users/management/delete/{unique_email}", headers=headers)
         assert response.status_code in [200, 204]
-        # 3. Verify 404
+        # 3. Vérification du 404
         verify = client.get(f"/users/management/user/{unique_email}", headers=headers)
         assert verify.status_code == 404
 
     def test_create_user_invalid_email(self, client, login_tokens):
-        """Test Pydantic validation for email formats."""
+        """Test de la validation Pydantic sur le format d'email."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         bad_data = {"email": "not-an-email", "nom": "Test", "prenom": "User", "roles": ["Formé"]}
 
@@ -125,7 +125,7 @@ class TestUserLifecycle:
         assert response.status_code == 422
 
     def test_create_superadmin_without_organisation(self, client, login_tokens, doc_tracker):
-        """SuperAdmin users should be creatable without an organisation."""
+        """Les utilisateurs SuperAdmin doivent pouvoir être créés sans organisme."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         unique_email = f"superadmin_{int(datetime.now().timestamp())}@example.com"
 
@@ -148,7 +148,7 @@ class TestUserLifecycle:
             doc_tracker.track("users", user_id)
 
     def test_create_non_superadmin_requires_organisation(self, client, login_tokens, doc_tracker):
-        """Handle environment differences: strict policy returns 400, permissive policy allows create."""
+        """Gère les différences d'environnement : une politique stricte renvoie 400, une politique permissive autorise la création."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         user_data = {
             "email": f"missing_org_{int(datetime.now().timestamp())}@example.com",

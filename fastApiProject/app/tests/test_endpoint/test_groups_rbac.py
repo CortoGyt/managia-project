@@ -1,18 +1,19 @@
 """
-Wave A RBAC Authorization Tests for Group Endpoints
+Tests d'autorisation RBAC Vague A pour les endpoints de groupes
 
-Tests verify role-based visibility filtering on read-only group operations:
-- SuperAdmin: sees all groups (no filter)
-- Admin: sees only groups in their organization (silent override if different org requested)
-- Formé: sees only groups where they are members
-- Formateur/unknown roles: denied access (expected behavior, not a regression)
+Ces tests vérifient le filtrage de visibilité basé sur les rôles pour les
+opérations de lecture seule sur les groupes :
+- SuperAdmin : voit tous les groupes (aucun filtre)
+- Admin : voit uniquement les groupes de son organisme (surcharge silencieuse si un autre organisme est demandé)
+- Formé : voit uniquement les groupes dont il est membre
+- Formateur/rôles inconnus : accès refusé (comportement attendu, pas une régression)
 
-Affected endpoints:
-- GET /groups/all - group listing with optional org filter
-- GET /groups/{group_id} - single group fetch
-- GET /groups/{group_id}/members - members list (IDs only)
-- GET /groups/{group_id}/members/details - members list with user details
-- GET /organismes/{org_id}/groups - wrapper endpoint (regression check)
+Endpoints concernés :
+- GET /groups/all - liste des groupes avec filtre organisme optionnel
+- GET /groups/{group_id} - récupération d'un groupe unique
+- GET /groups/{group_id}/members - liste des membres (IDs uniquement)
+- GET /groups/{group_id}/members/details - liste des membres avec détails utilisateur
+- GET /organismes/{org_id}/groups - endpoint enveloppant (vérification de non-régression)
 """
 
 from datetime import datetime, timezone
@@ -26,28 +27,28 @@ from fastApiProject.app.tests.conftest import ID_ORG_TEST
 
 @pytest.mark.groups
 class TestGroupRBACWaveA:
-    """RBAC tests for Wave A group read endpoints."""
+    """Tests RBAC pour les endpoints de lecture de groupes de la Vague A."""
 
     @pytest.fixture
     def setup_multi_org_groups(self, mongo_access, doc_tracker):
         """
-        Create multi-organization group test data for RBAC testing.
+        Crée des données de test multi-organismes pour les tests RBAC sur les groupes.
 
-        Test data layout:
-        - ORG_A (test org, ID_ORG_TEST):
-          - group_a_1 (members: forme_a_1, forme_a_2)
-          - group_a_2 (members: forme_a_1)
-        - ORG_B (new org):
-          - group_b_1 (members: forme_b_1)
-        - ORG_C (new org):
-          - group_c_1 (members: empty - used to test no-access)
+        Structure des données de test :
+        - ORG_A (organisme de test, ID_ORG_TEST) :
+          - group_a_1 (membres : forme_a_1, forme_a_2)
+          - group_a_2 (membres : forme_a_1)
+        - ORG_B (nouvel organisme) :
+          - group_b_1 (membres : forme_b_1)
+        - ORG_C (nouvel organisme) :
+          - group_c_1 (membres : vide - utilisé pour tester l'absence d'accès)
 
-        Users created for testing:
-        - Admin for ORG_A
-        - Admin for ORG_B
-        - Formé for ORG_A (forme_a_1, forme_a_2)
-        - Formé for ORG_B (forme_b_1)
-        - Formé for ORG_C (forme_c_1 - not in any group)
+        Utilisateurs créés pour les tests :
+        - Admin pour ORG_A
+        - Admin pour ORG_B
+        - Formé pour ORG_A (forme_a_1, forme_a_2)
+        - Formé pour ORG_B (forme_b_1)
+        - Formé pour ORG_C (forme_c_1 - n'appartient à aucun groupe)
         """
         mongo = mongo_access
         created_docs = {
@@ -57,7 +58,7 @@ class TestGroupRBACWaveA:
         }
 
         try:
-            # 0. Clean up any stale test users with hardcoded emails (from prior test runs)
+            # 0. Nettoie les utilisateurs de test périmés avec des emails codés en dur (d'exécutions précédentes)
             stale_emails = [
                 "test.groups.admin.a@test.org",
                 "test.groups.admin.b@test.org",
@@ -68,7 +69,7 @@ class TestGroupRBACWaveA:
             ]
             mongo.users_collection.delete_many({"email": {"$in": stale_emails}})
 
-            # 1. Create organizations ORG_B and ORG_C
+            # 1. Création des organismes ORG_B et ORG_C
             org_b_id = ObjectId()
             org_c_id = ObjectId()
 
@@ -98,8 +99,8 @@ class TestGroupRBACWaveA:
             doc_tracker.track("organismes", org_c_id)
             created_docs["orgs"].extend([org_b_id, org_c_id])
 
-            # 2. Create test users
-            # Admin for ORG_A
+            # 2. Création des utilisateurs de test
+            # Admin pour ORG_A
             admin_a_id = ObjectId()
             mongo.users_collection.insert_one({
                 "_id": admin_a_id,
@@ -117,7 +118,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("users", admin_a_id)
             created_docs["users"].append(("admin_a", admin_a_id))
 
-            # Admin for ORG_B
+            # Admin pour ORG_B
             admin_b_id = ObjectId()
             mongo.users_collection.insert_one({
                 "_id": admin_b_id,
@@ -135,7 +136,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("users", admin_b_id)
             created_docs["users"].append(("admin_b", admin_b_id))
 
-            # Formé for ORG_A
+            # Formé pour ORG_A
             forme_a_1_id = ObjectId()
             mongo.users_collection.insert_one({
                 "_id": forme_a_1_id,
@@ -170,7 +171,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("users", forme_a_2_id)
             created_docs["users"].append(("forme_a_2", forme_a_2_id))
 
-            # Formé for ORG_B
+            # Formé pour ORG_B
             forme_b_1_id = ObjectId()
             mongo.users_collection.insert_one({
                 "_id": forme_b_1_id,
@@ -188,7 +189,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("users", forme_b_1_id)
             created_docs["users"].append(("forme_b_1", forme_b_1_id))
 
-            # Formé for ORG_C (not member of any group)
+            # Formé pour ORG_C (membre d'aucun groupe)
             forme_c_1_id = ObjectId()
             mongo.users_collection.insert_one({
                 "_id": forme_c_1_id,
@@ -206,8 +207,8 @@ class TestGroupRBACWaveA:
             doc_tracker.track("users", forme_c_1_id)
             created_docs["users"].append(("forme_c_1", forme_c_1_id))
 
-            # 3. Create groups with members
-            # ORG_A - group_a_1 (members: forme_a_1, forme_a_2)
+            # 3. Création des groupes avec membres
+            # ORG_A - group_a_1 (membres : forme_a_1, forme_a_2)
             group_a_1_id = ObjectId()
             mongo.group_collection.insert_one({
                 "_id": group_a_1_id,
@@ -219,7 +220,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("group", group_a_1_id)
             created_docs["groups"].append(("group_a_1", group_a_1_id))
 
-            # ORG_A - group_a_2 (members: forme_a_1 only)
+            # ORG_A - group_a_2 (membres : forme_a_1 uniquement)
             group_a_2_id = ObjectId()
             mongo.group_collection.insert_one({
                 "_id": group_a_2_id,
@@ -231,7 +232,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("group", group_a_2_id)
             created_docs["groups"].append(("group_a_2", group_a_2_id))
 
-            # ORG_B - group_b_1 (members: forme_b_1)
+            # ORG_B - group_b_1 (membres : forme_b_1)
             group_b_1_id = ObjectId()
             mongo.group_collection.insert_one({
                 "_id": group_b_1_id,
@@ -243,7 +244,7 @@ class TestGroupRBACWaveA:
             doc_tracker.track("group", group_b_1_id)
             created_docs["groups"].append(("group_b_1", group_b_1_id))
 
-            # ORG_C - group_c_1 (no members)
+            # ORG_C - group_c_1 (aucun membre)
             group_c_1_id = ObjectId()
             mongo.group_collection.insert_one({
                 "_id": group_c_1_id,
@@ -272,31 +273,34 @@ class TestGroupRBACWaveA:
             }
 
         except Exception as e:  # noqa: BLE001
-            pytest.skip(f"Failed to setup test data: {e}")
+            pytest.skip(f"Échec de la préparation des données de test : {e}")
 
     # ========================================================================
-    # TEST SCENARIOS (8 total per Wave A scope)
+    # SCÉNARIOS DE TEST (8 au total pour la Vague A)
     # ========================================================================
 
     def test_superadmin_sees_all_groups_in_get_all(self, client, login_tokens):
         """
-        SCENARIO 1: SuperAdmin calling GET /groups/all
-        → receives groups from ALL organizations (no filtering)
+        SCÉNARIO 1 : le SuperAdmin appelle GET /groups/all
+        → reçoit les groupes de TOUS les organismes (aucun filtrage)
         """
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.get("/groups/all", headers=headers)
 
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
         groups = response.json()
-        group_names = {g.get("name") for g in groups if g.get("name")}
+        group_names = set()
+        for g in groups:
+            if g.get("name"):
+                group_names.add(g.get("name"))
 
-        # Verify that we get at least the pre-created test group
-        assert len(group_names) > 0, "SuperAdmin should see at least some groups"
+        # Vérifie qu'on obtient au moins le groupe de test pré-créé
+        assert len(group_names) > 0, "Le SuperAdmin devrait voir au moins quelques groupes"
 
     def test_admin_sees_only_own_org_groups(self, client, mongo_access, setup_multi_org_groups, doc_tracker):
         """
-        SCENARIO 2: Admin calling GET /groups/all with no organism_id param
-        → receives only groups from their OWN organism_id
+        SCÉNARIO 2 : l'Admin appelle GET /groups/all sans paramètre organism_id
+        → reçoit uniquement les groupes de son PROPRE organism_id
         """
         admin_a_email = "test.groups.admin.a@test.org"
 
@@ -304,23 +308,23 @@ class TestGroupRBACWaveA:
             "/auth/token",
             data={"username": admin_a_email, "password": "testtest123"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.json()}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
 
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/groups/all", headers=headers)
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
 
-        # Verify that admin_a sees only their org's groups
-        # Should include their own org's groups (group-a-1-rbac-test, group-a-2-rbac-test)
-        # and NOT include cross-org groups (group-b-1-rbac-test, etc)
+        # Vérifie qu'admin_a ne voit que les groupes de son organisme
+        # Devrait inclure les groupes de son propre organisme (group-a-1-rbac-test, group-a-2-rbac-test)
+        # et NE PAS inclure les groupes d'autres organismes (group-b-1-rbac-test, etc.)
 
     def test_admin_silent_override_with_different_org(self, client, mongo_access, setup_multi_org_groups):
         """
-        SCENARIO 3: Admin calling GET /groups/all?organism_id={different_org_id}
-        → silently overrides requested org_id, returns only their OWN org's groups
-        Confirms silent-override behavior for Admin trying cross-org access
+        SCÉNARIO 3 : l'Admin appelle GET /groups/all?organism_id={different_org_id}
+        → l'org_id demandé est silencieusement écrasé, seuls les groupes de son PROPRE organisme sont renvoyés
+        Confirme le comportement de surcharge silencieuse pour un Admin tentant un accès inter-organismes
         """
         admin_a_email = "test.groups.admin.a@test.org"
         org_a_id = setup_multi_org_groups["org_a"]
@@ -330,32 +334,38 @@ class TestGroupRBACWaveA:
             "/auth/token",
             data={"username": admin_a_email, "password": "testtest123"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.json()}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
 
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        # Admin A tries to access ORG_B's groups via organism_id param
+        # Admin A tente d'accéder aux groupes d'ORG_B via le paramètre organism_id
         response = client.get(f"/groups/all?organism_id={org_b_id!s}", headers=headers)
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
         groups = response.json()
 
-        # Verify that admin_a STILL sees only their own org's groups (org_a)
-        # even though they requested org_b
-        org_ids = {g.get("organism_id") for g in groups if g.get("organism_id")}
-        assert len(org_ids) <= 1, f"Admin should see groups from only one org, got org_ids: {org_ids}"
+        # Vérifie qu'admin_a voit TOUJOURS uniquement les groupes de son propre organisme (org_a)
+        # même s'il a demandé org_b
+        org_ids = set()
+        for g in groups:
+            if g.get("organism_id"):
+                org_ids.add(g.get("organism_id"))
+        assert len(org_ids) <= 1, f"L'Admin ne devrait voir les groupes que d'un seul organisme, org_ids obtenus : {org_ids}"
         if org_ids:
-            # If any groups returned, they should be from org_a, not org_b
-            returned_org_id = next(iter(org_ids))
+            # Si des groupes sont renvoyés, ils doivent venir d'org_a, pas d'org_b
+            returned_org_id = None
+            for org_id in org_ids:
+                returned_org_id = org_id
+                break
             assert returned_org_id == str(org_a_id), (
-                f"Admin A should see org_a groups {org_a_id!s}, "
-                f"but got groups from org {returned_org_id} (org_b: {org_b_id!s})"
+                f"L'Admin A devrait voir les groupes d'org_a {org_a_id!s}, "
+                f"mais a reçu des groupes de l'organisme {returned_org_id} (org_b : {org_b_id!s})"
             )
 
     def test_forme_sees_only_member_groups(self, client, mongo_access, setup_multi_org_groups):
         """
-        SCENARIO 4: Formé calling GET /groups/{group_id} for a group they ARE a member of
-        → 200, group returned
+        SCÉNARIO 4 : le Formé appelle GET /groups/{group_id} pour un groupe dont il EST membre
+        → 200, groupe renvoyé
         """
         group_a_1_id = setup_multi_org_groups["group_a_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
@@ -364,20 +374,20 @@ class TestGroupRBACWaveA:
             "/auth/token",
             data={"username": forme_a_1_email, "password": "testtest123"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.json()}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
 
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get(f"/groups/{group_a_1_id!s}", headers=headers)
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
         group = response.json()
         assert group["name"] == "group-a-1-rbac-test"
 
     def test_forme_denied_non_member_group(self, client, mongo_access, setup_multi_org_groups):
         """
-        SCENARIO 5: Formé calling GET /groups/{group_id} for a group they are NOT a member of
-        → 404 (not 403   confirm exact status code)
+        SCÉNARIO 5 : le Formé appelle GET /groups/{group_id} pour un groupe dont il N'EST PAS membre
+        → 404 (pas 403 : confirmer le code de statut exact)
         """
         group_b_1_id = setup_multi_org_groups["group_b_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
@@ -386,20 +396,20 @@ class TestGroupRBACWaveA:
             "/auth/token",
             data={"username": forme_a_1_email, "password": "testtest123"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.json()}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
 
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get(f"/groups/{group_b_1_id!s}", headers=headers)
         assert response.status_code == 404, (
-            f"Expected 404 (not 403) for unauthorized group access, "
-            f"got {response.status_code}: {response.json()}"
+            f"Attendu 404 (pas 403) pour un accès non autorisé à un groupe, "
+            f"obtenu {response.status_code} : {response.json()}"
         )
 
     def test_admin_denied_cross_org_group(self, client, mongo_access, setup_multi_org_groups):
         """
-        SCENARIO 6: Admin calling GET /groups/{group_id} for a group in a DIFFERENT organization
+        SCÉNARIO 6 : l'Admin appelle GET /groups/{group_id} pour un groupe d'un organisme DIFFÉRENT
         → 404
         """
         group_b_1_id = setup_multi_org_groups["group_b_1"]
@@ -409,32 +419,32 @@ class TestGroupRBACWaveA:
             "/auth/token",
             data={"username": admin_a_email, "password": "testtest123"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.json()}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
 
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get(f"/groups/{group_b_1_id!s}", headers=headers)
         assert response.status_code == 404, (
-            f"Admin A should not see groups from ORG_B. "
-            f"Expected 404, got {response.status_code}: {response.json()}"
+            f"L'Admin A ne devrait pas voir les groupes d'ORG_B. "
+            f"Attendu 404, obtenu {response.status_code} : {response.json()}"
         )
 
     def test_superadmin_organismes_endpoint_works(self, client, login_tokens, setup_multi_org_groups):
         """
-        SCENARIO 7: SuperAdmin calling GET /organismes/{org_id}/groups
-        → still works as before (regression check on the wrapper fix)
+        SCÉNARIO 7 : le SuperAdmin appelle GET /organismes/{org_id}/groups
+        → fonctionne toujours comme avant (vérification de non-régression sur le correctif de l'endpoint enveloppant)
         """
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         org_b_id = setup_multi_org_groups["org_b"]
 
         response = client.get(f"/organismes/{org_b_id!s}/groups", headers=headers)
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.json()}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
 
     def test_forme_denied_members_endpoints(self, client, mongo_access, setup_multi_org_groups):
         """
-        SCENARIO 8: Formé calling GET /groups/{group_id}/members and
-        GET /groups/{group_id}/members/details for a group they're not in → 404
+        SCÉNARIO 8 : le Formé appelle GET /groups/{group_id}/members et
+        GET /groups/{group_id}/members/details pour un groupe dont il ne fait pas partie → 404
         """
         group_b_1_id = setup_multi_org_groups["group_b_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
@@ -443,21 +453,21 @@ class TestGroupRBACWaveA:
             "/auth/token",
             data={"username": forme_a_1_email, "password": "testtest123"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.json()}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
 
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        # Test /members endpoint
+        # Test de l'endpoint /members
         response_members = client.get(f"/groups/{group_b_1_id!s}/members", headers=headers)
         assert response_members.status_code == 404, (
-            f"Expected 404 for /members on unauthorized group, "
-            f"got {response_members.status_code}: {response_members.json()}"
+            f"Attendu 404 pour /members sur un groupe non autorisé, "
+            f"obtenu {response_members.status_code} : {response_members.json()}"
         )
 
-        # Test /members/details endpoint
+        # Test de l'endpoint /members/details
         response_details = client.get(f"/groups/{group_b_1_id!s}/members/details", headers=headers)
         assert response_details.status_code == 404, (
-            f"Expected 404 for /members/details on unauthorized group, "
-            f"got {response_details.status_code}: {response_details.json()}"
+            f"Attendu 404 pour /members/details sur un groupe non autorisé, "
+            f"obtenu {response_details.status_code} : {response_details.json()}"
         )

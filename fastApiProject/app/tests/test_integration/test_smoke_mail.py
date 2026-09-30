@@ -2,10 +2,12 @@ import os
 from pathlib import Path
 
 import pytest
+from app.services.mail_service import MailService
+from app.services.user_service import UserService
 
-# Dry-run only (writes to logs/mail_dry_run/):
+# Dry-run uniquement (écrit dans logs/mail_dry_run/) :
 # pytest -q test_smoke_mail.py --run-smoke-mail
-# Dry-run + real send (will use Mailgun API keys from your .env):
+# Dry-run + envoi réel (utilisera les clés API Mailgun de votre .env) :
 # pytest -q test_smoke_mail.py --run-smoke-mail --run-smoke-mail-real
 
 def load_env_file(path: Path):
@@ -27,52 +29,49 @@ def load_env_file(path: Path):
 
 def test_smoke_mail_write_and_optional_real_send(request):
     if not request.config.getoption("--run-smoke-mail"):
-        pytest.skip("Use --run-smoke-mail to run smoke mail tests")
-    # Load fastApiProject/.env if present so developer settings are picked up
+        pytest.skip("Utiliser --run-smoke-mail pour exécuter les tests de fumée sur les mails")
+    # Charge fastApiProject/.env s'il existe, pour reprendre les réglages du développeur
     repo_root = Path(__file__).resolve().parents[3]
     env_path = repo_root / ".env"
     load_env_file(env_path)
 
     target_email = os.environ.get("SUPERADMIN_EMAIL", "corto.gayetun@gmail.com")
 
-    # No Mailgun in project: run dry-run phase only unless --run-smoke-mail-real
+    # Pas de Mailgun dans le projet : n'exécute que la phase dry-run sauf si --run-smoke-mail-real
 
-    from app.services.mail_service import MailService
-    from app.services.user_service import UserService
-
-    # Dry-run phase: ensure mails written to disk
+    # Phase dry-run : garantit que les mails sont bien écrits sur disque
     ms = MailService()
     us = UserService()
 
     resp = ms.send_invite(target_email, "SmokeTestSession")
     assert isinstance(resp, dict)
     rr = resp.get("mail_response")
-    assert rr is not None, "expected mail_response in invite result"
-    # Dry-run response should contain `dryrun_path`
-    assert "dryrun_path" in rr, f"dryrun_path missing in {rr}"
+    assert rr is not None, "mail_response attendu dans le résultat de l'invitation"
+    # La réponse dry-run devrait contenir `dryrun_path`
+    assert "dryrun_path" in rr, f"dryrun_path manquant dans {rr}"
     path = Path(rr["dryrun_path"])
-    assert path.exists(), f"dryrun file {path} not found"
+    assert path.exists(), f"fichier dry-run {path} introuvable"
     content = path.read_text(encoding="utf-8")
     assert target_email in content
 
-    # Password reset should also write a file
+    # La réinitialisation de mot de passe devrait aussi écrire un fichier
     us._send_password_reset_email(target_email)
-    # Find newest file in logs/mail_dry_run
+    # Recherche le fichier le plus récent dans logs/mail_dry_run
     out_dir = Path(os.getenv("MAIL_DRYRUN_DIR", "logs/mail_dry_run"))
     files = sorted(out_dir.glob("*.html"), key=lambda p: p.stat().st_mtime)
-    assert files, "no dry-run mail files found"
+    assert files, "aucun fichier de mail dry-run trouvé"
     latest = files[-1]
     latest_content = latest.read_text(encoding="utf-8")
     assert target_email in latest_content
 
-    # Optionally perform a real send if explicitly allowed and SES is configured
+    # Effectue éventuellement un envoi réel si explicitement autorisé et si SES est configuré
     if request.config.getoption("--run-smoke-mail-real"):
         if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
             ms_real = MailService()
             us_real = UserService()
             real_resp = ms_real.send_invite(target_email, "SmokeTestSessionReal")
             assert isinstance(real_resp, dict)
-            assert real_resp, "empty response from real send"
+            assert real_resp, "réponse vide lors de l'envoi réel"
             us_real._send_password_reset_email(target_email)
         else:
-            pytest.skip("SES not configured for real send")
+            pytest.skip("SES non configuré pour un envoi réel")

@@ -13,7 +13,6 @@ request_id_var: ContextVar[str] = ContextVar('request_id', default='-')
 
 # Crée le dossier de logs s'il n'existe pas
 LOGS_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'logs')
-os.makedirs(LOGS_DIR, exist_ok=True)
 
 class JSONFormatter(logging.Formatter):
     """Formate les logs en JSON pour une meilleure exploitation."""
@@ -53,9 +52,6 @@ def get_logger(name: str) -> logging.Logger:
     # Gestionnaire console
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
-    console_formatter = logging.Formatter(
-        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-    )
 
     class RequestIdFilter(logging.Filter):
         def filter(self, record):
@@ -69,17 +65,21 @@ def get_logger(name: str) -> logging.Logger:
     console_handler.setFormatter(console_formatter)
 
     # Gestionnaire de fichier (format JSON)
-    log_file = os.path.join(LOGS_DIR, 'app.log')
-    file_handler = logging.handlers.RotatingFileHandler(
-        log_file,
-        maxBytes=10 * 1024 * 1024,  # 10 Mo
-        backupCount=5
-    )
-    file_handler.setLevel(logging.DEBUG)
-    file_handler.setFormatter(JSONFormatter())
-
     logger.addHandler(console_handler)
-    logger.addHandler(file_handler)
+    try:
+        os.makedirs(LOGS_DIR, exist_ok=True)
+        log_file = os.path.join(LOGS_DIR, 'app.log')
+        file_handler = logging.handlers.RotatingFileHandler(
+            log_file,
+            maxBytes=10 * 1024 * 1024,  # 10 Mo
+            backupCount=5,
+            encoding='utf-8'
+        )
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(JSONFormatter())
+        logger.addHandler(file_handler)
+    except OSError as e:
+        logger.warning("File logging disabled (%s), stdout only", e)
 
     return logger
 

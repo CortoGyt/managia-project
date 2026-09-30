@@ -1,9 +1,10 @@
 """
-Phase 5C: CSV Per-Row Error Reporting Verification
-====================================================
+vérification du rapport d'erreurs CSV ligne par ligne
+==================================================================
 
-Tests to verify that CSV import returns structured CSVError objects
-with field identification and row context, as required by Phase 5C acceptance criteria.
+Tests vérifiant que l'import CSV renvoie des objets CSVError structurés
+avec identification du champ et contexte de ligne, conformément aux
+critères d'acceptation.
 """
 
 import json
@@ -11,33 +12,34 @@ import json
 
 class TestCSVErrorStructure:
     """
-    Verify that CSV import with invalid rows returns CSVError objects
-    with field, error_message, and row_context populated correctly.
+    Vérifie que l'import CSV avec des lignes invalides renvoie des objets
+    CSVError avec field, error_message et row_context correctement renseignés.
     """
 
     def test_csv_import_with_invalid_email_returns_structured_errors(
         self, authenticated_client, doc_tracker
     ):
         """
-        POST /csv/confirm with invalid email should return CSVImportResponse
-        containing CSVError objects with field and row_context.
+        POST /csv/confirm avec un email invalide doit renvoyer un CSVImportResponse
+        contenant des objets CSVError avec field et row_context.
 
-        Acceptance Criterion:
-        - Response must contain errors array (non-empty)
-        - Each error must have 'field' (column identifier)
-        - Each error must have 'error_message' (description)
-        - Each error should have 'row_context' (group/email context)
+        Critère d'acceptation :
+        - La réponse doit contenir un tableau errors (non vide)
+        - Chaque erreur doit avoir un champ 'field' (identifiant de colonne)
+        - Chaque erreur doit avoir un champ 'error_message' (description)
+        - Chaque erreur devrait avoir un champ 'row_context' (contexte groupe/email)
         """
-        # Create test data with missing formateur (invalid scenario).
-        # Full CSVRowData shape required now   the scenario under test is
-        # "formateur not found in DB" (a legitimate soft per-row error),
-        # not a malformed payload, so every field must be present.
+        # Création de données de test avec un formateur manquant (scénario invalide).
+        # La forme complète de CSVRowData est désormais requise : le scénario testé
+        # est "formateur introuvable en base" (une erreur ligne par ligne légitime
+        # et non bloquante), pas une charge utile mal formée, donc tous les champs
+        # doivent être présents.
         data = [
             {
                 "Groupe": "TestGroup",
                 "Formateur_NOM": "Unknown",
                 "Formateur_Prénom": "Person",
-                "Formateur_mail": "missing-formateur@test.com",  # Formateur doesn't exist
+                "Formateur_mail": "missing-formateur@test.com",  # Ce formateur n'existe pas
                 "Eleve_NOM": "Student",
                 "Eleve_Prenom": "Test",
                 "Eleve_Mail": "student@example.com",
@@ -49,59 +51,60 @@ class TestCSVErrorStructure:
 
         response = authenticated_client.post("/users/import/confirm", json=data)
 
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
-        # Parse response
+        # Analyse de la réponse
         resp_json = response.json()
-        print("\n=== RAW API RESPONSE ===")
+        print("\n=== RÉPONSE BRUTE DE L'API ===")
         print(json.dumps(resp_json, indent=2))
 
-        # Verify structure
-        assert "errors" in resp_json, "Response must contain 'errors' key"
-        assert isinstance(resp_json["errors"], list), "'errors' must be a list"
-        assert len(resp_json["errors"]) > 0, "'errors' must be non-empty (missing formateur should trigger error)"
+        # Vérifie la structure
+        assert "errors" in resp_json, "La réponse doit contenir la clé 'errors'"
+        assert isinstance(resp_json["errors"], list), "'errors' doit être une liste"
+        assert len(resp_json["errors"]) > 0, "'errors' ne doit pas être vide (un formateur manquant doit déclencher une erreur)"
 
-        # Verify first error structure
+        # Vérifie la structure de la première erreur
         error = resp_json["errors"][0]
-        print("\n=== FIRST ERROR OBJECT ===")
+        print("\n=== PREMIER OBJET ERREUR ===")
         print(json.dumps(error, indent=2))
 
-        assert "field" in error, "CSVError must have 'field' key"
-        # Field identifies the problem column
-        assert error["field"] in ["Formateur", "Formateur_mail"], f"Expected field to identify formateur issue, got {error['field']}"
+        assert "field" in error, "CSVError doit avoir la clé 'field'"
+        # Le champ identifie la colonne problématique
+        assert error["field"] in ["Formateur", "Formateur_mail"], f"Le champ devrait identifier le problème de formateur, obtenu {error['field']}"
 
-        assert "error_message" in error, "CSVError must have 'error_message' key"
-        assert len(error["error_message"]) > 0, "error_message must not be empty"
+        assert "error_message" in error, "CSVError doit avoir la clé 'error_message'"
+        assert len(error["error_message"]) > 0, "error_message ne doit pas être vide"
 
-        # row_context must be present and should include group context
-        assert "row_context" in error, "CSVError must have 'row_context' key"
-        assert error["row_context"] is not None, "row_context should not be null"
-        assert "Groupe" in error["row_context"], "row_context should include group information"
+        # row_context doit être présent et devrait inclure le contexte du groupe
+        assert "row_context" in error, "CSVError doit avoir la clé 'row_context'"
+        assert error["row_context"] is not None, "row_context ne devrait pas être null"
+        assert "Groupe" in error["row_context"], "row_context devrait inclure l'information de groupe"
 
-        print("\n=== ACCEPTANCE CRITERIA MET ===")
-        print("[OK] Response contains 'errors' array (non-empty)")
-        print(f"[OK] Error has 'field': {error['field']}")
-        print(f"[OK] Error has 'error_message': {error['error_message']}")
-        print(f"[OK] Error has 'row_context': {error['row_context']}")
+        print("\n=== CRITÈRES D'ACCEPTATION REMPLIS ===")
+        print("[OK] La réponse contient un tableau 'errors' (non vide)")
+        print(f"[OK] L'erreur a un 'field' : {error['field']}")
+        print(f"[OK] L'erreur a un 'error_message' : {error['error_message']}")
+        print(f"[OK] L'erreur a un 'row_context' : {error['row_context']}")
 
     def test_csv_import_with_missing_group_returns_422(
         self, authenticated_client, doc_tracker
     ):
         """
-        POST /csv/confirm with an empty Groupe is now rejected at the API
-        boundary (422) by CSVRowData's min_length=1 constraint, instead of
-        reaching csv_service.py as a soft per-row CSVError.
+        POST /csv/confirm avec un Groupe vide est désormais rejeté à la frontière
+        de l'API (422) par la contrainte min_length=1 de CSVRowData, au lieu
+        d'atteindre csv_service.py comme un CSVError ligne par ligne non bloquant.
 
-        This is a deliberate behavior change: a real CSV processed through
-        /process can never produce a row with an empty Groupe (_group_rows
-        filters those out before they exist), so a request shaped like this
-        can only come from a malformed or hand-crafted payload bypassing
-        /process entirely   exactly the case that should fail the whole
-        batch outright, not be tolerated as a soft, per-row error.
+        Il s'agit d'un changement de comportement délibéré : un vrai CSV traité
+        via /process ne peut jamais produire une ligne avec un Groupe vide
+        (_group_rows filtre ces cas avant même qu'ils existent), donc une requête
+        formée ainsi ne peut provenir que d'une charge utile mal formée ou
+        fabriquée à la main contournant entièrement /process : exactement le cas
+        qui doit faire échouer tout le lot d'un coup, et non être toléré comme
+        une simple erreur non bloquante par ligne.
         """
         data = [
             {
-                "Groupe": "",  # EMPTY   now a 422, not a per-row CSVError
+                "Groupe": "",  # VIDE : désormais un 422, plus un CSVError par ligne
                 "Formateur_NOM": "Test",
                 "Formateur_Prénom": "Formateur",
                 "Formateur_mail": "formateur@example.com",
@@ -117,78 +120,78 @@ class TestCSVErrorStructure:
         response = authenticated_client.post("/users/import/confirm", json=data)
 
         assert response.status_code == 422, (
-            f"Expected 422 (Pydantic rejects empty Groupe at the API boundary), "
-            f"got {response.status_code}: {response.text}"
+            f"Attendu 422 (Pydantic rejette un Groupe vide à la frontière de l'API), "
+            f"obtenu {response.status_code} : {response.text}"
         )
 
         resp_json = response.json()
-        print("\n=== CSV IMPORT WITH MISSING GROUP (422) ===")
+        print("\n=== IMPORT CSV AVEC GROUPE MANQUANT (422) ===")
         print(json.dumps(resp_json, indent=2))
 
-        # Verify new standardized error format from ERROR_HANDLING.md
+        # Vérifie le nouveau format d'erreur standardisé issu de ERROR_HANDLING.md
         assert resp_json["error"] == "validation_error", (
-            f"Expected error type 'validation_error', got {resp_json.get('error')}"
+            f"Type d'erreur 'validation_error' attendu, obtenu {resp_json.get('error')}"
         )
-        assert "message" in resp_json, "Response must contain 'message' field"
+        assert "message" in resp_json, "La réponse doit contenir le champ 'message'"
         assert resp_json["status"] == 422, (
-            f"Expected status 422, got {resp_json.get('status')}"
+            f"Statut 422 attendu, obtenu {resp_json.get('status')}"
         )
-        assert "request_id" in resp_json, "Response must contain 'request_id' for tracing"
+        assert "request_id" in resp_json, "La réponse doit contenir 'request_id' pour la traçabilité"
 
-        # Verify 'errors' array structure
-        assert "errors" in resp_json, "Response must contain 'errors' array"
-        assert isinstance(resp_json["errors"], list), "'errors' must be a list"
-        assert len(resp_json["errors"]) > 0, "'errors' must be non-empty"
+        # Vérifie la structure du tableau 'errors'
+        assert "errors" in resp_json, "La réponse doit contenir un tableau 'errors'"
+        assert isinstance(resp_json["errors"], list), "'errors' doit être une liste"
+        assert len(resp_json["errors"]) > 0, "'errors' ne doit pas être vide"
 
-        # Verify each error contains required fields
+        # Vérifie que chaque erreur contient les champs requis
         error = resp_json["errors"][0]
-        assert "field" in error, "Each error must have 'field' key"
-        assert "message" in error, "Each error must have 'message' key"
-        assert "type" in error, "Each error must have 'type' key"
+        assert "field" in error, "Chaque erreur doit avoir la clé 'field'"
+        assert "message" in error, "Chaque erreur doit avoir la clé 'message'"
+        assert "type" in error, "Chaque erreur doit avoir la clé 'type'"
 
-        # Verify that 'field' references the Groupe column that failed validation
+        # Vérifie que 'field' référence bien la colonne Groupe qui a échoué à la validation
         assert "Groupe" in error["field"], (
-            f"Expected 'Groupe' in field path, got {error['field']}"
+            f"'Groupe' attendu dans le chemin du champ, obtenu {error['field']}"
         )
 
     def test_csv_import_response_model_structure(
         self, authenticated_client, doc_tracker
     ):
         """
-        Verify that CSVImportResponse has all expected fields:
-        - success (boolean)
-        - users (int)
-        - groups (int)
-        - emails_sent (int)
+        Vérifie que CSVImportResponse contient tous les champs attendus :
+        - success (booléen)
+        - users (entier)
+        - groups (entier)
+        - emails_sent (entier)
         - errors (List[CSVError])
         """
-        # Empty data to get minimal response
+        # Données vides pour obtenir une réponse minimale
         data = []
 
         response = authenticated_client.post("/users/import/confirm", json=data)
 
-        # Empty data might return 400, that's ok - we just want to check structure when it does return
+        # Des données vides peuvent renvoyer 400, c'est acceptable : on veut seulement vérifier la structure quand la réponse revient
         if response.status_code == 200:
             resp_json = response.json()
 
-            print("\n=== CSVImportResponse STRUCTURE ===")
+            print("\n=== STRUCTURE DE CSVImportResponse ===")
             print(json.dumps(resp_json, indent=2))
 
-            # Verify all required fields
-            assert "success" in resp_json, "Must have 'success'"
-            assert "users" in resp_json, "Must have 'users'"
-            assert "groups" in resp_json, "Must have 'groups'"
-            assert "emails_sent" in resp_json, "Must have 'emails_sent'"
-            assert "errors" in resp_json, "Must have 'errors'"
+            # Vérifie tous les champs requis
+            assert "success" in resp_json, "Doit avoir 'success'"
+            assert "users" in resp_json, "Doit avoir 'users'"
+            assert "groups" in resp_json, "Doit avoir 'groups'"
+            assert "emails_sent" in resp_json, "Doit avoir 'emails_sent'"
+            assert "errors" in resp_json, "Doit avoir 'errors'"
 
-            # Verify types
+            # Vérifie les types
             assert isinstance(resp_json["success"], bool)
             assert isinstance(resp_json["users"], int)
             assert isinstance(resp_json["groups"], int)
             assert isinstance(resp_json["emails_sent"], int)
             assert isinstance(resp_json["errors"], list)
 
-            print("\n=== STRUCTURE VERIFICATION ===")
-            print("[SUCCESS] All required fields present")
-            print("[SUCCESS] All field types correct")
-            print("[SUCCESS] CSVImportResponse model validated by API")
+            print("\n=== VÉRIFICATION DE LA STRUCTURE ===")
+            print("[SUCCÈS] Tous les champs requis sont présents")
+            print("[SUCCÈS] Tous les types de champs sont corrects")
+            print("[SUCCÈS] Modèle CSVImportResponse validé par l'API")

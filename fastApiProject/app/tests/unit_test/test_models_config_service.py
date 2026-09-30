@@ -1,7 +1,7 @@
 """
-Tests for ModelsConfigService.
+Tests pour ModelsConfigService.
 
-Coverage:
+Couverture :
 - get_all_models()
 - toggle_model()
 - _update_json_config()
@@ -10,6 +10,7 @@ Coverage:
 
 import json
 import os
+import subprocess
 import tempfile
 from unittest.mock import MagicMock, patch
 
@@ -20,13 +21,13 @@ from app.services.models_config_service import ModelsConfigService
 
 @pytest.fixture
 def service():
-    """Create service instance."""
+    """Crée une instance du service."""
     return ModelsConfigService()
 
 
 @pytest.fixture
 def mock_models():
-    """Mock models from database."""
+    """Modèles simulés issus de la base de données."""
     return [
         {
             "_id": "id1",
@@ -52,11 +53,11 @@ def mock_models():
 
 
 class TestGetAllModels:
-    """Tests for get_all_models()."""
+    """Tests de get_all_models()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_get_all_models_success(self, mock_crud_class, service, mock_models):
-        """Test successful retrieval of all models."""
+        """Test de récupération réussie de tous les modèles."""
         mock_crud = MagicMock()
         mock_crud.list_all_models.return_value = mock_models
         mock_crud_class.return_value = mock_crud
@@ -72,7 +73,7 @@ class TestGetAllModels:
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_get_all_models_empty(self, mock_crud_class, service):
-        """Test retrieval when no models exist."""
+        """Test de récupération quand aucun modèle n'existe."""
         mock_crud = MagicMock()
         mock_crud.list_all_models.return_value = []
         mock_crud_class.return_value = mock_crud
@@ -84,7 +85,7 @@ class TestGetAllModels:
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_get_all_models_error(self, mock_crud_class, service):
-        """Test error handling when CRUD fails."""
+        """Test de la gestion d'erreur quand le CRUD échoue."""
         mock_crud = MagicMock()
         mock_crud.list_all_models.side_effect = Exception("DB connection error")
         mock_crud_class.return_value = mock_crud
@@ -97,13 +98,13 @@ class TestGetAllModels:
 
 
 class TestToggleModel:
-    """Tests for toggle_model()."""
+    """Tests de toggle_model()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
     @patch.object(ModelsConfigService, "_update_json_config")
     @patch.object(ModelsConfigService, "_trigger_sync")
     def test_toggle_model_success(self, mock_sync, mock_update_json, mock_crud_class, service):
-        """Test successful model toggle."""
+        """Test d'activation/désactivation réussie d'un modèle."""
         mock_model = {"_id": "id1", "model_id": "gpt-4o-mini", "is_active": True}
         updated_model = {**mock_model, "is_active": False}
 
@@ -123,7 +124,7 @@ class TestToggleModel:
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_toggle_model_not_found(self, mock_crud_class, service):
-        """Test toggling non-existent model."""
+        """Test d'activation/désactivation d'un modèle inexistant."""
         mock_crud = MagicMock()
         mock_crud.get_model_by_id.return_value = None
         mock_crud_class.return_value = mock_crud
@@ -136,7 +137,7 @@ class TestToggleModel:
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_toggle_model_db_update_fails(self, mock_crud_class, service):
-        """Test when database update fails."""
+        """Test lorsque la mise à jour en base échoue."""
         mock_model = {"model_id": "gpt-4o-mini", "_id": "id1"}
 
         mock_crud = MagicMock()
@@ -154,7 +155,7 @@ class TestToggleModel:
     @patch.object(ModelsConfigService, "_update_json_config")
     @patch.object(ModelsConfigService, "_trigger_sync")
     def test_toggle_model_json_update_fails(self, mock_sync, mock_update_json, mock_crud_class, service):
-        """Test when JSON update fails."""
+        """Test lorsque la mise à jour du JSON échoue."""
         mock_model = {"model_id": "gpt-4o-mini", "_id": "id1"}
 
         mock_crud = MagicMock()
@@ -175,10 +176,10 @@ class TestToggleModel:
 
 
 class TestUpdateJsonConfig:
-    """Tests for _update_json_config()."""
+    """Tests de _update_json_config()."""
 
     def test_update_json_config_success(self, service):
-        """Test successful JSON update."""
+        """Test de mise à jour JSON réussie."""
         config_data = [
             {"model_id": "gpt-4o-mini", "is_active": True},
             {"model_id": "dall-e-3", "is_active": True},
@@ -201,7 +202,7 @@ class TestUpdateJsonConfig:
             os.unlink(temp_path)
 
     def test_update_json_config_not_found(self, service):
-        """Test when JSON path doesn't exist."""
+        """Test lorsque le chemin JSON n'existe pas."""
         with patch("app.services.models_config_service.JSON_PATH", "/nonexistent/path.json"):
             with pytest.raises(AppException) as exc_info:
                 service._update_json_config("gpt-4o-mini", False)
@@ -209,7 +210,7 @@ class TestUpdateJsonConfig:
             assert "Fichier de configuration introuvable" in exc_info.value.message
 
     def test_update_json_config_model_not_in_file(self, service):
-        """Test when model_id not in JSON."""
+        """Test lorsque model_id n'est pas dans le JSON."""
         config_data = [{"model_id": "other-model", "is_active": True}]
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as file_handle:
@@ -226,7 +227,7 @@ class TestUpdateJsonConfig:
             os.unlink(temp_path)
 
     def test_update_json_config_invalid_json(self, service):
-        """Test handling of corrupted JSON."""
+        """Test de la gestion d'un JSON corrompu."""
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as file_handle:
             file_handle.write("{ invalid json")
             temp_path = file_handle.name
@@ -242,11 +243,11 @@ class TestUpdateJsonConfig:
 
 
 class TestTriggerSync:
-    """Tests for _trigger_sync()."""
+    """Tests de _trigger_sync()."""
 
     @patch("app.services.models_config_service.subprocess.run")
     def test_trigger_sync_success(self, mock_run, service):
-        """Test successful sync execution."""
+        """Test d'exécution réussie de la synchronisation."""
         mock_result = MagicMock()
         mock_result.returncode = 0
         mock_result.stdout = "Processed 5 entries, changes planned: 1"
@@ -259,7 +260,7 @@ class TestTriggerSync:
 
     @patch("app.services.models_config_service.SYNC_SCRIPT", "/nonexistent/script.py")
     def test_trigger_sync_script_not_found(self, service):
-        """Test when sync script doesn't exist."""
+        """Test lorsque le script de synchronisation n'existe pas."""
         with pytest.raises(AppException) as exc_info:
             service._trigger_sync()
 
@@ -267,7 +268,7 @@ class TestTriggerSync:
 
     @patch("app.services.models_config_service.subprocess.run")
     def test_trigger_sync_script_fails(self, mock_run, service):
-        """Test when sync script fails."""
+        """Test lorsque le script de synchronisation échoue."""
         mock_result = MagicMock()
         mock_result.returncode = 1
         mock_result.stdout = ""
@@ -281,9 +282,7 @@ class TestTriggerSync:
 
     @patch("app.services.models_config_service.subprocess.run")
     def test_trigger_sync_timeout(self, mock_run, service):
-        """Test when sync process times out."""
-        import subprocess
-
+        """Test lorsque le processus de synchronisation expire."""
         mock_run.side_effect = subprocess.TimeoutExpired("cmd", 30)
 
         with pytest.raises(AppException) as exc_info:
@@ -293,10 +292,10 @@ class TestTriggerSync:
 
 
 class TestFormatModel:
-    """Tests for _format_model()."""
+    """Tests de _format_model()."""
 
     def test_format_model_complete(self, service):
-        """Test formatting with all fields."""
+        """Test de mise en forme avec tous les champs."""
         raw_model = {
             "model_id": "gpt-4o-mini",
             "display_name": "GPT-4o Mini",
@@ -314,7 +313,7 @@ class TestFormatModel:
         assert result["is_active"] is True
 
     def test_format_model_missing_fields(self, service):
-        """Test formatting with missing optional fields."""
+        """Test de mise en forme avec des champs optionnels manquants."""
         raw_model = {
             "model_id": "gpt-4o-mini",
             "type": "text",

@@ -1,6 +1,7 @@
 """
-Integration tests for SessionTemplateService with org-scoping and access control.
-Uses doc_tracker for automatic cleanup.
+Tests d'intégration pour SessionTemplateService, avec cloisonnement par
+organisme et contrôle d'accès.
+Utilise doc_tracker pour le nettoyage automatique.
 """
 
 
@@ -18,25 +19,25 @@ from fastapi import HTTPException
 
 @pytest.fixture
 def service():
-    """Initialize service for test"""
+    """Initialise le service pour le test"""
     return SessionTemplateService()
 
 
 @pytest.fixture
 def org_id():
-    """Create organization ID for test"""
+    """Crée un ID d'organisme pour le test"""
     return str(ObjectId())
 
 
 @pytest.fixture
 def other_org_id():
-    """Create different organization ID"""
+    """Crée un ID d'organisme différent"""
     return str(ObjectId())
 
 
 @pytest.fixture
 def superadmin_user(org_id):
-    """Create SuperAdmin user"""
+    """Crée un utilisateur SuperAdmin"""
     return UserDisplay(
         id=str(ObjectId()),
         email="superadmin@test.com",
@@ -51,7 +52,7 @@ def superadmin_user(org_id):
 
 @pytest.fixture
 def admin_user(org_id):
-    """Create Admin user in org"""
+    """Crée un utilisateur Admin dans l'organisme"""
     return UserDisplay(
         id=str(ObjectId()),
         email="admin@test.com",
@@ -66,7 +67,7 @@ def admin_user(org_id):
 
 @pytest.fixture
 def other_admin_user(other_org_id):
-    """Create Admin user in different org"""
+    """Crée un utilisateur Admin dans un organisme différent"""
     return UserDisplay(
         id=str(ObjectId()),
         email="other_admin@test.com",
@@ -81,7 +82,7 @@ def other_admin_user(other_org_id):
 
 @pytest.fixture
 def formateur_user(org_id):
-    """Create Formateur user"""
+    """Crée un utilisateur Formateur"""
     return UserDisplay(
         id=str(ObjectId()),
         email="formateur@test.com",
@@ -96,7 +97,7 @@ def formateur_user(org_id):
 
 @pytest.fixture
 def sample_template(org_id):
-    """Create sample template data"""
+    """Crée des données de modèle d'exemple"""
     return SessionTemplateCreate(
         name="Python 101 Video",
         description="Intro to Python",
@@ -108,10 +109,10 @@ def sample_template(org_id):
 
 
 class TestSessionTemplateServiceCreate:
-    """Test template creation with access control"""
+    """Teste la création de modèles avec contrôle d'accès"""
 
     def test_create_template_as_superadmin(self, service, sample_template, superadmin_user, doc_tracker):
-        """SuperAdmin can create template in any org"""
+        """Le SuperAdmin peut créer un modèle dans n'importe quel organisme"""
         result = service.create_template(sample_template, superadmin_user)
 
         assert result.id != ""
@@ -121,35 +122,35 @@ class TestSessionTemplateServiceCreate:
         doc_tracker.track("session_templates", result.id)
 
     def test_create_template_as_admin_forces_own_org(self, service, org_id, admin_user, doc_tracker):
-        """Admin can create template but organization_id is forced to their org"""
+        """L'Admin peut créer un modèle mais organization_id est contraint à son organisme"""
         template_data = SessionTemplateCreate(
             name="Test Template",
             template_type=TemplateType.TEXT_COURSE,
             model_allocation=[],
             default_duration=60,
-            organization_id=str(ObjectId()),  # Try to create in different org
+            organization_id=str(ObjectId()),  # Tente de créer dans un autre organisme
         )
 
         result = service.create_template(template_data, admin_user)
 
-        # Should be forced to admin's org
+        # Doit être contraint à l'organisme de l'admin
         assert result.organization_id == admin_user.organism_id
         doc_tracker.track("session_templates", result.id)
 
     def test_create_template_fails_for_formateur(self, service, sample_template, formateur_user):
-        """Formateur cannot create templates"""
+        """Le Formateur ne peut pas créer de modèles"""
         with pytest.raises(HTTPException) as exc:
             service.create_template(sample_template, formateur_user)
 
         assert exc.value.status_code == 403
 
     def test_create_template_duplicate_name_in_org_fails(self, service, sample_template, superadmin_user, doc_tracker):
-        """Cannot create template with duplicate name in same org"""
-        # Create first template
+        """Impossible de créer un modèle avec un nom en doublon dans le même organisme"""
+        # Création du premier modèle
         first = service.create_template(sample_template, superadmin_user)
         doc_tracker.track("session_templates", first.id)
 
-        # Try to create duplicate
+        # Tentative de création d'un doublon
         duplicate = sample_template.model_copy()
         with pytest.raises(Exception) as exc:
             service.create_template(duplicate, superadmin_user)
@@ -157,7 +158,7 @@ class TestSessionTemplateServiceCreate:
         assert "existe déjà" in str(exc.value).lower() or "duplicate" in str(exc.value).lower()
 
     def test_create_template_same_name_different_org_succeeds(self, service, org_id, other_org_id, superadmin_user, doc_tracker):
-        """Same template name can exist in different orgs"""
+        """Le même nom de modèle peut exister dans des organismes différents"""
         template1 = SessionTemplateCreate(
             name="Shared Name",
             template_type=TemplateType.VIDEO_COURSE,
@@ -187,7 +188,7 @@ class TestSessionTemplateServiceCreate:
 
 @pytest.fixture
 def global_template(superadmin_user):
-    """Create global template data (organization_id=None)"""
+    """Crée des données de modèle global (organization_id=None)"""
     return SessionTemplateCreate(
         name="Global Python Template",
         description="Reusable Python course template",
@@ -199,70 +200,74 @@ def global_template(superadmin_user):
 
 
 class TestSessionTemplateServiceRead:
-    """Test template retrieval with org-scoping"""
+    """Teste la récupération des modèles avec cloisonnement par organisme"""
 
     def test_get_all_templates_superadmin_can_see_all_orgs(
         self, service, sample_template, superadmin_user, other_org_id, doc_tracker
     ):
-        """SuperAdmin can list templates from all orgs"""
-        # Create template in org1
+        """Le SuperAdmin peut lister les modèles de tous les organismes"""
+        # Création du modèle dans org1
         t1 = service.create_template(sample_template, superadmin_user)
         doc_tracker.track("session_templates", t1.id)
 
-        # Create template in org2
+        # Création du modèle dans org2
         t2_data = sample_template.model_copy(update={"name": "Other Org Template", "organization_id": other_org_id})
         t2 = service.create_template(t2_data, superadmin_user)
         doc_tracker.track("session_templates", t2.id)
 
-        # SuperAdmin lists all
+        # Le SuperAdmin liste tout
         all_templates = service.get_all_templates(superadmin_user, org_id=None)
 
-        template_ids = [t.id for t in all_templates]
+        template_ids = []
+        for t in all_templates:
+            template_ids.append(t.id)
         assert t1.id in template_ids
         assert t2.id in template_ids
 
     def test_get_all_templates_admin_sees_only_own_org(
         self, service, sample_template, admin_user, superadmin_user, other_org_id, doc_tracker
     ):
-        """Admin can only see templates from their own org"""
-        # Create template in admin's org
+        """L'Admin ne peut voir que les modèles de son propre organisme"""
+        # Création du modèle dans l'organisme de l'admin
         t1 = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", t1.id)
 
-        # Create template in different org
+        # Création du modèle dans un organisme différent
         t2_data = sample_template.model_copy(update={"name": "Other Org", "organization_id": other_org_id})
         t2 = service.create_template(t2_data, superadmin_user)
         doc_tracker.track("session_templates", t2.id)
 
-        # Admin lists templates
+        # L'Admin liste les modèles
         admin_templates = service.get_all_templates(admin_user)
 
-        template_ids = [t.id for t in admin_templates]
+        template_ids = []
+        for t in admin_templates:
+            template_ids.append(t.id)
         assert t1.id in template_ids
         assert t2.id not in template_ids
 
     def test_get_template_by_id_respects_org_scoping(
         self, service, sample_template, admin_user, superadmin_user, other_org_id, doc_tracker
     ):
-        """Cannot access template from different org"""
-        # Create template in different org
+        """Impossible d'accéder à un modèle d'un organisme différent"""
+        # Création du modèle dans un organisme différent
         other_template_data = sample_template.model_copy(update={"organization_id": other_org_id})
         other_template = service.create_template(other_template_data, superadmin_user)
         doc_tracker.track("session_templates", other_template.id)
 
-        # Admin tries to access it
+        # L'Admin tente d'y accéder
         with pytest.raises(HTTPException) as exc:
             service.get_template(other_template.id, admin_user)
 
         assert exc.value.status_code == 404
 
     def test_get_global_template_visible_to_all_admins(self, service, global_template, admin_user, superadmin_user, doc_tracker):
-        """Admin can READ global templates"""
-        # SuperAdmin creates global template
+        """L'Admin peut LIRE les modèles globaux"""
+        # Le SuperAdmin crée un modèle global
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)
 
-        # Admin can read it
+        # L'Admin peut le lire
         retrieved = service.get_template(global_tmpl.id, admin_user)
         assert retrieved.id == global_tmpl.id
         assert retrieved.organization_id is None
@@ -270,28 +275,30 @@ class TestSessionTemplateServiceRead:
     def test_get_all_templates_admin_sees_global_plus_org_private(
         self, service, sample_template, global_template, admin_user, superadmin_user, doc_tracker
     ):
-        """Admin sees global templates + their org's private templates"""
-        # SuperAdmin creates global
+        """L'Admin voit les modèles globaux + les modèles privés de son organisme"""
+        # Le SuperAdmin crée un modèle global
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)
 
-        # Admin creates private for their org
+        # L'Admin crée un modèle privé pour son organisme
         private_tmpl = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", private_tmpl.id)
 
-        # Admin lists: should see both
+        # La liste de l'Admin devrait contenir les deux
         templates = service.get_all_templates(admin_user)
-        template_ids = [t.id for t in templates]
+        template_ids = []
+        for t in templates:
+            template_ids.append(t.id)
 
         assert global_tmpl.id in template_ids
         assert private_tmpl.id in template_ids
 
 
 class TestSessionTemplateServiceUpdate:
-    """Test template updates"""
+    """Teste les mises à jour de modèles"""
 
     def test_update_template_description_succeeds(self, service, sample_template, admin_user, doc_tracker):
-        """Can update description"""
+        """Peut mettre à jour la description"""
         template = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", template.id)
 
@@ -301,7 +308,7 @@ class TestSessionTemplateServiceUpdate:
         assert updated.description == "New description"
 
     def test_update_template_duration_succeeds(self, service, sample_template, admin_user, doc_tracker):
-        """Can update default_duration"""
+        """Peut mettre à jour default_duration"""
         template = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", template.id)
 
@@ -311,7 +318,7 @@ class TestSessionTemplateServiceUpdate:
         assert updated.default_duration == 240
 
     def test_update_fails_for_non_admin(self, service, sample_template, formateur_user, admin_user, doc_tracker):
-        """Only Admin/SuperAdmin can update"""
+        """Seuls l'Admin/SuperAdmin peuvent mettre à jour"""
         template = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", template.id)
 
@@ -323,29 +330,29 @@ class TestSessionTemplateServiceUpdate:
         assert exc.value.status_code == 403
 
     def test_cannot_update_immutable_fields(self, service, sample_template, admin_user, doc_tracker):
-        """Immutable fields (name, template_type, organization_id) should not be updatable via update endpoint"""
-        # Note: SessionTemplateUpdate doesn't include immutable fields, so trying to update them
-        # would require directly manipulating MongoDB, which is not the service API
-        # This test documents the intent
+        """Les champs immuables (name, template_type, organization_id) ne devraient pas être modifiables via l'endpoint de mise à jour"""
+        # Note : SessionTemplateUpdate n'inclut pas les champs immuables, donc tenter de les
+        # modifier nécessiterait de manipuler directement MongoDB, ce qui n'est pas l'API du service.
+        # Ce test documente l'intention.
         template = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", template.id)
 
-        # Update endpoint only accepts updateable fields
+        # L'endpoint de mise à jour n'accepte que les champs modifiables
         update_data = SessionTemplateUpdate(description="New desc")
         updated = service.update_template(template.id, update_data, admin_user)
 
-        # Immutable fields unchanged
+        # Les champs immuables restent inchangés
         assert updated.name == sample_template.name
         assert updated.template_type == sample_template.template_type
         assert updated.organization_id == sample_template.organization_id
 
     def test_admin_cannot_update_global_template(self, service, global_template, admin_user, superadmin_user, doc_tracker):
-        """Admin cannot UPDATE global templates (org_id=None)   SuperAdmin-only"""
-        # SuperAdmin creates global template
+        """L'Admin ne peut pas METTRE À JOUR les modèles globaux (org_id=None) : réservé au SuperAdmin"""
+        # Le SuperAdmin crée un modèle global
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)
 
-        # Admin tries to update it
+        # L'Admin tente de le mettre à jour
         update_data = SessionTemplateUpdate(description="Admin trying to update")
         with pytest.raises(HTTPException) as exc:
             service.update_template(global_tmpl.id, update_data, admin_user)
@@ -354,12 +361,12 @@ class TestSessionTemplateServiceUpdate:
         assert "globaux" in exc.value.detail.lower()
 
     def test_superadmin_can_update_global_template(self, service, global_template, superadmin_user, doc_tracker):
-        """SuperAdmin can UPDATE global templates"""
-        # SuperAdmin creates global
+        """Le SuperAdmin peut METTRE À JOUR les modèles globaux"""
+        # Le SuperAdmin crée un modèle global
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)
 
-        # SuperAdmin updates it
+        # Le SuperAdmin le met à jour
         update_data = SessionTemplateUpdate(description="Updated by SuperAdmin")
         updated = service.update_template(global_tmpl.id, update_data, superadmin_user)
 
@@ -367,23 +374,23 @@ class TestSessionTemplateServiceUpdate:
 
 
 class TestSessionTemplateServiceDelete:
-    """Test template deletion"""
+    """Teste la suppression de modèles"""
 
     def test_delete_template_as_admin_succeeds(self, service, sample_template, admin_user, doc_tracker):
-        """Admin can delete own org template"""
+        """L'Admin peut supprimer un modèle de son propre organisme"""
         template = service.create_template(sample_template, admin_user)
         template_id = template.id
 
         result = service.delete_template(template_id, admin_user)
 
         assert "supprimé" in result["message"].lower()
-        # Verify it's gone
+        # Vérifie qu'il a bien disparu
         with pytest.raises(HTTPException) as exc:
             service.get_template(template_id, admin_user)
         assert exc.value.status_code == 404
 
     def test_delete_fails_for_formateur(self, service, sample_template, formateur_user, admin_user, doc_tracker):
-        """Formateur cannot delete templates"""
+        """Le Formateur ne peut pas supprimer de modèles"""
         template = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", template.id)
 
@@ -395,7 +402,7 @@ class TestSessionTemplateServiceDelete:
     def test_delete_fails_for_other_admin(
         self, service, sample_template, admin_user, other_admin_user, doc_tracker
     ):
-        """Admin cannot delete template from different org"""
+        """L'Admin ne peut pas supprimer un modèle d'un organisme différent"""
         template = service.create_template(sample_template, admin_user)
         doc_tracker.track("session_templates", template.id)
 
@@ -405,12 +412,12 @@ class TestSessionTemplateServiceDelete:
         assert exc.value.status_code == 404
 
     def test_admin_cannot_delete_global_template(self, service, global_template, admin_user, superadmin_user, doc_tracker):
-        """Admin cannot DELETE global templates (org_id=None)   SuperAdmin-only"""
-        # SuperAdmin creates global template
+        """L'Admin ne peut pas SUPPRIMER les modèles globaux (org_id=None) : réservé au SuperAdmin"""
+        # Le SuperAdmin crée un modèle global
         global_tmpl = service.create_template(global_template, superadmin_user)
         doc_tracker.track("session_templates", global_tmpl.id)
 
-        # Admin tries to delete it
+        # L'Admin tente de le supprimer
         with pytest.raises(HTTPException) as exc:
             service.delete_template(global_tmpl.id, admin_user)
 
@@ -418,16 +425,16 @@ class TestSessionTemplateServiceDelete:
         assert "globaux" in exc.value.detail.lower()
 
     def test_superadmin_can_delete_global_template(self, service, global_template, superadmin_user, doc_tracker):
-        """SuperAdmin can DELETE global templates"""
-        # SuperAdmin creates global
+        """Le SuperAdmin peut SUPPRIMER les modèles globaux"""
+        # Le SuperAdmin crée un modèle global
         global_tmpl = service.create_template(global_template, superadmin_user)
         template_id = global_tmpl.id
 
-        # SuperAdmin deletes it
+        # Le SuperAdmin le supprime
         result = service.delete_template(template_id, superadmin_user)
         assert "supprimé" in result["message"].lower()
 
-        # Verify it's gone
+        # Vérifie qu'il a bien disparu
         with pytest.raises(HTTPException) as exc:
             service.get_template(template_id, superadmin_user)
         assert exc.value.status_code == 404

@@ -1,15 +1,15 @@
 """
-Session End-Time Validation Tests
+Tests de validation de l'heure de fin de session
 
-Tests for end_time field validation with bi-directional validation
-(client and server).
+Tests de validation du champ end_time, avec validation bidirectionnelle
+(côté client et côté serveur).
 
-Requirements tested:
-1. end_time is required (no longer optional with +2h default)
-2. end_time must be > start_time (strictly after, not equal)
-3. Server rejects end_time <= start_time with 422 Unprocessable Entity
-4. Client-side validation prevents submission of invalid times
-5. Error messages are user-friendly
+Exigences testées :
+1. end_time est obligatoire (n'a plus de valeur par défaut à +2h)
+2. end_time doit être > start_time (strictement après, pas égal)
+3. Le serveur rejette end_time <= start_time avec un 422 Unprocessable Entity
+4. La validation côté client empêche la soumission d'horaires invalides
+5. Les messages d'erreur sont clairs pour l'utilisateur
 """
 
 from datetime import datetime, timezone
@@ -21,7 +21,7 @@ from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 @pytest.fixture
 def formateur_id(setup_test_users):
-    """Get the MongoDB ID of the test formateur user."""
+    """Récupère l'ID MongoDB de l'utilisateur formateur de test."""
     if setup_test_users and "formateur" in setup_test_users:
         return str(setup_test_users["formateur"]["_id"])
     return None
@@ -29,18 +29,18 @@ def formateur_id(setup_test_users):
 
 @pytest.mark.sessions
 class TestEndTimeValidation:
-    """Tests for end_time required field and validation."""
+    """Tests du champ obligatoire end_time et de sa validation."""
 
     def test_create_session_with_valid_end_time_greater_than_start_time(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
-        PASS: Creating a session with end_time > start_time should succeed with 201.
+        SUCCÈS : créer une session avec end_time > start_time devrait réussir avec un 201.
 
-        This is the happy path: 2-hour session from 9:00 to 11:00.
+        C'est le chemin nominal : une session de 2 heures, de 9h00 à 11h00.
         """
         if not formateur_id:
-            pytest.skip("Formateur user not available")
+            pytest.skip("Utilisateur formateur non disponible")
 
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
@@ -59,15 +59,15 @@ class TestEndTimeValidation:
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should succeed
-        assert response.status_code == 201, f"Expected 201, got {response.status_code}: {response.text}"
+        # Devrait réussir
+        assert response.status_code == 201, f"Attendu 201, obtenu {response.status_code} : {response.text}"
         data = response.json()
 
-        # Verify end_time is stored correctly
+        # Vérifie que end_time est correctement stocké
         assert data["session_name"] == "Valid End Time Test"
         assert data["end_time"] is not None
 
-        # Track for cleanup
+        # Suivi pour le nettoyage
         session_id = data.get("id") or data.get("_id")
         doc_tracker.track("sessions", session_id)
 
@@ -75,13 +75,13 @@ class TestEndTimeValidation:
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
-        FAIL: Creating a session where end_time == start_time should return 422.
+        ÉCHEC : créer une session où end_time == start_time devrait renvoyer 422.
 
-        This violates the rule: end_time must be STRICTLY > start_time.
-        Returns 422 Unprocessable Entity (Pydantic model_validator layer).
+        Cela viole la règle : end_time doit être STRICTEMENT > start_time.
+        Renvoie un 422 Unprocessable Entity (couche model_validator de Pydantic).
         """
         if not formateur_id:
-            pytest.skip("Formateur user not available")
+            pytest.skip("Utilisateur formateur non disponible")
 
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
@@ -92,26 +92,26 @@ class TestEndTimeValidation:
             "description": "Invalid: end_time = start_time",
             "formateur_id": formateur_id,
             "start_time": same_time.isoformat(),
-            "end_time": same_time.isoformat(),  # Same as start_time
+            "end_time": same_time.isoformat(),  # Identique à start_time
             "group_id": str(ID_GROUPE_TEST),
             "organization_id": str(ID_ORG_TEST),
         }
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should be rejected with 422 Unprocessable Entity
+        # Devrait être rejeté avec un 422 Unprocessable Entity
         assert response.status_code == 422, \
-            f"Expected 422 Unprocessable Entity, got {response.status_code}: {response.text}"
+            f"Attendu 422 Unprocessable Entity, obtenu {response.status_code} : {response.text}"
 
         data = response.json()
         assert data.get("error") == "validation_error"
         error_msg = str(data).lower()
 
-        # Error message should mention end_time validation
+        # Le message d'erreur devrait mentionner la validation de end_time
         assert "end_time" in error_msg or "end time" in error_msg, \
-            f"Error message should reference end_time validation: {data}"
+            f"Le message d'erreur devrait référencer la validation de end_time : {data}"
 
-        # Track any created docs for cleanup (defensive)
+        # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             session_id = data.get("id") or data.get("_id")
             doc_tracker.track("sessions", session_id)
@@ -120,18 +120,18 @@ class TestEndTimeValidation:
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
-        FAIL: Creating a session where end_time < start_time should return 422.
+        ÉCHEC : créer une session où end_time < start_time devrait renvoyer 422.
 
-        This is clearly invalid: session ending before it starts.
-        Returns 422 Unprocessable Entity (Pydantic model_validator layer).
+        C'est clairement invalide : une session qui se termine avant de commencer.
+        Renvoie un 422 Unprocessable Entity (couche model_validator de Pydantic).
         """
         if not formateur_id:
-            pytest.skip("Formateur user not available")
+            pytest.skip("Utilisateur formateur non disponible")
 
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 22, 14, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2025, 1, 22, 12, 0, 0, tzinfo=timezone.utc)  # 2 hours BEFORE start
+        end = datetime(2025, 1, 22, 12, 0, 0, tzinfo=timezone.utc)  # 2 heures AVANT le début
 
         payload = {
             "session_name": "End Time Before Start Time",
@@ -145,19 +145,19 @@ class TestEndTimeValidation:
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should be rejected with 422 Unprocessable Entity
+        # Devrait être rejeté avec un 422 Unprocessable Entity
         assert response.status_code == 422, \
-            f"Expected 422 Unprocessable Entity, got {response.status_code}: {response.text}"
+            f"Attendu 422 Unprocessable Entity, obtenu {response.status_code} : {response.text}"
 
         data = response.json()
         assert data.get("error") == "validation_error"
         error_msg = str(data).lower()
 
-        # Error message should be clear about the time ordering
+        # Le message d'erreur devrait être clair sur le problème d'ordre chronologique
         assert "end_time" in error_msg or "end time" in error_msg, \
-            f"Error message should clarify the time ordering issue: {data}"
+            f"Le message d'erreur devrait clarifier le problème d'ordre chronologique : {data}"
 
-        # Track any created docs for cleanup (defensive)
+        # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             session_id = data.get("id") or data.get("_id")
             doc_tracker.track("sessions", session_id)
@@ -166,12 +166,12 @@ class TestEndTimeValidation:
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
-        FAIL: Creating a session without end_time should return 400 (or 422 for validation).
+        ÉCHEC : créer une session sans end_time devrait renvoyer 400 (ou 422 pour une erreur de validation).
 
-        end_time is now REQUIRED - no longer has a +2h default.
+        end_time est désormais OBLIGATOIRE - il n'a plus de valeur par défaut à +2h.
         """
         if not formateur_id:
-            pytest.skip("Formateur user not available")
+            pytest.skip("Utilisateur formateur non disponible")
 
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
@@ -182,18 +182,18 @@ class TestEndTimeValidation:
             "description": "Missing required end_time field",
             "formateur_id": formateur_id,
             "start_time": start.isoformat(),
-            # NO end_time field
+            # PAS de champ end_time
             "group_id": str(ID_GROUPE_TEST),
             "organization_id": str(ID_ORG_TEST),
         }
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should be rejected - missing required field
+        # Devrait être rejeté - champ obligatoire manquant
         assert response.status_code in [400, 422], \
-            f"Expected 400 or 422 for missing end_time, got {response.status_code}: {response.text}"
+            f"Attendu 400 ou 422 pour end_time manquant, obtenu {response.status_code} : {response.text}"
 
-        # Track any created docs for cleanup (defensive)
+        # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             data = response.json()
             session_id = data.get("id") or data.get("_id")
@@ -203,17 +203,17 @@ class TestEndTimeValidation:
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
-        PASS: Creating a multi-day session (e.g., 3 days) should work.
+        SUCCÈS : créer une session de plusieurs jours (ex. 3 jours) devrait fonctionner.
 
-        Tests that the validation doesn't arbitrarily limit duration.
+        Vérifie que la validation ne limite pas arbitrairement la durée.
         """
         if not formateur_id:
-            pytest.skip("Formateur user not available")
+            pytest.skip("Utilisateur formateur non disponible")
 
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 2, 1, 9, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2025, 2, 4, 17, 0, 0, tzinfo=timezone.utc)  # 3.5 days later
+        end = datetime(2025, 2, 4, 17, 0, 0, tzinfo=timezone.utc)  # 3,5 jours plus tard
 
         payload = {
             "session_name": "Multi-Day Workshop",
@@ -227,9 +227,9 @@ class TestEndTimeValidation:
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should succeed
+        # Devrait réussir
         assert response.status_code == 201, \
-            f"Expected 201, got {response.status_code}: {response.text}"
+            f"Attendu 201, obtenu {response.status_code} : {response.text}"
 
         data = response.json()
         assert data["session_name"] == "Multi-Day Workshop"
@@ -241,17 +241,17 @@ class TestEndTimeValidation:
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
-        PASS: Creating a session with minimal duration (1 second > start_time) should work.
+        SUCCÈS : créer une session d'une durée minimale (1 seconde après start_time) devrait fonctionner.
 
-        As long as end_time > start_time, it's valid. No minimum duration enforced.
+        Tant que end_time > start_time, c'est valide. Aucune durée minimale imposée.
         """
         if not formateur_id:
-            pytest.skip("Formateur user not available")
+            pytest.skip("Utilisateur formateur non disponible")
 
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 2, 5, 10, 30, 45, tzinfo=timezone.utc)
-        end = datetime(2025, 2, 5, 10, 30, 46, tzinfo=timezone.utc)  # 1 second later
+        end = datetime(2025, 2, 5, 10, 30, 46, tzinfo=timezone.utc)  # 1 seconde plus tard
 
         payload = {
             "session_name": "1-Second Session",
@@ -265,9 +265,9 @@ class TestEndTimeValidation:
 
         response = client.post("/sessions/create_session", json=payload, headers=headers)
 
-        # Should succeed
+        # Devrait réussir
         assert response.status_code == 201, \
-            f"Expected 201, got {response.status_code}: {response.text}"
+            f"Attendu 201, obtenu {response.status_code} : {response.text}"
 
         data = response.json()
         assert data["session_name"] == "1-Second Session"

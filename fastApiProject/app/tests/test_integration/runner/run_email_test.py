@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""All-in-one email test runner for integration tests.
+"""Lanceur de test email tout-en-un pour les tests d'intégration.
 
-- Loads environment from `fastApiProject/.env` if present.
-- Sets `TEST_EMAIL` to target address (hardcoded).
-- Runs pytest for the mail integration test.
+- Charge l'environnement depuis `fastApiProject/.env` s'il existe.
+- Définit `TEST_EMAIL` sur l'adresse cible (codée en dur).
+- Exécute pytest pour le test d'intégration mail.
 
-No args required.
+Aucun argument requis.
 """
 import os
 import shlex
@@ -24,7 +24,7 @@ def load_env_file(path: str):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            # support KEY=VALUE and KEY="VALUE"
+            # prend en charge KEY=VALUE et KEY="VALUE"
             if "=" not in line:
                 continue
             key, val = line.split("=", 1)
@@ -38,17 +38,17 @@ def load_env_file(path: str):
 
 
 if __name__ == "__main__":
-    print("Load env:", ROOT_ENV)
+    print("Chargement de l'environnement :", ROOT_ENV)
     load_env_file(ROOT_ENV)
-    # set test email
+    # définit l'email de test
     os.environ["TEST_EMAIL"] = TARGET_EMAIL
 
     if not (os.environ.get("MAILGUN_API_KEY") or os.environ.get("MAILGUN_SENDING_API_KEY")):
-        print("ERROR: MAILGUN API keys not set in environment. Aborting.")
+        print("ERREUR : clés API MAILGUN non définies dans l'environnement. Abandon.")
         sys.exit(2)
 
-    # run pytest for specific test (now in test_integration folder)
+    # exécute pytest pour le test spécifique (désormais dans le dossier test_integration)
     cmd = [sys.executable, "-m", "pytest", "app/tests/test_integration/test_send_email_integration.py::test_send_email_integration", "-q", "-s"]
-    print("Running:", " ".join(shlex.quote(c) for c in cmd))
+    print("Exécution :", " ".join(shlex.quote(c) for c in cmd))
     ret = subprocess.run(cmd, check=False)
     sys.exit(ret.returncode)

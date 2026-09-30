@@ -3,41 +3,41 @@ import pytest
 
 @pytest.mark.models
 class TestModelEndpoints:
-    """Tests for the /models endpoints (AI model configuration management)."""
+    """Tests des endpoints /models (gestion de la configuration des modèles IA)."""
 
     def test_get_active_models_unauthenticated(self, client):
-        """Active models list is public   no auth required."""
+        """La liste des modèles actifs est publique : aucune authentification requise."""
         response = client.get("/models/active")
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
     def test_get_active_models_by_type(self, client):
-        """Active models can be filtered by type."""
+        """Les modèles actifs peuvent être filtrés par type."""
         for model_type in ["text", "image", "video"]:
             response = client.get(f"/models/active/{model_type}")
             assert response.status_code == 200
             assert isinstance(response.json(), list)
 
     def test_get_all_models_requires_auth(self, client):
-        """Full model list requires Admin/SuperAdmin auth."""
+        """La liste complète des modèles nécessite une authentification Admin/SuperAdmin."""
         response = client.get("/models/")
         assert response.status_code in [401, 403]
 
     def test_get_all_models_as_superadmin(self, client, login_tokens):
-        """SuperAdmin can retrieve the full model list."""
+        """Le SuperAdmin peut récupérer la liste complète des modèles."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.get("/models/", headers=headers)
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
     def test_get_all_models_as_admin(self, client, login_tokens):
-        """Admin can retrieve the full model list."""
+        """L'Admin peut récupérer la liste complète des modèles."""
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
         response = client.get("/models/", headers=headers)
         assert response.status_code == 200
 
     def test_create_model_requires_superadmin(self, client, login_tokens):
-        """Only SuperAdmin can add a new model configuration."""
+        """Seul le SuperAdmin peut ajouter une nouvelle configuration de modèle."""
         payload = {
             "name": "Test Model",
             "provider": "openai",
@@ -48,13 +48,13 @@ class TestModelEndpoints:
             "is_active": False,
             "options": {}
         }
-        # Admin should be forbidden
+        # L'Admin devrait se voir refuser l'accès
         admin_headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
         response = client.post("/models/", json=payload, headers=admin_headers)
         assert response.status_code in [401, 403]
 
     def test_create_model_as_superadmin(self, client, login_tokens, mongo_access, doc_tracker):
-        """SuperAdmin can create a model config; it is cleaned up after the test."""
+        """Le SuperAdmin peut créer une configuration de modèle ; elle est nettoyée après le test."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         payload = {
             "name": "CI Test Model",
@@ -75,7 +75,7 @@ class TestModelEndpoints:
         doc_tracker.track("models_config", model_id)
 
     def test_create_model_invalid_payload(self, client, login_tokens):
-        """Missing required fields return a 422 validation error."""
+        """Les champs obligatoires manquants renvoient une erreur de validation 422."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.post("/models/", json={"name": "Incomplete"}, headers=headers)
         assert response.status_code == 422

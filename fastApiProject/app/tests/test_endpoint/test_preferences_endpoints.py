@@ -1,6 +1,6 @@
 """
-API endpoint tests for preferences feature.
-Tests GET and PUT endpoints for preference management.
+Tests d'endpoints API pour la fonctionnalité des préférences.
+Teste les endpoints GET et PUT pour la gestion des préférences.
 """
 
 from datetime import datetime, timezone
@@ -12,20 +12,20 @@ from fastApiProject.app.core.cache import cache
 
 @pytest.mark.preferences
 class TestPreferencesEndpoints:
-    """Test suite for preference API endpoints."""
+    """Suite de tests pour les endpoints API de préférences."""
 
     def test_get_preferences_not_authenticated(self, client, test_org_id):
-        """Test GET preferences without authentication."""
+        """Test de GET preferences sans authentification."""
         response = client.get(f"/organismes/{test_org_id}/preferences")
 
         assert response.status_code == 401
 
     def test_get_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access, doc_tracker):
-        """Test GET preferences as superadmin."""
-        # Clean up
+        """Test de GET preferences en tant que superadmin."""
+        # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-        # Create a preference
+        # Création d'une préférence
         result = mongo_access.preference_collection.insert_one({
             "organism_id": test_org_id,
             "allowed_models": ["mistral-small", "gpt-4o-mini"],
@@ -44,11 +44,11 @@ class TestPreferencesEndpoints:
         assert data["organism_id"] == str(test_org_id)
         assert "allowed_models" in data
 
-        # Cleanup
+        # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
     def test_get_preferences_returns_defaults(self, client, headers_superadmin, test_org_id, mongo_access):
-        """Test GET preferences returns defaults if no preference exists."""
+        """Test que GET preferences renvoie les valeurs par défaut en l'absence de préférence."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
         response = client.get(
@@ -62,7 +62,7 @@ class TestPreferencesEndpoints:
         assert "allowed_models" in data
 
     def test_put_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access):
-        """Test PUT preferences as superadmin."""
+        """Test de PUT preferences en tant que superadmin."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
         new_models = ["mistral-small", "dall-e-3"]
@@ -76,28 +76,28 @@ class TestPreferencesEndpoints:
         data = response.json()
         assert data["allowed_models"] == new_models
 
-        # Verify cache was invalidated
+        # Vérifie que le cache a bien été invalidé
         cache_result = cache.get_allowed_models(test_org_id)
         assert cache_result is None
 
-        # Cleanup
+        # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
     def test_put_preferences_invalid_model(self, client, headers_superadmin, test_org_id):
-        """Test PUT preferences with invalid model ID."""
+        """Test de PUT preferences avec un ID de modèle invalide."""
         response = client.put(
             f"/organismes/{test_org_id}/preferences",
             json={"allowed_models": ["invalid-model-xyz"]},
             headers=headers_superadmin
         )
 
-        # Should reject invalid model
+        # Doit rejeter le modèle invalide
         assert response.status_code in [400, 422]
 
     def test_put_preferences_as_non_admin(self, client, formateur_headers, test_org_id):
-        """Test PUT preferences as non-admin user (should fail)."""
+        """Test de PUT preferences pour un utilisateur non-admin (doit échouer)."""
         if not formateur_headers or "Authorization" not in formateur_headers:
-            pytest.skip("Formateur headers not available")
+            pytest.skip("En-têtes formateur non disponibles")
 
         response = client.put(
             f"/organismes/{test_org_id}/preferences",

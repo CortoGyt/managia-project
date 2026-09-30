@@ -1,4 +1,4 @@
-"""Integration tests for admin assignment during organisation creation."""
+"""Tests d'intégration pour l'assignation d'administrateur lors de la création d'un organisme."""
 
 import pytest
 
@@ -11,11 +11,11 @@ from fastApiProject.app.services.organisme_service import organisme_service
 
 @pytest.mark.integration
 class TestOrganismeAdminIntegration:
-    """Integration tests for admin assignment creation flows."""
+    """Tests d'intégration des flux de création d'assignation d'administrateur."""
 
     @pytest.fixture
     def admin_user(self, doc_tracker):
-        """Create admin user for testing."""
+        """Crée un utilisateur admin pour les tests."""
         users_crud = UserCRUD()
         admin_user = UserCreate(
             email="integration.admin@test.com",
@@ -32,7 +32,7 @@ class TestOrganismeAdminIntegration:
         return admin_id
 
     def test_create_org_with_linked_admin(self, admin_user, doc_tracker):
-        """Test creating org then linking existing admin in one flow."""
+        """Test de création d'un organisme puis de liaison à un admin existant dans un même flux."""
         org_data = {
             "nom": "Org With Linked Admin",
             "adresse": "456 Oak Ave",
@@ -52,7 +52,7 @@ class TestOrganismeAdminIntegration:
         assert result["primary_admin_id"] == admin_user
 
     def test_create_org_with_new_admin(self, doc_tracker):
-        """Test creating org with new admin created inline."""
+        """Test de création d'un organisme avec un nouvel admin créé à la volée."""
         org_data = {
             "nom": "Org With New Admin",
             "adresse": "789 Pine Rd",

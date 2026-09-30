@@ -1,34 +1,37 @@
 """
-CSV Formateur Validation Tests
-==============================
+Tests de validation des formateurs pour l'import CSV
+=====================================================
 
-Tests to verify that CSV import validates all formateurs exist in the database
-at the preview stage, rejecting imports with missing formateurs before any
-data reaches the confirm stage. This prevents silent skipping of students.
+Tests vérifiant que l'import CSV valide l'existence de tous les formateurs en
+base au stade de l'aperçu, en rejetant les imports avec des formateurs manquants
+avant que toute donnée n'atteigne le stade de confirmation. Cela évite l'omission
+silencieuse d'élèves.
 
-Pattern: mirrors migration script dry-run validation before applying changes.
+Schéma : reprend le principe de validation à blanc (dry-run) d'un script de
+migration avant d'appliquer les changements.
 """
 
 import json
 from datetime import datetime, timezone
 
+from app.services.csv_service import CsvService
 from app.tests.conftest import ID_ORG_TEST, track_users_by_email
 
 
 class TestFormateursValidationInPreview:
     """
-    Verify that /process endpoint validates formateurs exist and returns
-    detailed validation report if any are missing.
+    Vérifie que l'endpoint /process valide l'existence des formateurs et
+    renvoie un rapport de validation détaillé si certains sont manquants.
     """
 
     def test_process_with_all_formateurs_existing_returns_preview(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
-        POST /csv/process with all formateurs existing should return
-        success=true with preview data.
+        POST /csv/process avec tous les formateurs existants doit renvoyer
+        success=true avec les données d'aperçu.
         """
-        # Create test organisation
+        # Création de l'organisme de test
         org = {
             "nom": "Test Org",
             "adresse": "1 Rue Test",
@@ -42,7 +45,7 @@ class TestFormateursValidationInPreview:
         org_id = org_res.inserted_id
         doc_tracker.track('organismes', org_id)
 
-        # Create formateurs in database
+        # Création des formateurs en base
         formateur1_email = "jean.dupont@example.com"
         formateur2_email = "marie.martin@example.com"
 
@@ -72,40 +75,40 @@ class TestFormateursValidationInPreview:
         doc_tracker.track('users', res1.inserted_id)
         doc_tracker.track('users', res2.inserted_id)
 
-        # Create CSV with existing formateurs
+        # Création d'un CSV avec des formateurs existants
         csv_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
             f"Group1,DUPONT,Jean,{formateur1_email},ELEVE1,Alice,alice@example.com\n"
             f"Group2,MARTIN,Marie,{formateur2_email},ELEVE2,Bob,bob@example.com\n"
         )
 
-        # POST to /process endpoint
+        # POST vers l'endpoint /process
         files = {"file": ("test_valid.csv", csv_content, "text/csv")}
         response = authenticated_client.post("/users/import/process", files=files)
 
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
         resp_json = response.json()
-        print("\n=== PREVIEW WITH VALID FORMATEURS ===")
+        print("\n=== APERÇU AVEC FORMATEURS VALIDES ===")
         print(json.dumps(resp_json, indent=2, default=str))
 
-        # Verify response structure
-        assert resp_json.get("success") is True, "Preview should succeed with valid formateurs"
-        assert isinstance(resp_json.get("preview"), list), "Should have preview data"
-        assert len(resp_json.get("preview", [])) > 0, "Preview should have rows"
-        assert resp_json.get("formateurs_validation") is None, "Should not have validation report when all formateurs exist"
+        # Vérifie la structure de la réponse
+        assert resp_json.get("success") is True, "L'aperçu devrait réussir avec des formateurs valides"
+        assert isinstance(resp_json.get("preview"), list), "Devrait contenir des données d'aperçu"
+        assert len(resp_json.get("preview", [])) > 0, "L'aperçu devrait contenir des lignes"
+        assert resp_json.get("formateurs_validation") is None, "Ne devrait pas avoir de rapport de validation quand tous les formateurs existent"
 
     def test_process_with_missing_formateurs_returns_validation_report(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
-        POST /csv/process with missing formateurs should return
-        success=false with detailed validation report showing:
-        - Which formateurs are missing
-        - Which groups are affected
-        - How many students are affected
+        POST /csv/process avec des formateurs manquants doit renvoyer
+        success=false avec un rapport de validation détaillé indiquant :
+        - Quels formateurs sont manquants
+        - Quels groupes sont affectés
+        - Combien d'élèves sont affectés
         """
-        # Create test organisation
+        # Création de l'organisme de test
         org = {
             "nom": "Test Org",
             "adresse": "1 Rue Test",
@@ -119,7 +122,7 @@ class TestFormateursValidationInPreview:
         org_id = org_res.inserted_id
         doc_tracker.track('organismes', org_id)
 
-        # Create ONLY ONE formateur
+        # Création d'UN SEUL formateur
         existing_formateur_email = "existing@example.com"
         formateur_doc = {
             "email": existing_formateur_email,
@@ -134,7 +137,7 @@ class TestFormateursValidationInPreview:
         res = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track('users', res.inserted_id)
 
-        # Create CSV with MIX of existing and missing formateurs
+        # Création d'un CSV avec un MÉLANGE de formateurs existants et manquants
         missing_formateur1 = "missing.formateur1@example.com"
         missing_formateur2 = "missing.formateur2@example.com"
 
@@ -146,44 +149,52 @@ class TestFormateursValidationInPreview:
             f"GroupC,EXISTING,Existing,{existing_formateur_email},ELEVE4,Diana,diana1@example.com\n"
         )
 
-        # POST to /process endpoint
+        # POST vers l'endpoint /process
         files = {"file": ("test_missing.csv", csv_content, "text/csv")}
         response = authenticated_client.post("/users/import/process", files=files)
 
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
         resp_json = response.json()
-        print("\n=== PREVIEW WITH MISSING FORMATEURS ===")
+        print("\n=== APERÇU AVEC FORMATEURS MANQUANTS ===")
         print(json.dumps(resp_json, indent=2, default=str))
 
-        # Verify response structure
-        assert resp_json.get("success") is False, "Preview should fail when formateurs missing"
-        assert resp_json.get("preview") == [], "Preview should be empty when validation fails"
+        # Vérifie la structure de la réponse
+        assert resp_json.get("success") is False, "L'aperçu devrait échouer quand des formateurs sont manquants"
+        assert resp_json.get("preview") == [], "L'aperçu devrait être vide quand la validation échoue"
 
-        # Verify validation report
+        # Vérifie le rapport de validation
         validation = resp_json.get("formateurs_validation")
-        assert validation is not None, "Should have formateurs_validation report"
-        assert validation.get("total_missing_formateurs") == 2, "Should report 2 missing formateurs"
-        assert validation.get("total_affected_groups") == 2, "Should report 2 affected groups (GroupA and GroupB)"
-        assert validation.get("total_affected_eleves") == 3, "Should report 3 affected students (2 in GroupA, 1 in GroupB)"
+        assert validation is not None, "Devrait contenir un rapport formateurs_validation"
+        assert validation.get("total_missing_formateurs") == 2, "Devrait signaler 2 formateurs manquants"
+        assert validation.get("total_affected_groups") == 2, "Devrait signaler 2 groupes affectés (GroupA et GroupB)"
+        assert validation.get("total_affected_eleves") == 3, "Devrait signaler 3 élèves affectés (2 dans GroupA, 1 dans GroupB)"
 
-        # Verify missing formateurs list
+        # Vérifie la liste des formateurs manquants
         missing_list = validation.get("missing_formateurs", [])
-        assert len(missing_list) == 2, "Should have 2 missing formateur entries"
+        assert len(missing_list) == 2, "Devrait contenir 2 entrées de formateur manquant"
 
-        # Find missing_formateur1 entry
-        missing1_entry = next((f for f in missing_list if f["formateur_email"] == missing_formateur1), None)
-        assert missing1_entry is not None, f"Should have entry for {missing_formateur1}"
-        assert missing1_entry["total_eleves"] == 2, "missing_formateur1 should affect 2 students"
-        assert len(missing1_entry["affected_groups"]) == 1, "missing_formateur1 should affect 1 group"
+        # Recherche de l'entrée missing_formateur1
+        missing1_entry = None
+        for f in missing_list:
+            if f["formateur_email"] == missing_formateur1:
+                missing1_entry = f
+                break
+        assert missing1_entry is not None, f"Devrait avoir une entrée pour {missing_formateur1}"
+        assert missing1_entry["total_eleves"] == 2, "missing_formateur1 devrait affecter 2 élèves"
+        assert len(missing1_entry["affected_groups"]) == 1, "missing_formateur1 devrait affecter 1 groupe"
         assert missing1_entry["affected_groups"][0]["groupe_name"] == "GroupA"
         assert missing1_entry["affected_groups"][0]["eleve_count"] == 2
 
-        # Find missing_formateur2 entry
-        missing2_entry = next((f for f in missing_list if f["formateur_email"] == missing_formateur2), None)
-        assert missing2_entry is not None, f"Should have entry for {missing_formateur2}"
-        assert missing2_entry["total_eleves"] == 1, "missing_formateur2 should affect 1 student"
-        assert len(missing2_entry["affected_groups"]) == 1, "missing_formateur2 should affect 1 group"
+        # Recherche de l'entrée missing_formateur2
+        missing2_entry = None
+        for f in missing_list:
+            if f["formateur_email"] == missing_formateur2:
+                missing2_entry = f
+                break
+        assert missing2_entry is not None, f"Devrait avoir une entrée pour {missing_formateur2}"
+        assert missing2_entry["total_eleves"] == 1, "missing_formateur2 devrait affecter 1 élève"
+        assert len(missing2_entry["affected_groups"]) == 1, "missing_formateur2 devrait affecter 1 groupe"
         assert missing2_entry["affected_groups"][0]["groupe_name"] == "GroupB"
         assert missing2_entry["affected_groups"][0]["eleve_count"] == 1
 
@@ -191,12 +202,14 @@ class TestFormateursValidationInPreview:
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
-        Verify that with missing formateurs validation, students are NOT silently dropped.
-        User gets detailed report of impact, must fix before import proceeds.
+        Vérifie qu'avec la validation des formateurs manquants, les élèves ne sont
+        PAS omis silencieusement. L'utilisateur reçoit un rapport détaillé de
+        l'impact et doit corriger avant que l'import ne se poursuive.
 
-        Acceptance: No CSV with missing formateurs reaches /confirm endpoint.
+        Critère d'acceptation : aucun CSV avec des formateurs manquants n'atteint
+        l'endpoint /confirm.
         """
-        # Create test organisation
+        # Création de l'organisme de test
         org = {
             "nom": "Test Org",
             "adresse": "1 Rue Test",
@@ -210,7 +223,7 @@ class TestFormateursValidationInPreview:
         org_id = org_res.inserted_id
         doc_tracker.track('organismes', org_id)
 
-        # CSV with completely missing formateurs
+        # CSV avec des formateurs totalement absents
         missing_formateur = "completely.missing@example.com"
         csv_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
@@ -219,36 +232,37 @@ class TestFormateursValidationInPreview:
             f"GroupX,UNKNOWN,Unknown,{missing_formateur},STUDENT3,Third,third@example.com\n"
         )
 
-        # Process CSV - should reject at preview stage
+        # Traitement du CSV - doit être rejeté au stade de l'aperçu
         files = {"file": ("test_reject.csv", csv_content, "text/csv")}
         response = authenticated_client.post("/users/import/process", files=files)
 
         assert response.status_code == 200
         resp_json = response.json()
 
-        # CRITICAL: Import should be rejected
-        assert resp_json.get("success") is False, "Import should be rejected due to missing formateurs"
+        # CRITIQUE : l'import doit être rejeté
+        assert resp_json.get("success") is False, "L'import devrait être rejeté à cause des formateurs manquants"
 
-        # CRITICAL: Preview should be empty (nothing reaches confirm)
-        assert resp_json.get("preview") == [], "Preview should be empty, preventing silent drops"
+        # CRITIQUE : l'aperçu doit être vide (rien n'atteint la confirmation)
+        assert resp_json.get("preview") == [], "L'aperçu devrait être vide, empêchant toute omission silencieuse"
 
-        # CRITICAL: User gets clear report
+        # CRITIQUE : l'utilisateur reçoit un rapport clair
         validation = resp_json.get("formateurs_validation")
         assert validation is not None
-        assert validation["total_affected_eleves"] == 3, "User should see that 3 students would be affected"
+        assert validation["total_affected_eleves"] == 3, "L'utilisateur devrait voir que 3 élèves seraient affectés"
 
-        # Try to bypass validation by going directly to /confirm with the parsed CSV data
-        # This should still work as designed (confirm validates too), but the user already
-        # got rejected at /process, so this scenario shouldn't happen in normal workflow.
+        # Tentative de contournement de la validation en appelant directement /confirm avec les
+        # données CSV analysées. Cela devrait toujours fonctionner comme prévu (/confirm valide
+        # aussi), mais l'utilisateur a déjà été rejeté à /process, donc ce scénario ne devrait
+        # pas se produire dans le flux normal.
 
     def test_process_formateur_validation_multiple_groups_per_formateur(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
-        Verify validation report correctly aggregates groups and student counts
-        when one formateur teaches multiple groups.
+        Vérifie que le rapport de validation agrège correctement les groupes et
+        les nombres d'élèves lorsqu'un même formateur enseigne dans plusieurs groupes.
         """
-        # Create test organisation
+        # Création de l'organisme de test
         org = {
             "nom": "Test Org",
             "adresse": "1 Rue Test",
@@ -262,7 +276,7 @@ class TestFormateursValidationInPreview:
         org_id = org_res.inserted_id
         doc_tracker.track('organismes', org_id)
 
-        # CSV: one missing formateur teaching 3 groups
+        # CSV : un formateur manquant enseignant dans 3 groupes
         missing_formateur = "multi.group@example.com"
         csv_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
@@ -282,10 +296,10 @@ class TestFormateursValidationInPreview:
 
         validation = resp_json.get("formateurs_validation")
         assert validation["total_missing_formateurs"] == 1
-        assert validation["total_affected_groups"] == 3, "Should report 3 groups affected"
-        assert validation["total_affected_eleves"] == 4, "Should report 4 students affected"
+        assert validation["total_affected_groups"] == 3, "Devrait signaler 3 groupes affectés"
+        assert validation["total_affected_eleves"] == 4, "Devrait signaler 4 élèves affectés"
 
-        # Verify breakdown per group
+        # Vérifie la répartition par groupe
         missing_entry = validation["missing_formateurs"][0]
         groups = missing_entry["affected_groups"]
         assert len(groups) == 3
@@ -296,22 +310,22 @@ class TestFormateursValidationInPreview:
 
 class TestFormateursValidationReValidationFlow:
     """
-    Verify that user can add missing formateurs and re-validate the same CSV
-    in the same workflow without re-uploading the file.
+    Vérifie que l'utilisateur peut ajouter les formateurs manquants et
+    revalider le même CSV dans le même flux, sans réenvoyer le fichier.
     """
 
     def test_add_formateur_then_revalidate_csv_succeeds(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
-        Integration flow:
-        1. Upload CSV with missing formateur → validation fails
-        2. User adds formateur via user management API
-        3. User re-validates same CSV (re-upload)
-        4. Validation passes → preview returned
-        5. User confirms import → succeeds
+        Flux d'intégration :
+        1. Envoi du CSV avec un formateur manquant → validation échoue
+        2. L'utilisateur ajoute le formateur via l'API de gestion des utilisateurs
+        3. L'utilisateur revalide le même CSV (réenvoi)
+        4. La validation réussit → aperçu renvoyé
+        5. L'utilisateur confirme l'import → succès
         """
-        # Create test organisation
+        # Création de l'organisme de test
         org = {
             "nom": "Test Org",
             "adresse": "1 Rue Test",
@@ -328,20 +342,20 @@ class TestFormateursValidationReValidationFlow:
         missing_formateur_email = "eventually.added@example.com"
         eleve_email = "student@example.com"
 
-        # Ensure formateur and eleve don't exist from previous test runs
+        # Garantit que le formateur et l'élève n'existent pas depuis des exécutions précédentes
         mongo_access.users_collection.delete_many({"email": {"$in": [missing_formateur_email, eleve_email]}})
 
-        # Ensure group doesn't exist from previous test runs (any org, to catch stale data)
+        # Garantit que le groupe n'existe pas depuis des exécutions précédentes (tout organisme, pour intercepter des données périmées)
         mongo_access.group_collection.delete_many({"name": "TestGroup"})
 
-        # CSV with missing formateur
+        # CSV avec un formateur manquant
         csv_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
             f"TestGroup,NEWPROF,John,{missing_formateur_email},STUDENT,Alice,{eleve_email}\n"
         )
 
-        # STEP 1: Upload CSV, validation fails
-        print("\n=== STEP 1: Upload CSV with missing formateur ===")
+        # ÉTAPE 1 : Envoi du CSV, la validation échoue
+        print("\n=== ÉTAPE 1 : Envoi du CSV avec un formateur manquant ===")
         files = {"file": ("test_revalidate.csv", csv_content, "text/csv")}
         response1 = authenticated_client.post("/users/import/process", files=files)
         assert response1.status_code == 200
@@ -349,15 +363,15 @@ class TestFormateursValidationReValidationFlow:
 
         print(json.dumps(resp1_json, indent=2, default=str))
 
-        assert resp1_json.get("success") is False, "First validation should fail (formateur missing)"
-        assert resp1_json.get("preview") == [], "Preview should be empty on failed validation"
+        assert resp1_json.get("success") is False, "La première validation devrait échouer (formateur manquant)"
+        assert resp1_json.get("preview") == [], "L'aperçu devrait être vide en cas de validation échouée"
         validation1 = resp1_json.get("formateurs_validation")
         assert validation1 is not None
         assert validation1["total_missing_formateurs"] == 1
         assert validation1["total_affected_eleves"] == 1
 
-        # STEP 2: User adds missing formateur via user management
-        print("\n=== STEP 2: Create missing formateur in database ===")
+        # ÉTAPE 2 : L'utilisateur ajoute le formateur manquant via la gestion des utilisateurs
+        print("\n=== ÉTAPE 2 : Création du formateur manquant en base ===")
         formateur_doc = {
             "email": missing_formateur_email,
             "nom": "NEWPROF",
@@ -371,13 +385,13 @@ class TestFormateursValidationReValidationFlow:
         res_formateur = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track('users', res_formateur.inserted_id)
 
-        # Verify formateur was created
+        # Vérifie que le formateur a bien été créé
         formateur_check = mongo_access.users_collection.find_one({"email": missing_formateur_email})
-        assert formateur_check is not None, "Formateur should be in database"
-        print(f" Formateur created: {missing_formateur_email}")
+        assert formateur_check is not None, "Le formateur devrait être en base"
+        print(f" Formateur créé : {missing_formateur_email}")
 
-        # STEP 3: User re-uploads/re-validates same CSV
-        print("\n=== STEP 3: Re-validate CSV (formateur now exists) ===")
+        # ÉTAPE 3 : L'utilisateur réenvoie/revalide le même CSV
+        print("\n=== ÉTAPE 3 : Revalidation du CSV (le formateur existe maintenant) ===")
         files = {"file": ("test_revalidate.csv", csv_content, "text/csv")}
         response2 = authenticated_client.post("/users/import/process", files=files)
         assert response2.status_code == 200
@@ -385,15 +399,15 @@ class TestFormateursValidationReValidationFlow:
 
         print(json.dumps(resp2_json, indent=2, default=str))
 
-        # CRITICAL: This time validation should pass
-        assert resp2_json.get("success") is True, "Second validation should pass (formateur now exists)"
-        assert isinstance(resp2_json.get("preview"), list), "Should have preview data"
-        assert len(resp2_json.get("preview", [])) > 0, "Preview should have rows"
-        assert resp2_json.get("formateurs_validation") is None, "Should not have validation error report"
-        print(" Validation passed after formateur was added")
+        # CRITIQUE : cette fois la validation doit réussir
+        assert resp2_json.get("success") is True, "La seconde validation devrait réussir (le formateur existe maintenant)"
+        assert isinstance(resp2_json.get("preview"), list), "Devrait contenir des données d'aperçu"
+        assert len(resp2_json.get("preview", [])) > 0, "L'aperçu devrait contenir des lignes"
+        assert resp2_json.get("formateurs_validation") is None, "Ne devrait pas contenir de rapport d'erreur de validation"
+        print(" Validation réussie après l'ajout du formateur")
 
-        # STEP 4: User confirms import
-        print("\n=== STEP 4: Confirm import ===")
+        # ÉTAPE 4 : L'utilisateur confirme l'import
+        print("\n=== ÉTAPE 4 : Confirmation de l'import ===")
         preview = resp2_json.get("preview")
         response3 = authenticated_client.post("/users/import/confirm", json=preview)
         assert response3.status_code == 200
@@ -401,37 +415,40 @@ class TestFormateursValidationReValidationFlow:
 
         print(json.dumps(resp3_json, indent=2, default=str))
 
-        # Import should succeed
-        assert resp3_json.get("success") is True, "Import should succeed"
-        # At least one user created (the eleve)
-        assert resp3_json.get("users", 0) >= 1, "Should have created at least one user (eleve)"
+        # L'import doit réussir
+        assert resp3_json.get("success") is True, "L'import devrait réussir"
+        # Au moins un utilisateur créé (l'élève)
+        assert resp3_json.get("users", 0) >= 1, "Devrait avoir créé au moins un utilisateur (l'élève)"
 
-        # Track group created during import (scoped by name + organism_id)
+        # Suivi du groupe créé pendant l'import (cloisonné par nom + organism_id)
         group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
-        assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
+        group_ids = []
+        for g in group_docs:
+            group_ids.append(g['_id'])
+        assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s) : {group_ids}"
         doc_tracker.track("group", group_docs[0]["_id"])
 
-        # Track eleve created via API for cleanup
+        # Suivi de l'élève créé via l'API pour le nettoyage
         track_users_by_email(mongo_access, doc_tracker, [eleve_email])
 
-        # Verify eleve was created in DB
+        # Vérifie que l'élève a bien été créé en base
         eleve_check = mongo_access.users_collection.find_one({"email": eleve_email})
-        assert eleve_check is not None, "Eleve should be created in database"
+        assert eleve_check is not None, "L'élève devrait être créé en base"
         doc_tracker.track('users', eleve_check.get('_id'))
-        print(f" Eleve created: {eleve_email}")
+        print(f" Élève créé : {eleve_email}")
 
     def test_single_formateur_missing_then_added_then_revalidate(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
-        Test re-validation flow with ONE group (1 CSV = 1 group constraint).
+        Teste le flux de revalidation avec UN SEUL groupe (contrainte 1 CSV = 1 groupe).
 
-        1. Create CSV with missing formateur -> validation fails with report
-        2. Add formateur to DB
-        3. Re-validate CSV -> validation passes
-        4. Confirm import -> students created
+        1. Création d'un CSV avec un formateur manquant -> la validation échoue avec un rapport
+        2. Ajout du formateur en base
+        3. Revalidation du CSV -> la validation réussit
+        4. Confirmation de l'import -> les élèves sont créés
         """
-        # Create test organisation
+        # Création de l'organisme de test
         org = {
             "nom": "Test Org",
             "adresse": "1 Rue Test",
@@ -450,10 +467,10 @@ class TestFormateursValidationReValidationFlow:
         student2_email = "revalidate.student2@example.com"
         student3_email = "revalidate.student3@example.com"
 
-        # Ensure they don't exist from previous runs
+        # Garantit qu'ils n'existent pas depuis des exécutions précédentes
         mongo_access.users_collection.delete_many({"email": {"$in": [missing_prof, student1_email, student2_email, student3_email]}})
 
-        # CSV with ONE group and ONE missing formateur (1 CSV = 1 group constraint)
+        # CSV avec UN groupe et UN formateur manquant (contrainte 1 CSV = 1 groupe)
         csv_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
             f"SingleGroup,PROF,John,{missing_prof},S1,Alice,{student1_email}\n"
@@ -461,8 +478,8 @@ class TestFormateursValidationReValidationFlow:
             f"SingleGroup,PROF,John,{missing_prof},S3,Charlie,{student3_email}\n"
         )
 
-        # STEP 1: Initial validation - formateur missing
-        print("\n=== STEP 1: Initial validation (formateur missing) ===")
+        # ÉTAPE 1 : Validation initiale - formateur manquant
+        print("\n=== ÉTAPE 1 : Validation initiale (formateur manquant) ===")
         files = {"file": ("test_single_group.csv", csv_content, "text/csv")}
         response1 = authenticated_client.post("/users/import/process", files=files)
         assert response1.status_code == 200
@@ -472,10 +489,10 @@ class TestFormateursValidationReValidationFlow:
         validation1 = resp1_json.get("formateurs_validation")
         assert validation1["total_missing_formateurs"] == 1
         assert validation1["total_affected_eleves"] == 3
-        print(" Initial validation: 1 missing formateur, 3 affected students")
+        print(" Validation initiale : 1 formateur manquant, 3 élèves affectés")
 
-        # STEP 2: Add missing formateur
-        print("\n=== STEP 2: Add formateur ===")
+        # ÉTAPE 2 : Ajout du formateur manquant
+        print("\n=== ÉTAPE 2 : Ajout du formateur ===")
         formateur_doc = {
             "email": missing_prof,
             "nom": "PROF",
@@ -488,76 +505,79 @@ class TestFormateursValidationReValidationFlow:
         }
         res1 = mongo_access.users_collection.insert_one(formateur_doc)
         doc_tracker.track('users', res1.inserted_id)
-        print(f" Created {missing_prof}")
+        print(f" Créé {missing_prof}")
 
-        # STEP 3: Re-validate - should pass now
-        print("\n=== STEP 3: Re-validate (formateur added) ===")
+        # ÉTAPE 3 : Revalidation - devrait réussir maintenant
+        print("\n=== ÉTAPE 3 : Revalidation (formateur ajouté) ===")
         files = {"file": ("test_single_group.csv", csv_content, "text/csv")}
         response2 = authenticated_client.post("/users/import/process", files=files)
         assert response2.status_code == 200
         resp2_json = response2.json()
 
-        # Should pass now
-        assert resp2_json.get("success") is True, "Should pass (formateur exists)"
+        # Devrait réussir maintenant
+        assert resp2_json.get("success") is True, "Devrait réussir (le formateur existe)"
         assert resp2_json.get("formateurs_validation") is None
         preview = resp2_json.get("preview")
-        assert len(preview) > 0, "Should have preview"
-        print(" Re-validation passed: formateur exists")
+        assert len(preview) > 0, "Devrait contenir un aperçu"
+        print(" Revalidation réussie : le formateur existe")
 
-        # STEP 4: Confirm import
-        print("\n=== STEP 4: Confirm import ===")
+        # ÉTAPE 4 : Confirmation de l'import
+        print("\n=== ÉTAPE 4 : Confirmation de l'import ===")
         response3 = authenticated_client.post("/users/import/confirm", json=preview)
         assert response3.status_code == 200
         resp3_json = response3.json()
 
         assert resp3_json.get("success") is True
-        assert resp3_json.get("users", 0) >= 3, "Should have created 3 students"
-        print(" Import succeeded: 3 students created")
+        assert resp3_json.get("users", 0) >= 3, "Devrait avoir créé 3 élèves"
+        print(" Import réussi : 3 élèves créés")
 
-        # Track group created during import (scoped by name + organism_id)
+        # Suivi du groupe créé pendant l'import (cloisonné par nom + organism_id)
         group_docs = list(mongo_access.group_db.find({"name": "SingleGroup", "organism_id": str(ID_ORG_TEST)}))
-        assert len(group_docs) == 1, f"Expected 1 group, found {len(group_docs)}: {[g['_id'] for g in group_docs]}"
+        group_ids = []
+        for g in group_docs:
+            group_ids.append(g['_id'])
+        assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s) : {group_ids}"
         doc_tracker.track("group", group_docs[0]["_id"])
 
-        # Track the created students for cleanup
+        # Suivi des élèves créés pour le nettoyage
         track_users_by_email(mongo_access, doc_tracker, [student1_email, student2_email, student3_email])
 
 
 class TestCrossOrgGroupCollisionRegression:
     """
-    Regression test for bug fix: CSV service _upsert_group() query filter.
+    Test de non-régression pour la correction d'un bug : le filtre de requête
+    de _upsert_group() dans le service CSV.
 
-    ISSUE: Previously, _upsert_group() only filtered by group name ("nom_identifiant"),
-    not by organization ("organism_id"). This allowed groups from different organizations
-    to collide during CSV import, silently overwriting one org's group with another's data.
+    PROBLÈME : auparavant, _upsert_group() filtrait uniquement par nom de groupe
+    ("nom_identifiant"), pas par organisme ("organism_id"). Cela permettait à des
+    groupes d'organismes différents d'entrer en collision pendant l'import CSV,
+    écrasant silencieusement le groupe d'un organisme par les données d'un autre.
 
-    FIX: Query filter now includes both name AND organism_id:
+    CORRECTIF : le filtre de requête inclut désormais à la fois le nom ET l'organism_id :
          {"nom_identifiant": groupe, "organism_id": str(org_id)}
 
-    This ensures group names are unique per-organization, not globally.
+    Cela garantit que les noms de groupe sont uniques par organisme, et non globalement.
 
-    TEST: Verifies that two orgs can have groups with the same name, and they remain
-    separate and uncorrupted after independent CSV imports.
+    TEST : vérifie que deux organismes peuvent avoir des groupes portant le même nom,
+    et qu'ils restent distincts et non corrompus après des imports CSV indépendants.
     """
 
     def test_same_group_name_across_orgs_no_collision(
         self, mongo_access, doc_tracker
     ):
         """
-        REGRESSION TEST: Two organizations import groups with the same name.
-        Both should create separate group documents scoped to their org.
-        Neither should overwrite the other's data.
+        TEST DE NON-RÉGRESSION : deux organismes importent des groupes portant le même nom.
+        Les deux doivent créer des documents de groupe séparés, cloisonnés par organisme.
+        Aucun ne doit écraser les données de l'autre.
 
-        Scenario:
-        - Create Org A, import CSV with "ClassA" containing members [A1, A2]
-        - Create Org B, import CSV with "ClassA" containing members [B1, B2]
-        - Verify Org A's "ClassA" still has ONLY [A1, A2] (not [B1, B2])
-        - Verify Org B's "ClassA" exists as separate doc with [B1, B2]
-        - Verify global query for "ClassA" returns 2+ documents from the two orgs
+        Scénario :
+        - Création de l'Organisme A, import du CSV avec "ClassA" contenant les membres [A1, A2]
+        - Création de l'Organisme B, import du CSV avec "ClassA" contenant les membres [B1, B2]
+        - Vérification que le "ClassA" de l'Organisme A ne contient toujours QUE [A1, A2] (pas [B1, B2])
+        - Vérification que le "ClassA" de l'Organisme B existe en tant que document séparé avec [B1, B2]
+        - Vérification qu'une requête globale sur "ClassA" renvoie 2 documents ou plus des deux organismes
         """
-        from app.services.csv_service import CsvService
-
-        # ===== ORG A SETUP =====
+        # ===== PRÉPARATION DE L'ORGANISME A =====
         org_a = {
             "nom": "Organization A - CrossOrgTest",
             "adresse": "1 Rue A",
@@ -571,7 +591,7 @@ class TestCrossOrgGroupCollisionRegression:
         org_a_id = org_a_res.inserted_id
         doc_tracker.track('organismes', org_a_id)
 
-        # Create formateur for Org A
+        # Création du formateur pour l'Organisme A
         formateur_a_email = "prof.a@crossorgtest.example"
         formateur_a = {
             "email": formateur_a_email,
@@ -584,7 +604,7 @@ class TestCrossOrgGroupCollisionRegression:
         formateur_a_res = mongo_access.users_collection.insert_one(formateur_a)
         doc_tracker.track('users', formateur_a_res.inserted_id)
 
-        # Org A students
+        # Élèves de l'Organisme A
         student_a1_email = "studentA1@crossorgtest.example"
         student_a2_email = "studentA2@crossorgtest.example"
 
@@ -595,7 +615,7 @@ class TestCrossOrgGroupCollisionRegression:
         doc_tracker.track('users', student_a1_res.inserted_id)
         doc_tracker.track('users', student_a2_res.inserted_id)
 
-        # ===== ORG B SETUP =====
+        # ===== PRÉPARATION DE L'ORGANISME B =====
         org_b = {
             "nom": "Organization B - CrossOrgTest",
             "adresse": "2 Rue B",
@@ -609,7 +629,7 @@ class TestCrossOrgGroupCollisionRegression:
         org_b_id = org_b_res.inserted_id
         doc_tracker.track('organismes', org_b_id)
 
-        # Create formateur for Org B
+        # Création du formateur pour l'Organisme B
         formateur_b_email = "prof.b@crossorgtest.example"
         formateur_b = {
             "email": formateur_b_email,
@@ -622,7 +642,7 @@ class TestCrossOrgGroupCollisionRegression:
         formateur_b_res = mongo_access.users_collection.insert_one(formateur_b)
         doc_tracker.track('users', formateur_b_res.inserted_id)
 
-        # Org B students
+        # Élèves de l'Organisme B
         student_b1_email = "studentB1@crossorgtest.example"
         student_b2_email = "studentB2@crossorgtest.example"
 
@@ -633,111 +653,114 @@ class TestCrossOrgGroupCollisionRegression:
         doc_tracker.track('users', student_b1_res.inserted_id)
         doc_tracker.track('users', student_b2_res.inserted_id)
 
-        # ===== ORG A CSV IMPORT =====
-        print("\n=== ORG A: CSV Import with 'ClassA' ===")
+        # ===== IMPORT CSV DE L'ORGANISME A =====
+        print("\n=== ORGANISME A : import CSV avec 'ClassA' ===")
         csv_a_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
             f"ClassA,Prof,A,{formateur_a_email},StudentA,One,{student_a1_email}\n"
             f"ClassA,Prof,A,{formateur_a_email},StudentA,Two,{student_a2_email}\n"
         )
 
-        # Call CSV service directly
+        # Appel direct du service CSV
         csv_service = CsvService()
         preview_a = csv_service.process_preview("org_a_test.csv", csv_a_content.encode())
-        assert preview_a.get("success") is True, f"Org A process failed: {preview_a}"
-        print(f" [OK] Process: success, got {len(preview_a.get('preview', []))} rows")
+        assert preview_a.get("success") is True, f"Le traitement de l'Organisme A a échoué : {preview_a}"
+        print(f" [OK] Traitement : succès, {len(preview_a.get('preview', []))} lignes obtenues")
 
-        # Add org_id to preview data for confirm_import
+        # Ajoute org_id aux données d'aperçu pour confirm_import
         for row in preview_a.get("preview", []):
             row["organism_id"] = str(org_a_id)
 
-        # Confirm Org A CSV
+        # Confirmation du CSV de l'Organisme A
         confirm_a = csv_service.confirm_import(preview_a.get("preview", []))
-        assert confirm_a.success is True, f"Org A confirm failed: {confirm_a}"
-        print(f" [OK] Confirm: {confirm_a.users} students created")
+        assert confirm_a.success is True, f"La confirmation de l'Organisme A a échoué : {confirm_a}"
+        print(f" [OK] Confirmation : {confirm_a.users} élèves créés")
 
-        # Get Org A's ClassA group
+        # Récupération du groupe ClassA de l'Organisme A
         group_a_docs = list(mongo_access.group_db.find({
             "nom_identifiant": "ClassA",
             "organism_id": str(org_a_id)
         }))
-        assert len(group_a_docs) == 1, f"Org A: Expected 1 'ClassA' group, found {len(group_a_docs)}"
+        assert len(group_a_docs) == 1, f"Organisme A : 1 groupe 'ClassA' attendu, {len(group_a_docs)} trouvé(s)"
         group_a = group_a_docs[0]
         doc_tracker.track("group", group_a["_id"])
         group_a_member_count = len(group_a.get("membres", []))
-        print(f" [OK] Group 'ClassA' created with {group_a_member_count} members")
+        print(f" [OK] Groupe 'ClassA' créé avec {group_a_member_count} membres")
 
-        # ===== ORG B CSV IMPORT =====
-        print("\n=== ORG B: CSV Import with same 'ClassA' ===")
+        # ===== IMPORT CSV DE L'ORGANISME B =====
+        print("\n=== ORGANISME B : import CSV avec le même 'ClassA' ===")
         csv_b_content = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
             f"ClassA,Prof,B,{formateur_b_email},StudentB,One,{student_b1_email}\n"
             f"ClassA,Prof,B,{formateur_b_email},StudentB,Two,{student_b2_email}\n"
         )
 
-        # Process Org B CSV
+        # Traitement du CSV de l'Organisme B
         preview_b = csv_service.process_preview("org_b_test.csv", csv_b_content.encode())
-        assert preview_b.get("success") is True, f"Org B process failed: {preview_b}"
-        print(f" [OK] Process: success, got {len(preview_b.get('preview', []))} rows")
+        assert preview_b.get("success") is True, f"Le traitement de l'Organisme B a échoué : {preview_b}"
+        print(f" [OK] Traitement : succès, {len(preview_b.get('preview', []))} lignes obtenues")
 
-        # Add org_id to preview data for confirm_import
+        # Ajoute org_id aux données d'aperçu pour confirm_import
         for row in preview_b.get("preview", []):
             row["organism_id"] = str(org_b_id)
 
-        # Confirm Org B CSV
+        # Confirmation du CSV de l'Organisme B
         confirm_b = csv_service.confirm_import(preview_b.get("preview", []))
-        assert confirm_b.success is True, f"Org B confirm failed: {confirm_b}"
-        print(f" [OK] Confirm: {confirm_b.users} students created")
+        assert confirm_b.success is True, f"La confirmation de l'Organisme B a échoué : {confirm_b}"
+        print(f" [OK] Confirmation : {confirm_b.users} élèves créés")
 
-        # Get Org B's ClassA group
+        # Récupération du groupe ClassA de l'Organisme B
         group_b_docs = list(mongo_access.group_db.find({
             "nom_identifiant": "ClassA",
             "organism_id": str(org_b_id)
         }))
-        assert len(group_b_docs) == 1, f"Org B: Expected 1 'ClassA' group, found {len(group_b_docs)}"
+        assert len(group_b_docs) == 1, f"Organisme B : 1 groupe 'ClassA' attendu, {len(group_b_docs)} trouvé(s)"
         group_b = group_b_docs[0]
         doc_tracker.track("group", group_b["_id"])
         group_b_member_count = len(group_b.get("membres", []))
-        print(f" [OK] Group 'ClassA' created with {group_b_member_count} members")
+        print(f" [OK] Groupe 'ClassA' créé avec {group_b_member_count} membres")
 
-        # ===== VERIFY NO COLLISION =====
-        print("\n=== COLLISION CHECK ===")
+        # ===== VÉRIFICATION DE L'ABSENCE DE COLLISION =====
+        print("\n=== VÉRIFICATION DE COLLISION ===")
 
-        # 1. Org A's group should still have ORIGINAL members (not Org B's)
+        # 1. Le groupe de l'Organisme A doit toujours avoir ses membres D'ORIGINE (pas ceux de l'Organisme B)
         group_a_recheck = mongo_access.group_db.find_one({"_id": group_a["_id"]})
         org_a_recheck_count = len(group_a_recheck.get("membres", []))
-        print(f" Org A's 'ClassA' members after Org B import: {org_a_recheck_count} (original: {group_a_member_count})")
+        print(f" Membres du 'ClassA' de l'Organisme A après l'import de l'Organisme B : {org_a_recheck_count} (original : {group_a_member_count})")
         assert org_a_recheck_count == group_a_member_count, \
-            f"Org A group CORRUPTED: member count changed from {group_a_member_count} to {org_a_recheck_count}"
-        print(" [OK] Org A's group NOT corrupted")
+            f"Groupe de l'Organisme A CORROMPU : le nombre de membres est passé de {group_a_member_count} à {org_a_recheck_count}"
+        print(" [OK] Le groupe de l'Organisme A n'est PAS corrompu")
 
-        # 2. Org B's group should have its own members
-        print(f" Org B's 'ClassA' members: {group_b_member_count}")
-        assert group_b_member_count > 0, "Org B group empty"
-        print(" [OK] Org B's group created successfully")
+        # 2. Le groupe de l'Organisme B doit avoir ses propres membres
+        print(f" Membres du 'ClassA' de l'Organisme B : {group_b_member_count}")
+        assert group_b_member_count > 0, "Groupe de l'Organisme B vide"
+        print(" [OK] Le groupe de l'Organisme B a été créé avec succès")
 
-        # 3. The two groups should have DIFFERENT ObjectIds (separate documents)
+        # 3. Les deux groupes doivent avoir des ObjectId DIFFÉRENTS (documents séparés)
         assert group_a["_id"] != group_b["_id"], \
-            f"COLLISION: Org A and Org B share SAME group _id: {group_a['_id']}"
-        print(f" [OK] Groups have different _ids: {group_a['_id']} != {group_b['_id']}")
+            f"COLLISION : l'Organisme A et l'Organisme B partagent le MÊME _id de groupe : {group_a['_id']}"
+        print(f" [OK] Les groupes ont des _id différents : {group_a['_id']} != {group_b['_id']}")
 
-        # 4. The two groups should have DIFFERENT organism_ids
-        assert group_a.get("organism_id") == str(org_a_id), "Org A group has wrong organism_id"
-        assert group_b.get("organism_id") == str(org_b_id), "Org B group has wrong organism_id"
+        # 4. Les deux groupes doivent avoir des organism_id DIFFÉRENTS
+        assert group_a.get("organism_id") == str(org_a_id), "Le groupe de l'Organisme A a un organism_id incorrect"
+        assert group_b.get("organism_id") == str(org_b_id), "Le groupe de l'Organisme B a un organism_id incorrect"
         assert group_a.get("organism_id") != group_b.get("organism_id"), \
-            "COLLISION: Groups have same organism_id"
-        print(" [OK] Groups have different organism_ids")
+            "COLLISION : les groupes ont le même organism_id"
+        print(" [OK] Les groupes ont des organism_id différents")
 
-        # 5. Global query for "ClassA" should return documents from both orgs
+        # 5. Une requête globale sur "ClassA" doit renvoyer des documents des deux organismes
         all_class_a = list(mongo_access.group_db.find({"nom_identifiant": "ClassA"}))
-        found_orgs = {g.get("organism_id") for g in all_class_a if g.get("nom_identifiant") == "ClassA"}
-        print(f" Global search for 'ClassA': found {len(all_class_a)} documents")
-        assert str(org_a_id) in found_orgs, "Org A's 'ClassA' not in database"
-        assert str(org_b_id) in found_orgs, "Org B's 'ClassA' not in database"
-        print(" [OK] Both orgs' 'ClassA' groups exist in database")
+        found_orgs = set()
+        for g in all_class_a:
+            if g.get("nom_identifiant") == "ClassA":
+                found_orgs.add(g.get("organism_id"))
+        print(f" Recherche globale sur 'ClassA' : {len(all_class_a)} documents trouvés")
+        assert str(org_a_id) in found_orgs, "Le 'ClassA' de l'Organisme A n'est pas en base"
+        assert str(org_b_id) in found_orgs, "Le 'ClassA' de l'Organisme B n'est pas en base"
+        print(" [OK] Les deux groupes 'ClassA' des deux organismes existent en base")
 
-        print("\n [SUCCESS] REGRESSION TEST PASSED: No cross-org collision detected")
-        print(f"   [OK] Org A's 'ClassA': {org_a_recheck_count} members (unchanged)")
-        print(f"   [OK] Org B's 'ClassA': {group_b_member_count} members (separate)")
-        print("   [OK] Both groups are separate documents with different org scopes")
-        print("   [OK] Bug fix confirmed: _upsert_group() query now properly scoped by (nom_identifiant, organism_id)")
+        print("\n [SUCCÈS] TEST DE NON-RÉGRESSION RÉUSSI : aucune collision inter-organismes détectée")
+        print(f"   [OK] 'ClassA' de l'Organisme A : {org_a_recheck_count} membres (inchangé)")
+        print(f"   [OK] 'ClassA' de l'Organisme B : {group_b_member_count} membres (séparé)")
+        print("   [OK] Les deux groupes sont des documents séparés avec des périmètres d'organisme différents")
+        print("   [OK] Correctif confirmé : la requête de _upsert_group() est désormais bien cloisonnée par (nom_identifiant, organism_id)")

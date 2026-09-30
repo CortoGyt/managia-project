@@ -1,15 +1,15 @@
 """
-Comprehensive test matrix for consumption period boundary calculations.
+Matrice de tests complète pour les calculs de bornes de la période de consommation.
 
-Test coverage:
-1. Registration on the 1st (nearly full month for Period 1)
-2. Registration on the 31st (very short Period 1)
-3. Registration mid-month (Period 1 spans partial month)
-4. December registration crossing year boundary
-5. reference_date in Period 1 vs later period
-6. reference_date several months/years after registration (no loop scaling issues)
-7. Edge case: reference_date exactly at period_end (exclusive boundary)
-8. Edge case: reference_date exactly at period_start (inclusive boundary)
+Couverture des tests :
+1. Inscription le 1er (Période 1 presque pleine)
+2. Inscription le 31 (Période 1 très courte)
+3. Inscription en milieu de mois (Période 1 sur un mois partiel)
+4. Inscription en décembre traversant le changement d'année
+5. reference_date en Période 1 vs période ultérieure
+6. reference_date plusieurs mois/années après l'inscription (pas de problème d'échelle par boucle)
+7. Cas limite : reference_date exactement à period_end (borne exclusive)
+8. Cas limite : reference_date exactement à period_start (borne inclusive)
 """
 
 from datetime import date
@@ -19,23 +19,23 @@ from app.utils.date_utils import get_consumption_period
 
 
 class TestConsumptionPeriodBoundaries:
-    """Test matrix for period boundary calculations."""
+    """Matrice de tests pour les calculs de bornes de période."""
 
     # ==========================================================================
-    # Test 1: Registration on the 1st
+    # Test 1 : inscription le 1er
     # ==========================================================================
     def test_registration_on_1st_jan_query_mid_month(self):
-        """Period 1: registration on Jan 1, query for Jan 15 (still in Period 1)."""
+        """Période 1 : inscription le 1er janvier, requête pour le 15 janvier (toujours en Période 1)."""
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 1, 15)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 1, 1), "Period 1 should start on registration date"
-        assert period_end == date(2026, 2, 1), "Period 1 should end on 1st of next month"
+        assert period_start == date(2026, 1, 1), "La Période 1 devrait commencer à la date d'inscription"
+        assert period_end == date(2026, 2, 1), "La Période 1 devrait se terminer au 1er du mois suivant"
 
     def test_registration_on_1st_jan_query_at_end(self):
-        """Period 1: registration on Jan 1, query for Jan 31 (still in Period 1)."""
+        """Période 1 : inscription le 1er janvier, requête pour le 31 janvier (toujours en Période 1)."""
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 1, 31)
 
@@ -45,318 +45,318 @@ class TestConsumptionPeriodBoundaries:
         assert period_end == date(2026, 2, 1)
 
     def test_registration_on_1st_query_in_period_2(self):
-        """Period 2: registration on Jan 1, query for Feb 15 (Period 2)."""
+        """Période 2 : inscription le 1er janvier, requête pour le 15 février (Période 2)."""
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 2, 15)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 2, 1), "Period 2 should start on Feb 1"
-        assert period_end == date(2026, 3, 1), "Period 2 should end on Mar 1"
+        assert period_start == date(2026, 2, 1), "La Période 2 devrait commencer le 1er février"
+        assert period_end == date(2026, 3, 1), "La Période 2 devrait se terminer le 1er mars"
 
     # ==========================================================================
-    # Test 2: Registration on the 31st
+    # Test 2 : inscription le 31
     # ==========================================================================
     def test_registration_on_31st_jan_query_same_day(self):
-        """Period 1: registration on Jan 31, query for Jan 31 (very short Period 1)."""
+        """Période 1 : inscription le 31 janvier, requête pour le 31 janvier (Période 1 très courte)."""
         reg_date = date(2026, 1, 31)
         ref_date = date(2026, 1, 31)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 1, 31), "Period 1 starts on registration date (Jan 31)"
-        assert period_end == date(2026, 2, 1), "Period 1 ends on Feb 1 (very short period)"
-        # Duration: Jan 31 to Feb 1 = 1 day
+        assert period_start == date(2026, 1, 31), "La Période 1 commence à la date d'inscription (31 janvier)"
+        assert period_end == date(2026, 2, 1), "La Période 1 se termine le 1er février (période très courte)"
+        # Durée : 31 janvier au 1er février = 1 jour
 
     def test_registration_on_31st_query_feb_5(self):
-        """Period 2: registration on Jan 31, query for Feb 5 (Period 2 starts Feb 1)."""
+        """Période 2 : inscription le 31 janvier, requête pour le 5 février (la Période 2 commence le 1er février)."""
         reg_date = date(2026, 1, 31)
         ref_date = date(2026, 2, 5)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 2, 1), "Period 2 starts on Feb 1"
-        assert period_end == date(2026, 3, 1), "Period 2 ends on Mar 1"
+        assert period_start == date(2026, 2, 1), "La Période 2 commence le 1er février"
+        assert period_end == date(2026, 3, 1), "La Période 2 se termine le 1er mars"
 
     # ==========================================================================
-    # Test 3: Registration mid-month
+    # Test 3 : inscription en milieu de mois
     # ==========================================================================
     def test_registration_mid_month_query_same_period(self):
-        """Period 1: registration on Jan 15, query for Jan 20 (still in Period 1)."""
+        """Période 1 : inscription le 15 janvier, requête pour le 20 janvier (toujours en Période 1)."""
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 1, 20)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 1, 15), "Period 1 starts on Jan 15"
-        assert period_end == date(2026, 2, 1), "Period 1 ends on Feb 1"
+        assert period_start == date(2026, 1, 15), "La Période 1 commence le 15 janvier"
+        assert period_end == date(2026, 2, 1), "La Période 1 se termine le 1er février"
 
     def test_registration_mid_month_query_next_period(self):
-        """Period 2: registration on Jan 15, query for Feb 10 (Period 2)."""
+        """Période 2 : inscription le 15 janvier, requête pour le 10 février (Période 2)."""
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 2, 10)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 2, 1), "Period 2 starts on Feb 1"
-        assert period_end == date(2026, 3, 1), "Period 2 ends on Mar 1"
+        assert period_start == date(2026, 2, 1), "La Période 2 commence le 1er février"
+        assert period_end == date(2026, 3, 1), "La Période 2 se termine le 1er mars"
 
     # ==========================================================================
-    # Test 4: December registration crossing year boundary
+    # Test 4 : inscription en décembre traversant le changement d'année
     # ==========================================================================
     def test_registration_dec_15_query_same_period(self):
-        """Period 1: registration on Dec 15, 2026, query for Dec 25 (still in Period 1)."""
+        """Période 1 : inscription le 15 décembre 2026, requête pour le 25 décembre (toujours en Période 1)."""
         reg_date = date(2026, 12, 15)
         ref_date = date(2026, 12, 25)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 12, 15), "Period 1 starts on Dec 15"
-        assert period_end == date(2027, 1, 1), "Period 1 ends on Jan 1 of next year"
+        assert period_start == date(2026, 12, 15), "La Période 1 commence le 15 décembre"
+        assert period_end == date(2027, 1, 1), "La Période 1 se termine le 1er janvier de l'année suivante"
 
     def test_registration_dec_15_query_next_year(self):
-        """Period 2: registration on Dec 15, 2026, query for Jan 5, 2027 (Period 2, next year)."""
+        """Période 2 : inscription le 15 décembre 2026, requête pour le 5 janvier 2027 (Période 2, année suivante)."""
         reg_date = date(2026, 12, 15)
         ref_date = date(2027, 1, 5)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2027, 1, 1), "Period 2 starts on Jan 1 of next year"
-        assert period_end == date(2027, 2, 1), "Period 2 ends on Feb 1"
+        assert period_start == date(2027, 1, 1), "La Période 2 commence le 1er janvier de l'année suivante"
+        assert period_end == date(2027, 2, 1), "La Période 2 se termine le 1er février"
 
     def test_registration_dec_31_year_boundary(self):
-        """Dec 31 registration crossing into next year."""
+        """Inscription le 31 décembre, traversant sur l'année suivante."""
         reg_date = date(2026, 12, 31)
         ref_date = date(2026, 12, 31)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 12, 31), "Period 1 starts on Dec 31"
-        assert period_end == date(2027, 1, 1), "Period 1 ends on Jan 1 next year"
+        assert period_start == date(2026, 12, 31), "La Période 1 commence le 31 décembre"
+        assert period_end == date(2027, 1, 1), "La Période 1 se termine le 1er janvier suivant"
 
     # ==========================================================================
-    # Test 5: reference_date in Period 1 vs later period (same registration)
+    # Test 5 : reference_date en Période 1 vs période ultérieure (même inscription)
     # ==========================================================================
     def test_multiple_queries_same_registration_different_periods(self):
-        """Verify consistent boundaries for same registration queried across different periods."""
+        """Vérifie la cohérence des bornes pour la même inscription interrogée sur différentes périodes."""
         reg_date = date(2026, 5, 10)
 
-        # Query in Period 1 (May)
+        # Requête en Période 1 (mai)
         ref1 = date(2026, 5, 20)
         s1, e1 = get_consumption_period(reg_date, ref1)
         assert (s1, e1) == (date(2026, 5, 10), date(2026, 6, 1))
 
-        # Query in Period 2 (June)
+        # Requête en Période 2 (juin)
         ref2 = date(2026, 6, 15)
         s2, e2 = get_consumption_period(reg_date, ref2)
         assert (s2, e2) == (date(2026, 6, 1), date(2026, 7, 1))
 
-        # Query in Period 3 (July)
+        # Requête en Période 3 (juillet)
         ref3 = date(2026, 7, 5)
         s3, e3 = get_consumption_period(reg_date, ref3)
         assert (s3, e3) == (date(2026, 7, 1), date(2026, 8, 1))
 
     # ==========================================================================
-    # Test 6: reference_date several months/years after registration
-    #          (verify direct arithmetic handles large gaps efficiently)
+    # Test 6 : reference_date plusieurs mois/années après l'inscription
+    #          (vérifie que le calcul direct gère efficacement les grands écarts)
     # ==========================================================================
     def test_query_one_year_after_registration(self):
-        """Registration Jan 1, 2026; query Jan 15, 2027 (1+ years later)."""
+        """Inscription le 1er janvier 2026 ; requête le 15 janvier 2027 (1 an et plus après)."""
         reg_date = date(2026, 1, 1)
         ref_date = date(2027, 1, 15)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2027, 1, 1), "Period 13 starts on Jan 1, 2027"
-        assert period_end == date(2027, 2, 1), "Period 13 ends on Feb 1, 2027"
+        assert period_start == date(2027, 1, 1), "La Période 13 commence le 1er janvier 2027"
+        assert period_end == date(2027, 2, 1), "La Période 13 se termine le 1er février 2027"
 
     def test_query_multiple_years_after_registration(self):
-        """Registration Mar 15, 2020; query Dec 10, 2023 (3+ years later)."""
+        """Inscription le 15 mars 2020 ; requête le 10 décembre 2023 (3 ans et plus après)."""
         reg_date = date(2020, 3, 15)
         ref_date = date(2023, 12, 10)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # After Period 1 (Mar 15 to Apr 1, 2020), we're in pure calendar months from Apr 1
-        # Need to find which period contains Dec 10, 2023
-        # Periods 2-N are calendar months starting Apr 1, 2020
-        # Dec 10, 2023 falls in Dec 2023 (Dec 1 to Jan 1)
-        assert period_start == date(2023, 12, 1), "Dec 2023 period starts Dec 1"
-        assert period_end == date(2024, 1, 1), "Dec 2023 period ends Jan 1, 2024"
+        # Après la Période 1 (15 mars au 1er avril 2020), on entre dans des mois civils purs à partir du 1er avril
+        # Il faut trouver quelle période contient le 10 décembre 2023
+        # Les Périodes 2 à N sont des mois civils commençant au 1er avril 2020
+        # Le 10 décembre 2023 tombe en décembre 2023 (1er décembre au 1er janvier)
+        assert period_start == date(2023, 12, 1), "La période de décembre 2023 commence le 1er décembre"
+        assert period_end == date(2024, 1, 1), "La période de décembre 2023 se termine le 1er janvier 2024"
 
     def test_query_at_leap_year_boundary(self):
-        """Verify correctness across Feb/Mar in leap year (2024 is leap year)."""
+        """Vérifie la justesse autour de février/mars lors d'une année bissextile (2024 est bissextile)."""
         reg_date = date(2024, 2, 15)
-        ref_date = date(2024, 2, 29)  # Leap day
+        ref_date = date(2024, 2, 29)  # Jour bissextile
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2024, 2, 15), "Period 1 starts Feb 15"
-        assert period_end == date(2024, 3, 1), "Period 1 ends Mar 1"
+        assert period_start == date(2024, 2, 15), "La Période 1 commence le 15 février"
+        assert period_end == date(2024, 3, 1), "La Période 1 se termine le 1er mars"
 
     def test_query_past_leap_year(self):
-        """After leap year Feb/Mar, query in later period."""
+        """Après février/mars d'une année bissextile, requête sur une période ultérieure."""
         reg_date = date(2024, 2, 15)
         ref_date = date(2024, 5, 10)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2024, 5, 1), "May period starts May 1"
-        assert period_end == date(2024, 6, 1), "May period ends Jun 1"
+        assert period_start == date(2024, 5, 1), "La période de mai commence le 1er mai"
+        assert period_end == date(2024, 6, 1), "La période de mai se termine le 1er juin"
 
     # ==========================================================================
-    # Test 7: Edge case - reference_date exactly at period_end (exclusive boundary)
+    # Test 7 : cas limite - reference_date exactement à period_end (borne exclusive)
     # ==========================================================================
     def test_reference_exactly_at_period_end_moves_to_next(self):
-        """reference_date on Feb 1 (the end of Period 1) should belong to Period 2."""
+        """reference_date au 1er février (fin de la Période 1) devrait appartenir à la Période 2."""
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 2, 1)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # ref_date is exactly at first_period_end, so it's NOT in Period 1
-        # Instead, Feb 1 is the start of Period 2
-        assert period_start == date(2026, 2, 1), "Feb 1 is start of Period 2"
-        assert period_end == date(2026, 3, 1), "Period 2 ends Mar 1"
+        # ref_date est exactement à first_period_end, donc n'appartient PAS à la Période 1
+        # Le 1er février est plutôt le début de la Période 2
+        assert period_start == date(2026, 2, 1), "Le 1er février est le début de la Période 2"
+        assert period_end == date(2026, 3, 1), "La Période 2 se termine le 1er mars"
 
     def test_reference_exactly_at_later_period_end(self):
-        """reference_date exactly at a calendar month boundary (e.g., Mar 1) should belong to next period."""
+        """reference_date exactement à une borne de mois civil (ex. 1er mars) devrait appartenir à la période suivante."""
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 3, 1)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # Period 1: Jan 1 to Feb 1
-        # Period 2: Feb 1 to Mar 1
-        # ref_date = Mar 1 should belong to Period 3 (Mar 1 to Apr 1)
-        assert period_start == date(2026, 3, 1), "Mar 1 is start of Period 3"
-        assert period_end == date(2026, 4, 1), "Period 3 ends Apr 1"
+        # Période 1 : 1er janvier au 1er février
+        # Période 2 : 1er février au 1er mars
+        # ref_date = 1er mars devrait appartenir à la Période 3 (1er mars au 1er avril)
+        assert period_start == date(2026, 3, 1), "Le 1er mars est le début de la Période 3"
+        assert period_end == date(2026, 4, 1), "La Période 3 se termine le 1er avril"
 
     # ==========================================================================
-    # Test 8: Edge case - reference_date exactly at period_start (inclusive boundary)
+    # Test 8 : cas limite - reference_date exactement à period_start (borne inclusive)
     # ==========================================================================
     def test_reference_exactly_at_period_start_inclusive(self):
-        """reference_date on Jan 15 (the start of Period 1) should belong to Period 1."""
+        """reference_date au 15 janvier (début de la Période 1) devrait appartenir à la Période 1."""
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 1, 15)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        assert period_start == date(2026, 1, 15), "Jan 15 is start of Period 1"
-        assert period_end == date(2026, 2, 1), "Period 1 ends Feb 1"
+        assert period_start == date(2026, 1, 15), "Le 15 janvier est le début de la Période 1"
+        assert period_end == date(2026, 2, 1), "La Période 1 se termine le 1er février"
 
     def test_reference_exactly_at_feb_1_boundary(self):
-        """reference_date = Feb 1 (first day of Period 2) should belong to Period 2."""
+        """reference_date = 1er février (premier jour de la Période 2) devrait appartenir à la Période 2."""
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 2, 1)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # Period 1: Jan 1 to Feb 1 (exclusive)
-        # Feb 1 is NOT in Period 1; it's the start of Period 2
-        assert period_start == date(2026, 2, 1), "Feb 1 is start of Period 2"
-        assert period_end == date(2026, 3, 1), "Period 2 ends Mar 1"
+        # Période 1 : 1er janvier au 1er février (exclusif)
+        # Le 1er février n'appartient PAS à la Période 1 ; c'est le début de la Période 2
+        assert period_start == date(2026, 2, 1), "Le 1er février est le début de la Période 2"
+        assert period_end == date(2026, 3, 1), "La Période 2 se termine le 1er mars"
 
     # ==========================================================================
-    # Additional boundary combinations
+    # Combinaisons de bornes supplémentaires
     # ==========================================================================
     def test_all_months_in_period_1_for_may_registration(self):
-        """Registration on May 5; verify Period 1 boundaries across various dates."""
+        """Inscription le 5 mai ; vérifie les bornes de la Période 1 sur diverses dates."""
         reg_date = date(2026, 5, 5)
 
-        # All these should return the same Period 1
+        # Toutes ces dates devraient renvoyer la même Période 1
         test_dates = [
-            date(2026, 5, 5),   # Start of Period 1
-            date(2026, 5, 15),  # Mid-Period 1
-            date(2026, 5, 31),  # End of Month (still Period 1)
+            date(2026, 5, 5),   # Début de la Période 1
+            date(2026, 5, 15),  # Milieu de la Période 1
+            date(2026, 5, 31),  # Fin de mois (toujours Période 1)
         ]
 
         for test_date in test_dates:
             s, e = get_consumption_period(reg_date, test_date)
             assert (s, e) == (date(2026, 5, 5), date(2026, 6, 1)), \
-                f"Date {test_date} should be in Period 1"
+                f"La date {test_date} devrait être en Période 1"
 
     def test_boundary_consistency_across_year_end(self):
-        """Verify consistent period boundaries around Dec/Jan transition."""
-        # Case 1: Registration Nov 20, query Nov 30 (Period 1, before Dec 1 boundary)
+        """Vérifie la cohérence des bornes de période autour de la transition décembre/janvier."""
+        # Cas 1 : inscription le 20 novembre, requête le 30 novembre (Période 1, avant la borne du 1er décembre)
         reg1 = date(2026, 11, 20)
         ref1 = date(2026, 11, 30)
         s1, e1 = get_consumption_period(reg1, ref1)
         assert (s1, e1) == (date(2026, 11, 20), date(2026, 12, 1))
 
-        # Case 2: Same registration, query Dec 15 (Period 2, after Dec 1 boundary)
+        # Cas 2 : même inscription, requête le 15 décembre (Période 2, après la borne du 1er décembre)
         ref2 = date(2026, 12, 15)
         s2, e2 = get_consumption_period(reg1, ref2)
         assert (s2, e2) == (date(2026, 12, 1), date(2027, 1, 1))
 
-        # Case 3: Same registration, query Jan 1 (exactly at Period 2/Period 3 boundary)
+        # Cas 3 : même inscription, requête le 1er janvier (exactement à la borne Période 2/Période 3)
         ref3 = date(2027, 1, 1)
         s3, e3 = get_consumption_period(reg1, ref3)
         assert (s3, e3) == (date(2027, 1, 1), date(2027, 2, 1))
 
-        # Case 4: Same registration, query Feb 10 (Period 4)
+        # Cas 4 : même inscription, requête le 10 février (Période 4)
         ref4 = date(2027, 2, 10)
         s4, e4 = get_consumption_period(reg1, ref4)
         assert (s4, e4) == (date(2027, 2, 1), date(2027, 3, 1))
 
     # ==========================================================================
-    # Test 9: Input validation   reference_date before registration_date
+    # Test 9 : validation d'entrée - reference_date avant registration_date
     # ==========================================================================
     def test_reference_before_registration_raises_error(self):
-        """reference_date before registration_date should raise ValueError."""
+        """reference_date avant registration_date devrait lever une ValueError."""
         reg_date = date(2026, 6, 15)
-        ref_date = date(2026, 6, 10)  # 5 days before registration
+        ref_date = date(2026, 6, 10)  # 5 jours avant l'inscription
 
         with pytest.raises(ValueError, match="reference_date cannot be before registration_date"):
             get_consumption_period(reg_date, ref_date)
 
     def test_reference_before_registration_far_past(self):
-        """reference_date years before registration should raise ValueError."""
+        """reference_date des années avant l'inscription devrait lever une ValueError."""
         reg_date = date(2026, 6, 15)
-        ref_date = date(2020, 6, 15)  # 6 years before registration
+        ref_date = date(2020, 6, 15)  # 6 ans avant l'inscription
 
         with pytest.raises(ValueError, match="reference_date cannot be before registration_date"):
             get_consumption_period(reg_date, ref_date)
 
     # ==========================================================================
-    # Test 10: O(1) behavior verification   far-future dates (20+ years)
+    # Test 10 : vérification du comportement O(1) - dates très éloignées dans le futur (20 ans et plus)
     # ==========================================================================
     def test_far_future_reference_date_20_years_later(self):
-        """Registration in 2000; query 20+ years later (proves O(1), no loop scaling)."""
+        """Inscription en 2000 ; requête 20 ans et plus après (prouve le O(1), pas de mise à l'échelle par boucle)."""
         reg_date = date(2000, 3, 15)
-        # Query ~22 years later in May 2022
+        # Requête ~22 ans après, en mai 2022
         ref_date = date(2022, 5, 10)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # Period 1 is Mar 15, 2000 to Apr 1, 2000
-        # Period 2 onward are pure calendar months starting Apr 1, 2000
-        # By May 2022 (22 years = ~264 months), we should be in May 2022's period
-        assert period_start == date(2022, 5, 1), "Far-future period starts on May 1, 2022"
-        assert period_end == date(2022, 6, 1), "Far-future period ends on Jun 1, 2022"
+        # La Période 1 va du 15 mars 2000 au 1er avril 2000
+        # Les Périodes 2 et suivantes sont des mois civils purs commençant le 1er avril 2000
+        # En mai 2022 (22 ans = ~264 mois), on devrait être dans la période de mai 2022
+        assert period_start == date(2022, 5, 1), "La période très éloignée commence le 1er mai 2022"
+        assert period_end == date(2022, 6, 1), "La période très éloignée se termine le 1er juin 2022"
 
     def test_far_future_reference_date_at_month_boundary_30_years(self):
-        """Registration in 1990; query exactly at month boundary 30+ years later."""
+        """Inscription en 1990 ; requête exactement à une borne de mois 30 ans et plus après."""
         reg_date = date(1990, 7, 20)
-        # Query 30 years later, exactly at a month boundary
+        # Requête 30 ans après, exactement à une borne de mois
         ref_date = date(2020, 7, 1)
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # ref_date.day == 1, so it's at the start of July 2020's period
-        assert period_start == date(2020, 7, 1), "Far-future boundary: Jul 1, 2020 is period start"
-        assert period_end == date(2020, 8, 1), "Far-future boundary: period ends Aug 1, 2020"
+        # ref_date.day == 1, donc c'est le début de la période de juillet 2020
+        assert period_start == date(2020, 7, 1), "Borne très éloignée : le 1er juillet 2020 est le début de la période"
+        assert period_end == date(2020, 8, 1), "Borne très éloignée : la période se termine le 1er août 2020"
 
     def test_far_future_multi_decade_gap(self):
-        """Registration in 1980; query in 2025 (45+ year gap, very large months_elapsed)."""
-        reg_date = date(1980, 2, 28)  # Feb 28 in non-leap year
-        ref_date = date(2025, 11, 15)  # 45 years later
+        """Inscription en 1980 ; requête en 2025 (écart de 45 ans et plus, months_elapsed très élevé)."""
+        reg_date = date(1980, 2, 28)  # 28 février d'une année non bissextile
+        ref_date = date(2025, 11, 15)  # 45 ans après
 
         period_start, period_end = get_consumption_period(reg_date, ref_date)
 
-        # Should be in Nov 2025's period
-        assert period_start == date(2025, 11, 1), "Multi-decade gap: Nov 2025 period starts"
-        assert period_end == date(2025, 12, 1), "Multi-decade gap: Nov 2025 period ends"
+        # Devrait être dans la période de novembre 2025
+        assert period_start == date(2025, 11, 1), "Écart multi-décennal : la période de novembre 2025 commence"
+        assert period_end == date(2025, 12, 1), "Écart multi-décennal : la période de novembre 2025 se termine"
 
 
 if __name__ == "__main__":

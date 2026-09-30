@@ -1,15 +1,16 @@
 """
-Video Access Control RBAC Tests
-================================
+Tests RBAC de contrôle d'accès aux vidéos
+============================================
 
-Tests for ownership/scoping enforcement on GET /videos/ endpoint:
-- SuperAdmin sees all videos across all organizations
-- Admin sees only videos from their organization
-- Formateur/Formé see only their own videos (parameter ignored)
+Tests de l'application du cloisonnement par propriétaire/organisme sur
+l'endpoint GET /videos/ :
+- Le SuperAdmin voit toutes les vidéos, tous organismes confondus
+- L'Admin ne voit que les vidéos de son organisme
+- Le Formateur/Formé ne voit que ses propres vidéos (le paramètre est ignoré)
 
-Pattern: mirrors test_session_visibility_scoping.py structure with multi-org setup.
+Schéma : reprend la structure de test_session_visibility_scoping.py avec une
+         configuration multi-organismes.
 """
-
 from datetime import datetime, timezone
 
 import pytest
@@ -22,28 +23,28 @@ from fastApiProject.app.tests.conftest import ID_ORG_TEST
 @pytest.fixture
 def setup_multi_org_videos(mongo_access, doc_tracker):
     """
-    Create multi-org test data for video access control verification.
+    Crée des données de test multi-organismes pour vérifier le contrôle d'accès aux vidéos.
 
-    Structure:
-    - ORG_A (ID_ORG_TEST):
-      - admin_a: user in ORG_A
-      - formateur_a: user in ORG_A
-      - formé_a: user in ORG_A
-      - Videos: 3 videos owned by different users in ORG_A
+    Structure :
+    - ORG_A (ID_ORG_TEST) :
+      - admin_a : utilisateur dans ORG_A
+      - formateur_a : utilisateur dans ORG_A
+      - formé_a : utilisateur dans ORG_A
+      - Vidéos : 3 vidéos appartenant à différents utilisateurs d'ORG_A
 
-    - ORG_B (new org):
-      - admin_b: user in ORG_B
-      - formateur_b: user in ORG_B
-      - formé_b: user in ORG_B
-      - Videos: 2 videos owned by different users in ORG_B
+    - ORG_B (nouvel organisme) :
+      - admin_b : utilisateur dans ORG_B
+      - formateur_b : utilisateur dans ORG_B
+      - formé_b : utilisateur dans ORG_B
+      - Vidéos : 2 vidéos appartenant à différents utilisateurs d'ORG_B
 
-    - SuperAdmin: no org (organism_id=None)
+    - SuperAdmin : sans organisme (organism_id=None)
 
-    This tests that:
-    - Admin_A cannot see videos from ORG_B
-    - SuperAdmin sees all videos from both orgs
-    - Formateur_A ignores user_email parameter
-    - Formé_A ignores user_email parameter
+    Ce test vérifie que :
+    - Admin_A ne peut pas voir les vidéos d'ORG_B
+    - Le SuperAdmin voit toutes les vidéos des deux organismes
+    - Formateur_A ignore le paramètre user_email
+    - Formé_A ignore le paramètre user_email
     """
     mongo = mongo_access
     created_docs = {
@@ -53,7 +54,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
     }
 
     try:
-        # 1. Create second organization (ORG_B)
+        # 1. Création du second organisme (ORG_B)
         org_b_id = ObjectId()
         mongo.organismes_collection.insert_one({
             "_id": org_b_id,
@@ -68,7 +69,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         doc_tracker.track("organismes", org_b_id)
         created_docs["orgs"].append(org_b_id)
 
-        # 2. Create users for ORG_A (use existing admin/formateur fixtures or create new)
+        # 2. Création des utilisateurs pour ORG_A (réutilise les fixtures admin/formateur existantes ou en crée de nouvelles)
         admin_a_id = ObjectId()
         admin_a_email = "test.admin.a@test.org"
         mongo.users_collection.insert_one({
@@ -123,7 +124,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         doc_tracker.track("users", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
-        # 3. Create users for ORG_B
+        # 3. Création des utilisateurs pour ORG_B
         admin_b_id = ObjectId()
         admin_b_email = "test.admin.b.video@test.org"
         mongo.users_collection.insert_one({
@@ -178,7 +179,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         doc_tracker.track("users", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
-        # 4. Create videos for ORG_A (3 videos from 3 different users)
+        # 4. Création des vidéos pour ORG_A (3 vidéos de 3 utilisateurs différents)
         video_a1 = {
             "_id": ObjectId(),
             "user_email": admin_a_email,
@@ -222,7 +223,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         doc_tracker.track("video", video_a3["_id"])
         created_docs["videos"].extend([video_a1, video_a2, video_a3])
 
-        # 5. Create videos for ORG_B (2 videos from 2 different users)
+        # 5. Création des vidéos pour ORG_B (2 vidéos de 2 utilisateurs différents)
         video_b1 = {
             "_id": ObjectId(),
             "user_email": admin_b_email,
@@ -275,50 +276,51 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
             }
         }
 
-    except Exception as e:
-        import sys
-        print(f"Error in setup_multi_org_videos: {e}", file=sys.stderr)
+    except Exception:
+
         raise
 
 
 @pytest.mark.videos
 class TestVideoAccessControl:
     """
-    Comprehensive tests for video access control (ownership/scoping).
-    Verifies SuperAdmin/Admin/Formateur/Formé behavior on GET /videos/.
+    Tests complets du contrôle d'accès aux vidéos (propriétaire/cloisonnement).
+    Vérifie le comportement SuperAdmin/Admin/Formateur/Formé sur GET /videos/.
     """
 
     def test_admin_without_user_email_sees_own_org_videos(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
-        SCENARIO 1: Admin SANS user_email → voit les vidéos de TOUS les users de son org.
+        SCÉNARIO 1 : l'Admin SANS user_email → voit les vidéos de TOUS les utilisateurs de son organisme.
 
-        Expected: Admin_A calls GET /videos/ (no user_email param)
-                  Should return 3 videos (a1, a2, a3) from ORG_A
-                  Should NOT return videos from ORG_B
+        Attendu : Admin_A appelle GET /videos/ (sans paramètre user_email)
+                  Doit renvoyer 3 vidéos (a1, a2, a3) d'ORG_A
+                  Ne doit PAS renvoyer les vidéos d'ORG_B
         """
-        # Need to login as admin_a (create token manually since not in standard fixtures)
+        # Nécessite une connexion en tant qu'admin_a (création manuelle du jeton, absent des fixtures standards)
         admin_a_email = setup_multi_org_videos["users"]["admin_a"]["email"]
         response = client.post(
             "/auth/token",
             data={"username": admin_a_email, "password": "testtest"}  # pragma: allowlist secret
         )
-        assert response.status_code == 200, f"Login failed: {response.text}"
+        assert response.status_code == 200, f"Échec de la connexion : {response.text}"
         admin_a_token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {admin_a_token}"}
 
-        # Admin_A calls GET /videos/ without user_email parameter
+        # Admin_A appelle GET /videos/ sans paramètre user_email
         response = client.get("/videos/", headers=headers)
-        assert response.status_code == 200, f"GET /videos/ failed: {response.text}"
+        assert response.status_code == 200, f"GET /videos/ a échoué : {response.text}"
 
         videos = response.json()
-        assert isinstance(videos, list), f"Expected list, got {type(videos)}"
+        assert isinstance(videos, list), f"Liste attendue, obtenu {type(videos)}"
 
-        # Extract owner emails from returned videos
-        owner_emails = {v.get("user_email") for v in videos}
+        # Extraction des emails des propriétaires des vidéos renvoyées
+        owner_emails = set()
+        for v in videos:
+            owner_emails.add(v.get("user_email"))
 
-        # VERIFY: Should see videos from all ORG_A users (admin_a, formateur_a, forme_a)
+        # VÉRIFICATION : devrait voir les vidéos de tous les utilisateurs d'ORG_A (admin_a, formateur_a, forme_a)
         org_a_users = {
             setup_multi_org_videos["users"]["admin_a"]["email"],
             setup_multi_org_videos["users"]["formateur_a"]["email"],
@@ -329,30 +331,30 @@ class TestVideoAccessControl:
             setup_multi_org_videos["users"]["formateur_b"]["email"],
         }
 
-        # All ORG_A videos should be present
+        # Toutes les vidéos d'ORG_A devraient être présentes
         for org_a_email in org_a_users:
             assert org_a_email in owner_emails, (
-                f"Admin_A should see video from {org_a_email} (same org), "
-                f"but got owner_emails={owner_emails}"
+                f"Admin_A devrait voir la vidéo de {org_a_email} (même organisme), "
+                f"mais obtenu owner_emails={owner_emails}"
             )
 
-        # No ORG_B videos should be present
+        # Aucune vidéo d'ORG_B ne devrait être présente
         for org_b_email in org_b_users:
             assert org_b_email not in owner_emails, (
-                f"Admin_A should NOT see video from {org_b_email} (different org), "
-                f"but it's in owner_emails={owner_emails}"
+                f"Admin_A ne devrait PAS voir la vidéo de {org_b_email} (organisme différent), "
+                f"mais elle est dans owner_emails={owner_emails}"
             )
 
-        print(f"[OK] Admin without user_email sees {len(videos)} videos (all from own org)")
+        print(f"[OK] L'Admin sans user_email voit {len(videos)} vidéos (toutes de son organisme)")
 
     def test_admin_with_other_org_user_email_gets_403(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
-        SCENARIO 2: Admin AVEC user_email d'un user d'une AUTRE org → 403.
+        SCÉNARIO 2 : l'Admin AVEC user_email d'un utilisateur d'un AUTRE organisme → 403.
 
-        Expected: Admin_A calls GET /videos?user_email=admin_b@org_b (different org)
-                  Should return 403 Forbidden
+        Attendu : Admin_A appelle GET /videos?user_email=admin_b@org_b (organisme différent)
+                  Doit renvoyer 403 Forbidden
         """
         admin_a_email = setup_multi_org_videos["users"]["admin_a"]["email"]
         response = client.post(
@@ -363,43 +365,45 @@ class TestVideoAccessControl:
         admin_a_token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {admin_a_token}"}
 
-        # Admin_A tries to access videos of admin_b (different org)
+        # Admin_A tente d'accéder aux vidéos d'admin_b (organisme différent)
         admin_b_email = setup_multi_org_videos["users"]["admin_b"]["email"]
         response = client.get(f"/videos/?user_email={admin_b_email}", headers=headers)
 
-        # Should be 403 Forbidden
+        # Devrait être 403 Forbidden
         assert response.status_code == 403, (
-            f"Expected 403, got {response.status_code}: {response.text}"
+            f"Attendu 403, obtenu {response.status_code} : {response.text}"
         )
         error_detail = response.json().get("detail", "")
         assert "Non autorisé" in error_detail or "non autorisé" in error_detail.lower(), (
-            f"Expected 'Non autorisé' in error message, got: {error_detail}"
+            f"'Non autorisé' attendu dans le message d'erreur, obtenu : {error_detail}"
         )
 
-        print("[OK] Admin_A gets 403 when trying to access videos of user from other org")
+        print("[OK] Admin_A reçoit un 403 en tentant d'accéder aux vidéos d'un utilisateur d'un autre organisme")
 
     def test_superadmin_without_user_email_sees_all_videos(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
-        SCENARIO 3: SuperAdmin SANS user_email → voit les vidéos de TOUTES les orgs.
+        SCÉNARIO 3 : le SuperAdmin SANS user_email → voit les vidéos de TOUS les organismes.
 
-        Expected: SuperAdmin calls GET /videos/ (no user_email param)
-                  Should return 5 videos total (3 from ORG_A + 2 from ORG_B)
+        Attendu : le SuperAdmin appelle GET /videos/ (sans paramètre user_email)
+                  Doit renvoyer 5 vidéos au total (3 d'ORG_A + 2 d'ORG_B)
         """
         superadmin_token = login_tokens.get("superadmin")
-        assert superadmin_token, "SuperAdmin token not found in login_tokens"
+        assert superadmin_token, "Jeton superadmin introuvable dans login_tokens"
         headers = {"Authorization": f"Bearer {superadmin_token}"}
 
-        # SuperAdmin calls GET /videos/ without user_email parameter
+        # Le SuperAdmin appelle GET /videos/ sans paramètre user_email
         response = client.get("/videos/", headers=headers)
-        assert response.status_code == 200, f"GET /videos/ failed: {response.text}"
+        assert response.status_code == 200, f"GET /videos/ a échoué : {response.text}"
 
         videos = response.json()
-        assert isinstance(videos, list), f"Expected list, got {type(videos)}"
+        assert isinstance(videos, list), f"Liste attendue, obtenu {type(videos)}"
 
-        # VERIFY: Should see all 5 videos (from both orgs)
-        owner_emails = {v.get("user_email") for v in videos}
+        # VÉRIFICATION : devrait voir les 5 vidéos (des deux organismes)
+        owner_emails = set()
+        for v in videos:
+            owner_emails.add(v.get("user_email"))
 
         all_expected_emails = {
             setup_multi_org_videos["users"]["admin_a"]["email"],
@@ -409,25 +413,28 @@ class TestVideoAccessControl:
             setup_multi_org_videos["users"]["formateur_b"]["email"],
         }
 
-        # Filter to only our test videos
-        test_videos = [v for v in videos if v.get("user_email") in all_expected_emails]
+        # Filtre pour ne garder que nos vidéos de test
+        test_videos = []
+        for v in videos:
+            if v.get("user_email") in all_expected_emails:
+                test_videos.append(v)
         assert len(test_videos) == 5, (
-            f"SuperAdmin should see all 5 test videos, but got {len(test_videos)}: "
+            f"Le SuperAdmin devrait voir les 5 vidéos de test, mais {len(test_videos)} obtenues : "
             f"owner_emails={owner_emails}"
         )
 
-        print(f"[OK] SuperAdmin sees all {len(test_videos)} videos from all orgs")
+        print(f"[OK] Le SuperAdmin voit les {len(test_videos)} vidéos de tous les organismes")
 
     def test_formateur_ignores_user_email_parameter(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
-        SCENARIO 4: Formateur/Formé AVEC user_email → le paramètre est ignoré,
-                   seules ses propres vidéos retournées.
+        SCÉNARIO 4 : le Formateur/Formé AVEC user_email → le paramètre est ignoré,
+                   seules ses propres vidéos sont renvoyées.
 
-        Expected: Formateur_A calls GET /videos?user_email=admin_a@... (tries to get admin's videos)
-                  Should return only his own video (a2), NOT admin_a's video (a1)
-                  No error, just forced scoping to his own email
+        Attendu : Formateur_A appelle GET /videos?user_email=admin_a@... (tente de récupérer les vidéos de l'admin)
+                  Doit renvoyer uniquement sa propre vidéo (a2), PAS celle d'admin_a (a1)
+                  Aucune erreur, juste un cloisonnement forcé sur son propre email
         """
         formateur_a_email = setup_multi_org_videos["users"]["formateur_a"]["email"]
         response = client.post(
@@ -438,39 +445,48 @@ class TestVideoAccessControl:
         formateur_a_token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {formateur_a_token}"}
 
-        # Formateur_A tries to pass user_email=admin_a, which should be ignored
+        # Formateur_A tente de passer user_email=admin_a, qui devrait être ignoré
         admin_a_email = setup_multi_org_videos["users"]["admin_a"]["email"]
         response = client.get(f"/videos/?user_email={admin_a_email}", headers=headers)
 
         assert response.status_code == 200, (
-            f"Formateur should get 200 (parameter ignored), got {response.status_code}: {response.text}"
+            f"Le Formateur devrait obtenir 200 (paramètre ignoré), obtenu {response.status_code} : {response.text}"
         )
 
         videos = response.json()
-        assert isinstance(videos, list), f"Expected list, got {type(videos)}"
+        assert isinstance(videos, list), f"Liste attendue, obtenu {type(videos)}"
 
-        # VERIFY: Should ONLY see his own video (a2), NOT admin_a's (a1)
-        returned_emails = {v.get("user_email") for v in videos}
+        # VÉRIFICATION : devrait voir UNIQUEMENT sa propre vidéo (a2), PAS celle d'admin_a (a1)
+        returned_emails = set()
+        for v in videos:
+            returned_emails.add(v.get("user_email"))
 
-        # Filter to our test videos
+        # Filtre pour ne garder que nos vidéos de test
         test_video_emails = {
             setup_multi_org_videos["users"]["admin_a"]["email"],
             setup_multi_org_videos["users"]["formateur_a"]["email"],
             setup_multi_org_videos["users"]["forme_a"]["email"],
         }
 
-        assert admin_a_email not in returned_emails or len(videos) == 0 or all(
-            v.get("user_email") == formateur_a_email for v in videos if v.get("user_email") in test_video_emails
-        ), (
-            f"Formateur_A should NOT see admin_a's videos even when requested. "
-            f"Returned emails: {returned_emails}"
+        all_test_videos_are_own = True
+        for v in videos:
+            if v.get("user_email") in test_video_emails and v.get("user_email") != formateur_a_email:
+                all_test_videos_are_own = False
+                break
+
+        assert admin_a_email not in returned_emails or len(videos) == 0 or all_test_videos_are_own, (
+            f"Formateur_A ne devrait PAS voir les vidéos d'admin_a même en les demandant. "
+            f"Emails renvoyés : {returned_emails}"
         )
 
-        # Verify his own videos are present
-        own_videos = [v for v in videos if v.get("user_email") == formateur_a_email]
+        # Vérifie que ses propres vidéos sont présentes
+        own_videos = []
+        for v in videos:
+            if v.get("user_email") == formateur_a_email:
+                own_videos.append(v)
         assert len(own_videos) > 0, (
-            f"Formateur_A should see at least 1 of his own videos, "
-            f"but got videos from: {returned_emails}"
+            f"Formateur_A devrait voir au moins 1 de ses propres vidéos, "
+            f"mais vidéos obtenues de : {returned_emails}"
         )
 
-        print(f"[OK] Formateur_A sees only own videos ({len(own_videos)}), user_email param ignored")
+        print(f"[OK] Formateur_A ne voit que ses propres vidéos ({len(own_videos)}), le paramètre user_email est ignoré")

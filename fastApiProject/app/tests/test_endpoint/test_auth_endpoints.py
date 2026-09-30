@@ -7,10 +7,10 @@ from fastApiProject.app.core.security import hash_password
 
 @pytest.mark.auth
 class TestLoginEndpoints:
-    """Tests for the /login endpoints aligned with localized conftest."""
+    """Tests des endpoints /login, alignés sur le conftest localisé."""
 
     def test_login_success_with_valid_credentials(self, client, superadmin_credentials):
-        """Test successful login with valid credentials (from localized fixture)."""
+        """Test de connexion réussie avec des identifiants valides (issus de la fixture localisée)."""
         response = client.post(
             "/auth/token",
             data={
@@ -24,7 +24,7 @@ class TestLoginEndpoints:
         assert data["token_type"].lower() == "bearer"
 
     def test_login_fails_with_invalid_password(self, client, superadmin_credentials):
-        """Test login fails with incorrect password."""
+        """Test d'échec de connexion avec un mot de passe incorrect."""
         response = client.post(
             "/auth/token",
             data={
@@ -35,7 +35,7 @@ class TestLoginEndpoints:
         assert response.status_code == 401
 
     def test_login_fails_with_non_existent_user(self, client):
-        """Test login fails with non-existent email."""
+        """Test d'échec de connexion avec un email inexistant."""
         response = client.post(
             "/auth/token",
             data={
@@ -47,9 +47,9 @@ class TestLoginEndpoints:
 
     def test_login_fails_with_unconfigured_account(self, client, mongo_access, doc_tracker):
         """
-        Test login fails for unconfigured user account.
-        FIX: Uses hash_password() to prevent 'Invalid Salt' ValueError.
-        Ensures test user is tracked for cleanup.
+        Test d'échec de connexion pour un compte utilisateur non configuré.
+        CORRECTIF : utilise hash_password() pour éviter la ValueError 'Invalid Salt'.
+        Garantit que l'utilisateur de test est suivi pour le nettoyage.
         """
         email = "unconfigured@test.com"
         user_data = {
@@ -62,7 +62,7 @@ class TestLoginEndpoints:
             "is_configured": False,
             "roles": ["Admin"]
         }
-        # Insert/replace and track for cleanup
+        # Insère/remplace l'utilisateur et le suit pour le nettoyage
         mongo_access.users_collection.replace_one({"email": email}, user_data, upsert=True)
         db_user = mongo_access.users_collection.find_one({"email": email})
         doc_tracker.track("users", db_user["_id"])
@@ -70,7 +70,7 @@ class TestLoginEndpoints:
         assert response.status_code in [400, 401]
 
     def test_logout_clears_cookie(self, client, login_tokens):
-        """Test that logout endpoint clears the auth."""
+        """Test que l'endpoint de déconnexion efface l'authentification."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
         response = client.get("/auth/logout", headers=headers)
@@ -79,7 +79,7 @@ class TestLoginEndpoints:
         assert "réussie" in response.json()["message"].lower()
 
     def test_protected_route_with_valid_token(self, client, login_tokens):
-        """Test access with valid token from session-fixture."""
+        """Test d'accès avec un jeton valide issu de la fixture de session."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
         response = client.get("/auth/protected-route", headers=headers)
@@ -87,13 +87,13 @@ class TestLoginEndpoints:
 
     @pytest.mark.performance
     def test_multiple_login_attempts_rate_limited(self, client, superadmin_credentials, enable_rate_limit_for_test):
-        """Verifies rate limiting triggers 429.
+        """Vérifie que la limitation de débit déclenche un code 429.
 
-        Requires enable_rate_limit_for_test fixture to override the global
-        DISABLE_RATE_LIMIT=1 setting and enable rate-limiting for this specific test.
+        Nécessite la fixture enable_rate_limit_for_test pour surcharger le réglage
+        global DISABLE_RATE_LIMIT=1 et activer la limitation de débit pour ce test précis.
         """
         if os.getenv("CI") == "true" and os.getenv("SKIP_SLOW_TESTS") == "true":
-            pytest.skip("Skipping rate limit test in CI")
+            pytest.skip("Test de limitation de débit ignoré en CI")
 
         rate_limited = False
         for _ in range(25):
@@ -108,7 +108,7 @@ class TestLoginEndpoints:
         assert rate_limited
 
     def test_login_case_insensitive_email(self, client, superadmin_credentials):
-        """Test that email login is case-insensitive."""
+        """Test que la connexion par email est insensible à la casse."""
         upper_email = superadmin_credentials["email"].upper()
         response = client.post(
             "/auth/token",

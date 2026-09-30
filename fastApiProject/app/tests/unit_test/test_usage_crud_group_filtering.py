@@ -1,12 +1,13 @@
 """
-Test for usage_crud.py get_hierarchy_options group-member filtering.
+Test de usage_crud.py, filtrage par membres de groupe dans get_hierarchy_options.
 
-This test validates the fix for: Admin users selecting a group should see users
-in that group via the group_ids field. Previously, lookup used email instead of
-user ID, causing empty usersFiltered list (greyed-out dropdown).
+Ce test valide le correctif pour : les utilisateurs Admin sélectionnant un groupe
+devraient voir les utilisateurs de ce groupe via le champ group_ids. Auparavant, la
+recherche utilisait l'email au lieu de l'ID utilisateur, ce qui produisait une liste
+usersFiltered vide (menu déroulant grisé).
 
-Regression test for PROD bug: When admin logged in and selected a group, the user
-selector was greyed out (disabled) because usersFiltered was empty.
+Test de non-régression pour un bug PROD : quand l'admin se connectait et sélectionnait
+un groupe, le sélecteur d'utilisateur était grisé (désactivé) car usersFiltered était vide.
 """
 import pytest
 from app.crud.usage_crud import UsageCRUD
@@ -15,19 +16,20 @@ from bson import ObjectId
 
 @pytest.mark.usage
 class TestUsageCRUDGroupFiltering:
-    """Integration tests for group member filtering in get_hierarchy_options."""
+    """Tests d'intégration du filtrage par membres de groupe dans get_hierarchy_options."""
 
     def test_admin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
         """
-        Admin calls get_hierarchy_options: returned users should have
-        group_ids populated via user ID (not email).
+        L'Admin appelle get_hierarchy_options : les utilisateurs renvoyés devraient
+        avoir group_ids renseigné via l'ID utilisateur (pas l'email).
 
-        REGRESSION: Before fix, group_ids lookup used email instead of user ID,
-        causing empty group_ids list and greyed-out user selector on frontend.
+        NON-RÉGRESSION : avant le correctif, la recherche de group_ids utilisait
+        l'email au lieu de l'ID utilisateur, ce qui produisait une liste group_ids
+        vide et un sélecteur d'utilisateur grisé côté front.
         """
-        crud = UsageCRUD()  # Uses MongoAccess singleton
+        crud = UsageCRUD()  # Utilise le singleton MongoAccess
 
-        # Setup: Create org, admin, regular users, and group with members
+        # Préparation : création de l'organisme, de l'admin, des utilisateurs réguliers et du groupe avec ses membres
         org_id = ObjectId()
         group_id = ObjectId()
         admin_id = ObjectId()
@@ -38,7 +40,7 @@ class TestUsageCRUDGroupFiltering:
         mongo_access_session.organismes_collection.insert_one(org)
         doc_tracker.track("organismes", org_id)
 
-        # Create admin user
+        # Création de l'utilisateur admin
         admin = {
             "_id": admin_id,
             "email": "admin@testorg.com",
@@ -51,7 +53,7 @@ class TestUsageCRUDGroupFiltering:
         mongo_access_session.users_collection.insert_one(admin)
         doc_tracker.track("users", admin_id)
 
-        # Create regular users in the same org
+        # Création des utilisateurs réguliers du même organisme
         user1 = {
             "_id": user1_id,
             "email": "user1@testorg.com",
@@ -74,17 +76,17 @@ class TestUsageCRUDGroupFiltering:
         doc_tracker.track("users", user1_id)
         doc_tracker.track("users", user2_id)
 
-        # Create group with these users as members (stored by ID, not email)
+        # Création du groupe avec ces utilisateurs comme membres (stockés par ID, pas par email)
         group = {
             "_id": group_id,
             "nom_identifiant": "Test Group",
             "organism_id": org_id,
-            "membres": [str(user1_id), str(user2_id)]  # CRITICAL: stored as IDs
+            "membres": [str(user1_id), str(user2_id)]  # CRITIQUE : stockés en ID
         }
         mongo_access_session.group_collection.insert_one(group)
         doc_tracker.track("group", group_id)
 
-        # Admin calls get_hierarchy_options
+        # L'Admin appelle get_hierarchy_options
         result = crud.get_hierarchy_options(
             current_user_email="admin@testorg.com",
             current_user_roles=["Admin"],
@@ -92,41 +94,52 @@ class TestUsageCRUDGroupFiltering:
             current_user_group_id=None
         )
 
-        # Verify result structure
+        # Vérifie la structure du résultat
         assert "available_filters" in result
         filters = result["available_filters"]
 
-        # Find user entries
-        user_entries = [f for f in filters if f.get("type") == "user"]
-        assert len(user_entries) >= 2, f"Expected at least 2 users, got {len(user_entries)}"
+        # Recherche des entrées utilisateur
+        user_entries = []
+        for f in filters:
+            if f.get("type") == "user":
+                user_entries.append(f)
+        assert len(user_entries) >= 2, f"Au moins 2 utilisateurs attendus, {len(user_entries)} obtenus"
 
-        # Verify both users have group_ids populated (THE FIX)
-        user1_entry = next((u for u in user_entries if u["id"] == "user1@testorg.com"), None)
-        user2_entry = next((u for u in user_entries if u["id"] == "user2@testorg.com"), None)
+        # Vérifie que les deux utilisateurs ont group_ids renseigné (LE CORRECTIF)
+        user1_entry = None
+        for u in user_entries:
+            if u["id"] == "user1@testorg.com":
+                user1_entry = u
+                break
+        user2_entry = None
+        for u in user_entries:
+            if u["id"] == "user2@testorg.com":
+                user2_entry = u
+                break
 
-        assert user1_entry is not None, "user1 not in filters"
-        assert user2_entry is not None, "user2 not in filters"
+        assert user1_entry is not None, "user1 absent des filtres"
+        assert user2_entry is not None, "user2 absent des filtres"
 
-        # CRITICAL ASSERTION: group_ids must be populated
-        # If this fails, the bug is not fixed (lookup by email instead of ID)
-        assert "group_ids" in user1_entry, "user1 missing group_ids field"
+        # ASSERTION CRITIQUE : group_ids doit être renseigné
+        # Si ça échoue, le bug n'est pas corrigé (recherche par email au lieu de l'ID)
+        assert "group_ids" in user1_entry, "champ group_ids manquant pour user1"
         assert len(user1_entry["group_ids"]) > 0, \
-            "user1 group_ids empty   lookup failed (bug: using email instead of ID)"
+            "group_ids de user1 vide : la recherche a échoué (bug : utilisation de l'email au lieu de l'ID)"
         assert str(group_id) in user1_entry["group_ids"], \
-            f"group {group_id} not in user1 group_ids"
+            f"le groupe {group_id} n'est pas dans les group_ids de user1"
 
-        assert "group_ids" in user2_entry, "user2 missing group_ids field"
+        assert "group_ids" in user2_entry, "champ group_ids manquant pour user2"
         assert len(user2_entry["group_ids"]) > 0, \
-            "user2 group_ids empty   lookup failed (bug: using email instead of ID)"
+            "group_ids de user2 vide : la recherche a échoué (bug : utilisation de l'email au lieu de l'ID)"
         assert str(group_id) in user2_entry["group_ids"], \
-            f"group {group_id} not in user2 group_ids"
+            f"le groupe {group_id} n'est pas dans les group_ids de user2"
 
     def test_superadmin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
         """
-        SuperAdmin calls get_hierarchy_options: same validation as Admin,
-        across all orgs/groups.
+        Le SuperAdmin appelle get_hierarchy_options : même validation que pour l'Admin,
+        sur tous les organismes/groupes confondus.
         """
-        crud = UsageCRUD()  # Uses MongoAccess singleton
+        crud = UsageCRUD()  # Utilise le singleton MongoAccess
 
         org_id = ObjectId()
         group_id = ObjectId()
@@ -164,10 +177,17 @@ class TestUsageCRUDGroupFiltering:
             current_user_group_id=None
         )
 
-        user_entries = [f for f in result["available_filters"] if f.get("type") == "user"]
-        user_entry = next((u for u in user_entries if u["id"] == "user@org.com"), None)
+        user_entries = []
+        for f in result["available_filters"]:
+            if f.get("type") == "user":
+                user_entries.append(f)
+        user_entry = None
+        for u in user_entries:
+            if u["id"] == "user@org.com":
+                user_entry = u
+                break
 
-        assert user_entry is not None, "user not in filters"
+        assert user_entry is not None, "user absent des filtres"
         assert "group_ids" in user_entry
-        assert len(user_entry["group_ids"]) > 0, "SuperAdmin: user group_ids empty"
+        assert len(user_entry["group_ids"]) > 0, "SuperAdmin : group_ids de l'utilisateur vide"
         assert str(group_id) in user_entry["group_ids"]

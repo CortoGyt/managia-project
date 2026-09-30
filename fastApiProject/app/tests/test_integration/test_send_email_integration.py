@@ -1,27 +1,27 @@
 import os
 
+import boto3
 import pytest
+from botocore.exceptions import ClientError
 
 
 @pytest.mark.integration
 def test_send_email_integration(test_email):
-    """Integration test for sending email via AWS SES.
+    """Test d'intégration pour l'envoi d'email via AWS SES.
 
-    Requires AWS credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`).
-    If not present, the test is skipped.
+    Nécessite des identifiants AWS (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`).
+    S'ils sont absents, le test est ignoré.
     """
     ses_key = os.getenv("AWS_ACCESS_KEY_ID")
     ses_secret = os.getenv("AWS_SECRET_ACCESS_KEY")
     ses_region = os.getenv("AWS_REGION")
 
     if not (ses_key and ses_secret and ses_region):
-        pytest.skip("SES credentials not configured")
+        pytest.skip("Identifiants SES non configurés")
 
     html = "<html><body><p>managia integration test email</p></body></html>"
 
     try:
-        import boto3
-        from botocore.exceptions import ClientError
 
         client = boto3.client("ses", region_name=ses_region)
         resp = client.send_email(
@@ -33,6 +33,6 @@ def test_send_email_integration(test_email):
             },
         )
     except ClientError as e:
-        pytest.fail(f"SES send failed: {e}")
+        pytest.fail(f"Échec de l'envoi SES : {e}")
 
     assert "MessageId" in resp

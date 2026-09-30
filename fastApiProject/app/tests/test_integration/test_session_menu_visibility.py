@@ -1,17 +1,17 @@
 """
-QA Tests: Session Menu Visibility via Model Rights Resolver
+Tests QA : visibilité du menu de session via le résolveur de droits sur les modèles
 
-Tests that the GET /sessions/available-models endpoint correctly filters and groups
-models based on session allocation states (zero/partial/full/expired) for both
-Admin and Formateur roles.
+Teste que l'endpoint GET /sessions/available-models filtre et groupe correctement
+les modèles selon les états d'allocation de session (zéro/partiel/complet/expiré)
+pour les rôles Admin et Formateur.
 
-Does NOT test frontend rendering   only backend model resolver output.
-Tests that expired sessions are completely excluded from resolver output.
+Ne teste PAS le rendu front : uniquement la sortie du résolveur de modèles côté backend.
+Vérifie que les sessions expirées sont totalement exclues de la sortie du résolveur.
 
-Time-window isolation:
-- Each state (zero/partial/full/expired) has a non-overlapping time window
-- Tests query at the appropriate timestamp for each state
-- Expired state queries at current time (after session end), confirming exclusion
+Isolation par fenêtre temporelle :
+- Chaque état (zéro/partiel/complet/expiré) a une fenêtre temporelle non chevauchante
+- Les tests interrogent l'horodatage approprié pour chaque état
+- L'état expiré interroge l'heure actuelle (après la fin de la session), confirmant l'exclusion
 """
 
 
@@ -20,16 +20,16 @@ import pytest
 
 @pytest.mark.sessions
 class TestSessionMenuVisibilityByAllocationState:
-    """Test GET /sessions/available-models across role × state combinations."""
+    """Teste GET /sessions/available-models sur les combinaisons rôle × état."""
 
     @pytest.mark.parametrize("role_key,expected_visible_by_state", [
         (
             "admin",
             {
-                "zero": {},  # No models
-                "partial": ["text"],  # Only text key present
-                "full": ["text", "image", "video"],  # All three keys present
-                "expired": {},  # Expired session completely excluded
+                "zero": {},  # Aucun modèle
+                "partial": ["text"],  # Seule la clé text est présente
+                "full": ["text", "image", "video"],  # Les trois clés sont présentes
+                "expired": {},  # Session expirée totalement exclue
             }
         ),
         (
@@ -51,71 +51,71 @@ class TestSessionMenuVisibilityByAllocationState:
         expected_visible_by_state: dict[str, list[str]],
     ):
         """
-        Verify GET /sessions/available-models returns correct model types for each allocation state.
+        Vérifie que GET /sessions/available-models renvoie les bons types de modèles pour chaque état d'allocation.
 
-        For each state (zero/partial/full/expired):
-        - Query with state-specific timestamp (non-overlapping windows)
-        - Assert response contains exactly the expected model type keys
-        - Assert model objects contain model_id and display_name
-        - For expired: explicit assertion that session excluded by time check
+        Pour chaque état (zéro/partiel/complet/expiré) :
+        - Interroge avec l'horodatage propre à l'état (fenêtres non chevauchantes)
+        - Vérifie que la réponse contient exactement les clés de type de modèle attendues
+        - Vérifie que les objets modèle contiennent model_id et display_name
+        - Pour l'état expiré : vérification explicite que la session est exclue par le contrôle temporel
         """
-        # Get token and models for this role
+        # Récupère le jeton et les modèles pour ce rôle
         token = login_tokens[role_key]
         headers = {"Authorization": f"Bearer {token}"}
         query_timestamps = session_qa_visibility_data["query_timestamps"]
 
-        # Test each allocation state
+        # Teste chaque état d'allocation
         for state_name, expected_types in expected_visible_by_state.items():
-            # Use fixture's state-specific timestamp (non-overlapping windows)
+            # Utilise l'horodatage propre à l'état de la fixture (fenêtres non chevauchantes)
             timestamp = query_timestamps[state_name]
 
-            # Call endpoint
+            # Appel de l'endpoint
             response = client.get(
                 "/sessions/available-models",
                 params={"timestamp": timestamp},
                 headers=headers
             )
 
-            # Assert response is 200
+            # Vérifie que la réponse est 200
             assert response.status_code == 200, \
-                f"Expected 200, got {response.status_code} for {role_key}/{state_name}. Response: {response.json()}"
+                f"Attendu 200, obtenu {response.status_code} pour {role_key}/{state_name}. Réponse : {response.json()}"
 
             data = response.json()
 
-            # Assert response is dict
+            # Vérifie que la réponse est un dictionnaire
             assert isinstance(data, dict), \
-                f"Expected dict response, got {type(data).__name__} for {role_key}/{state_name}"
+                f"Réponse en dictionnaire attendue, obtenu {type(data).__name__} pour {role_key}/{state_name}"
 
-            # Assert exactly expected type keys present
+            # Vérifie que les clés de type attendues sont exactement présentes
             actual_types = sorted(data.keys())
             expected_sorted = sorted(expected_types)
             assert actual_types == expected_sorted, \
-                f"Expected types {expected_sorted}, got {actual_types} for {role_key}/{state_name}. Response: {data}"
+                f"Types attendus {expected_sorted}, obtenu {actual_types} pour {role_key}/{state_name}. Réponse : {data}"
 
-            # For each expected type, verify structure and count
+            # Pour chaque type attendu, vérifie la structure et le décompte
             for type_key in expected_types:
                 models_list = data[type_key]
                 assert isinstance(models_list, list), \
-                    f"Expected {type_key} to be list, got {type(models_list).__name__} for {role_key}/{state_name}"
+                    f"{type_key} devrait être une liste, obtenu {type(models_list).__name__} pour {role_key}/{state_name}"
 
-                # Each model in the list should have model_id and display_name
+                # Chaque modèle de la liste devrait avoir model_id et display_name
                 for model_obj in models_list:
                     assert isinstance(model_obj, dict), \
-                        f"Expected model object to be dict, got {type(model_obj).__name__} in {type_key} for {role_key}/{state_name}"
+                        f"L'objet modèle devrait être un dictionnaire, obtenu {type(model_obj).__name__} dans {type_key} pour {role_key}/{state_name}"
                     assert "model_id" in model_obj, \
-                        f"Missing 'model_id' in {type_key} model for {role_key}/{state_name}"
+                        f"'model_id' manquant dans le modèle {type_key} pour {role_key}/{state_name}"
                     assert "display_name" in model_obj, \
-                        f"Missing 'display_name' in {type_key} model for {role_key}/{state_name}"
+                        f"'display_name' manquant dans le modèle {type_key} pour {role_key}/{state_name}"
 
-            # Expired session validation: explicit check
+            # Validation de la session expirée : vérification explicite
             if state_name == "expired":
                 assert len(data) == 0, \
-                    f"Expired session correctly excluded (time-based, NOT revocation): expected empty dict, got {data} for {role_key}"
+                    f"Session expirée correctement exclue (basé sur le temps, PAS sur une révocation) : dictionnaire vide attendu, obtenu {data} pour {role_key}"
 
 
 @pytest.mark.sessions
 def test_zero_models_empty_dict(client, login_tokens, session_qa_visibility_data):
-    """Verify zero allocation state returns completely empty dict at correct timestamp."""
+    """Vérifie que l'état d'allocation zéro renvoie un dictionnaire totalement vide au bon horodatage."""
     token = login_tokens["admin"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
@@ -128,12 +128,12 @@ def test_zero_models_empty_dict(client, login_tokens, session_qa_visibility_data
 
     assert response.status_code == 200
     data = response.json()
-    assert data == {}, f"Expected empty dict for zero allocation, got {data}"
+    assert data == {}, f"Dictionnaire vide attendu pour une allocation zéro, obtenu {data}"
 
 
 @pytest.mark.sessions
 def test_partial_only_text_models(client, login_tokens, session_qa_visibility_data):
-    """Verify partial allocation (text-only) returns only text type at correct timestamp."""
+    """Vérifie que l'allocation partielle (text uniquement) ne renvoie que le type text au bon horodatage."""
     token = login_tokens["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
@@ -147,16 +147,16 @@ def test_partial_only_text_models(client, login_tokens, session_qa_visibility_da
     assert response.status_code == 200
     data = response.json()
 
-    # Partial state must have exactly 'text' key, no others
-    assert "text" in data, "Partial state must include text models"
-    assert "image" not in data, "Partial state must NOT include image models"
-    assert "video" not in data, "Partial state must NOT include video models"
-    assert len(data.keys()) == 1, f"Partial state should have exactly 1 type key, got {list(data.keys())}"
+    # L'état partiel doit avoir exactement la clé 'text', aucune autre
+    assert "text" in data, "L'état partiel doit inclure les modèles text"
+    assert "image" not in data, "L'état partiel ne doit PAS inclure les modèles image"
+    assert "video" not in data, "L'état partiel ne doit PAS inclure les modèles video"
+    assert len(data.keys()) == 1, f"L'état partiel devrait avoir exactement 1 clé de type, obtenu {list(data.keys())}"
 
 
 @pytest.mark.sessions
 def test_full_all_model_types(client, login_tokens, session_qa_visibility_data):
-    """Verify full allocation returns text + image + video types at correct timestamp."""
+    """Vérifie que l'allocation complète renvoie les types text + image + video au bon horodatage."""
     token = login_tokens["admin"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
@@ -170,27 +170,27 @@ def test_full_all_model_types(client, login_tokens, session_qa_visibility_data):
     assert response.status_code == 200
     data = response.json()
 
-    # Full allocation must have all three type keys
-    assert "text" in data, "Full allocation must include text models"
-    assert "image" in data, "Full allocation must include image models"
-    assert "video" in data, "Full allocation must include video models"
-    assert len(data.keys()) == 3, f"Full allocation should have exactly 3 type keys, got {list(data.keys())}"
+    # L'allocation complète doit avoir les trois clés de type
+    assert "text" in data, "L'allocation complète doit inclure les modèles text"
+    assert "image" in data, "L'allocation complète doit inclure les modèles image"
+    assert "video" in data, "L'allocation complète doit inclure les modèles video"
+    assert len(data.keys()) == 3, f"L'allocation complète devrait avoir exactement 3 clés de type, obtenu {list(data.keys())}"
 
 
 @pytest.mark.sessions
 def test_expired_session_correctly_excluded(client, login_tokens, session_qa_visibility_data):
     """
-    EXPLICIT: Expired session is completely excluded from resolver output.
+    EXPLICITE : une session expirée est totalement exclue de la sortie du résolveur.
 
-    This is NOT revocation. Sessions with end_time <= query_timestamp are
-    excluded by time-based interval check (start <= ts < end).
-    Query timestamp is AFTER session ends, confirming time-based exclusion.
+    Il ne s'agit PAS d'une révocation. Les sessions dont end_time <= query_timestamp
+    sont exclues par un contrôle d'intervalle basé sur le temps (start <= ts < end).
+    L'horodatage de la requête est APRÈS la fin de la session, confirmant l'exclusion basée sur le temps.
     """
     token = login_tokens["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
 
-    # Query at the "expired" state's timestamp (after session end_time)
+    # Interroge à l'horodatage de l'état "expired" (après end_time de la session)
     response = client.get(
         "/sessions/available-models",
         params={"timestamp": query_timestamps['expired']},
@@ -200,21 +200,21 @@ def test_expired_session_correctly_excluded(client, login_tokens, session_qa_vis
     assert response.status_code == 200
     data = response.json()
 
-    # Since only expired session exists at this timestamp and time-based check excludes it
+    # Seule une session expirée existe à cet horodatage, et le contrôle basé sur le temps l'exclut
     assert data == {}, \
-        f"Expired session correctly excluded (time-based interval check): expected empty dict, got {data}"
+        f"Session expirée correctement exclue (contrôle d'intervalle basé sur le temps) : dictionnaire vide attendu, obtenu {data}"
 
 
 @pytest.mark.sessions
 def test_available_models_no_models_allocation_state_isolated(
     client, login_tokens, session_qa_visibility_data
 ):
-    """Standalone test: zero models allocation state returns empty dict when isolated at its timestamp."""
+    """Test autonome : l'état d'allocation zéro renvoie un dictionnaire vide lorsqu'isolé à son horodatage."""
     token = login_tokens["admin"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
 
-    # Query at zero state's isolated timestamp
+    # Interroge à l'horodatage isolé de l'état zéro
     response = client.get(
         "/sessions/available-models",
         params={"timestamp": query_timestamps['zero']},
@@ -224,19 +224,19 @@ def test_available_models_no_models_allocation_state_isolated(
     assert response.status_code == 200
     data = response.json()
     assert data == {}, \
-        f"Zero state must return empty dict when queried at its isolated timestamp, got {data}"
+        f"L'état zéro doit renvoyer un dictionnaire vide lorsqu'interrogé à son horodatage isolé, obtenu {data}"
 
 
 @pytest.mark.sessions
 def test_available_models_partial_text_only_isolation(
     client, login_tokens, session_qa_visibility_data
 ):
-    """Standalone test: partial (text-only) allocation excludes image/video when isolated."""
+    """Test autonome : l'allocation partielle (text uniquement) exclut image/video lorsqu'isolée."""
     token = login_tokens["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
 
-    # Query at partial state's isolated timestamp
+    # Interroge à l'horodatage isolé de l'état partiel
     response = client.get(
         "/sessions/available-models",
         params={"timestamp": query_timestamps['partial']},
@@ -246,22 +246,22 @@ def test_available_models_partial_text_only_isolation(
     assert response.status_code == 200
     data = response.json()
 
-    # Partial must have text only
-    assert "text" in data, "Partial state must include text"
-    assert "image" not in data, "Partial state must NOT include image"
-    assert "video" not in data, "Partial state must NOT include video"
+    # L'état partiel doit avoir uniquement text
+    assert "text" in data, "L'état partiel doit inclure text"
+    assert "image" not in data, "L'état partiel ne doit PAS inclure image"
+    assert "video" not in data, "L'état partiel ne doit PAS inclure video"
 
 
 @pytest.mark.sessions
 def test_available_models_full_all_types_isolation(
     client, login_tokens, session_qa_visibility_data
 ):
-    """Standalone test: full allocation includes all three types when isolated."""
+    """Test autonome : l'allocation complète inclut les trois types lorsqu'isolée."""
     token = login_tokens["admin"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
 
-    # Query at full state's isolated timestamp
+    # Interroge à l'horodatage isolé de l'état complet
     response = client.get(
         "/sessions/available-models",
         params={"timestamp": query_timestamps['full']},
@@ -271,12 +271,12 @@ def test_available_models_full_all_types_isolation(
     assert response.status_code == 200
     data = response.json()
 
-    # Full must have all three types
-    assert "text" in data, "Full state must include text"
-    assert "image" in data, "Full state must include image"
-    assert "video" in data, "Full state must include video"
+    # L'état complet doit avoir les trois types
+    assert "text" in data, "L'état complet doit inclure text"
+    assert "image" in data, "L'état complet doit inclure image"
+    assert "video" in data, "L'état complet doit inclure video"
     assert sorted(data.keys()) == ["image", "text", "video"], \
-        f"Full state must have exactly text/image/video, got {sorted(data.keys())}"
+        f"L'état complet doit avoir exactement text/image/video, obtenu {sorted(data.keys())}"
 
 
 @pytest.mark.sessions
@@ -284,17 +284,17 @@ def test_expired_session_time_based_exclusion_not_status_based(
     client, login_tokens, session_qa_visibility_data
 ):
     """
-    CRITICAL: Expired session exclusion is purely time-based (end_time <= timestamp),
-    NOT based on session status field.
+    CRITIQUE : l'exclusion d'une session expirée est purement basée sur le temps
+    (end_time <= timestamp), PAS sur le champ status de la session.
 
-    This test explicitly documents that sessions outside the time interval
-    [start_time, end_time) are excluded, regardless of their status field.
+    Ce test documente explicitement que les sessions en dehors de l'intervalle
+    temporel [start_time, end_time) sont exclues, quel que soit leur champ status.
     """
     token = login_tokens["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
     query_timestamps = session_qa_visibility_data["query_timestamps"]
 
-    # Query at expired state's timestamp (after session end_time)
+    # Interroge à l'horodatage de l'état expiré (après end_time de la session)
     response = client.get(
         "/sessions/available-models",
         params={"timestamp": query_timestamps['expired']},
@@ -304,6 +304,6 @@ def test_expired_session_time_based_exclusion_not_status_based(
     assert response.status_code == 200
     data = response.json()
 
-    # Expired session should be completely excluded by time check
+    # Une session expirée devrait être totalement exclue par le contrôle temporel
     assert data == {}, \
-        f"Expected empty dict (expired session time-based exclusion), got {data}"
+        f"Dictionnaire vide attendu (exclusion basée sur le temps d'une session expirée), obtenu {data}"

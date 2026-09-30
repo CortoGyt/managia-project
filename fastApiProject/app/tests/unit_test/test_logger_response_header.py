@@ -10,4 +10,5 @@ async def test():
     request_id_var.reset(token)
     print(request_id_var.get())  # -
 
-# run with docker exec -it -w /fastApiProject api pytest unit_tests/test_logger_response_header.py -v
+# lancer avec la commande suivante :
+# docker exec -it -w /fastApiProject api pytest unit_tests/test_logger_response_header.py -v

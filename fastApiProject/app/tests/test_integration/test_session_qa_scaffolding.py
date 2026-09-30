@@ -1,16 +1,17 @@
 """
-QA Fixture: Session Visibility Test Data
+Fixture QA : données de test de visibilité des sessions
 
-Tests sidebar model-based gating across Admin and Formateur roles with 4 allocation states:
-  1. Zero models allocated
-  2. Partial (text-only) models
-  3. Full allocation (text + image + video)
-  4. Expired session (end_time < now, tests time-based visibility)
+Teste le filtrage du menu latéral basé sur les modèles pour les rôles Admin et
+Formateur, avec 4 états d'allocation :
+  1. Aucun modèle alloué
+  2. Modèles partiels (text uniquement)
+  3. Allocation complète (text + image + video)
+  4. Session expirée (end_time < maintenant, teste la visibilité basée sur le temps)
 
-Does NOT test model revocation (immutable post-creation per current architecture).
-Does test whether expired sessions appear in model-rights resolver output.
+Ne teste PAS la révocation de modèle (immuable après création selon l'architecture actuelle).
+Teste bien si les sessions expirées apparaissent dans la sortie du résolveur de droits sur les modèles.
 
-Usage:
+Utilisation :
   @pytest.mark.sessions
   def test_admin_menu_visibility(client, login_tokens, session_qa_visibility_data):
       admin_sessions = session_qa_visibility_data["admin"]
@@ -21,67 +22,67 @@ Usage:
 import pytest
 
 # ============================================================================
-# SMOKE TEST
+# TEST DE FUMÉE
 # ============================================================================
 
 @pytest.mark.sessions
 def test_session_qa_visibility_data_fixture_smoke(session_qa_visibility_data):
     """
-    Smoke test: Verify session_qa_visibility_data fixture returns expected structure.
+    Test de fumée : vérifie que la fixture session_qa_visibility_data renvoie la structure attendue.
 
-    Validates:
-    - Returns dict with 5 top-level keys: admin, formateur, model_ids, user_ids, query_timestamps
-    - admin/formateur each have 4 state keys: zero, partial, full, expired
-    - All session IDs are strings
-    - model_ids has text/image/video keys with list values
-    - user_ids has admin/formateur string keys
-    - query_timestamps has 4 state keys with ISO-8601 timestamp strings
+    Valide :
+    - Renvoie un dictionnaire avec 5 clés de premier niveau : admin, formateur, model_ids, user_ids, query_timestamps
+    - admin/formateur ont chacun 4 clés d'état : zero, partial, full, expired
+    - Tous les ID de session sont des chaînes
+    - model_ids a des clés text/image/video avec des valeurs en liste
+    - user_ids a des clés admin/formateur en chaîne
+    - query_timestamps a 4 clés d'état avec des chaînes d'horodatage ISO-8601
     """
-    # Validate top-level structure
-    assert isinstance(session_qa_visibility_data, dict), "Fixture should return dict"
-    assert "admin" in session_qa_visibility_data, "Missing 'admin' key"
-    assert "formateur" in session_qa_visibility_data, "Missing 'formateur' key"
-    assert "model_ids" in session_qa_visibility_data, "Missing 'model_ids' key"
-    assert "user_ids" in session_qa_visibility_data, "Missing 'user_ids' key"
-    assert "query_timestamps" in session_qa_visibility_data, "Missing 'query_timestamps' key"
+    # Validation de la structure de premier niveau
+    assert isinstance(session_qa_visibility_data, dict), "La fixture devrait renvoyer un dictionnaire"
+    assert "admin" in session_qa_visibility_data, "Clé 'admin' manquante"
+    assert "formateur" in session_qa_visibility_data, "Clé 'formateur' manquante"
+    assert "model_ids" in session_qa_visibility_data, "Clé 'model_ids' manquante"
+    assert "user_ids" in session_qa_visibility_data, "Clé 'user_ids' manquante"
+    assert "query_timestamps" in session_qa_visibility_data, "Clé 'query_timestamps' manquante"
 
-    # Validate admin sessions
+    # Validation des sessions admin
     admin_sessions = session_qa_visibility_data["admin"]
-    assert isinstance(admin_sessions, dict), "admin should be dict"
-    assert len(admin_sessions) == 4, f"Expected 4 admin states, got {len(admin_sessions)}"
+    assert isinstance(admin_sessions, dict), "admin devrait être un dictionnaire"
+    assert len(admin_sessions) == 4, f"4 états admin attendus, {len(admin_sessions)} obtenus"
     for state in ["zero", "partial", "full", "expired"]:
-        assert state in admin_sessions, f"Missing admin state: {state}"
-        assert isinstance(admin_sessions[state], str), f"Admin session ID should be string, got {type(admin_sessions[state])}"
+        assert state in admin_sessions, f"État admin manquant : {state}"
+        assert isinstance(admin_sessions[state], str), f"L'ID de session admin devrait être une chaîne, obtenu {type(admin_sessions[state])}"
 
-    # Validate formateur sessions
+    # Validation des sessions formateur
     formateur_sessions = session_qa_visibility_data["formateur"]
-    assert isinstance(formateur_sessions, dict), "formateur should be dict"
-    assert len(formateur_sessions) == 4, f"Expected 4 formateur states, got {len(formateur_sessions)}"
+    assert isinstance(formateur_sessions, dict), "formateur devrait être un dictionnaire"
+    assert len(formateur_sessions) == 4, f"4 états formateur attendus, {len(formateur_sessions)} obtenus"
     for state in ["zero", "partial", "full", "expired"]:
-        assert state in formateur_sessions, f"Missing formateur state: {state}"
-        assert isinstance(formateur_sessions[state], str), f"Formateur session ID should be string, got {type(formateur_sessions[state])}"
+        assert state in formateur_sessions, f"État formateur manquant : {state}"
+        assert isinstance(formateur_sessions[state], str), f"L'ID de session formateur devrait être une chaîne, obtenu {type(formateur_sessions[state])}"
 
-    # Validate model_ids structure
+    # Validation de la structure de model_ids
     model_ids = session_qa_visibility_data["model_ids"]
-    assert isinstance(model_ids, dict), "model_ids should be dict"
+    assert isinstance(model_ids, dict), "model_ids devrait être un dictionnaire"
     for model_type in ["text", "image", "video"]:
-        assert model_type in model_ids, f"Missing model type: {model_type}"
-        assert isinstance(model_ids[model_type], list), f"model_ids[{model_type}] should be list"
+        assert model_type in model_ids, f"Type de modèle manquant : {model_type}"
+        assert isinstance(model_ids[model_type], list), f"model_ids[{model_type}] devrait être une liste"
 
-    # Validate user_ids structure
+    # Validation de la structure de user_ids
     user_ids = session_qa_visibility_data["user_ids"]
-    assert isinstance(user_ids, dict), "user_ids should be dict"
-    assert "admin" in user_ids, "Missing user_ids['admin']"
-    assert "formateur" in user_ids, "Missing user_ids['formateur']"
-    assert isinstance(user_ids["admin"], str), "user_ids['admin'] should be string"
-    assert isinstance(user_ids["formateur"], str), "user_ids['formateur'] should be string"
+    assert isinstance(user_ids, dict), "user_ids devrait être un dictionnaire"
+    assert "admin" in user_ids, "user_ids['admin'] manquant"
+    assert "formateur" in user_ids, "user_ids['formateur'] manquant"
+    assert isinstance(user_ids["admin"], str), "user_ids['admin'] devrait être une chaîne"
+    assert isinstance(user_ids["formateur"], str), "user_ids['formateur'] devrait être une chaîne"
 
-    # Validate query_timestamps structure (NEW)
+    # Validation de la structure de query_timestamps (NOUVEAU)
     query_timestamps = session_qa_visibility_data["query_timestamps"]
-    assert isinstance(query_timestamps, dict), "query_timestamps should be dict"
-    assert len(query_timestamps) == 4, f"Expected 4 timestamps, got {len(query_timestamps)}"
+    assert isinstance(query_timestamps, dict), "query_timestamps devrait être un dictionnaire"
+    assert len(query_timestamps) == 4, f"4 horodatages attendus, {len(query_timestamps)} obtenus"
     for state in ["zero", "partial", "full", "expired"]:
-        assert state in query_timestamps, f"Missing query_timestamp for state: {state}"
-        assert isinstance(query_timestamps[state], str), f"query_timestamps[{state}] should be ISO-8601 string"
+        assert state in query_timestamps, f"query_timestamp manquant pour l'état : {state}"
+        assert isinstance(query_timestamps[state], str), f"query_timestamps[{state}] devrait être une chaîne ISO-8601"
 
-    print("\n[OK] SMOKE TEST PASSED: session_qa_visibility_data fixture structure valid (with staggered timestamps)")
+    print("\n[OK] TEST DE FUMÉE RÉUSSI : structure de la fixture session_qa_visibility_data valide (avec horodatages échelonnés)")
