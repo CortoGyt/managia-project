@@ -1,5 +1,4 @@
 import pytest
-
 from app.utils.facture.numerotation import (
     ANNEE_MAX,
     ANNEE_MIN,
@@ -7,7 +6,6 @@ from app.utils.facture.numerotation import (
     cle_compteur,
     formater_numero,
 )
-
 
 # ---------- cle_compteur ----------
 

@@ -1,7 +1,6 @@
 from decimal import Decimal
 
 import pytest
-
 from app.utils.facture.facture_calculs import (
     calculer_facture,
     calculer_ligne,
@@ -56,7 +55,7 @@ def test_diviser_arrondi_refuse_diviseur_nul():
 @pytest.mark.parametrize(
     "quantite, attendu",
     [
-        (Decimal("1"), 100),
+        (Decimal(1), 100),
         (Decimal("0.5"), 50),
         (Decimal("2.25"), 225),
         (Decimal("0.01"), 1),

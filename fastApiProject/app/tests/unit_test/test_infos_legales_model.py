@@ -1,7 +1,6 @@
 import pytest
-from pydantic import ValidationError
-
 from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES, InfosLegalesOrganisme
+from pydantic import ValidationError
 
 SIREN_OK = "552032534"
 SIRET_OK = "44306184100047"   # SIREN 443061841

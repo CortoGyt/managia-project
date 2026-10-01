@@ -1,6 +1,4 @@
 import pytest
-from pydantic import ValidationError
-
 from app.models.facture_model import (
     MAX_LIGNES,
     TAUX_TVA_AUTORISES_BP,
@@ -13,6 +11,7 @@ from app.models.facture_model import (
     StatutFacture,
     TypeDocument,
 )
+from pydantic import ValidationError
 
 CLIENT_ID = "64b7f0c2a1b2c3d4e5f60718"
 

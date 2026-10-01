@@ -4,7 +4,6 @@ Vérifie que Organisme se charge correctement avec tous champs légaux à None.
 """
 
 import pytest
-
 from app.models.organismes_model import Organisme
 
 

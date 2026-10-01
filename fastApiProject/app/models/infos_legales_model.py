@@ -10,10 +10,9 @@ Un champ vide ("" ou espaces) est traité comme absent, pour les formulaires.
 
 import re
 
-from pydantic import BaseModel, Field, field_validator, model_validator
-
 from app.utils.facture.iban_utils import iban_valide, normaliser_iban
 from app.utils.facture.siren_siret_utils import siren_valide, siret_valide
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 CHAMPS_INFOS_LEGALES = [
     "siren",

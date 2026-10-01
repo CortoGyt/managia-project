@@ -8,7 +8,11 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
-from app.core.exceptions import AppException, AuthorizationException, ValidationException
+from app.core.exceptions import (
+    AppException,
+    AuthorizationException,
+    ValidationException,
+)
 from app.models.facture_model import (
     INDEMNITE_RECOUVREMENT_DEFAUT_CENTS,
     FactureCreate,
