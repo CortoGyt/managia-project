@@ -208,9 +208,9 @@ const VideoGeneratorPage = () => {
                 ) : (
                     <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4 flex items-center justify-center">
                         <div className="text-center py-12">
-                            <p className="text-gray-500 text-lg font-semibold">🔒 Video Generation Disabled</p>
-                            <p className="text-gray-400 text-sm mt-2">No active video models available. This service is currently unavailable.</p>
-                            <p className="text-gray-400 text-xs mt-4">Your previously generated videos will reappear when models are enabled.</p>
+                            <p className="text-gray-500 text-lg font-semibold">Génération de vidéo désactivée</p>
+                            <p className="text-gray-400 text-sm mt-2">Aucun modèle vidéo actif disponible. Ce service est actuellement indisponible.</p>
+                            <p className="text-gray-400 text-xs mt-4">Vos vidéos précédemment générées réapparaîtront lorsque les modèles seront activés.</p>
                         </div>
                     </Card>
                 )}
@@ -228,13 +228,6 @@ const VideoGeneratorPage = () => {
                 {budgetWarning && (
                     <div className="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-4">
                         <p className="text-sm font-medium">{budgetWarning}</p>
-                    </div>
-                )}
-
-                {availableModels.length === 0 && (
-                    <div className="text-center p-4 mb-4 bg-orange-100 border border-orange-400 rounded-lg">
-                        <p className="text-orange-800 font-semibold">⚠️ Video Generation Unavailable</p>
-                        <p className="text-orange-700 text-sm">No active video models available. This feature is temporarily disabled.</p>
                     </div>
                 )}
 

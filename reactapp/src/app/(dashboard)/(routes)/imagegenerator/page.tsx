@@ -208,9 +208,9 @@ const ImageGeneratorPage = () => {
                 ) : (
                     <Card className="flex-grow overflow-y-auto dark:border-0 border-white p-2 mb-4 flex items-center justify-center">
                         <div className="text-center py-12">
-                            <p className="text-gray-500 text-lg font-semibold">🔒 Image Generation Disabled</p>
-                            <p className="text-gray-400 text-sm mt-2">No active image models available. This service is currently unavailable.</p>
-                            <p className="text-gray-400 text-xs mt-4">Your previously generated images will reappear when models are enabled.</p>
+                            <p className="text-gray-500 text-lg font-semibold">Génération d’images désactivée</p>
+                            <p className="text-gray-400 text-sm mt-2">Aucun modèle d’image actif disponible. Ce service est actuellement indisponible.</p>
+                            <p className="text-gray-400 text-xs mt-4">Vos images précédemment générées réapparaîtront lorsque les modèles seront activés.</p>
                         </div>
                     </Card>
                 )}
@@ -231,12 +231,6 @@ const ImageGeneratorPage = () => {
                     </div>
                 )}
 
-                {availableModels.length === 0 && (
-                    <div className="text-center p-4 mb-4 bg-red-100 border border-red-400 rounded-lg">
-                        <p className="text-red-800 font-semibold">⚠️ Image Generation Unavailable</p>
-                        <p className="text-red-700 text-sm">No active image models available. This feature is temporarily disabled.</p>
-                    </div>
-                )}
 
                 <div className="pt-2 mt-2">
                     <Form {...form}>

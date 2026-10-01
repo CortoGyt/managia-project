@@ -179,20 +179,14 @@ const ConversationPage = () => {
           )}
         </div>
 
-        {availableModels.length === 0 && (
-          <div className="text-center p-4 mb-4 mx-8 bg-violet-100 border border-violet-400 rounded-lg">
-            <p className="text-violet-800 font-semibold">⚠️ Text Generation Unavailable</p>
-            <p className="text-violet-700 text-sm">No active text models available. This feature is temporarily disabled.</p>
-          </div>
-        )}
 
         <div className="pb-20"> {/* Padding pour ne pas cacher les messages derrière le form */}
           {availableModels.length === 0 ? (
             <div className="flex items-center justify-center p-20">
               <div className="text-center py-12">
-                <p className="text-gray-500 text-lg font-semibold">🔒 Text Generation Disabled</p>
-                <p className="text-gray-400 text-sm mt-2">No active text models available. This service is currently unavailable.</p>
-                <p className="text-gray-400 text-xs mt-4">Your previously generated conversations will reappear when models are enabled.</p>
+                <p className="text-gray-500 text-lg font-semibold">Génération de texte désactivée</p>
+                <p className="text-gray-400 text-sm mt-2">Aucun modèle de texte actif disponible. Ce service est actuellement indisponible.</p>
+                <p className="text-gray-400 text-xs mt-4">Vos conversations précédemment générées réapparaîtront lorsque les modèles seront activés.</p>
               </div>
             </div>
           ) : isComparisonMode ? (
