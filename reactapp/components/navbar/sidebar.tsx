@@ -147,7 +147,7 @@ const Sidebar = () => {
         // Ne masque que si la récupération a réussi ET que le type est confirmé indisponible
         if (route.requiredModelType) {
             // Le SuperAdmin voit toujours ces liens, sans contrôle du type de modèle
-            if (user?.roles?.includes('SuperAdmin')) {
+            if (user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin')) {
                 console.log(`  [${route.label}] SuperAdmin : contrôle du type de modèle ignoré`);
                 return true;
             }
