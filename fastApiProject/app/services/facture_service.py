@@ -6,6 +6,7 @@ from app.core.exceptions import (
     ValidationException,
 )
 from app.core.logger import get_logger
+from app.crud.counter_crud import CounterCRUD
 from app.crud.facture_crud import FactureCRUD
 from app.crud.organismes_crud import OrganismeCRUD
 from app.models.facture_model import (
@@ -18,8 +19,16 @@ from app.models.facture_model import (
 )
 from app.models.users_model import UserDisplay
 from app.services.base import ServiceBase
+from app.utils.facture.emission_facture import (
+    construire_snapshot,
+    verifier_pret_pour_emission,
+)
 from app.utils.facture.facture_calculs import calculer_facture
+from app.utils.facture.numerotation import cle_compteur, formater_numero
+from app.utils.timezone_utils import now_paris
 from fastapi import status
+from pymongo.errors import ConfigurationError, OperationFailure
+from pymongo.write_concern import WriteConcern
 
 logger = get_logger(__name__)
 
@@ -35,6 +44,9 @@ CHAMPS_SIMPLES_MODIFIABLES = (
 )
 CHAMPS_DATES_MODIFIABLES = ("date_prestation", "date_echeance")
 
+# Code d'erreur MongoDB : les transactions ne sont pas supportées (serveur hors replica set)
+CODE_ERREUR_TRANSACTIONS_NON_SUPPORTEES = 20
+
 
 class FactureService(ServiceBase):
     """Gestion des brouillons de facture.
@@ -47,10 +59,16 @@ class FactureService(ServiceBase):
     Tous les montants sont calculés ici, côté serveur, en centimes entiers.
     """
 
-    def __init__(self, crud: FactureCRUD | None = None, organisme_crud: OrganismeCRUD | None = None):
+    def __init__(
+        self,
+        crud: FactureCRUD | None = None,
+        organisme_crud: OrganismeCRUD | None = None,
+        counter_crud: CounterCRUD | None = None,
+    ):
         super().__init__()
         self.crud = crud if crud is not None else FactureCRUD()
         self.organisme_crud = organisme_crud if organisme_crud is not None else OrganismeCRUD()
+        self.counter_crud = counter_crud if counter_crud is not None else CounterCRUD()
 
     # ------------------------------------------------------------------
     # Périmètre et chargements
@@ -66,11 +84,14 @@ class FactureService(ServiceBase):
             raise AuthorizationException("Votre compte n'est rattaché à aucun organisme")
         return organism_id
 
-    def _charger_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
-        """Charge une facture dans le périmètre de l'utilisateur, sinon 404."""
+    def _charger_facture(self, facture_id: str, current_user: UserDisplay, session=None) -> dict:
+        """Charge une facture dans le périmètre de l'utilisateur, sinon 404.
+
+        Avec une session, la lecture se fait dans la transaction en cours.
+        """
         facture_oid = self._parse_id(facture_id, "facture_id")
         perimetre = self._organisme_du_perimetre(current_user)
-        facture = self.crud.get_facture(facture_oid)
+        facture = self.crud.get_facture(facture_oid, session=session)
         if facture is None:
             raise AppException("Facture introuvable", status.HTTP_404_NOT_FOUND)
         if perimetre is not None and facture.get("emetteur_id") != perimetre:
@@ -266,6 +287,105 @@ class FactureService(ServiceBase):
             )
 
         return self._serialize_doc(self.crud.get_facture(facture_oid))
+
+    # ------------------------------------------------------------------
+    # Émission
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _lever_si_problemes(problemes: dict) -> None:
+        """Regroupe tous les problèmes détectés en une seule erreur de validation (400)."""
+        messages = list(problemes["organismes"]) + list(problemes["facture"])
+        if not messages:
+            return
+        texte = "Émission impossible : " + " ; ".join(messages) + "."
+        if problemes["organismes"]:
+            texte += " Les informations d'un organisme se complètent auprès d'un SuperAdmin."
+        raise ValidationException(texte)
+
+    def emettre(self, facture_id: str, current_user: UserDisplay) -> dict:
+        """Émet un brouillon : numéro, snapshots figés, statut émise, en UNE transaction.
+
+        Si une étape échoue, rien n'est enregistré et aucun numéro n'est consommé. Il n'y a
+        PAS de repli sans transaction : sans replica set, l'émission échoue (503).
+
+        Tout est relu à l'intérieur de la transaction : si le brouillon est modifié ou émis
+        par ailleurs en même temps, MongoDB détecte le conflit d'écriture et rejoue la
+        transaction avec les données à jour (la facture déjà émise est alors refusée en 409).
+        """
+        facture_oid = self._parse_id(facture_id, "facture_id")
+
+        def operation(session):
+            facture = self._charger_facture(facture_id, current_user, session=session)
+            self._exiger_brouillon(facture, "émis")
+
+            emetteur = self._charger_organisme(facture.get("emetteur_id"), "emetteur_id", "Organisme émetteur")
+            client = self._charger_organisme(facture.get("client_id"), "client_id", "Client")
+
+            # La date est prise DANS la transaction, juste avant le numéro : si la transaction
+            # est rejouée après un conflit, la date est recalculée.
+            date_emission = now_paris().date()
+            self._lever_si_problemes(
+                verifier_pret_pour_emission(facture, emetteur, client, date_emission)
+            )
+
+            annee = date_emission.year
+            sequence = self.counter_crud.next_value(cle_compteur("facture", annee), session=session)
+            numero = formater_numero("facture", annee, sequence)
+
+            emise_at = datetime.now(timezone.utc)
+            champs = {
+                "statut": StatutFacture.EMISE.value,
+                "numero": numero,
+                "date_emission": date_emission.isoformat(),
+                "emetteur": construire_snapshot(emetteur, est_emetteur=True),
+                "client": construire_snapshot(client, est_emetteur=False),
+                "emise_at": emise_at,
+                "emise_par": current_user.email,
+                "updated_at": emise_at,
+            }
+            if not self.crud.emettre_brouillon(facture_oid, champs, session=session):
+                raise AppException(
+                    "Cette facture n'est plus un brouillon et ne peut pas être émise",
+                    status.HTTP_409_CONFLICT,
+                )
+            return numero
+
+        self._preparer_les_compteurs()
+
+        try:
+            with self.client.start_session() as session:
+                numero = session.with_transaction(
+                    operation, write_concern=WriteConcern("majority")
+                )
+        except ConfigurationError as erreur:
+            raise self._transactions_indisponibles(erreur) from erreur
+        except OperationFailure as erreur:
+            if erreur.code == CODE_ERREUR_TRANSACTIONS_NON_SUPPORTEES:
+                raise self._transactions_indisponibles(erreur) from erreur
+            raise
+
+        logger.info(f"Facture {numero} émise ({facture_id}) par {current_user.email}")
+        return self._serialize_doc(self.crud.get_facture(facture_oid))
+
+    def _preparer_les_compteurs(self) -> None:
+        """Crée, hors transaction, les compteurs de l'année en cours et de la suivante.
+
+        Obligatoire AVANT la transaction : un compteur créé pendant qu'elle est ouverte serait
+        invisible dans son instantané, et la toute première émission de l'année échouerait.
+        L'année suivante couvre le passage de minuit le 31 décembre.
+        """
+        annee = now_paris().year
+        for annee_a_preparer in (annee, annee + 1):
+            self.counter_crud.ensure_exists(cle_compteur("facture", annee_a_preparer))
+
+    @staticmethod
+    def _transactions_indisponibles(erreur: Exception) -> AppException:
+        return AppException(
+            "L'émission d'une facture nécessite une base de données avec transactions : service indisponible",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            log_details=f"Transactions MongoDB indisponibles : {erreur}",
+        )
 
     def delete_brouillon(self, facture_id: str, current_user: UserDisplay) -> None:
         facture = self._charger_facture(facture_id, current_user)

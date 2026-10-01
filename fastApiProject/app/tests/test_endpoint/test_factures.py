@@ -5,7 +5,10 @@ Chaque test ne touche que les documents qu'il crée lui-même : les factures son
 par doc_tracker, et l'organisme client créé pour les tests est supprimé à la fin.
 """
 
+import re
 import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from app.utils.id_utils import to_object_id
@@ -293,3 +296,175 @@ class TestFacturesBrouillons:
         assert suppression.status_code == 409
 
         assert mongo_access.facture_collection.find_one({"_id": resultat.inserted_id}) is not None
+
+
+# ---------------------------------------------------------------------------
+# Émission
+# ---------------------------------------------------------------------------
+
+def creer_organisme_complet(client, headers, doc_tracker, mongo_access, emetteur):
+    """Crée un organisme avec les informations légales nécessaires à l'émission."""
+    suffixe = uuid.uuid4().hex[:6].upper()
+    donnees = {
+        "nom": f"Organisme {'emetteur' if emetteur else 'client'} {suffixe}",
+        "adresse": "1 rue de l'Emission",
+        "ville": "Rennes" if emetteur else "Nantes",
+        "code_postal": "35000" if emetteur else "44000",
+        "contact": f"emission.{suffixe.lower()}@test.com",
+        "org_code": f"EMI{suffixe}",
+        "pays": "FR",
+    }
+    if emetteur:
+        donnees.update({
+            "siren": "443061841",
+            "siret": "44306184100047",
+            "forme_juridique": "SAS",
+            "tva_intracom": "FR00443061841",
+            "iban": "FR7630006000011234567890189",
+            "bic": "AGRIFRPP",
+        })
+    else:
+        donnees["siren"] = "552032534"
+
+    reponse = client.post("/organismes/", json=donnees, headers=headers)
+    assert reponse.status_code in [200, 201], reponse.text
+
+    organisme_id = reponse.json().get("_id") or reponse.json().get("id")
+    doc_tracker.track("organismes", organisme_id)
+    preference = mongo_access.preference_collection.find_one(
+        {"organism_id": to_object_id(organisme_id)}
+    )
+    if preference:
+        doc_tracker.track("preference", preference["_id"])
+    return organisme_id
+
+
+CHAMPS_FACTURE_PRETE = {
+    "date_prestation": "2026-09-15",
+    "date_echeance": "2099-12-31",
+    "conditions_paiement": "Paiement à 30 jours",
+    "taux_penalites_retard_bp": 1500,
+}
+
+
+@pytest.fixture
+def organismes_complets(client, superadmin_headers, doc_tracker, mongo_access):
+    """Un émetteur et un client complets, dédiés au test."""
+    emetteur_id = creer_organisme_complet(client, superadmin_headers, doc_tracker, mongo_access, True)
+    client_id = creer_organisme_complet(client, superadmin_headers, doc_tracker, mongo_access, False)
+    return emetteur_id, client_id
+
+
+class TestFacturesEmission:
+
+    def test_emission_refusee_tant_que_l_organisme_n_est_pas_complet(
+        self, client, admin_headers, org_id_str, organisme_client, doc_tracker
+    ):
+        # L'organisme de test (émetteur de l'Admin) n'a pas de SIREN, de SIRET ni de forme juridique
+        facture = creer_brouillon(
+            client, admin_headers, doc_tracker, organisme_client, **CHAMPS_FACTURE_PRETE
+        )
+
+        reponse = client.post(f"/factures/{facture['_id']}/emettre", headers=admin_headers)
+
+        assert reponse.status_code == 400
+        assert "SIREN" in reponse.text
+        assert "SuperAdmin" in reponse.text
+
+        relue = client.get(f"/factures/{facture['_id']}", headers=admin_headers).json()
+        assert relue["statut"] == "brouillon"
+        assert relue["numero"] is None
+
+    def test_emission_complete(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client,
+            superadmin_headers,
+            doc_tracker,
+            client_id,
+            emetteur_id=emetteur_id,
+            **CHAMPS_FACTURE_PRETE,
+        )
+
+        reponse = client.post(f"/factures/{facture['_id']}/emettre", headers=superadmin_headers)
+        assert reponse.status_code == 200, reponse.text
+
+        emise = reponse.json()
+        assert emise["statut"] == "emise"
+        assert re.match(r"^F-\d{4}-\d{3,}$", emise["numero"])
+        assert emise["date_emission"] == datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
+        assert emise["emetteur"]["siren"] == "443061841"
+        assert emise["emetteur"]["iban"] == "FR7630006000011234567890189"
+        assert emise["client"]["siren"] == "552032534"
+        assert emise["client"].get("iban") is None
+        assert emise["total_ttc_cents"] == 7196
+
+        relue = client.get(f"/factures/{facture['_id']}", headers=superadmin_headers).json()
+        assert relue["numero"] == emise["numero"]
+
+    def test_une_facture_emise_est_immuable(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id,
+            emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
+        )
+        url = f"/factures/{facture['_id']}"
+        assert client.post(f"{url}/emettre", headers=superadmin_headers).status_code == 200
+
+        assert client.post(f"{url}/emettre", headers=superadmin_headers).status_code == 409
+        assert client.patch(url, json={"mention_tva": "x"}, headers=superadmin_headers).status_code == 409
+        assert client.delete(url, headers=superadmin_headers).status_code == 409
+
+    def test_les_numeros_se_suivent(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        sequences = []
+        for _ in range(2):
+            facture = creer_brouillon(
+                client, superadmin_headers, doc_tracker, client_id,
+                emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
+            )
+            reponse = client.post(f"/factures/{facture['_id']}/emettre", headers=superadmin_headers)
+            assert reponse.status_code == 200, reponse.text
+            sequences.append(int(reponse.json()["numero"].split("-")[-1]))
+
+        assert sequences[1] == sequences[0] + 1
+
+    def test_le_snapshot_ne_change_pas_quand_l_organisme_est_modifie(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id,
+            emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
+        )
+        url = f"/factures/{facture['_id']}"
+        assert client.post(f"{url}/emettre", headers=superadmin_headers).status_code == 200
+
+        modification = client.put(
+            f"/organismes/{emetteur_id}", json={"ville": "Ville modifiée"}, headers=superadmin_headers
+        )
+        assert modification.status_code == 200
+
+        relue = client.get(url, headers=superadmin_headers).json()
+        assert relue["emetteur"]["ville"] == "Rennes"
+
+    def test_roles_et_perimetre_pour_l_emission(
+        self, client, admin_headers, formateur_headers, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id,
+            emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
+        )
+        url = f"/factures/{facture['_id']}/emettre"
+
+        # Le brouillon appartient à un autre organisme que celui de l'Admin de test
+        assert client.post(url, headers=admin_headers).status_code == 404
+        assert client.post(url, headers=formateur_headers).status_code == 403
+        assert client.post(url).status_code == 401

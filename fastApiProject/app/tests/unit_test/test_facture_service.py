@@ -6,6 +6,7 @@ des versions en mémoire, et ServiceBase.__init__ est neutralisé (il ouvrirait 
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 from app.core.exceptions import (
@@ -16,6 +17,7 @@ from app.core.exceptions import (
 from app.models.facture_model import (
     INDEMNITE_RECOUVREMENT_DEFAUT_CENTS,
     FactureCreate,
+    FactureDisplay,
     FactureUpdate,
     StatutFacture,
 )
@@ -23,6 +25,7 @@ from app.services.base import ServiceBase
 from app.services.facture_service import FactureService
 from bson import ObjectId
 from fastapi import HTTPException
+from pymongo.errors import ConfigurationError, OperationFailure
 
 
 class FakeFactureCRUD:
@@ -31,13 +34,16 @@ class FakeFactureCRUD:
     def __init__(self):
         self.docs = {}
         self.simuler_changement_d_etat = False
+        self.sessions_de_lecture = []
+        self.sessions_d_emission = []
 
     def create_brouillon(self, document):
         document["_id"] = ObjectId()
         self.docs[document["_id"]] = dict(document)
         return dict(document)
 
-    def get_facture(self, facture_oid):
+    def get_facture(self, facture_oid, session=None):
+        self.sessions_de_lecture.append(session)
         document = self.docs.get(facture_oid)
         if document is None:
             return None
@@ -73,6 +79,16 @@ class FakeFactureCRUD:
         del self.docs[facture_oid]
         return True
 
+    def emettre_brouillon(self, facture_oid, champs, session=None):
+        self.sessions_d_emission.append(session)
+        if self.simuler_changement_d_etat:
+            return False
+        document = self.docs.get(facture_oid)
+        if document is None or document.get("statut") != "brouillon":
+            return False
+        document.update(champs)
+        return True
+
 
 class FakeOrganismeCRUD:
     def __init__(self):
@@ -90,6 +106,57 @@ class FakeOrganismeCRUD:
         if organisme is None:
             return None
         return dict(organisme)
+
+
+class FakeCounterCRUD:
+    def __init__(self, journal=None):
+        self.valeurs = {}
+        self.sessions = []
+        self.existants = set()
+        self.journal = journal if journal is not None else []
+
+    def ensure_exists(self, cle):
+        self.journal.append(f"ensure:{cle}")
+        self.existants.add(cle)
+
+    def next_value(self, cle, session=None):
+        self.journal.append(f"next:{cle}")
+        self.sessions.append(session)
+        self.valeurs[cle] = self.valeurs.get(cle, 0) + 1
+        return self.valeurs[cle]
+
+    def get_value(self, cle):
+        return self.valeurs.get(cle, 0)
+
+
+class FakeSession:
+    def __init__(self, client):
+        self.client = client
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, type_erreur, erreur, trace):
+        return False
+
+    def with_transaction(self, callback, **options):
+        self.client.options_de_transaction.append(options)
+        if self.client.erreur_a_la_transaction is not None:
+            raise self.client.erreur_a_la_transaction
+        return callback(self)
+
+
+class FakeClient:
+    def __init__(self, journal=None):
+        self.options_de_transaction = []
+        self.erreur_a_la_transaction = None
+        self.derniere_session = None
+        self.journal = journal if journal is not None else []
+
+    def start_session(self):
+        self.journal.append("start_session")
+        self.derniere_session = FakeSession(self)
+        return self.derniere_session
 
 
 def utilisateur(roles, organism_id=None, email="utilisateur@test.local"):
@@ -116,13 +183,21 @@ def decor(monkeypatch):
     monkeypatch.setattr(ServiceBase, "__init__", lambda self: None)
     crud = FakeFactureCRUD()
     organismes = FakeOrganismeCRUD()
+    journal = []
+    compteur = FakeCounterCRUD(journal)
+    client_mongo = FakeClient(journal)
     org_a = organismes.ajouter()
     org_b = organismes.ajouter()
     org_c = organismes.ajouter()
+    service = FactureService(crud=crud, organisme_crud=organismes, counter_crud=compteur)
+    service.client = client_mongo
     return SimpleNamespace(
-        service=FactureService(crud=crud, organisme_crud=organismes),
+        service=service,
         crud=crud,
         organismes=organismes,
+        compteur=compteur,
+        client_mongo=client_mongo,
+        journal=journal,
         org_a=org_a,
         org_b=org_b,
         org_c=org_c,
@@ -513,3 +588,310 @@ def test_conflit_si_le_statut_change_pendant_la_suppression(decor):
     with pytest.raises(AppException) as erreur:
         decor.service.delete_brouillon(cree["_id"], decor.admin_a)
     assert erreur.value.status_code == 409
+
+
+# ---------- émission ----------
+
+PARIS = ZoneInfo("Europe/Paris")
+
+
+def fixer_la_date(monkeypatch, annee=2026, mois=10, jour=1, heure=10, minute=0):
+    maintenant = datetime(annee, mois, jour, heure, minute, tzinfo=PARIS)
+    monkeypatch.setattr("app.services.facture_service.now_paris", lambda: maintenant)
+
+
+def completer_les_organismes(decor):
+    decor.organismes.organismes[decor.org_a].update({
+        "nom": "Ecole Emettrice",
+        "adresse": "1 rue des Ecoles",
+        "code_postal": "35000",
+        "ville": "Rennes",
+        "contact": "contact@ecole.test",
+        "org_code": "ECOLE",
+        "siren": "443061841",
+        "siret": "44306184100047",
+        "forme_juridique": "SAS",
+        "tva_intracom": "FR00443061841",
+        "iban": "FR7630006000011234567890189",
+        "bic": "AGRIFRPP",
+        "numero_declaration_activite": "11750000000",
+        "admin_ids": ["ne-doit-pas-etre-copie"],
+    })
+    decor.organismes.organismes[decor.org_b].update({
+        "nom": "Centre Client",
+        "adresse": "2 avenue du Centre",
+        "code_postal": "44000",
+        "ville": "Nantes",
+        "contact": "contact@centre.test",
+        "siren": "552032534",
+        "iban": "FR7630006000011234567890189",
+        "bic": "AGRIFRPP",
+    })
+
+
+def creer_brouillon_pret(decor, **surcharges):
+    contenu = {
+        "date_prestation": "2026-09-15",
+        "date_echeance": "2026-10-31",
+        "conditions_paiement": "Paiement à 30 jours",
+        "taux_penalites_retard_bp": 1500,
+    }
+    contenu.update(surcharges)
+    return decor.service.create_brouillon(donnees(decor.org_b, **contenu), decor.admin_a)
+
+
+@pytest.fixture
+def emission(decor, monkeypatch):
+    fixer_la_date(monkeypatch)
+    completer_les_organismes(decor)
+    return decor
+
+
+def test_emission_nominale(emission):
+    brouillon = creer_brouillon_pret(emission)
+
+    resultat = emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    assert resultat["statut"] == "emise"
+    assert resultat["numero"] == "F-2026-001"
+    assert resultat["date_emission"] == "2026-10-01"
+    assert resultat["emise_par"] == "admin.a@test.local"
+    assert resultat["emise_at"] is not None
+    assert resultat["total_ttc_cents"] == 7196
+
+
+def test_le_resultat_est_valide_par_le_modele_d_affichage(emission):
+    brouillon = creer_brouillon_pret(emission)
+    resultat = emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    affichage = FactureDisplay(**resultat)
+
+    assert affichage.numero == "F-2026-001"
+    assert affichage.emetteur.siren == "443061841"
+    assert affichage.client.siren == "552032534"
+
+
+def test_les_snapshots_sont_figes_dans_la_facture(emission):
+    brouillon = creer_brouillon_pret(emission)
+    resultat = emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    emetteur = resultat["emetteur"]
+    client = resultat["client"]
+
+    assert emetteur["organism_id"] == emission.org_a
+    assert emetteur["iban"] == "FR7630006000011234567890189"
+    assert emetteur["numero_declaration_activite"] == "11750000000"
+    assert "admin_ids" not in emetteur
+    assert client["organism_id"] == emission.org_b
+    assert client["nom"] == "Centre Client"
+    assert "iban" not in client
+    assert "bic" not in client
+
+    # Les références vivantes restent présentes à côté des snapshots
+    assert resultat["emetteur_id"] == emission.org_a
+    assert resultat["client_id"] == emission.org_b
+
+
+def test_modifier_l_organisme_apres_l_emission_ne_change_pas_la_facture(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    emission.organismes.organismes[emission.org_a]["ville"] = "Nouvelle ville"
+    relue = emission.service.get_facture(brouillon["_id"], emission.admin_a)
+
+    assert relue["emetteur"]["ville"] == "Rennes"
+
+
+def test_les_numeros_se_suivent(emission):
+    premiere = emission.service.emettre(creer_brouillon_pret(emission)["_id"], emission.admin_a)
+    seconde = emission.service.emettre(creer_brouillon_pret(emission)["_id"], emission.admin_a)
+
+    assert premiere["numero"] == "F-2026-001"
+    assert seconde["numero"] == "F-2026-002"
+
+
+def test_l_annee_du_numero_est_celle_de_la_date_d_emission_a_paris(decor, monkeypatch):
+    completer_les_organismes(decor)
+
+    fixer_la_date(monkeypatch, 2026, 12, 31, 23, 30)
+    premiere = decor.service.emettre(
+        creer_brouillon_pret(decor, date_echeance="2027-01-31")["_id"], decor.admin_a
+    )
+
+    # 00h30 à Paris le 1er janvier : nouvelle année, nouvelle séquence
+    fixer_la_date(monkeypatch, 2027, 1, 1, 0, 30)
+    seconde = decor.service.emettre(
+        creer_brouillon_pret(decor, date_echeance="2027-01-31")["_id"], decor.admin_a
+    )
+
+    assert premiere["numero"] == "F-2026-001"
+    assert seconde["numero"] == "F-2027-001"
+    assert seconde["date_emission"] == "2027-01-01"
+
+
+def test_l_emission_utilise_la_transaction_pour_tout(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    session = emission.client_mongo.derniere_session
+    assert session is not None
+    assert emission.compteur.sessions == [session]
+    assert emission.crud.sessions_d_emission == [session]
+    assert session in emission.crud.sessions_de_lecture
+
+    options = emission.client_mongo.options_de_transaction[0]
+    assert options["write_concern"].document == {"w": "majority"}
+
+
+def test_champs_manquants_listes_en_une_seule_erreur_sans_rien_consommer(emission):
+    emission.organismes.organismes[emission.org_a]["siren"] = ""
+    emission.organismes.organismes[emission.org_b]["ville"] = ""
+    brouillon = creer_brouillon_pret(emission)
+    incomplet = emission.service.update_brouillon(
+        brouillon["_id"],
+        FactureUpdate(date_echeance=None, conditions_paiement=None),
+        emission.admin_a,
+    )
+
+    with pytest.raises(ValidationException) as erreur:
+        emission.service.emettre(incomplet["_id"], emission.admin_a)
+
+    message = erreur.value.message
+    assert "Organisme émetteur : SIREN manquant" in message
+    assert "Client : ville manquant" in message
+    assert "date d'échéance manquante" in message
+    assert "conditions de paiement manquantes" in message
+    assert "SuperAdmin" in message
+
+    assert emission.compteur.valeurs == {}
+    assert emission.crud.docs[ObjectId(incomplet["_id"])]["statut"] == "brouillon"
+    assert emission.crud.docs[ObjectId(incomplet["_id"])]["numero"] is None
+
+
+def test_le_message_ne_renvoie_au_superadmin_que_pour_un_probleme_d_organisme(emission):
+    brouillon = creer_brouillon_pret(emission)
+    incomplet = emission.service.update_brouillon(
+        brouillon["_id"], FactureUpdate(conditions_paiement=None), emission.admin_a
+    )
+
+    with pytest.raises(ValidationException) as erreur:
+        emission.service.emettre(incomplet["_id"], emission.admin_a)
+
+    assert "conditions de paiement manquantes" in erreur.value.message
+    assert "SuperAdmin" not in erreur.value.message
+
+
+def test_une_facture_deja_emise_ne_peut_pas_l_etre_une_seconde_fois(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    assert erreur.value.status_code == 409
+    assert emission.compteur.valeurs == {"facture-2026": 1}
+
+
+def test_une_facture_emise_n_est_plus_modifiable_ni_supprimable(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.update_brouillon(
+            brouillon["_id"], FactureUpdate(date_echeance="2026-12-31"), emission.admin_a
+        )
+    assert erreur.value.status_code == 409
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.delete_brouillon(brouillon["_id"], emission.admin_a)
+    assert erreur.value.status_code == 409
+
+
+def test_emission_hors_perimetre_est_introuvable(emission):
+    brouillon = creer_brouillon_pret(emission)
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.emettre(brouillon["_id"], emission.admin_b)
+
+    assert erreur.value.status_code == 404
+    assert emission.compteur.valeurs == {}
+
+
+def test_le_superadmin_peut_emettre_n_importe_quelle_facture(emission):
+    brouillon = creer_brouillon_pret(emission)
+    resultat = emission.service.emettre(brouillon["_id"], emission.super_admin)
+
+    assert resultat["numero"] == "F-2026-001"
+    assert resultat["emise_par"] == "super@test.local"
+
+
+def test_un_utilisateur_sans_organisme_ne_peut_pas_emettre(emission):
+    brouillon = creer_brouillon_pret(emission)
+    with pytest.raises(AuthorizationException):
+        emission.service.emettre(brouillon["_id"], utilisateur(["Admin"], None))
+
+
+def test_facture_inexistante_ou_identifiant_mal_forme(emission):
+    with pytest.raises(AppException) as erreur:
+        emission.service.emettre(str(ObjectId()), emission.admin_a)
+    assert erreur.value.status_code == 404
+
+    with pytest.raises(HTTPException) as erreur_id:
+        emission.service.emettre("pas-un-id", emission.admin_a)
+    assert erreur_id.value.status_code == 400
+
+
+def test_conflit_si_le_brouillon_change_d_etat_pendant_l_emission(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.crud.simuler_changement_d_etat = True
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    assert erreur.value.status_code == 409
+
+
+def test_sans_transactions_l_emission_echoue_au_lieu_de_continuer(emission):
+    brouillon = creer_brouillon_pret(emission)
+
+    emission.client_mongo.erreur_a_la_transaction = OperationFailure(
+        "Transaction numbers are only allowed on a replica set member or mongos", code=20
+    )
+    with pytest.raises(AppException) as erreur:
+        emission.service.emettre(brouillon["_id"], emission.admin_a)
+    assert erreur.value.status_code == 503
+
+    emission.client_mongo.erreur_a_la_transaction = ConfigurationError("sessions non supportées")
+    with pytest.raises(AppException) as erreur_config:
+        emission.service.emettre(brouillon["_id"], emission.admin_a)
+    assert erreur_config.value.status_code == 503
+
+    assert emission.crud.docs[ObjectId(brouillon["_id"])]["statut"] == "brouillon"
+
+
+def test_une_autre_erreur_mongodb_n_est_pas_masquee(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.client_mongo.erreur_a_la_transaction = OperationFailure("autre problème", code=1)
+
+    with pytest.raises(OperationFailure):
+        emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+
+def test_les_compteurs_sont_crees_avant_le_debut_de_la_transaction(emission):
+    """Non-régression : un compteur créé pendant la transaction serait invisible dans son
+    instantané, et la première émission de l'année échouerait ('Compteur introuvable')."""
+    brouillon = creer_brouillon_pret(emission)
+    emission.journal.clear()
+
+    emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    assert emission.journal.index("ensure:facture-2026") < emission.journal.index("start_session")
+    assert emission.journal.index("ensure:facture-2027") < emission.journal.index("start_session")
+    assert emission.journal.index("start_session") < emission.journal.index("next:facture-2026")
+
+
+def test_le_compteur_de_l_annee_suivante_est_aussi_prepare_pour_le_passage_de_minuit(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+    assert emission.compteur.existants == {"facture-2026", "facture-2027"}

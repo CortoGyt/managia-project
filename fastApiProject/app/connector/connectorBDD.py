@@ -259,6 +259,7 @@ class MongoAccess:
             self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.organismes_collection.create_index("name", unique=True, sparse=True)
             self.preference_collection.create_index([("organism_id", 1)], unique=True)
+            self.facture_collection.create_index("numero", unique=True, partialFilterExpression={"numero": {"$type": "string"}})
             logger.info("Index synchronisés.")
         except PyMongoError as e:
             logger.error(f"Échec de la synchronisation des index : {e}")

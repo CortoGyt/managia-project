@@ -33,6 +33,15 @@ class CounterCRUD(BaseCRUD):
                 if tentative == NB_TENTATIVES_MAX - 1:
                     raise
 
+    def ensure_exists(self, cle: str) -> None:
+        """Crée le compteur à 0 s'il n'existe pas, HORS transaction.
+
+        À appeler AVANT de démarrer une transaction qui utilisera ce compteur. Une transaction
+        lit un instantané de la base pris à sa première opération : un compteur créé après
+        cet instantané reste invisible à l'intérieur de la transaction.
+        """
+        self._assurer_compteur(cle)
+
     def next_value(self, cle: str, session=None) -> int:
         """Incrémente le compteur de façon atomique et renvoie la nouvelle valeur (1, 2, 3...)."""
         self._assurer_compteur(cle)

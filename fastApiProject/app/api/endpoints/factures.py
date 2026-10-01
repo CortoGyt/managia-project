@@ -36,6 +36,25 @@ def create_facture_brouillon(
     return facture_service.create_brouillon(facture_data, current_user)
 
 
+@router.post("/{facture_id}/emettre", response_model=FactureDisplay)
+def emettre_facture(
+    facture_id: str,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Émet un brouillon : attribue le numéro (F-AAAA-001), fige les informations de l'émetteur
+    et du client, et passe la facture à l'état émise. Une facture émise n'est plus modifiable.
+
+    VÉRIFICATIONS : si des informations manquent (organisme émetteur ou client, dates, conditions
+    de paiement, mentions de TVA...), l'erreur 400 les liste toutes en une fois.
+    Le brouillon reste inchangé et aucun numéro n'est consommé.
+
+    ERREURS : 404 (hors de votre organisme), 409 (la facture n'est plus un brouillon),
+    503 (base de données sans transactions).
+    """
+    return facture_service.emettre(facture_id, current_user)
+
+
 @router.get("/", response_model=list[FactureDisplay])
 def list_factures(
     statut: StatutFacture | None = None,

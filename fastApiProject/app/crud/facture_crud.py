@@ -21,9 +21,12 @@ class FactureCRUD(BaseCRUD):
         """Insère un brouillon et lui attache l'_id généré."""
         return self._insert(document)
 
-    def get_facture(self, facture_oid: ObjectId) -> dict | None:
-        """Renvoie une facture par son _id (ObjectId), ou None."""
-        return self.db.find_one({"_id": facture_oid})
+    def get_facture(self, facture_oid: ObjectId, session=None) -> dict | None:
+        """Renvoie une facture par son _id (ObjectId), ou None.
+
+        Avec une session, la lecture se fait dans la transaction en cours.
+        """
+        return self.db.find_one({"_id": facture_oid}, session=session)
 
     def list_factures(self, query: dict, skip: int = 0, limit: int = 50) -> list:
         """Renvoie les factures correspondant à la requête, les plus récentes d'abord."""
@@ -47,3 +50,16 @@ class FactureCRUD(BaseCRUD):
             {"_id": facture_oid, "statut": StatutFacture.BROUILLON.value}
         )
         return resultat.deleted_count == 1
+
+    def emettre_brouillon(self, facture_oid: ObjectId, champs: dict, session=None) -> bool:
+        """Passe un brouillon à l'état émis ($set des champs d'émission), dans la transaction
+        de la session. Ne s'applique que si la facture est encore un brouillon.
+
+        Renvoie True si la facture a été trouvée à l'état de brouillon.
+        """
+        resultat = self.db.update_one(
+            {"_id": facture_oid, "statut": StatutFacture.BROUILLON.value},
+            {"$set": champs},
+            session=session,
+        )
+        return resultat.matched_count == 1
