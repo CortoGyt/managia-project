@@ -374,3 +374,210 @@ class TestOrganismeCRUD:
         """Vérifie la bonne gestion d'erreur pour un corps JSON vide."""
         response = client.post("/organismes/", json={}, headers=superadmin_headers)
         assert response.status_code in [422, 400]
+
+    # --- TESTS INFOS LEGALES ---
+
+    def test_create_organisme_with_valid_legal_fields_normalized(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Test 1 : Création avec champs légaux valides, normalisation (espaces ôtés)."""
+        org_data = {
+            "nom": f"Org_Legal_1_{id(self)}",
+            "adresse": "1 Legal Street",
+            "ville": "Paris",
+            "code_postal": "75001",
+            "contact": "legal1@test.com",
+            "org_code": f"LEGAL1{id(self)%1000}",
+            "siren": "443 061 841",  # Avec espaces
+            "siret": "44306184100047",
+            "tva_intracom": "FR00443061841",
+            "iban": "FR76 3000 6000 0112 3456 7890 189",  # Avec espaces
+            "bic": "AGRIFRPP",
+            "pays": "FR"
+        }
+
+        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert response.status_code in [200, 201]
+
+        data = response.json()
+        org_id = data.get("_id") or data.get("id")
+        doc_tracker.track("organismes", org_id)
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
+
+        # Vérif lecture : champs légaux présents et normalisés
+        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        assert get_response.status_code == 200
+        get_data = get_response.json()
+        assert get_data.get("siren") == "443061841"  # Espaces supprimés
+        assert get_data.get("siret") == "44306184100047"
+        assert get_data.get("tva_intracom") == "FR00443061841"
+        assert get_data.get("iban") == "FR7630006000011234567890189"  # Espaces supprimés
+        assert get_data.get("bic") == "AGRIFRPP"
+        assert get_data.get("pays") == "FR"
+
+    def test_create_organisme_without_legal_fields_defaults_to_fr(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Test 2 : Création sans champs légaux, pays défaut FR."""
+        org_data = {
+            "nom": f"Org_NoLegal_{id(self)}",
+            "adresse": "2 NoLegal Street",
+            "ville": "Lyon",
+            "code_postal": "69001",
+            "contact": "nolegal@test.com",
+            "org_code": f"NOLEGAL{id(self)%1000}"
+        }
+
+        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert response.status_code in [200, 201]
+
+        data = response.json()
+        org_id = data.get("_id") or data.get("id")
+        doc_tracker.track("organismes", org_id)
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
+
+        # Vérif lecture : pays = FR, autres légaux absent/None
+        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        assert get_response.status_code == 200
+        get_data = get_response.json()
+        assert get_data.get("pays") == "FR"
+        # Autres champs légaux absent ou None
+        assert get_data.get("siren") is None or get_data.get("siren") == ""
+        assert get_data.get("iban") is None or get_data.get("iban") == ""
+
+    def test_create_organisme_with_invalid_siren_rejected(self, client, superadmin_headers):
+        """Test 3 : Création avec SIREN invalide, 422."""
+        org_data = {
+            "nom": f"Org_BadSIREN_{id(self)}",
+            "adresse": "3 BadSIREN Street",
+            "ville": "Marseille",
+            "code_postal": "13001",
+            "contact": "badsiren@test.com",
+            "org_code": f"BADSIREN{id(self)%1000}",
+            "siren": "123456789"  # Invalide
+        }
+
+        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert response.status_code == 422
+
+    def test_create_organisme_with_invalid_iban_rejected(self, client, superadmin_headers):
+        """Test 4 : Création avec IBAN invalide, 422."""
+        org_data = {
+            "nom": f"Org_BadIBAN_{id(self)}",
+            "adresse": "4 BadIBAN Street",
+            "ville": "Toulouse",
+            "code_postal": "31000",
+            "contact": "badiban@test.com",
+            "org_code": f"BADIBAN{id(self)%1000}",
+            "iban": "FR7630006000011234567890188"  # Invalide (checksum)
+        }
+
+        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert response.status_code == 422
+
+    def test_update_organisme_preserves_legal_fields_on_other_update(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Test 5 : PUT modifier ville seul, champs légaux (siren, bic, pays) inchangés."""
+        # Création avec siren, bic, pays="BE"
+        org_data = {
+            "nom": f"Org_Preserve_{id(self)}",
+            "adresse": "5 Preserve Street",
+            "ville": "Bruxelles",
+            "code_postal": "1000",
+            "contact": "preserve@test.com",
+            "org_code": f"PRESERVE{id(self)%1000}",
+            "siren": "443061841",
+            "bic": "AGRIFRPP",
+            "pays": "BE"
+        }
+
+        create_response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert create_response.status_code in [200, 201]
+
+        org_id = create_response.json().get("_id") or create_response.json().get("id")
+        doc_tracker.track("organismes", org_id)
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
+
+        # PUT : modifier ville seulement
+        update_data = {"ville": "Anvers"}
+        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        assert update_response.status_code == 200
+
+        # Vérif lecture : ville changée, siren, bic, pays inchangés
+        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        assert get_response.status_code == 200
+        get_data = get_response.json()
+        assert get_data.get("ville") == "Anvers"
+        assert get_data.get("siren") == "443061841"
+        assert get_data.get("bic") == "AGRIFRPP"
+        assert get_data.get("pays") == "BE"
+
+    def test_update_organisme_adds_legal_fields(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Test 6 : PUT ajouter champs légaux (siren, iban, pays) sur organisme existant."""
+        # Création sans champs légaux
+        org_data = {
+            "nom": f"Org_AddLegal_{id(self)}",
+            "adresse": "6 AddLegal Street",
+            "ville": "Nice",
+            "code_postal": "06000",
+            "contact": "addlegal@test.com",
+            "org_code": f"ADDLEGAL{id(self)%1000}"
+        }
+
+        create_response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert create_response.status_code in [200, 201]
+
+        org_id = create_response.json().get("_id") or create_response.json().get("id")
+        doc_tracker.track("organismes", org_id)
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
+
+        # PUT : ajouter siren, iban, pays
+        update_data = {
+            "siren": "443061841",
+            "iban": "FR7630006000011234567890189",
+            "pays": "FR"
+        }
+        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        assert update_response.status_code == 200
+
+        # Vérif lecture : champs légaux présents
+        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        assert get_response.status_code == 200
+        get_data = get_response.json()
+        assert get_data.get("siren") == "443061841"
+        assert get_data.get("iban") == "FR7630006000011234567890189"
+        assert get_data.get("pays") == "FR"
+
+    def test_update_organisme_with_invalid_siren_rejected(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Test 8 : PUT avec SIREN invalide, 422."""
+        # Création basique
+        org_data = {
+            "nom": f"Org_InvalidSIREN_{id(self)}",
+            "adresse": "8 InvalidSIREN Street",
+            "ville": "Nantes",
+            "code_postal": "44000",
+            "contact": "invalidsiren@test.com",
+            "org_code": f"INVSIREN{id(self)%1000}"
+        }
+
+        create_response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        assert create_response.status_code in [200, 201]
+
+        org_id = create_response.json().get("_id") or create_response.json().get("id")
+        doc_tracker.track("organismes", org_id)
+        org_id_obj = to_object_id(org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
+        if pref:
+            doc_tracker.track("preference", pref["_id"])
+
+        # PUT : SIREN invalide
+        update_data = {"siren": "123456789"}
+        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        assert update_response.status_code == 422

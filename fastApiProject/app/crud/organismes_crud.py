@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 import bson
 from app.crud.base_crud import BaseCRUD
+from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
 from app.models.organismes_model import OrganismeUpdate
 from pymongo.results import DeleteResult
 
@@ -29,6 +30,17 @@ class OrganismeCRUD(BaseCRUD):
             "org_code": org_data["org_code"],
             "created_at": datetime.now(timezone.utc)
         }
+
+        # Copie les champs infos légales si présents et non None
+        for champ in CHAMPS_INFOS_LEGALES:
+            valeur = org_data.get(champ)
+            if valeur is not None:
+                document[champ] = valeur
+
+        # Défaut pays = FR si absent
+        if "pays" not in document:
+            document["pays"] = "FR"
+
         inserted = self._insert(document)
         return self._convert_id(inserted)
 

@@ -10,6 +10,7 @@ from app.models.admin_assignment_model import (
     AdminDisplay,
 )
 from app.models.group_model import GroupCreate, GroupDisplay
+from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
 from app.models.organismes_model import OrganismeCreate, OrganismeUpdate
 from app.models.users_model import UserDisplay
 from app.services.group_service import GroupService
@@ -77,6 +78,12 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             "contact": org_create.contact,
             "org_code": org_create.org_code
         }
+
+        # Copie les champs infos légales du modèle de requête si présents et non None
+        for champ in CHAMPS_INFOS_LEGALES:
+            valeur = getattr(org_create, champ, None)
+            if valeur is not None:
+                org_data[champ] = valeur
 
         result = organisme_service.create_organisme(org_data)
         org_id = result.get("_id")

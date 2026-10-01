@@ -1,10 +1,11 @@
 from datetime import datetime
 
 from app.models.admin_assignment_model import AdminAssignment
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from app.models.infos_legales_model import InfosLegalesOrganisme
+from pydantic import ConfigDict, EmailStr, Field
 
 
-class Organisme(BaseModel):
+class Organisme(InfosLegalesOrganisme):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = Field(default=None, alias="_id")
@@ -22,7 +23,7 @@ class Organisme(BaseModel):
     primary_admin_id: str | None = Field(default=None, description="ObjectId de l'administrateur principal pour cet organisme")
 
 
-class OrganismeCreate(BaseModel):
+class OrganismeCreate(InfosLegalesOrganisme):
     """Création d'un organisme avec affectation optionnelle d'un administrateur."""
     model_config = ConfigDict(populate_by_name=True)
 
@@ -38,7 +39,7 @@ class OrganismeCreate(BaseModel):
     admin_assignment: AdminAssignment | None = Field(default=None, description="Configuration d'affectation d'administrateur optionnelle")
 
 
-class OrganismeUpdate(BaseModel):
+class OrganismeUpdate(InfosLegalesOrganisme):
     model_config = ConfigDict(extra="forbid")
 
     nom: str | None = None
