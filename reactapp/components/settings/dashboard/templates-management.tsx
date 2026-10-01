@@ -208,7 +208,7 @@ const TemplatesManagement: React.FC = () => {
             <SheetTrigger asChild>
               <Button className="bg-green-600 text-white">+ Créer un Template</Button>
             </SheetTrigger>
-            <SheetContent>
+            <SheetContent className="flex h-full flex-col overflow-hidden">
               <SheetHeader>
                 <SheetTitle>Créer un nouveau template</SheetTitle>
               </SheetHeader>
@@ -277,7 +277,7 @@ const TemplatesManagement: React.FC = () => {
                       Créer une session
                     </Button>
                   </SheetTrigger>
-                  <SheetContent>
+                  <SheetContent className="flex h-full flex-col overflow-hidden">
                     <SheetHeader>
                       <SheetTitle>Créer une session depuis un template</SheetTitle>
                     </SheetHeader>
@@ -307,7 +307,7 @@ const TemplatesManagement: React.FC = () => {
                           Éditer
                         </Button>
                       </SheetTrigger>
-                      <SheetContent>
+                      <SheetContent className="flex h-full flex-col overflow-hidden">
                         <SheetHeader>
                           <SheetTitle>Éditer template</SheetTitle>
                         </SheetHeader>
@@ -442,7 +442,8 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+    <form onSubmit={handleSubmit} className="mt-4 flex flex-1 min-h-0 flex-col">
+      <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1">
       {isSuperAdmin && !defaultScopedOrgId && (
         <div>
           <label className="block text-sm font-semibold mb-1">Organisme (template global)</label>
@@ -526,7 +527,10 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
         {errors.startTime && <p className="text-red-500 text-sm">{errors.startTime}</p>}
       </div>
 
-      <div className="flex gap-2 pt-4">
+      </div>
+
+      <div className="mt-4 border-t bg-background pt-4">
+        <div className="flex gap-2">
         <button
           type="submit"
           className="flex-1 bg-amber-600 text-white rounded px-4 py-2 hover:bg-amber-700"
@@ -540,6 +544,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
         >
           Annuler
         </button>
+        </div>
       </div>
     </form>
   );
@@ -600,7 +605,8 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+    <form onSubmit={handleSubmit} className="mt-4 flex flex-1 min-h-0 flex-col">
+      <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1">
       <div>
         <label className="block text-sm font-semibold mb-1">Nom du template</label>
         <input
@@ -683,7 +689,10 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
         </div>
       </div>
 
-      <div className="flex gap-2 pt-4">
+      </div>
+
+      <div className="mt-4 border-t bg-background pt-4">
+        <div className="flex gap-2">
         <button
           type="submit"
           className="flex-1 bg-green-600 text-white rounded px-4 py-2 hover:bg-green-700"
@@ -697,6 +706,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
         >
           Annuler
         </button>
+        </div>
       </div>
     </form>
   );
