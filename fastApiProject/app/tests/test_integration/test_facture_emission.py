@@ -8,6 +8,7 @@ Le compteur de l'année est partagé : les tests raisonnent sur sa variation, ja
 valeur absolue.
 """
 
+import hashlib
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,7 @@ import pytest
 from app.core.exceptions import AppException
 from app.crud.counter_crud import CounterCRUD
 from app.models.facture_model import FactureCreate
+from app.services import facture_service as module_facture_service
 from app.services.facture_service import FactureService
 from app.utils.facture.numerotation import analyser_numero, cle_compteur
 from app.utils.timezone_utils import now_paris
@@ -67,6 +69,8 @@ def decor(mongo_access, doc_tracker):
         email="integration.superadmin@test.local", roles=["SuperAdmin"], organism_id=None
     )
 
+    factures_creees = []
+
     def creer_brouillon(date_echeance="2099-12-31"):
         brouillon = service.create_brouillon(
             FactureCreate(
@@ -86,18 +90,25 @@ def decor(mongo_access, doc_tracker):
             super_admin,
         )
         doc_tracker.track("facture", ObjectId(brouillon["_id"]))
+        factures_creees.append(brouillon["_id"])
         return brouillon["_id"]
 
     def valeur_du_compteur():
         return compteur.get_value(cle_compteur("facture", now_paris().year))
 
-    return SimpleNamespace(
+    yield SimpleNamespace(
         service=service,
         super_admin=super_admin,
         creer_brouillon=creer_brouillon,
         valeur_du_compteur=valeur_du_compteur,
         mongo_access=mongo_access,
+        pdf_crud=service.pdf_crud,
     )
+
+    # Les émissions archivent un PDF dans GridFS : on supprime ceux de CE test
+    for facture_id in factures_creees:
+        for fichier in service.pdf_crud.fs.find({"metadata.facture_id": facture_id}):
+            service.pdf_crud.fs.delete(fichier._id)
 
 
 def _emettre_en_parallele(service, identifiants, utilisateur):
@@ -285,3 +296,98 @@ class TestPreparationDesCompteurs:
             assert compteur.get_value(cle) == 2
         finally:
             compteur.db.delete_one({"_id": cle})
+
+
+@pytest.mark.integration
+class TestArchivagePdfIntegration:
+    """Archivage des PDF dans GridFS sur un vrai MongoDB. Ignorés si WeasyPrint est indisponible."""
+
+    @pytest.fixture(autouse=True)
+    def _weasyprint_disponible(self):
+        if module_facture_service.generer_pdf is None:
+            pytest.skip("WeasyPrint indisponible (bibliothèques système manquantes)")
+
+    def test_l_emission_archive_le_pdf_dans_gridfs(self, decor):
+        identifiant = decor.creer_brouillon()
+
+        emise = decor.service.emettre(identifiant, decor.super_admin)
+
+        document = decor.mongo_access.facture_collection.find_one({"_id": ObjectId(identifiant)})
+        octets = decor.pdf_crud.read(document["pdf_file_id"])
+        assert octets.startswith(b"%PDF")
+        assert document["pdf_sha256"] == hashlib.sha256(octets).hexdigest()
+        assert document["pdf_taille"] == len(octets)
+        assert document["pdf_gabarit_version"] >= 1
+
+        fichier = decor.pdf_crud.fs.get(document["pdf_file_id"])
+        assert fichier.metadata["facture_id"] == identifiant
+        assert fichier.metadata["numero"] == emise["numero"]
+        assert fichier.content_type == "application/pdf"
+
+    def test_les_telechargements_servent_toujours_le_meme_fichier(self, decor):
+        identifiant = decor.creer_brouillon()
+        decor.service.emettre(identifiant, decor.super_admin)
+
+        premier, nom_1 = decor.service.get_pdf(identifiant, decor.super_admin)
+        second, nom_2 = decor.service.get_pdf(identifiant, decor.super_admin)
+
+        # Un PDF régénéré contiendrait une date de création différente : l'égalité prouve qu'on sert l'archive
+        assert premier == second
+        assert nom_1 == nom_2
+        assert nom_1.startswith("facture-F-")
+
+    def test_six_premiers_telechargements_simultanes_n_archivent_qu_un_pdf(self, decor):
+        identifiant = decor.creer_brouillon()
+        decor.service.emettre(identifiant, decor.super_admin)
+
+        # On simule une génération ratée à l'émission : plus de PDF archivé
+        document = decor.mongo_access.facture_collection.find_one({"_id": ObjectId(identifiant)})
+        decor.pdf_crud.delete(document["pdf_file_id"])
+        decor.mongo_access.facture_collection.update_one(
+            {"_id": ObjectId(identifiant)},
+            {"$unset": {"pdf_file_id": "", "pdf_sha256": "", "pdf_taille": "", "pdf_gabarit_version": ""}},
+        )
+
+        with ThreadPoolExecutor(max_workers=6) as executeur:
+            futurs = []
+            for _ in range(6):
+                futurs.append(executeur.submit(decor.service.get_pdf, identifiant, decor.super_admin))
+            resultats = []
+            for futur in futurs:
+                resultats.append(futur.result()[0])
+
+        for octets in resultats:
+            assert octets == resultats[0]
+
+        fichiers = list(decor.pdf_crud.fs.find({"metadata.facture_id": identifiant}))
+        assert len(fichiers) == 1
+        document = decor.mongo_access.facture_collection.find_one({"_id": ObjectId(identifiant)})
+        assert document["pdf_file_id"] == fichiers[0]._id
+
+    def test_un_fichier_altere_dans_gridfs_n_est_jamais_servi(self, decor):
+        identifiant = decor.creer_brouillon()
+        decor.service.emettre(identifiant, decor.super_admin)
+        document = decor.mongo_access.facture_collection.find_one({"_id": ObjectId(identifiant)})
+        file_id = document["pdf_file_id"]
+
+        decor.pdf_crud.delete(file_id)
+        decor.pdf_crud.fs.put(
+            b"%PDF-1.7 contenu modifie", _id=file_id, filename="facture.pdf",
+            metadata={"facture_id": identifiant},
+        )
+
+        with pytest.raises(AppException) as erreur:
+            decor.service.get_pdf(identifiant, decor.super_admin)
+
+        assert erreur.value.status_code == 500
+
+    def test_le_pdf_d_un_brouillon_n_est_pas_archive(self, decor):
+        identifiant = decor.creer_brouillon()
+
+        octets, nom = decor.service.get_pdf(identifiant, decor.super_admin)
+
+        assert octets.startswith(b"%PDF")
+        assert nom == f"brouillon-{identifiant}.pdf"
+        assert list(decor.pdf_crud.fs.find({"metadata.facture_id": identifiant})) == []
+        document = decor.mongo_access.facture_collection.find_one({"_id": ObjectId(identifiant)})
+        assert "pdf_file_id" not in document

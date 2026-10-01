@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timezone
 
 from app.core.exceptions import (
@@ -8,6 +9,7 @@ from app.core.exceptions import (
 from app.core.logger import get_logger
 from app.crud.counter_crud import CounterCRUD
 from app.crud.facture_crud import FactureCRUD
+from app.crud.facture_pdf_crud import FacturePdfCRUD
 from app.crud.organismes_crud import OrganismeCRUD
 from app.models.facture_model import (
     INDEMNITE_RECOUVREMENT_DEFAUT_CENTS,
@@ -24,11 +26,19 @@ from app.utils.facture.emission_facture import (
     verifier_pret_pour_emission,
 )
 from app.utils.facture.facture_calculs import calculer_facture
+from app.utils.facture.facture_html import GABARIT_VERSION, construire_html_facture
 from app.utils.facture.numerotation import cle_compteur, formater_numero
 from app.utils.timezone_utils import now_paris
 from fastapi import status
-from pymongo.errors import ConfigurationError, OperationFailure
+from pymongo.errors import ConfigurationError, OperationFailure, PyMongoError
 from pymongo.write_concern import WriteConcern
+
+try:
+    from app.utils.facture.facture_pdf import generer_pdf
+except (ImportError, OSError):
+    # Bibliothèques système de WeasyPrint absentes : l'application démarre quand même, seules la
+    # génération et le téléchargement des PDF sont indisponibles (503), pas l'émission.
+    generer_pdf = None
 
 logger = get_logger(__name__)
 
@@ -64,11 +74,13 @@ class FactureService(ServiceBase):
         crud: FactureCRUD | None = None,
         organisme_crud: OrganismeCRUD | None = None,
         counter_crud: CounterCRUD | None = None,
+        pdf_crud: FacturePdfCRUD | None = None,
     ):
         super().__init__()
         self.crud = crud if crud is not None else FactureCRUD()
         self.organisme_crud = organisme_crud if organisme_crud is not None else OrganismeCRUD()
         self.counter_crud = counter_crud if counter_crud is not None else CounterCRUD()
+        self.pdf_crud = pdf_crud if pdf_crud is not None else FacturePdfCRUD()
 
     # ------------------------------------------------------------------
     # Périmètre et chargements
@@ -366,6 +378,7 @@ class FactureService(ServiceBase):
             raise
 
         logger.info(f"Facture {numero} émise ({facture_id}) par {current_user.email}")
+        self._archiver_apres_emission(facture_oid)
         return self._serialize_doc(self.crud.get_facture(facture_oid))
 
     def _preparer_les_compteurs(self) -> None:
@@ -386,6 +399,120 @@ class FactureService(ServiceBase):
             status.HTTP_503_SERVICE_UNAVAILABLE,
             log_details=f"Transactions MongoDB indisponibles : {erreur}",
         )
+
+    # ------------------------------------------------------------------
+    # PDF
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _nom_de_fichier(prefixe: str, valeur) -> str:
+        """Nom de fichier sûr : seuls les lettres, chiffres, tirets et soulignés sont conservés."""
+        brut = f"{prefixe}-{valeur}"
+        nettoye = ""
+        for caractere in brut:
+            if caractere.isascii() and (caractere.isalnum() or caractere in "-_"):
+                nettoye += caractere
+            else:
+                nettoye += "_"
+        return nettoye + ".pdf"
+
+    @staticmethod
+    def _produire_pdf(facture: dict, emetteur: dict, client: dict) -> bytes:
+        if generer_pdf is None:
+            raise AppException(
+                "La génération de PDF est indisponible sur ce serveur",
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return generer_pdf(construire_html_facture(facture, emetteur, client))
+
+    def _lire_pdf_archive(self, facture: dict) -> bytes:
+        """Lit le PDF archivé et vérifie son empreinte : un fichier altéré n'est JAMAIS servi."""
+        octets = self.pdf_crud.read(facture["pdf_file_id"])
+        if octets is None:
+            logger.error(f"PDF archivé introuvable pour la facture {facture.get('_id')}")
+            raise AppException(
+                "Le PDF archivé de cette facture est introuvable",
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        if hashlib.sha256(octets).hexdigest() != facture.get("pdf_sha256"):
+            logger.error(f"Empreinte du PDF archivé incorrecte pour la facture {facture.get('_id')}")
+            raise AppException(
+                "Le PDF archivé de cette facture est altéré",
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        return octets
+
+    def _archiver_pdf(self, facture_oid, facture: dict) -> bytes:
+        """Génère le PDF d'une facture émise (à partir de ses snapshots) et l'archive.
+
+        Renvoie les octets à servir. Si un autre appel a archivé son PDF en premier, le nôtre est
+        supprimé et on sert celui de l'archive : une facture n'a jamais qu'un seul PDF.
+        """
+        octets = self._produire_pdf(facture, facture["emetteur"], facture["client"])
+        empreinte = hashlib.sha256(octets).hexdigest()
+        nom = self._nom_de_fichier(facture.get("type") or "facture", facture.get("numero"))
+
+        file_id = self.pdf_crud.store(octets, nom, {
+            "facture_id": str(facture_oid),
+            "numero": facture.get("numero"),
+            "sha256": empreinte,
+            "gabarit_version": GABARIT_VERSION,
+        })
+        champs = {
+            "pdf_file_id": file_id,
+            "pdf_sha256": empreinte,
+            "pdf_taille": len(octets),
+            "pdf_gabarit_version": GABARIT_VERSION,
+            "pdf_genere_at": datetime.now(timezone.utc),
+        }
+        try:
+            rattache = self.crud.attacher_pdf(facture_oid, champs)
+        except PyMongoError:
+            self.pdf_crud.delete(file_id)
+            raise
+
+        if rattache:
+            return octets
+
+        self.pdf_crud.delete(file_id)
+        return self._lire_pdf_archive(self.crud.get_facture(facture_oid))
+
+    def _archiver_apres_emission(self, facture_oid) -> None:
+        """Archive le PDF juste après l'émission.
+
+        La facture est DÉJÀ émise (transaction validée, numéro consommé) : un échec ici ne doit
+        jamais faire croire que l'émission a échoué. Le PDF sera alors généré au premier
+        téléchargement. D'où le except large, volontaire : on journalise toute l'erreur.
+        """
+        try:
+            facture = self.crud.get_facture(facture_oid)
+            self._archiver_pdf(facture_oid, facture)
+        except Exception:  # noqa: BLE001
+            logger.exception(
+                f"PDF de la facture {facture_oid} non archivé à l'émission, "
+                "il sera généré au premier téléchargement"
+            )
+
+    def get_pdf(self, facture_id: str, current_user: UserDisplay) -> tuple:
+        """Renvoie (octets du PDF, nom du fichier).
+
+        - Facture émise : le PDF archivé, généré une seule fois (à l'émission, ou ici au premier
+          téléchargement si la génération avait échoué).
+        - Brouillon : un PDF filigrané « BROUILLON » généré à la volée, jamais archivé.
+        """
+        facture = self._charger_facture(facture_id, current_user)
+        facture_oid = facture["_id"]
+
+        if facture.get("statut") == StatutFacture.BROUILLON.value:
+            emetteur = self._charger_organisme(facture.get("emetteur_id"), "emetteur_id", "Organisme émetteur")
+            client = self._charger_organisme(facture.get("client_id"), "client_id", "Client")
+            octets = self._produire_pdf(facture, emetteur, client)
+            return octets, self._nom_de_fichier("brouillon", facture_oid)
+
+        nom = self._nom_de_fichier(facture.get("type") or "facture", facture.get("numero"))
+        if facture.get("pdf_file_id") is not None:
+            return self._lire_pdf_archive(facture), nom
+        return self._archiver_pdf(facture_oid, facture), nom
 
     def delete_brouillon(self, facture_id: str, current_user: UserDisplay) -> None:
         facture = self._charger_facture(facture_id, current_user)

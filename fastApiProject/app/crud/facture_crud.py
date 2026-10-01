@@ -63,3 +63,19 @@ class FactureCRUD(BaseCRUD):
             session=session,
         )
         return resultat.matched_count == 1
+
+    def attacher_pdf(self, facture_oid: ObjectId, champs: dict) -> bool:
+        """Rattache le PDF archivé à une facture émise, UNE seule fois.
+
+        Ne s'applique que si la facture n'est pas un brouillon et n'a pas encore de PDF : si deux
+        générations se font concurrence, une seule gagne. Renvoie True pour la gagnante.
+        """
+        resultat = self.db.update_one(
+            {
+                "_id": facture_oid,
+                "statut": {"$ne": StatutFacture.BROUILLON.value},
+                "pdf_file_id": {"$exists": False},
+            },
+            {"$set": champs},
+        )
+        return resultat.matched_count == 1

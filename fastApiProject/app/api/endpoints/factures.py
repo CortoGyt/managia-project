@@ -85,6 +85,30 @@ def get_facture(
     return facture_service.get_facture(facture_id, current_user)
 
 
+@router.get("/{facture_id}/pdf")
+def telecharger_facture_pdf(
+    facture_id: str,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Télécharge le PDF d'une facture.
+
+    - Facture émise : le PDF archivé (généré une seule fois, toujours identique).
+    - Brouillon : un PDF filigrané « BROUILLON », sans numéro, généré à la demande.
+
+    ERREURS : 404 (hors de votre organisme), 503 (génération de PDF indisponible sur ce serveur).
+    """
+    octets, nom_fichier = facture_service.get_pdf(facture_id, current_user)
+    return Response(
+        content=octets,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{nom_fichier}"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.patch("/{facture_id}", response_model=FactureDisplay)
 def update_facture_brouillon(
     facture_id: str,

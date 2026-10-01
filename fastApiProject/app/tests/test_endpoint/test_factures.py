@@ -11,6 +11,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
+from app.crud.facture_pdf_crud import FacturePdfCRUD
+from app.services import facture_service as module_facture_service
 from app.utils.id_utils import to_object_id
 from bson import ObjectId
 
@@ -22,6 +24,16 @@ def ligne_valide(description="Formation Python", quantite_centiemes=300, prix=19
         "prix_unitaire_ht_cents": prix,
         "taux_tva_bp": taux,
     }
+
+
+@pytest.fixture(autouse=True)
+def nettoyer_les_pdf_archives(doc_tracker):
+    """Les émissions archivent un PDF dans GridFS : on supprime ceux des factures de CE test."""
+    yield
+    archives = FacturePdfCRUD()
+    for facture_id in doc_tracker.tracked_docs.get("facture", []):
+        for fichier in archives.fs.find({"metadata.facture_id": str(facture_id)}):
+            archives.fs.delete(fichier._id)
 
 
 @pytest.fixture
@@ -468,3 +480,56 @@ class TestFacturesEmission:
         assert client.post(url, headers=admin_headers).status_code == 404
         assert client.post(url, headers=formateur_headers).status_code == 403
         assert client.post(url).status_code == 401
+
+
+@pytest.mark.skipif(
+    module_facture_service.generer_pdf is None,
+    reason="WeasyPrint indisponible (bibliothèques système manquantes)",
+)
+class TestFacturesPdf:
+
+    def test_pdf_d_un_brouillon(self, client, admin_headers, organisme_client, doc_tracker):
+        facture = creer_brouillon(client, admin_headers, doc_tracker, organisme_client)
+
+        reponse = client.get(f"/factures/{facture['_id']}/pdf", headers=admin_headers)
+
+        assert reponse.status_code == 200, reponse.text
+        assert reponse.headers["content-type"] == "application/pdf"
+        assert reponse.content.startswith(b"%PDF")
+        assert f"brouillon-{facture['_id']}.pdf" in reponse.headers["content-disposition"]
+        assert reponse.headers["cache-control"] == "private, no-store"
+
+    def test_pdf_d_une_facture_emise_est_archive_et_identique(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id,
+            emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
+        )
+        emise = client.post(f"/factures/{facture['_id']}/emettre", headers=superadmin_headers).json()
+
+        premier = client.get(f"/factures/{facture['_id']}/pdf", headers=superadmin_headers)
+        second = client.get(f"/factures/{facture['_id']}/pdf", headers=superadmin_headers)
+
+        assert premier.status_code == 200, premier.text
+        assert premier.content.startswith(b"%PDF")
+        assert emise["numero"] in premier.headers["content-disposition"]
+        # Un PDF régénéré aurait une date de création différente : l'égalité prouve que c'est l'archive
+        assert premier.content == second.content
+
+    def test_roles_et_perimetre_pour_le_pdf(
+        self, client, admin_headers, formateur_headers, superadmin_headers,
+        organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id,
+            emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
+        )
+        url = f"/factures/{facture['_id']}/pdf"
+
+        assert client.get(url, headers=admin_headers).status_code == 404
+        assert client.get(url, headers=formateur_headers).status_code == 403
+        assert client.get(url).status_code == 401
+        assert client.get("/factures/pas-un-id/pdf", headers=admin_headers).status_code == 400

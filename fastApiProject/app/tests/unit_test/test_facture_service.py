@@ -4,6 +4,7 @@ Aucune base de données : le CRUD des factures et celui des organismes sont remp
 des versions en mémoire, et ServiceBase.__init__ est neutralisé (il ouvrirait MongoDB).
 """
 
+import hashlib
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -36,6 +37,7 @@ class FakeFactureCRUD:
         self.simuler_changement_d_etat = False
         self.sessions_de_lecture = []
         self.sessions_d_emission = []
+        self.pdf_deja_attache_par_un_autre = None
 
     def create_brouillon(self, document):
         document["_id"] = ObjectId()
@@ -79,6 +81,17 @@ class FakeFactureCRUD:
         del self.docs[facture_oid]
         return True
 
+    def attacher_pdf(self, facture_oid, champs):
+        document = self.docs.get(facture_oid)
+        if document is None or document.get("statut") == "brouillon" or "pdf_file_id" in document:
+            return False
+        if self.pdf_deja_attache_par_un_autre is not None:
+            document.update(self.pdf_deja_attache_par_un_autre)
+            self.pdf_deja_attache_par_un_autre = None
+            return False
+        document.update(champs)
+        return True
+
     def emettre_brouillon(self, facture_oid, champs, session=None):
         self.sessions_d_emission.append(session)
         if self.simuler_changement_d_etat:
@@ -106,6 +119,28 @@ class FakeOrganismeCRUD:
         if organisme is None:
             return None
         return dict(organisme)
+
+
+class FakePdfCRUD:
+    """Stockage GridFS en mémoire."""
+
+    def __init__(self):
+        self.fichiers = {}
+        self.metadonnees = {}
+        self.suppressions = []
+
+    def store(self, octets, nom_fichier, metadonnees):
+        file_id = ObjectId()
+        self.fichiers[file_id] = octets
+        self.metadonnees[file_id] = dict(metadonnees, nom=nom_fichier)
+        return file_id
+
+    def read(self, file_id):
+        return self.fichiers.get(file_id)
+
+    def delete(self, file_id):
+        self.suppressions.append(file_id)
+        self.fichiers.pop(file_id, None)
 
 
 class FakeCounterCRUD:
@@ -181,6 +216,14 @@ def donnees(client_id, **surcharges):
 @pytest.fixture
 def decor(monkeypatch):
     monkeypatch.setattr(ServiceBase, "__init__", lambda self: None)
+    generations = []
+
+    def fausse_generation(html):
+        generations.append(html)
+        return b"%PDF-1.7 faux pdf n" + str(len(generations)).encode()
+
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", fausse_generation)
+    pdf_crud = FakePdfCRUD()
     crud = FakeFactureCRUD()
     organismes = FakeOrganismeCRUD()
     journal = []
@@ -189,7 +232,9 @@ def decor(monkeypatch):
     org_a = organismes.ajouter()
     org_b = organismes.ajouter()
     org_c = organismes.ajouter()
-    service = FactureService(crud=crud, organisme_crud=organismes, counter_crud=compteur)
+    service = FactureService(
+        crud=crud, organisme_crud=organismes, counter_crud=compteur, pdf_crud=pdf_crud
+    )
     service.client = client_mongo
     return SimpleNamespace(
         service=service,
@@ -198,6 +243,8 @@ def decor(monkeypatch):
         compteur=compteur,
         client_mongo=client_mongo,
         journal=journal,
+        pdf_crud=pdf_crud,
+        generations=generations,
         org_a=org_a,
         org_b=org_b,
         org_c=org_c,
@@ -895,3 +942,228 @@ def test_le_compteur_de_l_annee_suivante_est_aussi_prepare_pour_le_passage_de_mi
     emission.service.emettre(brouillon["_id"], emission.admin_a)
 
     assert emission.compteur.existants == {"facture-2026", "facture-2027"}
+
+
+# ---------- PDF : archivage et téléchargement ----------
+
+def emettre_une_facture(emission):
+    brouillon = creer_brouillon_pret(emission)
+    return emission.service.emettre(brouillon["_id"], emission.admin_a)
+
+
+def document_en_base(decor, facture_id):
+    return decor.crud.docs[ObjectId(facture_id)]
+
+
+def test_l_emission_archive_le_pdf(emission):
+    emise = emettre_une_facture(emission)
+
+    document = document_en_base(emission, emise["_id"])
+    assert len(emission.generations) == 1
+    assert len(emission.pdf_crud.fichiers) == 1
+
+    octets = emission.pdf_crud.fichiers[document["pdf_file_id"]]
+    assert octets.startswith(b"%PDF")
+    assert document["pdf_sha256"] == hashlib.sha256(octets).hexdigest()
+    assert document["pdf_taille"] == len(octets)
+    assert document["pdf_gabarit_version"] == 1
+    assert document["pdf_genere_at"] is not None
+
+    metadonnees = emission.pdf_crud.metadonnees[document["pdf_file_id"]]
+    assert metadonnees["facture_id"] == emise["_id"]
+    assert metadonnees["numero"] == "F-2026-001"
+    assert metadonnees["sha256"] == document["pdf_sha256"]
+    assert metadonnees["nom"] == "facture-F-2026-001.pdf"
+
+
+def test_le_pdf_est_genere_a_partir_des_snapshots_figes(emission):
+    emettre_une_facture(emission)
+
+    html = emission.generations[0]
+    assert "F-2026-001" in html
+    assert "Ecole Emettrice" in html
+    assert "IBAN FR7630006000011234567890189" in html
+    assert 'class="filigrane"' not in html
+
+
+def test_une_erreur_de_generation_ne_remet_pas_en_cause_l_emission(emission, monkeypatch):
+    def en_panne(html):
+        raise RuntimeError("WeasyPrint en panne")
+
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", en_panne)
+
+    emise = emettre_une_facture(emission)
+
+    assert emise["statut"] == "emise"
+    assert emise["numero"] == "F-2026-001"
+    assert "pdf_file_id" not in document_en_base(emission, emise["_id"])
+    assert emission.pdf_crud.fichiers == {}
+
+
+def test_l_emission_fonctionne_meme_sans_weasyprint(emission, monkeypatch):
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", None)
+
+    emise = emettre_une_facture(emission)
+
+    assert emise["statut"] == "emise"
+    assert emission.pdf_crud.fichiers == {}
+
+
+def test_telechargement_d_une_facture_emise_sert_l_archive_sans_regenerer(emission):
+    emise = emettre_une_facture(emission)
+
+    octets_1, nom_1 = emission.service.get_pdf(emise["_id"], emission.admin_a)
+    octets_2, nom_2 = emission.service.get_pdf(emise["_id"], emission.admin_a)
+
+    assert octets_1 == octets_2
+    assert nom_1 == nom_2 == "facture-F-2026-001.pdf"
+    assert len(emission.generations) == 1
+
+
+def test_le_pdf_manquant_est_genere_au_premier_telechargement_puis_archive(emission, monkeypatch):
+    def en_panne(html):
+        raise RuntimeError("panne à l'émission")
+
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", en_panne)
+    emise = emettre_une_facture(emission)
+    assert "pdf_file_id" not in document_en_base(emission, emise["_id"])
+
+    appels = []
+
+    def retablie(html):
+        appels.append(html)
+        return b"%PDF-1.7 genere au telechargement"
+
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", retablie)
+
+    octets_1, _ = emission.service.get_pdf(emise["_id"], emission.admin_a)
+    octets_2, _ = emission.service.get_pdf(emise["_id"], emission.admin_a)
+
+    assert octets_1 == octets_2 == b"%PDF-1.7 genere au telechargement"
+    assert len(appels) == 1
+    assert "pdf_file_id" in document_en_base(emission, emise["_id"])
+
+
+def test_un_pdf_altere_n_est_jamais_servi(emission):
+    emise = emettre_une_facture(emission)
+    file_id = document_en_base(emission, emise["_id"])["pdf_file_id"]
+    emission.pdf_crud.fichiers[file_id] = b"%PDF-1.7 contenu modifie"
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.get_pdf(emise["_id"], emission.admin_a)
+
+    assert erreur.value.status_code == 500
+    assert "altéré" in erreur.value.message
+
+
+def test_un_pdf_archive_introuvable_est_signale(emission):
+    emise = emettre_une_facture(emission)
+    file_id = document_en_base(emission, emise["_id"])["pdf_file_id"]
+    del emission.pdf_crud.fichiers[file_id]
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.get_pdf(emise["_id"], emission.admin_a)
+
+    assert erreur.value.status_code == 500
+    assert "introuvable" in erreur.value.message
+
+
+def test_deux_generations_concurrentes_ne_gardent_qu_un_pdf(emission, monkeypatch):
+    """Un autre appel archive son PDF entre notre génération et notre rattachement : le nôtre est
+    supprimé et on sert celui de l'archive."""
+    def en_panne(html):
+        raise RuntimeError("panne à l'émission")
+
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", en_panne)
+    emise = emettre_une_facture(emission)
+    monkeypatch.setattr(
+        "app.services.facture_service.generer_pdf", lambda html: b"%PDF-1.7 version perdante"
+    )
+
+    octets_gagnants = b"%PDF-1.7 version gagnante"
+    id_gagnant = ObjectId()
+    emission.pdf_crud.fichiers[id_gagnant] = octets_gagnants
+    emission.crud.pdf_deja_attache_par_un_autre = {
+        "pdf_file_id": id_gagnant,
+        "pdf_sha256": hashlib.sha256(octets_gagnants).hexdigest(),
+    }
+
+    octets, _ = emission.service.get_pdf(emise["_id"], emission.admin_a)
+
+    assert octets == octets_gagnants
+    assert len(emission.pdf_crud.suppressions) == 1
+    assert len(emission.pdf_crud.fichiers) == 1
+
+
+def test_un_brouillon_donne_un_pdf_filigrane_jamais_archive(emission):
+    brouillon = creer_brouillon_pret(emission)
+
+    octets, nom = emission.service.get_pdf(brouillon["_id"], emission.admin_a)
+
+    assert octets.startswith(b"%PDF")
+    assert nom == f"brouillon-{brouillon['_id']}.pdf"
+    html = emission.generations[0]
+    assert 'class="filigrane">BROUILLON<' in html
+    assert "F-2026" not in html
+    assert emission.pdf_crud.fichiers == {}
+    assert "pdf_file_id" not in document_en_base(emission, brouillon["_id"])
+
+
+def test_le_pdf_d_un_brouillon_utilise_les_organismes_actuels(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.organismes.organismes[emission.org_a]["nom"] = "Nom modifié depuis"
+
+    emission.service.get_pdf(brouillon["_id"], emission.admin_a)
+
+    assert "Nom modifié depuis" in emission.generations[0]
+
+
+def test_le_pdf_est_regenere_a_chaque_demande_pour_un_brouillon(emission):
+    brouillon = creer_brouillon_pret(emission)
+    emission.service.get_pdf(brouillon["_id"], emission.admin_a)
+    emission.service.get_pdf(brouillon["_id"], emission.admin_a)
+    assert len(emission.generations) == 2
+
+
+def test_pdf_hors_perimetre_est_introuvable(emission):
+    emise = emettre_une_facture(emission)
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.get_pdf(emise["_id"], emission.admin_b)
+
+    assert erreur.value.status_code == 404
+
+
+def test_le_superadmin_telecharge_n_importe_quel_pdf(emission):
+    emise = emettre_une_facture(emission)
+    octets, _ = emission.service.get_pdf(emise["_id"], emission.super_admin)
+    assert octets.startswith(b"%PDF")
+
+
+def test_telechargement_sans_weasyprint_renvoie_503(emission, monkeypatch):
+    brouillon = creer_brouillon_pret(emission)
+    monkeypatch.setattr("app.services.facture_service.generer_pdf", None)
+
+    with pytest.raises(AppException) as erreur:
+        emission.service.get_pdf(brouillon["_id"], emission.admin_a)
+
+    assert erreur.value.status_code == 503
+
+
+def test_facture_inexistante_ou_identifiant_mal_forme_pour_le_pdf(emission):
+    with pytest.raises(AppException) as erreur:
+        emission.service.get_pdf(str(ObjectId()), emission.admin_a)
+    assert erreur.value.status_code == 404
+
+    with pytest.raises(HTTPException) as erreur_id:
+        emission.service.get_pdf("pas-un-id", emission.admin_a)
+    assert erreur_id.value.status_code == 400
+
+
+def test_nom_de_fichier_sans_caracteres_dangereux(decor):
+    nom = decor.service._nom_de_fichier("facture", '../../etc/passwd" ; rm -rf')
+    assert "/" not in nom
+    assert '"' not in nom
+    assert " " not in nom
+    assert nom.endswith(".pdf")
+    assert nom == "facture-______etc_passwd____rm_-rf.pdf"
