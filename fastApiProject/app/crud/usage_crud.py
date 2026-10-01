@@ -254,7 +254,7 @@ class UsageCRUD(BaseCRUD):
             # L'Admin voit la consommation de son organisme
             if current_user_organism_id:
                 target_emails = self._get_users_by_organism(current_user_organism_id)
-        elif "Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles:
+        elif "Formateur" in current_user_roles:
             # Le Formateur voit la consommation de son groupe
             if current_user_group_id:
                 target_emails = self._get_users_by_group(current_user_group_id)
@@ -265,7 +265,9 @@ class UsageCRUD(BaseCRUD):
         # Récupère la consommation combinée
         combined = self._get_combined_usage(target_emails)
 
-        total_cost = sum(item["cost"] for item in combined)
+        total_cost = 0
+        for item in combined:
+            total_cost += item["cost"]
 
         return {
             "total_cost": round(total_cost, 4),
@@ -280,15 +282,9 @@ class UsageCRUD(BaseCRUD):
             return "all_users"
         elif "Admin" in roles:
             return "organization"
-        else:
-            has_formateur_role = False
-            for role in ["Formateur", "Formateur-int", "Formateur-ext"]:
-                if role in roles:
-                    has_formateur_role = True
-                    break
-            if has_formateur_role:
-                return "group"
-            return "personal"
+        elif "Formateur" in roles:
+            return "group"
+        return "personal"
 
     def get_hierarchy_options(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
         """
@@ -308,19 +304,25 @@ class UsageCRUD(BaseCRUD):
         if "SuperAdmin" in current_user_roles:
             # Récupère tous les organismes
             orgs = list(self.db["organismes_db"].find({}, {"_id": 1, "nom": 1}))
-            orgs_list = [
-                {"id": str(org["_id"]), "type": "organization", "name": org.get("nom", "Unknown")}
-                for org in orgs
-            ]
+            orgs_list = []
+            for org in orgs:
+                orgs_list.append({
+                    "id": str(org["_id"]),
+                    "type": "organization",
+                    "name": org.get("nom", "Unknown")
+                })
             options["available_filters"].extend(orgs_list)
 
             # Récupère tous les groupes
             groups = list(self.db["group_db"].find({}, {"_id": 1, "nom_identifiant": 1, "organism_id": 1}))
-            groups_list = [
-                {"id": str(group["_id"]), "type": "group", "name": group.get("nom_identifiant", "Unknown"),
-                 "organism_id": str(group.get("organism_id", ""))}
-                for group in groups
-            ]
+            groups_list = []
+            for group in groups:
+                groups_list.append({
+                    "id": str(group["_id"]),
+                    "type": "group",
+                    "name": group.get("nom_identifiant", "Unknown"),
+                    "organism_id": str(group.get("organism_id", ""))
+                })
             options["available_filters"].extend(groups_list)
 
             # Récupère tous les utilisateurs avec les infos d'organisme
@@ -336,17 +338,16 @@ class UsageCRUD(BaseCRUD):
                         user_id_to_groups[member_id] = []
                     user_id_to_groups[member_id].append(str(group["_id"]))
 
-            users_list = [
-                {
+            users_list = []
+            for user in users:
+                users_list.append({
                     "id": user["email"],
                     "type": "user",
                     "name": user.get("email", "Unknown"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
                     "group_ids": user_id_to_groups.get(str(user.get("_id")), [])
-                }
-                for user in users
-            ]
+                })
             options["available_filters"].extend(users_list)
 
         elif "Admin" in current_user_roles and current_user_organism_id:
@@ -367,10 +368,13 @@ class UsageCRUD(BaseCRUD):
 
             # Récupère tous les groupes de son organisme
             groups = list(self.db["group_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "nom_identifiant": 1}))
-            groups_list = [
-                {"id": str(group["_id"]), "type": "group", "name": group.get("nom_identifiant", "Unknown")}
-                for group in groups
-            ]
+            groups_list = []
+            for group in groups:
+                groups_list.append({
+                    "id": str(group["_id"]),
+                    "type": "group",
+                    "name": group.get("nom_identifiant", "Unknown")
+                })
             options["available_filters"].extend(groups_list)
 
             # Récupère tous les utilisateurs de son organisme
@@ -386,20 +390,19 @@ class UsageCRUD(BaseCRUD):
                         user_id_to_groups[member_id] = []
                     user_id_to_groups[member_id].append(str(group["_id"]))
 
-            users_list = [
-                {
+            users_list = []
+            for user in users:
+                users_list.append({
                     "id": user["email"],
                     "type": "user",
                     "name": user.get("email", "Unknown"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
                     "group_ids": user_id_to_groups.get(str(user.get("_id")), [])
-                }
-                for user in users
-            ]
+                })
             options["available_filters"].extend(users_list)
 
-        elif ("Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles) and current_user_group_id:
+        elif "Formateur" in current_user_roles and current_user_group_id:
             # Récupère son groupe
             group = self.db["group_db"].find_one({"_id": current_user_group_id})
             if group:
@@ -412,17 +415,16 @@ class UsageCRUD(BaseCRUD):
             # Récupère tous les utilisateurs de son groupe
             users = self._get_users_by_group(current_user_group_id)
             users_data = list(self.db["users_db"].find({"email": {"$in": users}}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
-            users_list = [
-                {
+            users_list = []
+            for user in users_data:
+                users_list.append({
                     "id": user["email"],
                     "type": "user",
                     "name": user.get("email", "Unknown"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
                     "group_ids": [str(current_user_group_id)]
-                }
-                for user in users_data
-            ]
+                })
             options["available_filters"].extend(users_list)
         else:
             # Formé : ne montre que lui-même
@@ -462,7 +464,7 @@ class UsageCRUD(BaseCRUD):
             elif "Admin" in current_user_roles and current_user_organism_id:
                 target_emails = self._get_users_by_organism(current_user_organism_id)
                 display_level = "organization"
-            elif "Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles:
+            elif "Formateur" in current_user_roles:
                 if current_user_group_id:
                     target_emails = self._get_users_by_group(current_user_group_id)
                 display_level = "group"
@@ -494,8 +496,7 @@ class UsageCRUD(BaseCRUD):
 
                     if group and str(group.get("organism_id")) == str(admin_org_id):
                         target_emails = self._get_users_by_group(filter_id)
-                elif (("Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles)
-                      and str(current_user_group_id) == str(filter_id)):
+                elif "Formateur" in current_user_roles and str(current_user_group_id) == str(filter_id):
                     target_emails = self._get_users_by_group(filter_id)
                 display_level = "group"
 
@@ -513,7 +514,7 @@ class UsageCRUD(BaseCRUD):
 
                     if user and str(user.get("organism_id")) == str(admin_org_id):
                         target_emails = [filter_id]
-                elif "Formateur" in current_user_roles or "Formateur-int" in current_user_roles or "Formateur-ext" in current_user_roles:
+                elif "Formateur" in current_user_roles:
                     # Vérifie que l'utilisateur est dans le groupe du formateur
                     group_users = self._get_users_by_group(current_user_group_id)
                     if filter_id in group_users:
