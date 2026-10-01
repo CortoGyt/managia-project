@@ -153,6 +153,8 @@ class MongoAccess:
     def group_collection(self) -> Collection: return self.db["group_db"]
     @property
     def session_templates_collection(self) -> Collection: return self.db["session_templates_db"]
+    @property
+    def counters_collection(self) -> Collection: return self.db["counters_db"]
 
     # --- Pont de compatibilité (legacy) ---
     def __getattr__(self, name):
@@ -201,7 +203,7 @@ class MongoAccess:
         required = list(seed_map.keys()) + [
             "users_db", "sessions_db", "session_templates_db", "prompt_db", "image_db",
             "video_db", "commentaire_db", "facture_db", "preference_db",
-            "group_db"
+            "group_db", "counters_db"
         ]
 
         for col_name in required:
