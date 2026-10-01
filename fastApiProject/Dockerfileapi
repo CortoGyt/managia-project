@@ -12,6 +12,16 @@ COPY requirements-dev.txt /fastApiProject/requirements-dev.txt
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r $REQUIREMENTS_FILE
 
+# Bibliothèques système et police pour WeasyPrint (génération des PDF de facture).
+# Placé APRÈS l'installation des dépendances Python pour réutiliser leur couche en cache.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libharfbuzz-subset0 \
+    fontconfig \
+    fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 # Application layer
 FROM base AS app
 
