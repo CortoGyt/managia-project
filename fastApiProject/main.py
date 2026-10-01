@@ -5,11 +5,13 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 
+import uvicorn
 from app.api.endpoints import (
     admin,
     comments,
     csv_import,
     documentation,
+    factures,
     finalize_auth,
     groups,
     image,
@@ -152,6 +154,7 @@ app.include_router(pdf_maker.router, prefix="/pdf", tags=["pdf"])
 app.include_router(mails.router, prefix="/mail", tags=["mail"])
 app.include_router(image.router, prefix="/images", tags=["images"])
 app.include_router(video.router, prefix="/videos", tags=["videos"])
+app.include_router(factures.router, prefix="/factures", tags=["factures"])
 app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
 app.include_router(preferences.router, prefix="/organismes", tags=["preferences"])
 app.include_router(models.router, prefix="/models", tags=["models"])
@@ -222,7 +225,6 @@ except Exception as e:  # noqa: BLE001
     logger.error(f"Erreur lors de la génération du schéma OpenAPI : {e}")
 
 if __name__ == "__main__":
-    import uvicorn
     port = int(os.getenv("API_PORT", "8000"))
     logger.info(f"Démarrage du serveur FastAPI sur 0.0.0.0:{port}")
     uvicorn.run(app, host="0.0.0.0", port=port)

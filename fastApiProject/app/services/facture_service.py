@@ -1,118 +1,276 @@
-import re
+from datetime import datetime, timezone
 
+from app.core.exceptions import AppException, AuthorizationException, ValidationException
+from app.core.logger import get_logger
 from app.crud.facture_crud import FactureCRUD
+from app.crud.organismes_crud import OrganismeCRUD
+from app.models.facture_model import (
+    INDEMNITE_RECOUVREMENT_DEFAUT_CENTS,
+    CategorieOperation,
+    FactureCreate,
+    FactureUpdate,
+    StatutFacture,
+    TypeDocument,
+)
+from app.models.users_model import UserDisplay
 from app.services.base import ServiceBase
-from app.utilitaires.utf8_fpdf import FPDF_UTF8
-from app.utils.timezone_utils import now_paris
+from app.utils.facture.facture_calculs import calculer_facture
+from fastapi import status
 
+logger = get_logger(__name__)
 
-class FactureStyledPDF(FPDF_UTF8):
-    def draw_frame(self):
-        self.rect(15, 95, 180, 100)
+# Champs de FactureUpdate recopiés tels quels (hors dates, client et lignes, traités à part)
+CHAMPS_SIMPLES_MODIFIABLES = (
+    "categorie_operation",
+    "adresse_livraison",
+    "conditions_paiement",
+    "taux_penalites_retard_bp",
+    "indemnite_recouvrement_cents",
+    "mention_tva",
+    "tva_sur_les_debits",
+)
+CHAMPS_DATES_MODIFIABLES = ("date_prestation", "date_echeance")
 
 
 class FactureService(ServiceBase):
-    def __init__(self):
+    """Gestion des brouillons de facture.
+
+    Périmètre : un Admin ne voit et ne modifie que les factures émises par son organisme.
+    Le SuperAdmin voit tout et doit préciser l'organisme émetteur à la création.
+    Une facture hors périmètre est traitée comme introuvable (404) : on ne révèle pas
+    son existence.
+
+    Tous les montants sont calculés ici, côté serveur, en centimes entiers.
+    """
+
+    def __init__(self, crud: FactureCRUD | None = None, organisme_crud: OrganismeCRUD | None = None):
         super().__init__()
-        self.crud = FactureCRUD()
+        self.crud = crud if crud is not None else FactureCRUD()
+        self.organisme_crud = organisme_crud if organisme_crud is not None else OrganismeCRUD()
 
-    def create_and_generate_pdf(self, emetteur_id: str, client_slug: str, lignes: list) -> tuple[dict, str]:
-        facture = self.crud.create_facture(
-            emetteur_id=emetteur_id,
-            client_slug=client_slug,
-            lignes=lignes,
-        )
-        file_path = self._generate_pdf(facture)
-        return facture, file_path
+    # ------------------------------------------------------------------
+    # Périmètre et chargements
+    # ------------------------------------------------------------------
 
-    def _generate_pdf(self, facture: dict) -> str:
-        pdf = FactureStyledPDF()
-        pdf.add_page()
-        pdf.set_margins(15, 15, 15)
+    def _organisme_du_perimetre(self, current_user: UserDisplay) -> str | None:
+        """None pour le SuperAdmin (aucune restriction), sinon l'organisme de l'utilisateur."""
+        roles = current_user.roles or []
+        if "SuperAdmin" in roles:
+            return None
+        organism_id = str(current_user.organism_id) if current_user.organism_id else None
+        if not organism_id:
+            raise AuthorizationException("Votre compte n'est rattaché à aucun organisme")
+        return organism_id
 
-        # HEADER
-        pdf.rect(15, 15, 25, 25)
-        pdf.set_xy(15, 25)
-        pdf.set_font("Arial", "B", 10)
-        pdf.cell(25, 5, "LOGO", align="C")
-        pdf.set_xy(100, 15)
-        pdf.set_font("Arial", "B", 40)
-        pdf.cell(95, 30, "Facture", align="R", ln=True)
+    def _charger_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
+        """Charge une facture dans le périmètre de l'utilisateur, sinon 404."""
+        facture_oid = self._parse_id(facture_id, "facture_id")
+        perimetre = self._organisme_du_perimetre(current_user)
+        facture = self.crud.get_facture(facture_oid)
+        if facture is None:
+            raise AppException("Facture introuvable", status.HTTP_404_NOT_FOUND)
+        if perimetre is not None and facture.get("emetteur_id") != perimetre:
+            raise AppException("Facture introuvable", status.HTTP_404_NOT_FOUND)
+        return facture
 
-        # Date et numéro
-        pdf.set_font("Arial", "", 11)
-        pdf.set_xy(15, 50)
-        pdf.cell(0, 10, f"Date : {now_paris().strftime('%d/%m/%Y')}")
-        pdf.set_x(120)
-        pdf.cell(40, 10, "facture numero :")
-        pdf.line(155, 58, 195, 58)
-        pdf.set_xy(155, 50)
-        pdf.cell(40, 10, facture["numero"], align="C")
-        pdf.line(15, 65, 195, 65)
+    def _charger_organisme(self, organisme_id: str, champ: str, libelle: str) -> dict:
+        """Charge un organisme par son id, sinon erreur de validation."""
+        self._parse_id(organisme_id, champ)
+        organisme = self.organisme_crud.get_organisme(organisme_id)
+        if organisme is None:
+            raise ValidationException(f"{libelle} introuvable")
+        return organisme
 
-        # Adresses
-        pdf.ln(20)
-        y_addr = pdf.get_y()
-        pdf.set_font("Arial", "B", 12)
-        pdf.set_x(15)
-        pdf.cell(90, 8, "Emetteur")
-        pdf.set_x(120)
-        pdf.cell(90, 8, "Destinataire", ln=True)
+    def _determiner_emetteur(self, data: FactureCreate, current_user: UserDisplay) -> str:
+        """Organisme émetteur : celui de l'Admin, ou celui précisé par le SuperAdmin."""
+        perimetre = self._organisme_du_perimetre(current_user)
+        if perimetre is None:
+            if not data.emetteur_id:
+                raise ValidationException("L'organisme émetteur (emetteur_id) est obligatoire")
+            return data.emetteur_id
+        if data.emetteur_id and data.emetteur_id.lower() != perimetre.lower():
+            raise AuthorizationException("Vous ne pouvez pas facturer au nom d'un autre organisme")
+        return perimetre
 
-        pdf.set_font("Arial", "", 10)
-        pdf.set_x(15)
-        pdf.multi_cell(80, 5,
-            f"{facture['emetteur']['nom']}\n"
-            f"{facture['emetteur']['contact']}\n"
-            f"{facture['emetteur']['adresse']}\n"
-            f"{facture['emetteur']['code_postal']} {facture['emetteur']['ville']}"
-        )
-        pdf.set_xy(120, y_addr + 8)
-        pdf.multi_cell(80, 5,
-            f"{facture['client']['nom']}\n"
-            f"{facture['client']['contact']}\n"
-            f"{facture['client']['adresse']}\n"
-            f"{facture['client']['code_postal']} {facture['client']['ville']}"
-        )
+    def _exiger_brouillon(self, facture: dict, action: str) -> None:
+        if facture.get("statut") != StatutFacture.BROUILLON.value:
+            raise AppException(
+                f"Seul un brouillon peut être {action}",
+                status.HTTP_409_CONFLICT,
+            )
 
-        # Tableau lignes
-        pdf.set_y(y_addr + 35)
-        pdf.draw_frame()
-        pdf.set_font("Arial", "I", 10)
-        pdf.set_x(20)
-        pdf.cell(85, 8, "Description")
-        pdf.cell(30, 8, "prix unitaire", align="R")
-        pdf.cell(25, 8, "quantité", align="C")
-        pdf.cell(35, 8, "total", align="R", ln=True)
-        pdf.line(20, pdf.get_y(), 190, pdf.get_y())
+    # ------------------------------------------------------------------
+    # Outils de construction
+    # ------------------------------------------------------------------
 
-        pdf.set_font("Arial", "", 10)
-        for ligne in facture["lignes"]:
-            pdf.set_x(20)
-            pdf.cell(85, 8, ligne["description"])
-            pdf.cell(30, 8, f"{ligne['prix']:.2f}$", align="R")
-            pdf.cell(25, 8, str(ligne["quantite"]), align="C")
-            pdf.cell(35, 8, f"{(ligne['prix']*ligne['quantite']):.2f}$", align="R", ln=True)
+    @staticmethod
+    def _date_en_texte(valeur) -> str | None:
+        """Les dates calendaires sont stockées en chaîne ISO AAAA-MM-JJ."""
+        if valeur is None:
+            return None
+        return valeur.isoformat()
 
-        # Totaux
-        pdf.set_y(200)
-        f_y = pdf.get_y()
-        pdf.set_xy(120, f_y)
-        totaux = [
-            ("Total HT :", f"{facture['total_ht']:.2f}$"),
-            ("Tva 20% :", f"{facture['tva']:.2f}$"),
-            ("Remise :", "0.00$"),
-            ("Total Ttc :", f"{facture['total_ttc']:.2f}$"),
-        ]
-        for label, val in totaux:
-            pdf.set_x(120)
-            pdf.set_font("Arial", "B" if "Ttc" in label else "", 10)
-            pdf.cell(35, 8, label)
-            pdf.cell(35, 8, val, align="R")
-            pdf.line(160, pdf.get_y() + 6, 190, pdf.get_y() + 6)
-            pdf.ln(8)
+    @staticmethod
+    def _calculer(lignes_saisies: list) -> dict:
+        """Calcule lignes et totaux à partir des lignes saisies (entiers en centimes)."""
+        lignes = []
+        for ligne in lignes_saisies:
+            lignes.append({
+                "description": ligne.description,
+                "quantite_centiemes": ligne.quantite_centiemes,
+                "prix_unitaire_ht_cents": ligne.prix_unitaire_ht_cents,
+                "taux_tva_bp": ligne.taux_tva_bp,
+            })
+        return calculer_facture(lignes)
 
-        safe_numero = re.sub(r'[^a-zA-Z0-9_-]', '_', str(facture['numero']))
-        file_path = f"/tmp/facture_{safe_numero}.pdf"
-        pdf.output(file_path)
-        return file_path
+    @staticmethod
+    def _valeur_ou_defaut(valeur, defaut):
+        if valeur is not None:
+            return valeur
+        return defaut
+
+    # ------------------------------------------------------------------
+    # Opérations
+    # ------------------------------------------------------------------
+
+    def create_brouillon(self, data: FactureCreate, current_user: UserDisplay) -> dict:
+        """Crée un brouillon : pas de numéro, pas de snapshot, totaux calculés."""
+        emetteur_id = self._determiner_emetteur(data, current_user)
+        emetteur = self._charger_organisme(emetteur_id, "emetteur_id", "Organisme émetteur")
+        client = self._charger_organisme(data.client_id, "client_id", "Client")
+
+        if str(client["_id"]) == str(emetteur["_id"]):
+            raise ValidationException("L'émetteur et le client ne peuvent pas être identiques")
+
+        calcul = self._calculer(data.lignes)
+
+        categorie = self._valeur_ou_defaut(data.categorie_operation, CategorieOperation.PRESTATION_SERVICES)
+        document = {
+            "type": TypeDocument.FACTURE.value,
+            "statut": StatutFacture.BROUILLON.value,
+            "numero": None,
+            "facture_origine_id": None,
+            "emetteur_id": str(emetteur["_id"]),
+            "client_id": str(client["_id"]),
+            "lignes": calcul["lignes"],
+            "total_ht_cents": calcul["total_ht_cents"],
+            "detail_tva": calcul["detail_tva"],
+            "total_tva_cents": calcul["total_tva_cents"],
+            "total_ttc_cents": calcul["total_ttc_cents"],
+            "date_emission": None,
+            "date_prestation": self._date_en_texte(data.date_prestation),
+            "date_echeance": self._date_en_texte(data.date_echeance),
+            "categorie_operation": categorie.value,
+            "adresse_livraison": data.adresse_livraison,
+            "conditions_paiement": self._valeur_ou_defaut(
+                data.conditions_paiement, emetteur.get("conditions_paiement_defaut")
+            ),
+            "taux_penalites_retard_bp": self._valeur_ou_defaut(
+                data.taux_penalites_retard_bp, emetteur.get("taux_penalites_retard_bp_defaut")
+            ),
+            "indemnite_recouvrement_cents": self._valeur_ou_defaut(
+                data.indemnite_recouvrement_cents, INDEMNITE_RECOUVREMENT_DEFAUT_CENTS
+            ),
+            "mention_tva": data.mention_tva,
+            "tva_sur_les_debits": self._valeur_ou_defaut(data.tva_sur_les_debits, False),
+            "created_at": datetime.now(timezone.utc),
+            "created_by": current_user.email,
+            "emise_at": None,
+            "payee_at": None,
+        }
+
+        cree = self.crud.create_brouillon(document)
+        logger.info(f"Brouillon de facture créé : {cree['_id']} par {current_user.email}")
+        return self._serialize_doc(cree)
+
+    def get_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
+        facture = self._charger_facture(facture_id, current_user)
+        return self._serialize_doc(facture)
+
+    def list_factures(
+        self,
+        current_user: UserDisplay,
+        statut: StatutFacture | None = None,
+        emetteur_id: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> list:
+        """Liste les factures du périmètre, les plus récentes d'abord.
+
+        emetteur_id n'a d'effet que pour le SuperAdmin ; il est ignoré pour un Admin.
+        """
+        requete = {}
+        perimetre = self._organisme_du_perimetre(current_user)
+        if perimetre is not None:
+            requete["emetteur_id"] = perimetre
+        elif emetteur_id:
+            requete["emetteur_id"] = emetteur_id.lower()
+        if statut is not None:
+            requete["statut"] = statut.value
+
+        factures = self.crud.list_factures(requete, skip=skip, limit=limit)
+        resultat = []
+        for facture in factures:
+            resultat.append(self._serialize_doc(facture))
+        return resultat
+
+    def update_brouillon(self, facture_id: str, data: FactureUpdate, current_user: UserDisplay) -> dict:
+        """Modifie un brouillon. Si les lignes sont fournies, elles remplacent toutes les lignes
+        et les totaux sont recalculés."""
+        facture = self._charger_facture(facture_id, current_user)
+        self._exiger_brouillon(facture, "modifié")
+
+        recus = data.model_fields_set
+        champs = {}
+
+        if "client_id" in recus:
+            if data.client_id is None:
+                raise ValidationException("Le client ne peut pas être vide")
+            client = self._charger_organisme(data.client_id, "client_id", "Client")
+            if str(client["_id"]) == str(facture.get("emetteur_id")):
+                raise ValidationException("L'émetteur et le client ne peuvent pas être identiques")
+            champs["client_id"] = str(client["_id"])
+
+        if "lignes" in recus:
+            if data.lignes is None:
+                raise ValidationException("Les lignes ne peuvent pas être vides")
+            calcul = self._calculer(data.lignes)
+            champs["lignes"] = calcul["lignes"]
+            champs["total_ht_cents"] = calcul["total_ht_cents"]
+            champs["detail_tva"] = calcul["detail_tva"]
+            champs["total_tva_cents"] = calcul["total_tva_cents"]
+            champs["total_ttc_cents"] = calcul["total_ttc_cents"]
+
+        for nom in CHAMPS_DATES_MODIFIABLES:
+            if nom in recus:
+                champs[nom] = self._date_en_texte(getattr(data, nom))
+
+        for nom in CHAMPS_SIMPLES_MODIFIABLES:
+            if nom in recus:
+                valeur = getattr(data, nom)
+                if isinstance(valeur, CategorieOperation):
+                    valeur = valeur.value
+                champs[nom] = valeur
+
+        champs["updated_at"] = datetime.now(timezone.utc)
+
+        facture_oid = self._parse_id(facture_id, "facture_id")
+        if not self.crud.update_brouillon(facture_oid, champs):
+            raise AppException(
+                "Cette facture n'est plus un brouillon et ne peut plus être modifiée",
+                status.HTTP_409_CONFLICT,
+            )
+
+        return self._serialize_doc(self.crud.get_facture(facture_oid))
+
+    def delete_brouillon(self, facture_id: str, current_user: UserDisplay) -> None:
+        facture = self._charger_facture(facture_id, current_user)
+        self._exiger_brouillon(facture, "supprimé")
+
+        facture_oid = self._parse_id(facture_id, "facture_id")
+        if not self.crud.delete_brouillon(facture_oid):
+            raise AppException(
+                "Cette facture n'est plus un brouillon et ne peut plus être supprimée",
+                status.HTTP_409_CONFLICT,
+            )
+        logger.info(f"Brouillon de facture supprimé : {facture_id} par {current_user.email}")

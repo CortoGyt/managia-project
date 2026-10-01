@@ -1,0 +1,91 @@
+from app.api.dependencies import require_roles
+from app.models.facture_model import (
+    OBJECT_ID_PATTERN,
+    FactureCreate,
+    FactureDisplay,
+    FactureUpdate,
+    StatutFacture,
+)
+from app.services.facture_service import FactureService
+from fastapi import APIRouter, Query, Response, Security, status
+
+# Rôles autorisés sur toute la facturation : unique endroit à modifier pour élargir l'accès
+ROLES_FACTURATION = ("Admin", "SuperAdmin")
+
+router = APIRouter()
+facture_service = FactureService()
+
+
+@router.post("/", response_model=FactureDisplay, status_code=201)
+def create_facture_brouillon(
+    facture_data: FactureCreate,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Crée un brouillon de facture (sans numéro : le numéro est attribué à l'émission).
+
+    CHAMPS REQUIS dans FactureCreate :
+    - client_id : str - ID de l'organisme client (différent de l'émetteur)
+    - lignes : liste de 1 à 50 lignes (description, quantite_centiemes, prix_unitaire_ht_cents, taux_tva_bp)
+
+    UNITÉS : montants en centimes, quantités en centièmes (100 = 1), taux en points de base (2000 = 20 %).
+    Les totaux sont calculés par le serveur et ne peuvent pas être envoyés.
+
+    ÉMETTEUR : pour un Admin, c'est toujours son organisme. Le SuperAdmin doit préciser emetteur_id.
+    """
+    return facture_service.create_brouillon(facture_data, current_user)
+
+
+@router.get("/", response_model=list[FactureDisplay])
+def list_factures(
+    statut: StatutFacture | None = None,
+    emetteur_id: str | None = Query(default=None, pattern=OBJECT_ID_PATTERN),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Liste les factures du périmètre de l'utilisateur, les plus récentes d'abord.
+
+    Paramètres de requête :
+    - statut : filtre par statut (optionnel)
+    - emetteur_id : filtre par organisme émetteur (SuperAdmin uniquement, ignoré pour un Admin)
+    - skip, limit : pagination (limit entre 1 et 200, 50 par défaut)
+    """
+    return facture_service.list_factures(
+        current_user, statut=statut, emetteur_id=emetteur_id, skip=skip, limit=limit
+    )
+
+
+@router.get("/{facture_id}", response_model=FactureDisplay)
+def get_facture(
+    facture_id: str,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """Récupère une facture par son ID (404 si elle n'existe pas ou n'appartient pas à votre organisme)."""
+    return facture_service.get_facture(facture_id, current_user)
+
+
+@router.patch("/{facture_id}", response_model=FactureDisplay)
+def update_facture_brouillon(
+    facture_id: str,
+    facture_update_data: FactureUpdate,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Modifie un brouillon (409 si la facture n'est plus un brouillon).
+
+    Si lignes est fourni, il remplace toutes les lignes et les totaux sont recalculés.
+    Le statut, le numéro et les totaux ne sont pas modifiables.
+    """
+    return facture_service.update_brouillon(facture_id, facture_update_data, current_user)
+
+
+@router.delete("/{facture_id}", status_code=204)
+def delete_facture_brouillon(
+    facture_id: str,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """Supprime un brouillon (409 si la facture n'est plus un brouillon)."""
+    facture_service.delete_brouillon(facture_id, current_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
