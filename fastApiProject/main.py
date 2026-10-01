@@ -10,7 +10,6 @@ from app.api.endpoints import (
     comments,
     csv_import,
     documentation,
-    facture_pdf_maker,
     finalize_auth,
     groups,
     image,
@@ -153,7 +152,6 @@ app.include_router(pdf_maker.router, prefix="/pdf", tags=["pdf"])
 app.include_router(mails.router, prefix="/mail", tags=["mail"])
 app.include_router(image.router, prefix="/images", tags=["images"])
 app.include_router(video.router, prefix="/videos", tags=["videos"])
-app.include_router(facture_pdf_maker.router, prefix="/invoices", tags=["invoices"])
 app.include_router(organismes.router, prefix="/organismes", tags=["organismes"])
 app.include_router(preferences.router, prefix="/organismes", tags=["preferences"])
 app.include_router(models.router, prefix="/models", tags=["models"])
