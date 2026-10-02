@@ -545,3 +545,68 @@ class TestFacturesPdf:
         assert client.get(url, headers=formateur_headers).status_code == 403
         assert client.get(url).status_code == 401
         assert client.get("/factures/pas-un-id/pdf", headers=admin_headers).status_code == 400
+
+
+class TestSuppressionOrganismeAvecFactures:
+    """Un organisme référencé par une facture ne peut pas être supprimé : MongoDB ne vérifie pas les références.
+
+    Seuls les organismes créés par les tests sont supprimés : jamais l'organisme de test partagé (org_id_str).
+    """
+
+    def test_un_brouillon_empeche_la_suppression_du_client(
+        self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
+    ):
+        creer_brouillon(client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str)
+
+        reponse = client.delete(f"/organismes/{organisme_client}", headers=superadmin_headers)
+
+        assert reponse.status_code == 409, reponse.text
+        assert "brouillon" in reponse.text
+        assert client.get(f"/organismes/{organisme_client}", headers=superadmin_headers).status_code == 200
+
+    def test_la_suppression_redevient_possible_sans_brouillon(
+        self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
+    ):
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
+        )
+        assert client.delete(f"/organismes/{organisme_client}", headers=superadmin_headers).status_code == 409
+
+        assert client.delete(f"/factures/{facture['_id']}", headers=superadmin_headers).status_code == 204
+
+        assert client.delete(f"/organismes/{organisme_client}", headers=superadmin_headers).status_code in [200, 204]
+        assert client.get(f"/organismes/{organisme_client}", headers=superadmin_headers).status_code == 404
+
+    def test_un_brouillon_empeche_aussi_la_suppression_de_l_emetteur(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id, emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE
+        )
+
+        assert client.delete(f"/organismes/{emetteur_id}", headers=superadmin_headers).status_code == 409
+        assert client.delete(f"/organismes/{client_id}", headers=superadmin_headers).status_code == 409
+        assert client.get(f"/organismes/{emetteur_id}", headers=superadmin_headers).status_code == 200
+        assert client.get(f"/organismes/{client_id}", headers=superadmin_headers).status_code == 200
+
+    @pytest.mark.usefixtures("transactions_requises")
+    def test_une_facture_emise_interdit_definitivement_la_suppression(
+        self, client, superadmin_headers, organismes_complets, doc_tracker
+    ):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon(
+            client, superadmin_headers, doc_tracker, client_id, emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE
+        )
+        url = f"/factures/{facture['_id']}"
+        assert client.post(f"{url}/emettre", headers=superadmin_headers).status_code == 200
+
+        pour_l_emetteur = client.delete(f"/organismes/{emetteur_id}", headers=superadmin_headers)
+        pour_le_client = client.delete(f"/organismes/{client_id}", headers=superadmin_headers)
+
+        assert pour_l_emetteur.status_code == 409, pour_l_emetteur.text
+        assert pour_le_client.status_code == 409, pour_le_client.text
+        assert "émise" in pour_l_emetteur.text
+        # La facture émise n'est pas supprimable : l'organisme ne l'est donc jamais
+        assert client.delete(url, headers=superadmin_headers).status_code == 409
+        assert client.get(f"/organismes/{emetteur_id}", headers=superadmin_headers).status_code == 200

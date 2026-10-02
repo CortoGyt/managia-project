@@ -171,6 +171,8 @@ class TestOrganismeService:
         mock_crud_instance.delete_organisme.return_value = MagicMock(deleted_count=1)
 
         service.crud = mock_crud_instance
+        service.facture_crud = MagicMock()
+        service.facture_crud.compter_par_organisme.return_value = {"brouillons": 0, "emises": 0}
         result = service.delete_organisme("123")
 
         mock_crud_instance.delete_organisme.assert_called_with("123")

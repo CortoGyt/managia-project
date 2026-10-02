@@ -5,6 +5,7 @@ Gère la logique métier et la validation pour la gestion des organismes.
 
 
 from app.core.logger import get_logger
+from app.crud.facture_crud import FactureCRUD
 from app.crud.organismes_crud import OrganismeCRUD
 from app.crud.users_crud import UserCRUD
 from app.models.admin_assignment_model import AdminAssignmentCreate
@@ -24,6 +25,7 @@ class OrganismeService(ServiceBase):
         super().__init__()
         self.crud = OrganismeCRUD()
         self.users_crud = UserCRUD()
+        self.facture_crud = FactureCRUD()
 
     def create_organisme(self, org_data: dict) -> dict:
         """
@@ -137,8 +139,30 @@ class OrganismeService(ServiceBase):
 
         Returns:
             dict: Résultat avec deleted_count
+
+        Raises:
+            HTTPException: 409 si des factures référencent l'organisme. MongoDB ne vérifie pas
+                les références : sans ce contrôle, une facture pourrait pointer vers un organisme
+                supprimé. Les factures émises sont conservées, leur organisme aussi.
         """
         try:
+            references = self.facture_crud.compter_par_organisme(str(org_id).lower())
+            if references["emises"] > 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Suppression impossible : cet organisme est référencé par {references['emises']} "
+                        "facture(s) émise(s), qui doivent être conservées."
+                    ),
+                )
+            if references["brouillons"] > 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Suppression impossible : cet organisme est référencé par {references['brouillons']} "
+                        "brouillon(s) de facture. Supprimez-les d'abord."
+                    ),
+                )
             return self.crud.delete_organisme(org_id)
         except HTTPException:
             raise

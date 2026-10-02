@@ -79,3 +79,18 @@ class FactureCRUD(BaseCRUD):
             {"$set": champs},
         )
         return resultat.matched_count == 1
+
+    def compter_par_organisme(self, organisme_id: str) -> dict:
+        """Compte les factures qui référencent un organisme, comme émetteur ou comme client.
+
+        Renvoie {"brouillons": n, "emises": m} : "emises" regroupe tout ce qui n'est pas un brouillon
+        (émise, payée, annulée), c'est-à-dire les factures qui doivent être conservées.
+        """
+        reference = {"$or": [{"emetteur_id": organisme_id}, {"client_id": organisme_id}]}
+        brouillons = self.db.count_documents(
+            {"$and": [reference, {"statut": StatutFacture.BROUILLON.value}]}
+        )
+        emises = self.db.count_documents(
+            {"$and": [reference, {"statut": {"$ne": StatutFacture.BROUILLON.value}}]}
+        )
+        return {"brouillons": brouillons, "emises": emises}

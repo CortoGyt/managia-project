@@ -265,7 +265,11 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
 
 
 
-@router.delete("/{org_id}", response_model=dict)
+@router.delete(
+    "/{org_id}",
+    response_model=dict,
+    responses={409: {"description": "L'organisme est référencé par des factures (brouillons ou émises)"}},
+)
 async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     """
     Supprime définitivement un organisme de la base de données.
@@ -276,6 +280,7 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
 
     Raises:
         HTTPException: Si aucun organisme n'est trouvé avec cet identifiant (404).
+        HTTPException: Si des factures référencent l'organisme (409).
         HTTPException: En cas d'erreur lors de la suppression en base.
 
     Returns:
