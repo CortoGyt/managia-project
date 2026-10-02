@@ -103,7 +103,7 @@ def telecharger_facture_pdf(
         content=octets,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{nom_fichier}"',
+            "Content-Disposition": f'attachment; filename="{nom_fichier}"',
             "Cache-Control": "private, no-store",
         },
     )
