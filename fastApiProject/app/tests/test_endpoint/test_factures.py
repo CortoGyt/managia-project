@@ -5,6 +5,7 @@ Chaque test ne touche que les documents qu'il crée lui-même : les factures son
 par doc_tracker, et l'organisme client créé pour les tests est supprimé à la fin.
 """
 
+import os
 import re
 import uuid
 from datetime import datetime
@@ -34,6 +35,15 @@ def nettoyer_les_pdf_archives(doc_tracker):
     for facture_id in doc_tracker.tracked_docs.get("facture", []):
         for fichier in archives.fs.find({"metadata.facture_id": str(facture_id)}):
             archives.fs.delete(fichier._id)
+
+
+@pytest.fixture
+def transactions_requises(login_tokens):
+    """L'émission s'exécute dans une transaction MongoDB : sans replica set elle répond 503
+    (comportement voulu). Hors CI, ces tests sont alors ignorés ; dans la CI,
+    REQUIRE_TRANSACTIONS=1 fait échouer la suite avant d'arriver ici."""
+    if os.environ.get("DISABLE_TRANSACTIONS") == "1":
+        pytest.skip("Transactions indisponibles (replica set non prêt)")
 
 
 @pytest.fixture
@@ -367,6 +377,7 @@ def organismes_complets(client, superadmin_headers, doc_tracker, mongo_access):
     return emetteur_id, client_id
 
 
+@pytest.mark.usefixtures("transactions_requises")
 class TestFacturesEmission:
 
     def test_emission_refusee_tant_que_l_organisme_n_est_pas_complet(
@@ -499,6 +510,7 @@ class TestFacturesPdf:
         assert f"brouillon-{facture['_id']}.pdf" in reponse.headers["content-disposition"]
         assert reponse.headers["cache-control"] == "private, no-store"
 
+    @pytest.mark.usefixtures("transactions_requises")
     def test_pdf_d_une_facture_emise_est_archive_et_identique(
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):

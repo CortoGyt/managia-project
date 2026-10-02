@@ -271,6 +271,12 @@ def _initialize_mongodb_replica_set(mongo_client):
     except Exception as e:  # noqa: BLE001
         logger.error(f"[FAIL] Échec de l'initialisation du replica set : {type(e).__name__}: {e}")
         logger.error("  Les transactions NE fonctionneront PAS dans les tests !")
+        if os.getenv("REQUIRE_TRANSACTIONS") == "1":
+            # CI : on refuse d'ignorer silencieusement les tests qui exigent des transactions
+            raise RuntimeError(
+                "REQUIRE_TRANSACTIONS=1 : le replica set MongoDB est indisponible, "
+                "la suite ne peut pas s'exécuter sans transactions"
+            ) from e
         return False
 
 @pytest.fixture(scope="session")

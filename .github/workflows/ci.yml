@@ -5,24 +5,48 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Versions figées : un runner ou une image "latest" qui change peut casser la CI sans qu'une ligne de code bouge
+    runs-on: ubuntu-24.04
 
-    services:
-      mongodb:
-        image: mongo:latest
-        ports:
-          - 27017:27017
-        env:
-          MONGO_INITDB_ROOT_USERNAME: testuser
-          MONGO_INITDB_ROOT_PASSWORD: testpass
-          MONGO_INITDB_DATABASE: managia_test
-        options: >-
-          --health-cmd "echo 'db.runCommand({ping:1}).ok' | mongosh localhost:27017/test --quiet"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@v4
+
+      - name: Démarrer MongoDB en replica set (transactions)
+        env:
+          MONGO_USER: testuser
+          MONGO_PASS: testpass  # pragma: allowlist secret
+        run: |
+          openssl rand -base64 756 > /tmp/mongo-keyfile
+          chmod 400 /tmp/mongo-keyfile
+          sudo chown 999:999 /tmp/mongo-keyfile
+          docker run -d --name mongodb -p 27017:27017 \
+            -e MONGO_INITDB_ROOT_USERNAME="$MONGO_USER" \
+            -e MONGO_INITDB_ROOT_PASSWORD="$MONGO_PASS" \
+            -v /tmp/mongo-keyfile:/etc/mongo-keyfile:ro \
+            mongo:8.2 mongod --replSet rs0 --keyFile /etc/mongo-keyfile --bind_ip_all
+
+          mongosh_admin() {
+            docker exec mongodb mongosh --quiet -u "$MONGO_USER" -p "$MONGO_PASS" --authenticationDatabase admin --eval "$1" 2>/dev/null || true
+          }
+
+          for i in $(seq 1 60); do
+            [ "$(mongosh_admin 'db.adminCommand({ping:1}).ok')" = "1" ] && break
+            sleep 2
+          done
+
+          mongosh_admin 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]})'
+
+          for i in $(seq 1 30); do
+            if [ "$(mongosh_admin 'db.hello().isWritablePrimary')" = "true" ]; then
+              echo "Replica set prêt"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Le replica set n'est pas devenu primaire. Journal de MongoDB :"
+          docker logs mongodb 2>&1 | tail -30
+          exit 1
 
       - uses: actions/setup-python@v5
         with:
@@ -45,12 +69,14 @@ jobs:
         env:
           PYTHONPATH: .
           MONGO_USERNAME: testuser
-          MONGO_PASSWORD: testpass
+          MONGO_PASSWORD: testpass  # pragma: allowlist secret
           MONGO_DB: managia_test
           MONGO_HOST: localhost
-          SECRET_KEY: ci-secret-key
+          SECRET_KEY: ci-secret-key  # pragma: allowlist secret
           EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
           SUPERADMIN_EMAIL: ${{ secrets.SUPERADMIN_EMAIL }}
           SUPERADMIN_PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
           DISABLE_RATE_LIMIT: "true"
+          # Les transactions sont obligatoires : sans replica set, la suite échoue au lieu d'ignorer des tests
+          REQUIRE_TRANSACTIONS: "1"
         run: pytest app/tests
