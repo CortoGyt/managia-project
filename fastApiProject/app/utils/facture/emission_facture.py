@@ -108,53 +108,63 @@ def _verifier_tva(facture: dict, emetteur: dict) -> list:
     return problemes
 
 
-def _verifier_facture(facture: dict, emetteur: dict, date_emission: date) -> list:
+def _verifier_facture(facture: dict, emetteur: dict, date_emission: date, type_document: str) -> list:
+    """Vérifications propres au document. Un avoir n'a pas de date de prestation, de date
+    d'échéance, de conditions de paiement, de pénalités de retard ni d'indemnité de
+    recouvrement à vérifier : ce n'est pas une dette assortie d'un délai de paiement,
+    seules les lignes, le total et les mentions de TVA comptent.
+    """
     problemes = []
+    est_facture = type_document == "facture"
 
     if not facture.get("lignes"):
-        problemes.append("la facture ne comporte aucune ligne")
+        problemes.append("le document ne comporte aucune ligne")
     if facture.get("total_ht_cents", 0) <= 0:
         problemes.append("le total HT doit être supérieur à 0")
 
-    if _est_vide(facture.get("date_prestation")):
-        problemes.append("date de prestation manquante")
-    elif _lire_date(facture.get("date_prestation")) is None:
-        problemes.append("date de prestation invalide")
+    if est_facture:
+        if _est_vide(facture.get("date_prestation")):
+            problemes.append("date de prestation manquante")
+        elif _lire_date(facture.get("date_prestation")) is None:
+            problemes.append("date de prestation invalide")
 
-    if _est_vide(facture.get("date_echeance")):
-        problemes.append("date d'échéance manquante")
-    else:
-        echeance = _lire_date(facture.get("date_echeance"))
-        if echeance is None:
-            problemes.append("date d'échéance invalide")
-        elif echeance < date_emission:
+        if _est_vide(facture.get("date_echeance")):
+            problemes.append("date d'échéance manquante")
+        else:
+            echeance = _lire_date(facture.get("date_echeance"))
+            if echeance is None:
+                problemes.append("date d'échéance invalide")
+            elif echeance < date_emission:
+                problemes.append(
+                    "la date d'échéance ne peut pas précéder la date d'émission "
+                    f"({date_emission.strftime('%d/%m/%Y')})"
+                )
+
+        if _est_vide(facture.get("conditions_paiement")):
+            problemes.append("conditions de paiement manquantes")
+        if facture.get("taux_penalites_retard_bp") is None:
+            problemes.append("taux des pénalités de retard manquant")
+
+        indemnite = facture.get("indemnite_recouvrement_cents")
+        if indemnite is None or indemnite < INDEMNITE_MINIMALE_CENTS:
             problemes.append(
-                "la date d'échéance ne peut pas précéder la date d'émission "
-                f"({date_emission.strftime('%d/%m/%Y')})"
+                "indemnité forfaitaire de recouvrement inférieure au minimum légal de "
+                f"{formater_euros(INDEMNITE_MINIMALE_CENTS)}"
             )
-
-    if _est_vide(facture.get("conditions_paiement")):
-        problemes.append("conditions de paiement manquantes")
-    if facture.get("taux_penalites_retard_bp") is None:
-        problemes.append("taux des pénalités de retard manquant")
-
-    indemnite = facture.get("indemnite_recouvrement_cents")
-    if indemnite is None or indemnite < INDEMNITE_MINIMALE_CENTS:
-        problemes.append(
-            "indemnité forfaitaire de recouvrement inférieure au minimum légal de "
-            f"{formater_euros(INDEMNITE_MINIMALE_CENTS)}"
-        )
 
     problemes.extend(_verifier_tva(facture, emetteur))
     return problemes
 
 
-def verifier_pret_pour_emission(facture: dict, emetteur: dict, client: dict, date_emission: date) -> dict:
-    """Liste tout ce qui empêche d'émettre la facture. Deux listes, vides si tout est en ordre :
+def verifier_pret_pour_emission(
+    facture: dict, emetteur: dict, client: dict, date_emission: date, type_document: str
+) -> dict:
+    """Liste tout ce qui empêche d'émettre le document. Deux listes, vides si tout est en ordre :
 
     - "organismes" : champs manquants chez l'émetteur ou le client (seul un SuperAdmin
       peut compléter un organisme) ;
-    - "facture" : champs manquants ou incohérents sur la facture elle-même.
+    - "facture" : champs manquants ou incohérents sur le document lui-même, selon son type
+      (facture ou avoir).
     """
     problemes_organismes = _verifier_organisme(emetteur, CHAMPS_OBLIGATOIRES_EMETTEUR, "Organisme émetteur")
     problemes_organismes.extend(_verifier_organisme(client, CHAMPS_OBLIGATOIRES_CLIENT, "Client"))
@@ -165,7 +175,7 @@ def verifier_pret_pour_emission(facture: dict, emetteur: dict, client: dict, dat
 
     return {
         "organismes": problemes_organismes,
-        "facture": _verifier_facture(facture, emetteur, date_emission),
+        "facture": _verifier_facture(facture, emetteur, date_emission, type_document),
     }
 
 

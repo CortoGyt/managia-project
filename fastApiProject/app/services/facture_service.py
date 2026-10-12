@@ -16,6 +16,7 @@ from app.models.facture_model import (
     CategorieOperation,
     FactureCreate,
     FactureUpdate,
+    LigneFactureCreate,
     StatutFacture,
     TypeDocument,
 )
@@ -129,6 +130,21 @@ class FactureService(ServiceBase):
             raise AuthorizationException("Vous ne pouvez pas facturer au nom d'un autre organisme")
         return perimetre
 
+    def _charger_facture_origine(self, facture_id: str, current_user: UserDisplay) -> dict:
+        """Charge la facture d'origine d'un avoir : doit être une facture (pas déjà un avoir),
+        émise ou payée. Un avoir sur un brouillon ou sur une facture annulée n'a pas de sens.
+        """
+        origine = self._charger_facture(facture_id, current_user)
+        if origine.get("type") != TypeDocument.FACTURE.value:
+            raise AppException("Un avoir ne peut être créé que sur une facture", status.HTTP_409_CONFLICT)
+        statuts_autorises = (StatutFacture.EMISE.value, StatutFacture.PAYEE.value)
+        if origine.get("statut") not in statuts_autorises:
+            raise AppException(
+                "Un avoir ne peut être créé que sur une facture émise ou payée",
+                status.HTTP_409_CONFLICT,
+            )
+        return origine
+
     def _exiger_brouillon(self, facture: dict, action: str) -> None:
         if facture.get("statut") != StatutFacture.BROUILLON.value:
             raise AppException(
@@ -218,6 +234,60 @@ class FactureService(ServiceBase):
 
         cree = self.crud.create_brouillon(document)
         logger.info(f"Brouillon de facture créé : {cree['_id']} par {current_user.email}")
+        return self._serialize_doc(cree)
+
+    def creer_avoir(self, facture_id: str, current_user: UserDisplay) -> dict:
+        """Crée un brouillon d'avoir à partir d'une facture émise ou payée.
+
+        Les lignes sont copiées de la facture d'origine (avoir total par défaut) : l'avoir
+        reste ensuite un brouillon ordinaire, modifiable via PATCH et supprimable comme
+        n'importe quel autre, ce qui permet un avoir partiel en éditant ou en retirant des
+        lignes avant son émission.
+        """
+        origine = self._charger_facture_origine(facture_id, current_user)
+
+        lignes_saisies = []
+        for ligne in origine.get("lignes") or []:
+            lignes_saisies.append(LigneFactureCreate(
+                description=ligne["description"],
+                quantite_centiemes=ligne["quantite_centiemes"],
+                prix_unitaire_ht_cents=ligne["prix_unitaire_ht_cents"],
+                taux_tva_bp=ligne["taux_tva_bp"],
+            ))
+        calcul = self._calculer(lignes_saisies)
+
+        document = {
+            "type": TypeDocument.AVOIR.value,
+            "statut": StatutFacture.BROUILLON.value,
+            "numero": None,
+            "facture_origine_id": str(origine["_id"]),
+            "emetteur_id": origine.get("emetteur_id"),
+            "client_id": origine.get("client_id"),
+            "lignes": calcul["lignes"],
+            "total_ht_cents": calcul["total_ht_cents"],
+            "detail_tva": calcul["detail_tva"],
+            "total_tva_cents": calcul["total_tva_cents"],
+            "total_ttc_cents": calcul["total_ttc_cents"],
+            "date_emission": None,
+            "date_prestation": origine.get("date_prestation"),
+            "date_echeance": None,
+            "categorie_operation": origine.get("categorie_operation"),
+            "adresse_livraison": origine.get("adresse_livraison"),
+            "conditions_paiement": None,
+            "taux_penalites_retard_bp": None,
+            "indemnite_recouvrement_cents": None,
+            "mention_tva": origine.get("mention_tva"),
+            "tva_sur_les_debits": origine.get("tva_sur_les_debits", False),
+            "created_at": datetime.now(timezone.utc),
+            "created_by": current_user.email,
+            "emise_at": None,
+            "payee_at": None,
+        }
+
+        cree = self.crud.create_brouillon(document)
+        logger.info(
+            f"Brouillon d'avoir créé : {cree['_id']} (origine {origine['_id']}) par {current_user.email}"
+        )
         return self._serialize_doc(cree)
 
     def get_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
@@ -316,7 +386,8 @@ class FactureService(ServiceBase):
         raise ValidationException(texte)
 
     def emettre(self, facture_id: str, current_user: UserDisplay) -> dict:
-        """Émet un brouillon : numéro, snapshots figés, statut émise, en UNE transaction.
+        """Émet un brouillon (facture ou avoir) : numéro, snapshots figés, statut émise, en
+        UNE transaction.
 
         Si une étape échoue, rien n'est enregistré et aucun numéro n'est consommé. Il n'y a
         PAS de repli sans transaction : sans replica set, l'émission échoue (503).
@@ -326,6 +397,10 @@ class FactureService(ServiceBase):
         transaction avec les données à jour (la facture déjà émise est alors refusée en 409).
         """
         facture_oid = self._parse_id(facture_id, "facture_id")
+
+        # Lu une première fois hors transaction, seulement pour savoir quel compteur préparer
+        # (facture ou avoir) ; la facture elle-même est relue DANS la transaction ci-dessous.
+        type_document = self._charger_facture(facture_id, current_user).get("type")
 
         def operation(session):
             facture = self._charger_facture(facture_id, current_user, session=session)
@@ -338,12 +413,12 @@ class FactureService(ServiceBase):
             # est rejouée après un conflit, la date est recalculée.
             date_emission = now_paris().date()
             self._lever_si_problemes(
-                verifier_pret_pour_emission(facture, emetteur, client, date_emission)
+                verifier_pret_pour_emission(facture, emetteur, client, date_emission, type_document)
             )
 
             annee = date_emission.year
-            sequence = self.counter_crud.next_value(cle_compteur("facture", annee), session=session)
-            numero = formater_numero("facture", annee, sequence)
+            sequence = self.counter_crud.next_value(cle_compteur(type_document, annee), session=session)
+            numero = formater_numero(type_document, annee, sequence)
 
             emise_at = datetime.now(timezone.utc)
             champs = {
@@ -363,7 +438,7 @@ class FactureService(ServiceBase):
                 )
             return numero
 
-        self._preparer_les_compteurs()
+        self._preparer_les_compteurs(type_document)
 
         try:
             with self.client.start_session() as session:
@@ -377,12 +452,13 @@ class FactureService(ServiceBase):
                 raise self._transactions_indisponibles(erreur) from erreur
             raise
 
-        logger.info(f"Facture {numero} émise ({facture_id}) par {current_user.email}")
+        logger.info(f"Document {numero} émis ({facture_id}) par {current_user.email}")
         self._archiver_apres_emission(facture_oid)
         return self._serialize_doc(self.crud.get_facture(facture_oid))
 
-    def _preparer_les_compteurs(self) -> None:
-        """Crée, hors transaction, les compteurs de l'année en cours et de la suivante.
+    def _preparer_les_compteurs(self, type_document: str) -> None:
+        """Crée, hors transaction, les compteurs de l'année en cours et de la suivante,
+        pour le type de document concerné (facture ou avoir).
 
         Obligatoire AVANT la transaction : un compteur créé pendant qu'elle est ouverte serait
         invisible dans son instantané, et la toute première émission de l'année échouerait.
@@ -390,7 +466,7 @@ class FactureService(ServiceBase):
         """
         annee = now_paris().year
         for annee_a_preparer in (annee, annee + 1):
-            self.counter_crud.ensure_exists(cle_compteur("facture", annee_a_preparer))
+            self.counter_crud.ensure_exists(cle_compteur(type_document, annee_a_preparer))
 
     @staticmethod
     def _transactions_indisponibles(erreur: Exception) -> AppException:

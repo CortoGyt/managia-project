@@ -72,6 +72,7 @@ def verifier(facture=None, emetteur=None, client=None, date_emission=DATE_EMISSI
         emetteur if emetteur is not None else emetteur_complet(),
         client if client is not None else client_complet(),
         date_emission,
+        "facture",
     )
 
 
@@ -203,7 +204,7 @@ def test_total_ht_nul_refuse():
 
 def test_facture_sans_ligne_refusee():
     resultat = verifier(facture_complete(lignes=[], total_ht_cents=0))
-    assert "la facture ne comporte aucune ligne" in resultat["facture"]
+    assert "le document ne comporte aucune ligne" in resultat["facture"]
 
 
 # ---------- facture : TVA ----------

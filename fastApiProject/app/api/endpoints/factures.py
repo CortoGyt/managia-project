@@ -36,6 +36,25 @@ def create_facture_brouillon(
     return facture_service.create_brouillon(facture_data, current_user)
 
 
+@router.post("/{facture_id}/avoir", response_model=FactureDisplay, status_code=201)
+def creer_avoir(
+    facture_id: str,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Crée un brouillon d'avoir à partir d'une facture émise ou payée.
+
+    Les lignes sont copiées de la facture d'origine (avoir total par défaut). C'est ensuite
+    un brouillon comme un autre : PATCH /factures/{avoir_id} permet de retirer ou modifier
+    des lignes avant émission pour obtenir un avoir partiel, puis
+    POST /factures/{avoir_id}/emettre l'émet avec son propre numéro (A-AAAA-001).
+
+    ERREURS : 404 (facture d'origine hors de votre organisme), 409 (la facture d'origine
+    n'est pas une facture émise ou payée).
+    """
+    return facture_service.creer_avoir(facture_id, current_user)
+
+
 @router.post("/{facture_id}/emettre", response_model=FactureDisplay)
 def emettre_facture(
     facture_id: str,
