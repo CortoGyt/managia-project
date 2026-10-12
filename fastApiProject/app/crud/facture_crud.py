@@ -64,6 +64,18 @@ class FactureCRUD(BaseCRUD):
         )
         return resultat.matched_count == 1
 
+    def marquer_payee(self, facture_oid: ObjectId, champs: dict) -> bool:
+        """Passe une facture émise à l'état payée. Ne s'applique que si elle est encore à
+        l'état émise : le marquage payée est définitif, sans transition retour.
+
+        Renvoie True si la facture a été trouvée à l'état émise.
+        """
+        resultat = self.db.update_one(
+            {"_id": facture_oid, "statut": StatutFacture.EMISE.value},
+            {"$set": champs},
+        )
+        return resultat.matched_count == 1
+
     def attacher_pdf(self, facture_oid: ObjectId, champs: dict) -> bool:
         """Rattache le PDF archivé à une facture émise, UNE seule fois.
 

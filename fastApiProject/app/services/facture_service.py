@@ -456,6 +456,36 @@ class FactureService(ServiceBase):
         self._archiver_apres_emission(facture_oid)
         return self._serialize_doc(self.crud.get_facture(facture_oid))
 
+    def marquer_payee(self, facture_id: str, current_user: UserDisplay) -> dict:
+        """Marque une facture émise comme payée. Un avoir ne peut pas être marqué payé (ce
+        n'est pas une dette à régler) ; le marquage est définitif, sans transition retour.
+        """
+        facture = self._charger_facture(facture_id, current_user)
+        if facture.get("type") != TypeDocument.FACTURE.value:
+            raise AppException("Un avoir ne peut pas être marqué payé", status.HTTP_409_CONFLICT)
+        if facture.get("statut") != StatutFacture.EMISE.value:
+            raise AppException(
+                "Seule une facture émise peut être marquée payée",
+                status.HTTP_409_CONFLICT,
+            )
+
+        facture_oid = self._parse_id(facture_id, "facture_id")
+        payee_at = datetime.now(timezone.utc)
+        champs = {
+            "statut": StatutFacture.PAYEE.value,
+            "payee_at": payee_at,
+            "payee_par": current_user.email,
+            "updated_at": payee_at,
+        }
+        if not self.crud.marquer_payee(facture_oid, champs):
+            raise AppException(
+                "Cette facture n'est plus émise et ne peut pas être marquée payée",
+                status.HTTP_409_CONFLICT,
+            )
+
+        logger.info(f"Facture {facture.get('numero')} marquée payée ({facture_id}) par {current_user.email}")
+        return self._serialize_doc(self.crud.get_facture(facture_oid))
+
     def _preparer_les_compteurs(self, type_document: str) -> None:
         """Crée, hors transaction, les compteurs de l'année en cours et de la suivante,
         pour le type de document concerné (facture ou avoir).

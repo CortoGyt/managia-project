@@ -74,6 +74,23 @@ def emettre_facture(
     return facture_service.emettre(facture_id, current_user)
 
 
+@router.post("/{facture_id}/marquer-payee", response_model=FactureDisplay)
+def marquer_facture_payee(
+    facture_id: str,
+    current_user=Security(require_roles(*ROLES_FACTURATION))
+):
+    """
+    Marque une facture émise comme payée, avec la date du marquage.
+
+    Définitif : il n'y a pas de transition retour. Une erreur de marquage se corrige
+    manuellement en base, pas via l'API.
+
+    ERREURS : 404 (hors de votre organisme), 409 (ce n'est pas une facture émise :
+    un avoir, un brouillon, une facture déjà payée ou annulée).
+    """
+    return facture_service.marquer_payee(facture_id, current_user)
+
+
 @router.get("/", response_model=list[FactureDisplay])
 def list_factures(
     statut: StatutFacture | None = None,
