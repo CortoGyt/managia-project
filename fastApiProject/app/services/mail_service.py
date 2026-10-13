@@ -9,6 +9,18 @@ from fastapi import HTTPException
 logger = get_logger(__name__)
 
 
+def is_mail_enabled() -> bool:
+    """Interrupteur global d'envoi de mail réel (SES).
+
+    Désactivé par défaut (MAIL_ENABLED absent ou falsy) : tant qu'aucun domaine d'envoi n'est
+    configuré/vérifié, toute tentative d'envoi réel échouerait. Le code d'envoi reste en place,
+    mais tout bascule sur DryRunMailer (écriture de l'email dans logs/mail_dry_run), même si des
+    identifiants AWS sont présents dans l'environnement.
+    Pour réactiver l'envoi réel : MAIL_ENABLED=true (+ identifiants AWS + domaine vérifié).
+    """
+    return os.getenv("MAIL_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+
+
 class MailService:
     """Service de mail de haut niveau : privilégie SES quand configuré, sinon écrit des fichiers de simulation.
 
@@ -28,8 +40,9 @@ class MailService:
         """Envoie un email d'invitation.
 
         Priorité :
-        1. AWS SES si les identifiants AWS sont présents
-        2. Repli sur DryRunMailer (écrit le HTML dans `logs/mail_dry_run`)
+        1. AWS SES si MAIL_ENABLED=true ET les identifiants AWS sont présents
+        2. Repli sur DryRunMailer (écrit le HTML dans `logs/mail_dry_run`), y compris quand
+           MAIL_ENABLED est désactivé, quels que soient les identifiants AWS présents
         """
         expires = timedelta(days=1)
         session_token = create_session_token(email=email, session_name=session_name, expires_delta=expires)
@@ -38,8 +51,8 @@ class MailService:
         subject = "Invitation à rejoindre notre plateforme"
         html = f"<p>Invitation: {invite_link}</p>"
 
-        # 1) Chemin AWS SES
-        if self.aws_key and self.aws_secret and self.aws_region:
+        # 1) Chemin AWS SES (uniquement si l'envoi est explicitement activé)
+        if is_mail_enabled() and self.aws_key and self.aws_secret and self.aws_region:
             try:
                 import boto3
                 from botocore.exceptions import ClientError

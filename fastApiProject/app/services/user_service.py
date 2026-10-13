@@ -12,6 +12,7 @@ from app.models.users_model import (
     UserUpdate,
 )
 from app.services.base import ServiceBase
+from app.services.mail_service import is_mail_enabled
 from app.services.mailer import DryRunMailer
 from app.services.organisme_service import OrganismeService
 from app.utils.id_utils import to_object_id
@@ -47,8 +48,9 @@ class UserService(ServiceBase):
         super().__init__()
         self.crud = UserCRUD()
         self.organisme_service = OrganismeService()
-        # Choisit le fournisseur : SES si les identifiants AWS sont présents, sinon DryRunMailer
-        if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
+        # Choisit le fournisseur : SES uniquement si MAIL_ENABLED=true ET identifiants AWS présents,
+        # sinon DryRunMailer (simulation). Voir mail_service.is_mail_enabled.
+        if is_mail_enabled() and os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
             try:
                 # Import différé pour éviter boto3 dans les environnements sans envoi de mail
                 from app.services.mailer.ses import SESMailer
@@ -408,11 +410,23 @@ class UserService(ServiceBase):
             return
 
         if "Formateur" in current_user_obj.get("roles", []):
-            # Normalise les deux côtés en chaînes pour une comparaison sûre (target peut avoir un ObjectId ou une chaîne)
-            target_group = str(target.get("group_id")) if target.get("group_id") else None
-            current_group = str(current_user_obj.get("group_id")) if current_user_obj.get("group_id") else None
-            if target_group != current_group:
-                raise HTTPException(status_code=403, detail=f"Ne peut {action} que les utilisateurs de votre groupe")
+            # 1) Même organisme (comme Admin) : AVANT ce fix, ce contrôle était absent pour
+            # Formateur, qui pouvait donc créer/gérer un utilisateur dans n'importe quel
+            # organisme en fournissant simplement un organism_id valide dans la requête.
+            target_org = str(target.get("organism_id")) if target.get("organism_id") else None
+            current_org = str(current_user_obj.get("organism_id")) if current_user_obj.get("organism_id") else None
+            if target_org != current_org:
+                raise HTTPException(status_code=403, detail=f"Ne peut {action} que les utilisateurs de votre organisme")
+
+            # 2) Même groupe, via group_db.membres. Ne s'applique qu'à un utilisateur
+            # EXISTANT (target a un _id) : à la création, le nouvel utilisateur n'appartient
+            # encore à aucun groupe (l'ajout à un groupe est une étape séparée via l'API
+            # de gestion de groupe), donc la portée organisme ci-dessus suffit.
+            target_id = target.get("_id")
+            if target_id is not None:
+                current_id = current_user_obj.get("_id")
+                if not self._shares_group_with(str(current_id) if current_id else None, str(target_id)):
+                    raise HTTPException(status_code=403, detail=f"Ne peut {action} que les utilisateurs de votre groupe")
             return
 
         raise HTTPException(status_code=403, detail=f"Non autorisé à {action} des utilisateurs")
@@ -630,9 +644,20 @@ class UserService(ServiceBase):
 
         try:
             self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
-        except (RuntimeError, OSError, TypeError, ValueError) as e:
+        except Exception as e:  # noqa: BLE001
+            # Action explicite d'un admin : l'échec reste remonté (500), mais proprement, quel que
+            # soit le type d'erreur du fournisseur (ex. ClientError de botocore).
             logger.error(f"[UserService] Erreur lors de la requête d'envoi de mail pour {user_email} : {e}")
             raise HTTPException(status_code=500, detail="Échec de l'envoi de l'email")
+
+        if not is_mail_enabled():
+            # Envoi réel désactivé : l'email a seulement été écrit dans logs/mail_dry_run.
+            logger.info(f"[UserService] Envoi de mail désactivé (MAIL_ENABLED) : réinitialisation simulée pour {user_email}")
+            return {
+                "success": True,
+                "simulated": True,
+                "message": f"Envoi de mail désactivé : l'email de réinitialisation pour {user_email} a été simulé (non envoyé).",
+            }
 
         logger.info(f"[UserService] Email de réinitialisation du mot de passe envoyé à {user_email}")
         return {"success": True, "message": f"Email de réinitialisation du mot de passe envoyé à {user_email}"}
