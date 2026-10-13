@@ -50,14 +50,14 @@ const LoginForm = () => {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: params,
-        credentials: 'include', // ✅ Envoie/reçoit le cookie HttpOnly
+        credentials: 'include', //  Envoie/reçoit le cookie HttpOnly
       });
 
       if (response.ok) {
-        // ✅ Le jeton est désormais dans un cookie HttpOnly : inutile de le stocker dans localStorage
+        // Le jeton est désormais dans un cookie HttpOnly : inutile de le stocker dans localStorage
         // Le cookie sera envoyé automatiquement avec les requêtes suivantes grâce à credentials: 'include'
 
-        // ✅ IMPORTANT : récupère les données de l'utilisateur juste après la connexion pour que UserContext soit mis à jour avec ses rôles
+        // IMPORTANT : récupère les données de l'utilisateur juste après la connexion pour que UserContext soit mis à jour avec ses rôles
         await fetchUserData();
 
         router.push("/dashboard");

@@ -17,7 +17,7 @@ const SettingsPageContent = () => {
   useEffect(() => {
     const fetchUserData = async () => {
       try {
-        // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+        // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<any>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`,
           { method: 'GET' }

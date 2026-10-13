@@ -13,7 +13,7 @@ const useFetchDocumentation = (category: string) => {
     const fetchDocs = async () => {
       try {
         if (category === 'all_docs') {
-          // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+          // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
           const result = await authFetch<DocumentationLink[]>(
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/documentation/all_docs/`,
             { method: 'GET' }
@@ -25,7 +25,7 @@ const useFetchDocumentation = (category: string) => {
             throw new Error("La réponse du réseau n'est pas valide");
           }
         } else {
-          // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+          // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
           const result = await authFetch<DocumentationLink[]>(
             `${process.env.NEXT_PUBLIC_API_BASE_URL}/documentation/docs/?categorie=${category}`,
             { method: 'GET' }

@@ -29,7 +29,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   useEffect(() => {
     const loadComments = async () => {
       try {
-        // ✅ Utilise la méthode GET (c'était à tort un POST auparavant)
+        // Utilise la méthode GET (c'était à tort un POST auparavant)
         const result = await authFetch<CommentModelDisplay[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
           { method: 'GET' }

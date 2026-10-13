@@ -15,7 +15,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const fetchUserData = useCallback(async () => {
 
     try {
-      // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+      // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<User>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
         method: 'GET',
       });

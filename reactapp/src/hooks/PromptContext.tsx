@@ -35,7 +35,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Fonction pour charger les modèles dynamiquement ---
   const fetchActiveModels = useCallback(async (type: 'image' | 'text' | 'video') => {
     try {
-      // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+      // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<any[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/${type}`,
         { method: 'GET' }
@@ -61,7 +61,7 @@ export const PromptProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const fetchPrompts = useCallback(async (shouldFetch: boolean) => {
     if (!shouldFetch) return;
     try {
-      // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+      // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<any[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompt_user`,
         { method: 'GET' }

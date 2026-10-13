@@ -103,7 +103,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         formData.append('file', values.file[0]);
       }
 
-      // ✅ Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
+      // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
       const headers: Record<string, string> = {};
       if (currentUser?.organism_id) {
         headers['X-Organism-ID'] = currentUser.organism_id;

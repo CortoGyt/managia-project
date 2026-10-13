@@ -36,7 +36,7 @@ jobs:
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
             cd ~/managia-project
-            git diff --quiet && git diff --cached --quiet || { echo "❌ DÉPLOIEMENT ANNULÉ : des modifications locales non commitées existent sur le serveur (~/managia-project). Connectez-vous en SSH, committez-les ou faites un 'git checkout .' pour les annuler, puis relancez le déploiement."; exit 1; }
+            git diff --quiet && git diff --cached --quiet || { echo "DÉPLOIEMENT ANNULÉ : des modifications locales non commitées existent sur le serveur (~/managia-project). Connectez-vous en SSH, committez-les ou faites un 'git checkout .' pour les annuler, puis relancez le déploiement."; exit 1; }
             git fetch --prune
             git pull origin prod
           DEPLOY

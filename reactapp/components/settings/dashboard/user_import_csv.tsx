@@ -57,7 +57,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         formData.append('file', file);
 
         try {
-            // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+            // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
             const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/process`, {
                 method: 'POST',
                 body: formData,
@@ -85,7 +85,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const handleConfirmImport = async () => {
         setStatus('confirming');
         try {
-            // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+            // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
             const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/confirm`, {
                 method: 'POST',
                 body: JSON.stringify(previewData),

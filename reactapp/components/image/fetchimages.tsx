@@ -27,7 +27,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
 
     const fetchImages = async () => {
       try {
-        // ✅ Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
+        // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<ImageResponse[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/user-images/`,
           { method: "GET" }

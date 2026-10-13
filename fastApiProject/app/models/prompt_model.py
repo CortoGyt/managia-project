@@ -50,7 +50,7 @@ class PromptUpdate(BaseModel):
 
     user_prompt: str | None = None
     generated_response: str | None = None
-    # NOTE: Immutable fields (not on this model): id, user_email, modelused, page, type, image_name, cost, tokens_*, created_at
+    # REMARQUE : champs immuables (absents de ce modèle) : id, user_email, modelused, page, type, image_name, cost, tokens_*, created_at
 
 
 class PromptRequest(BaseModel):
