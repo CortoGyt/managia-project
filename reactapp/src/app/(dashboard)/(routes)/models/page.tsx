@@ -13,7 +13,7 @@ const ModelsPageContent = () => {
   const { user: currentUser } = useUser();
   const [activeTab, setActiveTab] = useState<"configuration" | "allocation">("allocation");
 
-  // Redirect Formateurs to dashboard (permission insufficient)
+  // Redirige les Formateurs vers le tableau de bord (permission insuffisante)
   useEffect(() => {
     if (currentUser && currentUser.roles?.includes('Formateur')) {
       router.push('/dashboard');

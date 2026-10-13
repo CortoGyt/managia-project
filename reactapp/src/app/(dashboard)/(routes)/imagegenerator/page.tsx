@@ -33,17 +33,17 @@ const ImageGeneratorPage = () => {
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
-    // Extract primitives to prevent unnecessary re-renders.
-    // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+    // Extrait les primitives pour éviter les re-rendus inutiles.
+    // organism_id et isSuperAdmin sont désormais des primitives stables plutôt que des expressions.
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
     const isAdmin = currentUser?.roles?.includes('Admin') ?? false;
     const isAdminOrSuper = isAdmin || isSuperAdmin;
 
-    // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+    // Appelle le hook une seule fois au niveau du composant - passe undefined pour SuperAdmin afin de sauter la récupération des préférences
     const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
 
-    // Get session-filtered models from context
+    // Récupère les modèles filtrés par session depuis le contexte
     const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
     // États pour la gestion dynamique des modèles
@@ -63,7 +63,7 @@ const ImageGeneratorPage = () => {
                 let models: any[] = [];
 
                 if (isAdminOrSuper) {
-                    // Admin/SuperAdmin: fetch all active image models (no session filtering)
+                    // Admin/SuperAdmin : récupère tous les modèles d'image actifs (sans filtrage par session)
                     const result = await authFetch<any[]>(
                         `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`,
                         { method: 'GET' }
@@ -71,7 +71,7 @@ const ImageGeneratorPage = () => {
                     if (result && result.data) {
                         models = result.data;
 
-                        // SuperAdmin sees ALL models, Admin sees only their org's allowed models
+                        // SuperAdmin voit TOUS les modèles, Admin ne voit que les modèles autorisés pour son organisme
                         if (!isSuperAdmin && orgId && allowedModels.length > 0) {
                             models = models.filter((m: any) =>
                                 allowedModels.includes(m.model_id)
@@ -79,11 +79,11 @@ const ImageGeneratorPage = () => {
                         }
                     }
                 } else {
-                    // Regular users: use session-filtered models from context
+                    // Utilisateurs classiques : utilise les modèles filtrés par session depuis le contexte
                     if (sessionHasFetched && sessionModels.image) {
                         models = sessionModels.image;
 
-                        // Still apply org preferences filter if available
+                        // Applique quand même le filtre des préférences de l'organisme si disponible
                         if (orgId && allowedModels.length > 0) {
                             models = models.filter((m: any) =>
                                 allowedModels.includes(m.model_id)
@@ -106,7 +106,7 @@ const ImageGeneratorPage = () => {
 
     const generateImage = async (prompt: string) => {
         try {
-            // Send org_id in X-Organism-ID header for backend validation
+            // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
             const headers: Record<string, string> = {
                 'Content-Type': 'application/json'
             };
@@ -130,7 +130,7 @@ const ImageGeneratorPage = () => {
             if (result.success && result.data?.image_url) {
                 return { imageUrl: result.data.image_url, headers: result.headers };
             } else {
-                throw new Error(result.error || `Failed to generate image`);
+                throw new Error(result.error || `Échec de la génération de l'image`);
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de l\'image.';
@@ -158,7 +158,7 @@ const ImageGeneratorPage = () => {
             form.reset({ prompt: "" }); // Vide le champ après succès
             setUserInput("");
 
-            // Check for budget warning from response headers (success path with warning)
+            // Vérifie l'alerte de budget dans les en-têtes de réponse (cas de succès avec avertissement)
             const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
             const budgetRemaining = result.headers?.['x-budget-remaining'];
             if (isBudgetWarning && budgetRemaining) {
@@ -192,7 +192,7 @@ const ImageGeneratorPage = () => {
                     <>
                         Créez des visuels uniques avec nos modèles IA.
                         {availableModels.length > 0 && selectedModel && <span className="ml-2 font-bold text-blue-600">Modèle actif: {selectedModel}</span>}
-                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">Service indisponible - Aucun modèle actif</span>}
                     </>
                 }
                 icon={Camera}
@@ -246,11 +246,11 @@ const ImageGeneratorPage = () => {
                                     disabled={isLoading || availableModels.length === 0}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ No models available" : "Choisir un modèle"} />
+                                        <SelectValue placeholder={availableModels.length === 0 ? "Aucun modèle disponible" : "Choisir un modèle"} />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availableModels.length === 0 ? (
-                                            <div className="p-2 text-gray-500 text-center">No active models</div>
+                                            <div className="p-2 text-gray-500 text-center">Aucun modèle actif</div>
                                         ) : (
                                             availableModels.map((m) => (
                                                 <SelectItem key={m.model_id} value={m.model_id}>
@@ -282,7 +282,7 @@ const ImageGeneratorPage = () => {
                             disabled={isLoading || !selectedModel || !form.getValues("prompt")}
                             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out col-span-12 lg:col-span-2"
                             >
-                            {isLoading ? "Génération..." : "Generate"}
+                            {isLoading ? "Génération..." : "Générer"}
                             </Button>
                         </form>
                     </Form>

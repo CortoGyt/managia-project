@@ -33,17 +33,17 @@ const VideoGeneratorPage = () => {
     const authFetch = useAuthFetch();
     const { user: currentUser } = useUser();
 
-    // Extract primitives to prevent unnecessary re-renders.
-    // organism_id and isSuperAdmin are now stable primitives instead of expressions.
+    // Extrait les primitives pour éviter les re-rendus inutiles.
+    // organism_id et isSuperAdmin sont désormais des primitives stables plutôt que des expressions.
     const orgId = currentUser?.organism_id;
     const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
     const isAdmin = currentUser?.roles?.includes('Admin') ?? false;
     const isAdminOrSuper = isAdmin || isSuperAdmin;
 
-    // Call hook once at component level - passes undefined for SuperAdmin to skip prefs fetch
+    // Appelle le hook une seule fois au niveau du composant - passe undefined pour SuperAdmin afin de sauter la récupération des préférences
     const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
 
-    // Get session-filtered models from context
+    // Récupère les modèles filtrés par session depuis le contexte
     const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
     // États pour les modèles vidéo dynamiques
@@ -63,7 +63,7 @@ const VideoGeneratorPage = () => {
                 let models: any[] = [];
 
                 if (isAdminOrSuper) {
-                    // Admin/SuperAdmin: fetch all active video models (no session filtering)
+                    // Admin/SuperAdmin : récupère tous les modèles de vidéo actifs (sans filtrage par session)
                     const result = await authFetch<any[]>(
                         `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
                         { method: 'GET' }
@@ -71,21 +71,21 @@ const VideoGeneratorPage = () => {
                     if (result.success && result.data) {
                         models = result.data;
 
-                        // SuperAdmin sees ALL models, Admin sees only their org's allowed models
+                        // SuperAdmin voit TOUS les modèles, Admin ne voit que les modèles autorisés pour son organisme
                         if (!isSuperAdmin && orgId && allowedModels.length > 0) {
                             models = models.filter((m: any) =>
                                 allowedModels.includes(m.model_id)
                             );
                         }
                     } else {
-                        throw new Error('Failed to fetch models');
+                        throw new Error('Échec de la récupération des modèles');
                     }
                 } else {
-                    // Regular users: use session-filtered models from context
+                    // Utilisateurs classiques : utilise les modèles filtrés par session depuis le contexte
                     if (sessionHasFetched && sessionModels.video) {
                         models = sessionModels.video;
 
-                        // Still apply org preferences filter if available
+                        // Applique quand même le filtre des préférences de l'organisme si disponible
                         if (orgId && allowedModels.length > 0) {
                             models = models.filter((m: any) =>
                                 allowedModels.includes(m.model_id)
@@ -106,7 +106,7 @@ const VideoGeneratorPage = () => {
 
     const generateVideo = async (prompt: string) => {
         try {
-            // Send org_id in X-Organism-ID header for backend validation
+            // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
             const headers: Record<string, string> = {
                 'Content-Type': 'application/json'
             };
@@ -114,7 +114,7 @@ const VideoGeneratorPage = () => {
                 headers['X-Organism-ID'] = currentUser.organism_id;
             }
 
-            // ✅ Using useAuthFetch hook - token sent via HttpOnly cookie
+            // Utilise le hook useAuthFetch - le token est envoyé via un cookie HttpOnly
             const result = await authFetch<any>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/generate-video/`,
                 {
@@ -129,7 +129,7 @@ const VideoGeneratorPage = () => {
             );
 
             if (!result.success) {
-                throw new Error(result.error || "Failed to generate video");
+                throw new Error(result.error || "Échec de la génération de la vidéo");
             }
 
             const data = result.data;
@@ -156,11 +156,11 @@ const VideoGeneratorPage = () => {
             setError(null);
             form.reset();
 
-            // NOTE: Budget warning reflects budget status AT SUBMISSION TIME, not the eventual
-            // cost of this video (which resolves later via background polling). Since video
-            // generation is async/polled, the initial response includes pre-request budget usage.
-            // If a user submits multiple videos in quick succession before any resolve, each
-            // will show the same pre-request warning state (not accounting for pending videos).
+            // REMARQUE : L'alerte de budget reflète l'état du budget au moment de la SOUMISSION, pas le coût final
+            // de cette vidéo (qui se résout plus tard via polling en arrière-plan). Comme la génération
+            // de vidéo est asynchrone/sondée, la réponse initiale inclut l'utilisation du budget avant la demande.
+            // Si un utilisateur soumet plusieurs vidéos rapidement avant que l'une se résout, chacune
+            // affichera le même état d'avertissement pré-demande (sans tenir compte des vidéos en attente).
             const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
             const budgetRemaining = result.headers?.['x-budget-remaining'];
             if (isBudgetWarning && budgetRemaining) {
@@ -188,11 +188,11 @@ const VideoGeneratorPage = () => {
         <div className="flex flex-col h-screen">
             <Navbar />
             <Heading
-                title={"Video Generator"}
+                title={"Générateur de Vidéos"}
                 description={
                     <>
                         Générez des vidéos à partir de texte via vos modèles configurés.
-                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                        {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">Service indisponible - Aucun modèle actif</span>}
                     </>
                 }
                 icon={Clapperboard}
@@ -245,11 +245,11 @@ const VideoGeneratorPage = () => {
                                     disabled={isLoading || availableModels.length === 0}
                                 >
                                     <SelectTrigger className="bg-white text-black border-0">
-                                        <SelectValue placeholder={availableModels.length === 0 ? "❌ No models available" : "Choisir un modèle"} />
+                                        <SelectValue placeholder={availableModels.length === 0 ? "Aucun modèle disponible" : "Choisir un modèle"} />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availableModels.length === 0 ? (
-                                            <div className="p-2 text-gray-500 text-center">No active models</div>
+                                            <div className="p-2 text-gray-500 text-center">Aucun modèle actif</div>
                                         ) : (
                                             availableModels.map((m) => (
                                                 <SelectItem key={m.model_id} value={m.model_id}>
@@ -281,7 +281,7 @@ const VideoGeneratorPage = () => {
                                 disabled={isLoading || !selectedModel || !form.getValues("prompt")}
                                 className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out col-span-12 lg:col-span-2"
                                 >
-                                {isLoading ? "Patientez..." : "Generate"}
+                                {isLoading ? "Patientez..." : "Générer"}
                             </Button>
                         </form>
                     </Form>

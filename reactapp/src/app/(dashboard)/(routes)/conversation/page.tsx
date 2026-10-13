@@ -32,7 +32,7 @@ const ConversationPage = () => {
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
 
-  // Le hook est appelé ici - now fetches from all collections based on model type
+  // Le hook est appelé ici - récupère maintenant depuis toutes les collections selon le type de modèle
   const { messages: fetchedMessages, loading, error } = useFetchModelHistory(user, shouldFetch, selectedModel, 'conversation');
 
   const [messages, setMessages] = useState<Message[]>([]);
@@ -42,10 +42,10 @@ const ConversationPage = () => {
     if (!user) fetchUserData();
   }, [user, fetchUserData]);
 
-  // Check if user is Admin or SuperAdmin
+  // Vérifie si l'utilisateur est Admin ou SuperAdmin
   const isAdminOrSuper = user?.roles?.some((r: string) => ['Admin', 'SuperAdmin'].includes(r)) ?? false;
 
-  // Fetch available text models
+  // Récupère les modèles de texte disponibles
   const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
   useEffect(() => {
@@ -55,7 +55,7 @@ const ConversationPage = () => {
         let models: any[] = [];
 
         if (isAdminOrSuper) {
-          // Admin/SuperAdmin: fetch all active text models (no session filtering)
+          // Admin/SuperAdmin : récupère tous les modèles de texte actifs (sans filtrage par session)
           const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
             method: 'GET',
           });
@@ -63,7 +63,7 @@ const ConversationPage = () => {
             models = result.data;
           }
         } else {
-          // Regular users: use session-filtered models from context
+          // Utilisateurs classiques : utilise les modèles filtrés par session depuis le contexte
           if (sessionHasFetched && sessionModels.text) {
             models = sessionModels.text;
           }
@@ -157,7 +157,7 @@ const ConversationPage = () => {
             description={
               <>
                 {"Assistant conversationnel pour la formation à l'IA !"}
-                {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">❌ Service indisponible - Aucun modèle actif</span>}
+                {availableModels.length === 0 && <span className="ml-2 font-bold text-red-600">Service indisponible - Aucun modèle actif</span>}
               </>
             }
             icon={MessageSquare}

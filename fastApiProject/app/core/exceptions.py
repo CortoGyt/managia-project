@@ -117,7 +117,7 @@ class ExternalServiceException(AppException):
         super().__init__(
             message=message,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            log_details=f"{service_name} failed: {log_details}" if log_details else f"{service_name} failed"
+            log_details=f"{service_name} a échoué : {log_details}" if log_details else f"{service_name} a échoué"
         )
 
 
@@ -134,7 +134,7 @@ class InvalidFileException(AppException):
 
 # Correspondance d'exceptions pour les scénarios courants
 EXCEPTION_MAP = {
-    "email_exists": DuplicateResourceException("Email", "Attempted to create user with existing email"),
+    "email_exists": DuplicateResourceException("Email", "Tentative de création d'un utilisateur avec un email déjà existant"),
     "user_not_found": ResourceNotFoundException("User"),
     "session_not_found": ResourceNotFoundException("Session"),
     "auth_failed": AuthenticationException("Identifiants invalides"),
