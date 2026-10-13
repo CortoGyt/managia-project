@@ -13,7 +13,7 @@ import { Paperclip } from 'lucide-react';
 import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
-import { useOrgPreferences } from '@/hooks/useOrgPreferences';
+import { useAvailableModels } from '@/components/providers/AvailableModelsContext';
 import { Message } from '@/types';
 
 const formSchema = z.object({
@@ -48,42 +48,45 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
-  // Extrait des valeurs primitives pour éviter des rendus inutiles.
-  // organism_id et isSuperAdmin sont désormais des primitives stables plutôt que des expressions.
-  const orgId = currentUser?.organism_id;
-  const isSuperAdmin = currentUser?.roles?.includes('SuperAdmin') ?? false;
+  // Vérifie si l'utilisateur est Admin ou SuperAdmin (même logique que la page Conversation)
+  const isAdminOrSuper = currentUser?.roles?.some((r: string) => ['Admin', 'SuperAdmin'].includes(r)) ?? false;
 
-  // Appelle le hook une seule fois au niveau du composant : passe undefined pour le SuperAdmin afin d'ignorer la récupération des préférences
-  const { allowedModels } = useOrgPreferences(!isSuperAdmin ? orgId : undefined);
+  // Modèles filtrés par l'allocation de LA SESSION EN COURS (resolve_model_rights côté backend),
+  // utilisés pour les rôles non-Admin/SuperAdmin — même source que la page Conversation.
+  const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
-  // Charge les modèles IA disponibles : filtre selon les préférences de l'organisme (SAUF pour le SuperAdmin)
+  // Charge les modèles IA disponibles pour le mode Comparaison.
+  //
+  // AVANT ce fix : cette liste venait de /models/active/text (tous les modèles actifs,
+  // sans filtre) puis était filtrée côté client uniquement par les préférences au niveau
+  // ORGANISME (useOrgPreferences). Un Formé/Formateur pouvait donc voir et sélectionner,
+  // en mode Comparaison, des modèles autorisés pour son organisme mais PAS alloués à sa
+  // session en cours — contrairement à la page Conversation normale, qui filtre déjà par
+  // allocation de session via useAvailableModels()/sessions/available-models. Résultat :
+  // sélection possible dans l'UI, puis 403 de /prompts/compare (validate_model_rights),
+  // sans que l'utilisateur comprenne pourquoi. Fix : même source que la page Conversation.
   useEffect(() => {
     const loadModels = async () => {
       try {
-        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
-          method: 'GET',
-        });
-
-        if (result.success && result.data) {
-          let models = result.data;
-
-          // Le SuperAdmin voit TOUS les modèles, les autres ne voient que ceux autorisés pour leur organisme
-          if (!isSuperAdmin && orgId && allowedModels.length > 0) {
-            models = models.filter((m: any) =>
-              allowedModels.includes(m.model_id)
-            );
+        if (isAdminOrSuper) {
+          // Admin/SuperAdmin : tous les modèles de texte actifs, sans filtrage par session
+          // (même bypass que côté backend dans validate_model_rights).
+          const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+            method: 'GET',
+          });
+          if (result.success && Array.isArray(result.data)) {
+            setAvailableModels(result.data);
           }
-
-          setAvailableModels(models);
-        } else {
-          // Erreur lors du chargement des modèles
+        } else if (sessionHasFetched) {
+          // Utilisateurs classiques : modèles filtrés par l'allocation de la session en cours
+          setAvailableModels(sessionModels.text || []);
         }
       } catch (err) {
         // Erreur lors du chargement des modèles
       }
     };
     loadModels();
-  }, [authFetch, orgId, isSuperAdmin, allowedModels]);
+  }, [authFetch, isAdminOrSuper, sessionModels, sessionHasFetched]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {
     setError(null);
@@ -177,7 +180,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               <SelectContent>
                 {availableModels.map((m) => (
                   <SelectItem key={m.model_id} value={String(m.model_id)}>
-                    {m.name}
+                    {m.display_name || m.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -197,7 +200,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               <SelectContent>
                 {availableModels.map((m) => (
                   <SelectItem key={m.model_id} value={String(m.model_id)}>
-                    {m.name}
+                    {m.display_name || m.name}
                   </SelectItem>
                 ))}
               </SelectContent>
