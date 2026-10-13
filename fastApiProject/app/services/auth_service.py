@@ -58,6 +58,23 @@ class AuthService(ServiceBase):
         return user
 
     def finalize_signup(self, token: str, password: str) -> dict:
+        """
+        Pose le mot de passe d'un utilisateur à partir d'un lien à token (email).
+
+        Sert deux cas, qui partagent le même lien `/sign-up?session_token=...` et le même
+        endpoint côté front :
+        - Première activation (compte encore en attente d'activation, mot de passe à l'état
+          PENDING, créé par invitation/import CSV) : pose le mot de passe ET active le compte
+          (is_configured=True, is_active=True).
+        - Réinitialisation d'un compte déjà configuré (lien envoyé via
+          "Envoyer une réinitialisation de mot de passe") : pose uniquement le nouveau
+          mot de passe, sans toucher à is_configured/is_active (un compte désactivé par
+          un admin reste désactivé après réinitialisation de son mot de passe).
+
+        AVANT CE FIX : le second cas levait systématiquement une 400 "Ce compte a déjà
+        été configuré", ce qui fait qu'aucune réinitialisation de mot de passe ne
+        fonctionnait jamais pour un compte déjà actif.
+        """
         # Valide D'ABORD que le mot de passe respecte les exigences de sécurité (avant la validation du jeton)
         # Ainsi, l'utilisateur reçoit immédiatement le retour d'erreur sur le mot de passe
         is_valid, error_message = validate_password(password)
@@ -80,19 +97,23 @@ class AuthService(ServiceBase):
         if not user:
             raise HTTPException(status_code=404, detail="Utilisateur non trouvé.")
 
-        if user.get("hashed_password") != "PENDING":
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Ce compte a déjà été configuré. Veuillez vous connecter normalement.",
-            )
+        is_first_activation = user.get("hashed_password") == "PENDING"  # pragma: allowlist secret
 
-        result = users_col.update_one(
-            {"email": email},
-            {"$set": {"hashed_password": hash_password(password), "is_configured": True, "is_active": True}},
-        )
+        update_fields = {"hashed_password": hash_password(password)}
+        if is_first_activation:
+            update_fields["is_configured"] = True
+            update_fields["is_active"] = True
+
+        result = users_col.update_one({"email": email}, {"$set": update_fields})
         if result.modified_count == 0:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Erreur lors de la mise à jour du compte.",
             )
-        return {"message": "Compte configuré avec succès."}
+
+        if is_first_activation:
+            logger.info(f"Compte activé avec succès pour {email}")
+            return {"message": "Compte configuré avec succès."}
+
+        logger.info(f"Mot de passe réinitialisé avec succès pour {email}")
+        return {"message": "Mot de passe mis à jour avec succès."}
