@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import CreateFormateurModal from "@/components/modals/CreateFormateurModal";
+import CsvImportGuide, { CSV_HEADERS, CSV_EXAMPLE_ROWS } from "@/components/settings/dashboard/CsvImportGuide";
 
 interface UserImportCSVProps {
     onImportComplete?: () => void;
@@ -28,9 +29,11 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const [selectedMissingFormateur, setSelectedMissingFormateur] = useState<any>(null);
 
     const downloadTemplate = () => {
-        const headers = "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail";
-        const example = "ISEN-M1-02/2024,MARTIN,Alice,alice.martin@ecole.fr,DUPONT,Jean,jean.dupont@eleve.fr";
-        const csvContent = headers + "\n" + example;
+        const lines = [CSV_HEADERS.join(",")];
+        for (const row of CSV_EXAMPLE_ROWS) {
+            lines.push(row.join(","));
+        }
+        const csvContent = lines.join("\n");
         const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -140,6 +143,8 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     <Download className="w-4 h-4" /> Template CSV
                 </Button>
             </div>
+
+            {(status === 'idle' || status === 'uploading' || status === 'error') && <CsvImportGuide />}
 
             {status === 'idle' || status === 'uploading' || status === 'error' ? (
                 <Card className="p-10 border-dashed border-2 flex flex-col items-center justify-center space-y-4 bg-muted/20">
