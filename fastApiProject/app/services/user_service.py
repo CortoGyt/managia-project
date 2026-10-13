@@ -370,12 +370,27 @@ class UserService(ServiceBase):
 
     # --- Managed operations (with permission checks) ---
 
+    def _shares_group_with(self, user_id_a: str | None, user_id_b: str | None) -> bool:
+        """
+        Vrai si les deux utilisateurs sont membres d'au moins un même groupe.
+
+        Depuis la refonte multi-groupes, l'appartenance à un groupe est portée par
+        `group_db.membres[]` (liste d'ID utilisateur), et non plus par un champ
+        `group_id` direct sur le document utilisateur (ce champ n'existe plus sur
+        UserBase/UserCreate/UserDisplay). Même pattern que `get_accessible_users`.
+        """
+        if not user_id_a or not user_id_b:
+            return False
+        group_col = self.get_collection("group_db")
+        shared = group_col.find_one({"membres": {"$all": [user_id_a, user_id_b]}})
+        return shared is not None
+
     def _check_management_permission(self, current_user_obj: dict, target: dict, action: str = "manage") -> None:
         """
         Lève une erreur 403 si l'utilisateur courant ne peut pas effectuer l'action sur l'utilisateur cible.
         Effectue des comparaisons sûres au niveau des types : normalise les deux côtés en chaînes avant de comparer les ID.
-        target peut avoir : organism_id (ObjectId ou chaîne), group_id (ObjectId ou chaîne), roles.
-        current_user_obj a : organism_id, group_id, roles (déjà sérialisés en chaînes).
+        target peut avoir : organism_id (ObjectId ou chaîne), _id (utilisateur existant uniquement), roles.
+        current_user_obj a : _id, organism_id, roles (déjà sérialisés en chaînes).
         """
         target_roles = target.get("roles", ["Formé"])
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -426,7 +441,9 @@ class UserService(ServiceBase):
 
             resp = self.mailer.send_email(to=email, subject="Configurer votre mot de passe - Bienvenue", html=html)
             logger.info(f"[UserService] Email de réinitialisation du mot de passe envoyé à {email}, resp={resp}")
-        except (RuntimeError, OSError, TypeError, ValueError) as e:
+        except Exception as e:  # noqa: BLE001
+            # Capture volontairement large : un échec d'envoi (ex. ClientError de botocore, domaine
+            # non vérifié) ne doit jamais bloquer l'action appelante (création d'utilisateur).
             logger.error(f"[UserService] Échec de l'envoi de l'email de réinitialisation à {email} : {e}")
 
     def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
@@ -438,7 +455,6 @@ class UserService(ServiceBase):
 
         # Convertit les ID chaîne de l'API en ObjectId pour la cohérence interne
         organism_id_obj = to_object_id(user_data.organism_id) if user_data.organism_id else None
-        group_id = getattr(user_data, "group_id", None)
 
         target_roles = user_data.roles if user_data.roles else ["Formé"]
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -472,7 +488,10 @@ class UserService(ServiceBase):
 
         self._check_management_permission(
             current_user_obj,
-            {"organism_id": organism_id_obj, "group_id": group_id, "roles": target_roles},
+            # Pas de _id : le nouvel utilisateur n'existe pas encore, donc pas de
+            # vérification de groupe possible/pertinente à la création (cf. docstring
+            # de _check_management_permission) ; la portée organisme suffit.
+            {"organism_id": organism_id_obj, "roles": target_roles},
             "create",
         )
         self.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
@@ -566,7 +585,17 @@ class UserService(ServiceBase):
                 if target_user.get("organism_id") != current_user_obj.get("organism_id"):
                     raise HTTPException(status_code=403, detail="Accès refusé")
             elif "Formateur" in current_user_obj.get("roles", []):
-                if target_user.get("group_id") != current_user_obj.get("group_id"):
+                # group_id n'existe plus sur le document utilisateur depuis la refonte
+                # multi-groupes (membership portée par group_db.membres[]) : comparer
+                # un champ absent des deux côtés valait toujours None == None, donc ce
+                # contrôle ne bloquait plus jamais rien. Fix : vérifie l'appartenance
+                # réelle à un groupe commun (même pattern que get_accessible_users).
+                if target_user.get("organism_id") != current_user_obj.get("organism_id"):
+                    raise HTTPException(status_code=403, detail="Accès refusé")
+                if not self._shares_group_with(
+                    str(current_user_obj.get("_id")) if current_user_obj.get("_id") else None,
+                    str(target_user.get("_id")) if target_user.get("_id") else None,
+                ):
                     raise HTTPException(status_code=403, detail="Accès refusé")
             elif user_email != current_user_email:
                 raise HTTPException(status_code=403, detail="Accès refusé")
