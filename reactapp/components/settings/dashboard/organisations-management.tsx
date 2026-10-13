@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import OrganisationsList from "./organisations-management/organisations-list";
 import OrganisationFormCard from "./organisations-management/organisation-form-card";
 import SelectedOrganisationAdmins from "./organisations-management/selected-organisation-admins";
+import ActivationLinkBox from "./ActivationLinkBox";
 import {
   Admin,
   AdminAssignmentState,
@@ -32,6 +33,8 @@ const OrganisationsManagement: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  // Lien d'activation du nouvel admin (renvoyé par l'API uniquement quand l'envoi de mail est désactivé)
+  const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<OrganisationFormData>(initialFormData);
   const [adminAssignment, setAdminAssignment] = useState<AdminAssignmentState>({ mode: "none" });
@@ -138,10 +141,6 @@ const OrganisationsManagement: React.FC = () => {
         setError("Le prénom, le nom et l'email sont obligatoires pour créer un administrateur");
         return;
       }
-      if (adminAssignment.password && adminAssignment.password.length < 8) {
-        setError("S'il est renseigné, le mot de passe doit contenir au moins 8 caractères");
-        return;
-      }
     }
 
     try {
@@ -157,7 +156,6 @@ const OrganisationsManagement: React.FC = () => {
               : {
                   mode: "create_new",
                   email: adminAssignment.email,
-                  password: adminAssignment.password,
                   prenom: adminAssignment.prenom,
                   nom: adminAssignment.nom,
                 },
@@ -176,6 +174,12 @@ const OrganisationsManagement: React.FC = () => {
         "Organisme créé avec succès." + (adminAssignment.mode !== "none" ? " Administrateur affecté." : "")
       );
       setTimeout(() => setSuccessMessage(null), 3000);
+
+      // Envoi de mail désactivé : l'API renvoie le lien d'activation du nouvel admin à transmettre
+      const activationPath = (result.data as any)?.activation_path as string | undefined;
+      if (activationPath && adminAssignment.mode === "create_new" && adminAssignment.email) {
+        setActivationLink({ email: adminAssignment.email, path: activationPath });
+      }
 
       // Sélectionne automatiquement l'organisme qui vient d'être créé
       if (result.data?._id) {
@@ -298,6 +302,14 @@ const OrganisationsManagement: React.FC = () => {
             <p className="text-green-800 dark:text-green-200 text-sm">{successMessage}</p>
           </div>
         </Card>
+      )}
+
+      {activationLink && (
+        <ActivationLinkBox
+          email={activationLink.email}
+          path={activationLink.path}
+          onClose={() => setActivationLink(null)}
+        />
       )}
 
       <SelectedOrganisationAdmins

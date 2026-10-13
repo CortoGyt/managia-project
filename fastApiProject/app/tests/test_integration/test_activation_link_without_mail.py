@@ -1,0 +1,152 @@
+"""
+Tests d'intégration : lien d'activation renvoyé à l'admin quand l'envoi de mail est désactivé.
+
+Sans domaine d'envoi vérifié (MAIL_ENABLED désactivé), personne ne reçoit le lien d'activation
+`/sign-up?session_token=...` : il n'est écrit que dans logs/mail_dry_run. L'API le renvoie donc dans
+`activation_path` à la personne qui gère l'utilisateur, pour qu'elle le transmette. Avec
+MAIL_ENABLED=true, le lien part uniquement par mail et `activation_path` est absent.
+
+Trois endroits :
+1. POST /users/management/create
+2. POST /users/management/send-password-reset/{email}
+3. POST /organismes/ avec admin_assignment.mode = "create_new"
+"""
+
+from datetime import timedelta
+
+from app.auth.oauth2 import create_session_token
+from app.services.mailer import DryRunMailer
+
+PREFIXE_LIEN = "/sign-up?session_token="
+
+
+def _headers(email: str) -> dict:
+    token = create_session_token(
+        email=email,
+        session_name="test_activation_link",
+        expires_delta=timedelta(days=1),
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+class TestActivationLinkWithoutMail:
+    def test_create_user_returns_activation_path_when_mail_disabled(
+        self, client, monkeypatch, db_user_factory, db_organisme_factory, doc_tracker
+    ):
+        monkeypatch.delenv("MAIL_ENABLED", raising=False)
+        org = db_organisme_factory(org_code="ACTLINK1")
+        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        new_email = f"activation_{org['_id']}@test.com"
+
+        response = client.post(
+            "/users/management/create",
+            json={
+                "email": new_email,
+                "nom": "Test",
+                "prenom": "Activation",
+                "roles": ["Formé"],
+                "organism_id": str(org["_id"]),
+            },
+            headers=_headers(admin["email"]),
+        )
+
+        assert response.status_code in (200, 201), response.text
+        created_id = response.json().get("id") or response.json().get("_id")
+        if created_id:
+            doc_tracker.track("users", created_id)
+        assert response.json()["activation_path"].startswith(PREFIXE_LIEN)
+
+    def test_create_user_has_no_activation_path_when_mail_enabled(
+        self, client, monkeypatch, db_user_factory, db_organisme_factory, doc_tracker
+    ):
+        monkeypatch.setenv("MAIL_ENABLED", "true")
+        org = db_organisme_factory(org_code="ACTLINK2")
+        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        new_email = f"activation_{org['_id']}@test.com"
+
+        response = client.post(
+            "/users/management/create",
+            json={
+                "email": new_email,
+                "nom": "Test",
+                "prenom": "Activation",
+                "roles": ["Formé"],
+                "organism_id": str(org["_id"]),
+            },
+            headers=_headers(admin["email"]),
+        )
+
+        assert response.status_code in (200, 201), response.text
+        created_id = response.json().get("id") or response.json().get("_id")
+        if created_id:
+            doc_tracker.track("users", created_id)
+        assert "activation_path" not in response.json()
+
+    def test_send_password_reset_returns_activation_path_when_mail_disabled(
+        self, client, monkeypatch, db_user_factory, db_organisme_factory
+    ):
+        monkeypatch.delenv("MAIL_ENABLED", raising=False)
+        org = db_organisme_factory(org_code="ACTLINK3")
+        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        cible = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+
+        response = client.post(
+            f"/users/management/send-password-reset/{cible['email']}",
+            headers=_headers(admin["email"]),
+        )
+
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["simulated"] is True
+        assert data["activation_path"].startswith(PREFIXE_LIEN)
+
+    def test_send_password_reset_has_no_activation_path_when_mail_enabled(
+        self, client, monkeypatch, db_user_factory, db_organisme_factory
+    ):
+        monkeypatch.setenv("MAIL_ENABLED", "true")
+        # Évite toute écriture disque (logs/mail_dry_run) : seul le contrat de réponse est testé.
+        monkeypatch.setattr(DryRunMailer, "send_email", lambda self, **kwargs: None)
+        org = db_organisme_factory(org_code="ACTLINK4")
+        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        cible = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+
+        response = client.post(
+            f"/users/management/send-password-reset/{cible['email']}",
+            headers=_headers(admin["email"]),
+        )
+
+        assert response.status_code == 200, response.text
+        assert "activation_path" not in response.json()
+
+    def test_create_organisme_with_new_admin_returns_activation_path_when_mail_disabled(
+        self, client, monkeypatch, db_user_factory, doc_tracker
+    ):
+        monkeypatch.delenv("MAIL_ENABLED", raising=False)
+        superadmin = db_user_factory(roles=["SuperAdmin"])
+        admin_email = "nouvel.admin.activation@test.com"
+
+        response = client.post(
+            "/organismes/",
+            json={
+                "nom": "Organisme Lien Activation",
+                "adresse": "1 rue du Test",
+                "ville": "Paris",
+                "code_postal": "75001",
+                "contact": "contact@lien-activation.com",
+                "org_code": "ACTLINK5",
+                "admin_assignment": {
+                    "mode": "create_new",
+                    "email": admin_email,
+                    "prenom": "Nouvel",
+                    "nom": "Admin",
+                },
+            },
+            headers=_headers(superadmin["email"]),
+        )
+
+        assert response.status_code == 201, response.text
+        data = response.json()
+        doc_tracker.track("organismes", data["_id"])
+        for admin_id in data.get("admin_ids", []):
+            doc_tracker.track("users", admin_id)
+        assert data["activation_path"].startswith(PREFIXE_LIEN)

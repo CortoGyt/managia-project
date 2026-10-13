@@ -21,6 +21,17 @@ def is_mail_enabled() -> bool:
     return os.getenv("MAIL_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
+def build_activation_path(email: str, session_name: str = "password_reset") -> str:
+    """Chemin relatif du lien d'activation / réinitialisation : `/sign-up?session_token=...`.
+
+    Chemin relatif volontairement : le front le préfixe avec sa propre origine (window.location.origin),
+    ce qui évite de dépendre de FRONTEND_BASE_URL (dont la valeur par défaut pointe vers l'IP de prod).
+    Même token que celui envoyé par mail (valable 1 jour).
+    """
+    token = create_session_token(email=email, session_name=session_name, expires_delta=timedelta(days=1))
+    return f"/sign-up?session_token={token}"
+
+
 class MailService:
     """Service de mail de haut niveau : privilégie SES quand configuré, sinon écrit des fichiers de simulation.
 

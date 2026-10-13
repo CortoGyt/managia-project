@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
-import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save } from "lucide-react";
+import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save, KeyRound } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
+import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
 import { libelleRole } from "@/lib/roles";
 
 interface Organisme {
@@ -47,6 +48,8 @@ const UsersManagementContent: React.FC = () => {
   const [groupSearch, setGroupSearch] = useState("");
   const [showGroupSuggestions, setShowGroupSuggestions] = useState(false);
   const [userSearch, setUserSearch] = useState("");
+  // Lien d'activation à transmettre (renvoyé par l'API uniquement quand l'envoi de mail est désactivé)
+  const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -198,8 +201,12 @@ const UsersManagementContent: React.FC = () => {
       );
 
       if (result.success && result.data) {
+        const activationPath = (result.data as any)?.activation_path as string | undefined;
         setUsers([...users, result.data]);
         resetForm();
+        if (activationPath) {
+          setActivationLink({ email: formData.email, path: activationPath });
+        }
       } else {
         alert(result.error || "Échec de la création de l'utilisateur");
       }
@@ -235,6 +242,30 @@ const UsersManagementContent: React.FC = () => {
       }
     } catch (err: any) {
       alert(err.message || "Erreur lors de la mise à jour de l'utilisateur");
+    }
+  };
+
+  const handleSendPasswordReset = async (email: string) => {
+    if (!confirm(`Envoyer un lien de réinitialisation de mot de passe à ${email} ?`)) return;
+
+    try {
+      const result = await authFetch<{ message?: string; activation_path?: string }>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/send-password-reset/${encodeURIComponent(email)}`,
+        { method: "POST" }
+      );
+
+      if (result.success && result.data) {
+        if (result.data.activation_path) {
+          // Envoi de mail désactivé : l'admin transmet lui-même le lien
+          setActivationLink({ email, path: result.data.activation_path });
+        } else {
+          alert(result.data.message || "Email de réinitialisation envoyé");
+        }
+      } else {
+        alert(result.error || "Échec de l'envoi de la réinitialisation");
+      }
+    } catch (err: any) {
+      alert(err.message || "Erreur lors de l'envoi de la réinitialisation");
     }
   };
 
@@ -530,6 +561,14 @@ const UsersManagementContent: React.FC = () => {
         </div>
       )}
 
+      {!showImportCSV && activationLink && (
+        <ActivationLinkBox
+          email={activationLink.email}
+          path={activationLink.path}
+          onClose={() => setActivationLink(null)}
+        />
+      )}
+
       {!showImportCSV && isLoading && (
         <Card className="p-8 text-center">
           <p className="text-gray-500">Chargement des utilisateurs...</p>
@@ -720,6 +759,11 @@ const UsersManagementContent: React.FC = () => {
                             <button onClick={() => startEdit(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Modifier l'utilisateur">
                               <Edit2 className="w-4 h-4 text-blue-500" />
                             </button>
+                            {user.email !== currentUser.email && (
+                              <button onClick={() => handleSendPasswordReset(user.email)} className="p-2 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded" title="Envoyer un lien de réinitialisation du mot de passe">
+                                <KeyRound className="w-4 h-4 text-amber-500" />
+                              </button>
+                            )}
                             {user.email !== currentUser.email && (
                               <button onClick={() => handleDeleteUser(user.email)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded" title="Supprimer l'utilisateur">
                                 <Trash2 className="w-4 h-4 text-red-500" />

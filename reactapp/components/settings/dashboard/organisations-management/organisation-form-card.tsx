@@ -221,19 +221,9 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Mot de passe (optionnel)</label>
-                  <Input
-                    type="password"
-                    value={adminAssignment.password || ""}
-                    onChange={(e) => setAdminAssignment({ ...adminAssignment, password: e.target.value })}
-                    placeholder="Laissez vide pour créer un compte en attente et envoyer un lien de réinitialisation"
-                    className="w-full text-sm"
-                  />
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    S&apos;il est vide, le compte est créé avec un mot de passe en attente et l&apos;utilisateur le définit via l&apos;email de réinitialisation.
-                  </p>
-                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Le compte est créé en attente d&apos;activation : l&apos;administrateur définit son mot de passe via un lien d&apos;activation, envoyé par email ou affiché ici si l&apos;envoi d&apos;emails est désactivé.
+                </p>
               </div>
             )}
           </div>

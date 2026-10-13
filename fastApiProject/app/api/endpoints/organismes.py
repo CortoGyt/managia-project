@@ -16,6 +16,7 @@ from app.models.users_model import UserDisplay
 from app.services.group_service import GroupService
 from app.services.organisme_service import organisme_service
 from app.services.preferences_service import preferences_service
+from app.services.user_service import UserService
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,6 +25,7 @@ from pymongo.errors import PyMongoError
 router = APIRouter()
 
 logger = get_logger(__name__)
+user_service = UserService()
 group_service = GroupService()
 
 @router.post("/", response_model=dict, status_code=201)
@@ -107,6 +109,11 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
             elif isinstance(admin_assignment, AdminAssignmentCreate):
                 result = organisme_service._create_and_link_new_admin(org_id, admin_assignment)
                 logger.info(f"Organisme {org_id} créé avec le nouvel administrateur {admin_assignment.email}")
+                # Mail d'activation (simulé si MAIL_ENABLED est désactivé) ; dans ce cas le lien est
+                # renvoyé au SuperAdmin dans `activation_path` pour qu'il le transmette à l'admin.
+                activation_extra = user_service.send_activation_email(admin_assignment.email)
+                if activation_extra:
+                    result = {**result, **activation_extra}
 
             elif isinstance(admin_assignment, AdminAssignmentNone):
                 logger.info(f"Organisme {org_id} créé sans assignation d'admin")

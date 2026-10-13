@@ -12,7 +12,7 @@ from app.models.users_model import (
     UserUpdate,
 )
 from app.services.base import ServiceBase
-from app.services.mail_service import is_mail_enabled
+from app.services.mail_service import build_activation_path, is_mail_enabled
 from app.services.mailer import DryRunMailer
 from app.services.organisme_service import OrganismeService
 from app.utils.id_utils import to_object_id
@@ -431,6 +431,22 @@ class UserService(ServiceBase):
 
         raise HTTPException(status_code=403, detail=f"Non autorisé à {action} des utilisateurs")
 
+    def activation_extra(self, email: str) -> dict:
+        """Champ à ajouter à la réponse API destinée à la personne qui gère l'utilisateur.
+
+        Quand l'envoi de mail est désactivé (MAIL_ENABLED), personne ne reçoit le lien d'activation :
+        on le renvoie donc à l'appelant (déjà autorisé à gérer cet utilisateur) pour qu'il le transmette.
+        Quand le mail est activé, le lien part uniquement par mail et rien n'est renvoyé.
+        """
+        if is_mail_enabled():
+            return {}
+        return {"activation_path": build_activation_path(email)}
+
+    def send_activation_email(self, email: str) -> dict:
+        """Envoie le mail d'activation (simulé si MAIL_ENABLED est désactivé) et renvoie activation_extra."""
+        self._send_password_reset_email(email)
+        return self.activation_extra(email)
+
     def _send_password_reset_email(self, email: str) -> None:
         """Envoie un email de configuration/réinitialisation du mot de passe via le mailer configuré. Consigne un avertissement en cas d'échec, sans lever d'exception."""
 
@@ -645,10 +661,14 @@ class UserService(ServiceBase):
         try:
             self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
         except Exception as e:  # noqa: BLE001
-            # Action explicite d'un admin : l'échec reste remonté (500), mais proprement, quel que
-            # soit le type d'erreur du fournisseur (ex. ClientError de botocore).
             logger.error(f"[UserService] Erreur lors de la requête d'envoi de mail pour {user_email} : {e}")
-            raise HTTPException(status_code=500, detail="Échec de l'envoi de l'email")
+            if is_mail_enabled():
+                # Envoi réel activé : action explicite d'un admin, l'échec reste remonté (500),
+                # quel que soit le type d'erreur du fournisseur (ex. ClientError de botocore).
+                raise HTTPException(status_code=500, detail="Échec de l'envoi de l'email")
+            # Envoi désactivé : le mail n'est de toute façon pas envoyé. Une écriture impossible
+            # du dry-run (ex. droits sur logs/mail_dry_run) ne doit pas empêcher de renvoyer le lien.
+            logger.warning(f"[UserService] Dry-run mail impossible pour {user_email}, lien d'activation renvoyé quand même")
 
         if not is_mail_enabled():
             # Envoi réel désactivé : l'email a seulement été écrit dans logs/mail_dry_run.
@@ -656,7 +676,8 @@ class UserService(ServiceBase):
             return {
                 "success": True,
                 "simulated": True,
-                "message": f"Envoi de mail désactivé : l'email de réinitialisation pour {user_email} a été simulé (non envoyé).",
+                "activation_path": f"/sign-up?session_token={session_token}",
+                "message": f"Envoi de mail désactivé : transmettez le lien d'activation à {user_email} (l'email n'a pas été envoyé).",
             }
 
         logger.info(f"[UserService] Email de réinitialisation du mot de passe envoyé à {user_email}")

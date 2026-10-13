@@ -63,7 +63,10 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
         UserDisplay: Les données de l'utilisateur créé.
     """
     user = user_service.create_user(user_data)
-    return JSONResponse(content=serialize_user_response(user))
+    content = serialize_user_response(user)
+    # Mail désactivé : renvoie le lien d'activation (sinon `activation_path` est absent)
+    content.update(user_service.activation_extra(user_data.email))
+    return JSONResponse(content=content)
 
 
 @router.delete("/delete/{user_id}", response_model=bool)
