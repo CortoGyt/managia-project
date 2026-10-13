@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from "@/components/user/UserContext";
 
 /**
  * Type des modèles disponibles, groupés par type
@@ -20,7 +21,7 @@ export interface AvailableModelsContextType {
   availableModels: AvailableModels;
   isLoading: boolean;
   hasFetched: boolean;
-  fetchAvailableModels: () => Promise<void>;
+  fetchAvailableModels: (silent?: boolean) => Promise<void>;
 }
 
 const AvailableModelsContext = createContext<AvailableModelsContextType | undefined>(undefined);
@@ -31,10 +32,24 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
   const [hasFetched, setHasFetched] = useState(false);
   const authFetch = useAuthFetch();
   const pathname = usePathname();
+  const { user } = useUser();
+  // Identifiant de l'utilisateur connecté : sert à recharger les modèles quand on change de compte
+  const userId = user?._id ?? user?.id ?? null;
+
+  // Page d'authentification ? Sert aussi de dépendance à l'effet de chargement : à la connexion,
+  // l'utilisateur est défini alors qu'on est encore sur /sign-in, puis on est redirigé vers /dashboard.
+  // Sans cette dépendance, la liste n'était jamais rechargée après la redirection (sidebar complète
+  // jusqu'à un rechargement forcé de la page).
+  const isAuthPage = !!(pathname?.includes('/sign-in') ||
+                        pathname?.includes('/sign-up') ||
+                        pathname?.includes('/auth/') ||
+                        pathname?.includes('/landing'));
 
   console.log('[AvailableModelsProvider] Monté, pathname :', pathname);
 
-  const fetchAvailableModels = useCallback(async () => {
+  // silent=true : rechargement en arrière-plan (retour sur l'onglet). En cas d'échec, on garde la
+  // dernière liste connue au lieu de la vider, pour ne pas faire disparaître les routes/pages.
+  const fetchAvailableModels = useCallback(async (silent: boolean = false) => {
     try {
       // Récupère les modèles disponibles pour l'utilisateur courant
       // Le backend les détermine d'après les droits sur les modèles au niveau de la session de l'utilisateur authentifié
@@ -55,16 +70,20 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
         // Réponse en échec : on ne marque pas la récupération comme faite
         // On la traite comme un état de chargement (les routes restent affichées)
         console.log('[AvailableModelsContext] Échec de la récupération ou aucune donnée, remise à vide');
-        setAvailableModels({});
-        setHasFetched(false);
+        if (!silent) {
+          setAvailableModels({});
+          setHasFetched(false);
+        }
       }
     } catch (error) {
       // En cas d'erreur, on ne marque pas la récupération comme faite
       // On la traite comme un état de chargement (les routes restent affichées)
       // Cela évite qu'une panne réseau passagère masque définitivement les routes
       console.log('[AvailableModelsContext] Erreur de récupération :', error);
-      setAvailableModels({});
-      setHasFetched(false);
+      if (!silent) {
+        setAvailableModels({});
+        setHasFetched(false);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -73,11 +92,6 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
   useEffect(() => {
     // Ne charge rien sur les pages d'authentification (même principe que UserContext)
     // Ces pages n'ont pas besoin des modèles disponibles et provoqueraient des erreurs 401
-    const isAuthPage = pathname?.includes('/sign-in') ||
-                       pathname?.includes('/sign-up') ||
-                       pathname?.includes('/auth/') ||
-                       pathname?.includes('/landing');
-
     console.log('[AvailableModelsContext] useEffect déclenché, pathname :', pathname, 'isAuthPage :', isAuthPage);
 
     if (!isAuthPage) {
@@ -89,8 +103,33 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
       setAvailableModels({});
       setHasFetched(false);
     }
+    // Dépend de userId et isAuthPage : recharge à la connexion (y compris après la redirection hors de
+    // /sign-in), à la déconnexion et au changement de compte.
+    // AVANT : chargement une seule fois au montage du layout racine → liste figée (souvent vide si
+    // chargée avant la connexion ou avant la création de la session), jusqu'à un rechargement complet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchAvailableModels]);
+  }, [fetchAvailableModels, userId, isAuthPage]);
+
+  // Recharge discrètement quand l'onglet reprend le focus (ex. une session vient d'être créée ou
+  // modifiée ailleurs). Limité à 1 appel / 30 s car resolve_model_rights relit toutes les sessions.
+  useEffect(() => {
+    if (!userId) return;
+    let lastRefresh = Date.now();
+
+    const refreshIfStale = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastRefresh < 30_000) return;
+      lastRefresh = Date.now();
+      fetchAvailableModels(true);
+    };
+
+    window.addEventListener('focus', refreshIfStale);
+    document.addEventListener('visibilitychange', refreshIfStale);
+    return () => {
+      window.removeEventListener('focus', refreshIfStale);
+      document.removeEventListener('visibilitychange', refreshIfStale);
+    };
+  }, [userId, fetchAvailableModels]);
 
   return (
     <AvailableModelsContext.Provider value={{ availableModels, isLoading, hasFetched, fetchAvailableModels }}>

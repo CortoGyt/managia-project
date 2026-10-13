@@ -195,6 +195,12 @@ const TemplatesManagement: React.FC = () => {
     }
   };
 
+  // SuperAdmin : la liste suit le dropdown (templates de l'organisme choisi + templates globaux).
+  // Admin : déjà filtré côté serveur sur son organisme.
+  const visibleTemplates = isSuperAdmin && selectedOrgId
+    ? templates.filter((t) => !t.organization_id || t.organization_id === selectedOrgId)
+    : templates;
+
   if (loading) {
     return <p className="p-4">Chargement des templates...</p>;
   }
@@ -246,11 +252,11 @@ const TemplatesManagement: React.FC = () => {
 
       {error && <p className="text-red-500 mb-4">{error}</p>}
 
-      {templates.length === 0 ? (
+      {visibleTemplates.length === 0 ? (
         <p className="text-gray-500 italic">Aucun template disponible pour cet organisme.</p>
       ) : (
         <div className="space-y-2">
-          {templates.map((template) => (
+          {visibleTemplates.map((template) => (
             <div
               key={template._id}
               className="flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-gray-100"
@@ -286,6 +292,8 @@ const TemplatesManagement: React.FC = () => {
                         template={cloningTemplate}
                         userOrganismId={user?.organism_id}
                         isSuperAdmin={isSuperAdmin}
+                        organizations={organizations}
+                        fallbackOrgId={selectedOrgId}
                         onSubmit={(cloneData) =>
                           handleCloneTemplate(cloningTemplate._id, cloneData)
                         }
@@ -359,6 +367,8 @@ interface CloneTemplateFormProps {
   template: SessionTemplate;
   userOrganismId?: string;
   isSuperAdmin?: boolean;
+  organizations?: Organization[];
+  fallbackOrgId?: string;
   onSubmit: (data: CloneSessionTemplateRequest) => Promise<void>;
   onClose: () => void;
 }
@@ -367,11 +377,14 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
   template,
   userOrganismId,
   isSuperAdmin = false,
+  organizations = [],
+  fallbackOrgId,
   onSubmit,
   onClose,
 }) => {
   const authFetch = useAuthFetch();
-  const defaultScopedOrgId = isSuperAdmin ? template.organization_id : userOrganismId;
+  // SuperAdmin : organisme du template, sinon (template global) organisme choisi dans le dropdown de la page
+  const defaultScopedOrgId = isSuperAdmin ? (template.organization_id || fallbackOrgId || undefined) : userOrganismId;
   const [effectiveOrgId, setEffectiveOrgId] = useState<string | undefined>(defaultScopedOrgId);
   const { groups, isLoading: groupsLoading } = useGroups(effectiveOrgId);
   const [formateurs, setFormateurs] = useState<any[]>([]);
@@ -411,6 +424,12 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
     fetchFormateurs();
   }, [authFetch, effectiveOrgId]);
 
+  // Un groupe / formateur d'un autre organisme n'est plus valide quand l'organisme change
+  useEffect(() => {
+    setSelectedGroupId('');
+    setSelectedFormateurId('');
+  }, [effectiveOrgId]);
+
   const validate = () => {
     const newErrors: Record<string, string> = {};
 
@@ -444,16 +463,21 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
   return (
     <form onSubmit={handleSubmit} className="mt-4 flex flex-1 min-h-0 flex-col">
       <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1">
-      {isSuperAdmin && !defaultScopedOrgId && (
+      {isSuperAdmin && (
         <div>
-          <label className="block text-sm font-semibold mb-1">Organisme (template global)</label>
-          <p className="text-xs text-gray-600 mb-2">Ce template est global. Sélectionnez un organisme pour continuer.</p>
+          <label className="block text-sm font-semibold mb-1">Organisme de la session</label>
+          <p className="text-xs text-gray-600 mb-2">Les groupes et formateurs proposés dépendent de l&apos;organisme choisi.</p>
           <select
             value={effectiveOrgId || ''}
             onChange={(e) => setEffectiveOrgId(e.target.value || undefined)}
             className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
           >
             <option value="">Sélectionner un organisme</option>
+            {organizations.map((org) => (
+              <option key={org._id} value={org._id}>
+                {org.name || org.nom || 'Sans nom'}
+              </option>
+            ))}
           </select>
         </div>
       )}

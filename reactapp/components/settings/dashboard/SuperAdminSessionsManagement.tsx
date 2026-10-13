@@ -169,26 +169,42 @@ const SuperAdminSessionsManagement: React.FC = () => {
     fetchOrgPreferences();
   }, [selectedOrgId, authFetch]);
 
-  // Récupère les formateurs
+  // Récupère les formateurs de l'organisme sélectionné.
+  // AVANT : appel sans organism_id et sans selectedOrgId dans les dépendances → liste chargée
+  // une seule fois au montage, jamais filtrée par organisme (le backend renvoyait alors tous
+  // les formateurs de toutes les organisations au SuperAdmin).
   useEffect(() => {
     const fetchFormaturs = async () => {
       try {
+        const params = new URLSearchParams({ organism_id: selectedOrgId });
         const result = await authFetch<any[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs`,
+          `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs?${params.toString()}`,
           { method: 'GET' }
         );
         if (result.success && result.data) {
           setFormaturs(result.data);
+        } else {
+          setFormaturs([]);
         }
       } catch (err) {
         console.error('Échec du chargement des formateurs :', err);
+        setFormaturs([]);
       }
     };
 
-    if (user) {
+    if (user && selectedOrgId) {
       fetchFormaturs();
+    } else {
+      setFormaturs([]);
     }
-  }, [user, authFetch]);
+  }, [user, selectedOrgId, authFetch]);
+
+  // Changement d'organisme : on vide le formateur et le groupe déjà choisis dans le formulaire
+  // de création, sinon on pourrait créer une session rattachée au nouvel organisme mais avec
+  // un formateur/groupe de l'ancien (le backend ne vérifie pas cette cohérence).
+  useEffect(() => {
+    setCreateForm((prev) => ({ ...prev, formateur_id: '', group_id: '' }));
+  }, [selectedOrgId]);
 
   // Récupère les sessions
   useEffect(() => {
