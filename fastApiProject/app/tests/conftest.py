@@ -9,6 +9,7 @@ Optimisé pour la vitesse et une authentification fiable dans les environnements
 # Cela doit s'exécuter AVANT l'importation de config.py, afin que le niveau de module de config.py
 # _load_layered_env() charge correctement .env.test au lieu de .env de base
 import os
+import socket
 from typing import ClassVar
 
 os.environ["APP_ENV"] = "test"
@@ -25,6 +26,16 @@ from starlette.testclient import TestClient
 # Assure que les tests utilisent le Mongo mappé à l'hôte lorsqu'ils s'exécutent localement/CI où
 # le nom d'hôte du service `mongodb` peut ne pas être résolvable depuis le lanceur de tests.
 os.environ.setdefault('MONGO_HOST', os.getenv('MONGO_HOST', '127.0.0.1'))
+
+# Redis : hors Docker, le nom de service `redis` n'est pas résolvable. Sans ce repli, chaque requête qui
+# touche le cache attendait ~20-27 s (socket_connect_timeout=10 + retry_on_timeout) avant de basculer,
+# d'où des tests de 30 s chacun. Le port 6379 étant publié sur l'hôte, on bascule sur 127.0.0.1 quand
+# `redis` ne se résout pas. Une valeur explicite (autre que `redis`) est toujours respectée.
+if os.environ.get("REDIS_HOST", "redis") == "redis":
+    try:
+        socket.gethostbyname("redis")
+    except OSError:
+        os.environ["REDIS_HOST"] = "127.0.0.1"
 
 # Assure que les tests utilisent par défaut le mailer en mode dry-run sauf si les identifiants SES sont explicitement définis
 # (Pas de configuration Mailgun dans les tests ; privilégier SES ou le comportement dry-run.)
