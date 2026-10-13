@@ -356,7 +356,7 @@ class TestModelRightsEndpoint:
         separate_group_id = ObjectId()
         mongo_access.group_db.insert_one({
             "_id": separate_group_id,
-            "organization_id": ID_ORG_TEST,
+            "organism_id": str(ID_ORG_TEST),  # champ réel du modèle Group (l'ancien "organization_id" n'existe pas)
             "membres": [user2_id],
             "nom": "User2 Only Group"
         })

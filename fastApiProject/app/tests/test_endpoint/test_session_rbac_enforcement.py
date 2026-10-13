@@ -79,18 +79,24 @@ class TestSessionRBACEnforcement:
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
-        # Création de la session avec un autre organisme fictif (le SuperAdmin le peut)
-        create_response = client.post("/sessions/create_session", json={
+        # Insertion directe en base : depuis le contrôle de cohérence d'organisme, l'API refuse (400) une
+        # session dont le groupe/formateur n'appartient pas à l'organisme demandé, même pour le SuperAdmin.
+        # Ce test ne vérifie que l'accès de l'Admin à une session d'un AUTRE organisme : on prépare donc
+        # la donnée directement.
+        inserted = mongo_access.sessions_collection.insert_one({
             "session_name": "Cross-Org Test",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
+            "start_time": start,
+            "end_time": end,
             "formateur_id": formateur_id,
+            "formateur_name": "Formateur Test",
             "organization_id": fake_other_org_id,
-            "group_id": str(ID_GROUPE_TEST)
-        }, headers=superadmin_headers)
-
-        assert create_response.status_code == 201
-        session_id = create_response.json().get("id") or create_response.json().get("_id")
+            "group_id": str(ID_GROUPE_TEST),
+            "model_allocation": [],
+            "status": "En cours",
+            "created_at": start,
+            "updated_at": start,
+        })
+        session_id = str(inserted.inserted_id)
         doc_tracker.track("sessions", session_id)
 
         # Tentative de mise à jour en tant qu'admin d'un autre organisme
@@ -116,17 +122,24 @@ class TestSessionRBACEnforcement:
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
-        create_response = client.post("/sessions/create_session", json={
+        # Insertion directe en base : depuis le contrôle de cohérence d'organisme, l'API refuse (400) une
+        # session dont le groupe/formateur n'appartient pas à l'organisme demandé, même pour le SuperAdmin.
+        # Ce test ne vérifie que l'accès de l'Admin à une session d'un AUTRE organisme : on prépare donc
+        # la donnée directement.
+        inserted = mongo_access.sessions_collection.insert_one({
             "session_name": "Delete Cross-Org Test",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
+            "start_time": start,
+            "end_time": end,
             "formateur_id": formateur_id,
+            "formateur_name": "Formateur Test",
             "organization_id": fake_other_org_id,
-            "group_id": str(ID_GROUPE_TEST)
-        }, headers=superadmin_headers)
-
-        assert create_response.status_code == 201
-        session_id = create_response.json().get("id") or create_response.json().get("_id")
+            "group_id": str(ID_GROUPE_TEST),
+            "model_allocation": [],
+            "status": "En cours",
+            "created_at": start,
+            "updated_at": start,
+        })
+        session_id = str(inserted.inserted_id)
         doc_tracker.track("sessions", session_id)
 
         # Tentative de suppression en tant qu'admin d'un autre organisme

@@ -40,6 +40,7 @@ class SessionService(ServiceBase):
         VALIDATION :
         - formateur_id doit exister dans users_db et avoir le rôle "Formateur"
         - group_id doit exister dans group_db
+        - formateur et groupe doivent appartenir à l'organisme de la session (organization_id), sinon 400
         - Évite les doublons : session_name + formateur_id + group_id doit être unique
 
         GESTION DU NOM DU FORMATEUR :
@@ -160,6 +161,33 @@ class SessionService(ServiceBase):
                 raise HTTPException(
                     status_code=404,
                     detail=f"Groupe '{session_data.group_id}' introuvable"
+                )
+
+            # COHÉRENCE D'ORGANISME : le formateur et le groupe doivent appartenir à l'organisme de la session.
+            # Sans ce contrôle, l'API acceptait un formateur / un groupe d'un autre organisme (le filtrage
+            # n'existait que dans l'interface), ce qui permettait de rattacher des sessions à des données
+            # d'un autre organisme.
+            session_org = str(session_data.organization_id) if session_data.organization_id else None
+            group_org = str(group.get("organism_id")) if group.get("organism_id") else None
+            formateur_org = str(formateur.get("organism_id")) if formateur.get("organism_id") else None
+
+            if group_org != session_org:
+                logger.warning(
+                    f"[create_session] Groupe {session_data.group_id} (organisme {group_org}) "
+                    f"hors de l'organisme de la session ({session_org})"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Le groupe n'appartient pas à l'organisme de la session"
+                )
+            if formateur_org != session_org:
+                logger.warning(
+                    f"[create_session] Formateur {session_data.formateur_id} (organisme {formateur_org}) "
+                    f"hors de l'organisme de la session ({session_org})"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Le formateur n'appartient pas à l'organisme de la session"
                 )
 
             # Vérification d'idempotence : évite les sessions en double (utilise désormais formateur_id, pas le nom)

@@ -412,6 +412,35 @@ class SessionTemplateService:
         # Étape 4 : déterminer la description (utiliser la requête ou la description du template)
         description = clone_request.description if clone_request.description is not None else template.description
 
+        # Étape 4bis : déterminer l'organisme de la session
+        # - Admin / Formateur : leur propre organisme (create_session vérifie ensuite que le groupe
+        #   et le formateur en font partie)
+        # - SuperAdmin : n'a pas forcément d'organisme (ou celui d'un organisme de test) ; la session
+        #   appartient à l'organisme du groupe choisi
+        if "SuperAdmin" in user_roles:
+            group_doc = self.session_service.groups_col.find_one(
+                {"_id": self.session_service._parse_id(clone_request.group_id, "group_id")}
+            )
+            if not group_doc:
+                raise HTTPException(status_code=404, detail=f"Groupe '{clone_request.group_id}' introuvable")
+            session_org_id = str(group_doc.get("organism_id") or "") or None
+        else:
+            session_org_id = str(current_user.organism_id) if current_user.organism_id else None
+
+        if not session_org_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Impossible de déterminer l'organisme de la session",
+            )
+
+        # Un template privé ne peut être cloné que dans son propre organisme
+        # (les templates globaux, organization_id=None, sont clonables partout)
+        if template.organization_id and str(template.organization_id) != session_org_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ce template appartient à un autre organisme que celui de la session",
+            )
+
         # Étape 5 : construire le payload SessionCreate
         session_create = SessionCreate(
             session_name=session_name,
@@ -420,7 +449,7 @@ class SessionTemplateService:
             end_time=end_time,
             formateur_id=clone_request.formateur_id,
             group_id=clone_request.group_id,
-            organization_id=current_user.organism_id,  # Utiliser l'organisation de l'utilisateur actuel
+            organization_id=session_org_id,  # Organisme déterminé ci-dessus (groupe pour SuperAdmin, sinon organisme de l'utilisateur)
             model_allocation=template.model_allocation,  # Copier depuis le template
             source_template_id=str(template.id),  # Stocker la référence pour la traçabilité
             status="En cours",  # Statut par défaut pour les nouvelles sessions
