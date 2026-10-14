@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import CreateFormateurModal from "@/components/modals/CreateFormateurModal";
+import ActivationLinksList, { ActivationLinkItem } from "@/components/settings/dashboard/ActivationLinksList";
 import CsvImportGuide, { CSV_HEADERS, CSV_EXAMPLE_ROWS } from "@/components/settings/dashboard/CsvImportGuide";
 
 interface UserImportCSVProps {
@@ -22,6 +23,8 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const [message, setMessage] = useState("");
     const [previewData, setPreviewData] = useState<any[]>(initialPreviewData || []);
     const [formateurs_validation, setFormateurs_validation] = useState<any>(null);
+    // Liens d'activation des formés créés (renvoyés par l'API uniquement quand l'envoi de mail est désactivé)
+    const [activationLinks, setActivationLinks] = useState<ActivationLinkItem[]>([]);
     const authFetch = useAuthFetch();
 
     // État du modal CreateFormateurModal
@@ -110,6 +113,14 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             setStatus('success');
             setMessage("Données enregistrées, organismes liés et groupes mis à jour.");
 
+            // Liens d'activation à transmettre : on reste sur l'écran de succès jusqu'au clic sur « Terminer »,
+            // sinon le callback masquerait la liste au bout de 1,5 s, alors qu'elle n'est affichée qu'une fois.
+            const links: ActivationLinkItem[] = Array.isArray(details.activation_links) ? details.activation_links : [];
+            if (links.length > 0) {
+                setActivationLinks(links);
+                return;
+            }
+
             // Appelle le callback une fois l'import réussi
             if (onImportComplete) {
                 setTimeout(() => onImportComplete(), 1500);
@@ -124,6 +135,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         setFile(null);
         setPreviewData([]);
         setFormateurs_validation(null);
+        setActivationLinks([]);
         setStatus('idle');
         setMessage("");
         setShowFormateurModal(false);
@@ -319,7 +331,19 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto" />
                     <h3 className="text-xl font-bold">Importation réussie !</h3>
                     <p className="text-muted-foreground">{message}</p>
-                    <Button onClick={reset} variant="outline">Terminer</Button>
+                    {activationLinks.length > 0 && <ActivationLinksList links={activationLinks} />}
+                    <Button
+                        onClick={() => {
+                            const hadLinks = activationLinks.length > 0;
+                            reset();
+                            if (hadLinks && onImportComplete) {
+                                onImportComplete();
+                            }
+                        }}
+                        variant="outline"
+                    >
+                        Terminer
+                    </Button>
                 </Card>
             )}
 
