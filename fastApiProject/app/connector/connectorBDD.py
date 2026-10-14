@@ -150,6 +150,8 @@ class MongoAccess:
     @property
     def facture_collection(self) -> Collection: return self.db["facture_db"]
     @property
+    def consommation_collection(self) -> Collection: return self.db["consommation_db"]
+    @property
     def group_collection(self) -> Collection: return self.db["group_db"]
     @property
     def session_templates_collection(self) -> Collection: return self.db["session_templates_db"]
@@ -260,6 +262,10 @@ class MongoAccess:
             self.organismes_collection.create_index("name", unique=True, sparse=True)
             self.preference_collection.create_index([("organism_id", 1)], unique=True)
             self.facture_collection.create_index("numero", unique=True, partialFilterExpression={"numero": {"$type": "string"}})
+            self.consommation_collection.create_index("request_id", unique=True, partialFilterExpression={"request_id": {"$type": "string"}})
+            self.consommation_collection.create_index([("organism_id", 1), ("finalisee_at", -1)])
+            self.consommation_collection.create_index([("organism_id", 1), ("created_at", -1)])
+            self.consommation_collection.create_index([("user_email", 1), ("created_at", -1)])
             logger.info("Index synchronisés.")
         except PyMongoError as e:
             logger.error(f"Échec de la synchronisation des index : {e}")

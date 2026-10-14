@@ -76,6 +76,7 @@ class DocumentTracker:
         "preference",
         "commentaire",
         "facture",
+        "consommation",
         "group",
         "session_templates",
     }
