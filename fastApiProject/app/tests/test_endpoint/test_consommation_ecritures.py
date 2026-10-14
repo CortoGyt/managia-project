@@ -169,7 +169,12 @@ class TestEcrituresComparaison:
             return {"generated_response": "Réponse", "cost": 0.0005, "cost_found": True}
 
         monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_partiel)
-        avant = mongo_access.consommation_collection.count_documents({"type": "comparison", "modelused": "gpt-4o-mini"})
+        collection = mongo_access.consommation_collection
+        filtre_gpt = {"type": "comparison", "modelused": "gpt-4o-mini"}
+        filtre_mistral = {"type": "comparison", "modelused": "mistral-small"}
+        # Le registre n'est jamais vidé et d'autres tests y laissent des lignes : on compare avant et après.
+        gpt_avant = collection.count_documents(filtre_gpt)
+        mistral_avant = collection.count_documents(filtre_mistral)
 
         reponse = client.post(
             "/prompts/compare",
@@ -178,11 +183,8 @@ class TestEcrituresComparaison:
         )
 
         assert reponse.status_code == 502
-        lignes = list(mongo_access.consommation_collection.find({"type": "comparison", "modelused": "gpt-4o-mini"}))
-        for ligne in lignes:
-            doc_tracker.track("consommation", ligne["_id"])
-        assert len(lignes) == avant + 1
-        assert mongo_access.consommation_collection.count_documents({"type": "comparison", "modelused": "mistral-small"}) == 0
+        assert collection.count_documents(filtre_gpt) == gpt_avant + 1
+        assert collection.count_documents(filtre_mistral) == mistral_avant
 
 
 class TestEcrituresImage:

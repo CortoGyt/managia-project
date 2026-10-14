@@ -144,6 +144,8 @@ class MongoAccess:
     @property
     def models_config_collection(self) -> Collection: return self.db["models_config_db"]
     @property
+    def reglages_collection(self) -> Collection: return self.db["reglages_db"]
+    @property
     def preference_collection(self) -> Collection: return self.db["preference_db"]
     @property
     def commentaire_collection(self) -> Collection: return self.db["commentaire_db"]

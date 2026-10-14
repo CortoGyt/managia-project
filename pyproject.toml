@@ -8,3 +8,28 @@ extend-immutable-calls = [
     "fastapi.Header", "fastapi.File", "fastapi.Form", "fastapi.Security", "fastapi.Cookie",
     "app.api.dependencies.require_roles",
 ]
+[tool.pytest.ini_options]
+markers = [
+    "auth: tests d'authentification",
+    "users: gestion des utilisateurs",
+    "organisations: gestion des organisations",
+    "organismes: gestion des organismes",
+    "sessions: gestion des sessions",
+    "prompts: création et gestion des prompts",
+    "comments: commentaires",
+    "csv: import CSV",
+    "images: images",
+    "videos: vidéos",
+    "documentation: documentation de l'API",
+    "errors: gestion des erreurs",
+    "preferences: préférences et accès aux modèles",
+    "models: configuration des modèles",
+    "performance: tests de performance",
+    "usage: rapports d'usage",
+    "stats: statistiques globales",
+    "services: couche service",
+    "integration: tests d'intégration",
+    "groups: groupes et RBAC",
+    "matricule: matricules",
+    "unit: tests unitaires",
+]
