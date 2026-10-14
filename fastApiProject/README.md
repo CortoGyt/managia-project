@@ -60,6 +60,7 @@ L'organisation est pensée pour faciliter la scalabilité et la séparation des 
       - `SECRET_KEY`
       - `MONGO_URI`
       - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `SES_FROM_EMAIL`
+      - `MAIL_ENABLED` (`false` par défaut) : tant qu'il n'est pas à `true`, aucun e-mail n'est envoyé, même avec des clés AWS. Les e-mails sont écrits dans `logs/mail_dry_run` et l'API renvoie à l'administrateur le lien d'activation à transmettre (`activation_path`, ou `activation_links` pour un import CSV). Pour activer l'envoi réel : `MAIL_ENABLED=true`, clés AWS SES renseignées et domaine d'envoi vérifié.
 
 - Assurez-vous d'inclure les informations nécessaires pour les intégrations externes (comme MongoDB and AWS SES).
 
