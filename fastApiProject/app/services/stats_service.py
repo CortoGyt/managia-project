@@ -23,8 +23,9 @@ class StatsService(ServiceBase):
                 {"$match": {"user_email": user_email}},
                 {
                     "$group": {
-                        "_id": {"$ifNull": ["$modelused", "$generation_model.name"]},
-                        "total_cost": {"$sum": "$cost"},
+                        "_id": {"$ifNull": ["$modelused", {"$ifNull": ["$generation_model.name", "comparaison"]}]},
+                        # Une comparaison porte son coût dans « total_cost » et non dans « cost »
+                        "total_cost": {"$sum": {"$ifNull": ["$cost", {"$ifNull": ["$total_cost", 0]}]}},
                         "total_tokens_in": {"$sum": "$tokens_in"},
                         "total_tokens_out": {"$sum": {"$ifNull": ["$tokens_out", 0]}},
                         "request_count": {"$sum": 1},

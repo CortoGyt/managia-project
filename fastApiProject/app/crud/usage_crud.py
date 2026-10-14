@@ -5,6 +5,22 @@ from app.crud.base_crud import BaseCRUD
 from bson.errors import InvalidId
 
 
+def cout_du_document(document: dict[str, Any]) -> float:
+    """
+    Renvoie le coût d'un document de consommation (prompt, comparaison, image ou vidéo).
+
+    Un prompt, une image ou une vidéo porte son coût dans « cost ». Une comparaison, stockée dans
+    la même collection que les prompts, le porte dans « total_cost » (somme des deux modèles appelés) :
+    sans cette lecture, son coût comptait pour 0 dans le plafond mensuel et dans les statistiques.
+    """
+    cout = document.get("cost")
+    if cout is None:
+        cout = document.get("total_cost")
+    if cout is None:
+        return 0.0
+    return cout
+
+
 class UsageCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
@@ -79,7 +95,7 @@ class UsageCRUD(BaseCRUD):
             "tokens_in": item.get("tokens_in", 0),
             "tokens_out": item.get("tokens_out", 0) if item_type == "text" else 0,
             "total_tokens": item.get("tokens_in", 0) + (item.get("tokens_out", 0) if item_type == "text" else 0),
-            "cost": item.get("cost", 0.0),
+            "cost": cout_du_document(item),
             "created_at": item.get("created_at")
         }
 
@@ -155,7 +171,7 @@ class UsageCRUD(BaseCRUD):
                 "tokens_in": p.get("tokens_in", 0),
                 "tokens_out": p.get("tokens_out", 0),
                 "total_tokens": p.get("tokens_in", 0) + p.get("tokens_out", 0),
-                "cost": p.get("cost", 0.0),
+                "cost": cout_du_document(p),
                 "created_at": p.get("created_at")
             })
 
