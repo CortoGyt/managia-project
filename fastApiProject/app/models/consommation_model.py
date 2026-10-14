@@ -18,6 +18,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MICROS_PAR_USD = 1_000_000
 
+# Montant réservé pour une vidéo quand le fournisseur n'annonce aucun coût à la soumission (1 USD).
+# Le coût réel remplace cette estimation quand la vidéo est terminée.
+RESERVATION_VIDEO_DEFAUT_USD_MICROS = 1_000_000
+
 
 class TypeConsommation(str, Enum):
     TEXT = "text"
@@ -81,6 +85,7 @@ class LigneConsommation(BaseModel):
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     finalisee_at: datetime | None = None
+    liberee_at: datetime | None = None
 
     @model_validator(mode="after")
     def verifier_coherence(self):
@@ -88,6 +93,8 @@ class LigneConsommation(BaseModel):
             raise ValueError("Une ligne finalisée doit avoir une date de finalisation")
         if self.statut != StatutConsommation.FINALISEE and self.finalisee_at is not None:
             raise ValueError("Seule une ligne finalisée a une date de finalisation")
+        if self.statut != StatutConsommation.LIBEREE and self.liberee_at is not None:
+            raise ValueError("Seule une ligne libérée a une date de libération")
         if self.statut == StatutConsommation.RESERVEE and self.reserved_usd_micros is None:
             raise ValueError("Une ligne réservée doit porter le coût estimé réservé")
         if self.statut == StatutConsommation.LIBEREE and self.cost_usd_micros:

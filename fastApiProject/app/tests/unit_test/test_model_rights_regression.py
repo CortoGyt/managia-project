@@ -29,9 +29,57 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from uuid import uuid4
 
+import pytest
 from app.core.security import hash_password
+from app.models.consommation_model import (
+    LigneConsommation,
+    StatutConsommation,
+    StatutCout,
+    TypeConsommation,
+)
 from app.tests.conftest import ID_ORG_TEST
 from starlette import status
+
+# ============================================================================
+# FIXTURE : organisme dont le plafond de budget est atteint (registre de consommation)
+# ============================================================================
+
+@pytest.fixture
+def organisme_au_plafond(mongo_access):
+    """Met l'organisme de test au plafond : plafond de 10 EUR, taux 1:1, sans marge, et 11 USD consommés.
+
+    Les réglages existants sont sauvegardés puis restaurés ; les lignes de registre écrites sont supprimées.
+    """
+    reglages = mongo_access.reglages_collection
+    registre = mongo_access.consommation_collection
+    ids_reglages = ["global", f"organisme:{ID_ORG_TEST}"]
+    sauvegarde = list(reglages.find({"_id": {"$in": ids_reglages}}))
+    reglages.delete_many({"_id": {"$in": ids_reglages}})
+    reglages.insert_one({"_id": "global", "taux_usd_eur_micros": 1_000_000, "marge_bp": 0})
+    reglages.insert_one({"_id": f"organisme:{ID_ORG_TEST}", "plafond_organisme_centimes": 1_000})
+
+    identifiant_ligne = uuid4().hex
+    maintenant = datetime.now(timezone.utc)
+    ligne = LigneConsommation(
+        organism_id=str(ID_ORG_TEST),
+        user_email="plafond.atteint@test.com",
+        type=TypeConsommation.TEXT,
+        modelused="gpt-4o-mini",
+        statut=StatutConsommation.FINALISEE,
+        cout_statut=StatutCout.FOURNI,
+        cost_usd_micros=11_000_000,
+        request_id=identifiant_ligne,
+        created_at=maintenant,
+        finalisee_at=maintenant,
+    )
+    registre.insert_one(ligne.model_dump())
+
+    yield
+
+    registre.delete_many({"request_id": identifiant_ligne})
+    reglages.delete_many({"_id": {"$in": ids_reglages}})
+    if sauvegarde:
+        reglages.insert_many(sauvegarde)
 
 # ============================================================================
 # TESTS LACUNE 1 : logique d'union de bout en bout via de vraies requêtes HTTP
@@ -386,10 +434,10 @@ class TestBudgetModelRightsPrecedence:
     """Verrouille le comportement et la précédence de l'interaction budget × droits."""
 
     def test_over_budget_and_lacking_rights_returns_budget_error_not_rights_error(
-        self, client, mongo_access, doc_tracker
+        self, client, mongo_access, doc_tracker, organisme_au_plafond
     ):
         """
-        Utilisateur au-DELÀ du budget (20 € et plus) ET dépourvu de droits sur le modèle.
+        Utilisateur dont l'organisme a atteint son plafond de budget ET dépourvu de droits sur le modèle.
         Demande un modèle pour lequel il n'a NI budget NI droits.
         Vérifie : erreur 402 de budget (pas une erreur 403 de droits).
         Confirme que le contrôle de budget (dépendance Security) s'exécute avant
@@ -444,22 +492,7 @@ class TestBudgetModelRightsPrecedence:
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
 
-        # 4. Alimentation des données d'usage : l'utilisateur est AU/AU-DELÀ du budget (20,50 €)
-        # Nettoie tout usage antérieur
-        mongo_access.prompt_collection.delete_many({"user_email": unique_email})
-        # Alimente 20,50 € d'usage de requêtes
-        usage_doc = mongo_access.prompt_collection.insert_one({
-            "user_email": unique_email,
-            "modelused": "gpt-4o-mini",
-            "prompt": "seed-over-budget",
-            "generated_response": "response",
-            "cost": 20.50,
-            "tokens_in": 100,
-            "tokens_out": 100,
-            "created_at": datetime.now(timezone.utc),
-            "type": "text"
-        })
-        doc_tracker.track("prompt", usage_doc.inserted_id)
+        # 4. Le budget de l'organisme est atteint (fixture organisme_au_plafond : 11 USD pour un plafond de 10 EUR)
 
         # 5. Connexion
         login_resp = client.post(
@@ -487,10 +520,10 @@ class TestBudgetModelRightsPrecedence:
             f"Message d'erreur de budget attendu, obtenu : {detail}"
 
     def test_over_budget_but_has_rights_returns_budget_error(
-        self, client, mongo_access, doc_tracker
+        self, client, mongo_access, doc_tracker, organisme_au_plafond
     ):
         """
-        Utilisateur au-DELÀ du budget (20 € et plus) mais AYANT les droits sur le modèle.
+        Utilisateur dont l'organisme a atteint son plafond de budget mais AYANT les droits sur le modèle.
         Demande un modèle pour lequel il a bien les droits (mais dont le budget est dépassé).
         Vérifie : erreur 402 de budget (pas court-circuitée par le contrôle des droits).
         Confirme que les droits ne contournent pas accidentellement TOUS les chemins d'erreur.
@@ -542,22 +575,7 @@ class TestBudgetModelRightsPrecedence:
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
         doc_tracker.track("sessions", session_result.inserted_id)
 
-        # 4. Alimentation de l'usage : l'utilisateur est AU-DELÀ du budget (21,00 €)
-        # Nettoie tout usage antérieur
-        mongo_access.prompt_collection.delete_many({"user_email": unique_email})
-        # Alimente 21,00 € d'usage de requêtes
-        usage_doc = mongo_access.prompt_collection.insert_one({
-            "user_email": unique_email,
-            "modelused": "gpt-4o-mini",
-            "prompt": "seed-over-budget-2",
-            "generated_response": "response",
-            "cost": 21.00,
-            "tokens_in": 100,
-            "tokens_out": 100,
-            "created_at": datetime.now(timezone.utc),
-            "type": "text"
-        })
-        doc_tracker.track("prompt", usage_doc.inserted_id)
+        # 4. Le budget de l'organisme est atteint (fixture organisme_au_plafond : 11 USD pour un plafond de 10 EUR)
 
         # 5. Connexion
         login_resp = client.post(

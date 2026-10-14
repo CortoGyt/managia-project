@@ -128,14 +128,16 @@ async def generate_video_endpoint(
     video_doc = await video_service.create_pending_video(
         model_instance=model_instance,
         prompt=body.prompt,
-        user_email=current_user.email
+        user_email=current_user.email,
+        organism_id=current_user.organism_id
     )
     if background_tasks:
         background_tasks.add_task(
             video_service.update_video_after_polling,
             video_doc["_id"],
             video_doc["public_id"],
-            model_instance.provider
+            model_instance.provider,
+            current_user.organism_id
         )
 
     # 4. Mapping pour le retour immédiat (Pydantic attend 'id')

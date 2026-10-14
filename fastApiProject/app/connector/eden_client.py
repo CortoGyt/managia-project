@@ -191,8 +191,55 @@ class EdenAIClient:
         # Renvoi de repli
         return {"data": data, "cost": extracted_cost, "cost_found": cost_found}
 
+    def _interpreter_statut_video(self, status_data: dict, provider: str) -> tuple[str, str | None, float]:
+        """Traduit la réponse de suivi d'EdenAI en (état, url, coût).
+
+        États : "termine" (url disponible), "echec" (url vide), "en_cours" (rien de définitif, y compris un
+        statut terminé dont l'URL n'est pas encore disponible).
+        """
+        status = status_data.get("status")
+
+        # Vérifie la présence d'erreurs dans les résultats (même quand status == "finished")
+        results = status_data.get("results", {})
+        if results and isinstance(results, dict):
+            for provider_result in results.values():
+                if isinstance(provider_result, dict):
+                    # Vérifie la présence d'une erreur dans le résultat
+                    if provider_result.get("error"):
+                        error_msg = provider_result.get("error", "Erreur inconnue")
+                        logger.error(f"Erreur dans les résultats EdenAI : {error_msg}")
+                        return "echec", None, self._recursive_find_cost(status_data)
+                    if provider_result.get("final_status") == "failed":
+                        error_msg = provider_result.get("error", "Échec de la génération")
+                        logger.error(f"Le fournisseur a renvoyé un statut d'échec : {error_msg}")
+                        return "echec", None, self._recursive_find_cost(status_data)
+
+        if status == "finished":
+            video_url = self._extract_video_url(status_data, provider)
+            final_cost = self._recursive_find_cost(status_data)
+
+            if video_url == "FAILED_INTERNAL":
+                return "echec", None, final_cost
+
+            if video_url:
+                logger.info(f"Génération de vidéo terminée. Coût final : {final_cost}")
+                return "termine", video_url, final_cost
+
+            logger.debug("Statut terminé mais URL pas encore disponible (latence S3).")
+            return "en_cours", None, 0.0
+
+        if status == "failed":
+            return "echec", None, self._recursive_find_cost(status_data)
+
+        return "en_cours", None, 0.0
+
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[str | None, float]:
-        """Interroge EdenAI jusqu'à ce que la génération de vidéo soit terminée. Renvoie (url, cost)."""
+        """Interroge EdenAI jusqu'à ce que la génération de vidéo soit terminée. Renvoie (url, cost).
+
+        L'URL vaut None si la génération a échoué. Si la vidéo n'est pas terminée au bout de 30 minutes,
+        lève TimeoutError : on ne sait pas si elle a échoué, la réservation reste ouverte et la tâche de
+        rattrapage réglera la question.
+        """
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
 
         async with httpx.AsyncClient(timeout=None) as client:
@@ -200,43 +247,27 @@ class EdenAIClient:
                 await asyncio.sleep(20)
                 res = await client.get(url, headers=self._headers)
                 status_data = res.json()
+                logger.debug(f"Interrogation, tentative {i+1} - Statut : {status_data.get('status')}")
 
-                status = status_data.get("status")
-                logger.debug(f"Interrogation, tentative {i+1} - Statut : {status}")
-
-                # Vérifie la présence d'erreurs dans les résultats (même quand status == "finished")
-                results = status_data.get("results", {})
-                if results and isinstance(results, dict):
-                    for provider_result in results.values():
-                        if isinstance(provider_result, dict):
-                            # Vérifie la présence d'une erreur dans le résultat
-                            if provider_result.get("error"):
-                                error_msg = provider_result.get("error", "Erreur inconnue")
-                                logger.error(f"Erreur dans les résultats EdenAI : {error_msg}")
-                                final_cost = self._recursive_find_cost(status_data)
-                                return None, final_cost
-                            if provider_result.get("final_status") == "failed":
-                                error_msg = provider_result.get("error", "Échec de la génération")
-                                logger.error(f"Le fournisseur a renvoyé un statut d'échec : {error_msg}")
-                                final_cost = self._recursive_find_cost(status_data)
-                                return None, final_cost
-
-                if status == "finished":
-                    video_url = self._extract_video_url(status_data, provider)
-
-                    final_cost = self._recursive_find_cost(status_data)
-
-                    if video_url == "FAILED_INTERNAL":
-                        return None, final_cost
-
-                    if video_url:
-                        logger.info(f"Génération de vidéo terminée. Coût final : {final_cost}")
-                        return video_url, final_cost
-
-                    logger.debug("Statut terminé mais URL pas encore disponible (latence S3).")
-
-                elif status == "failed":
-                    final_cost = self._recursive_find_cost(status_data)
+                etat, video_url, final_cost = self._interpreter_statut_video(status_data, provider)
+                if etat == "termine":
+                    return video_url, final_cost
+                if etat == "echec":
                     return None, final_cost
 
-            return None, 0.0
+        raise TimeoutError(f"La vidéo {public_id} n'est pas terminée après 30 minutes")
+
+    async def check_video_status(self, public_id: str, provider: str) -> tuple[str, str | None, float]:
+        """Interroge EdenAI une seule fois. Renvoie (état, url, coût) avec l'état « termine », « echec »,
+        « en_cours » ou « inconnu » (EdenAI injoignable ou réponse illisible). Sert à la tâche de rattrapage."""
+        url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                res = await client.get(url, headers=self._headers)
+                status_data = res.json()
+        except (httpx.HTTPError, ValueError) as e:
+            logger.warning(f"Suivi de la vidéo {public_id} impossible : {type(e).__name__} - {e}")
+            return "inconnu", None, 0.0
+        if not isinstance(status_data, dict):
+            return "inconnu", None, 0.0
+        return self._interpreter_statut_video(status_data, provider)

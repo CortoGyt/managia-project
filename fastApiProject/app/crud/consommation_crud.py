@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.crud.base_crud import BaseCRUD
 from app.models.consommation_model import StatutConsommation, StatutCout
@@ -40,14 +40,63 @@ class ConsommationCRUD(BaseCRUD):
         """Totaux de l'utilisateur pour la période [debut, fin)."""
         return self._totaux({"user_email": user_email}, debut, fin)
 
-    def _totaux(self, filtre: dict, debut: datetime, fin: datetime) -> dict:
-        """Calcule les totaux d'un périmètre (organisme ou utilisateur) pour la période [debut, fin).
+    def finaliser(self, request_id: str, cost_usd_micros: int | None, cout_statut: StatutCout) -> bool:
+        """Règle la réservation d'une vidéo : la ligne passe à finalisée avec le coût réel (ou manquant).
 
-        - finalise_micros : somme des lignes finalisées dont la date de finalisation est dans la période ;
-        - reserve_micros : somme des réservations encore ouvertes créées avant la fin de la période, sans
-          borne basse (une réservation ouverte engage de l'argent tant qu'elle n'est pas réglée) ;
-        - lignes_sans_cout : nombre de lignes finalisées de la période dont le coût est manquant.
+        Un seul règlement possible : la mise à jour ne s'applique qu'à une ligne encore réservée.
+        Renvoie True si la ligne vient d'être finalisée, False si elle n'existe pas ou n'est plus réservée.
         """
+        resultat = self.db.update_one(
+            {"request_id": request_id, "statut": StatutConsommation.RESERVEE.value},
+            {
+                "$set": {
+                    "statut": StatutConsommation.FINALISEE.value,
+                    "cout_statut": cout_statut.value,
+                    "cost_usd_micros": cost_usd_micros,
+                    "finalisee_at": datetime.now(timezone.utc),
+                }
+            },
+        )
+        return resultat.modified_count == 1
+
+    def liberer(self, request_id: str) -> bool:
+        """Libère la réservation d'une vidéo en échec : plus rien n'est compté ni facturé.
+
+        Même règle que finaliser : une seule fois, et seulement sur une ligne encore réservée.
+        """
+        resultat = self.db.update_one(
+            {"request_id": request_id, "statut": StatutConsommation.RESERVEE.value},
+            {
+                "$set": {
+                    "statut": StatutConsommation.LIBEREE.value,
+                    "liberee_at": datetime.now(timezone.utc),
+                }
+            },
+        )
+        return resultat.modified_count == 1
+
+    def reservations_ouvertes_avant(self, limite: datetime) -> list[dict]:
+        """Réservations encore ouvertes créées avant la limite, de la plus ancienne à la plus récente."""
+        curseur = self.db.find(
+            {"statut": StatutConsommation.RESERVEE.value, "created_at": {"$lt": limite}}
+        ).sort("created_at", 1)
+        return list(curseur)
+
+    def engage_micros_organisme(self, organism_id: str, debut: datetime, fin: datetime) -> int:
+        """Argent engagé par l'organisme sur [debut, fin) : lignes finalisées plus réservations ouvertes."""
+        return self._engage({"organism_id": organism_id}, debut, fin)
+
+    def engage_micros_utilisateur(self, user_email: str, debut: datetime, fin: datetime) -> int:
+        """Argent engagé par l'utilisateur sur [debut, fin) : lignes finalisées plus réservations ouvertes."""
+        return self._engage({"user_email": user_email}, debut, fin)
+
+    def _engage(self, filtre: dict, debut: datetime, fin: datetime) -> int:
+        """Version légère de _totaux pour le contrôle de plafond, appelé à chaque requête : deux sommes,
+        sans le comptage des lignes au coût manquant."""
+        totaux = self._totaux_sommes(filtre, debut, fin)
+        return totaux["finalise_micros"] + totaux["reserve_micros"]
+
+    def _totaux_sommes(self, filtre: dict, debut: datetime, fin: datetime) -> dict:
         finalise = self._somme(
             {
                 **filtre,
@@ -64,6 +113,17 @@ class ConsommationCRUD(BaseCRUD):
             },
             "$reserved_usd_micros",
         )
+        return {"finalise_micros": finalise, "reserve_micros": reserve}
+
+    def _totaux(self, filtre: dict, debut: datetime, fin: datetime) -> dict:
+        """Calcule les totaux d'un périmètre (organisme ou utilisateur) pour la période [debut, fin).
+
+        - finalise_micros : somme des lignes finalisées dont la date de finalisation est dans la période ;
+        - reserve_micros : somme des réservations encore ouvertes créées avant la fin de la période, sans
+          borne basse (une réservation ouverte engage de l'argent tant qu'elle n'est pas réglée) ;
+        - lignes_sans_cout : nombre de lignes finalisées de la période dont le coût est manquant.
+        """
+        sommes = self._totaux_sommes(filtre, debut, fin)
         lignes_sans_cout = self.db.count_documents(
             {
                 **filtre,
@@ -73,8 +133,8 @@ class ConsommationCRUD(BaseCRUD):
             }
         )
         return {
-            "finalise_micros": finalise,
-            "reserve_micros": reserve,
+            "finalise_micros": sommes["finalise_micros"],
+            "reserve_micros": sommes["reserve_micros"],
             "lignes_sans_cout": lignes_sans_cout,
         }
 

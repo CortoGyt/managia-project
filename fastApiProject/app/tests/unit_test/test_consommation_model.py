@@ -144,3 +144,39 @@ class TestLigneConsommation:
     def test_champ_inconnu_refuse(self):
         with pytest.raises(ValidationError):
             LigneConsommation(**ligne_finalisee(prompt="contenu interdit dans le registre"))
+
+
+class TestLigneLiberee:
+
+    @staticmethod
+    def ligne_liberee(**surcharges):
+        donnees = {
+            "organism_id": "org-1",
+            "user_email": "eleve@example.com",
+            "type": TypeConsommation.VIDEO,
+            "modelused": "amazon-nova-reel-1-0",
+            "statut": StatutConsommation.LIBEREE,
+            "cout_statut": StatutCout.ESTIME,
+            "reserved_usd_micros": 1_000_000,
+            "request_id": "video:pub-1",
+            "liberee_at": datetime.now(timezone.utc),
+        }
+        donnees.update(surcharges)
+        return donnees
+
+    def test_ligne_liberee_avec_date_de_liberation_acceptee(self):
+        ligne = LigneConsommation(**self.ligne_liberee())
+        assert ligne.statut == "liberee"
+        assert ligne.liberee_at is not None
+
+    def test_date_de_liberation_refusee_sur_une_ligne_finalisee(self):
+        with pytest.raises(ValidationError):
+            LigneConsommation(**ligne_finalisee(liberee_at=datetime.now(timezone.utc)))
+
+    def test_date_de_liberation_refusee_sur_une_ligne_reservee(self):
+        with pytest.raises(ValidationError):
+            LigneConsommation(**self.ligne_liberee(statut=StatutConsommation.RESERVEE))
+
+    def test_ligne_liberee_ne_porte_aucun_cout(self):
+        with pytest.raises(ValidationError):
+            LigneConsommation(**self.ligne_liberee(cost_usd_micros=500))

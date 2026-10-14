@@ -1,4 +1,3 @@
-
 from app.core.config import settings
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
@@ -392,58 +391,58 @@ async def validate_model_rights(
 # DÉPENDANCE D'APPLICATION DU BUDGET
 # ============================================================================
 
-# Codé en dur pour l'instant (un seul palier global). Si des abonnements à plusieurs
-# paliers sont introduits plus tard, cette valeur devra devenir une valeur par organisme/utilisateur
-# stockée dans preference_db (même schéma que allowed_models), et non rester une constante.
-MONTHLY_BUDGET_CAP_EUR = 20.0
-
-
 async def check_budget(
     response: Response,
     current_user: UserDisplay = Depends(get_current_user),
 ) -> UserDisplay:
     """
-    Vérifie si l'utilisateur a dépassé son budget mensuel.
+    Vérifie le budget du mois calendaire à partir du registre de consommation.
 
-    Si le budget est dépassé, lève une erreur HTTP 402 (Payment Required).
-    Si l'usage atteint ≥ 95 % du plafond (mais reste en dessous), définit des en-têtes d'avertissement :
+    Deux plafonds, en euros, réglables (voir /reglages) et appliqués au prix facturé (coût converti, marge comprise) :
+      - plafond de l'organisme (dur) : atteint ou dépassé, tous les utilisateurs de l'organisme reçoivent un 402 ;
+      - plafond de l'utilisateur (souple) : jamais bloquant, il déclenche seulement l'avertissement.
+
+    À 95 % ou plus d'un des deux plafonds (sans blocage), la réponse porte :
       - X-Budget-Warning : "true"
-      - X-Budget-Remaining : "<montant>"
+      - X-Budget-Remaining : "<montant en euros>", le plus petit des deux restes.
 
-    Sinon, laisse passer normalement.
+    Un SuperAdmin sans organisme n'a pas de plafond d'organisme.
 
-    Args:
-        response: Objet Response FastAPI (pour définir les en-têtes)
-        current_user: Utilisateur authentifié (dépendance)
-
-    Returns:
-        L'utilisateur authentifié, si la vérification de budget passe
+    Le contrôle a lieu avant l'appel au fournisseur, sans verrou : des requêtes simultanées peuvent dépasser un peu
+    le plafond, d'au plus le coût des appels en cours.
 
     Raises:
-        HTTPException (402): Si l'usage ≥ plafond
+        HTTPException (402): Si le plafond de l'organisme est atteint
     """
-    from app.crud.usage_crud import UsageCRUD
+    from app.services.budget_service import BudgetService, micro_euros_vers_euros
 
-    usage_crud = UsageCRUD()
-    usage_data = await usage_crud.get_current_month_usage(current_user.email)
-    total_cost = usage_data.get("total_cost", 0.0)
+    etat = BudgetService().evaluer(current_user.email, current_user.organism_id)
 
-    logger.debug(f"[INSPECT] [check_budget] User: {current_user.email}, Usage: €{total_cost}, Cap: €{MONTHLY_BUDGET_CAP_EUR}")
+    logger.debug(
+        f"[INSPECT] [check_budget] Utilisateur : {current_user.email}, prix utilisateur : "
+        f"€{micro_euros_vers_euros(etat.prix_utilisateur_micros)}, plafond utilisateur : "
+        f"€{micro_euros_vers_euros(etat.plafond_utilisateur_micros)}, organisme : {current_user.organism_id}"
+    )
 
-    # Blocage strict si à ou au-dessus du budget
-    if total_cost >= MONTHLY_BUDGET_CAP_EUR:
-        logger.warning(f"[ERREUR] [check_budget] L'utilisateur {current_user.email} a dépassé son budget : €{total_cost} >= €{MONTHLY_BUDGET_CAP_EUR}")
+    if etat.organisme_depasse:
+        consomme = round(micro_euros_vers_euros(etat.prix_organisme_micros), 2)
+        plafond = round(micro_euros_vers_euros(etat.plafond_organisme_micros), 2)
+        logger.warning(
+            f"[ERREUR] [check_budget] L'organisme {current_user.organism_id} a atteint son plafond "
+            f"(€{consomme} >= €{plafond}), requête de {current_user.email} refusée"
+        )
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=f"Budget mensuel dépassé. Votre consommation ce mois-ci est de €{round(total_cost, 2)}, la limite est de €{MONTHLY_BUDGET_CAP_EUR}."
+            detail=(
+                f"Budget mensuel dépassé. La consommation de votre organisme ce mois-ci est de €{consomme}, "
+                f"la limite est de €{plafond}."
+            ),
         )
 
-    # Avertissement à 95 % du budget (mais encore sous le plafond)
-    warning_threshold = 0.95 * MONTHLY_BUDGET_CAP_EUR
-    if total_cost >= warning_threshold:
-        remaining = MONTHLY_BUDGET_CAP_EUR - total_cost
-        logger.info(f"[AVERTISSEMENT]  [check_budget] L'utilisateur {current_user.email} est à {round(100 * total_cost / MONTHLY_BUDGET_CAP_EUR, 1)} % de son budget")
+    if etat.en_alerte:
+        restant = round(micro_euros_vers_euros(etat.restant_micros), 2)
+        logger.info(f"[AVERTISSEMENT]  [check_budget] {current_user.email} approche d'un plafond, reste €{restant}")
         response.headers["X-Budget-Warning"] = "true"
-        response.headers["X-Budget-Remaining"] = str(round(remaining, 2))
+        response.headers["X-Budget-Remaining"] = str(restant)
 
     return current_user

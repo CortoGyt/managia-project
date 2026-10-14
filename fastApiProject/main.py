@@ -1,6 +1,7 @@
 # S'assure que python-multipart est chargé EN PREMIER, avant toute initialisation FastAPI/Starlette
 # Cela évite les avertissements de dépréciation concernant multipart manquant
 
+import asyncio
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -29,8 +30,8 @@ from app.api.endpoints import (
     users,
     users_management,
     video,
-    reglages
 )
+from app.api.endpoints.video import video_service
 from app.api.middleware import PreferenceMiddleware
 from app.connector.connectorBDD import MongoAccess
 from app.core.error_handler import app_exception_handler, validation_exception_handler
@@ -81,7 +82,15 @@ async def lifespan(app: FastAPI):
     else:
         logger.info(" Initialisation des index ignorée (APP_ENV=test)")
 
+    tache_rattrapage = None
+    if os.getenv("APP_ENV") != "test":
+        tache_rattrapage = asyncio.create_task(video_service.boucle_rattrapage())
+        logger.info("✓ Tâche de rattrapage des réservations vidéo démarrée")
+
     yield
+
+    if tache_rattrapage is not None:
+        tache_rattrapage.cancel()
 
 
 app = FastAPI(
@@ -162,8 +171,7 @@ app.include_router(models.router, prefix="/models", tags=["models"])
 app.include_router(usage.router, prefix="/usage", tags=["usage"])
 app.include_router(csv_import.router, prefix="/users/import", tags=["import"])
 app.include_router(stats.router, prefix="/stats", tags=["stats"])
-app.include_router(admin.router, tags=["admin"]),
-app.include_router(reglages.router, prefix="/reglages", tags=["reglages"])
+app.include_router(admin.router, tags=["admin"])
 
 @app.get("/")
 async def root():

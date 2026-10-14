@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -7,10 +8,19 @@ from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.video_crud import VideoCRUD
 from app.services.base import ServiceBase
+from app.services.consommation_service import ConsommationService
+from bson import ObjectId
 from fastapi import HTTPException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
+
+# La tâche de fond interroge EdenAI pendant 30 minutes au plus : au-delà de 45 minutes, une réservation encore
+# ouverte est orpheline (redémarrage du serveur, expiration) et doit être réglée par la tâche de rattrapage.
+AGE_MINIMUM_RATTRAPAGE = timedelta(minutes=45)
+INTERVALLE_RATTRAPAGE_SECONDES = 900
+# Au-delà de cet âge, une vidéo qu'EdenAI dit toujours en cours est signalée en erreur critique.
+AGE_ALERTE_RESERVATION = timedelta(hours=6)
 
 class VideoService(ServiceBase):
 	"""Video service pour la génération et le suivi des vidéos.
@@ -25,6 +35,7 @@ class VideoService(ServiceBase):
 		super().__init__()
 		self.crud = VideoCRUD()
 		self.edenai_client = edenai_client
+		self.consommation = ConsommationService()
 
 	def _count_tokens(self, text: str) -> int:
 		try:
@@ -43,27 +54,43 @@ class VideoService(ServiceBase):
 			created_at = created_at.replace(tzinfo=timezone.utc)
 		return (now - created_at) <= timedelta(hours=1)
 
-	async def create_pending_video(self, model_instance, prompt: str, user_email: str) -> dict[str, Any]:
+	async def create_pending_video(self, model_instance, prompt: str, user_email: str, organism_id: str | None = None) -> dict[str, Any]:
 		eden_res = await self.edenai_client.call_factory_model(model_instance, prompt)
 		public_id = eden_res.get("public_id")
 		if not public_id:
 			raise RuntimeError("Erreur EdenAI : Aucun public_id reçu.")
+		video_id = ObjectId()
+		tokens_in = self._count_tokens(prompt)
+
+		# La vidéo est soumise : on réserve son coût estimé dans le registre avant toute autre écriture.
+		self.consommation.reserver_video(
+			organism_id=organism_id,
+			user_email=user_email,
+			modelused=model_instance.model,
+			public_id=public_id,
+			cout_annonce_usd=eden_res.get("cost"),
+			tokens_in=tokens_in,
+			ref_collection="video_db",
+			ref_id=str(video_id),
+		)
+
 		video_data = {
+			"_id": video_id,
 			"prompt": prompt,
 			"video_url": "PENDING",
 			"public_id": public_id,
+			"provider": model_instance.provider,
 			"user_email": user_email,
 			"cost": eden_res.get("cost", 0.0),
-			"tokens_in": self._count_tokens(prompt),
+			"tokens_in": tokens_in,
 			"modelused": model_instance.model,
 			"type": "video",
 			"created_at": datetime.now(timezone.utc)
 		}
-		db_result = self.crud.insert_video(video_data)
-		video_data["_id"] = db_result.inserted_id
+		self.crud.insert_video(video_data)
 		return video_data
 
-	async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str):
+	async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str, organism_id: str | None = None):
 		logger.info(f"!!! tâche en arrière-plan démarrée pour public_id {public_id} !!!")
 		try:
 			target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
@@ -71,9 +98,15 @@ class VideoService(ServiceBase):
 			if final_url:
 				self.crud.update_video_status(target_id, final_url, final_cost, "COMPLETED")
 				logger.info(f"Base de données mise à jour : vidéo prête pour {public_id}")
+				self._regler_reservation(target_id, public_id, final_cost, succes=True, organism_id=organism_id)
 			else:
 				self.crud.update_video_status(target_id, "FAILED", final_cost, "FAILED")
 				logger.warning(f"Base de données mise à jour : échec de la vidéo pour {public_id}")
+				self._regler_reservation(target_id, public_id, final_cost, succes=False, organism_id=organism_id)
+		except TimeoutError as e:
+			# On ne sait pas si la vidéo a échoué : la réservation reste ouverte (elle compte dans les plafonds)
+			# et la tâche de rattrapage la réglera avec l'état réel chez EdenAI.
+			logger.warning(f"Vidéo {public_id} non terminée dans le délai, réservation laissée ouverte : {e}")
 		except PyMongoError as e:
 			logger.error(f"Erreur MongoDB dans la tâche en arrière-plan : {type(e).__name__} - {e}")
 			try:
@@ -81,8 +114,76 @@ class VideoService(ServiceBase):
 				self.crud.update_video_error(target_id, str(e))
 			except PyMongoError as inner_e:
 				logger.error(f"Impossible de mettre à jour le statut d'erreur dans la base de données : {type(inner_e).__name__} - {inner_e}")
-		except (TimeoutError, ValueError, RuntimeError, TypeError, KeyError) as e:
+		except (ValueError, RuntimeError, TypeError, KeyError) as e:
 			logger.error(f"Erreur critique dans la tâche en arrière-plan : {type(e).__name__} - {e}")
+
+	def _regler_reservation(self, video_id: Any, public_id: str, cout_usd: float, succes: bool, organism_id: str | None = None):
+		"""Règle la réservation du registre d'une vidéo : finalisée avec le coût réel, ou libérée en cas d'échec."""
+		if not succes:
+			self.consommation.liberer_video(public_id=public_id, cout_signale_usd=cout_usd)
+			return
+		video = self.crud.get_video_by_id(str(video_id)) or {}
+		self.consommation.finaliser_video(
+			public_id=public_id,
+			cout_reel_usd=cout_usd,
+			organism_id=organism_id,
+			user_email=video.get("user_email"),
+			modelused=video.get("modelused"),
+			tokens_in=video.get("tokens_in", 0),
+			ref_collection="video_db",
+			ref_id=str(video_id),
+		)
+
+	async def rattraper_reservations(self, age_minimum: timedelta = AGE_MINIMUM_RATTRAPAGE) -> dict[str, int]:
+		"""Règle les réservations de vidéos restées ouvertes (tâche de fond perdue au redémarrage, délai dépassé).
+
+		Pour chaque réservation plus ancienne que age_minimum, interroge EdenAI une fois : terminée, la vidéo est
+		finalisée avec son coût réel ; en échec, la réservation est libérée ; encore en cours ou état inconnu,
+		elle reste ouverte. Sans risque de double règlement : un règlement ne s'applique qu'à une ligne réservée.
+		Renvoie le nombre de lignes finalisées, libérées et laissées ouvertes.
+		"""
+		bilan = {"finalisees": 0, "liberees": 0, "ouvertes": 0}
+		maintenant = datetime.now(timezone.utc)
+		for ligne in self.consommation.reservations_ouvertes_avant(maintenant - age_minimum):
+			public_id = ligne["request_id"].removeprefix("video:")
+			video = self.crud.get_video_by_id(ligne["ref_id"]) if ligne.get("ref_id") else None
+			provider = (video or {}).get("provider")
+			if not provider:
+				logger.error(f"[RATTRAPAGE] Vidéo {public_id} : fournisseur inconnu, réservation laissée ouverte")
+				bilan["ouvertes"] += 1
+				continue
+
+			# get_video_by_id renvoie l'identifiant sous forme de chaîne ; la mise à jour attend un ObjectId
+			video_id = ObjectId(video["_id"])
+			etat, url, cout = await self.edenai_client.check_video_status(public_id, provider)
+			if etat == "termine":
+				self.crud.update_video_status(video_id, url, cout, "COMPLETED")
+				self._regler_reservation(video_id, public_id, cout, succes=True, organism_id=ligne.get("organism_id"))
+				bilan["finalisees"] += 1
+			elif etat == "echec":
+				self.crud.update_video_status(video_id, "FAILED", cout, "FAILED")
+				self._regler_reservation(video_id, public_id, cout, succes=False)
+				bilan["liberees"] += 1
+			else:
+				created_at = ligne["created_at"]
+				if created_at.tzinfo is None:
+					created_at = created_at.replace(tzinfo=timezone.utc)
+				if maintenant - created_at > AGE_ALERTE_RESERVATION:
+					logger.critical(f"[RATTRAPAGE] Vidéo {public_id} réservée depuis plus de 6 h, état « {etat} » : à contrôler")
+				bilan["ouvertes"] += 1
+		if sum(bilan.values()):
+			logger.info(f"[RATTRAPAGE] Bilan des réservations de vidéos : {bilan}")
+		return bilan
+
+	async def boucle_rattrapage(self, intervalle_secondes: int = INTERVALLE_RATTRAPAGE_SECONDES, delai_initial_secondes: int = 60):
+		"""Lance le rattrapage au démarrage (après un court délai) puis à intervalle régulier, jusqu'à l'arrêt du serveur."""
+		await asyncio.sleep(delai_initial_secondes)
+		while True:
+			try:
+				await self.rattraper_reservations()
+			except Exception as e:  # noqa: BLE001  # INTENTIONNEL : la boucle ne doit jamais s'arrêter sur une erreur ponctuelle
+				logger.error(f"[RATTRAPAGE] Échec d'un passage : {type(e).__name__} - {e}")
+			await asyncio.sleep(intervalle_secondes)
 
 	async def get_videos_by_user(self, user_email: str) -> list[dict[str, Any]]:
 		return await self.crud.get_videos_by_user(user_email)
