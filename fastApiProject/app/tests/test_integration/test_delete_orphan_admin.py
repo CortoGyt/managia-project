@@ -1,0 +1,47 @@
+"""
+Tests d'intégration : suppression d'un administrateur dont l'organisme n'existe plus.
+
+Avant le correctif, supprimer l'organisme laissait son administrateur en base avec un organism_id
+orphelin, et la suppression de cet utilisateur échouait toujours avec un 409 « Organisme introuvable »
+(la synchronisation de admin_ids avant suppression ne trouvait plus l'organisme).
+La protection du dernier administrateur d'un organisme existant doit en revanche rester active.
+"""
+
+
+class TestDeleteOrphanAdmin:
+    def test_superadmin_can_delete_admin_whose_organisme_was_deleted(
+        self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
+    ):
+        org = db_organisme_factory(org_code="ORPHAN1")
+        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        mongo_access.organismes_collection.update_one(
+            {"_id": org["_id"]}, {"$set": {"admin_ids": [str(admin["_id"])]}}
+        )
+
+        # L'organisme est supprimé : l'admin devient orphelin
+        mongo_access.organismes_collection.delete_one({"_id": org["_id"]})
+
+        response = client.delete(
+            f"/users/management/delete/{admin['email']}",
+            headers=headers_superadmin,
+        )
+
+        assert response.status_code == 200, response.text
+        assert mongo_access.users_collection.find_one({"_id": admin["_id"]}) is None
+
+    def test_last_admin_of_existing_organisme_is_still_protected(
+        self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
+    ):
+        org = db_organisme_factory(org_code="ORPHAN2")
+        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        mongo_access.organismes_collection.update_one(
+            {"_id": org["_id"]}, {"$set": {"admin_ids": [str(admin["_id"])]}}
+        )
+
+        response = client.delete(
+            f"/users/management/delete/{admin['email']}",
+            headers=headers_superadmin,
+        )
+
+        assert response.status_code == 409, response.text
+        assert mongo_access.users_collection.find_one({"_id": admin["_id"]}) is not None

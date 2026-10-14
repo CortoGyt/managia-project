@@ -591,14 +591,21 @@ class UserService(ServiceBase):
         if was_admin:
             org_id = target_user.get("organism_id")
             user_id = str(target_user.get("_id"))
-            try:
-                # Lève ValueError si c'est le dernier admin (évite d'orpheliner l'organisme)
-                self.organisme_service.remove_admin_from_org(str(org_id), user_id)
-                logger.info(f"Admin {user_id} retiré de l'organisme {org_id} avant suppression")
-            except ValueError as e:
-                # Protection du dernier admin → renvoie 409 Conflict
-                logger.warning(f"Impossible de supprimer l'utilisateur admin {user_email} : {e}")
-                raise HTTPException(status_code=409, detail=f"Impossible de supprimer l'utilisateur : {e!s}")
+            # Admin orphelin : son organisme a été supprimé (ou il n'en a pas). Il n'y a plus rien à
+            # synchroniser ni de dernier admin à protéger, et sans ce cas la suppression restait
+            # bloquée à vie par un 409 « Organisme introuvable ».
+            org = self.organisme_service.get_organisme(str(org_id)) if org_id else None
+            if org is None:
+                logger.warning(f"Admin {user_id} sans organisme existant ({org_id}) : suppression sans synchronisation")
+            else:
+                try:
+                    # Lève ValueError si c'est le dernier admin (évite d'orpheliner l'organisme)
+                    self.organisme_service.remove_admin_from_org(str(org_id), user_id)
+                    logger.info(f"Admin {user_id} retiré de l'organisme {org_id} avant suppression")
+                except ValueError as e:
+                    # Protection du dernier admin → renvoie 409 Conflict
+                    logger.warning(f"Impossible de supprimer l'utilisateur admin {user_email} : {e}")
+                    raise HTTPException(status_code=409, detail=f"Impossible de supprimer l'utilisateur : {e!s}")
 
         success = self.delete_user(str(target_user.get("_id")))
         if not success:
