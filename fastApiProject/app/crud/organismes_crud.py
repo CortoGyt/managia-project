@@ -4,6 +4,7 @@ import bson
 from app.crud.base_crud import BaseCRUD
 from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
 from app.models.organismes_model import OrganismeUpdate
+from bson.errors import InvalidId
 from pymongo.results import DeleteResult
 
 
@@ -72,6 +73,27 @@ class OrganismeCRUD(BaseCRUD):
                 fields[key] = value
         updated = self._update(org_id, fields)
         return self._convert_id(updated)
+
+    def compter_dependances(self, org_id: str) -> dict:
+        """Compte ce qui est encore rattaché à un organisme : utilisateurs, groupes et sessions.
+
+        Les comptes Admin sont exclus des utilisateurs : l'administrateur d'un organisme ne peut pas
+        être supprimé tant qu'il est le dernier (protection du dernier admin), le compter bloquerait
+        donc à vie la suppression d'un organisme qui ne contient que son administrateur.
+        L'identifiant est comparé sous forme de chaîne et d'ObjectId, car les deux formes coexistent en base.
+        """
+        identifiants = [org_id]
+        try:
+            identifiants.append(bson.ObjectId(org_id))
+        except InvalidId:
+            pass
+
+        utilisateurs = self.mongo_access.users_collection.count_documents(
+            {"organism_id": {"$in": identifiants}, "roles": {"$ne": "Admin"}}
+        )
+        groupes = self.mongo_access.group_collection.count_documents({"organism_id": {"$in": identifiants}})
+        sessions = self.mongo_access.sessions_collection.count_documents({"organization_id": {"$in": identifiants}})
+        return {"utilisateurs": utilisateurs, "groupes": groupes, "sessions": sessions}
 
     def delete_organisme(self, org_id: str) -> DeleteResult:
         return self.db.delete_one({"_id": bson.ObjectId(org_id)})

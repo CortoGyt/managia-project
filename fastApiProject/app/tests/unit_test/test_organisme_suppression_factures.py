@@ -22,7 +22,9 @@ def service(monkeypatch):
     monkeypatch.setattr("app.services.organisme_service.OrganismeCRUD", lambda: MagicMock())
     monkeypatch.setattr("app.services.organisme_service.UserCRUD", lambda: MagicMock())
     monkeypatch.setattr("app.services.organisme_service.FactureCRUD", lambda: MagicMock())
-    return OrganismeService()
+    organisme_service = OrganismeService()
+    organisme_service.crud.compter_dependances.return_value = {"utilisateurs": 0, "groupes": 0, "sessions": 0}
+    return organisme_service
 
 
 def references(service, brouillons=0, emises=0):

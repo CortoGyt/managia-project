@@ -170,6 +170,7 @@ class TestOrganismeService:
         mock_crud_class.return_value = mock_crud_instance
         mock_crud_instance.delete_organisme.return_value = MagicMock(deleted_count=1)
 
+        mock_crud_instance.compter_dependances.return_value = {"utilisateurs": 0, "groupes": 0, "sessions": 0}
         service.crud = mock_crud_instance
         service.facture_crud = MagicMock()
         service.facture_crud.compter_par_organisme.return_value = {"brouillons": 0, "emises": 0}

@@ -144,6 +144,8 @@ class OrganismeService(ServiceBase):
             HTTPException: 409 si des factures référencent l'organisme. MongoDB ne vérifie pas
                 les références : sans ce contrôle, une facture pourrait pointer vers un organisme
                 supprimé. Les factures émises sont conservées, leur organisme aussi.
+            HTTPException: 409 si l'organisme contient encore des utilisateurs (hors comptes Admin),
+                des groupes ou des sessions : ils resteraient en base avec un organism_id orphelin.
         """
         try:
             references = self.facture_crud.compter_par_organisme(str(org_id).lower())
@@ -161,6 +163,22 @@ class OrganismeService(ServiceBase):
                     detail=(
                         f"Suppression impossible : cet organisme est référencé par {references['brouillons']} "
                         "brouillon(s) de facture. Supprimez-les d'abord."
+                    ),
+                )
+            dependances = self.crud.compter_dependances(str(org_id))
+            restes = []
+            if dependances["utilisateurs"] > 0:
+                restes.append(f"{dependances['utilisateurs']} utilisateur(s)")
+            if dependances["groupes"] > 0:
+                restes.append(f"{dependances['groupes']} groupe(s)")
+            if dependances["sessions"] > 0:
+                restes.append(f"{dependances['sessions']} session(s)")
+            if restes:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Suppression impossible : cet organisme contient encore {', '.join(restes)}. "
+                        "Supprimez-les d'abord."
                     ),
                 )
             return self.crud.delete_organisme(org_id)
