@@ -57,12 +57,24 @@ class CSVPreviewResponse(BaseModel):
     )
 
 
+class CSVActivationLink(BaseModel):
+    """Lien d'activation d'un formé créé par l'import, à transmettre quand l'envoi de mail est désactivé."""
+    email: str = Field(..., description="Email du formé qui doit utiliser le lien")
+    nom: str = Field(default="", description="Nom du formé")
+    prenom: str = Field(default="", description="Prénom du formé")
+    activation_path: str = Field(..., description="Chemin relatif d'activation, ex. /sign-up?session_token=...")
+
+
 class CSVImportResponse(BaseModel):
     """Réponse de l'endpoint de confirmation d'import CSV."""
     success: bool = Field(..., description="Indique si l'import a réussi")
     users: int = Field(default=0, description="Nombre d'utilisateurs créés")
     groups: int = Field(default=0, description="Nombre de groupes créés/mis à jour")
-    emails_sent: int = Field(default=0, description="Nombre d'emails d'invitation envoyés")
+    emails_sent: int = Field(default=0, description="Nombre d'emails d'invitation réellement envoyés (0 si MAIL_ENABLED est désactivé)")
+    activation_links: list[CSVActivationLink] = Field(
+        default_factory=list,
+        description="Liens d'activation des formés créés, renvoyés uniquement quand l'envoi de mail est désactivé"
+    )
     errors: list[CSVError] = Field(
         default_factory=list,
         description="Liste des erreurs rencontrées pendant l'import, par ligne avec l'information du champ"

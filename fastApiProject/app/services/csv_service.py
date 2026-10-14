@@ -16,13 +16,14 @@ from app.core.logger import get_logger
 from app.core.validators import validate_email
 from app.crud.users_crud import UserCRUD
 from app.models.csv_models import (
+    CSVActivationLink,
     CSVError,
     CSVImportResponse,
     CSVRowData,
 )
 from app.models.users_model import UserCreate
 from app.services.base import ServiceBase
-from app.services.mail_service import MailService
+from app.services.mail_service import MailService, build_activation_path, is_mail_enabled
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -131,7 +132,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         users_col = db.users_db
         group_col = db.group_db
         client = self.client
-        summary = {"users": 0, "groups": 0, "errors": [], "emails_sent": 0}
+        summary = {"users": 0, "groups": 0, "errors": [], "emails_sent": 0, "activation_links": []}
 
         try:
             groups_dict = self._group_by_groupe(data, summary)
@@ -160,6 +161,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 "groups": summary["groups"],
                 "errors": list(summary["errors"]),
                 "emails_sent": summary["emails_sent"],
+                "activation_links": list(summary["activation_links"]),
             }
             base_existing_eleves = dict(existing_eleves)
 
@@ -192,6 +194,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                     summary["groups"] = base_summary["groups"]
                     summary["errors"] = list(base_summary["errors"])
                     summary["emails_sent"] = base_summary["emails_sent"]
+                    summary["activation_links"] = list(base_summary["activation_links"])
                     existing_eleves.clear()
                     existing_eleves.update(base_existing_eleves)
 
@@ -236,6 +239,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             users=summary["users"],
             groups=summary["groups"],
             emails_sent=summary["emails_sent"],
+            activation_links=summary["activation_links"],
             errors=csv_errors
         )
 
@@ -681,7 +685,18 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 # Met en cache le formé nouvellement créé
                 existing_eleves[eleve_email] = created_user
 
-                # Tente d'envoyer un lien d'invitation/réinitialisation (simulation si aucun fournisseur de mail configuré)
+                # Envoi de mail désactivé (MAIL_ENABLED) : personne ne recevrait le lien, on le remet
+                # à l'administrateur qui a confirmé l'import pour qu'il le transmette au formé.
+                if not is_mail_enabled():
+                    summary["activation_links"].append(CSVActivationLink(
+                        email=eleve_email,
+                        nom=nom,
+                        prenom=prenom,
+                        activation_path=build_activation_path(eleve_email),
+                    ))
+                    return created_user["_id"]
+
+                # Envoi de mail activé : envoie le lien d'invitation par mail
                 try:
                     if self.mail_service:
                         self.mail_service.send_invite(eleve_email, session_name="password_reset")
