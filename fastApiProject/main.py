@@ -23,6 +23,7 @@ from app.api.endpoints import (
     pdf_maker,
     preferences,
     prompts,
+    reglages,
     session_templates,
     sessions,
     stats,
@@ -172,6 +173,7 @@ app.include_router(usage.router, prefix="/usage", tags=["usage"])
 app.include_router(csv_import.router, prefix="/users/import", tags=["import"])
 app.include_router(stats.router, prefix="/stats", tags=["stats"])
 app.include_router(admin.router, tags=["admin"])
+app.include_router(reglages.router, prefix="/reglages", tags=["reglages"])
 
 @app.get("/")
 async def root():
