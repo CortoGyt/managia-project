@@ -55,9 +55,10 @@ def usd_vers_micros(montant_usd: float | None) -> int | None:
 class LigneConsommation(BaseModel):
     """Une ligne du registre, telle qu'elle est écrite en base."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", use_enum_values=True)
 
-    organism_id: str = Field(..., min_length=1)
+    # Vide pour un SuperAdmin sans organisme : la ligne est écrite mais n'est comptée dans aucun organisme.
+    organism_id: str | None = Field(..., min_length=1)
     user_email: str = Field(..., min_length=1)
     type: TypeConsommation
     modelused: str = Field(..., min_length=1)

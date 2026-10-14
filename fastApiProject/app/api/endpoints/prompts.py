@@ -101,7 +101,8 @@ async def create_comparison(
         user_prompt=user_prompt,
         user_email=current_user.email,
         page=page,
-        file=file
+        file=file,
+        organism_id=current_user.organism_id
     )
     return comparison
 
@@ -132,7 +133,8 @@ async def create_prompt_endpoint(
         user_prompt=user_prompt,
         user_email=current_user.email,
         page=page,
-        file=file
+        file=file,
+        organism_id=current_user.organism_id
     )
     return new_prompt
 

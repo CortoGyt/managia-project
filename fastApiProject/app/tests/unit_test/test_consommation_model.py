@@ -127,6 +127,20 @@ class TestLigneConsommation:
         with pytest.raises(ValidationError):
             LigneConsommation(**ligne_finalisee(cost_usd_micros=-1))
 
+    def test_organisme_vide_accepte_pour_un_superadmin_sans_organisme(self):
+        ligne = LigneConsommation(**ligne_finalisee(organism_id=None))
+        assert ligne.organism_id is None
+
+    def test_organisme_chaine_vide_refuse(self):
+        with pytest.raises(ValidationError):
+            LigneConsommation(**ligne_finalisee(organism_id=""))
+
+    def test_les_valeurs_d_enumeration_sont_stockees_en_chaines(self):
+        donnees = LigneConsommation(**ligne_finalisee()).model_dump()
+        assert donnees["type"] == "text"
+        assert donnees["statut"] == "finalisee"
+        assert type(donnees["statut"]) is str
+
     def test_champ_inconnu_refuse(self):
         with pytest.raises(ValidationError):
             LigneConsommation(**ligne_finalisee(prompt="contenu interdit dans le registre"))

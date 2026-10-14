@@ -1,4 +1,3 @@
-
 import asyncio
 import os
 from typing import Any
@@ -52,6 +51,27 @@ class EdenAIClient:
                 if res > 0: return res
         return 0.0
 
+    def _cost_present(self, data: Any) -> bool:
+        """Indique si la réponse du fournisseur contient une valeur « cost » numérique (même égale à 0).
+
+        Sert à distinguer un coût de 0 renvoyé par le fournisseur d'un coût absent de la réponse.
+        """
+        if isinstance(data, dict):
+            if "cost" in data and data["cost"] is not None:
+                try:
+                    float(data["cost"])
+                    return True
+                except (ValueError, TypeError):
+                    pass
+            for v in data.values():
+                if self._cost_present(v):
+                    return True
+        elif isinstance(data, list):
+            for item in data:
+                if self._cost_present(item):
+                    return True
+        return False
+
     def _extract_video_url(self, data: dict, provider: str) -> str | None:
         """Recherche récursivement toute clé contenant une URL de vidéo."""
         def find_vid(d):
@@ -85,6 +105,7 @@ class EdenAIClient:
         logger.debug(f"Réponse EdenAI reçue. Classe : {class_name}, Fournisseur : {provider}")
 
         extracted_cost = self._recursive_find_cost(data)
+        cost_found = self._cost_present(data)
 
         # --- LOGIQUE TEXTE (la partie souvent manquante pour les chaînes vides) ---
         if "text" in class_name:
@@ -102,6 +123,7 @@ class EdenAIClient:
                 return {
                     "generated_response": "",
                     "cost": extracted_cost,
+                    "cost_found": cost_found,
                     "error": error_msg
                 }
 
@@ -124,7 +146,8 @@ class EdenAIClient:
             logger.info(f"   [OK] Renvoi de generated_response : '{generated_text[:80] if generated_text else 'VIDE'}'")
             return {
                 "generated_response": generated_text,
-                "cost": extracted_cost
+                "cost": extracted_cost,
+                "cost_found": cost_found
             }
 
         # --- LOGIQUE IMAGE ---
@@ -163,10 +186,10 @@ class EdenAIClient:
                 img_url = find_image_url(data)
 
             logger.debug(f"Résultat de la génération d'image : image_url={img_url}, cost={extracted_cost}")
-            return {"image_url": img_url, "cost": extracted_cost}
+            return {"image_url": img_url, "cost": extracted_cost, "cost_found": cost_found}
 
         # Renvoi de repli
-        return {"data": data, "cost": extracted_cost}
+        return {"data": data, "cost": extracted_cost, "cost_found": cost_found}
 
     async def wait_for_video(self, public_id: str, provider: str) -> tuple[str | None, float]:
         """Interroge EdenAI jusqu'à ce que la génération de vidéo soit terminée. Renvoie (url, cost)."""

@@ -7,7 +7,10 @@ from app.connector.eden_client import EdenAIClient
 from app.core.constants import MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_PROMPT_TOKENS
 from app.core.logger import get_logger
 from app.crud.prompt_crud import PromptCRUD
+from app.models.consommation_model import TypeConsommation
 from app.services.base import ServiceBase
+from app.services.consommation_service import ConsommationService
+from bson import ObjectId
 from fastapi import HTTPException, UploadFile
 from pymongo.errors import PyMongoError
 
@@ -26,6 +29,7 @@ class PromptService(ServiceBase):
     def __init__(self, eden_client: EdenAIClient):
         super().__init__()
         self.crud = PromptCRUD()
+        self.consommation = ConsommationService()
         self.eden_client = eden_client
         import tiktoken
         self._encoding = tiktoken.get_encoding("cl100k_base")
@@ -72,9 +76,10 @@ class PromptService(ServiceBase):
         user_prompt: str,
         user_email: str,
         page: str,
-        file: UploadFile | None = None
+        file: UploadFile | None = None,
+        organism_id: str | None = None
     ) -> dict[str, Any]:
-        """Cycle complet : fichier -> EdenAI -> tokens -> MongoDB."""
+        """Cycle complet : fichier -> EdenAI -> tokens -> registre de consommation -> MongoDB."""
         tokens_in = self._validate_prompt_length(user_prompt)
         file_data = await self._process_file(file)
 
@@ -87,7 +92,22 @@ class PromptService(ServiceBase):
 
         logger.info(f"[OK] [Comptage des tokens] in={tokens_in}, out={tokens_out}, response_len={len(generated_response)}")
 
+        # Le coût est inscrit au registre dès la réponse du fournisseur, avant l'insertion du contenu
+        prompt_id = ObjectId()
+        self.consommation.enregistrer_appel(
+            organism_id=organism_id,
+            user_email=user_email,
+            type_appel=TypeConsommation.TEXT,
+            modelused=model_instance.model,
+            resultat_fournisseur=eden_res,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            ref_collection="prompt_db",
+            ref_id=str(prompt_id),
+        )
+
         document = {
+            "_id": prompt_id,
             "user_email": user_email,
             "user_prompt": user_prompt,
             "generated_response": generated_response,
@@ -117,7 +137,8 @@ class PromptService(ServiceBase):
         user_prompt: str,
         user_email: str,
         page: str,
-        file: UploadFile | None = None
+        file: UploadFile | None = None,
+        organism_id: str | None = None
     ) -> dict[str, Any]:
         """Appel parallèle aux modèles et stockage."""
         tokens_in = self._validate_prompt_length(user_prompt)
@@ -125,10 +146,37 @@ class PromptService(ServiceBase):
         import uuid
         comparison_id = str(uuid.uuid4())
 
-        eden_res_1, eden_res_2 = await asyncio.gather(
+        # return_exceptions : si un des deux appels échoue, l'autre a pourtant été facturé et doit être inscrit
+        resultats = await asyncio.gather(
             self.eden_client.call_factory_model(model_instance_1, user_prompt),
-            self.eden_client.call_factory_model(model_instance_2, user_prompt)
+            self.eden_client.call_factory_model(model_instance_2, user_prompt),
+            return_exceptions=True
         )
+
+        comparison_oid = ObjectId()
+        instances = [model_instance_1, model_instance_2]
+        for position in (0, 1):
+            resultat = resultats[position]
+            if isinstance(resultat, BaseException):
+                continue
+            self.consommation.enregistrer_appel(
+                organism_id=organism_id,
+                user_email=user_email,
+                type_appel=TypeConsommation.COMPARISON,
+                modelused=instances[position].model,
+                resultat_fournisseur=resultat,
+                tokens_in=tokens_in,
+                tokens_out=self._count_tokens(resultat.get("generated_response", "")),
+                comparison_id=comparison_id,
+                request_id=f"{comparison_id}:{position + 1}",
+                ref_collection="prompt_db",
+                ref_id=str(comparison_oid),
+            )
+
+        for resultat in resultats:
+            if isinstance(resultat, BaseException):
+                raise resultat
+        eden_res_1, eden_res_2 = resultats
 
         responses = [
             {
@@ -146,6 +194,7 @@ class PromptService(ServiceBase):
         ]
 
         document = {
+            "_id": comparison_oid,
             "comparison_id": comparison_id,
             "user_email": user_email,
             "user_prompt": user_prompt,

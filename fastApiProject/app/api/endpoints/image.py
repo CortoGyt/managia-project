@@ -77,7 +77,8 @@ async def generate_image_endpoint(
     result = await image_service.create_image(
         model_instance=model_instance,
         prompt=body.prompt,
-        user_email=current_user.email
+        user_email=current_user.email,
+        organism_id=current_user.organism_id
     )
     # 3. Mapping de l'identifiant pour la réponse
     result["id"] = str(result["_id"])
