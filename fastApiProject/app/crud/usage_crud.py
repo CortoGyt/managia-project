@@ -11,6 +11,7 @@ from app.models.consommation_model import (
 from app.models.reglages_model import ReglagesEffectifs
 from app.services.reglages_service import ReglagesService
 from app.utils.monnaie_utils import MICROS_PAR_UNITE, prix_en_micro_euros
+from bson import ObjectId
 from bson.errors import InvalidId
 
 LIBELLES_TYPE = {
@@ -52,6 +53,22 @@ def detail_ligne(ligne: dict[str, Any]) -> str:
     return libelle
 
 
+def vers_object_ids(identifiants: list) -> list:
+    """Convertit des identifiants texte en ObjectId quand c'est possible ; les autres restent des chaînes."""
+    resultat = []
+    for identifiant in identifiants:
+        try:
+            resultat.append(ObjectId(identifiant))
+        except (TypeError, ValueError, InvalidId):
+            resultat.append(identifiant)
+    return resultat
+
+
+def nom_du_groupe(groupe: dict) -> str:
+    """Nom affiché d'un groupe : `name` (champ actuel), sinon l'ancien `nom_identifiant`."""
+    return groupe.get("name") or groupe.get("nom_identifiant") or "Unknown"
+
+
 class UsageCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
@@ -61,8 +78,8 @@ class UsageCRUD(BaseCRUD):
 
     def _get_users_by_group(self, group_id: str) -> list[str]:
         """Récupère tous les emails des utilisateurs d'un groupe donné."""
-        # D'abord, trouve le groupe et récupère les ID de ses membres
-        group = self.db.group_db.find_one({"_id": group_id})
+        # Les _id de groupes sont des ObjectId en base ; les tests ou anciennes données peuvent en avoir en chaîne
+        group = self.db.group_db.find_one({"_id": {"$in": vers_object_ids([str(group_id)]) + [str(group_id)]}})
         if not group:
             return []
 
@@ -70,25 +87,73 @@ class UsageCRUD(BaseCRUD):
         if not member_ids:
             return []
 
-        # Les ID des membres sont stockés sous forme de chaînes, on les convertit dans le format attendu par MongoDB
-        # Ce sont soit des chaînes ObjectId, soit des chaînes classiques, selon leur mode de stockage
-        from bson import ObjectId
-        query_ids = []
-        for mid in member_ids:
-            try:
-                query_ids.append(ObjectId(mid))
-            except (ValueError, InvalidId):
-                query_ids.append(mid)
-
-        # Récupère les utilisateurs par leurs ID
+        # Les ID des membres sont stockés sous forme de chaînes ; users_db les référence en ObjectId
         users = self.db.users_db.find(
-            {"_id": {"$in": query_ids}},
+            {"_id": {"$in": vers_object_ids(member_ids)}},
             {"email": 1}
         )
         result = []
         for user in users:
             result.append(user["email"])
         return result
+
+    def _groupes_du_formateur(self, email: str) -> list[dict]:
+        """Groupes dont le Formateur est membre (group_db.membres), limités à son organisme.
+
+        C'est la même règle que la gestion des utilisateurs (get_accessible_users, _shares_group_with).
+        Sans compte trouvé ou sans organisme, aucun groupe : un périmètre qu'on ne sait pas borner reste vide.
+        """
+        utilisateur = self.db.users_db.find_one({"email": email}, {"_id": 1, "organism_id": 1})
+        if not utilisateur or not utilisateur.get("organism_id"):
+            return []
+        organisme = str(utilisateur["organism_id"])
+        groupes = []
+        for groupe in self.db.group_db.find({"membres": str(utilisateur["_id"])}):
+            if str(groupe.get("organism_id")) == organisme:
+                groupes.append(groupe)
+        return groupes
+
+    def _perimetre_formateur(self, email: str) -> dict:
+        """Périmètre de consommation d'un Formateur : lui-même et les membres de ses groupes.
+
+        Les Admin et SuperAdmin membres d'un groupe n'en font pas partie (comme dans get_accessible_users),
+        et tout utilisateur d'un autre organisme est écarté. Renvoie {"emails": [...], "groupes": [...]}
+        avec, pour chaque e-mail, l'ensemble de ses groupes dans "groupes_par_email".
+        """
+        groupes = self._groupes_du_formateur(email)
+        emails = [email]
+        groupes_par_email = {email: []}
+        if not groupes:
+            return {"emails": emails, "groupes": groupes, "groupes_par_email": groupes_par_email}
+
+        utilisateur = self.db.users_db.find_one({"email": email}, {"organism_id": 1})
+        organisme = str(utilisateur.get("organism_id"))
+
+        groupes_par_membre = {}
+        for groupe in groupes:
+            for membre in groupe.get("membres", []):
+                if membre not in groupes_par_membre:
+                    groupes_par_membre[membre] = []
+                groupes_par_membre[membre].append(str(groupe["_id"]))
+
+        membres = self.db.users_db.find(
+            {"_id": {"$in": vers_object_ids(list(groupes_par_membre.keys()))}},
+            {"email": 1, "roles": 1, "organism_id": 1},
+        )
+        for membre in membres:
+            roles = membre.get("roles", [])
+            if "SuperAdmin" in roles or "Admin" in roles:
+                continue
+            if str(membre.get("organism_id")) != organisme:
+                continue
+            adresse = membre["email"]
+            identifiants_groupes = groupes_par_membre.get(str(membre["_id"]), [])
+            if adresse == email:
+                groupes_par_email[email] = identifiants_groupes
+                continue
+            emails.append(adresse)
+            groupes_par_email[adresse] = identifiants_groupes
+        return {"emails": emails, "groupes": groupes, "groupes_par_email": groupes_par_email}
 
     def _ligne_vers_item(self, ligne: dict[str, Any], reglages: ReglagesEffectifs) -> dict[str, Any]:
         """Formate une ligne du registre pour l'affichage. Le coût est le prix facturé en euros : coût du
@@ -203,9 +268,7 @@ class UsageCRUD(BaseCRUD):
                 return {"organism_id": str(current_user_organism_id)}
             return FILTRE_AUCUNE_LIGNE
         if "Formateur" in current_user_roles:
-            if current_user_group_id:
-                return {"user_email": {"$in": self._get_users_by_group(current_user_group_id)}}
-            return FILTRE_AUCUNE_LIGNE
+            return {"user_email": {"$in": self._perimetre_formateur(current_user_email)["emails"]}}
         return {"user_email": current_user_email}
 
     async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
@@ -260,13 +323,13 @@ class UsageCRUD(BaseCRUD):
             options["available_filters"].extend(orgs_list)
 
             # Récupère tous les groupes
-            groups = list(self.db["group_db"].find({}, {"_id": 1, "nom_identifiant": 1, "organism_id": 1}))
+            groups = list(self.db["group_db"].find({}, {"_id": 1, "name": 1, "nom_identifiant": 1, "organism_id": 1}))
             groups_list = []
             for group in groups:
                 groups_list.append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": group.get("nom_identifiant", "Unknown"),
+                    "name": nom_du_groupe(group),
                     "organism_id": str(group.get("organism_id", ""))
                 })
             options["available_filters"].extend(groups_list)
@@ -313,13 +376,13 @@ class UsageCRUD(BaseCRUD):
                 })
 
             # Récupère tous les groupes de son organisme
-            groups = list(self.db["group_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "nom_identifiant": 1}))
+            groups = list(self.db["group_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "name": 1, "nom_identifiant": 1}))
             groups_list = []
             for group in groups:
                 groups_list.append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": group.get("nom_identifiant", "Unknown")
+                    "name": nom_du_groupe(group)
                 })
             options["available_filters"].extend(groups_list)
 
@@ -348,19 +411,18 @@ class UsageCRUD(BaseCRUD):
                 })
             options["available_filters"].extend(users_list)
 
-        elif "Formateur" in current_user_roles and current_user_group_id:
-            # Récupère son groupe
-            group = self.db["group_db"].find_one({"_id": current_user_group_id})
-            if group:
+        elif "Formateur" in current_user_roles:
+            perimetre = self._perimetre_formateur(current_user_email)
+            # Ses groupes
+            for group in perimetre["groupes"]:
                 options["available_filters"].append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": group.get("nom_identifiant", "Unknown")
+                    "name": nom_du_groupe(group)
                 })
 
-            # Récupère tous les utilisateurs de son groupe
-            users = self._get_users_by_group(current_user_group_id)
-            users_data = list(self.db["users_db"].find({"email": {"$in": users}}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
+            # Lui-même et les utilisateurs de ses groupes
+            users_data = list(self.db["users_db"].find({"email": {"$in": perimetre["emails"]}}, {"_id": 1, "email": 1, "roles": 1, "organism_id": 1}))
             users_list = []
             for user in users_data:
                 users_list.append({
@@ -369,7 +431,7 @@ class UsageCRUD(BaseCRUD):
                     "name": user.get("email", "Unknown"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
-                    "group_ids": [str(current_user_group_id)]
+                    "group_ids": perimetre["groupes_par_email"].get(user["email"], [])
                 })
             options["available_filters"].extend(users_list)
         else:
@@ -412,8 +474,7 @@ class UsageCRUD(BaseCRUD):
                 filtre_registre = {"organism_id": str(current_user_organism_id)}
                 display_level = "organization"
             elif "Formateur" in current_user_roles:
-                if current_user_group_id:
-                    target_emails = self._get_users_by_group(current_user_group_id)
+                target_emails = self._perimetre_formateur(current_user_email)["emails"]
                 display_level = "group"
             else:
                 target_emails = [current_user_email]
@@ -441,8 +502,15 @@ class UsageCRUD(BaseCRUD):
 
                     if group and str(group.get("organism_id")) == str(admin_org_id):
                         target_emails = self._get_users_by_group(filter_id)
-                elif "Formateur" in current_user_roles and str(current_user_group_id) == str(filter_id):
-                    target_emails = self._get_users_by_group(filter_id)
+                elif "Formateur" in current_user_roles:
+                    perimetre = self._perimetre_formateur(current_user_email)
+                    identifiants_groupes = []
+                    for groupe in perimetre["groupes"]:
+                        identifiants_groupes.append(str(groupe["_id"]))
+                    if str(filter_id) in identifiants_groupes:
+                        for adresse in self._get_users_by_group(filter_id):
+                            if adresse in perimetre["emails"]:
+                                target_emails.append(adresse)
                 display_level = "group"
 
             elif filter_type == "user":
@@ -460,9 +528,8 @@ class UsageCRUD(BaseCRUD):
                     if user and str(user.get("organism_id")) == str(admin_org_id):
                         target_emails = [filter_id]
                 elif "Formateur" in current_user_roles:
-                    # Vérifie que l'utilisateur est dans le groupe du formateur
-                    group_users = self._get_users_by_group(current_user_group_id)
-                    if filter_id in group_users:
+                    # Vérifie que l'utilisateur est dans le périmètre du formateur (lui-même ou un membre de ses groupes)
+                    if filter_id in self._perimetre_formateur(current_user_email)["emails"]:
                         target_emails = [filter_id]
                 elif filter_id == current_user_email:
                     target_emails = [filter_id]

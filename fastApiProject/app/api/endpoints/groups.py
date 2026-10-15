@@ -19,9 +19,11 @@ async def create_group(
     - name : str - Nom du groupe (ex. : "Promo 2026 - Data Science")
     - organism_id : str - ID MongoDB de l'organisme
 
+    Un Admin ne peut créer un groupe que dans son propre organisme (403 sinon).
+
     IMMUABLE : organism_id ne peut pas être modifié après la création
     """
-    return group_service.create_group(group_data)
+    return group_service.create_group(group_data, current_user=current_user)
 
 
 @router.get("/all", response_model=list[GroupDisplay])

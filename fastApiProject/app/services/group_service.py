@@ -120,11 +120,34 @@ class GroupService(ServiceBase):
             combined[key] = value
         return combined
 
-    def create_group(self, group_data: GroupCreate) -> GroupDisplay:
+    def _verifier_organisme_de_creation(self, organism_id: str, current_user: UserDisplay | None) -> None:
+        """
+        Un Admin ne crée un groupe que dans son propre organisme (403 sinon).
+
+        Le SuperAdmin crée dans n'importe quel organisme. Sans utilisateur (appel interne,
+        par exemple depuis la route SuperAdmin des organismes), aucun contrôle n'est fait.
+        """
+        if current_user is None:
+            return
+        roles = current_user.roles or []
+        if "SuperAdmin" in roles:
+            return
+        org_id = str(current_user.organism_id) if current_user.organism_id else None
+        if not org_id or str(organism_id) != org_id:
+            logger.warning(
+                f"Création de groupe refusée : {current_user.email} n'appartient pas à l'organisme {organism_id}"
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="Vous ne pouvez créer un groupe que dans votre propre organisme",
+            )
+
+    def create_group(self, group_data: GroupCreate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Crée un groupe avec prise en charge des transactions (avec repli).
 
         Validation :
+        - un Admin ne peut créer un groupe que dans son propre organisme (403 sinon)
         - organism_id doit exister dans organisme_db
 
         TRANSACTION : enveloppé pour l'atomicité, repli sans transaction si le replica set est indisponible
@@ -136,6 +159,8 @@ class GroupService(ServiceBase):
             GroupDisplay avec l'ID du groupe créé
         """
         logger.info(f"Création du groupe : {group_data.name} pour l'organisme {group_data.organism_id}")
+
+        self._verifier_organisme_de_creation(group_data.organism_id, current_user)
 
         def _create_group_logic(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
