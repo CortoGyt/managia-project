@@ -2,56 +2,62 @@ from datetime import datetime
 from typing import Any
 
 from app.crud.base_crud import BaseCRUD
+from app.crud.consommation_crud import ConsommationCRUD
+from app.models.consommation_model import (
+    StatutConsommation,
+    StatutCout,
+    TypeConsommation,
+)
+from app.models.reglages_model import ReglagesEffectifs
+from app.services.reglages_service import ReglagesService
+from app.utils.monnaie_utils import MICROS_PAR_UNITE, prix_en_micro_euros
 from bson.errors import InvalidId
 
+LIBELLES_TYPE = {
+    TypeConsommation.TEXT.value: "Texte",
+    TypeConsommation.IMAGE.value: "Image",
+    TypeConsommation.VIDEO.value: "Vidéo",
+    TypeConsommation.COMPARISON.value: "Comparaison",
+}
 
-def cout_du_document(document: dict[str, Any]) -> float:
-    """
-    Renvoie le coût d'un document de consommation (prompt, comparaison, image ou vidéo).
+# Filtre du registre qui ne correspond à aucune ligne : périmètre vide ou accès refusé.
+# Une liste d'e-mails vide ne doit jamais devenir un filtre vide, qui renverrait toute la consommation.
+FILTRE_AUCUNE_LIGNE = {"user_email": {"$in": []}}
 
-    Un prompt, une image ou une vidéo porte son coût dans « cost ». Une comparaison, stockée dans
-    la même collection que les prompts, le porte dans « total_cost » (somme des deux modèles appelés) :
-    sans cette lecture, son coût comptait pour 0 dans le plafond mensuel et dans les statistiques.
+
+def cout_ligne_usd_micros(ligne: dict[str, Any]) -> int:
+    """Montant du registre compté pour une ligne, en micro-dollars.
+
+    Une ligne finalisée compte son coût (0 s'il est manquant), une réservation ouverte son estimation, une
+    réservation libérée (vidéo en échec) rien.
     """
-    cout = document.get("cost")
-    if cout is None:
-        cout = document.get("total_cost")
-    if cout is None:
-        return 0.0
-    return cout
+    statut = ligne.get("statut")
+    if statut == StatutConsommation.FINALISEE.value:
+        return ligne.get("cost_usd_micros") or 0
+    if statut == StatutConsommation.RESERVEE.value:
+        return ligne.get("reserved_usd_micros") or 0
+    return 0
+
+
+def detail_ligne(ligne: dict[str, Any]) -> str:
+    """Libellé affiché dans l'historique à la place du contenu de la requête, que le registre ne garde pas."""
+    libelle = LIBELLES_TYPE.get(ligne.get("type"), ligne.get("type", ""))
+    statut = ligne.get("statut")
+    if statut == StatutConsommation.RESERVEE.value:
+        return f"{libelle} en cours (montant estimé)"
+    if statut == StatutConsommation.LIBEREE.value:
+        return f"{libelle} échouée (non facturée)"
+    if ligne.get("cout_statut") == StatutCout.MANQUANT.value:
+        return f"{libelle} (coût non renvoyé par le fournisseur)"
+    return libelle
 
 
 class UsageCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
         self.db = self.mongo_access.db # Accès à la database globale
-
-    def _get_all_users_emails(self) -> list[str]:
-        """Récupère tous les emails des utilisateurs de la base de données."""
-        users = self.db.users_db.find({}, {"email": 1})
-        result = []
-        for user in users:
-            result.append(user["email"])
-        return result
-
-    def _get_users_by_organism(self, organism_id: str) -> list[str]:
-        """Récupère tous les emails des utilisateurs d'un organisme donné."""
-        from bson import ObjectId
-
-        # Tente de convertir en ObjectId au cas où il serait stocké ainsi
-        try:
-            org_query_id = ObjectId(organism_id)
-        except (ValueError, InvalidId):
-            org_query_id = organism_id
-
-        users = self.db.users_db.find(
-            {"organism_id": {"$in": [org_query_id, organism_id]}},
-            {"email": 1}
-        )
-        result = []
-        for user in users:
-            result.append(user["email"])
-        return result
+        self.registre = ConsommationCRUD()
+        self.reglages = ReglagesService()
 
     def _get_users_by_group(self, group_id: str) -> list[str]:
         """Récupère tous les emails des utilisateurs d'un groupe donné."""
@@ -84,213 +90,137 @@ class UsageCRUD(BaseCRUD):
             result.append(user["email"])
         return result
 
-    def _format_usage_item(self, item: dict[str, Any], item_type: str) -> dict[str, Any]:
-        """Formate un élément de consommation (requête, image ou vidéo)."""
+    def _ligne_vers_item(self, ligne: dict[str, Any], reglages: ReglagesEffectifs) -> dict[str, Any]:
+        """Formate une ligne du registre pour l'affichage. Le coût est le prix facturé en euros : coût du
+        fournisseur converti avec le taux et la marge de l'organisme de la ligne."""
+        prix_micros = prix_en_micro_euros(cout_ligne_usd_micros(ligne), reglages.taux_usd_eur_micros, reglages.marge_bp)
+        tokens_in = ligne.get("tokens_in", 0)
+        tokens_out = ligne.get("tokens_out", 0)
+        type_ligne = ligne.get("type")
         return {
-            "id": str(item["_id"]),
-            "type": item_type,
-            "user_email": item.get("user_email", "unknown"),
-            "modelused": item.get("modelused", "unknown"),
-            "prompt": item.get("prompt", ""),
-            "tokens_in": item.get("tokens_in", 0),
-            "tokens_out": item.get("tokens_out", 0) if item_type == "text" else 0,
-            "total_tokens": item.get("tokens_in", 0) + (item.get("tokens_out", 0) if item_type == "text" else 0),
-            "cost": cout_du_document(item),
-            "created_at": item.get("created_at")
+            "id": str(ligne["_id"]),
+            # Une comparaison est faite de deux appels texte : elle s'affiche comme du texte
+            "type": "text" if type_ligne == TypeConsommation.COMPARISON.value else type_ligne,
+            "source": type_ligne,
+            "user_email": ligne.get("user_email", "unknown"),
+            "modelused": ligne.get("modelused", "unknown"),
+            "detail": detail_ligne(ligne),
+            "statut": ligne.get("statut"),
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "total_tokens": tokens_in + tokens_out,
+            "cost": prix_micros / MICROS_PAR_UNITE,
+            "created_at": ligne.get("created_at"),
         }
 
     def _get_combined_usage(
         self,
         user_emails: list[str],
         period_start: datetime | None = None,
-        period_end: datetime | None = None
+        period_end: datetime | None = None,
+        filtre_registre: dict | None = None,
     ) -> list[dict[str, Any]]:
         """
-        Combine les données de consommation de plusieurs utilisateurs sur toutes les collections.
+        Lit la consommation dans le registre, de la plus récente à la plus ancienne.
 
-        Filtre éventuellement par plage de dates (champ created_at) :
-        - period_start : borne inférieure incluse (created_at >= period_start)
-        - period_end : borne supérieure exclue (created_at < period_end)
+        Le périmètre est donné soit par une liste d'e-mails, soit par un filtre du registre (organisme, ou
+        filtre vide pour tout le registre). Une liste d'e-mails vide ne renvoie rien.
 
         Args:
-            user_emails: Liste des emails d'utilisateurs à interroger
-            period_start: Date de début optionnelle (incluse), None = aucune borne inférieure
-            period_end: Date de fin optionnelle (exclue), None = aucune borne supérieure
+            user_emails: E-mails des utilisateurs à inclure (ignorée si filtre_registre est fourni)
+            period_start: Début de période optionnel (inclus, champ created_at)
+            period_end: Fin de période optionnelle (exclue, champ created_at)
+            filtre_registre: Filtre du registre à utiliser à la place des e-mails
 
         Returns:
-            Liste des éléments de consommation formatés (requêtes, images, vidéos) triés par date (plus récents en premier)
+            Liste des lignes formatées, prix en euros (taux et marge de l'organisme de chaque ligne)
         """
-        combined = []
+        if filtre_registre is None:
+            filtre_registre = {"user_email": {"$in": list(user_emails)}}
+        requete = dict(filtre_registre)
 
-        # Construit la requête de base sur les emails
-        email_query = {"user_email": {"$in": user_emails}} if user_emails else {}
-
-        # Ajoute le filtre de plage de dates si fourni
         if period_start or period_end:
-            date_filter = {}
+            bornes = {}
             if period_start:
-                date_filter["$gte"] = period_start
+                bornes["$gte"] = period_start
             if period_end:
-                date_filter["$lt"] = period_end
-            email_query["created_at"] = date_filter
+                bornes["$lt"] = period_end
+            requete["created_at"] = bornes
 
-        # Récupère depuis les trois collections (même requête, avec filtre de dates optionnel)
-        prompts = list(self.db.prompt_db.find(email_query))
-        images = list(self.db.image_db.find(email_query))
-        videos = list(self.db.video_db.find(email_query))
+        reglages_par_organisme = {}
+        items = []
+        for ligne in self.registre.lister(requete):
+            organisme = ligne.get("organism_id")
+            if organisme not in reglages_par_organisme:
+                reglages_par_organisme[organisme] = self.reglages.get_effectifs(organisme)
+            items.append(self._ligne_vers_item(ligne, reglages_par_organisme[organisme]))
+        return items
 
-        # Formate et combine
-        for p in prompts:
-            combined.append(self._format_usage_item(p, "text"))
+    def items_utilisateur(self, email: str) -> list[dict[str, Any]]:
+        """Toute la consommation d'un utilisateur, formatée pour l'affichage."""
+        return self._get_combined_usage([email])
 
-        for i in images:
-            combined.append(self._format_usage_item(i, "image"))
-
-        for v in videos:
-            combined.append(self._format_usage_item(v, "video"))
-
-        # Trie par date (plus récentes en premier)
-        combined.sort(key=lambda x: x["created_at"], reverse=True)
-        return combined
-
-    async def get_all_user_usage(self, email: str):
-        # 1. Récupérer les données des 3 collections
-        prompts = list(self.db.prompt_db.find({"user_email": email}))
-        images = list(self.db.image_db.find({"user_email": email}))
-        videos = list(self.db.video_db.find({"user_email": email}))
-
-        combined = []
-
-        # Mapper les prompts (Texte)
-        for p in prompts:
-            combined.append({
-                "id": str(p["_id"]),
-                "type": "text",
-                "modelused": p.get("modelused", "unknown"),
-                "prompt": p.get("prompt", ""),
-                "tokens_in": p.get("tokens_in", 0),
-                "tokens_out": p.get("tokens_out", 0),
-                "total_tokens": p.get("tokens_in", 0) + p.get("tokens_out", 0),
-                "cost": cout_du_document(p),
-                "created_at": p.get("created_at")
-            })
-
-        # Mapper les images
-        for i in images:
-            combined.append({
-                "id": str(i["_id"]),
-                "type": "image",
-                "modelused": i.get("modelused", "unknown"),
-                "prompt": i.get("prompt", ""),
-                "tokens_in": i.get("tokens_in", 0),
-                "tokens_out": 0, # Souvent 0 pour l'image
-                "total_tokens": i.get("tokens_in", 0),
-                "cost": i.get("cost", 0.0),
-                "created_at": i.get("created_at")
-            })
-
-        # Mapper les vidéos (même logique)
-        for v in videos:
-            combined.append({
-                "id": str(v["_id"]),
-                "type": "video",
-                "modelused": v.get("modelused", "unknown"),
-                "prompt": v.get("prompt", ""),
-                "tokens_in": v.get("tokens_in", 0),
-                "tokens_out": 0,
-                "total_tokens": v.get("tokens_in", 0),
-                "cost": v.get("cost", 0.0),
-                "created_at": v.get("created_at")
-            })
-
-        # Trier par date la plus récente
-        combined.sort(key=lambda x: x["created_at"], reverse=True)
-
+    @staticmethod
+    def _reponse(combined: list[dict[str, Any]], **extra) -> dict[str, Any]:
         total_cost = 0
         for item in combined:
             total_cost += item["cost"]
-
         return {
             "total_cost": round(total_cost, 4),
             "total_requests": len(combined),
-            "details": combined
+            "details": combined,
+            **extra,
         }
+
+    async def get_all_user_usage(self, email: str):
+        return self._reponse(self._get_combined_usage([email]))
 
     async def get_current_month_usage(self, email: str):
         """
         Récupère la consommation du mois calendaire en cours (du 1er au 1er).
 
-        Renvoie la même forme de réponse que get_all_user_usage(), mais filtrée
-        pour n'inclure que les enregistrements du mois calendaire en cours.
-
-        Args:
-            email: Adresse email de l'utilisateur
-
-        Returns:
-            Dict avec total_cost, total_requests, details (pour le mois en cours uniquement)
+        Renvoie la même forme de réponse que get_all_user_usage(), filtrée sur la date de l'appel.
         """
         from app.utils.calendar_utils import get_current_calendar_month
 
-        # Récupère les bornes du mois calendaire en cours (sous forme de dates)
         month_start_date, month_end_date = get_current_calendar_month()
-
-        # Convertit les dates en datetime à minuit (début de journée)
         period_start = datetime.combine(month_start_date, datetime.min.time())
         period_end = datetime.combine(month_end_date, datetime.min.time())
+        return self._reponse(self._get_combined_usage([email], period_start, period_end))
 
-        # Récupère la consommation combinée pour ce mois
-        combined = self._get_combined_usage([email], period_start, period_end)
-
-        total_cost = 0
-        for item in combined:
-            total_cost += item["cost"]
-
-        return {
-            "total_cost": round(total_cost, 4),
-            "total_requests": len(combined),
-            "details": combined
-        }
+    def _filtre_hierarchie(
+        self,
+        current_user_email: str,
+        current_user_roles: list[str],
+        current_user_organism_id: str | None,
+        current_user_group_id: str | None,
+    ) -> dict:
+        """Périmètre du registre visible selon le rôle. Tout cas sans périmètre défini ne renvoie rien."""
+        if "SuperAdmin" in current_user_roles:
+            return {}
+        if "Admin" in current_user_roles:
+            if current_user_organism_id:
+                return {"organism_id": str(current_user_organism_id)}
+            return FILTRE_AUCUNE_LIGNE
+        if "Formateur" in current_user_roles:
+            if current_user_group_id:
+                return {"user_email": {"$in": self._get_users_by_group(current_user_group_id)}}
+            return FILTRE_AUCUNE_LIGNE
+        return {"user_email": current_user_email}
 
     async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
         """
         Récupère les données de consommation selon la hiérarchie des rôles :
         - SuperAdmin : voit la consommation de tous les utilisateurs
-        - Admin : voit la consommation des utilisateurs de son organisme
+        - Admin : voit la consommation de son organisme
         - Formateur : voit la consommation des utilisateurs de son groupe
         - Formé : ne voit que sa propre consommation
         """
-
-        # Détermine quels emails d'utilisateurs inclure dans la requête
-        target_emails = []
-
-        if "SuperAdmin" in current_user_roles:
-            # Le SuperAdmin voit la consommation de tous les utilisateurs
-            target_emails = self._get_all_users_emails()
-        elif "Admin" in current_user_roles:
-            # L'Admin voit la consommation de son organisme
-            if current_user_organism_id:
-                target_emails = self._get_users_by_organism(current_user_organism_id)
-        elif "Formateur" in current_user_roles:
-            # Le Formateur voit la consommation de son groupe
-            if current_user_group_id:
-                target_emails = self._get_users_by_group(current_user_group_id)
-        else:
-            # Formé ou autre rôle : ne voit que sa propre consommation
-            target_emails = [current_user_email]
-
-        # Récupère la consommation combinée
-        combined = self._get_combined_usage(target_emails)
-
-        total_cost = 0
-        for item in combined:
-            total_cost += item["cost"]
-
-        return {
-            "total_cost": round(total_cost, 4),
-            "total_requests": len(combined),
-            "details": combined,
-            "access_level": self._get_access_level_description(current_user_roles)
-        }
+        filtre = self._filtre_hierarchie(
+            current_user_email, current_user_roles, current_user_organism_id, current_user_group_id
+        )
+        combined = self._get_combined_usage([], filtre_registre=filtre)
+        return self._reponse(combined, access_level=self._get_access_level_description(current_user_roles))
 
     def _get_access_level_description(self, roles: list[str]) -> str:
         """Renvoie une description lisible du niveau d'accès."""
@@ -470,15 +400,16 @@ class UsageCRUD(BaseCRUD):
         Vérifie que l'utilisateur courant a la permission d'accéder au filtre demandé.
         """
         target_emails = []
+        filtre_registre = None  # None : le périmètre est la liste d'e-mails
         display_level = filter_type or self._get_access_level_description(current_user_roles)
 
         # Si aucun filtre n'est précisé, utilise la hiérarchie par défaut
         if not filter_type or not filter_id:
             if "SuperAdmin" in current_user_roles:
-                target_emails = self._get_all_users_emails()
+                filtre_registre = {}
                 display_level = "all_users"
             elif "Admin" in current_user_roles and current_user_organism_id:
-                target_emails = self._get_users_by_organism(current_user_organism_id)
+                filtre_registre = {"organism_id": str(current_user_organism_id)}
                 display_level = "organization"
             elif "Formateur" in current_user_roles:
                 if current_user_group_id:
@@ -492,9 +423,7 @@ class UsageCRUD(BaseCRUD):
             if filter_type == "organization":
                 # Seuls SuperAdmin et Admin peuvent consulter les données d'un organisme
                 if "SuperAdmin" in current_user_roles or "Admin" in current_user_roles and str(current_user_organism_id) == str(filter_id):
-                    target_emails = self._get_users_by_organism(filter_id)
-                else:
-                    target_emails = []
+                    filtre_registre = {"organism_id": str(filter_id)}
                 display_level = "organization"
 
             elif filter_type == "group":
@@ -540,18 +469,9 @@ class UsageCRUD(BaseCRUD):
                 display_level = "personal"
 
         # Récupère la consommation combinée
-        combined = self._get_combined_usage(target_emails)
-        total_cost = 0
-        for item in combined:
-            total_cost += item["cost"]
-
-        return {
-            "total_cost": round(total_cost, 4),
-            "total_requests": len(combined),
-            "details": combined,
-            "access_level": display_level,
-            "filtered_by": {
-                "type": filter_type,
-                "id": filter_id
-            } if filter_type and filter_id else None
-        }
+        combined = self._get_combined_usage(target_emails, filtre_registre=filtre_registre)
+        return self._reponse(
+            combined,
+            access_level=display_level,
+            filtered_by={"type": filter_type, "id": filter_id} if filter_type and filter_id else None,
+        )

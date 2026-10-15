@@ -1,224 +1,146 @@
 """
 Tests unitaires du filtrage par date dans usage_crud._get_combined_usage().
 
-Teste la méthode étendue _get_combined_usage() avec les paramètres optionnels
-period_start/period_end de type DATETIME pour vérifier le bon filtrage par le
-champ created_at.
+Les lignes sont lues dans le registre de consommation (consommation_db) ; le filtre
+period_start/period_end porte sur le champ created_at, borne de début incluse et
+borne de fin exclue.
 """
 
+import uuid
 from datetime import datetime
 
 import pytest
 from app.crud.usage_crud import UsageCRUD
-from bson import ObjectId
+from app.models.consommation_model import (
+    LigneConsommation,
+    StatutConsommation,
+    StatutCout,
+    TypeConsommation,
+)
+
+USD = 1_000_000
+
+
+def semer(mongo_access, user_email, modele, created_at, type_ligne=TypeConsommation.TEXT):
+    mongo_access.consommation_collection.insert_one(
+        LigneConsommation(
+            organism_id=None,
+            user_email=user_email,
+            type=type_ligne,
+            modelused=modele,
+            tokens_in=100,
+            tokens_out=50,
+            statut=StatutConsommation.FINALISEE,
+            cout_statut=StatutCout.FOURNI,
+            cost_usd_micros=USD,
+            request_id=uuid.uuid4().hex,
+            created_at=created_at,
+            finalisee_at=created_at,
+        ).model_dump()
+    )
+
+
+def modeles(combined):
+    resultat = []
+    for item in combined:
+        resultat.append(item["modelused"])
+    return sorted(resultat)
+
+
+@pytest.fixture
+def registre(mongo_access):
+    """Nettoie les lignes des adresses de test avant et après chaque test."""
+    collection = mongo_access.consommation_collection
+    filtre = {"user_email": {"$regex": "^test_datefilter_"}}
+    collection.delete_many(filtre)
+    yield mongo_access
+    collection.delete_many(filtre)
 
 
 @pytest.mark.usage
 class TestUsageCRUDDateFiltering:
     """Tests du filtrage par plage de dates dans _get_combined_usage()."""
 
-    def test_get_combined_usage_without_date_filter_returns_all(self, mongo_access, doc_tracker):
-        """Sans paramètres de date, devrait renvoyer tous les enregistrements d'usage de l'utilisateur."""
+    def test_sans_filtre_de_date_renvoie_tout(self, registre):
         crud = UsageCRUD()
+        email = "test_datefilter_none@example.com"
+        semer(registre, email, "gpt-4", datetime(2026, 1, 15))
+        semer(registre, email, "gpt-3.5", datetime(2026, 3, 10))
+        semer(registre, email, "dall-e", datetime(2026, 8, 20), TypeConsommation.IMAGE)
 
-        user_email = "test_no_filter@example.com"
+        combined = crud._get_combined_usage([email])
 
-        # Création d'enregistrements d'usage sur plusieurs mois
-        records = [
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "tokens_out": 50, "created_at": datetime(2026, 1, 15)},
-            {"user_email": user_email, "modelused": "gpt-3.5", "cost": 0.5, "tokens_in": 50, "tokens_out": 25, "created_at": datetime(2026, 3, 10)},
-            {"user_email": user_email, "modelused": "dall-e", "cost": 2.0, "tokens_in": 100, "tokens_out": 0, "created_at": datetime(2026, 8, 20)},
-        ]
+        assert modeles(combined) == ["dall-e", "gpt-3.5", "gpt-4"]
 
-        for rec in records:
-            rec["_id"] = ObjectId()
-            mongo_access.prompt_db.insert_one(rec)
-            doc_tracker.track("prompt", rec["_id"])
-
-        # Requête sans filtre de date
-        combined = crud._get_combined_usage([user_email])
-
-        # Devrait renvoyer les 3 enregistrements
-        assert len(combined) == 3
-        costs = []
-        for item in combined:
-            costs.append(item["cost"])
-        costs = sorted(costs)
-        assert costs == [0.5, 1.0, 2.0]
-
-    def test_get_combined_usage_with_period_start_filters_correctly(self, mongo_access, doc_tracker):
-        """Avec period_start, ne devrait renvoyer que les enregistrements >= period_start."""
+    def test_period_start_inclut_la_borne(self, registre):
         crud = UsageCRUD()
+        email = "test_datefilter_start@example.com"
+        semer(registre, email, "janvier", datetime(2026, 1, 15))
+        semer(registre, email, "mars", datetime(2026, 3, 10))
+        semer(registre, email, "aout", datetime(2026, 8, 20))
 
-        user_email = "test_period_start@example.com"
+        combined = crud._get_combined_usage([email], period_start=datetime(2026, 3, 1))
 
-        # Création d'enregistrements d'usage sur plusieurs mois
-        records = [
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "created_at": datetime(2026, 1, 15)},
-            {"user_email": user_email, "modelused": "gpt-3.5", "cost": 0.5, "tokens_in": 50, "created_at": datetime(2026, 3, 10)},
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.5, "tokens_in": 80, "created_at": datetime(2026, 8, 20)},
-        ]
+        assert modeles(combined) == ["aout", "mars"]
 
-        for rec in records:
-            rec["_id"] = ObjectId()
-            mongo_access.prompt_db.insert_one(rec)
-            doc_tracker.track("prompt", rec["_id"])
-
-        # Requête avec period_start = 1er mars
-        period_start = datetime(2026, 3, 1)
-        combined = crud._get_combined_usage([user_email], period_start=period_start)
-
-        # Devrait renvoyer 2 enregistrements (mars et août, pas janvier)
-        assert len(combined) == 2
-        costs = []
-        for item in combined:
-            costs.append(item["cost"])
-        costs = sorted(costs)
-        assert costs == [0.5, 1.5]
-
-    def test_get_combined_usage_with_period_end_filters_correctly(self, mongo_access, doc_tracker):
-        """Avec period_end, ne devrait renvoyer que les enregistrements < period_end (exclusif)."""
+    def test_period_end_exclut_la_borne(self, registre):
         crud = UsageCRUD()
+        email = "test_datefilter_end@example.com"
+        semer(registre, email, "janvier", datetime(2026, 1, 15))
+        semer(registre, email, "mars", datetime(2026, 3, 10))
+        semer(registre, email, "aout", datetime(2026, 8, 20))
 
-        user_email = "test_period_end@example.com"
+        combined = crud._get_combined_usage([email], period_end=datetime(2026, 8, 1))
 
-        # Création d'enregistrements d'usage
-        records = [
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "created_at": datetime(2026, 1, 15)},
-            {"user_email": user_email, "modelused": "gpt-3.5", "cost": 0.5, "tokens_in": 50, "created_at": datetime(2026, 3, 10)},
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.5, "tokens_in": 80, "created_at": datetime(2026, 8, 20)},
-        ]
+        assert modeles(combined) == ["janvier", "mars"]
 
-        for rec in records:
-            rec["_id"] = ObjectId()
-            mongo_access.prompt_db.insert_one(rec)
-            doc_tracker.track("prompt", rec["_id"])
-
-        # Requête avec period_end = 1er août (exclusif, donc le 20 août ne devrait PAS être inclus)
-        period_end = datetime(2026, 8, 1)
-        combined = crud._get_combined_usage([user_email], period_end=period_end)
-
-        # Devrait renvoyer 2 enregistrements (janvier et mars, pas août)
-        assert len(combined) == 2
-        costs = []
-        for item in combined:
-            costs.append(item["cost"])
-        costs = sorted(costs)
-        assert costs == [0.5, 1.0]
-
-    def test_get_combined_usage_with_both_period_boundaries(self, mongo_access, doc_tracker):
-        """Avec period_start et period_end, devrait renvoyer les enregistrements dans l'intervalle [start, end)."""
+    def test_intervalle_complet(self, registre):
         crud = UsageCRUD()
+        email = "test_datefilter_both@example.com"
+        semer(registre, email, "janvier", datetime(2026, 1, 15))
+        semer(registre, email, "mars", datetime(2026, 3, 10))
+        semer(registre, email, "mai", datetime(2026, 5, 20))
+        semer(registre, email, "aout", datetime(2026, 8, 20))
 
-        user_email = "test_both_boundaries@example.com"
+        combined = crud._get_combined_usage([email], datetime(2026, 3, 1), datetime(2026, 8, 1))
 
-        # Création d'enregistrements d'usage sur plusieurs mois
-        records = [
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "created_at": datetime(2026, 1, 15)},
-            {"user_email": user_email, "modelused": "gpt-3.5", "cost": 0.5, "tokens_in": 50, "created_at": datetime(2026, 3, 10)},
-            {"user_email": user_email, "modelused": "dall-e", "cost": 2.0, "tokens_in": 100, "created_at": datetime(2026, 5, 20)},
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.5, "tokens_in": 80, "created_at": datetime(2026, 8, 20)},
-        ]
+        assert modeles(combined) == ["mai", "mars"]
 
-        for rec in records:
-            rec["_id"] = ObjectId()
-            mongo_access.prompt_db.insert_one(rec)
-            doc_tracker.track("prompt", rec["_id"])
-
-        # Requête du 1er mars au 1er août (exclusif)
-        period_start = datetime(2026, 3, 1)
-        period_end = datetime(2026, 8, 1)
-        combined = crud._get_combined_usage([user_email], period_start, period_end)
-
-        # Devrait renvoyer 2 enregistrements (mars et mai, pas janvier ni août)
-        assert len(combined) == 2
-        costs = []
-        for item in combined:
-            costs.append(item["cost"])
-        costs = sorted(costs)
-        assert costs == [0.5, 2.0]
-
-    def test_get_combined_usage_filters_across_all_collections(self, mongo_access, doc_tracker):
-        """Le filtrage par date devrait fonctionner sur prompt_db, image_db et video_db."""
+    def test_filtre_sur_tous_les_types(self, registre):
+        """Texte, image et vidéo sont dans la même collection et filtrés de la même façon."""
         crud = UsageCRUD()
+        email = "test_datefilter_types@example.com"
+        semer(registre, email, "gpt-4", datetime(2026, 3, 15), TypeConsommation.TEXT)
+        semer(registre, email, "dall-e", datetime(2026, 3, 20), TypeConsommation.IMAGE)
+        semer(registre, email, "video-gen", datetime(2026, 2, 10), TypeConsommation.VIDEO)
 
-        user_email = "test_all_collections@example.com"
+        combined = crud._get_combined_usage([email], datetime(2026, 3, 1), datetime(2026, 4, 1))
 
-        # Insertion d'enregistrements dans les trois collections avec des dates variées
-        prompt_rec = {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "created_at": datetime(2026, 3, 15)}
-        prompt_rec["_id"] = ObjectId()
-        mongo_access.prompt_db.insert_one(prompt_rec)
-        doc_tracker.track("prompt", prompt_rec["_id"])
-
-        image_rec = {"user_email": user_email, "modelused": "dall-e", "cost": 2.0, "tokens_in": 100, "created_at": datetime(2026, 3, 20)}
-        image_rec["_id"] = ObjectId()
-        mongo_access.image_db.insert_one(image_rec)
-        doc_tracker.track("image", image_rec["_id"])
-
-        video_rec = {"user_email": user_email, "modelused": "video-gen", "cost": 5.0, "tokens_in": 200, "created_at": datetime(2026, 2, 10)}
-        video_rec["_id"] = ObjectId()
-        mongo_access.video_db.insert_one(video_rec)
-        doc_tracker.track("video", video_rec["_id"])
-
-        # Requête pour mars uniquement (period_start=1er mars, period_end=1er avril)
-        period_start = datetime(2026, 3, 1)
-        period_end = datetime(2026, 4, 1)
-        combined = crud._get_combined_usage([user_email], period_start, period_end)
-
-        # Devrait renvoyer 2 enregistrements (requête et image de mars, pas la vidéo de février)
-        assert len(combined) == 2
         types = []
         for item in combined:
             types.append(item["type"])
-        types = sorted(types)
-        assert types == ["image", "text"]
+        assert sorted(types) == ["image", "text"]
 
-    def test_get_combined_usage_boundary_exact_match(self, mongo_access, doc_tracker):
-        """Les enregistrements exactement à period_start devraient être inclus, ceux à period_end exclus."""
+    def test_bornes_exactes(self, registre):
         crud = UsageCRUD()
+        email = "test_datefilter_exact@example.com"
+        debut = datetime(2026, 3, 1, 0, 0, 0)
+        fin = datetime(2026, 4, 1, 0, 0, 0)
+        semer(registre, email, "au-debut", debut)
+        semer(registre, email, "a-la-fin", fin)
 
-        user_email = "test_boundaries@example.com"
+        combined = crud._get_combined_usage([email], debut, fin)
 
-        # Création d'enregistrements aux bornes exactes
-        boundary_start = datetime(2026, 3, 1, 0, 0, 0)
-        boundary_end = datetime(2026, 4, 1, 0, 0, 0)
+        assert modeles(combined) == ["au-debut"]
 
-        records = [
-            {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "created_at": boundary_start},  # Devrait être inclus
-            {"user_email": user_email, "modelused": "gpt-3.5", "cost": 0.5, "tokens_in": 50, "created_at": boundary_end},    # Devrait être exclu
-        ]
-
-        for rec in records:
-            rec["_id"] = ObjectId()
-            mongo_access.prompt_db.insert_one(rec)
-            doc_tracker.track("prompt", rec["_id"])
-
-        # Requête exactement sur mars
-        combined = crud._get_combined_usage([user_email], boundary_start, boundary_end)
-
-        # Devrait renvoyer un seul enregistrement (celui du début, pas celui de la fin)
-        assert len(combined) == 1
-        assert combined[0]["cost"] == 1.0
-
-    def test_get_combined_usage_empty_result_when_no_matching_records(self, mongo_access, doc_tracker):
-        """Un filtre de date sans enregistrement correspondant devrait renvoyer une liste vide."""
+    def test_aucun_resultat(self, registre):
         crud = UsageCRUD()
+        email = "test_datefilter_empty@example.com"
+        semer(registre, email, "gpt-4", datetime(2026, 1, 15))
 
-        user_email = "test_empty@example.com"
+        combined = crud._get_combined_usage([email], datetime(2026, 8, 1), datetime(2026, 9, 1))
 
-        # Création d'un enregistrement
-        rec = {"user_email": user_email, "modelused": "gpt-4", "cost": 1.0, "tokens_in": 100, "created_at": datetime(2026, 1, 15)}
-        rec["_id"] = ObjectId()
-        mongo_access.prompt_db.insert_one(rec)
-        doc_tracker.track("prompt", rec["_id"])
-
-        # Requête pour un mois différent, sans enregistrement
-        period_start = datetime(2026, 8, 1)
-        period_end = datetime(2026, 9, 1)
-        combined = crud._get_combined_usage([user_email], period_start, period_end)
-
-        # Devrait renvoyer une liste vide
-        assert len(combined) == 0
+        assert combined == []
 
 
 if __name__ == "__main__":

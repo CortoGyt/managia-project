@@ -474,7 +474,7 @@ const UsageContent: React.FC = () => {
                             <span className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tabular-nums tracking-tighter">
                                 {loading ? "0.0000" : (usageData?.total_cost || 0).toFixed(4)}
                             </span>
-                            <span className="text-2xl font-bold text-green-500">$</span>
+                            <span className="text-2xl font-bold text-green-500">€</span>
                         </div>
                     </div>
                 </div>
@@ -489,7 +489,7 @@ const UsageContent: React.FC = () => {
                                 <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens en entrée</TableHead>
                                 <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Tokens en sortie</TableHead>
                                 <TableHead className="text-right font-bold h-12 uppercase text-[10px]">Total des tokens</TableHead>
-                                <TableHead className="text-right font-bold h-12 uppercase text-[10px] text-green-600">Coût ($)</TableHead>
+                                <TableHead className="text-right font-bold h-12 uppercase text-[10px] text-green-600">Coût (€)</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -516,7 +516,7 @@ const UsageContent: React.FC = () => {
                                     <TableCell className="text-right font-mono text-xs text-muted-foreground">{m.tokensIn.toLocaleString()}</TableCell>
                                     <TableCell className="text-right font-mono text-xs text-muted-foreground">{m.tokensOut.toLocaleString()}</TableCell>
                                     <TableCell className="text-right font-mono text-sm font-semibold">{m.totalTokens.toLocaleString()}</TableCell>
-                                    <TableCell className="text-right font-bold text-green-600">{m.cost.toFixed(5)} $</TableCell>
+                                    <TableCell className="text-right font-bold text-green-600">{m.cost.toFixed(5)} €</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -545,7 +545,7 @@ const UsageContent: React.FC = () => {
                                 )}
                                 <TableHead className="w-[120px]">Date</TableHead>
                                 <TableHead>Modèle</TableHead>
-                                <TableHead className="hidden md:table-cell">Requête</TableHead>
+                                <TableHead className="hidden md:table-cell">Détail</TableHead>
                                 <TableHead className="text-right">Tokens (entrée/sortie)</TableHead>
                                 <TableHead className="text-right">Coût</TableHead>
                             </TableRow>
@@ -565,13 +565,13 @@ const UsageContent: React.FC = () => {
                                     </TableCell>
                                     <TableCell className="text-xs">{item.modelused}</TableCell>
                                     <TableCell className="hidden md:table-cell text-xs italic text-muted-foreground max-w-[200px] truncate">
-                                        {item.prompt || "(Conversation)"}
+                                        {item.detail || "-"}
                                     </TableCell>
                                     <TableCell className="text-right text-[10px] font-mono">
                                         {item.tokens_in} / {item.tokens_out}
                                     </TableCell>
                                     <TableCell className="text-right text-xs font-medium">
-                                        {item.cost.toFixed(5)} $
+                                        {item.cost.toFixed(5)} €
                                     </TableCell>
                                 </TableRow>
                             ))}

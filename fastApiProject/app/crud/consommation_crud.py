@@ -40,6 +40,13 @@ class ConsommationCRUD(BaseCRUD):
         """Totaux de l'utilisateur pour la période [debut, fin)."""
         return self._totaux({"user_email": user_email}, debut, fin)
 
+    def lister(self, filtre: dict) -> list[dict]:
+        """Lignes qui correspondent au filtre, de la plus récente à la plus ancienne.
+
+        Un filtre vide renvoie tout le registre : l'appelant décide du périmètre.
+        """
+        return list(self.db.find(filtre).sort("created_at", -1))
+
     def finaliser(self, request_id: str, cost_usd_micros: int | None, cout_statut: StatutCout) -> bool:
         """Règle la réservation d'une vidéo : la ligne passe à finalisée avec le coût réel (ou manquant).
 
