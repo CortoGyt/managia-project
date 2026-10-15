@@ -1,4 +1,5 @@
 from app.api.dependencies import require_roles
+from app.models.facturation_consommation_model import GenererBrouillonsConsommation
 from app.models.facture_model import (
     OBJECT_ID_PATTERN,
     FactureCreate,
@@ -6,6 +7,7 @@ from app.models.facture_model import (
     FactureUpdate,
     StatutFacture,
 )
+from app.services.facturation_consommation_service import FacturationConsommationService
 from app.services.facture_service import FactureService
 from fastapi import APIRouter, Query, Response, Security, status
 
@@ -14,6 +16,7 @@ ROLES_FACTURATION = ("Admin", "SuperAdmin")
 
 router = APIRouter()
 facture_service = FactureService()
+facturation_consommation_service = FacturationConsommationService()
 
 
 @router.post("/", response_model=FactureDisplay, status_code=201)
@@ -34,6 +37,28 @@ def create_facture_brouillon(
     ÉMETTEUR : pour un Admin, c'est toujours son organisme. Le SuperAdmin doit préciser emetteur_id.
     """
     return facture_service.create_brouillon(facture_data, current_user)
+
+
+@router.post("/consommation/generer", status_code=200)
+def generer_brouillons_consommation(
+    demande: GenererBrouillonsConsommation,
+    current_user=Security(require_roles("SuperAdmin"))
+):
+    """
+    Génère les brouillons de facture de la consommation d'un mois terminé (SuperAdmin uniquement).
+
+    Un brouillon par organisme consommateur, émis au nom de l'organisme défini par
+    PUT /reglages/facturation. Une ligne par modèle, TVA à 20 %, prix figé au taux et à la marge
+    de l'organisme au moment de la génération. Rien n'est émis : chaque brouillon se vérifie, se
+    complète (date d'échéance, par exemple) puis s'émet à la main.
+
+    Relançable sans risque : un organisme déjà facturé pour la période est listé dans "deja_factures".
+    Le compte rendu liste aussi les organismes ignorés et les réservations vidéo encore ouvertes
+    (non facturées, elles le seront le mois de leur règlement).
+
+    ERREURS : 400 (mois non terminé, ou organisme émetteur non défini).
+    """
+    return facturation_consommation_service.generer_brouillons(demande.periode, current_user)
 
 
 @router.post("/{facture_id}/avoir", response_model=FactureDisplay, status_code=201)

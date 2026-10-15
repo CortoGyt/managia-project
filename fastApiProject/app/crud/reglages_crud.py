@@ -20,6 +20,9 @@ class ReglagesCRUD(BaseCRUD):
     def get_globaux(self) -> dict | None:
         return self.db.find_one({"_id": ID_DOCUMENT_GLOBAL})
 
+    def get_document(self, id_document: str) -> dict | None:
+        return self.db.find_one({"_id": id_document})
+
     def get_organisme(self, organism_id: str) -> dict | None:
         return self.db.find_one({"_id": id_document_organisme(organism_id)})
 

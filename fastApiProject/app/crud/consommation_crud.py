@@ -47,6 +47,71 @@ class ConsommationCRUD(BaseCRUD):
         """
         return list(self.db.find(filtre).sort("created_at", -1))
 
+    def agreger_pour_facturation(self, debut: datetime, fin: datetime) -> list[dict]:
+        """Lignes finalisées de la période [debut, fin), regroupées par organisme, type et modèle.
+
+        Chaque élément : organism_id, type, modelused, appels, tokens_in, tokens_out, cost_usd_micros et
+        lignes_sans_cout (appels dont le fournisseur n'a pas renvoyé de coût : comptés, mais à 0 dans la somme).
+        Les lignes sans organisme (SuperAdmin sans organisme) ne sont facturées à personne et sont exclues.
+        """
+        pipeline = [
+            {
+                "$match": {
+                    "statut": StatutConsommation.FINALISEE.value,
+                    "finalisee_at": {"$gte": debut, "$lt": fin},
+                    "organism_id": {"$ne": None},
+                }
+            },
+            {
+                "$group": {
+                    "_id": {"organism_id": "$organism_id", "type": "$type", "modelused": "$modelused"},
+                    "appels": {"$sum": 1},
+                    "tokens_in": {"$sum": {"$ifNull": ["$tokens_in", 0]}},
+                    "tokens_out": {"$sum": {"$ifNull": ["$tokens_out", 0]}},
+                    "cost_usd_micros": {"$sum": {"$ifNull": ["$cost_usd_micros", 0]}},
+                    "lignes_sans_cout": {
+                        "$sum": {"$cond": [{"$eq": ["$cout_statut", StatutCout.MANQUANT.value]}, 1, 0]}
+                    },
+                }
+            },
+        ]
+        resultat = []
+        for groupe in self.db.aggregate(pipeline):
+            identifiant = groupe["_id"]
+            resultat.append(
+                {
+                    "organism_id": identifiant["organism_id"],
+                    "type": identifiant["type"],
+                    "modelused": identifiant["modelused"],
+                    "appels": int(groupe["appels"]),
+                    "tokens_in": int(groupe["tokens_in"]),
+                    "tokens_out": int(groupe["tokens_out"]),
+                    "cost_usd_micros": int(groupe["cost_usd_micros"]),
+                    "lignes_sans_cout": int(groupe["lignes_sans_cout"]),
+                }
+            )
+        return resultat
+
+    def reservations_ouvertes_par_organisme(self, fin: datetime) -> dict:
+        """Nombre de réservations encore ouvertes créées avant `fin`, par organisme.
+
+        Une réservation ouverte n'est pas facturée : elle le sera le mois où elle sera réglée.
+        """
+        pipeline = [
+            {
+                "$match": {
+                    "statut": StatutConsommation.RESERVEE.value,
+                    "created_at": {"$lt": fin},
+                    "organism_id": {"$ne": None},
+                }
+            },
+            {"$group": {"_id": "$organism_id", "nombre": {"$sum": 1}}},
+        ]
+        resultat = {}
+        for groupe in self.db.aggregate(pipeline):
+            resultat[groupe["_id"]] = int(groupe["nombre"])
+        return resultat
+
     def finaliser(self, request_id: str, cost_usd_micros: int | None, cout_statut: StatutCout) -> bool:
         """Règle la réservation d'une vidéo : la ligne passe à finalisée avec le coût réel (ou manquant).
 

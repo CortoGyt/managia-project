@@ -21,6 +21,27 @@ class FactureCRUD(BaseCRUD):
         """Insère un brouillon et lui attache l'_id généré."""
         return self._insert(document)
 
+    def assurer_index_consommation(self) -> None:
+        """Crée (si absent) l'index qui interdit deux factures de consommation pour le même émetteur,
+        le même client et la même période. Sans effet si l'index existe déjà."""
+        self.db.create_index(
+            [("emetteur_id", 1), ("client_id", 1), ("periode_facturation", 1)],
+            unique=True,
+            partialFilterExpression={"source": "consommation"},
+            name="facture_consommation_unique",
+        )
+
+    def get_facture_consommation(self, emetteur_id: str, client_id: str, periode: str) -> dict | None:
+        """Facture de consommation déjà créée (brouillon ou émise) pour cet émetteur, ce client et cette période."""
+        return self.db.find_one(
+            {
+                "source": "consommation",
+                "emetteur_id": emetteur_id,
+                "client_id": client_id,
+                "periode_facturation": periode,
+            }
+        )
+
     def get_facture(self, facture_oid: ObjectId, session=None) -> dict | None:
         """Renvoie une facture par son _id (ObjectId), ou None.
 

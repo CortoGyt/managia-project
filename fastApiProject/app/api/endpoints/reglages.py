@@ -1,8 +1,10 @@
 from app.api.dependencies import require_roles
 from app.core.logger import get_logger
+from app.models.facturation_consommation_model import ReglageFacturationUpdate
 from app.models.reglages_model import ReglagesGlobauxUpdate, ReglagesOrganismeUpdate
 from app.models.users_model import UserDisplay
 from app.services.budget_service import BudgetService
+from app.services.facturation_consommation_service import FacturationConsommationService
 from app.services.organisme_service import OrganismeService
 from app.services.reglages_service import ReglagesService
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -12,6 +14,7 @@ logger = get_logger(__name__)
 service = ReglagesService()
 budget = BudgetService()
 organismes = OrganismeService()
+facturation = FacturationConsommationService()
 
 
 def _verifier_acces_organisme(org_id: str, utilisateur: UserDisplay) -> None:
@@ -34,6 +37,21 @@ async def modifier_reglages_globaux(
 ):
     """Modifie les réglages globaux. Seuls les champs envoyés changent."""
     return service.update_globaux(modification, utilisateur.email)
+
+
+@router.get("/facturation")
+async def lire_reglage_facturation(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
+    """Organisme qui émet les factures de consommation (emetteur_id nul tant qu'il n'est pas défini)."""
+    return facturation.get_emetteur()
+
+
+@router.put("/facturation")
+async def modifier_reglage_facturation(
+    modification: ReglageFacturationUpdate,
+    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
+):
+    """Définit l'organisme émetteur des factures de consommation (l'organisme « plateforme »)."""
+    return facturation.definir_emetteur(modification.emetteur_id, utilisateur.email)
 
 
 @router.get("/organismes/{org_id}")

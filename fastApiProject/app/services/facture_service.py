@@ -186,8 +186,14 @@ class FactureService(ServiceBase):
     # Opérations
     # ------------------------------------------------------------------
 
-    def create_brouillon(self, data: FactureCreate, current_user: UserDisplay) -> dict:
-        """Crée un brouillon : pas de numéro, pas de snapshot, totaux calculés."""
+    def create_brouillon(
+        self, data: FactureCreate, current_user: UserDisplay, champs_supplementaires: dict | None = None
+    ) -> dict:
+        """Crée un brouillon : pas de numéro, pas de snapshot, totaux calculés.
+
+        champs_supplementaires : champs ajoutés tels quels au document, pour les brouillons générés par le
+        système (par exemple la facturation mensuelle de la consommation). Jamais fournis par l'API.
+        """
         emetteur_id = self._determiner_emetteur(data, current_user)
         emetteur = self._charger_organisme(emetteur_id, "emetteur_id", "Organisme émetteur")
         client = self._charger_organisme(data.client_id, "client_id", "Client")
@@ -231,6 +237,9 @@ class FactureService(ServiceBase):
             "emise_at": None,
             "payee_at": None,
         }
+
+        if champs_supplementaires:
+            document.update(champs_supplementaires)
 
         cree = self.crud.create_brouillon(document)
         logger.info(f"Brouillon de facture créé : {cree['_id']} par {current_user.email}")
