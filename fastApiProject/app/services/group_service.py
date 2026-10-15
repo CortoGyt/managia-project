@@ -120,6 +120,48 @@ class GroupService(ServiceBase):
             combined[key] = value
         return combined
 
+    @staticmethod
+    def _meme_organisme(user: dict, organism_id) -> bool:
+        """Vrai si l'utilisateur appartient à l'organisme donné (comparaison en chaînes)."""
+        organisme_utilisateur = user.get("organism_id")
+        if not organisme_utilisateur or not organism_id:
+            return False
+        return str(organisme_utilisateur) == str(organism_id)
+
+    def _valider_membres(self, organism_id, user_ids: list[str]) -> list[str]:
+        """
+        Valide une liste complète de membres pour un groupe et la renvoie dédoublonnée.
+
+        - chaque identifiant doit être un ObjectId valide (400 sinon)
+        - chaque utilisateur doit exister ET appartenir à l'organisme du groupe (404 sinon,
+          sans distinguer « inexistant » et « autre organisme » pour ne rien révéler)
+        """
+        uniques: list[str] = []
+        for uid in user_ids:
+            try:
+                uid_str = str(ObjectId(uid))
+            except (InvalidId, TypeError):
+                raise HTTPException(status_code=400, detail=f"Identifiant d'utilisateur invalide : {uid}")
+            if uid_str not in uniques:
+                uniques.append(uid_str)
+        if not uniques:
+            return []
+
+        trouves = {
+            str(u["_id"]): u
+            for u in self.users_col.find(
+                {"_id": {"$in": [ObjectId(uid) for uid in uniques]}}, {"organism_id": 1}
+            )
+        }
+        refuses = [uid for uid in uniques if uid not in trouves or not self._meme_organisme(trouves[uid], organism_id)]
+        if refuses:
+            logger.warning(f"Membres refusés (inexistants ou hors organisme {organism_id}) : {refuses}")
+            raise HTTPException(
+                status_code=404,
+                detail=f"Utilisateur(s) introuvable(s) dans l'organisme du groupe : {', '.join(refuses)}",
+            )
+        return uniques
+
     def _verifier_organisme_de_creation(self, organism_id: str, current_user: UserDisplay | None) -> None:
         """
         Un Admin ne crée un groupe que dans son propre organisme (403 sinon).
@@ -370,7 +412,11 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         if update_data.name is not None:
             update_dict["name"] = update_data.name
         if update_data.membres is not None:
-            update_dict["membres"] = update_data.membres
+            # Le groupe doit être visible, et tous les membres de son organisme
+            groupe_existant = self.groups_col.find_one(scoped_query, {"organism_id": 1})
+            if not groupe_existant:
+                raise HTTPException(status_code=404, detail="Groupe introuvable")
+            update_dict["membres"] = self._valider_membres(groupe_existant.get("organism_id"), update_data.membres)
 
         if not update_dict:
             # Aucun champ à mettre à jour
@@ -503,7 +549,8 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
                     {"_id": user_obj_id},
                     session=session_obj
                 )
-                if not user:
+                # Un utilisateur d'un autre organisme est traité comme introuvable (pas de fuite)
+                if not user or not self._meme_organisme(user, group.get("organism_id")):
                     raise HTTPException(status_code=404, detail=f"Utilisateur '{user_id}' introuvable")
 
                 # Vérification d'idempotence : utilisateur déjà dans le groupe

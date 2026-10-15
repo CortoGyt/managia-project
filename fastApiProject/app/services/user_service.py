@@ -142,12 +142,40 @@ class UserService(ServiceBase):
         user = self.crud.get_user_by_email(email)
         return self._format_user(user)
 
+    def _utilisateurs_du_formateur(self, current_user_obj: dict, all_users: list[dict]) -> list[dict]:
+        """
+        Utilisateurs visibles par un Formateur : lui-même et les membres de TOUS les groupes
+        dont il est membre (hors SuperAdmin et Admin, hors autres organismes).
+
+        Un Formateur sans groupe ne voit que lui-même (pas d'erreur).
+        """
+        formateur_id = str(current_user_obj.get("_id", ""))
+        organisme = current_user_obj.get("organism_id")
+        organisme = str(organisme) if organisme else None
+
+        visibles = {formateur_id}
+        for groupe in self.get_collection("group_db").find({"membres": formateur_id}):
+            visibles.update(str(m) for m in groupe.get("membres", []))
+
+        filtered = []
+        for u in all_users:
+            identifiant = str(u.get("_id", ""))
+            if identifiant not in visibles:
+                continue
+            roles_cible = u.get("roles", [])
+            if "SuperAdmin" in roles_cible or "Admin" in roles_cible:
+                continue
+            if identifiant != formateur_id and (not organisme or str(u.get("organism_id") or "") != organisme):
+                continue
+            filtered.append(u)
+        return filtered
+
     def get_accessible_users(self, current_user_email: str) -> list[UserDisplay]:
         """
         Renvoie les utilisateurs visibles pour l'utilisateur courant selon son rôle :
         - SuperAdmin  → tous les utilisateurs
         - Admin       → utilisateurs du même organisme (hors SuperAdmin)
-        - Formateur   → utilisateurs du même groupe (hors SuperAdmin, hors Admin)
+        - Formateur   → lui-même et les membres de ses groupes (hors SuperAdmin, hors Admin)
         - Formé       → lui-même uniquement
         """
         current_user_obj = self.crud.get_user_by_email(current_user_email)
@@ -175,20 +203,7 @@ class UserService(ServiceBase):
             return self._format_many(filtered)
 
         if "Formateur" in roles:
-            formateur_id = str(current_user_obj.get("_id", ""))
-            group_col = self.get_collection("group_db")
-            formateur_group = group_col.find_one({"membres": {"$in": [formateur_id]}})
-            if not formateur_group:
-                raise HTTPException(status_code=400, detail="L'utilisateur courant n'a aucun groupe assigné")
-            member_ids = set(formateur_group.get("membres", []))
-            filtered = []
-            for u in all_users:
-                in_group = str(u.get("_id", "")) in member_ids
-                not_superadmin = "SuperAdmin" not in u.get("roles", [])
-                not_admin = "Admin" not in u.get("roles", [])
-                if in_group and not_superadmin and not_admin:
-                    filtered.append(u)
-            return self._format_many(filtered)
+            return self._format_many(self._utilisateurs_du_formateur(current_user_obj, all_users))
 
         if "Formé" in roles:
             return self._format_many([current_user_obj])
