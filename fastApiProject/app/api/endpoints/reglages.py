@@ -2,12 +2,16 @@ from app.api.dependencies import require_roles
 from app.core.logger import get_logger
 from app.models.reglages_model import ReglagesGlobauxUpdate, ReglagesOrganismeUpdate
 from app.models.users_model import UserDisplay
+from app.services.budget_service import BudgetService
+from app.services.organisme_service import OrganismeService
 from app.services.reglages_service import ReglagesService
 from fastapi import APIRouter, Depends, HTTPException, status
 
 router = APIRouter()
 logger = get_logger(__name__)
 service = ReglagesService()
+budget = BudgetService()
+organismes = OrganismeService()
 
 
 def _verifier_acces_organisme(org_id: str, utilisateur: UserDisplay) -> None:
@@ -57,3 +61,32 @@ async def modifier_reglages_organisme(
         "surcharges": service.get_surcharges(org_id),
         "effectifs": service.get_effectifs(org_id),
     }
+
+
+@router.get("/consommation")
+async def apercu_consommation_organismes(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
+    """Situation du mois de chaque organisme : consommation, plafond, réglages appliqués et surcharges."""
+    apercu = []
+    for organisme in organismes.list_organismes():
+        org_id = str(organisme["_id"])
+        apercu.append(
+            {
+                "organism_id": org_id,
+                "nom": organisme.get("nom", ""),
+                "surcharges": service.get_surcharges(org_id),
+                **budget.situation_organisme(org_id),
+            }
+        )
+    return apercu
+
+
+@router.get("/organismes/{org_id}/consommation")
+async def lire_consommation_organisme(
+    org_id: str,
+    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin", "Admin")),
+):
+    """Situation du mois d'un organisme. Un Admin ne lit que son organisme."""
+    _verifier_acces_organisme(org_id, utilisateur)
+    if not service.crud.organisme_existe(org_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisme introuvable")
+    return {"surcharges": service.get_surcharges(org_id), **budget.situation_organisme(org_id)}

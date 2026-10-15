@@ -10,6 +10,7 @@ from app.utils.calendar_utils import get_current_calendar_month
 from app.utils.monnaie_utils import (
     MICROS_PAR_UNITE,
     centimes_vers_micro_euros,
+    micro_euros_vers_centimes,
     prix_en_micro_euros,
 )
 
@@ -85,6 +86,33 @@ class BudgetService(ServiceBase):
             etat["prix_organisme_micros"] = self._prix(engage_organisme, reglages)
             etat["plafond_organisme_micros"] = centimes_vers_micro_euros(reglages.plafond_organisme_centimes)
         return EtatBudget(**etat)
+
+    def situation_organisme(self, organism_id: str, maintenant: datetime | None = None) -> dict:
+        """Situation du mois d'un organisme pour l'affichage : montants en centimes d'euro (prix facturé).
+
+        - consomme_centimes : lignes finalisées du mois ; reserve_centimes : réservations vidéo ouvertes ;
+        - engage_centimes : leur somme, celle qui est comparée au plafond ;
+        - depasse : le plafond est atteint (les requêtes sont refusées) ; en_alerte : 95 % atteints.
+        """
+        debut, fin = self._bornes_du_mois(maintenant)
+        reglages = self.reglages.get_effectifs(organism_id)
+        totaux = self.consommation.totaux_organisme(organism_id, debut, fin)
+        consomme = self._prix(totaux["finalise_micros"], reglages)
+        reserve = self._prix(totaux["reserve_micros"], reglages)
+        plafond = centimes_vers_micro_euros(reglages.plafond_organisme_centimes)
+        return {
+            "mois": debut.strftime("%Y-%m"),
+            "consomme_centimes": micro_euros_vers_centimes(consomme),
+            "reserve_centimes": micro_euros_vers_centimes(reserve),
+            "engage_centimes": micro_euros_vers_centimes(consomme + reserve),
+            "plafond_centimes": reglages.plafond_organisme_centimes,
+            "plafond_utilisateur_centimes": reglages.plafond_utilisateur_centimes,
+            "marge_bp": reglages.marge_bp,
+            "taux_usd_eur_micros": reglages.taux_usd_eur_micros,
+            "lignes_sans_cout": totaux["lignes_sans_cout"],
+            "depasse": consomme + reserve >= plafond,
+            "en_alerte": _atteint_le_seuil(consomme + reserve, plafond),
+        }
 
     @staticmethod
     def _prix(cout_usd_micros: int, reglages: ReglagesEffectifs) -> int:
