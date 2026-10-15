@@ -92,7 +92,8 @@ export function useGroupMembers(groupId: string, organismId: string) {
     members,
     addableUsers,
     isLoading: memberIdsQuery.isLoading || allUsersQuery.isLoading,
-    error: memberIdsQuery.error || allUsersQuery.error,
+    // Inclut les erreurs d'ajout et de retrait (ex. utilisateur d'un autre organisme refusé par le serveur)
+    error: memberIdsQuery.error || allUsersQuery.error || addMutation.error || removeMutation.error,
     addMember: addMutation.mutate,
     isAdding: addMutation.isLoading,
     removeMember: removeMutation.mutate,
