@@ -454,12 +454,28 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
                 return _update_group_logic()
             raise
 
+    def _verifier_groupe_sans_session(self, group_obj_id: ObjectId) -> None:
+        """
+        Refuse (409) la suppression d'un groupe encore référencé par des sessions.
+
+        Supprimer le groupe laisserait des sessions orphelines (plus de membres, plus de droits
+        sur les modèles). Il faut d'abord supprimer ou réaffecter ces sessions.
+        """
+        nombre = self.db.sessions_db.count_documents({"group_id": {"$in": [str(group_obj_id), group_obj_id]}})
+        if nombre:
+            logger.warning(f"Suppression du groupe {group_obj_id} refusée : {nombre} session(s) le référencent")
+            raise HTTPException(
+                status_code=409,
+                detail=f"Suppression impossible : ce groupe est utilisé par {nombre} session(s). Supprimez-les d'abord.",
+            )
+
     def delete_group(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
         Supprime un groupe par son ID.
 
         Contrôle d'accès : même portée que get_group. Un groupe hors de la portée de
         current_user est signalé comme 404, sans révéler s'il existe.
+        Refusé (409) tant que des sessions référencent le groupe.
 
         TRANSACTION : enveloppé pour l'atomicité
 
@@ -479,6 +495,11 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
 
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(obj_id, visibility_query)
+
+        # Le groupe doit être visible (404 sinon) puis ne plus servir à aucune session (409 sinon)
+        if not self.groups_col.find_one(scoped_query, {"_id": 1}):
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
+        self._verifier_groupe_sans_session(obj_id)
 
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():

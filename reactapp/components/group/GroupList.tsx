@@ -18,15 +18,23 @@ export const GroupList: React.FC<GroupListProps> = ({
   const { groups, isLoading, error } = useGroups(organismId);
   const { deleteGroup, isDeleting } = useDeleteGroup();
   const { user } = useUser();
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const canDelete = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
   const canManageMembers = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
 
   const handleDelete = async (groupId: string, groupName: string) => {
     if (window.confirm(`Êtes-vous sûr de vouloir supprimer le groupe « ${groupName} » ?`)) {
+      setDeleteError(null);
       try {
         await deleteGroup(groupId);
       } catch (err) {
+        // Ex. : groupe encore utilisé par des sessions (409), le serveur explique pourquoi
+        setDeleteError(
+          err instanceof Error && err.message
+            ? err.message
+            : `Impossible de supprimer le groupe « ${groupName} ».`
+        );
       }
     }
   };
@@ -50,6 +58,23 @@ export const GroupList: React.FC<GroupListProps> = ({
   return (
     <div className="p-4">
       <h2 className="text-xl font-bold mb-4 dark:text-white">Groupes</h2>
+
+      {deleteError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start justify-between gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded text-sm text-red-800 dark:text-red-300"
+        >
+          <p>{deleteError}</p>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            aria-label="Fermer le message"
+            className="font-bold leading-none hover:opacity-70"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="overflow-x-auto border dark:border-gray-700 rounded">
         <table className="w-full dark:bg-gray-900">
