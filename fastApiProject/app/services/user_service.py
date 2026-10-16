@@ -377,7 +377,28 @@ class UserService(ServiceBase):
         return self._format_user(updated)
 
     def delete_user(self, user_id: str) -> bool:
-        return self.crud.delete_user(user_id)
+        supprime = self.crud.delete_user(user_id)
+        if supprime:
+            self._retirer_des_groupes(user_id)
+        return supprime
+
+    def _retirer_des_groupes(self, user_id: str) -> None:
+        """
+        Retire l'utilisateur supprimé de la liste `membres` de tous ses groupes.
+
+        Sans cela, son identifiant reste dans les groupes (compteurs de membres faussés, id
+        orphelins). N'empêche jamais la suppression : en cas d'échec on journalise seulement,
+        un id orphelin n'a pas d'effet sur les droits (l'utilisateur n'existe plus).
+        """
+        try:
+            resultat = self.get_collection("group_db").update_many(
+                {"membres": str(user_id)}, {"$pull": {"membres": str(user_id)}}
+            )
+            if resultat.modified_count:
+                logger.info(f"Utilisateur {user_id} retiré de {resultat.modified_count} groupe(s) après suppression")
+        except Exception:
+            # Volontaire : l'utilisateur est déjà supprimé, on ne remonte pas d'erreur
+            logger.exception(f"Impossible de retirer l'utilisateur {user_id} des groupes après suppression")
 
     def set_user_active(self, email: str):
         self.crud.set_user_active(email)
