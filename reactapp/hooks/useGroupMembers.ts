@@ -22,14 +22,14 @@ export function useGroupMembers(groupId: string, organismId: string) {
   const memberIdsQuery = useQuery(
     ['groupMemberIds', groupId],
     () => groupService.listMembers(groupId),
-    { enabled: !!groupId }
+    { enabled: !!groupId, refetchOnMount: 'always' }
   );
 
   // 2. Récupère tous les utilisateurs (pour l'hydratation et la liste des utilisateurs ajoutables)
   const allUsersQuery = useQuery(
     ['allUsers'],
     () => groupService.getAllUsers(),
-    { staleTime: 5 * 60 * 1000 }
+    { staleTime: 5 * 60 * 1000, refetchOnMount: 'always' }
   );
 
   // 3. Convertit les identifiants des membres en objets GroupMember complets

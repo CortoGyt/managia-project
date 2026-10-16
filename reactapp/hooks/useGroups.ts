@@ -14,7 +14,7 @@ export function useGroups(organismId?: string) {
   const { data, isLoading, error, refetch } = useQuery(
     ['groups', organismId],
     () => groupService.list(organismId),
-    { staleTime: 5 * 60 * 1000 }
+    { staleTime: 5 * 60 * 1000, refetchOnMount: 'always' }
   );
 
   const groups = data ?? [];
