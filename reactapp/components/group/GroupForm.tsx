@@ -74,6 +74,15 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
     }
   }, [existingGroup, isEditMode, reset, onGroupLoaded]);
 
+  // Création par un non-SuperAdmin : l'organisme est celui de son compte. Le champ est affiché
+  // en lecture seule, mais il doit aussi être renseigné dans le formulaire, sinon la validation
+  // (organism_id obligatoire) bloque l'envoi sans aucun message.
+  useEffect(() => {
+    if (!isEditMode && !isSuperAdmin && user?.organism_id) {
+      setValue('organism_id', String(user.organism_id), { shouldValidate: false });
+    }
+  }, [isEditMode, isSuperAdmin, user?.organism_id, setValue]);
+
   const onSubmit = async (data: GroupFormData) => {
     try {
       // Pour un non-SuperAdmin en création, impose l'organism_id de son propre organisme
@@ -160,8 +169,12 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
               placeholder="Rechercher et sélectionner un organisme..."
             />
           )}
-          {errors.organism_id && !isEditMode && isSuperAdmin && (
-            <p className="text-red-600 text-xs mt-1">{errors.organism_id.message}</p>
+          {errors.organism_id && !isEditMode && (
+            <p className="text-red-600 text-xs mt-1">
+              {isSuperAdmin
+                ? errors.organism_id.message
+                : "Votre compte n'est rattaché à aucun organisme : impossible de créer un groupe."}
+            </p>
           )}
         </div>
 

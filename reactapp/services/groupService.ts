@@ -55,12 +55,17 @@ function transformUserResponse(data: any): User {
  * Utilitaire : gestionnaire d'erreurs pour les réponses de l'API
  */
 async function handleApiError(response: Response): Promise<never> {
+  // Le corps n'est lu que dans le try : l'erreur finale est levée EN DEHORS, sinon le catch
+  // l'avalait et remplaçait toujours le message du serveur par un texte générique.
+  let message = `HTTP ${response.status} : la requête a échoué`;
   try {
     const error = await response.json();
-    throw new Error(error.message || error.detail || `HTTP ${response.status}`);
+    const detail = typeof error?.detail === 'string' ? error.detail : undefined;
+    message = error?.message || detail || message;
   } catch {
-    throw new Error(`HTTP ${response.status} : la requête a échoué`);
+    // Corps absent ou non JSON : on garde le message générique
   }
+  throw new Error(message);
 }
 
 /**
