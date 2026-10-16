@@ -59,12 +59,17 @@ class PromptService(ServiceBase):
     async def _process_file(self, file: UploadFile | None) -> dict[str, Any]:
         """Encode le fichier en base64 pour les modèles Vision."""
         if file:
-            content = await file.read()
+            erreur_taille = HTTPException(
+                status_code=413,
+                detail=f"La taille du fichier dépasse le maximum autorisé ({MAX_FILE_SIZE_MB}Mo)"
+            )
+            # Taille annoncée connue : refus avant toute lecture
+            if file.size is not None and file.size > MAX_FILE_SIZE_BYTES:
+                raise erreur_taille
+            # Lecture bornée : au plus un octet de plus que la limite, jamais le fichier entier
+            content = await file.read(MAX_FILE_SIZE_BYTES + 1)
             if len(content) > MAX_FILE_SIZE_BYTES:
-                raise HTTPException(
-                    status_code=413,
-                    detail=f"La taille du fichier dépasse le maximum autorisé ({MAX_FILE_SIZE_MB}Mo)"
-                )
+                raise erreur_taille
             return {
                 "image_base64": base64.b64encode(content).decode("utf-8"),
                 "image_name": file.filename

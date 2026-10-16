@@ -2,6 +2,7 @@ import os
 
 from app.api.dependencies import get_current_user, require_roles
 from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.constants import MAX_FILE_SIZE_BYTES
 from app.core.exceptions import InvalidFileException, ValidationException
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS
@@ -35,7 +36,9 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
     L'utilisateur doit corriger le CSV ou ajouter les formateurs manquants, puis retéléverser.
     """
     try:
-        content = await file.read()
+        # Lecture bornée : au plus un octet de plus que la limite. Le service refuse alors le fichier (400) sans
+        # qu'un envoi de plusieurs dizaines de Mo soit chargé en mémoire.
+        content = await file.read(MAX_FILE_SIZE_BYTES + 1)
         result = csv_service.process_preview(file.filename, content, current_user)
 
         # Journalise les échecs de validation des formateurs pour l'audit
