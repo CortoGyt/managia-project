@@ -3,22 +3,41 @@ import os
 from typing import Any
 
 import httpx
+from app.core.exceptions import ExternalServiceException
 from app.core.logger import get_logger
 
 
+logger = get_logger(__name__)
+
+
 async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2):
+    """POST vers EdenAI avec nouvelles tentatives.
+
+    Réessaie uniquement les erreurs temporaires (réseau, 429, 5xx). Une erreur 4xx
+    (clé invalide, crédit épuisé, requête refusée) ne se corrige pas en réessayant :
+    elle est remontée tout de suite. Chaque échec est journalisé avec son statut et
+    le début de la réponse, pour que la cause réelle soit visible dans les logs.
+    Lève ExternalServiceException (503) quand le fournisseur reste inutilisable.
+    """
+    derniere_cause = "aucune réponse"
     for attempt in range(max_retries):
         try:
             async with httpx.AsyncClient(timeout=120) as client:
                 resp = await client.post(url, headers=headers, json=payload)
-                if resp.status_code < 400:
-                    return resp
-        except httpx.RequestError:
-            pass
-        await asyncio.sleep(backoff ** attempt)
-    raise RuntimeError("EdenAI injoignable après plusieurs tentatives")
+            if resp.status_code < 400:
+                return resp
+            derniere_cause = f"HTTP {resp.status_code} : {resp.text[:300]}"
+            logger.warning(f"[EDENAI] Tentative {attempt + 1}/{max_retries} échouée sur {url} : {derniere_cause}")
+            if resp.status_code < 500 and resp.status_code != 429:
+                break
+        except httpx.RequestError as e:
+            derniere_cause = f"{type(e).__name__} : {e}"
+            logger.warning(f"[EDENAI] Tentative {attempt + 1}/{max_retries} échouée sur {url} : {derniere_cause}")
+        if attempt < max_retries - 1:
+            await asyncio.sleep(backoff**attempt)
+    logger.error(f"[EDENAI] Abandon sur {url} : {derniere_cause}")
+    raise ExternalServiceException("EdenAI", log_details=derniere_cause)
 
-logger = get_logger(__name__)
 
 class EdenAIClient:
     def __init__(self, api_key: str | None = None):
