@@ -5,6 +5,7 @@ from typing import Any
 
 from app.connector.eden_client import EdenAIClient
 from app.core.constants import MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_PROMPT_TOKENS
+from app.core.exceptions import ExternalServiceException
 from app.core.logger import get_logger
 from app.crud.prompt_crud import PromptCRUD
 from app.models.consommation_model import TypeConsommation
@@ -70,6 +71,12 @@ class PromptService(ServiceBase):
             }
         return {"image_base64": None, "image_name": None}
 
+    @staticmethod
+    def _lever_erreur_fournisseur(modele: str, erreur: Any) -> None:
+        """Transforme une erreur renvoyée par le fournisseur (HTTP 200 avec une clé « error ») en 503."""
+        logger.error(f"[PromptService] Erreur du fournisseur pour le modèle {modele} : {erreur}")
+        raise ExternalServiceException("EdenAI", log_details=f"{modele} : {erreur}")
+
     async def create_prompt(
         self,
         model_instance,
@@ -105,6 +112,11 @@ class PromptService(ServiceBase):
             ref_collection="prompt_db",
             ref_id=str(prompt_id),
         )
+
+        # Erreur du fournisseur : rien n'est enregistré dans l'historique et l'utilisateur reçoit une vraie erreur
+        # (le registre a déjà inscrit un éventuel coût facturé)
+        if eden_res.get("error"):
+            self._lever_erreur_fournisseur(model_instance.model, eden_res["error"])
 
         document = {
             "_id": prompt_id,
@@ -176,6 +188,10 @@ class PromptService(ServiceBase):
         for resultat in resultats:
             if isinstance(resultat, BaseException):
                 raise resultat
+        # Un modèle en erreur fait échouer toute la comparaison (le registre a déjà inscrit les coûts facturés)
+        for instance, resultat in zip(instances, resultats):
+            if resultat.get("error"):
+                self._lever_erreur_fournisseur(instance.model, resultat["error"])
         eden_res_1, eden_res_2 = resultats
 
         responses = [
