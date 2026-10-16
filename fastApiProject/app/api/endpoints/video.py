@@ -37,7 +37,6 @@ limiter = Limiter(
     key_func=get_remote_address,
     enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
 )
-limiter = Limiter(key_func=get_remote_address)
 
 # Initialisation des composants
 
