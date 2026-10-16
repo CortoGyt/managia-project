@@ -1,0 +1,49 @@
+"""GET /prompts/list_comparisons_page : isolation entre utilisateurs."""
+
+from datetime import datetime, timezone
+
+import pytest
+
+PAGE = "pytest_isolation_page"
+
+
+def _comparaison(email, comparison_id):
+    return {
+        "type": "comparison",
+        "comparison_id": comparison_id,
+        "user_email": email,
+        "user_prompt": "isolation",
+        "responses": [],
+        "page": PAGE,
+        "created_at": datetime.now(timezone.utc),
+    }
+
+
+@pytest.mark.prompts
+def test_la_liste_par_page_ne_contient_que_mes_comparaisons(
+    client,
+    mongo_access,
+    doc_tracker,
+    setup_test_users,
+    formateur_headers,
+    student_headers,
+):
+    email_formateur = setup_test_users["formateur"]["email"]
+    email_eleve = setup_test_users["formé"]["email"]
+    collection = mongo_access.prompt_collection
+    for email, cid in ((email_formateur, "iso-formateur"), (email_eleve, "iso-eleve")):
+        doc_tracker.track(
+            "prompt", collection.insert_one(_comparaison(email, cid)).inserted_id
+        )
+
+    reponse = client.get(
+        f"/prompts/list_comparisons_page?page={PAGE}", headers=student_headers
+    )
+    assert reponse.status_code == 200
+    assert [c["comparison_id"] for c in reponse.json()] == ["iso-eleve"]
+
+    reponse = client.get(
+        f"/prompts/list_comparisons_page?page={PAGE}", headers=formateur_headers
+    )
+    assert reponse.status_code == 200
+    assert [c["comparison_id"] for c in reponse.json()] == ["iso-formateur"]

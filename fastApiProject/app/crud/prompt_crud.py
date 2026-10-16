@@ -1,4 +1,3 @@
-
 import bson
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
@@ -59,8 +58,8 @@ class PromptCRUD(BaseCRUD):
             # Repli : essaie avec l'ID sous forme de chaîne
             return self.db.delete_one({"_id": prompt_id})
 
-    def get_comparisons_by_page(self, page: str):
-        cursor = self.db.find({"type": "comparison", "page": page}).sort("created_at", -1)
+    def get_comparisons_by_page(self, user_email: str, page: str):
+        cursor = self.db.find({"type": "comparison", "page": page, "user_email": user_email}).sort("created_at", -1)
         return self._serialize_list(list(cursor))
 
     def get_comparisons_by_user(self, user_email: str):

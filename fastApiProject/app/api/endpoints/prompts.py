@@ -167,7 +167,7 @@ async def list_comparisons_user(current_user = Security(require_roles(*ALLOWED_R
 
 @router.get("/list_comparisons_page", response_model=list[ComparisonDisplay])
 async def list_comparisons_page(page: str = Query(...), current_user = Security(require_roles(*ALLOWED_ROLES))):
-    return await prompt_service.list_comparisons_by_page(page)
+    return await prompt_service.list_comparisons_by_page(current_user.email, page)
 
 @router.get("/comparisons/{id}", response_model=ComparisonDisplay)
 async def get_comparison(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):

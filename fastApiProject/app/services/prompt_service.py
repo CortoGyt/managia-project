@@ -248,8 +248,9 @@ class PromptService(ServiceBase):
         comparisons = self.crud.get_comparisons_by_user(user_email)
         return self._sort_items(comparisons)
 
-    async def list_comparisons_by_page(self, page: str) -> list[dict[str, Any]]:
-        comparisons = self.crud.get_comparisons_by_page(page)
+    async def list_comparisons_by_page(self, user_email: str, page: str) -> list[dict[str, Any]]:
+        """Comparaisons de l'utilisateur pour une page donnée (jamais celles des autres)."""
+        comparisons = self.crud.get_comparisons_by_page(user_email, page)
         return self._sort_items(comparisons)
 
     async def get_comparison_by_id(self, id: str, current_user) -> dict[str, Any] | None:
