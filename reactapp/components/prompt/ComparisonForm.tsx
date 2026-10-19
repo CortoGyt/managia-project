@@ -1,16 +1,13 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Loader } from '@/components/format/loader';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Paperclip } from 'lucide-react';
-import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from '@/components/providers/AvailableModelsContext';
@@ -18,7 +15,6 @@ import { Message } from '@/types';
 
 const formSchema = z.object({
   user_prompt: z.string().min(1, 'La requête ne peut pas être vide'),
-  file: z.any().optional(),
 });
 
 type FormSchemaType = z.infer<typeof formSchema>;
@@ -33,17 +29,14 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
     resolver: zodResolver(formSchema),
     defaultValues: {
       user_prompt: '',
-      file: undefined,
     },
   });
 
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
   const [model1, setModel1] = useState<string | null>(null);
   const [model2, setModel2] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
@@ -56,15 +49,6 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
   // Charge les modèles IA disponibles pour le mode Comparaison.
-  //
-  // AVANT ce fix : cette liste venait de /models/active/text (tous les modèles actifs,
-  // sans filtre) puis était filtrée côté client uniquement par les préférences au niveau
-  // ORGANISME (useOrgPreferences). Un Formé/Formateur pouvait donc voir et sélectionner,
-  // en mode Comparaison, des modèles autorisés pour son organisme mais PAS alloués à sa
-  // session en cours — contrairement à la page Conversation normale, qui filtre déjà par
-  // allocation de session via useAvailableModels()/sessions/available-models. Résultat :
-  // sélection possible dans l'UI, puis 403 de /prompts/compare (validate_model_rights),
-  // sans que l'utilisateur comprenne pourquoi. Fix : même source que la page Conversation.
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -102,9 +86,6 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
-      if (values.file && values.file.length > 0) {
-        formData.append('file', values.file[0]);
-      }
 
       // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
       const headers: Record<string, string> = {};
@@ -143,19 +124,10 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
       }
 
       form.reset();
-      setSelectedImage(null);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue. Veuillez réessayer.';
       setError(errorMessage);
       console.error("Erreur lors de l'envoi de la comparaison :", error);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedImage(URL.createObjectURL(file));
-      form.setValue('file', e.target.files);
     }
   };
 
@@ -229,32 +201,6 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
 
         {/* ACTIONS */}
         <div className="flex items-center gap-2">
-          <FormField
-            name="file"
-            render={() => (
-              <FormItem className="flex items-center">
-                <Input
-                  type="file"
-                  ref={fileInputRef}
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-                <Button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isLoading}
-                  className="p-2 bg-white hover:bg-gray-200 text-black transition-colors rounded"
-                >
-                  {selectedImage ? (
-                    <Image src={selectedImage} alt="Image sélectionnée" width={24} height={24} className="rounded" />
-                  ) : (
-                    <Paperclip className="w-5 h-5" />
-                  )}
-                </Button>
-              </FormItem>
-            )}
-          />
-
           <button
             type="submit"
             disabled={isLoading || !model1 || !model2}
@@ -264,12 +210,6 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
           </button>
         </div>
 
-        {/* APERÇU DE L'IMAGE SÉLECTIONNÉE */}
-        {selectedImage && (
-          <div className="bg-white p-2 rounded">
-            <Image src={selectedImage} alt="Image sélectionnée" width={100} height={100} className="rounded" />
-          </div>
-        )}
         {/* AFFICHAGE DU MESSAGE D'ERREUR */}
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">

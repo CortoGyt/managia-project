@@ -1,10 +1,9 @@
 import asyncio
-import base64
 from datetime import datetime, timezone
 from typing import Any
 
 from app.connector.eden_client import EdenAIClient
-from app.core.constants import MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_PROMPT_TOKENS
+from app.core.constants import MAX_PROMPT_TOKENS
 from app.core.exceptions import ExternalServiceException
 from app.core.logger import get_logger
 from app.crud.prompt_crud import PromptCRUD
@@ -12,7 +11,7 @@ from app.models.consommation_model import TypeConsommation
 from app.services.base import ServiceBase
 from app.services.consommation_service import ConsommationService
 from bson import ObjectId
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -56,26 +55,6 @@ class PromptService(ServiceBase):
             )
         return tokens_in
 
-    async def _process_file(self, file: UploadFile | None) -> dict[str, Any]:
-        """Encode le fichier en base64 pour les modèles Vision."""
-        if file:
-            erreur_taille = HTTPException(
-                status_code=413,
-                detail=f"La taille du fichier dépasse le maximum autorisé ({MAX_FILE_SIZE_MB}Mo)"
-            )
-            # Taille annoncée connue : refus avant toute lecture
-            if file.size is not None and file.size > MAX_FILE_SIZE_BYTES:
-                raise erreur_taille
-            # Lecture bornée : au plus un octet de plus que la limite, jamais le fichier entier
-            content = await file.read(MAX_FILE_SIZE_BYTES + 1)
-            if len(content) > MAX_FILE_SIZE_BYTES:
-                raise erreur_taille
-            return {
-                "image_base64": base64.b64encode(content).decode("utf-8"),
-                "image_name": file.filename
-            }
-        return {"image_base64": None, "image_name": None}
-
     @staticmethod
     def _lever_erreur_fournisseur(modele: str, erreur: Any) -> None:
         """Transforme une erreur renvoyée par le fournisseur (HTTP 200 avec une clé « error ») en 503."""
@@ -88,12 +67,10 @@ class PromptService(ServiceBase):
         user_prompt: str,
         user_email: str,
         page: str,
-        file: UploadFile | None = None,
         organism_id: str | None = None
     ) -> dict[str, Any]:
-        """Cycle complet : fichier -> EdenAI -> tokens -> registre de consommation -> MongoDB."""
+        """Cycle complet : EdenAI -> tokens -> registre de consommation -> MongoDB."""
         tokens_in = self._validate_prompt_length(user_prompt)
-        file_data = await self._process_file(file)
 
         logger.info(f"[PromptService.create_prompt] Modèle : {model_instance.model}, Page : {page}")
         eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
@@ -130,7 +107,6 @@ class PromptService(ServiceBase):
             "generated_response": generated_response,
             "modelused": model_instance.model,
             "page": page,
-            "image_name": file_data["image_name"],
             "cost": eden_res.get("cost", 0.0),
             "tokens_in": tokens_in,
             "tokens_out": tokens_out,
@@ -154,12 +130,10 @@ class PromptService(ServiceBase):
         user_prompt: str,
         user_email: str,
         page: str,
-        file: UploadFile | None = None,
         organism_id: str | None = None
     ) -> dict[str, Any]:
         """Appel parallèle aux modèles et stockage."""
         tokens_in = self._validate_prompt_length(user_prompt)
-        file_data = await self._process_file(file)
         import uuid
         comparison_id = str(uuid.uuid4())
 
@@ -221,7 +195,6 @@ class PromptService(ServiceBase):
             "user_prompt": user_prompt,
             "responses": responses,
             "page": page,
-            "image_name": file_data["image_name"],
             "tokens_in": tokens_in,
             "total_cost": responses[0]["cost"] + responses[1]["cost"],
             "type": "comparison",

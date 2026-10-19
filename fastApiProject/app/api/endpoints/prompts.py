@@ -24,7 +24,6 @@ from fastapi import (
     Request,
     Response,
     Security,
-    UploadFile,
     status,
 )
 from slowapi import Limiter
@@ -78,7 +77,6 @@ async def create_comparison(
     model_id_2: str = Query(...),
     page: str = Query(...),
     user_prompt: str = Form(...),
-    file: UploadFile | None = None,
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
@@ -101,7 +99,6 @@ async def create_comparison(
         user_prompt=user_prompt,
         user_email=current_user.email,
         page=page,
-        file=file,
         organism_id=current_user.organism_id
     )
     return comparison
@@ -114,7 +111,6 @@ async def create_prompt_endpoint(
     model_id: str,
     page: str = Query(...),
     user_prompt: str = Form(...),
-    file: UploadFile | None = None,
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
@@ -133,7 +129,6 @@ async def create_prompt_endpoint(
         user_prompt=user_prompt,
         user_email=current_user.email,
         page=page,
-        file=file,
         organism_id=current_user.organism_id
     )
     return new_prompt

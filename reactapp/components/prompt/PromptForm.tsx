@@ -1,23 +1,19 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Loader } from '@/components/format/loader';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Paperclip } from 'lucide-react';
-import Image from 'next/image';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import { Message } from '@/types';
 
 const formSchema = z.object({
   user_prompt: z.string().min(1, 'Le prompt ne peut pas être vide'),
-  file: z.any().optional(),
 });
 
 type FormSchemaType = z.infer<typeof formSchema>;
@@ -35,15 +31,12 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
     resolver: zodResolver(formSchema),
     defaultValues: {
       user_prompt: '',
-      file: undefined,
     },
   });
 
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [availableModels, setAvailableModels] = useState<any[]>(availableModelsFromParent);
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
@@ -66,9 +59,6 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
 
       const formData = new FormData();
       formData.append('user_prompt', values.user_prompt);
-      if (values.file && values.file.length > 0) {
-        formData.append('file', values.file[0]);
-      }
 
       // Using useAuthFetch hook - token sent via HttpOnly cookie
       // Also send org_id in X-Organism-ID header for backend validation
@@ -109,19 +99,10 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
       }
 
       form.reset();
-      setSelectedImage(null);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue. Veuillez réessayer.';
       setError(errorMessage);
       console.error('Prompt submission error:', error);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedImage(URL.createObjectURL(file));
-      form.setValue('file', e.target.files);
     }
   };
 
@@ -173,34 +154,8 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
           />
         </div>
 
-        {/* ACTIONS (FILE + GENERATE) */}
+        {/* ACTIONS */}
         <div className="flex items-center gap-2 flex-shrink-0 h-10">
-          <FormField
-            name="file"
-            render={() => (
-              <FormItem className="flex items-center h-full">
-                <Input
-                  type="file"
-                  ref={fileInputRef}
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-                <Button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isLoading}
-                  className="p-2 bg-transparent hover:bg-gray-400/20 text-black transition-colors"
-                >
-                  {selectedImage ? (
-                    <Image src={selectedImage} alt="Selected" width={24} height={24} className="rounded" />
-                  ) : (
-                    <Paperclip className="w-5 h-5" />
-                  )}
-                </Button>
-              </FormItem>
-            )}
-          />
-
           <button
             type="submit"
             disabled={isLoading || !selectedModel}
