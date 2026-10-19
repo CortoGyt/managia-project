@@ -493,9 +493,9 @@ class UsageCRUD(BaseCRUD):
                 # SuperAdmin, Admin (si le groupe est dans son organisme), et Formateur (si le groupe est le sien)
                 if "SuperAdmin" in current_user_roles:
                     target_emails = self._get_users_by_group(filter_id)
-                elif "Admin" in current_user_roles:
+                elif "Admin" in current_user_roles and current_user_organism_id:
                     # Vérifie que le groupe est dans l'organisme de l'admin
-                    group = self.db["group_db"].find_one({"_id": filter_id})
+                    group = self.db["group_db"].find_one({"_id": {"$in": vers_object_ids([str(filter_id)]) + [str(filter_id)]}})
                     from bson import ObjectId
                     try:
                         admin_org_id = ObjectId(current_user_organism_id)
@@ -519,7 +519,7 @@ class UsageCRUD(BaseCRUD):
                 # SuperAdmin, Admin (si l'utilisateur est dans son organisme), et Formateur (si l'utilisateur est dans son groupe) peuvent consulter un utilisateur précis
                 if "SuperAdmin" in current_user_roles:
                     target_emails = [filter_id]
-                elif "Admin" in current_user_roles:
+                elif "Admin" in current_user_roles and current_user_organism_id:
                     user = self.db["users_db"].find_one({"email": filter_id})
                     from bson import ObjectId
                     try:
