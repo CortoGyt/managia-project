@@ -257,11 +257,11 @@ class GroupService(ServiceBase):
                     return _create_group_logic(None)
                 except HTTPException:
                     raise
-                except Exception as e:
+                except Exception:
                     # VOLONTAIRE : capture de toutes les exceptions du repli sans transaction
-                    # pour fournir un rapport d'erreur complet
+                    # Le détail reste dans les logs, il n'est pas renvoyé au client
                     logger.exception("Erreur lors de la création du groupe (sans transaction)")
-                    raise HTTPException(status_code=500, detail=f"Échec de la création du groupe : {e!s}")
+                    raise HTTPException(status_code=500, detail="Échec de la création du groupe")
             else:
                 # Relance l'exception s'il ne s'agit pas d'une erreur de transaction
                 if isinstance(tx_error, HTTPException):
@@ -491,8 +491,6 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         current_user est signalé comme 404, sans révéler s'il existe.
         Refusé (409) tant que des sessions référencent le groupe.
 
-        TRANSACTION : enveloppé pour l'atomicité
-
         Args:
             group_id: ID MongoDB du groupe
             current_user: UserDisplay pour la portée RBAC
@@ -515,23 +513,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
             raise HTTPException(status_code=404, detail="Groupe introuvable")
         self._verifier_groupe_sans_session(obj_id)
 
-        try:
-            with self.client.start_session() as session_obj, session_obj.start_transaction():
-                result = self.groups_col.delete_one(scoped_query, session=session_obj)
+        # Une seule écriture : atomique sans transaction
+        result = self.groups_col.delete_one(scoped_query)
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                if result.deleted_count == 0:
-                    raise HTTPException(status_code=404, detail="Groupe introuvable")
-
-                logger.info(f"Groupe supprimé : {group_id}")
-                return {"message": f"Group {group_id} deleted successfully"}
-
-        except HTTPException:
-            raise
-        except Exception as e:
-            # VOLONTAIRE : capture large pour la gestion d'erreur du repli de transaction
-            # Journalise puis relance avec une réponse d'erreur HTTP appropriée
-            logger.exception(f"Erreur lors de la suppression du groupe {group_id}")
-            raise HTTPException(status_code=500, detail=f"Échec de la suppression du groupe : {e!s}")
+        logger.info(f"Groupe supprimé : {group_id}")
+        return {"message": f"Group {group_id} deleted successfully"}
 
     # GESTION DES MEMBRES
 
@@ -546,8 +534,6 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
 
         Contrôle d'accès : même portée que get_group (SuperAdmin : tout groupe, Admin :
         son organisme, Formateur : groupes liés à ses sessions).
-
-        TRANSACTION : enveloppé pour l'atomicité
 
         Args:
             group_id: ID MongoDB du groupe
@@ -569,51 +555,27 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
 
-        try:
-            with self.client.start_session() as session_obj, session_obj.start_transaction():
-                # Vérifie que le groupe existe et est dans la portée de current_user
-                group = self.groups_col.find_one(
-                    scoped_query,
-                    session=session_obj
-                )
-                if not group:
-                    raise HTTPException(status_code=404, detail="Groupe introuvable")
+        # Le groupe doit exister et être dans la portée de current_user
+        group = self.groups_col.find_one(scoped_query)
+        if not group:
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                # Vérifie que l'utilisateur existe
-                user = self.users_col.find_one(
-                    {"_id": user_obj_id},
-                    session=session_obj
-                )
-                # Un utilisateur d'un autre organisme est traité comme introuvable (pas de fuite)
-                if not user or not self._meme_organisme(user, group.get("organism_id")):
-                    raise HTTPException(status_code=404, detail=f"Utilisateur '{user_id}' introuvable")
+        # Un utilisateur d'un autre organisme est traité comme introuvable (pas de fuite)
+        user = self.users_col.find_one({"_id": user_obj_id})
+        if not user or not self._meme_organisme(user, group.get("organism_id")):
+            raise HTTPException(status_code=404, detail=f"Utilisateur '{user_id}' introuvable")
 
-                # Vérification d'idempotence : utilisateur déjà dans le groupe
-                if user_id_str in group.get("membres", []):
-                    logger.warning(f"Utilisateur {user_id} déjà dans le groupe {group_id} (idempotent)")
-                    return GroupDisplay(**{**group, "_id": str(group["_id"])})
+        # $addToSet est atomique et idempotent : un membre déjà présent n'est pas ajouté deux fois
+        result = self.groups_col.find_one_and_update(
+            scoped_query,
+            {"$addToSet": {"membres": user_id_str}, "$set": {"updated_at": datetime.now(timezone.utc)}},
+            return_document=True,
+        )
+        if not result:
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                # Ajoute le membre
-                result = self.groups_col.find_one_and_update(
-                    scoped_query,
-                    {
-                        "$push": {"membres": user_id_str},
-                        "$set": {"updated_at": datetime.now(timezone.utc)}
-                    },
-                    return_document=True,
-                    session=session_obj
-                )
-
-                logger.info(f"Membre ajouté au groupe : {user_id} -> {group_id}")
-                return GroupDisplay(**{**result, "_id": str(result["_id"])})
-
-        except HTTPException:
-            raise
-        except Exception as e:
-            # VOLONTAIRE : capture large pour la gestion d'erreur du repli de transaction
-            # Journalise puis relance avec une réponse d'erreur HTTP appropriée
-            logger.exception("Erreur lors de l'ajout du membre au groupe")
-            raise HTTPException(status_code=500, detail=f"Échec de l'ajout du membre : {e!s}")
+        logger.info(f"Membre ajouté au groupe : {user_id} -> {group_id}")
+        return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
     def remove_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
@@ -622,8 +584,6 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         Idempotence : si l'utilisateur n'est pas dans le groupe, renvoie l'état actuel du groupe.
 
         Contrôle d'accès : même portée que get_group.
-
-        TRANSACTION : enveloppé pour l'atomicité
 
         Args:
             group_id: ID MongoDB du groupe
@@ -645,32 +605,16 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         visibility_query = self._get_visible_group_query(current_user)
         scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
 
-        try:
-            with self.client.start_session() as session_obj, session_obj.start_transaction():
-                # Retire le membre
-                result = self.groups_col.find_one_and_update(
-                    scoped_query,
-                    {
-                        "$pull": {"membres": user_id_str},
-                        "$set": {"updated_at": datetime.now(timezone.utc)}
-                    },
-                    return_document=True,
-                    session=session_obj
-                )
+        result = self.groups_col.find_one_and_update(
+            scoped_query,
+            {"$pull": {"membres": user_id_str}, "$set": {"updated_at": datetime.now(timezone.utc)}},
+            return_document=True,
+        )
+        if not result:
+            raise HTTPException(status_code=404, detail="Groupe introuvable")
 
-                if not result:
-                    raise HTTPException(status_code=404, detail="Groupe introuvable")
-
-                logger.info(f"Membre retiré du groupe : {user_id} <- {group_id}")
-                return GroupDisplay(**{**result, "_id": str(result["_id"])})
-
-        except HTTPException:
-            raise
-        except Exception as e:
-            # VOLONTAIRE : capture large pour la gestion d'erreur du repli de transaction
-            # Journalise puis relance avec une réponse d'erreur HTTP appropriée
-            logger.exception("Erreur lors du retrait du membre du groupe")
-            raise HTTPException(status_code=500, detail=f"Échec du retrait du membre : {e!s}")
+        logger.info(f"Membre retiré du groupe : {user_id} <- {group_id}")
+        return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
     def get_members(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """

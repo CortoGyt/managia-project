@@ -1,0 +1,74 @@
+"""add_member / remove_member / delete_group : une seule écriture atomique, sans transaction."""
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+from app.services.group_service import GroupService
+from bson import ObjectId
+from fastapi import HTTPException
+
+ORG = str(ObjectId())
+GROUPE_ID = str(ObjectId())
+USER_ID = str(ObjectId())
+
+
+def _service(groupe=True, utilisateur=True):
+    svc = GroupService.__new__(GroupService)
+    svc.client = MagicMock()
+    svc.client.start_session.side_effect = AssertionError("aucune transaction attendue")
+    svc.groups_col = MagicMock()
+    svc.users_col = MagicMock()
+    svc.db = MagicMock()
+    svc._get_visible_group_query = lambda _user: {}
+    svc._verifier_groupe_sans_session = lambda _id: None
+    doc = {"_id": ObjectId(GROUPE_ID), "name": "G", "organism_id": ORG, "membres": []}
+    svc.groups_col.find_one.return_value = doc if groupe else None
+    svc.groups_col.find_one_and_update.return_value = doc if groupe else None
+    svc.users_col.find_one.return_value = {"_id": ObjectId(USER_ID), "organism_id": ORG} if utilisateur else None
+    return svc
+
+
+def test_add_member_utilise_addtoset():
+    svc = _service()
+    svc.add_member(GROUPE_ID, USER_ID)
+    mise_a_jour = svc.groups_col.find_one_and_update.call_args.args[1]
+    assert mise_a_jour["$addToSet"] == {"membres": USER_ID}
+
+
+def test_add_member_groupe_introuvable_404():
+    with pytest.raises(HTTPException) as exc:
+        _service(groupe=False).add_member(GROUPE_ID, USER_ID)
+    assert exc.value.status_code == 404
+
+
+def test_add_member_utilisateur_introuvable_404():
+    with pytest.raises(HTTPException) as exc:
+        _service(utilisateur=False).add_member(GROUPE_ID, USER_ID)
+    assert exc.value.status_code == 404
+
+
+def test_remove_member_utilise_pull():
+    svc = _service()
+    svc.remove_member(GROUPE_ID, USER_ID)
+    mise_a_jour = svc.groups_col.find_one_and_update.call_args.args[1]
+    assert mise_a_jour["$pull"] == {"membres": USER_ID}
+
+
+def test_remove_member_groupe_introuvable_404():
+    with pytest.raises(HTTPException) as exc:
+        _service(groupe=False).remove_member(GROUPE_ID, USER_ID)
+    assert exc.value.status_code == 404
+
+
+def test_delete_group_supprime():
+    svc = _service()
+    svc.groups_col.delete_one.return_value = SimpleNamespace(deleted_count=1)
+    assert "deleted" in svc.delete_group(GROUPE_ID)["message"]
+
+
+def test_delete_group_introuvable_404():
+    svc = _service(groupe=False)
+    with pytest.raises(HTTPException) as exc:
+        svc.delete_group(GROUPE_ID)
+    assert exc.value.status_code == 404
