@@ -111,83 +111,8 @@ class TestSessionManagement:
 
 
 @pytest.mark.sessions
-class TestModelRightsEndpoint:
-    """Tests de l'endpoint GET /sessions/model-rights."""
-
-    def test_get_model_rights_valid_user(self, client, login_tokens, doc_tracker, mongo_access):
-        """Vérifie que les droits sur les modèles sont correctement résolus pour un utilisateur avec des sessions qui se chevauchent."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-
-        # Récupère l'ID de l'utilisateur
-        user_doc = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        user_id = str(user_doc["_id"])
-        formateur_id = str(user_doc["_id"])
-
-        # Garantit que l'utilisateur figure dans la liste des membres du groupe
-        mongo_access.group_db.update_one(
-            {"_id": ID_GROUPE_TEST},
-            {"$addToSet": {"membres": user_id}}
-        )
-
-        # Création d'une session avec une allocation de modèles précise
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        create_payload = {
-            "session_name": "Model Rights Test Session",
-            "formateur_name": "Test Formateur",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),
-            "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": ["gpt-4o-mini", "mistral-small"]
-        }
-
-        create_res = client.post("/sessions/create_session", json=create_payload, headers=headers)
-        assert create_res.status_code in [200, 201]
-        session_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.track("sessions", session_id)
-
-        # Interroge les droits sur les modèles au moment où la session chevauche (sans fuseau horaire pour l'encodage URL)
-        query_timestamp = (start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%S")
-        response = client.get(
-            f"/sessions/model-rights?user_id={user_id}&timestamp={query_timestamp}",
-            headers=headers
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "model_ids" in data
-        assert isinstance(data["model_ids"], list)
-        # Doit inclure les modèles de la session où l'utilisateur fait partie du groupe
-        assert set(data["model_ids"]) >= {"gpt-4o-mini", "mistral-small"}
-
-    def test_get_model_rights_nonexistent_user(self, client, login_tokens):
-        """Vérifie que l'endpoint des droits sur les modèles gère correctement un utilisateur inexistant."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-
-        # Utilise un faux ObjectId inexistant
-        fake_user_id = str(ObjectId())
-
-        response = client.get(
-            f"/sessions/model-rights?user_id={fake_user_id}",
-            headers=headers
-        )
-
-        # Doit renvoyer 200 avec une liste vide (aucune session trouvée pour cet utilisateur)
-        assert response.status_code == 200
-        data = response.json()
-        assert "model_ids" in data
-        assert data["model_ids"] == []
-
-    def test_get_model_rights_no_auth(self, client):
-        """Vérifie que /model-rights renvoie 401 sans jeton d'authentification."""
-        user_id = str(ObjectId())
-
-        response = client.get(f"/sessions/model-rights?user_id={user_id}")
-
-        assert response.status_code == 401
+class TestAvailableModelsEndpoint:
+    """Tests de l'endpoint GET /sessions/available-models."""
 
     def test_available_models_grouped_response(self, client, login_tokens, doc_tracker, mongo_access):
         """Vérifie que /available-models renvoie une réponse correctement groupée pour un utilisateur authentifié avec des droits résolus."""

@@ -8,7 +8,6 @@ from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdat
 from app.services.model_rights_resolver import resolve_model_rights
 from app.services.model_service import ModelService
 from app.services.session_service import SessionService
-from bson.errors import InvalidId
 from fastapi import APIRouter, HTTPException, Query, Security, status
 
 logger = get_logger(__name__)
@@ -187,86 +186,7 @@ async def mark_session_complete(
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """Marque une session comme terminée (status = 'Terminé')"""
-    return session_service.mark_session_complete(session_id)
-
-
-@router.get("/model-rights", tags=["model-rights"])
-async def get_model_rights(
-    user_id: str = Query(..., description="User MongoDB ID"),
-    timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
-    current_user=Security(get_current_user)
-):
-    """
-    Résout les modèles IA accessibles pour un utilisateur à un horodatage donné.
-
-    D'après le résolveur de droits sur les modèles :
-    - Trouve les sessions chevauchant l'horodatage
-    - Filtre sur les sessions où l'utilisateur est membre du groupe
-    - Renvoie l'union de model_allocation des sessions correspondantes
-
-    Paramètres de requête :
-    - user_id (requis) : ID MongoDB de l'utilisateur
-    - timestamp (optionnel) : datetime ISO-8601. Par défaut, l'heure actuelle.
-
-    Returns:
-    - Liste des ID de modèles accessibles à l'utilisateur à cet horodatage
-
-    Auth :
-    - N'importe quel utilisateur authentifié peut interroger ses droits (aucun rôle spécifique requis)
-    """
-    try:
-        # Analyse l'horodatage s'il est fourni, sinon utilise l'heure actuelle
-        if timestamp:
-            # Gère le format ISO avec ou sans information de fuseau horaire
-            try:
-                ts = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
-            except ValueError:
-                ts = datetime.fromisoformat(timestamp)
-        else:
-            ts = datetime.now(timezone.utc)
-
-        # Récupère la base MongoDB depuis le connecteur
-        mongo = MongoAccess()
-        db = mongo.db  # Récupère l'objet base de données, pas le client
-
-        # Recherche l'utilisateur SUJET (pas l'appelant) dans la base
-        from bson import ObjectId
-        users_col = db["users_db"]
-        try:
-            user_obj_id = ObjectId(user_id)
-        except (InvalidId, TypeError):
-            logger.warning(f"Format de user_id invalide pour la recherche des droits sur les modèles : {user_id}")
-            subject_user = None
-        else:
-            subject_user = users_col.find_one({"_id": user_obj_id})
-
-        # Extrait les rôles et l'org_id de l'utilisateur sujet, ou None s'il est introuvable
-        subject_roles = subject_user.get("roles") if subject_user else None
-        subject_org_id = str(subject_user.get("organism_id")) if (subject_user and subject_user.get("organism_id")) else None
-
-        # Appelle resolve_model_rights avec les rôles/organisme du SUJET, pas ceux de l'appelant
-        model_ids = resolve_model_rights(
-            user_id=user_id,
-            timestamp=ts,
-            db_client=db,
-            user_roles=subject_roles,
-            user_org_id=subject_org_id
-        )
-
-        # Renvoie sous forme de liste JSON
-        return {"model_ids": sorted(model_ids)}
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Format d'horodatage invalide : {e!s}"
-        )
-    except Exception:
-        logger.exception("Erreur lors de la résolution des droits sur les modèles")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erreur interne lors de la résolution des droits sur les modèles"
-        )
+    return session_service.mark_session_complete(session_id, current_user)
 
 
 @router.get("/available-models", tags=["model-rights"])

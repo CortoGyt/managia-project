@@ -595,9 +595,12 @@ class SessionService(ServiceBase):
                 raise HTTPException(status_code=500, detail=f"Échec de la suppression de la session : {tx_error!s}")
             raise
 
-    def mark_session_complete(self, session_id: str) -> SessionDisplay:
+    def mark_session_complete(self, session_id: str, current_user) -> SessionDisplay:
         """
         Marque une session comme terminée (status = "Terminé").
+
+        Portée : SuperAdmin toutes les sessions, Admin celles de son organisme,
+        Formateur les siennes. Hors portée : 404.
 
         Idempotence : si déjà terminée, renvoie la même session.
 
@@ -605,6 +608,7 @@ class SessionService(ServiceBase):
 
         Args:
             session_id: ID MongoDB de la session
+            current_user: UserDisplay de l'appelant
 
         Returns:
             SessionDisplay mise à jour
@@ -616,7 +620,7 @@ class SessionService(ServiceBase):
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():
                 result = self.sessions_col.find_one_and_update(
-                    {"_id": obj_id},
+                    {"_id": obj_id, **self._get_visible_session_query(current_user)},
                     {
                         "$set": {
                             "status": "Terminé",
