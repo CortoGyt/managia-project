@@ -64,7 +64,10 @@ def verify_access_token(token: str) -> str:
 
 def verify_sessions_token(token: str) -> str:
     """
-    Vérifie le token de session et retourne le nom d'utilisateur.
+    Vérifie le token de session (lien d'activation ou de réinitialisation) et retourne le nom d'utilisateur.
+
+    Seul un token créé par create_session_token (revendication "session_name") est accepté :
+    un token de connexion ne permet pas de poser un mot de passe.
 
     Args:
         token (str): Le token de session à vérifier.
@@ -79,7 +82,7 @@ def verify_sessions_token(token: str) -> str:
     try:
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
         username: str = payload.get("sub")
-        if username is None:
+        if username is None or "session_name" not in payload:
             raise credentials_exception
         return username
     except JWTError:

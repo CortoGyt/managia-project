@@ -19,15 +19,11 @@ Ces tests vérifient que :
 
 from datetime import timedelta
 
-from app.auth.oauth2 import create_session_token
+from app.auth.oauth2 import create_access_token
 
 
 def _formateur_headers(email: str) -> dict:
-    token = create_session_token(
-        email=email,
-        session_name="test_formateur_scoping",
-        expires_delta=timedelta(days=1),
-    )
+    token = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {token}"}
 
 

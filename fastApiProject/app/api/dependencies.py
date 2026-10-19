@@ -116,6 +116,9 @@ async def get_current_user(
         if username is None:
             logger.warning("Jeton sans la revendication 'sub'")
             raise credentials_exception
+        if "session_name" in payload:
+            logger.warning("Jeton d'activation ou de réinitialisation refusé comme jeton de connexion")
+            raise credentials_exception
         token_data = TokenData(email=username)
     except JWTError as e:
         logger.warning(f"Jeton JWT invalide : {str(e)[:50]}")  # Tronqué pour la journalisation

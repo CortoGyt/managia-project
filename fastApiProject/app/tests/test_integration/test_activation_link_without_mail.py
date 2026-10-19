@@ -14,18 +14,14 @@ Trois endroits :
 
 from datetime import timedelta
 
-from app.auth.oauth2 import create_session_token
+from app.auth.oauth2 import create_access_token
 from app.services.mailer import DryRunMailer
 
 PREFIXE_LIEN = "/sign-up?session_token="
 
 
 def _headers(email: str) -> dict:
-    token = create_session_token(
-        email=email,
-        session_name="test_activation_link",
-        expires_delta=timedelta(days=1),
-    )
+    token = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {token}"}
 
 
