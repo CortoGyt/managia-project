@@ -5,16 +5,23 @@ import pytest
 class TestModelEndpoints:
     """Tests des endpoints /models (gestion de la configuration des modèles IA)."""
 
-    def test_get_active_models_unauthenticated(self, client):
-        """La liste des modèles actifs est publique : aucune authentification requise."""
+    def test_get_active_models_requires_auth(self, client):
+        """La liste des modèles actifs exige un compte connecté."""
         response = client.get("/models/active")
+        assert response.status_code == 401
+
+    def test_get_active_models_as_formateur(self, client, login_tokens):
+        """Un compte connecté (tous rôles) peut lire la liste des modèles actifs."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        response = client.get("/models/active", headers=headers)
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
-    def test_get_active_models_by_type(self, client):
+    def test_get_active_models_by_type(self, client, login_tokens):
         """Les modèles actifs peuvent être filtrés par type."""
+        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         for model_type in ["text", "image", "video"]:
-            response = client.get(f"/models/active/{model_type}")
+            response = client.get(f"/models/active/{model_type}", headers=headers)
             assert response.status_code == 200
             assert isinstance(response.json(), list)
 
