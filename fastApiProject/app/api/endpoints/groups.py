@@ -130,10 +130,12 @@ async def get_members(
 @router.get("/{group_id}/members/details", response_model=list)
 async def list_members_with_details(
     group_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Récupère les détails des membres d'un groupe.
+
+    Réservé à l'encadrement : un Formé n'a pas accès aux e-mails et aux rôles de ses camarades (403).
 
     Renvoie une liste d'objets membre avec :
     - id : str - ID MongoDB de l'utilisateur

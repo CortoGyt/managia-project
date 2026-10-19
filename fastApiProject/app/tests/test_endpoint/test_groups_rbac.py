@@ -444,7 +444,7 @@ class TestGroupRBACWaveA:
     def test_forme_denied_members_endpoints(self, client, mongo_access, setup_multi_org_groups):
         """
         SCÉNARIO 8 : le Formé appelle GET /groups/{group_id}/members et
-        GET /groups/{group_id}/members/details pour un groupe dont il ne fait pas partie → 404
+        GET /groups/{group_id}/members/details → 403 (route réservée à l'encadrement)
         """
         group_b_1_id = setup_multi_org_groups["group_b_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
@@ -465,9 +465,9 @@ class TestGroupRBACWaveA:
             f"obtenu {response_members.status_code} : {response_members.json()}"
         )
 
-        # Test de l'endpoint /members/details
+        # Test de l'endpoint /members/details : réservé à l'encadrement, le Formé est refusé (403)
         response_details = client.get(f"/groups/{group_b_1_id!s}/members/details", headers=headers)
-        assert response_details.status_code == 404, (
-            f"Attendu 404 pour /members/details sur un groupe non autorisé, "
+        assert response_details.status_code == 403, (
+            f"Attendu 403 pour /members/details (route interdite au Formé), "
             f"obtenu {response_details.status_code} : {response_details.json()}"
         )
