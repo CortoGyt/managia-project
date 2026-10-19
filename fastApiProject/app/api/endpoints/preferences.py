@@ -1,4 +1,3 @@
-
 from app.api.dependencies import require_roles
 from app.core.logger import get_logger
 from app.models.users_model import UserDisplay
@@ -35,17 +34,17 @@ class PreferenceUpdate(BaseModel):
 async def get_org_preferences(
     org_id: str,
     request: Request,
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère la préférence de modèles autorisés de l'organisme.
 
-    Les rôles SuperAdmin, Admin et Formateur peuvent accéder à cet endpoint.
-    L'accès est contrôlé par _ensure_org_access() : SuperAdmin sans restriction, Admin/Formateur ne peuvent lire que leur propre organisme.
+    Tous les rôles peuvent accéder à cet endpoint.
+    L'accès est contrôlé par _ensure_org_access() : SuperAdmin sans restriction, les autres rôles ne peuvent lire que leur propre organisme.
 
     Args:
         org_id: ID de l'organisme
-        current_user: Utilisateur authentifié (doit être Admin, SuperAdmin ou Formateur)
+        current_user: Utilisateur authentifié (SuperAdmin, Admin, Formateur ou Formé)
 
     Returns:
         dict: ID de l'organisme et liste des modèles autorisés
