@@ -201,7 +201,7 @@ const UsersManagementContent: React.FC = () => {
       );
 
       if (result.success && result.data) {
-        const activationPath = (result.data as any)?.activation_path as string | undefined;
+        const activationPath = (result.data as any).activation_path as string | undefined;
         setUsers([...users, result.data]);
         resetForm();
         if (activationPath) {
@@ -366,7 +366,6 @@ const UsersManagementContent: React.FC = () => {
 
       {showImportCSV && (
         <Card className="p-6 mb-8 bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 border-green-200 dark:border-green-700">
-          <h2 className="text-2xl font-bold mb-4">Importer des utilisateurs depuis un CSV</h2>
           <UserImportCSV
             organism_id={currentUser?.organism_id}
             onImportComplete={() => {
