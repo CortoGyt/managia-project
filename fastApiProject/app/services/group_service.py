@@ -184,6 +184,14 @@ class GroupService(ServiceBase):
                 detail="Vous ne pouvez créer un groupe que dans votre propre organisme",
             )
 
+    def _verifier_nom_disponible(self, organism_id, nom: str, exclure_id: ObjectId | None = None, session=None) -> None:
+        """Refuse (409) un nom de groupe déjà pris dans l'organisme, sans tenir compte de la casse."""
+        requete = {"organism_id": str(organism_id), "name": nom}
+        if exclure_id is not None:
+            requete["_id"] = {"$ne": exclure_id}
+        if self.groups_col.find_one(requete, {"_id": 1}, collation={"locale": "fr", "strength": 2}, session=session):
+            raise HTTPException(status_code=409, detail="Un groupe porte déjà ce nom dans cet organisme")
+
     def create_group(self, group_data: GroupCreate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Crée un groupe avec prise en charge des transactions (avec repli).
@@ -203,6 +211,7 @@ class GroupService(ServiceBase):
         logger.info(f"Création du groupe : {group_data.name} pour l'organisme {group_data.organism_id}")
 
         self._verifier_organisme_de_creation(group_data.organism_id, current_user)
+        nom = group_data.name.strip()
 
         def _create_group_logic(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
@@ -217,9 +226,11 @@ class GroupService(ServiceBase):
                     detail=f"Organisme '{group_data.organism_id}' introuvable"
                 )
 
+            self._verifier_nom_disponible(group_data.organism_id, nom, session=session_obj)
+
             # Crée le document du groupe
             group_doc = {
-                "name": group_data.name,
+                "name": nom,
                 "organism_id": group_data.organism_id,
                 "membres": [],
                 "created_at": datetime.now(timezone.utc),
@@ -409,13 +420,16 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
 
         # Construit le dict de mise à jour avec uniquement les champs fournis
         update_dict = {}
-        if update_data.name is not None:
-            update_dict["name"] = update_data.name
-        if update_data.membres is not None:
-            # Le groupe doit être visible, et tous les membres de son organisme
+        if update_data.name is not None or update_data.membres is not None:
+            # Le groupe doit être visible : son organisme sert aux contrôles du nom et des membres
             groupe_existant = self.groups_col.find_one(scoped_query, {"organism_id": 1})
             if not groupe_existant:
                 raise HTTPException(status_code=404, detail="Groupe introuvable")
+        if update_data.name is not None:
+            nom = update_data.name.strip()
+            self._verifier_nom_disponible(groupe_existant.get("organism_id"), nom, exclure_id=obj_id)
+            update_dict["name"] = nom
+        if update_data.membres is not None:
             update_dict["membres"] = self._valider_membres(groupe_existant.get("organism_id"), update_data.membres)
 
         if not update_dict:
