@@ -48,6 +48,7 @@ const ActiveSessions: React.FC = () => {
           setCurrentUserId(result.data.id);
           setCurrentUserRoles(result.data.roles || []);
           setCurrentUserOrgId(result.data.organism_id || null);
+          return (result.data.roles || []) as string[];
         } else {
           throw new Error("Échec du chargement de l'utilisateur courant");
         }
@@ -73,7 +74,7 @@ const ActiveSessions: React.FC = () => {
           }
         }
       } catch (err) {
-        // Aucune erreur à signaler : les organismes sont facultatifs hors SuperAdmin
+        // Aucune erreur à signaler : les organismes ne servent qu'au sélecteur du SuperAdmin
       }
     };
 
@@ -96,9 +97,12 @@ const ActiveSessions: React.FC = () => {
       }
     };
 
-    fetchCurrentUser().then(() => {
+    fetchCurrentUser().then((roles) => {
       fetchSessions();
-      fetchOrganizations();
+      // La liste des organismes est réservée au SuperAdmin (403 sinon)
+      if (roles?.includes('SuperAdmin')) {
+        fetchOrganizations();
+      }
     });
   }, [authFetch]);
 
