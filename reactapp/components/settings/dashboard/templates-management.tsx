@@ -40,6 +40,13 @@ const TemplatesManagement: React.FC = () => {
   const isSuperAdmin = user?.roles?.includes('SuperAdmin');
   const isAdmin = user?.roles?.includes('Admin');
   const canManage = isSuperAdmin || isAdmin;
+  // Un Formateur seul ne crée une session que pour lui-même (le serveur l'impose aussi)
+  const lockedFormateur = user?.roles?.includes('Formateur') && !canManage
+    ? {
+        id: user.id ?? user._id,
+        label: `${user.prenom || ''} ${user.nom || ''} (${user.email})`.trim(),
+      }
+    : undefined;
 
   // Récupère les organismes (SuperAdmin uniquement)
   useEffect(() => {
@@ -292,6 +299,7 @@ const TemplatesManagement: React.FC = () => {
                         template={cloningTemplate}
                         userOrganismId={user?.organism_id}
                         isSuperAdmin={isSuperAdmin}
+                        lockedFormateur={lockedFormateur}
                         organizations={organizations}
                         fallbackOrgId={selectedOrgId}
                         onSubmit={(cloneData) =>
@@ -367,6 +375,7 @@ interface CloneTemplateFormProps {
   template: SessionTemplate;
   userOrganismId?: string;
   isSuperAdmin?: boolean;
+  lockedFormateur?: { id: string; label: string };
   organizations?: Organization[];
   fallbackOrgId?: string;
   onSubmit: (data: CloneSessionTemplateRequest) => Promise<void>;
@@ -377,6 +386,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
   template,
   userOrganismId,
   isSuperAdmin = false,
+  lockedFormateur,
   organizations = [],
   fallbackOrgId,
   onSubmit,
@@ -390,13 +400,16 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
   const [formateurs, setFormateurs] = useState<any[]>([]);
   const [formateursLoading, setFormateursLoading] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState('');
-  const [selectedFormateurId, setSelectedFormateurId] = useState('');
+  const [selectedFormateurId, setSelectedFormateurId] = useState(lockedFormateur?.id ?? '');
   const [startTime, setStartTime] = useState('');
   const [sessionName, setSessionName] = useState(template.name || '');
   const [description, setDescription] = useState(template.description || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    // Formateur seul : il est lui-même le formateur de la session, pas de liste à charger
+    if (lockedFormateur) return;
+
     const fetchFormateurs = async () => {
       try {
         setFormateursLoading(true);
@@ -422,13 +435,13 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
     };
 
     fetchFormateurs();
-  }, [authFetch, effectiveOrgId]);
+  }, [authFetch, effectiveOrgId, lockedFormateur]);
 
   // Un groupe / formateur d'un autre organisme n'est plus valide quand l'organisme change
   useEffect(() => {
     setSelectedGroupId('');
-    setSelectedFormateurId('');
-  }, [effectiveOrgId]);
+    setSelectedFormateurId(lockedFormateur?.id ?? '');
+  }, [effectiveOrgId, lockedFormateur]);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -524,19 +537,23 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
 
       <div>
         <label className="block text-sm font-semibold mb-1">Formateur</label>
-        <select
-          value={selectedFormateurId}
-          onChange={(e) => setSelectedFormateurId(e.target.value)}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          disabled={formateursLoading}
-        >
-          <option value="">{formateursLoading ? 'Chargement...' : 'Sélectionner un formateur'}</option>
-          {formateurs.map((formateur) => (
-            <option key={formateur.id} value={formateur.id}>
-              {(formateur.prenom || '')} {(formateur.nom || '')} ({formateur.email || 'Email inconnu'})
-            </option>
-          ))}
-        </select>
+        {lockedFormateur ? (
+          <div className="w-full border rounded px-3 py-2 bg-gray-100 text-gray-700">{lockedFormateur.label}</div>
+        ) : (
+          <select
+            value={selectedFormateurId}
+            onChange={(e) => setSelectedFormateurId(e.target.value)}
+            className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
+            disabled={formateursLoading}
+          >
+            <option value="">{formateursLoading ? 'Chargement...' : 'Sélectionner un formateur'}</option>
+            {formateurs.map((formateur) => (
+              <option key={formateur.id} value={formateur.id}>
+                {(formateur.prenom || '')} {(formateur.nom || '')} ({formateur.email || 'Email inconnu'})
+              </option>
+            ))}
+          </select>
+        )}
         {errors.formateur && <p className="text-red-500 text-sm">{errors.formateur}</p>}
       </div>
 

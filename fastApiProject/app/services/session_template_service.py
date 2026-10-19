@@ -391,6 +391,14 @@ class SessionTemplateService:
                 detail="Accès refusé : seuls les rôles SuperAdmin, Admin et Formateur peuvent cloner les templates.",
             )
 
+        # Un Formateur (sans rôle Admin ni SuperAdmin) ne crée une session que pour lui-même
+        if "Formateur" in user_roles and not user_roles.intersection({"Admin", "SuperAdmin"}):
+            if str(clone_request.formateur_id) != str(current_user.id):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Un Formateur ne peut créer une session que pour lui-même.",
+                )
+
         # Étape 1 : récupérer le template avec vérification de visibilité
         template = self.get_template(template_id, current_user)
         logger.info(f"Template récupéré avec succès : {template_id}")
