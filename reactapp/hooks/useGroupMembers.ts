@@ -94,9 +94,9 @@ export function useGroupMembers(groupId: string, organismId: string) {
     isLoading: memberIdsQuery.isLoading || allUsersQuery.isLoading,
     // Inclut les erreurs d'ajout et de retrait (ex. utilisateur d'un autre organisme refusé par le serveur)
     error: memberIdsQuery.error || allUsersQuery.error || addMutation.error || removeMutation.error,
-    addMember: addMutation.mutate,
+    addMember: addMutation.mutateAsync,
     isAdding: addMutation.isLoading,
-    removeMember: removeMutation.mutate,
+    removeMember: removeMutation.mutateAsync,
     isRemoving: removeMutation.isLoading,
   };
 }
