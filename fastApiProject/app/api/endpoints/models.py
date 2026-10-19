@@ -1,4 +1,4 @@
-from app.api.dependencies import require_roles
+from app.api.dependencies import get_current_user, require_roles
 from app.core.logger import get_logger
 from app.models.model_model import ModelConfigCreate
 from app.services.model_service import ModelService
@@ -21,10 +21,10 @@ async def get_all_models(current_user=Security(require_roles("SuperAdmin", "Admi
 
 
 @router.get("/active")
-async def get_all_active_models():
+async def get_all_active_models(current_user=Security(get_current_user)):
     return model_service.get_active_models()
 
 
 @router.get("/active/{model_type}")
-async def get_active_models(model_type: str):
+async def get_active_models(model_type: str, current_user=Security(get_current_user)):
     return model_service.get_active_models_by_type(model_type)
