@@ -14,7 +14,7 @@ const SessionsPageContent = () => {
   const [activeTab, setActiveTab] = useState<"active" | "management" | "templates">("active");
 
   // Garde au niveau de la page : seuls SuperAdmin, Admin et Formateur y ont accès
-  if (!currentUser || !["SuperAdmin", "Admin", "Formateur"].includes(currentUser.roles?.[0])) {
+  if (!currentUser || !currentUser.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur"].includes(role))) {
     return null;
   }
 

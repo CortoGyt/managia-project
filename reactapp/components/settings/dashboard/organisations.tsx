@@ -5,7 +5,7 @@ import OrganisationsManagement from '@/components/settings/dashboard/organisatio
 const Organizations = () => {
   const { user: currentUser } = useUser();
 
-  if (!currentUser || !["SuperAdmin"].includes(currentUser.roles?.[0])) {
+  if (!currentUser || !currentUser.roles?.includes("SuperAdmin")) {
     return null;
   }
 

@@ -68,7 +68,7 @@ const ModelsConfig = () => {
     }
   }, [currentUser]);
 
-  if (!currentUser || !["SuperAdmin"].includes(currentUser.roles?.[0])) {
+  if (!currentUser || !currentUser.roles?.includes("SuperAdmin")) {
     return null;
   }
 

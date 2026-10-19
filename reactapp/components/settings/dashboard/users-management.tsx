@@ -131,7 +131,7 @@ const UsersManagementContent: React.FC = () => {
   }, [fetchUsers]);
 
   useEffect(() => {
-    if (currentUser?.roles?.[0] === "SuperAdmin") {
+    if (currentUser?.roles?.includes("SuperAdmin")) {
       fetchOrganismes();
     }
   }, [currentUser, fetchOrganismes]);
@@ -149,7 +149,7 @@ const UsersManagementContent: React.FC = () => {
 
   useEffect(() => {
     if (!isCreating) return;
-    if (currentUser?.roles?.[0] !== "SuperAdmin" && currentUser?.organism_id) {
+    if (!currentUser?.roles?.includes("SuperAdmin") && currentUser?.organism_id) {
       setFormData((previous) => ({ ...previous, organism_id: currentUser.organism_id || "" }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -326,7 +326,7 @@ const UsersManagementContent: React.FC = () => {
     setIsCreating(true);
   };
 
-  if (!currentUser || !["SuperAdmin", "Admin", "Formateur"].includes(currentUser.roles?.[0])) {
+  if (!currentUser || !currentUser.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur"].includes(role))) {
     return null;
   }
 
@@ -429,7 +429,7 @@ const UsersManagementContent: React.FC = () => {
                     organism_id:
                       value === "SuperAdmin"
                         ? ""
-                        : currentUser?.roles?.[0] !== "SuperAdmin"
+                        : !currentUser?.roles?.includes("SuperAdmin")
                           ? currentUser?.organism_id || formData.organism_id
                           : formData.organism_id,
                     group_id: ["Formateur", "Formé"].includes(value) ? formData.group_id : "",
@@ -442,7 +442,7 @@ const UsersManagementContent: React.FC = () => {
                 <SelectContent>
                   <SelectItem value="Formé">{libelleRole("Formé")}</SelectItem>
                   <SelectItem value="Formateur">{libelleRole("Formateur")}</SelectItem>
-                  {currentUser.roles?.[0] === "SuperAdmin" && (
+                  {currentUser.roles?.includes("SuperAdmin") && (
                     <>
                       <SelectItem value="Admin">{libelleRole("Admin")}</SelectItem>
                       <SelectItem value="SuperAdmin">{libelleRole("SuperAdmin")}</SelectItem>
@@ -454,7 +454,7 @@ const UsersManagementContent: React.FC = () => {
 
             <div>
               <label className="block text-sm font-medium mb-2">Organisme</label>
-              {currentUser.roles?.[0] === "SuperAdmin" ? (
+              {currentUser.roles?.includes("SuperAdmin") ? (
                 <Select
                   value={formData.organism_id}
                   onValueChange={(value) => setFormData({ ...formData, organism_id: value })}
@@ -478,7 +478,7 @@ const UsersManagementContent: React.FC = () => {
                   className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 />
               )}
-              {currentUser.roles?.[0] === "SuperAdmin" && !isLoadingOrganismes && organismes.length === 0 && (
+              {currentUser.roles?.includes("SuperAdmin") && !isLoadingOrganismes && organismes.length === 0 && (
                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">Aucun organisme trouvé. Créez-en un d&apos;abord.</p>
               )}
             </div>
@@ -641,7 +641,7 @@ const UsersManagementContent: React.FC = () => {
                           <SelectContent>
                             <SelectItem value="Formé">{libelleRole("Formé")}</SelectItem>
                             <SelectItem value="Formateur">{libelleRole("Formateur")}</SelectItem>
-                            {currentUser.roles?.[0] === "SuperAdmin" && (
+                            {currentUser.roles?.includes("SuperAdmin") && (
                               <>
                                 <SelectItem value="Admin">{libelleRole("Admin")}</SelectItem>
                                 <SelectItem value="SuperAdmin">{libelleRole("SuperAdmin")}</SelectItem>

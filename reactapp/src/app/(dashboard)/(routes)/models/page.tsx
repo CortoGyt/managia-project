@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState } from 'react';
 import withAuth from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';
 import { useUser } from '@/components/user/UserContext';
@@ -9,18 +8,10 @@ import ModelsConfig from '@/components/settings/dashboard/models-config';
 import ModelAllocationSettings from '@/components/settings/dashboard/model-allocation';
 
 const ModelsPageContent = () => {
-  const router = useRouter();
   const { user: currentUser } = useUser();
   const [activeTab, setActiveTab] = useState<"configuration" | "allocation">("allocation");
 
-  // Redirige les Formateurs vers le tableau de bord (permission insuffisante)
-  useEffect(() => {
-    if (currentUser && currentUser.roles?.includes('Formateur')) {
-      router.push('/dashboard');
-    }
-  }, [currentUser, router]);
-
-  if (!currentUser || !["SuperAdmin", "Admin"].includes(currentUser.roles?.[0])) {
+  if (!currentUser || !currentUser.roles?.some((role: string) => ["SuperAdmin", "Admin"].includes(role))) {
     return null;
   }
 
