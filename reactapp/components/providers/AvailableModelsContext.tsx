@@ -45,8 +45,6 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
                         pathname?.includes('/auth/') ||
                         pathname?.includes('/landing'));
 
-  console.log('[AvailableModelsProvider] Monté, pathname :', pathname);
-
   // silent=true : rechargement en arrière-plan (retour sur l'onglet). En cas d'échec, on garde la
   // dernière liste connue au lieu de la vider, pour ne pas faire disparaître les routes/pages.
   const fetchAvailableModels = useCallback(async (silent: boolean = false) => {
@@ -60,26 +58,21 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
         }
       );
 
-      console.log('[AvailableModelsContext] Résultat de la récupération :', result);
-
       if (result.success && result.data) {
-        console.log('[AvailableModelsContext] availableModels défini à :', result.data);
         setAvailableModels(result.data);
         setHasFetched(true); // Marque la récupération comme réussie
       } else {
         // Réponse en échec : on ne marque pas la récupération comme faite
         // On la traite comme un état de chargement (les routes restent affichées)
-        console.log('[AvailableModelsContext] Échec de la récupération ou aucune donnée, remise à vide');
         if (!silent) {
           setAvailableModels({});
           setHasFetched(false);
         }
       }
-    } catch (error) {
+    } catch {
       // En cas d'erreur, on ne marque pas la récupération comme faite
       // On la traite comme un état de chargement (les routes restent affichées)
       // Cela évite qu'une panne réseau passagère masque définitivement les routes
-      console.log('[AvailableModelsContext] Erreur de récupération :', error);
       if (!silent) {
         setAvailableModels({});
         setHasFetched(false);
@@ -92,10 +85,8 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
   useEffect(() => {
     // Ne charge rien sur les pages d'authentification (même principe que UserContext)
     // Ces pages n'ont pas besoin des modèles disponibles et provoqueraient des erreurs 401
-    console.log('[AvailableModelsContext] useEffect déclenché, pathname :', pathname, 'isAuthPage :', isAuthPage);
 
     if (!isAuthPage) {
-      console.log('[AvailableModelsContext] Appel de fetchAvailableModels()');
       fetchAvailableModels();
     } else {
       // Sur les pages d'authentification, on termine simplement le chargement avec une liste vide

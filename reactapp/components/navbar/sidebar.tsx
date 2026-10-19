@@ -129,17 +129,11 @@ const Sidebar = () => {
     const handleDownloadClick = () => setIsModalOpen(true);
     const handleCloseModal = () => setIsModalOpen(false);
 
-    // DIAGNOSTIC : trace les valeurs du contexte à chaque rendu
-    console.log('[Sidebar] modèles disponibles :', availableModels, 'hasFetched :', hasFetched);
-
     useEffect(() => {
         setMounted(true);
     }, []);
 
     if (!mounted) return null;
-
-    // DIAGNOSTIC : trace l'objet utilisateur pour vérifier le contournement du SuperAdmin
-    console.log('[Sidebar] utilisateur :', user, 'rôles :', user?.roles);
 
     // Filtre les routes selon le rôle de l'utilisateur
     const visibleRoutes = routes.filter(route => {
@@ -155,17 +149,14 @@ const Sidebar = () => {
         if (route.requiredModelType) {
             // Le SuperAdmin voit toujours ces liens, sans contrôle du type de modèle
             if (user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin')) {
-                console.log(`  [${route.label}] SuperAdmin : contrôle du type de modèle ignoré`);
                 return true;
             }
             // Si la récupération n'a pas encore réussi (chargement ou erreur), affiche la route
             if (!hasFetched) {
-                console.log(`  [${route.label}] hasFetched=false : route affichée (état de chargement)`);
                 return true;
             }
             // Après une récupération réussie, n'affiche que si ce type de modèle est disponible
             const isAvailable = route.requiredModelType in availableModels;
-            console.log(`  [${route.label}] nécessite '${route.requiredModelType}', disponible=${isAvailable}, clés de availableModels :`, Object.keys(availableModels));
             return isAvailable;
         }
 
