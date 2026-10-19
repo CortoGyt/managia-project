@@ -199,7 +199,7 @@ def global_template(template_service, superadmin_user, doc_tracker):
 
 
 @pytest.fixture
-def group_with_formateur(group_service, org_id, formateur_user, doc_tracker):
+def group_with_formateur(group_service, org_id, formateur_user, admin_user, doc_tracker):
     """Crée un groupe avec le formateur comme membre"""
     group_data = GroupCreate(
         name="Test Group for Clone",
@@ -208,6 +208,7 @@ def group_with_formateur(group_service, org_id, formateur_user, doc_tracker):
     )
     group = group_service.create_group(group_data)
     doc_tracker.track("group", group.id)
+    group_service.add_member(str(group.id), str(formateur_user.id), admin_user)
     return group
 
 
