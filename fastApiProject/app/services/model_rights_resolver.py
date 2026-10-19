@@ -156,6 +156,12 @@ def resolve_model_rights(
         logger.info(f"DEBUG : chemin appartenance à un groupe pour l'utilisateur {user_id}")
 
         for session in overlapping_sessions:
+            # Le formateur d'une session a ses droits, même s'il n'est pas membre du groupe
+            if str(session.get("formateur_id")) == user_id:
+                logger.info(f"  [OK] Utilisateur {user_id} formateur de la session {session.get('session_name')}")
+                user_accessible_sessions.append(session)
+                continue
+
             group_id = session.get("group_id")
             logger.info(f"DEBUG : vérification du groupe pour la session {session.get('session_name')}, group_id={group_id}")
             if not group_id:
