@@ -10,6 +10,7 @@ from app.models.consommation_model import (
 )
 from app.models.reglages_model import ReglagesEffectifs
 from app.services.reglages_service import ReglagesService
+from app.utils.groupes_utils import filtre_groupes_du_formateur
 from app.utils.monnaie_utils import MICROS_PAR_UNITE, prix_en_micro_euros
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -98,9 +99,9 @@ class UsageCRUD(BaseCRUD):
         return result
 
     def _groupes_du_formateur(self, email: str) -> list[dict]:
-        """Groupes dont le Formateur est membre (group_db.membres), limités à son organisme.
+        """Groupes du Formateur (membre ou formateur d'une session), limités à son organisme.
 
-        C'est la même règle que la gestion des utilisateurs (get_accessible_users, _shares_group_with).
+        C'est la même règle que la visibilité des groupes et des utilisateurs (get_accessible_users).
         Sans compte trouvé ou sans organisme, aucun groupe : un périmètre qu'on ne sait pas borner reste vide.
         """
         utilisateur = self.db.users_db.find_one({"email": email}, {"_id": 1, "organism_id": 1})
@@ -108,7 +109,8 @@ class UsageCRUD(BaseCRUD):
             return []
         organisme = str(utilisateur["organism_id"])
         groupes = []
-        for groupe in self.db.group_db.find({"membres": str(utilisateur["_id"])}):
+        filtre = filtre_groupes_du_formateur(self.db.sessions_db, str(utilisateur["_id"]))
+        for groupe in self.db.group_db.find(filtre):
             if str(groupe.get("organism_id")) == organisme:
                 groupes.append(groupe)
         return groupes

@@ -4,6 +4,7 @@ from app.core.logger import get_logger
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.models.users_model import UserDisplay
 from app.services.base import ServiceBase
+from app.utils.groupes_utils import filtre_groupes_du_formateur
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException
@@ -63,23 +64,11 @@ class GroupService(ServiceBase):
             return {"organism_id": org_id}
 
         if "Formateur" in roles:
-            logger.debug("  → Formateur : filtre sur les groupes liés à ses sessions (En cours ou Terminé)")
+            logger.debug("  → Formateur : groupes dont il est membre ou liés à ses sessions")
             if not user_id:
                 logger.warning("  → Formateur sans identifiant utilisateur, accès refusé")
                 return {"_id": {"$exists": False}}
-            group_ids = self._get_formateur_group_ids(user_id)
-            if not group_ids:
-                logger.debug("  → Formateur sans session, accès refusé")
-                return {"_id": {"$exists": False}}
-            obj_ids = []
-            for group_id in group_ids:
-                try:
-                    obj_ids.append(ObjectId(group_id))
-                except (InvalidId, TypeError):
-                    logger.warning(f"  → group_id invalide trouvé dans les données de session : {group_id}")
-            if not obj_ids:
-                return {"_id": {"$exists": False}}
-            return {"_id": {"$in": obj_ids}}
+            return filtre_groupes_du_formateur(self.db.sessions_db, user_id)
 
         if "Formé" in roles:
             logger.debug("  → Formé : filtre sur l'appartenance au groupe (utilisateur dans la liste membres)")
@@ -90,20 +79,6 @@ class GroupService(ServiceBase):
 
         logger.warning(f"  → Rôles inconnus : {roles}, accès refusé (résultat vide)")
         return {"_id": {"$exists": False}}
-
-    def _get_formateur_group_ids(self, formateur_id: str) -> list[str]:
-        """
-        Renvoie les valeurs distinctes de group_id liées aux sessions de ce Formateur.
-        L'accès est permanent quel que soit le statut de la session (En cours ou Terminé) :
-        décision produit confirmée.
-        """
-        sessions = self.db.sessions_db.find({"formateur_id": formateur_id}, {"group_id": 1})
-        group_ids = []
-        for session in sessions:
-            group_id = session.get("group_id")
-            if group_id and group_id not in group_ids:
-                group_ids.append(group_id)
-        return group_ids
 
     def _scoped_id_query(self, obj_id: ObjectId, visibility_query: dict) -> dict:
         """

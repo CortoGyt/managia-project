@@ -15,6 +15,7 @@ from app.services.base import ServiceBase
 from app.services.mail_service import build_activation_path, is_mail_enabled
 from app.services.mailer import DryRunMailer
 from app.services.organisme_service import OrganismeService
+from app.utils.groupes_utils import filtre_groupes_du_formateur
 from app.utils.id_utils import to_object_id
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -144,8 +145,8 @@ class UserService(ServiceBase):
 
     def _utilisateurs_du_formateur(self, current_user_obj: dict, all_users: list[dict]) -> list[dict]:
         """
-        Utilisateurs visibles par un Formateur : lui-même et les membres de TOUS les groupes
-        dont il est membre (hors SuperAdmin et Admin, hors autres organismes).
+        Utilisateurs visibles par un Formateur : lui-même et les membres de TOUS ses groupes,
+        qu'il en soit membre ou formateur d'une session (hors SuperAdmin et Admin, hors autres organismes).
 
         Un Formateur sans groupe ne voit que lui-même (pas d'erreur).
         """
@@ -154,7 +155,8 @@ class UserService(ServiceBase):
         organisme = str(organisme) if organisme else None
 
         visibles = {formateur_id}
-        for groupe in self.get_collection("group_db").find({"membres": formateur_id}):
+        filtre_groupes = filtre_groupes_du_formateur(self.get_collection("sessions_db"), formateur_id)
+        for groupe in self.get_collection("group_db").find(filtre_groupes):
             visibles.update(str(m) for m in groupe.get("membres", []))
 
         filtered = []

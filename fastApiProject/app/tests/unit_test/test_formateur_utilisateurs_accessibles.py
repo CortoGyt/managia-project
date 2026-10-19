@@ -13,17 +13,27 @@ class FausseCollectionGroupes:
         self.groupes = groupes
 
     def find(self, filtre):
-        voulu = filtre["membres"]
-        return [g for g in self.groupes if voulu in g["membres"]]
+        voulu = filtre["$or"][0]["membres"]
+        ids_sessions = filtre["$or"][1]["_id"]["$in"]
+        return [g for g in self.groupes if voulu in g["membres"] or g.get("_id") in ids_sessions]
+
+
+class FausseCollectionSessions:
+    def __init__(self, sessions):
+        self.sessions = sessions
+
+    def find(self, filtre, projection=None):
+        return [s for s in self.sessions if s["formateur_id"] == filtre["formateur_id"]]
 
 
 def _utilisateur(roles, organism_id=ORG_A):
     return {"_id": ObjectId(), "roles": roles, "organism_id": organism_id}
 
 
-def _service(groupes):
+def _service(groupes, sessions=()):
     svc = UserService.__new__(UserService)
-    svc.get_collection = lambda nom: FausseCollectionGroupes(groupes)
+    collections = {"group_db": FausseCollectionGroupes(groupes), "sessions_db": FausseCollectionSessions(sessions)}
+    svc.get_collection = collections.__getitem__
     return svc
 
 
@@ -90,3 +100,15 @@ def test_formateur_sans_organisme_ne_voit_que_lui_meme():
         formateur, [formateur, formé]
     )
     assert _ids(resultat) == _ids([formateur])
+
+
+def test_membres_du_groupe_d_une_session_du_formateur(formateur):
+    formé, autre = _utilisateur(["Formé"]), _utilisateur(["Formé"])
+    groupe_id = ObjectId()
+    groupes = [
+        {"_id": groupe_id, "membres": [str(formé["_id"])]},
+        {"_id": ObjectId(), "membres": [str(autre["_id"])]},
+    ]
+    sessions = [{"formateur_id": str(formateur["_id"]), "group_id": str(groupe_id)}]
+    resultat = _service(groupes, sessions)._utilisateurs_du_formateur(formateur, [formateur, formé, autre])
+    assert _ids(resultat) == _ids([formateur, formé])
