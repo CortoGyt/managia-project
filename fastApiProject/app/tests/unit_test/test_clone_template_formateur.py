@@ -24,6 +24,12 @@ def _service():
         raise SuiteAtteinte
 
     svc.get_template = get_template
+    # groupe toujours visible : ce fichier ne teste que le choix du formateur
+    svc.session_service = SimpleNamespace(
+        groups_col=SimpleNamespace(find_one=lambda *_a, **_k: {"_id": 1}),
+        sessions_col=SimpleNamespace(find=lambda *_a, **_k: iter(())),
+        _parse_id=lambda raw, _label: ObjectId(raw),
+    )
     return svc
 
 

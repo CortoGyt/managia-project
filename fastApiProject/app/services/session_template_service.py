@@ -11,6 +11,7 @@ from app.models.session_template_model import (
     SessionTemplateUpdate,
 )
 from app.services.session_service import SessionService
+from app.utils.groupes_utils import filtre_groupes_du_formateur
 from fastapi import HTTPException, status
 
 logger = get_logger(__name__)
@@ -398,6 +399,20 @@ class SessionTemplateService:
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Un Formateur ne peut créer une session que pour lui-même.",
                 )
+
+            # ... et uniquement pour un groupe qu'il voit (membre ou via l'une de ses sessions)
+            sessions = self.session_service
+            groupe = sessions.groups_col.find_one(
+                {
+                    "$and": [
+                        {"_id": sessions._parse_id(clone_request.group_id, "group_id")},
+                        filtre_groupes_du_formateur(sessions.sessions_col, str(current_user.id)),
+                    ]
+                },
+                {"_id": 1},
+            )
+            if not groupe:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Groupe introuvable")
 
         # Étape 1 : récupérer le template avec vérification de visibilité
         template = self.get_template(template_id, current_user)
