@@ -194,34 +194,7 @@ async def health():
         }
     except Exception as e:  # noqa: BLE001
         logger.error(f"Échec de la vérification de santé : {e}")
-        return {
-            "status": "unhealthy",
-            "error": str(e)
-        }
-
-@app.post("/init/superadmin")
-async def init_superadmin():
-    """
-    Initialise l'utilisateur superadmin (idempotent - crée uniquement s'il n'existe pas).
-    À appeler une seule fois pour amorcer la base de données avec les identifiants superadmin.
-    Utilise SUPERADMIN_EMAIL et SUPERADMIN_PASSWORD définis dans l'environnement.
-
-    Returns:
-        dict : statut de la création du superadmin
-    """
-    try:
-        mongo_access.create_superadmin()
-        return {
-            "status": "success",
-            "message": "Superadmin initialisé avec succès",
-            "email": os.getenv("SUPERADMIN_EMAIL")
-        }
-    except Exception as e:  # noqa: BLE001
-        logger.error(f"Échec de l'initialisation du superadmin : {e}")
-        return {
-            "status": "error",
-            "message": str(e)
-        }
+        return JSONResponse(status_code=503, content={"status": "unhealthy"})
 
 # --- Génération du schéma OpenAPI ---
 try:
