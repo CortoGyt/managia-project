@@ -49,6 +49,15 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
   // Charge les modèles IA disponibles pour le mode Comparaison.
+  //
+  // AVANT ce fix : cette liste venait de /models/active/text (tous les modèles actifs,
+  // sans filtre) puis était filtrée côté client uniquement par les préférences au niveau
+  // ORGANISME (useOrgPreferences). Un Formé/Formateur pouvait donc voir et sélectionner,
+  // en mode Comparaison, des modèles autorisés pour son organisme mais PAS alloués à sa
+  // session en cours — contrairement à la page Conversation normale, qui filtre déjà par
+  // allocation de session via useAvailableModels()/sessions/available-models. Résultat :
+  // sélection possible dans l'UI, puis 403 de /prompts/compare (validate_model_rights),
+  // sans que l'utilisateur comprenne pourquoi. Fix : même source que la page Conversation.
   useEffect(() => {
     const loadModels = async () => {
       try {
@@ -151,7 +160,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               </SelectTrigger>
               <SelectContent>
                 {availableModels.map((m) => (
-                  <SelectItem key={m.model_id} value={String(m.model_id)}>
+                  <SelectItem key={m.model_id} value={String(m.model_id)} disabled={String(m.model_id) === model2}>
                     {m.display_name || m.name}
                   </SelectItem>
                 ))}
@@ -171,7 +180,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               </SelectTrigger>
               <SelectContent>
                 {availableModels.map((m) => (
-                  <SelectItem key={m.model_id} value={String(m.model_id)}>
+                  <SelectItem key={m.model_id} value={String(m.model_id)} disabled={String(m.model_id) === model1}>
                     {m.display_name || m.name}
                   </SelectItem>
                 ))}
