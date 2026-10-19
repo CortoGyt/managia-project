@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useGroupMembers } from '@/hooks/useGroupMembers';
 import { useUser } from '@/components/user/UserContext';
 import { libelleRole } from '@/lib/roles';
@@ -26,6 +26,15 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Efface le message de succès après 4 secondes
+  useEffect(() => {
+    if (successMessage) {
+      const timeout = setTimeout(() => setSuccessMessage(null), 4000);
+      return () => clearTimeout(timeout);
+    }
+  }, [successMessage]);
 
   // Vérifie si l'utilisateur courant peut gérer les membres
   const canManageMembers =
@@ -49,6 +58,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
     if (window.confirm(`Retirer « ${userName} » de ce groupe ?`)) {
       try {
         await removeMember(userId);
+        setSuccessMessage(`« ${userName} » retiré du groupe.`);
       } catch (err) {
       }
     }
@@ -80,6 +90,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
       try {
         await Promise.all(Array.from(selectedMembers).map((memberId) => removeMember(memberId)));
         setSelectedMembers(new Set());
+        setSuccessMessage(`${count} membre${count > 1 ? 's' : ''} retiré${count > 1 ? 's' : ''} du groupe.`);
       } catch (err) {
         // Erreur gérée par le composant
       } finally {
@@ -89,9 +100,11 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
   };
 
   const handleAddMember = async (userId: string) => {
+    const ajoute = addableUsers.find((u) => u.id === userId);
     try {
       await addMember(userId);
       setSearchQuery(''); // Efface la recherche après l'ajout
+      setSuccessMessage(ajoute ? `${ajoute.firstName} ${ajoute.lastName} ajouté au groupe.`.trim() : 'Membre ajouté au groupe.');
     } catch (err) {
       // Erreur d'ajout d'un membre : gérée par l'état d'erreur du parent
     }
@@ -110,6 +123,12 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
       {errorMessage && (
         <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded text-red-800 dark:text-red-300 text-sm">
           {errorMessage}
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="mb-4 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900 rounded text-green-800 dark:text-green-300 text-sm">
+          {successMessage}
         </div>
       )}
 
