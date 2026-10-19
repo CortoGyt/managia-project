@@ -184,14 +184,32 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     def _extract_org_id(self, request: Request) -> str | None:
         """
         Extrait org_id (par ordre de priorité) depuis :
-        1. L'en-tête X-Organism-ID
-        2. Le paramètre de requête org_id
-        3. Le chemin de l'URL (pour les routes /organismes/{org_id}/...)
-        4. Le jeton JWT (champ organism_id de l'utilisateur)
+        1. L'organisme du compte authentifié (jeton JWT) : jamais remplacé par une valeur du client
+        2. L'en-tête X-Organism-ID
+        3. Le paramètre de requête org_id
+        4. Le chemin de l'URL (pour les routes /organismes/{org_id}/...)
+
+        Les points 2 à 4 ne servent que si le compte n'a pas d'organisme. Sinon un utilisateur pourrait
+        se faire passer pour un autre organisme et contourner la liste de modèles autorisés du sien.
 
         Renvoie org_id sous forme de chaîne, ou None.
         """
-        # Essaie d'abord l'en-tête
+        # Organisme du compte : prioritaire
+        try:
+            email = self._extract_user_email_from_jwt(request)
+            if email:
+                from app.crud.users_crud import UserCRUD
+                user_crud = UserCRUD()
+                user = user_crud.get_user_by_email(email=email)
+                if user and user.get("organism_id"):
+                    org_id = str(user.get("organism_id"))
+                    logger.info(f"  - org_id depuis user.organism_id du JWT : {org_id}")
+                    return org_id
+        except Exception as e:  # noqa: BLE001
+            # INTENTIONNEL : dégradation gracieuse, repli sur les valeurs de la requête si la recherche échoue
+            logger.debug(f"Impossible d'extraire org_id depuis le JWT : {e}")
+
+        # Compte sans organisme : essaie l'en-tête
         org_id = request.headers.get("X-Organism-ID")
         if org_id:
             logger.info(f"  - org_id depuis l'en-tête : {org_id}")
@@ -210,21 +228,5 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             org_id = match.group(1)
             logger.info(f"  - org_id depuis le chemin de l'URL : {org_id}")
             return org_id
-
-        # Essaie le jeton JWT (organism_id de l'utilisateur)
-        try:
-            email = self._extract_user_email_from_jwt(request)
-            if email:
-                from app.crud.users_crud import UserCRUD
-                user_crud = UserCRUD()
-                user = user_crud.get_user_by_email(email=email)
-                if user and user.get("organism_id"):
-                    org_id = str(user.get("organism_id"))
-                    logger.info(f"  - org_id depuis user.organism_id du JWT : {org_id}")
-                    return org_id
-        except Exception as e:  # noqa: BLE001
-            # INTENTIONNEL : dégradation gracieuse, repli sur None en cas d'échec de recherche de l'utilisateur via le JWT
-            # Gère avec souplesse toute erreur pendant le traitement du jeton JWT
-            logger.debug(f"Impossible d'extraire org_id depuis le JWT : {e}")
 
         return None
