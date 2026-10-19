@@ -80,6 +80,9 @@ async def create_comparison(
     current_user = Security(require_roles(*ALLOWED_ROLES)),
     _ = Security(check_budget)
 ):
+    if model_id_1 == model_id_2:
+        raise HTTPException(status_code=400, detail="Choisissez deux modèles différents pour comparer")
+
     # Vérifie que le modèle est autorisé (niveau organisme)
     validate_model_allowed(request, model_id_1)
     validate_model_allowed(request, model_id_2)
