@@ -4,7 +4,12 @@ import os
 from datetime import datetime, timezone
 
 import pandas as pd
-from app.core.constants import CSV_REQUIRED_COLUMNS, EMAIL_REGEX, MAX_FILE_SIZE_BYTES
+from app.core.constants import (
+    CSV_REQUIRED_COLUMNS,
+    EMAIL_REGEX,
+    MAX_FILE_SIZE_BYTES,
+    MAX_FILE_SIZE_MB,
+)
 from app.core.error_handler import log_file_operation
 from app.core.exceptions import (
     DatabaseException,
@@ -255,10 +260,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
     def _validate_file_size(self, filename: str, content: bytes) -> None:
         if len(content) > MAX_FILE_SIZE_BYTES:
             log_file_operation("upload", filename, size=len(content), error="file_too_large")
-            raise InvalidFileException(
-                f"File size exceeds maximum allowed ({MAX_FILE_SIZE_BYTES / 1024 / 1024:.1f}MB)",
-                log_details=f"File too large: {len(content)} bytes",
-            )
+            raise InvalidFileException(f"Fichier trop volumineux (maximum {MAX_FILE_SIZE_MB} Mo)")
 
 
     def _parse_csv(self, filename: str, content: bytes) -> pd.DataFrame:
