@@ -220,14 +220,15 @@ def require_roles(*roles: str):
 
 def validate_model_allowed(request: Request, model_id: str) -> None:
     """
-    Vérifie que le modèle demandé figure dans la liste des modèles autorisés de l'organisme.
+    Vérifie que le modèle demandé figure dans la liste des modèles autorisés de l'organisme
+    et qu'il n'est pas désactivé.
 
     Args:
         request (Request): Objet requête FastAPI avec state.allowed_models
         model_id (str): L'ID du modèle à valider
 
     Raises:
-        HTTPException: 403 si le modèle n'est pas dans allowed_models
+        HTTPException: 403 si le modèle n'est pas dans allowed_models ou s'il est désactivé
     """
     from app.core.config import load_model_config
 
@@ -296,6 +297,15 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Le modèle '{model_id}' n'est pas autorisé",
+        )
+
+    # Un modèle désactivé par le SuperAdmin est refusé même s'il figure dans les modèles autorisés
+    model = request.app.state.model_crud.get_model_by_id(model_id)
+    if not model or not model.get("is_active", False):
+        logger.error(f"[ERREUR] [validate_model_allowed] Le modèle '{model_id}' est désactivé ou inconnu")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Le modèle '{model_id}' est désactivé",
         )
 
     logger.info(f"[OK] [validate_model_allowed] Le modèle '{model_id}' EST autorisé")
