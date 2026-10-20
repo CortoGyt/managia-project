@@ -36,6 +36,18 @@ class JSONFormatter(logging.Formatter):
         return json.dumps(log_data)
 
 
+class ConsoleFormatter(logging.Formatter):
+    """Formateur console : un message = une ligne.
+
+    Les retours à la ligne présents dans le message (valeur saisie par un utilisateur, par exemple
+    un identifiant de connexion) sont échappés pour empêcher de forger de fausses lignes de journal.
+    La trace d'une exception, ajoutée après le message, reste sur plusieurs lignes.
+    """
+
+    def formatMessage(self, record: logging.LogRecord) -> str:
+        return super().formatMessage(record).replace("\r", "\\r").replace("\n", "\\n")
+
+
 def get_logger(name: str) -> logging.Logger:
     """Renvoie une instance de logger configurée."""
     logger = logging.getLogger(name)
@@ -59,7 +71,7 @@ def get_logger(name: str) -> logging.Logger:
             return True
 
     console_handler.addFilter(RequestIdFilter())
-    console_formatter = logging.Formatter(
+    console_formatter = ConsoleFormatter(
         '%(asctime)s [%(request_id)s] - %(name)s - %(levelname)s - %(message)s'
     )
     console_handler.setFormatter(console_formatter)
