@@ -79,8 +79,8 @@ def resolve_model_rights(
     Résolveur de droits par union : allocation cumulée des modèles sur les sessions qui se chevauchent.
 
     Déroulement :
-    1. Récupère toutes les sessions depuis la base (aucun filtre pour l'instant)
-    2. Applique la logique pure de chevauchement pour trouver les sessions concernées
+    1. Récupère depuis la base les sessions en cours à l'horodatage (filtre sur start_time et end_time)
+    2. Applique la logique pure de chevauchement sur ces sessions (même règle, vérification finale)
     3. Filtre les sessions chevauchantes selon le rôle de l'utilisateur :
        - Admin/SuperAdmin : filtre par organization_id (contourne l'appartenance au groupe)
        - Formé/Formateur (ou aucun rôle) : filtre par appartenance au groupe
@@ -109,12 +109,10 @@ def resolve_model_rights(
     sessions_col = db_client[sessions_col_name]
     groups_col = db_client[groups_col_name]
 
-    # Étape 1 : récupère toutes les sessions
+    # Étape 1 : récupère uniquement les sessions en cours à cet horodatage (start_time <= timestamp < end_time)
     try:
-        all_sessions = list(sessions_col.find({}))
-        logger.info(f"DEBUG : {len(all_sessions)} session(s) au total récupérée(s)")
-        for s in all_sessions:
-            logger.info(f"  - {s.get('session_name')} : {s.get('start_time')} à {s.get('end_time')}")
+        all_sessions = list(sessions_col.find({"start_time": {"$lte": timestamp}, "end_time": {"$gt": timestamp}}))
+        logger.info(f"DEBUG : {len(all_sessions)} session(s) en cours récupérée(s)")
     except Exception:
         logger.exception("Erreur lors de la récupération des sessions pour la résolution des droits")
         raise
