@@ -160,8 +160,8 @@ const ModelAllocationSettings: React.FC = () => {
   useEffect(() => {
     const initializeComponent = async () => {
       try {
-        // Récupère l'identifiant de l'organisme depuis le contexte utilisateur ou les en-têtes
-        const currentOrgId = currentUser?.organism_id || localStorage.getItem("org_id");
+        // Récupère l'identifiant de l'organisme depuis le contexte utilisateur
+        const currentOrgId = currentUser?.organism_id;
         const isSuperAdmin = currentUser?.roles?.includes("SuperAdmin");
 
         // Pour le SuperAdmin : charge tous les organismes
