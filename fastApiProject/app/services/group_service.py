@@ -242,7 +242,7 @@ class GroupService(ServiceBase):
                 if isinstance(tx_error, HTTPException):
                     raise
                 logger.exception("Erreur lors de la création du groupe")
-                raise HTTPException(status_code=500, detail=f"Échec de la création du groupe : {tx_error!s}")
+                raise HTTPException(status_code=500, detail="Échec de la création du groupe")
 
     def add_group(self, organism_id: str, name: str) -> GroupDisplay:
         """

@@ -248,15 +248,15 @@ class SessionService(ServiceBase):
                     raise ve.to_http_exception()
                 except HTTPException:
                     raise
-                except PyMongoError as e:
+                except PyMongoError:
                     logger.exception("Erreur lors de la création de la session (sans transaction)")
-                    raise HTTPException(status_code=500, detail=f"Échec de la création de la session : {e!s}")
+                    raise HTTPException(status_code=500, detail="Échec de la création de la session")
             else:
                 # Relance l'exception s'il ne s'agit pas d'une erreur de transaction
                 if isinstance(tx_error, HTTPException):
                     raise
                 logger.exception("Erreur lors de la création de la session")
-            raise HTTPException(status_code=500, detail=f"Échec de la création de la session : {tx_error!s}")
+            raise HTTPException(status_code=500, detail="Échec de la création de la session")
 
     def _get_visible_session_query(self, current_user) -> dict:
         """
@@ -592,7 +592,7 @@ class SessionService(ServiceBase):
                 return _delete_session_logic()
             if isinstance(tx_error, PyMongoError):
                 logger.exception(f"Erreur lors de la suppression de la session {session_id}")
-                raise HTTPException(status_code=500, detail=f"Échec de la suppression de la session : {tx_error!s}")
+                raise HTTPException(status_code=500, detail="Échec de la suppression de la session")
             raise
 
     def mark_session_complete(self, session_id: str, current_user) -> SessionDisplay:
@@ -639,6 +639,6 @@ class SessionService(ServiceBase):
 
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la clôture de la session {session_id}")
-            raise HTTPException(status_code=500, detail=f"Échec de la clôture de la session : {e!s}")
+            raise HTTPException(status_code=500, detail="Échec de la clôture de la session")

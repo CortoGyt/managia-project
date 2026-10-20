@@ -65,9 +65,9 @@ class OrganismeService(ServiceBase):
                 status_code=409,
                 detail=f"Le code d'organisation '{org_data.get('org_code')}' est déjà utilisé, veuillez en choisir un autre."
             )
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception("Erreur lors de la création de l'organisme")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def get_organisme(self, org_id: str) -> dict | None:
         """
@@ -83,9 +83,9 @@ class OrganismeService(ServiceBase):
             return self.crud.get_organisme(org_id)
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la récupération de l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def list_organismes(self) -> list[dict]:
         """
@@ -98,9 +98,9 @@ class OrganismeService(ServiceBase):
             return self.crud.list_organismes()
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception("Erreur lors du listage des organismes")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict | None:
         """
@@ -126,9 +126,9 @@ class OrganismeService(ServiceBase):
             return self.crud.update_organisme(org_id, update_data)
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la mise à jour de l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def delete_organisme(self, org_id: str) -> dict:
         """
@@ -184,9 +184,9 @@ class OrganismeService(ServiceBase):
             return self.crud.delete_organisme(org_id)
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la suppression de l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def search_organismes(self, query: str) -> list[dict]:
         """
@@ -202,9 +202,9 @@ class OrganismeService(ServiceBase):
             return self.crud.search_organismes(query)
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception("Erreur lors de la recherche d'organismes")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def _link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
         """
@@ -255,9 +255,9 @@ class OrganismeService(ServiceBase):
             raise
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la liaison de l'administrateur {admin_user_id} à l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def _create_and_link_new_admin(self, org_id: str, admin_data: AdminAssignmentCreate) -> dict:
         """
@@ -314,9 +314,9 @@ class OrganismeService(ServiceBase):
             raise
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la création et de la liaison de l'administrateur à l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def _validate_last_admin_protection(self, org_id: str, admin_id_to_remove: str) -> bool:
         """
@@ -350,9 +350,9 @@ class OrganismeService(ServiceBase):
             raise
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la vérification de la protection admin pour l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def add_admin_to_org(self, org_id: str, admin_user_id: str) -> dict:
         """
@@ -377,7 +377,7 @@ class OrganismeService(ServiceBase):
             if isinstance(e, ValueError):
                 raise
             logger.exception("Erreur lors de l'ajout de l'administrateur à l'organisme")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
         """
@@ -446,9 +446,9 @@ class OrganismeService(ServiceBase):
             raise
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors du retrait de l'administrateur de l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def transfer_primary_admin(self, org_id: str, new_primary_admin_id: str) -> dict:
         """
@@ -484,9 +484,9 @@ class OrganismeService(ServiceBase):
             raise
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors du transfert de l'administrateur principal pour l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def get_org_admins(self, org_id: str) -> list[dict]:
         try:
@@ -515,9 +515,9 @@ class OrganismeService(ServiceBase):
             raise
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception(f"Erreur lors de la récupération des administrateurs de l'organisme {org_id}")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
     def list_eligible_admins(self) -> list[dict]:
         try:
@@ -532,9 +532,9 @@ class OrganismeService(ServiceBase):
             return eligible
         except HTTPException:
             raise
-        except PyMongoError as e:
+        except PyMongoError:
             logger.exception("Erreur lors de la récupération des administrateurs éligibles")
-            raise HTTPException(status_code=500, detail=f"Erreur de base de données : {e}")
+            raise HTTPException(status_code=500, detail="Erreur de base de données")
 
 
 # Instance singleton
