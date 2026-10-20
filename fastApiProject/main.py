@@ -34,6 +34,7 @@ from app.api.endpoints import (
 from app.api.endpoints.video import video_service
 from app.api.middleware import PreferenceMiddleware
 from app.connector.connectorBDD import MongoAccess
+from app.core.config import settings
 from app.core.error_handler import app_exception_handler, validation_exception_handler
 from app.core.exceptions import AppException
 from app.core.logger import get_logger, request_id_var
@@ -98,8 +99,8 @@ app = FastAPI(
     version="1.0.0",
     description="API pour AI Education Suite",
     root_path="/api",
-    openapi_url="/openapi.json",
-    docs_url="/docs",
+    openapi_url=None if settings.APP_ENV == "prod" else "/openapi.json",
+    docs_url=None if settings.APP_ENV == "prod" else "/docs",
     lifespan=lifespan,
 )
 
