@@ -31,7 +31,7 @@ const ActiveSessions: React.FC = () => {
   const [currentUserOrgId, setCurrentUserOrgId] = useState<string | null>(null);
   const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
-  const [users, setUsers] = useState<{ email: string }[]>([]);
+  const [membres, setMembres] = useState<Record<string, { id: string; email: string; roles: string[] }[]>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
@@ -89,6 +89,22 @@ const ActiveSessions: React.FC = () => {
         );
         if (result.success && result.data) {
           setSessions(result.data);
+
+          // Les participants d'une session sont les membres de son groupe
+          const groupIds = Array.from(new Set(result.data.map((s) => s.group_id).filter(Boolean))) as string[];
+          const entries = await Promise.all(
+            groupIds.map(async (groupId) => {
+              const membresResult = await authFetch<{ id: string; email: string; roles: string[] }[]>(
+                `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/${groupId}/members/details`,
+                { method: 'GET' }
+              );
+              // Seuls les Formateurs et les Formés sont listés comme participants
+              const participants = (membresResult.success && membresResult.data ? membresResult.data : [])
+                .filter((m) => m.roles?.some((role) => role === 'Formateur' || role === 'Formé'));
+              return [groupId, participants] as const;
+            })
+          );
+          setMembres(Object.fromEntries(entries));
         } else {
           throw new Error("La réponse du réseau n'est pas valide");
         }
@@ -173,16 +189,6 @@ const ActiveSessions: React.FC = () => {
     }
   };
 
-  const getStatusIndicator = (email: string) => {
-    const user = users.find((user) => user.email === email);
-    return (
-      <span
-        className={`h-3 w-3 rounded-full mr-2 ${user ? 'bg-green-500' : 'bg-red-500'}`}
-        title={user ? 'Inscrit' : 'Non inscrit'}
-      />
-    );
-  };
-
   const handleDialogClose = () => {
     setIsDialogOpen(false);
   };
@@ -247,15 +253,19 @@ const ActiveSessions: React.FC = () => {
               </div>
 
               <ul className="grid-cols-1 mt-4">
-              {(session.emails || []).map((email, index) => (
-                    <li key={index} className="flex py-1 justify-between">
+              {(membres[session.group_id || ''] || []).map((membre) => (
+                    <li key={membre.id} className="flex py-1 justify-between">
                       <div className="flex items-center">
-                        {getStatusIndicator(email)}
-                        {email}
+                        {membre.email}
+                        <span className={`ml-2 px-2 py-0.5 rounded text-white text-xs font-semibold ${
+                          membre.roles.includes('Formateur') ? 'bg-blue-600' : 'bg-gray-500'
+                        }`}>
+                          {membre.roles.includes('Formateur') ? 'Formateur' : 'Formé'}
+                        </span>
                       </div>
                       <div className="flex">
                         <Button className="text-white ml-2 dark:bg-[#111827]"
-                                onClick={() => handleResendEmail(email)}>
+                                onClick={() => handleResendEmail(membre.email)}>
                           <Send/>
                         </Button>
                       </div>
