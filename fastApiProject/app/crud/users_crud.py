@@ -111,9 +111,6 @@ class UserCRUD(BaseCRUD):
             logger.warning(f"Échec de connexion : mot de passe en attente pour l'utilisateur {normalized_email}")
             return None
 
-        logger.debug(f"[AUTH] VÉRIFICATION DU MOT DE PASSE - email : {normalized_email}, longueur : {len(password)}, repr : {password!r}")
-        logger.debug(f"[AUTH] Hachage stocké : {user['hashed_password']}")
-
         if not verify_password(password, user['hashed_password']):
             logger.warning(f"Échec de connexion : mot de passe invalide pour {normalized_email}")
             return None
