@@ -17,7 +17,6 @@ from app.api.endpoints import (
     groups,
     image,
     login,
-    mails,
     models,
     organismes,
     pdf_maker,
@@ -162,7 +161,6 @@ app.include_router(finalize_auth.router, prefix="/auth", tags=["auth"])
 app.include_router(documentation.router, prefix="/documentation", tags=["documentation"])
 app.include_router(comments.router, prefix="/comments", tags=["comments"])
 app.include_router(pdf_maker.router, prefix="/pdf", tags=["pdf"])
-app.include_router(mails.router, prefix="/mail", tags=["mail"])
 app.include_router(image.router, prefix="/images", tags=["images"])
 app.include_router(video.router, prefix="/videos", tags=["videos"])
 app.include_router(factures.router, prefix="/factures", tags=["factures"])

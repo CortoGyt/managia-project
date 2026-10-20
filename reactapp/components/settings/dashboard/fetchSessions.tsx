@@ -9,6 +9,7 @@ import { Send, UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { isSessionActuallyOver } from "@/lib/utils";
+import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
 
 const formatDateTime = (dateTimeString: string | number | Date) => {
   const options = {
@@ -34,6 +35,7 @@ const ActiveSessions: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
+  const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
   const router = useRouter();
   const authFetch = useAuthFetch();
 
@@ -126,22 +128,21 @@ const ActiveSessions: React.FC = () => {
     }
   }, [sessions, currentUserId, currentUserRoles, selectedOrgId, currentUserOrgId]);
 
-  const handleResendEmail = async (email: string, sessionName: string) => {
+  const handleResendEmail = async (email: string) => {
     try {
       //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-      const result = await authFetch<any>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/mail/invites`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            email: email,
-            session_name: sessionName
-          }),
-        }
+      const result = await authFetch<{ message?: string; activation_path?: string }>(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/send-password-reset/${encodeURIComponent(email)}`,
+        { method: 'POST' }
       );
 
-      if (result.success) {
-        alert(`Invitation renvoyée à : ${email}`);
+      if (result.success && result.data) {
+        if (result.data.activation_path) {
+          // Envoi de mail désactivé : le formateur transmet lui-même le lien
+          setActivationLink({ email, path: result.data.activation_path });
+        } else {
+          alert(`Invitation renvoyée à : ${email}`);
+        }
       } else {
         alert(`Échec du renvoi de l'invitation : ${result.error}`);
       }
@@ -193,6 +194,14 @@ const ActiveSessions: React.FC = () => {
   return (
     <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
       <h2 className=" items-center text-2xl mb-4 p-2 border-b-2 border-black">Sessions Actives</h2>
+
+      {activationLink && (
+        <ActivationLinkBox
+          email={activationLink.email}
+          path={activationLink.path}
+          onClose={() => setActivationLink(null)}
+        />
+      )}
 
       {currentUserRoles.includes('SuperAdmin') && organizations.length > 0 && (
         <div className="mb-4 flex items-center gap-2">
@@ -246,7 +255,7 @@ const ActiveSessions: React.FC = () => {
                       </div>
                       <div className="flex">
                         <Button className="text-white ml-2 dark:bg-[#111827]"
-                                onClick={() => handleResendEmail(email, session.session_name)}>
+                                onClick={() => handleResendEmail(email)}>
                           <Send/>
                         </Button>
                       </div>
