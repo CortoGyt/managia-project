@@ -2,6 +2,7 @@ import datetime
 
 from app.core.error_handler import log_database_error
 from app.core.exceptions import (
+    AuthenticationException,
     DatabaseException,
     DuplicateResourceException,
     ResourceNotFoundException,
@@ -13,9 +14,15 @@ from app.models.users_model import DEFAULT_ROLE, UserCreate, UserInDB, UserUpdat
 from app.utils.counter_utils import generate_matricule
 from app.utils.id_utils import to_object_id
 from fastapi import HTTPException
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 logger = get_logger(__name__)
+
+# Délai croissant après des échecs de connexion : à partir du 5e échec, 30 s puis le double à chaque échec, 15 min au plus
+ECHECS_AVANT_DELAI = 5
+DELAI_INITIAL_SECONDES = 30
+DELAI_MAXIMUM_SECONDES = 900
 
 class UserCRUD(BaseCRUD):
     def __init__(self):
@@ -111,9 +118,36 @@ class UserCRUD(BaseCRUD):
             logger.warning(f"Échec de connexion : mot de passe en attente pour l'utilisateur {normalized_email}")
             return None
 
+        maintenant = datetime.datetime.now(datetime.timezone.utc)
+        verrouille_jusqu = user.get("locked_until")
+        if verrouille_jusqu is not None:
+            if verrouille_jusqu.tzinfo is None:
+                verrouille_jusqu = verrouille_jusqu.replace(tzinfo=datetime.timezone.utc)
+            if verrouille_jusqu > maintenant:
+                secondes = int((verrouille_jusqu - maintenant).total_seconds()) + 1
+                logger.warning(f"Connexion refusée : délai en cours après des échecs pour {normalized_email}")
+                raise AuthenticationException(
+                    message=f"Trop de tentatives de connexion. Réessayez dans {secondes} seconde(s).",
+                    log_details=f"Connexion refusée (délai après échecs) pour l'utilisateur : {normalized_email}"
+                )
+
         if not verify_password(password, user['hashed_password']):
             logger.warning(f"Échec de connexion : mot de passe invalide pour {normalized_email}")
+            echecs = self.db.find_one_and_update(
+                {"_id": user["_id"]},
+                {"$inc": {"failed_logins": 1}},
+                return_document=ReturnDocument.AFTER
+            )["failed_logins"]
+            if echecs >= ECHECS_AVANT_DELAI:
+                delai = min(DELAI_INITIAL_SECONDES * 2 ** (echecs - ECHECS_AVANT_DELAI), DELAI_MAXIMUM_SECONDES)
+                self.db.update_one(
+                    {"_id": user["_id"]},
+                    {"$set": {"locked_until": maintenant + datetime.timedelta(seconds=delai)}}
+                )
             return None
+
+        if user.get("failed_logins"):
+            self.db.update_one({"_id": user["_id"]}, {"$unset": {"failed_logins": "", "locked_until": ""}})
 
         # Convertit les types BSON pour la compatibilité Pydantic
         user["_id"] = str(user["_id"])
