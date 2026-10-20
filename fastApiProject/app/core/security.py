@@ -1,3 +1,5 @@
+import hashlib
+
 import bcrypt
 from app.core.config import settings
 from fastapi import HTTPException
@@ -62,9 +64,24 @@ def verify_access_token(token: str) -> str:
         raise credentials_exception
 
 
-def verify_sessions_token(token: str) -> str:
+def empreinte_mot_de_passe(hashed_password: str) -> str:
     """
-    Vérifie le token de session (lien d'activation ou de réinitialisation) et retourne le nom d'utilisateur.
+    Empreinte courte du mot de passe haché, placée dans les liens d'activation et de réinitialisation.
+
+    Dès que le mot de passe change, l'empreinte ne correspond plus : le lien ne sert qu'une fois.
+
+    Args:
+        hashed_password (str): Le mot de passe haché du compte (ou "PENDING" avant activation).
+
+    Returns:
+        str: Les 16 premiers caractères du SHA-256 du mot de passe haché.
+    """
+    return hashlib.sha256(hashed_password.encode("utf-8")).hexdigest()[:16]
+
+
+def verify_sessions_token(token: str) -> dict:
+    """
+    Vérifie le token de session (lien d'activation ou de réinitialisation) et retourne son contenu.
 
     Seul un token créé par create_session_token (revendication "session_name") est accepté :
     un token de connexion ne permet pas de poser un mot de passe.
@@ -73,7 +90,7 @@ def verify_sessions_token(token: str) -> str:
         token (str): Le token de session à vérifier.
 
     Returns:
-        str: Le nom d'utilisateur.
+        dict: Le contenu du token ("sub" = e-mail, "pwd" = empreinte du mot de passe si le compte existait).
 
     Raises:
         HTTPException: Si le token est invalide ou si le nom d'utilisateur est absent du token.
@@ -84,6 +101,6 @@ def verify_sessions_token(token: str) -> str:
         username: str = payload.get("sub")
         if username is None or "session_name" not in payload:
             raise credentials_exception
-        return username
+        return payload
     except JWTError:
         raise credentials_exception

@@ -1,7 +1,11 @@
 from app.core.error_handler import log_security_event
 from app.core.exceptions import AuthenticationException, AuthorizationException
 from app.core.logger import get_logger
-from app.core.security import hash_password, verify_sessions_token
+from app.core.security import (
+    empreinte_mot_de_passe,
+    hash_password,
+    verify_sessions_token,
+)
 from app.core.validators import validate_password
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserInDB
@@ -85,7 +89,8 @@ class AuthService(ServiceBase):
             )
 
         try:
-            email = verify_sessions_token(token)
+            token_data = verify_sessions_token(token)
+            email = token_data["sub"]
         except (ValueError, KeyError, HTTPException):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -96,6 +101,13 @@ class AuthService(ServiceBase):
         user = users_col.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="Utilisateur non trouvé.")
+
+        # Lien à usage unique : refusé si le mot de passe a changé depuis l'envoi du lien
+        if "pwd" in token_data and token_data["pwd"] != empreinte_mot_de_passe(user.get("hashed_password") or ""):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Le lien d'activation est invalide ou a expiré.",
+            )
 
         is_first_activation = user.get("hashed_password") == "PENDING"  # pragma: allowlist secret
 

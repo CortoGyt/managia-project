@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app.core.config import settings
+from app.core.security import empreinte_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from jose import jwt
 
@@ -41,6 +42,10 @@ def create_session_token(email: str, session_name: str, expires_delta: timedelta
         "sub": email,
         "session_name": session_name
     }
+    # Lien à usage unique : le token est lié au mot de passe actuel du compte (s'il existe)
+    user = user_crud.db.find_one({"email": email.lower()}, {"hashed_password": 1})
+    if user and user.get("hashed_password"):
+        payload["pwd"] = empreinte_mot_de_passe(user["hashed_password"])
     expire = datetime.now(timezone.utc) + expires_delta
     payload.update({"exp": expire})
     encoded_jwt = jwt.encode(payload, settings.SECRET_KEY.get_secret_value(), algorithm=settings.ALGORITHM)
