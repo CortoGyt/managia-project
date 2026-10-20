@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.exceptions import AuthenticationException
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_STANDARD
+from app.core.security import empreinte_mot_de_passe
 from app.models.token import Token
 from app.models.users_model import UserDisplay
 from app.services.auth_service import AuthService
@@ -52,7 +53,11 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     user_email = user.email if hasattr(user, "email") else user.get("email")
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={"sub": user_email}, expires_delta=access_token_expires)
+    # Le jeton est lié au mot de passe actuel : un changement de mot de passe invalide les sessions ouvertes
+    access_token = create_access_token(
+        data={"sub": user_email, "pwd": empreinte_mot_de_passe(user.hashed_password)},
+        expires_delta=access_token_expires,
+    )
 
     response.set_cookie(
         key="access_token",

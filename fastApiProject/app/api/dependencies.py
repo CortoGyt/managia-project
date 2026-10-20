@@ -1,6 +1,7 @@
 from app.core.config import settings
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
+from app.core.security import empreinte_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
 from app.models.users_model import UserDisplay
@@ -127,6 +128,11 @@ async def get_current_user(
     user = user_crud.get_user_by_email(email=token_data.email)
     if user is None:
         logger.warning(f"Utilisateur introuvable pour le jeton : {token_data.email}")
+        raise credentials_exception
+
+    # Jeton lié au mot de passe : refusé si le mot de passe a changé depuis la connexion
+    if "pwd" in payload and payload["pwd"] != empreinte_mot_de_passe(user.get("hashed_password") or ""):
+        logger.warning(f"Jeton refusé : le mot de passe a changé depuis la connexion ({token_data.email})")
         raise credentials_exception
 
     logger.debug("[get_current_user] Utilisateur brut depuis la base :")
