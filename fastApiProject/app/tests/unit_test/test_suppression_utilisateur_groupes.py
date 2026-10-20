@@ -34,6 +34,9 @@ class FauxCrud:
         self.resultat = resultat
         self.appels = []
 
+    def get_user(self, user_id):
+        return {"email": "utilisateur@exemple.fr"}
+
     def delete_user(self, user_id):
         self.appels.append(user_id)
         return self.resultat

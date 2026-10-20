@@ -379,10 +379,39 @@ class UserService(ServiceBase):
         return self._format_user(updated)
 
     def delete_user(self, user_id: str) -> bool:
+        # L'e-mail doit être lu avant la suppression : il sert ensuite à retrouver ses données
+        utilisateur = self.crud.get_user(user_id)
+        email = utilisateur.get("email") if utilisateur else None
         supprime = self.crud.delete_user(user_id)
         if supprime:
             self._retirer_des_groupes(user_id)
+            if email:
+                self._effacer_donnees_personnelles(user_id, email)
         return supprime
+
+    def _effacer_donnees_personnelles(self, user_id: str, email: str) -> None:
+        """
+        Droit à l'effacement (RGPD) : supprime les données rattachées à l'utilisateur supprimé.
+
+        - prompts, images, vidéos, commentaires : supprimés ;
+        - registre de consommation : conservé (comptabilité) mais l'e-mail est pseudonymisé ;
+        - sessions : le nom du formateur mis en cache est remplacé par un libellé neutre.
+
+        N'empêche jamais la suppression : l'utilisateur est déjà supprimé, on journalise seulement.
+        """
+        try:
+            for nom in ("prompt_db", "image_db", "video_db", "commentaire_db"):
+                self.get_collection(nom).delete_many({"user_email": email})
+            self.mongo.consommation_collection.update_many(
+                {"user_email": email},
+                {"$set": {"user_email": f"supprime-{user_id}@anonyme.invalid"}},
+            )
+            self.get_collection("sessions_db").update_many(
+                {"formateur_id": str(user_id)}, {"$set": {"formateur_name": "Formateur supprimé"}}
+            )
+        except Exception:
+            # Volontaire : l'utilisateur est déjà supprimé, on ne remonte pas d'erreur
+            logger.exception(f"Données personnelles de l'utilisateur {user_id} non effacées après suppression")
 
     def _retirer_des_groupes(self, user_id: str) -> None:
         """
