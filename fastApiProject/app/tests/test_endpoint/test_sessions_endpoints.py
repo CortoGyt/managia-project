@@ -311,6 +311,12 @@ class TestAvailableModelsEndpoint:
         session2_id = create_res2.json().get("id") or create_res2.json().get("_id")
         doc_tracker.track("sessions", session2_id)
 
+        # Depuis que le formateur d'une session reçoit ses modèles, la session de user2 doit avoir un autre formateur
+        mongo_access.sessions_collection.update_one(
+            {"_id": ObjectId(session2_id)},
+            {"$set": {"formateur_id": user2_id}}
+        )
+
         # Test : authentification en tant que user1, tentative de passer l'ID de user2 en paramètre de requête
         user1_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         query_timestamp = (start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%S")

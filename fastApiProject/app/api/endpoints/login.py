@@ -55,7 +55,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     # Le jeton est lié au mot de passe actuel : un changement de mot de passe invalide les sessions ouvertes
     access_token = create_access_token(
-        data={"sub": user_email, "pwd": empreinte_mot_de_passe(user.hashed_password)},
+        data={"sub": user_email, "pwd": empreinte_mot_de_passe(user.hashed_password.get_secret_value())},
         expires_delta=access_token_expires,
     )
 

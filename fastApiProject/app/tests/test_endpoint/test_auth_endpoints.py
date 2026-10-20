@@ -86,7 +86,7 @@ class TestLoginEndpoints:
         assert response.status_code == 200
 
     @pytest.mark.performance
-    def test_multiple_login_attempts_rate_limited(self, client, superadmin_credentials, enable_rate_limit_for_test):
+    def test_multiple_login_attempts_rate_limited(self, client, enable_rate_limit_for_test):
         """Vérifie que la limitation de débit déclenche un code 429.
 
         Nécessite la fixture enable_rate_limit_for_test pour surcharger le réglage
@@ -97,9 +97,10 @@ class TestLoginEndpoints:
 
         rate_limited = False
         for _ in range(25):
+            # Adresse inconnue : sinon le compte de test serait bloqué par le délai après échecs
             response = client.post(
                 "/auth/token",
-                data={"username": superadmin_credentials["email"], "password": "wrong"}
+                data={"username": "inconnu.limitation@test.com", "password": "wrong"}  # pragma: allowlist secret
             )
             if response.status_code == 429:
                 rate_limited = True
