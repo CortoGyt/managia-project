@@ -8,7 +8,7 @@ déclencher de requête réseau ni lire un fichier du serveur.
 
 import threading
 
-from weasyprint import HTML
+from weasyprint import HTML, URLFetcher
 
 # Les endpoints FastAPI synchrones s'exécutent dans un pool de threads : plusieurs PDF peuvent être
 # demandés en même temps. La génération s'effectue donc une à la fois, car WeasyPrint s'appuie
@@ -17,9 +17,14 @@ from weasyprint import HTML
 _VERROU_GENERATION = threading.Lock()
 
 
-def refuser_les_ressources(url, *arguments, **options):
+class _RecuperateurInterdit(URLFetcher):
     """Récupérateur d'URL qui interdit tout chargement de ressource."""
-    raise ValueError(f"Ressource externe interdite dans une facture : {url}")
+
+    def fetch(self, url, headers=None):
+        raise ValueError(f"Ressource externe interdite dans une facture : {url}")
+
+
+refuser_les_ressources = _RecuperateurInterdit()
 
 
 def generer_pdf(html: str) -> bytes:
