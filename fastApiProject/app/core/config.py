@@ -74,7 +74,8 @@ class Settings(BaseSettings):
 
     @property
     def COOKIE_SAMESITE(self) -> str:
-        return "none" if self.HTTPS_ENABLED else "lax"
+        # Le front et l'API sont sur le même site (nginx, /api) : "lax" suffit et évite l'envoi du cookie depuis d'autres sites
+        return "lax"
 
     MONGO_DB_USERNAME: str = os.getenv("MONGO_USERNAME")
     MONGO_DB_PASSWORD: str = os.getenv("MONGO_PASSWORD")
