@@ -787,16 +787,179 @@ def test_org_id():
 
 
 @pytest.fixture
-def test_preference_doc(test_org_id):
-    """Crée un document de préférence de test avec organism_id sous forme d'ObjectId (Option C)."""
+def headers_superadmin(login_tokens):
+    return {"Authorization": f"Bearer {login_tokens.get('superadmin')}"}
+
+
+# ============================================================================
+# FIXTURES PARTAGÉES (tests d'endpoint et d'intégration)
+# ============================================================================
+
+# ============================================================================
+# FIXTURES DE REQUÊTE/RÉPONSE
+# ============================================================================
+
+@pytest.fixture
+def superadmin_credentials():
+    """Fournit les identifiants par défaut du superadmin."""
     return {
-        "organism_id": test_org_id,  # Stocké en ObjectId (Option C)
-        "allowed_models": ["mistral-small", "gpt-4o-mini"],
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
+        "email": "test.superadmin@test.com",
+        "password": "testtest"  # pragma: allowlist secret
     }
 
 
 @pytest.fixture
-def headers_superadmin(login_tokens):
-    return {"Authorization": f"Bearer {login_tokens.get('superadmin')}"}
+def formateur_credentials():
+    """Fournit les identifiants par défaut du formateur."""
+    return {
+        "email": "test.formateur@test.com",
+        "password": "testtest"  # pragma: allowlist secret
+    }
+
+
+@pytest.fixture
+def superadmin_headers(login_tokens):
+    """Fournit les en-têtes d'authentification pour l'utilisateur superadmin avec le contexte de l'organisation (Option C)."""
+    token = login_tokens.get("superadmin")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+@pytest.fixture
+def admin_headers(login_tokens):
+    """Fournit les en-têtes d'authentification pour l'utilisateur admin avec le contexte de l'organisation (Option C)."""
+    token = login_tokens.get("admin")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+@pytest.fixture
+def formateur_headers(login_tokens):
+    """Fournit les en-têtes d'authentification pour l'utilisateur formateur avec le contexte de l'organisation (Option C)."""
+    token = login_tokens.get("formateur")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+@pytest.fixture
+def student_headers(login_tokens):
+    """Fournit les en-têtes d'authentification pour l'utilisateur student avec le contexte de l'organisation (Option C)."""
+    token = login_tokens.get("student")
+    if token:
+        return {
+            "Authorization": f"Bearer {token}",
+            "X-Organism-ID": str(ID_ORG_TEST)
+        }
+    return {}
+
+
+# ============================================================================
+# FIXTURES DE CLIENT AUTHENTIFIÉ
+# ============================================================================
+
+@pytest.fixture
+def authenticated_client(client, admin_headers):
+    """Retourne le client de test avec les en-têtes d'authentification admin pré-appliqués."""
+    client.headers.update(admin_headers)
+    return client
+
+
+@pytest.fixture
+def authenticated_superadmin_client(client, superadmin_headers):
+    """Retourne le client de test avec les en-têtes d'authentification superadmin pré-appliqués."""
+    client.headers.update(superadmin_headers)
+    return client
+
+
+# ============================================================================
+# FIXTURES DE FACTORY (Nettoyage automatique via doc_tracker)
+# ============================================================================
+
+@pytest.fixture
+def db_user_factory(mongo_access, doc_tracker):
+    """Factory pour créer des utilisateurs de test dans MongoDB, nettoyés automatiquement après le test."""
+    def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
+        email = email or f"testuser.{ObjectId()}@test.com"
+        roles = roles or ["Formé"]
+        matricule = matricule or f"TEST-{ObjectId()}"
+
+        user_data = {
+            "email": email,
+            "nom": "Test",
+            "prenom": "User",
+            "hashed_password": hash_password(password),
+            "is_active": True,
+            "is_configured": True,
+            "roles": roles,
+            "organization_id": ID_ORG_TEST,
+            "matricule": matricule,
+            "created_at": datetime.now(timezone.utc),
+            **kwargs
+        }
+
+        result = mongo_access.users_collection.insert_one(user_data)
+        doc_tracker.track("users", result.inserted_id)  # Enable auto-cleanup!
+
+        # Renvoie le document inséré avec ObjectId tel quel (le client sérialise si nécessaire)
+        return mongo_access.users_collection.find_one({"_id": result.inserted_id})
+
+    return _create_user
+
+
+@pytest.fixture
+def db_group_factory(mongo_access, doc_tracker):
+    """Factory pour créer des groupes de test dans MongoDB, nettoyés automatiquement après le test."""
+    def _create_group(name=None, organism_id=None, **kwargs):
+        name = name or f"test-group-{ObjectId()}"
+        organism_id = organism_id or ID_ORG_TEST
+
+        group_data = {
+            "name": name,
+            "organism_id": organism_id,
+            "created_at": datetime.now(timezone.utc),
+            **kwargs
+        }
+
+        result = mongo_access.group_collection.insert_one(group_data)
+        doc_tracker.track("group", result.inserted_id)  # Nettoyage automatique activé
+
+        # Renvoie le document inséré avec ObjectId tel quel
+        return mongo_access.group_collection.find_one({"_id": result.inserted_id})
+
+    return _create_group
+
+
+@pytest.fixture
+def db_session_factory(mongo_access, doc_tracker):
+    """Factory pour créer des sessions de test dans MongoDB, nettoyées automatiquement après le test."""
+    def _create_session(name=None, organism_id=None, **kwargs):
+        name = name or f"test-session-{ObjectId()}"
+        organism_id = organism_id or ID_ORG_TEST
+
+        session_data = {
+            "name": name,
+            "organism_id": organism_id,
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc),
+            **kwargs
+        }
+
+        result = mongo_access.sessions_collection.insert_one(session_data)
+        doc_tracker.track("sessions", result.inserted_id)  # Nettoyage automatique activé ! (utiliser 'sessions' et non 'session')
+
+        # Renvoie le document inséré avec ObjectId tel quel
+        return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
+
+    return _create_session

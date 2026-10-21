@@ -1,12 +1,10 @@
 """
 fixtures Pytest pour les tests d'intégration.
-Fixtures pour le mock d'EdenAI.
-Importe également les fixtures d'endpoint que les tests d'intégration peuvent utiliser.
+Les fixtures communes (en-têtes par rôle, usines d'utilisateurs, de groupes et de sessions) sont dans tests/conftest.py.
 """
 
 import os
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock
 
 import pytest
 from bson import ObjectId
@@ -22,46 +20,7 @@ ID_GROUPE_TEST = ObjectId()
 
 
 # ============================================================================
-# EDENAI MOCKING FIXTURE
-# ============================================================================
-
-@pytest.fixture
-def mock_edenai(monkeypatch):
-    """Mock EdenAI pour éviter les appels API réels et l'utilisation de crédits.
-
-    Usage: Ajouter 'mock_edenai' comme paramètre de fixture à tout test qui en a besoin.
-    """
-
-    # reponse Mockée d'EdenAI
-    mock_response = {
-        "openai": {
-            "generated_text": "Mock response from OpenAI",
-            "status": "success",
-            "usage": {"total_tokens": 10},
-            "cost": 0.0
-        }
-    }
-
-    # Créer un mock asynchrone pour edenai_post_with_retry
-    async_mock = AsyncMock(return_value=mock_response)
-
-    # Patch de la fonction au niveau du module où elle est importée
-    try:
-        from fastApiProject.app.connector import eden_client
-        monkeypatch.setattr(
-            eden_client,
-            "edenai_post_with_retry",
-            async_mock,
-            raising=False
-        )
-    except ImportError:
-        pass
-
-    yield async_mock
-
-
-# ============================================================================
-# FIXTURES D'ENDPOINT (les tests d'intégration les utilisent aussi)
+# AUTOUSE FIXTURE : Mock du service mail
 # ============================================================================
 
 @pytest.fixture(autouse=True)
@@ -98,61 +57,6 @@ def _mock_mail_send(monkeypatch, request):
 
 
 @pytest.fixture
-def superadmin_credentials():
-    """Fournit les identifiants par défaut du superadmin."""
-    return {
-        "email": "test.superadmin@test.com",
-        "password": "testtest"  # pragma: allowlist secret
-    }
-
-
-@pytest.fixture
-def formateur_credentials():
-    """Fournit les identifiants par défaut du formateur."""
-    return {
-        "email": "test.formateur@test.com",
-        "password": "testtest"  # pragma: allowlist secret
-    }
-
-
-@pytest.fixture
-def org_id_str():
-    """Retourne l'ID de l'organisation de test sous forme de chaîne (pour les tests d'endpoint)."""
-    return str(ID_ORG_TEST)
-
-
-@pytest.fixture
-def db_user_factory(mongo_access, doc_tracker):
-    """Factory pour créer des utilisateurs de test dans MongoDB, automatiquement nettoyés après le test."""
-    def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
-        email = email or f"testuser.{ObjectId()}@test.com"
-        roles = roles or ["Formé"]
-        matricule = matricule or f"TEST-{ObjectId()}"
-
-        user_data = {
-            "email": email,
-            "nom": "Test",
-            "prenom": "User",
-            "hashed_password": hash_password(password),
-            "is_active": True,
-            "is_configured": True,
-            "roles": roles,
-            "organization_id": ID_ORG_TEST,
-            "matricule": matricule,
-            "created_at": datetime.now(timezone.utc),
-            **kwargs
-        }
-
-        result = mongo_access.users_collection.insert_one(user_data)
-        doc_tracker.track("users", result.inserted_id)  # Enable auto-cleanup!
-
-        # Retourne le document inséré avec ObjectId tel quel (l'appelant le sérialise si nécessaire)
-        return mongo_access.users_collection.find_one({"_id": result.inserted_id})
-
-    return _create_user
-
-
-@pytest.fixture
 def db_organisme_factory(mongo_access, doc_tracker):
     """Factory pour créer des organismes de test dans MongoDB, automatiquement nettoyés après le test."""
     def _create_organisme(nom=None, org_code=None, **kwargs):
@@ -177,127 +81,6 @@ def db_organisme_factory(mongo_access, doc_tracker):
         return mongo_access.organismes_collection.find_one({"_id": result.inserted_id})
 
     return _create_organisme
-
-
-@pytest.fixture
-def db_group_factory(mongo_access, doc_tracker):
-    """Factory pour créer des groupes de test dans MongoDB, automatiquement nettoyés après le test."""
-    def _create_group(name=None, organism_id=None, **kwargs):
-        name = name or f"test-group-{ObjectId()}"
-        organism_id = organism_id or ID_ORG_TEST
-
-        group_data = {
-            "name": name,
-            "organism_id": organism_id,
-            "created_at": datetime.now(timezone.utc),
-            **kwargs
-        }
-
-        result = mongo_access.group_collection.insert_one(group_data)
-        doc_tracker.track("group", result.inserted_id)  # Enable auto-cleanup!
-
-        # Retourne le document inséré avec ObjectId tel quel
-        return mongo_access.group_collection.find_one({"_id": result.inserted_id})
-
-    return _create_group
-
-
-@pytest.fixture
-def db_session_factory(mongo_access, doc_tracker):
-    """Factory pour créer des sessions de test dans MongoDB, automatiquement nettoyés après le test."""
-    def _create_session(name=None, organism_id=None, **kwargs):
-        name = name or f"test-session-{ObjectId()}"
-        organism_id = organism_id or ID_ORG_TEST
-
-        session_data = {
-            "name": name,
-            "organism_id": organism_id,
-            "is_active": True,
-            "created_at": datetime.now(timezone.utc),
-            **kwargs
-        }
-
-        result = mongo_access.sessions_collection.insert_one(session_data)
-        doc_tracker.track("sessions", result.inserted_id)  # Enable auto-cleanup! (use 'sessions' not 'session')
-
-        # Retourne le document inséré avec ObjectId tel quel
-        return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
-
-    return _create_session
-
-
-# ============================================================================
-# FIXTURES D'EN-TÊTE D'AUTH (également nécessaires pour les tests d'intégration)
-# ============================================================================
-
-@pytest.fixture
-def superadmin_headers(login_tokens):
-    """Obtient les en-têtes d'auth pour l'utilisateur superadmin avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("superadmin")
-    if token:
-        return {
-            "Authorization": f"Bearer {token}",
-            "X-Organism-ID": str(ID_ORG_TEST)
-        }
-    return {}
-
-
-@pytest.fixture
-def admin_headers(login_tokens):
-    """Obtient les en-têtes d'auth pour l'utilisateur admin avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("admin")
-    if token:
-        return {
-            "Authorization": f"Bearer {token}",
-            "X-Organism-ID": str(ID_ORG_TEST)
-        }
-    return {}
-
-
-@pytest.fixture
-def formateur_headers(login_tokens):
-    """Obtient les en-têtes d'auth pour l'utilisateur formateur avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("formateur")
-    if token:
-        return {
-            "Authorization": f"Bearer {token}",
-            "X-Organism-ID": str(ID_ORG_TEST)
-        }
-    return {}
-
-
-@pytest.fixture
-def student_headers(login_tokens):
-    token = login_tokens.get("student")
-    if token:
-        return {
-            "Authorization": f"Bearer {token}",
-            "X-Organism-ID": str(ID_ORG_TEST)
-        }
-    return {}
-
-
-@pytest.fixture
-def headers_superadmin(login_tokens):
-    return {"Authorization": f"Bearer {login_tokens.get('superadmin')}"}
-
-
-# ============================================================================
-# AUTHENTICATED CLIENT FIXTURES (également nécessaires pour les tests d'intégration)
-# ============================================================================
-
-@pytest.fixture
-def authenticated_client(client, admin_headers):
-    """Retourne le client de test avec les en-têtes d'auth admin pré-appliqués."""
-    client.headers.update(admin_headers)
-    return client
-
-
-@pytest.fixture
-def authenticated_superadmin_client(client, superadmin_headers):
-    """Retourne le client de test avec les en-têtes d'auth superadmin pré-appliqués."""
-    client.headers.update(superadmin_headers)
-    return client
 
 
 @pytest.fixture
