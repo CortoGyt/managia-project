@@ -12,13 +12,19 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 COPY package.json package-lock.json ./
 
 # Installer les dépendances
-RUN npm install --prefer-offline --no-audit --fetch-timeout=60000 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+# Cache de montage BuildKit : le cache npm est conservé entre deux builds, même quand
+# package.json change (les paquets déjà téléchargés ne sont pas retéléchargés).
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --prefer-offline --no-audit --fetch-timeout=60000 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 
 # Copier les fichiers source de l'application
 COPY . .
 
 # Construire l'application Next.js pour la production
-RUN npm run build
+# Cache de montage BuildKit sur .next/cache : build incrémental (webpack et SWC réutilisent
+# le travail déjà fait). Ce dossier n'est pas inclus dans l'image.
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build
 
 # Étape de production
 FROM node:22 AS runner
@@ -26,14 +32,18 @@ FROM node:22 AS runner
 # Définir le répertoire de travail dans le conteneur
 WORKDIR /app
 
-# Copier uniquement les fichiers nécessaires pour la production
-COPY --from=builder /app/package.json /app/package-lock.json ./
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
+# Copier uniquement les fichiers nécessaires pour la production.
+# Les fichiers sont donnés à l'utilisateur node au moment de la copie (--chown) : inutile de
+# lancer ensuite un « chown -R » sur tout /app, qui récrivait chaque fichier (dont
+# node_modules) dans une nouvelle couche et prenait plusieurs minutes.
+COPY --from=builder --chown=node:node /app/package.json /app/package-lock.json ./
+COPY --from=builder --chown=node:node /app/.next ./.next
+COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 
-# Ensure logs directory is writable by non-root user
-RUN mkdir -p /app/logs && chown -R node:node /app
+# Dossier de logs inscriptible par l'utilisateur non root.
+# chown NON récursif : seuls /app et /app/logs sont concernés.
+RUN mkdir -p /app/logs && chown node:node /app /app/logs
 
 USER node
 
