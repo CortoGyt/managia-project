@@ -41,8 +41,7 @@ class TestSessionModelAllocation:
         # Récupère les modèles disponibles (véritables modèles de la base de données)
         available_models = list(mongo_access.models_config_collection.find({}).limit(2))
 
-        if not available_models:
-            pytest.skip("Aucun modèle disponible en base pour ce test")
+        assert available_models, "Aucun modèle disponible en base pour ce test"
 
         # Extraction de 1 à 2 IDs de modèle
         selected_model_ids = []

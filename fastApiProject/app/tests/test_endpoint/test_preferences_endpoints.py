@@ -96,8 +96,7 @@ class TestPreferencesEndpoints:
 
     def test_put_preferences_as_non_admin(self, client, formateur_headers, test_org_id):
         """Test de PUT preferences pour un utilisateur non-admin (doit échouer)."""
-        if not formateur_headers or "Authorization" not in formateur_headers:
-            pytest.skip("En-têtes formateur non disponibles")
+        assert formateur_headers and "Authorization" in formateur_headers, "En-têtes formateur non disponibles"
 
         response = client.put(
             f"/organismes/{test_org_id}/preferences",

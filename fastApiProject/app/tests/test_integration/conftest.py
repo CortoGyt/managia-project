@@ -1,6 +1,6 @@
 """
 fixtures Pytest pour les tests d'intégration.
-Fixtures pour les tests d'email et le mock d'EdenAI.
+Fixtures pour le mock d'EdenAI.
 Importe également les fixtures d'endpoint que les tests d'intégration peuvent utiliser.
 """
 
@@ -19,28 +19,6 @@ logger = get_logger(__name__)
 # Redéfinir les constantes pour l'indépendance des tests d'intégration
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ID_GROUPE_TEST = ObjectId()
-
-
-# ============================================================================
-# EMAIL TESTING FIXTURE
-# ============================================================================
-
-@pytest.fixture(scope="session")
-def test_email():
-    """Email fixture pour les tests d'intégration qui envoient de vrais emails."""
-    email = os.getenv("TEST_EMAIL")
-    if email:
-        return email
-
-    # si SES est configuré, fournir une valeur par défaut raisonnable afin que les tests puissent s'exécuter avec une
-    # adresse de test connue. Ne le faites que lorsque les identifiants AWS sont présents pour éviter
-    # les envois externes accidentels lors du développement local sans fournisseur.
-    if os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
-        default = os.getenv("SUPERADMIN_EMAIL") or "gayetcorto909@gmail.com"
-        os.environ["TEST_EMAIL"] = default
-        return default
-
-    pytest.skip("TEST_EMAIL non défini pour les tests d'intégration des emails")
 
 
 # ============================================================================

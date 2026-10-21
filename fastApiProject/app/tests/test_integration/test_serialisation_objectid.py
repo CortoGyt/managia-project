@@ -237,8 +237,7 @@ class TestTransactionFallback:
 
                 assert result is not None, "La création de session devrait réussir même sans replica set"
         except (OperationFailure, ServerSelectionTimeoutError) as e:
-            # Échec de la vérification du replica set ou de la connexion : on ignore ce test
-            pytest.skip(f"Replica set indisponible ou échec de connexion : {e}")
+            pytest.fail(f"Replica set indisponible ou échec de connexion : {e}")
 
     @pytest.mark.asyncio
     async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
@@ -260,7 +259,7 @@ class TestTransactionFallback:
                 assert result is not None, "La création du groupe devrait réussir même sans replica set"
                 group_created = True
         except Exception as e:  # noqa: BLE001
-            pytest.skip(f"Échec de la vérification du replica set : {e}")
+            pytest.fail(f"Échec de la vérification du replica set : {e}")
 
         # Suivi EN DEHORS du try/except - ainsi, un échec d'extraction est un véritable échec de test, pas un skip
         if group_created:

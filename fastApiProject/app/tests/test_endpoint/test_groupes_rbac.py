@@ -273,7 +273,7 @@ class TestGroupRBACWaveA:
             }
 
         except Exception as e:  # noqa: BLE001
-            pytest.skip(f"Échec de la préparation des données de test : {e}")
+            pytest.fail(f"Échec de la préparation des données de test : {e}")
 
     # ========================================================================
     # SCÉNARIOS DE TEST (8 au total pour la Vague A)

@@ -189,8 +189,7 @@ class TestOrganismeCRUD:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        if not org_id:
-            pytest.skip("Échec de la création de l'organisme")
+        assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
@@ -221,8 +220,7 @@ class TestOrganismeCRUD:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        if not org_id:
-            pytest.skip("Échec de la création de l'organisme")
+        assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
@@ -252,8 +250,7 @@ class TestOrganismeCRUD:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        if not org_id:
-            pytest.skip("Échec de la création de l'organisme")
+        assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
@@ -284,8 +281,7 @@ class TestOrganismeCRUD:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        if not org_id:
-            pytest.skip("Échec de la création de l'organisme")
+        assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
@@ -333,8 +329,7 @@ class TestOrganismeCRUD:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        if not org_id:
-            pytest.skip("Échec de la création de l'organisme")
+        assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme

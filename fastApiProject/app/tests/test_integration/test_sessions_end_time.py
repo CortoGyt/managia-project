@@ -24,7 +24,7 @@ def formateur_id(setup_test_users):
     """Récupère l'ID MongoDB de l'utilisateur formateur de test."""
     if setup_test_users and "formateur" in setup_test_users:
         return str(setup_test_users["formateur"]["_id"])
-    return None
+    pytest.fail("Utilisateur formateur de test introuvable")
 
 
 @pytest.mark.sessions
@@ -39,9 +39,6 @@ class TestEndTimeValidation:
 
         C'est le chemin nominal : une session de 2 heures, de 9h00 à 11h00.
         """
-        if not formateur_id:
-            pytest.skip("Utilisateur formateur non disponible")
-
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 20, 9, 0, 0, tzinfo=timezone.utc)
@@ -80,9 +77,6 @@ class TestEndTimeValidation:
         Cela viole la règle : end_time doit être STRICTEMENT > start_time.
         Renvoie un 422 Unprocessable Entity (couche model_validator de Pydantic).
         """
-        if not formateur_id:
-            pytest.skip("Utilisateur formateur non disponible")
-
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         same_time = datetime(2025, 1, 21, 10, 0, 0, tzinfo=timezone.utc)
@@ -125,9 +119,6 @@ class TestEndTimeValidation:
         C'est clairement invalide : une session qui se termine avant de commencer.
         Renvoie un 422 Unprocessable Entity (couche model_validator de Pydantic).
         """
-        if not formateur_id:
-            pytest.skip("Utilisateur formateur non disponible")
-
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 22, 14, 0, 0, tzinfo=timezone.utc)
@@ -170,9 +161,6 @@ class TestEndTimeValidation:
 
         end_time est désormais OBLIGATOIRE - il n'a plus de valeur par défaut à +2h.
         """
-        if not formateur_id:
-            pytest.skip("Utilisateur formateur non disponible")
-
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 1, 23, 9, 0, 0, tzinfo=timezone.utc)
@@ -207,9 +195,6 @@ class TestEndTimeValidation:
 
         Vérifie que la validation ne limite pas arbitrairement la durée.
         """
-        if not formateur_id:
-            pytest.skip("Utilisateur formateur non disponible")
-
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 2, 1, 9, 0, 0, tzinfo=timezone.utc)
@@ -245,9 +230,6 @@ class TestEndTimeValidation:
 
         Tant que end_time > start_time, c'est valide. Aucune durée minimale imposée.
         """
-        if not formateur_id:
-            pytest.skip("Utilisateur formateur non disponible")
-
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
 
         start = datetime(2025, 2, 5, 10, 30, 45, tzinfo=timezone.utc)
