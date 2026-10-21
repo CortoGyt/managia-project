@@ -2,7 +2,10 @@
 const nextConfig = {
   reactStrictMode: true,
   images: {
-    domains: ['replicate.delivery', 'ai-explorer.tech'],  // Ajouter les domaines des images externes ici
+    remotePatterns: [
+      { protocol: 'https', hostname: 'replicate.delivery' },
+      { protocol: 'https', hostname: 'ai-explorer.tech' },
+    ],
   },
   async headers() {
     return [
