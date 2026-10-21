@@ -11,7 +11,10 @@ Paliers de limitation :
 - ÉLEVÉ : 200 requêtes/minute (documentation, endpoints à forte lecture)
 """
 
-from fastapi import FastAPI
+from app.core.config import settings
+from fastapi import FastAPI, Request
+from jose import JWTError, jwt
+from slowapi.util import get_remote_address
 
 # Constantes de limitation de débit
 RATE_LIMIT_AUTH = "20/minute"  # Limite stricte pour les endpoints d'authentification (protection contre le brute force)
@@ -33,6 +36,33 @@ RATE_LIMIT_CONFIG = {
     "sessions": RATE_LIMIT_STANDARD,  # gestion des sessions
     "prompts": RATE_LIMIT_STANDARD,  # opérations sur les requêtes
 }
+
+def cle_utilisateur_ou_ip(request: Request) -> str:
+    """
+    Clé de limitation de débit : l'utilisateur connecté, à défaut l'adresse IP.
+
+    À utiliser pour les endpoints qui coûtent de l'argent (génération de texte, d'image, de vidéo) :
+    le quota est alors propre à chaque utilisateur, et non partagé par tous ceux qui passent par la
+    même adresse IP (une salle de classe derrière une seule box, par exemple).
+
+    L'utilisateur est lu dans le jeton de connexion (cookie ou en-tête Authorization) dont la signature
+    est vérifiée : un jeton falsifié, expiré ou d'activation retombe sur l'adresse IP, de sorte qu'on ne
+    peut pas contourner la limite en inventant des identités.
+    """
+    token = request.cookies.get("access_token")
+    if not token:
+        autorisation = request.headers.get("authorization", "")
+        if autorisation.lower().startswith("bearer "):
+            token = autorisation[7:]
+    if token:
+        try:
+            payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
+            if payload.get("sub") and "session_name" not in payload:
+                return f"utilisateur:{payload['sub']}"
+        except JWTError:
+            pass
+    return get_remote_address(request)
+
 
 def get_rate_limit_for_endpoint(endpoint_type: str) -> str:
     """

@@ -9,7 +9,7 @@ from app.api.dependencies import (
 )
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
-from app.core.rate_limit import RATE_LIMIT_DATA_OPS
+from app.core.rate_limit import RATE_LIMIT_DATA_OPS, cle_utilisateur_ou_ip
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 # Imports Factory
@@ -29,12 +29,11 @@ from fastapi import (
     Security,
 )
 from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 logger = get_logger(__name__)
 router = APIRouter()
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=cle_utilisateur_ou_ip,
     enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
 )
 
