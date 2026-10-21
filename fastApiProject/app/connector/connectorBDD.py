@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.logger import get_logger
 from app.core.security import hash_password
 from pymongo import MongoClient
+from pymongo.collation import Collation
 from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
 
@@ -268,6 +269,13 @@ class MongoAccess:
             self.consommation_collection.create_index([("organism_id", 1), ("finalisee_at", -1)])
             self.consommation_collection.create_index([("organism_id", 1), ("created_at", -1)])
             self.consommation_collection.create_index([("user_email", 1), ("created_at", -1)])
+            self.image_collection.create_index([("user_email", 1), ("created_at", -1)])
+            self.video_collection.create_index([("user_email", 1), ("created_at", -1)])
+            self.sessions_collection.create_index([("start_time", 1), ("end_time", 1)])
+            # Même règle que GroupService._verifier_nom_disponible : un nom par organisme, sans tenir compte de la casse
+            self.group_collection.create_index(
+                [("organism_id", 1), ("name", 1)], unique=True, collation=Collation(locale="fr", strength=2)
+            )
             logger.info("Index synchronisés.")
         except PyMongoError as e:
             logger.error(f"Échec de la synchronisation des index : {e}")
