@@ -65,3 +65,6 @@ audit/
 fastApiProject/.env.bak
 
 zajout/
+
+semer_consommation_facturation.py
+semer_comparaisons_fuite.py
