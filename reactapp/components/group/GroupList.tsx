@@ -4,6 +4,7 @@ import React from 'react';
 import { useGroups } from '@/hooks/useGroups';
 import { useDeleteGroup } from '@/hooks/useGroups';
 import { useUser } from '@/components/user/UserContext';
+import { useOrganismes } from '@/hooks/useOrganismes';
 import { Group } from '@/types/group';
 
 interface GroupListProps {
@@ -20,6 +21,9 @@ export const GroupList: React.FC<GroupListProps> = ({
   const { user } = useUser();
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
+  const isSuperAdmin = user?.roles?.includes('SuperAdmin');
+  // Seul le SuperAdmin voit plusieurs organismes (et peut charger leur liste)
+  const { organismes } = useOrganismes(!!isSuperAdmin);
   const canDelete = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
   const canManageMembers = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
 
@@ -81,7 +85,9 @@ export const GroupList: React.FC<GroupListProps> = ({
           <thead className="bg-gray-100 dark:bg-gray-800 border-b dark:border-gray-700">
             <tr>
               <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Nom</th>
-              <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Organisme</th>
+              {isSuperAdmin && (
+                <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Organisme</th>
+              )}
               <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Membres</th>
               <th className="px-4 py-3 text-left text-sm font-semibold dark:text-gray-200">Actions</th>
             </tr>
@@ -90,7 +96,11 @@ export const GroupList: React.FC<GroupListProps> = ({
             {groups.map((group: Group) => (
               <tr key={group.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
                 <td className="px-4 py-3 text-sm dark:text-gray-300">{group.name}</td>
-                <td className="px-4 py-3 text-sm dark:text-gray-300">{group.organism_id || '—'}</td>
+                {isSuperAdmin && (
+                  <td className="px-4 py-3 text-sm dark:text-gray-300">
+                    {organismes.find((org) => org._id === group.organism_id)?.nom || '—'}
+                  </td>
+                )}
                 <td className="px-4 py-3 text-sm dark:text-gray-300">{group.membres?.length || 0}</td>
                 <td className="px-4 py-3 text-sm">
                   <div className="flex gap-2">

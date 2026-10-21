@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/navbar/navbar";
 import withAuth from '@/src/hocs/withauth';
+import { useUser } from "@/components/user/UserContext";
+import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 
 interface Tool {
     label: string;
@@ -15,12 +17,14 @@ interface Tool {
     icon: any;
     color: string;
     bgColor: string;
+    requiredModelType?: 'text' | 'image' | 'video';
 }
 
 const tools: Tool[] = [
     {
         label: "Conversation",
         href: "/conversation",
+        requiredModelType: "text",
         icon: MessageSquare,
         color: "text-violet-500",
         bgColor: "bg-violet-500/10",
@@ -28,6 +32,7 @@ const tools: Tool[] = [
     {
         label: "Générateur d'Images",
         href: "/imagegenerator",
+        requiredModelType: "image",
         icon: Camera,
         color: "text-blue-500",
         bgColor: "bg-blue-500/10",
@@ -35,6 +40,7 @@ const tools: Tool[] = [
     {
         label: "Générateur de Vidéos",
         href: "/videogenerator",
+        requiredModelType: "video",
         icon: Clapperboard,
         color: "text-orange-500",
         bgColor: "bg-orange-500/10",
@@ -58,8 +64,16 @@ const tools: Tool[] = [
 const DashboardPage = () => {
     const router = useRouter();
 
-    // Filtre les outils selon le rôle de l'utilisateur
-    const visibleTools = tools;
+    const { user } = useUser();
+    const { availableModels, hasFetched } = useAvailableModels();
+
+    // Même règle que la barre latérale : SuperAdmin et Admin voient tout ; les autres ne voient un
+    // générateur que si un modèle de ce type leur est disponible (rien n'est masqué avant le chargement)
+    const voitTout = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
+    const visibleTools = tools.filter((tool) => {
+        if (!tool.requiredModelType || voitTout || !hasFetched) return true;
+        return tool.requiredModelType in availableModels;
+    });
 
     return (
         <div className="bg-white dark:bg-[#111827] min-h-screen">
