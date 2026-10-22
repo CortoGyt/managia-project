@@ -1,7 +1,8 @@
 "use client";
 
 
-import { ArrowRight, Files, MessageSquare, Clapperboard, Camera } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Files, MessageSquare, Clapperboard, Camera, Calendar, Users2, Users, Building2, Sliders, BarChart3, Wallet, MessageCircle, Download } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,10 @@ import Navbar from "@/components/navbar/navbar";
 import withAuth from '@/src/hocs/withauth';
 import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
+import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
+
+// Pas une page : la carte ouvre la fenêtre de téléchargement des requêtes (comme le bouton du menu latéral)
+const TELECHARGER = "telecharger";
 
 interface Tool {
     label: string;
@@ -20,6 +25,7 @@ interface Tool {
     requiredModelType?: 'text' | 'image' | 'video';
 }
 
+// Toutes les pages proposables, dans l'ordre du menu latéral
 const tools: Tool[] = [
     {
         label: "Conversation",
@@ -46,13 +52,85 @@ const tools: Tool[] = [
         bgColor: "bg-orange-500/10",
     },
     {
+        label: "Gestion des Sessions",
+        href: "/sessions",
+        icon: Calendar,
+        color: "text-amber-500",
+        bgColor: "bg-amber-500/10",
+    },
+    {
+        label: "Gestion des Groupes",
+        href: "/groups",
+        icon: Users2,
+        color: "text-purple-500",
+        bgColor: "bg-purple-500/10",
+    },
+    {
+        label: "Gestion des Utilisateurs",
+        href: "/users",
+        icon: Users,
+        color: "text-cyan-500",
+        bgColor: "bg-cyan-500/10",
+    },
+    {
+        label: "Gestion des Organismes",
+        href: "/organizations",
+        icon: Building2,
+        color: "text-emerald-500",
+        bgColor: "bg-emerald-500/10",
+    },
+    {
+        label: "Gestion des Modèles IA",
+        href: "/models",
+        icon: Sliders,
+        color: "text-indigo-500",
+        bgColor: "bg-indigo-500/10",
+    },
+    {
+        label: "Consommation & Coûts",
+        href: "/usage",
+        icon: BarChart3,
+        color: "text-teal-500",
+        bgColor: "bg-teal-500/10",
+    },
+    {
+        label: "Budgets et tarifs",
+        href: "/budgets",
+        icon: Wallet,
+        color: "text-lime-500",
+        bgColor: "bg-lime-500/10",
+    },
+    {
         label: "Documentation",
         href: "/documentations",
         icon: Files,
         color: "text-pink-500",
         bgColor: "bg-pink-500/10",
     },
+    {
+        label: "Commentaires",
+        href: "/support",
+        icon: MessageCircle,
+        color: "text-rose-500",
+        bgColor: "bg-rose-500/10",
+    },
+    {
+        label: "Télécharger mes requêtes",
+        href: TELECHARGER,
+        icon: Download,
+        color: "text-green-500",
+        bgColor: "bg-green-500/10",
+    },
 ];
+
+// Pages proposées sous le texte, par rôle (rôle le plus élevé de l'utilisateur) ;
+// chacune doit être autorisée à ce rôle dans la barre latérale
+const RACCOURCIS_PAR_ROLE: Record<string, string[]> = {
+    SuperAdmin: ["/organizations", "/users", "/models", "/usage", "/budgets"],
+    Admin: ["/sessions", "/groups", "/users", "/models", "/usage"],
+    Formateur: ["/sessions", "/groups", "/users", "/conversation", "/usage"],
+    "Formé": ["/conversation", "/imagegenerator", "/videogenerator", "/usage", "/documentations", "/support", TELECHARGER],
+};
 
 const DESCRIPTION =
     "AI Explorer est une plateforme pédagogique qui met à disposition des modèles d'intelligence artificielle " +
@@ -71,21 +149,24 @@ const PHRASE_FORME =
 
 const DashboardPage = () => {
     const router = useRouter();
+    const [modalOuvert, setModalOuvert] = useState(false);
 
     const { user } = useUser();
     const { availableModels, hasFetched } = useAvailableModels();
 
-    // Même règle que la barre latérale : SuperAdmin et Admin voient tout ; les autres ne voient un
-    // générateur que si un modèle de ce type leur est disponible (rien n'est masqué avant le chargement)
+    // Rôle le plus élevé de l'utilisateur ; la phrase et les raccourcis n'apparaissent qu'une fois l'utilisateur chargé
+    const role = ["SuperAdmin", "Admin", "Formateur"].find((r) => user?.roles?.includes(r));
+    const phraseRole = role ? PHRASE_PAR_ROLE[role] : PHRASE_FORME;
+    const raccourcis = user ? RACCOURCIS_PAR_ROLE[role ?? "Formé"] : [];
+
+    // Même règle que la barre latérale pour les générateurs : SuperAdmin et Admin voient tout ; les autres
+    // ne voient un générateur que si un modèle de ce type leur est disponible (rien n'est masqué avant le chargement)
     const voitTout = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
     const visibleTools = tools.filter((tool) => {
+        if (!raccourcis.includes(tool.href)) return false;
         if (!tool.requiredModelType || voitTout || !hasFetched) return true;
         return tool.requiredModelType in availableModels;
     });
-
-    // Rôle le plus élevé de l'utilisateur ; la phrase n'apparaît qu'une fois l'utilisateur chargé
-    const role = ["SuperAdmin", "Admin", "Formateur"].find((r) => user?.roles?.includes(r));
-    const phraseRole = role ? PHRASE_PAR_ROLE[role] : PHRASE_FORME;
 
     return (
         <div className="bg-white dark:bg-[#111827] min-h-screen">
@@ -102,7 +183,7 @@ const DashboardPage = () => {
             <div className={"px-4 md:px-20 lg:px-32 space-y-4"}>
                 {visibleTools.map((tool, index) => (
                     <Card
-                        onClick={() => router.push(tool.href)}
+                        onClick={() => tool.href === TELECHARGER ? setModalOuvert(true) : router.push(tool.href)}
                         key={tool.href}
                         className={"p-4 border-black/10 dark:border-white/10 flex items-center hover:shadow-accent-foreground justify-between transition cursor-pointer"}>
                         <div className={"flex items-center gap-x-4"}>
@@ -117,6 +198,7 @@ const DashboardPage = () => {
                     </Card>
                 ))}
             </div>
+            <PromptDownloadModal isOpen={modalOuvert} onRequestClose={() => setModalOuvert(false)} onDownloadOnly={() => setModalOuvert(false)} />
         </div>
     );
 }

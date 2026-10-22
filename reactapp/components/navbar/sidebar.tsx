@@ -52,7 +52,7 @@ const routes: Route[] = [
         requiredModelType: 'video',
     },
     {
-        label: "Sessions",
+        label: "Gestion des Sessions",
         href: "/sessions",
         icon: Calendar,
         color: "text-amber-500",
