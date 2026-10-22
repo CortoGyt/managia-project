@@ -94,7 +94,3 @@ def get_logger(name: str) -> logging.Logger:
         logger.warning("File logging disabled (%s), stdout only", e)
 
     return logger
-
-
-# Logger de l'application
-app_logger = get_logger('app')

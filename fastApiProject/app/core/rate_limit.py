@@ -22,20 +22,6 @@ RATE_LIMIT_DATA_OPS = "30/minute"  # Limite modérée pour les opérations inten
 RATE_LIMIT_STANDARD = "100/minute"  # Limite standard pour la plupart des endpoints
 RATE_LIMIT_HIGH = "200/minute"  # Limite plus élevée pour les endpoints à forte lecture
 
-# Correspondance de configuration selon le type d'endpoint
-RATE_LIMIT_CONFIG = {
-    "auth": RATE_LIMIT_AUTH,  # connexion, réinitialisation du mot de passe, création d'utilisateur
-    "data_operation": RATE_LIMIT_DATA_OPS,  # import CSV, nettoyage de données
-    "pdf_maker": RATE_LIMIT_DATA_OPS,  # génération de PDF - coûteux en calcul
-    "facture_pdf_maker": RATE_LIMIT_DATA_OPS,  # génération de PDF de facture
-    "image": RATE_LIMIT_DATA_OPS,  # traitement d'images
-    "video": RATE_LIMIT_DATA_OPS,  # traitement de vidéos
-    "file_import": RATE_LIMIT_DATA_OPS,  # imports de fichiers
-    "documentation": RATE_LIMIT_HIGH,  # endpoints de documentation - lecture seule
-    "users": RATE_LIMIT_STANDARD,  # gestion des utilisateurs
-    "sessions": RATE_LIMIT_STANDARD,  # gestion des sessions
-    "prompts": RATE_LIMIT_STANDARD,  # opérations sur les requêtes
-}
 
 def cle_utilisateur_ou_ip(request: Request) -> str:
     """

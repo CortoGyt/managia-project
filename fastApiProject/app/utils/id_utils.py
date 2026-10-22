@@ -6,14 +6,11 @@ dans l'ensemble de l'application. Toutes les opérations de base de données uti
 mais la couche Python/FastAPI fonctionne exclusivement avec des chaînes.
 
 Utilisation :
-    from app.utils.id_utils import to_object_id, ensure_string_id
+    from app.utils.id_utils import to_object_id
 
     # Lors de la requête à MongoDB
     user_id_obj = to_object_id(user_id_str)
     result = db.users.find_one({"_id": user_id_obj})
-
-    # Lors du retour des données (automatique via les modèles avec alias="_id")
-    user_doc["id"] = ensure_string_id(user_doc.get("_id"))
 """
 
 from bson import ObjectId
@@ -37,22 +34,3 @@ def to_object_id(value: str | ObjectId) -> ObjectId:
     if isinstance(value, str) and ObjectId.is_valid(value):
         return ObjectId(value)
     raise ValueError(f"Invalid ObjectId: {value}")
-
-
-def ensure_string_id(value: str | ObjectId | None) -> str | None:
-    """
-    Convertit un ObjectId ou une chaîne en représentation sous forme de chaîne.
-
-    Args:
-        value: ObjectId, chaîne ou None
-
-    Returns:
-        Représentation sous forme de chaîne de l'ObjectId, ou la chaîne elle-même, ou None
-    """
-    if value is None:
-        return None
-    if isinstance(value, ObjectId):
-        return str(value)
-    if isinstance(value, str):
-        return value
-    return str(value)
