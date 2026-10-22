@@ -8,7 +8,6 @@ node_modules/
 /.idea/
 .next/
 .venv/
-session/
 .env
 reactapp/.env.local
 fastApiProject/.env
