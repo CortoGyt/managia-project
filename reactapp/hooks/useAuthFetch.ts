@@ -42,9 +42,11 @@ export function useAuthFetch() {
             url: string,
             options: FetchOptions = {}
         ): Promise<FetchResponse<T>> => {
+            // Seules les lectures (GET) sont relancées : renvoyer une écriture pourrait la faire deux fois
+            const estLecture = (options.method ?? 'GET').toUpperCase() === 'GET';
             const {
-                maxRetries = 3,
-                retryDelay = 1000,
+                maxRetries = estLecture ? 3 : 1,
+                retryDelay = 500,
                 timeout = 10000,
                 ...fetchOptions
             } = options;
