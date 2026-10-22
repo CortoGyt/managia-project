@@ -1,4 +1,3 @@
-
 from app.core.logger import get_logger
 from bson import ObjectId
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
@@ -189,16 +188,3 @@ class UserUpdate(BaseModel):
     is_configured: bool | None = None
     roles: list[str] | None = None
     # NOTE: organism_id, matricule, et id sont immuables (ne sont pas des champs de ce modèle)
-
-
-class PasswordChange(BaseModel):
-    """Modèle pour les demandes de changement de mot de passe"""
-    old_password: str
-    new_password: str
-    confirm_new_password: str
-
-    @field_validator('new_password')
-    def validate_password_match(cls, value, info):
-        if value != info.data.get('confirm_new_password'):
-            raise ValueError('Les nouveaux mots de passe ne correspondent pas')
-        return value

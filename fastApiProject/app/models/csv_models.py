@@ -45,18 +45,6 @@ class CSVError(BaseModel):
     )
 
 
-class CSVPreviewResponse(BaseModel):
-    """Réponse de l'endpoint d'aperçu CSV."""
-    success: bool = Field(..., description="Indique si l'aperçu a réussi")
-    count: int = Field(default=0, description="Nombre de lignes analysées")
-    invalid_emails: int = Field(default=0, description="Nombre de lignes avec des emails invalides")
-    preview: list[dict] = Field(default_factory=list, description="Données d'aperçu groupées")
-    errors: list[CSVError] = Field(
-        default_factory=list,
-        description="Erreurs de validation rencontrées pendant l'analyse"
-    )
-
-
 class CSVActivationLink(BaseModel):
     """Lien d'activation d'un formé créé par l'import, à transmettre quand l'envoi de mail est désactivé."""
     email: str = Field(..., description="Email du formé qui doit utiliser le lien")

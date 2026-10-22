@@ -53,14 +53,6 @@ class PromptUpdate(BaseModel):
     # REMARQUE : champs immuables (absents de ce modèle) : id, user_email, modelused, page, type, image_name, cost, tokens_*, created_at
 
 
-class PromptRequest(BaseModel):
-    """Corps de la requête pour soumettre un prompt via JSON."""
-    model_config = ConfigDict(protected_namespaces=())
-    user_prompt: str
-    model_id: str
-    page: str
-
-
 class ComparisonResponse(BaseModel):
     """Réponse d'un seul modèle dans le cadre d'une comparaison."""
     model_id: str

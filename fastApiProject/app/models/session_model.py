@@ -131,16 +131,3 @@ class SessionUpdate(BaseModel):
     # - organization_id
     # - model_allocation
     # - source_template_id
-
-
-class SessionInDB(SessionBase):
-    """Modèle pour les sessions dans la base de données avec des horodatages"""
-    id: str | None = Field(None, alias="_id")
-    created_at: datetime
-    updated_at: datetime
-
-    @field_validator('id', mode='before')
-    def validate_id(cls, value):
-        if isinstance(value, ObjectId):
-            return str(value)
-        return value

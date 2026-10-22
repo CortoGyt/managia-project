@@ -98,16 +98,3 @@ class GroupUpdate(BaseModel):
                     result.append(m)
             return result
         return value
-
-
-class GroupInDB(GroupBase):
-    """Modèle pour les groupes tels qu'ils sont stockés dans la base de données"""
-    id: str | None = Field(None, alias="_id")
-    created_at: datetime
-    updated_at: datetime
-
-    @field_validator('id', mode='before')
-    def validate_id(cls, value):
-        if isinstance(value, ObjectId):
-            return str(value)
-        return value
