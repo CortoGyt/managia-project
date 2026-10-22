@@ -78,8 +78,11 @@ class PreferencesService(ServiceBase):
         try:
             config = load_model_config()
             all_valid_models = set()
+            modeles_inactifs = set()
             for model in config.get("models", []):
                 all_valid_models.add(model["model_id"])
+                if not model.get("is_active", True):
+                    modeles_inactifs.add(model["model_id"])
 
             # Si aucun modèle dans la configuration, tente de charger depuis la base (pour les environnements CI/test)
             if not all_valid_models:
@@ -97,6 +100,13 @@ class PreferencesService(ServiceBase):
             invalid_models = set(allowed_models) - all_valid_models
             if invalid_models:
                 raise ValueError(f"Modèles invalides : {invalid_models}")
+
+            # Un modèle désactivé ne peut pas être ajouté ; ceux déjà autorisés restent acceptés (sinon l'enregistrement serait bloqué)
+            preference_actuelle = self.crud.get_preference(org_id)
+            deja_autorises = set(preference_actuelle["allowed_models"]) if preference_actuelle else set()
+            nouveaux_inactifs = (set(allowed_models) & modeles_inactifs) - deja_autorises
+            if nouveaux_inactifs:
+                raise ValueError(f"Modèles désactivés : {nouveaux_inactifs}")
 
             result = self.crud.create_or_update_preference(org_id, allowed_models)
 
