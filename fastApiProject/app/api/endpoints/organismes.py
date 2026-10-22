@@ -53,6 +53,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         # Valide l'assignation d'admin avant de créer l'organisme, pour éviter une création partielle.
         admin_assignment = org_create.admin_assignment
         if isinstance(admin_assignment, AdminAssignmentCreate):
+            admin_assignment.validate_password_strength()
             try:
                 organisme_service.users_crud.get_user_by_email(admin_assignment.email)
                 raise ValueError("Un compte avec cet email d'administrateur existe déjà")
