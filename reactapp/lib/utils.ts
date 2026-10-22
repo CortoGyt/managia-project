@@ -27,49 +27,12 @@ export function cn(...inputs: ClassValue[]) {
  *
  * @param localDatetimeValue - Chaîne brute issue du champ datetime-local (ex. : "2026-07-31T11:00")
  * @returns Chaîne ISO 8601 en UTC avec le suffixe Z (ex. : "2026-07-31T09:00:00.000Z")
- *
- * @see isoStringToLocalDatetimeInputValue - Opération inverse (UTC → local)
  */
 export function localDatetimeInputToISOString(localDatetimeValue: string): string {
   if (!localDatetimeValue) {
     return ""
   }
   return new Date(localDatetimeValue).toISOString()
-}
-
-/**
- * Convertit une chaîne ISO UTC (issue du backend) au format d'un champ datetime-local.
- *
- * INVERSE SYMÉTRIQUE de localDatetimeInputToISOString().
- *
- * POURQUOI C'EST NÉCESSAIRE :
- * Lors du pré-remplissage d'un champ datetime-local avec des données du backend (ex. : modification
- * d'une session existante), on dispose d'une chaîne ISO UTC (ex. : "2026-07-31T09:00:00Z").
- *
- * Si l'on se contente de tronquer cette chaîne (toISOString().slice(0, 16)), on obtient les composantes UTC
- * affichées comme si c'étaient des heures locales : c'est faux du décalage horaire du navigateur.
- *
- * SOLUTION :
- * Cet utilitaire utilise les accesseurs de date LOCAUX (getFullYear, getMonth, etc.) pour extraire
- * les composantes de l'heure LOCALE à partir de l'horodatage UTC, puis les formate pour datetime-local :
- *   - new Date("2026-07-31T09:00:00Z") est analysé comme de l'UTC
- *   - .getHours() renvoie l'heure LOCALE (ex. : 11 si le navigateur est en CEST = UTC+2)
- *   - La chaîne formatée "2026-07-31T11:00" est correcte pour un champ datetime-local
- *
- * @param isoString - Chaîne ISO 8601 UTC issue du backend (ex. : "2026-07-31T09:00:00Z")
- * @returns Chaîne au format datetime-local, en heure locale (ex. : "2026-07-31T11:00")
- *
- * @see localDatetimeInputToISOString - Opération inverse (local → UTC)
- */
-export function isoStringToLocalDatetimeInputValue(isoString: string): string {
-  if (!isoString) return ""
-  const date = new Date(isoString)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
 /**
