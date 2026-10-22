@@ -134,7 +134,8 @@ const DESCRIPTION =
     "AI Explorer est une plateforme pédagogique qui met à disposition des modèles d'intelligence artificielle " +
     "(texte, image, vidéo) dans un cadre encadré par les formateurs. " +
     "Les modèles disponibles dépendent des sessions ouvertes pour chaque groupe. " +
-    "Le menu à gauche donne accès à toutes vos pages ; les raccourcis ci-dessous sont ceux que vous utiliserez le plus.";
+    "Le menu à gauche donne accès à toutes vos pages ; les raccourcis ci-dessous sont ceux que vous utiliserez le plus. " +
+    "Le « ? » placé à côté de chaque page, dans le menu comme sur les raccourcis, affiche une courte explication.";
 
 // Une phrase par rôle ; tout autre rôle (Formé) reçoit la phrase ci-dessous
 const PHRASE_PAR_ROLE: Record<string, string> = {
