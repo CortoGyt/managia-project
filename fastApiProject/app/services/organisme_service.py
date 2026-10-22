@@ -188,24 +188,6 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors de la suppression de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def search_organismes(self, query: str) -> list[dict]:
-        """
-        Recherche des organismes par nom ou ville.
-
-        Args:
-            query: Chaîne de recherche
-
-        Returns:
-            List[dict]: Organismes correspondants
-        """
-        try:
-            return self.crud.search_organismes(query)
-        except HTTPException:
-            raise
-        except PyMongoError:
-            logger.exception("Erreur lors de la recherche d'organismes")
-            raise HTTPException(status_code=500, detail="Erreur de base de données")
-
     def _link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
         """
         Lie un administrateur existant à un organisme.

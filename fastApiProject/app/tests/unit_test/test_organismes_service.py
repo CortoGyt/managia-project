@@ -179,21 +179,6 @@ class TestOrganismeService:
         mock_crud_instance.delete_organisme.assert_called_with("123")
         assert result.deleted_count == 1
 
-    # --- TESTS DU SERVICE DE RECHERCHE ---
-
-    @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_search_organismes_calls_crud(self, mock_crud_class, service):
-        """Vérifie que search_organismes appelle la couche CRUD."""
-        mock_crud_instance = MagicMock()
-        mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.search_organismes.return_value = [{"_id": "1", "nom": "Paris Org"}]
-
-        service.crud = mock_crud_instance
-        result = service.search_organismes("Paris")
-
-        mock_crud_instance.search_organismes.assert_called_with("Paris")
-        assert len(result) == 1
-
     # --- TESTS DE GESTION DES ERREURS ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
