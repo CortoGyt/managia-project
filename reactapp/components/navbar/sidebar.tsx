@@ -6,10 +6,11 @@ import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet } from 'lucide-react';
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
+import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
 
 const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
@@ -120,6 +121,7 @@ const Sidebar = () => {
     const { user } = useUser();
     const { availableModels, hasFetched } = useAvailableModels();
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [aide, setAide] = useState<{ texte: string; top: number; left: number } | null>(null);
 
     const handleDownloadClick = () => setIsModalOpen(true);
     const handleCloseModal = () => setIsModalOpen(false);
@@ -129,6 +131,28 @@ const Sidebar = () => {
     }, []);
 
     if (!mounted) return null;
+
+    // Affiche la bulle d'aide à droite du « ? » (position fixe : la liste du menu défile et masquerait la bulle)
+    const afficherAide = (e: SyntheticEvent<HTMLElement>, texte: string) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setAide({ texte, top: r.top + r.height / 2, left: Math.min(r.right + 12, window.innerWidth - 272) });
+    };
+
+    // « ? » d'une entrée du menu ; un clic dessus n'ouvre ni la page ni la fenêtre de l'entrée
+    const pointAide = (cle: string, classeCouleur: string) => (
+        <span
+            onMouseEnter={(e) => afficherAide(e, DESCRIPTIONS_PAGES[cle])}
+            onMouseLeave={() => setAide(null)}
+            onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                afficherAide(e, DESCRIPTIONS_PAGES[cle]);
+            }}
+            className={cn("ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px] font-semibold opacity-70 hover:opacity-100", classeCouleur)}
+        >
+            ?
+        </span>
+    );
 
     // Filtre les routes selon le rôle de l'utilisateur
     const visibleRoutes = routes.filter(route => {
@@ -195,6 +219,7 @@ const Sidebar = () => {
                     >
                         <route.icon className={cn("w-5 h-5 mr-2", route.color)} />
                         <span className={pathname === route.href ? "text-black  dark:text-white" : "text-white dark:text-black"}>{route.label}</span>
+                        {pointAide(route.href, pathname === route.href ? "text-black dark:text-white" : "text-white dark:text-black")}
                     </Link>
                     ))}
                     <button
@@ -205,9 +230,19 @@ const Sidebar = () => {
                     >
                         <Download className="w-5 h-5 mr-2 text-green-500" />
                         <span className="text-white dark:text-black">Télécharger mes requêtes</span>
+                        {pointAide(TELECHARGER, "text-white dark:text-black")}
                     </button>
                 </div>
             </div>
+            {aide && (
+                <div
+                    role="tooltip"
+                    style={{ top: aide.top, left: aide.left }}
+                    className="fixed z-[60] w-64 -translate-y-1/2 rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-[#1f2937] p-3 text-sm font-light text-muted-foreground shadow-lg pointer-events-none"
+                >
+                    {aide.texte}
+                </div>
+            )}
             <PromptDownloadModal isOpen={isModalOpen} onRequestClose={handleCloseModal} onDownloadOnly={handleCloseModal} />
         </div>
     );

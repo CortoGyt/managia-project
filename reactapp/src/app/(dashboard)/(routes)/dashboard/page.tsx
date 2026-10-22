@@ -12,9 +12,7 @@ import withAuth from '@/src/hocs/withauth';
 import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
-
-// Pas une page : la carte ouvre la fenêtre de téléchargement des requêtes (comme le bouton du menu latéral)
-const TELECHARGER = "telecharger";
+import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
 
 interface Tool {
     label: string;
@@ -135,17 +133,21 @@ const RACCOURCIS_PAR_ROLE: Record<string, string[]> = {
 const DESCRIPTION =
     "AI Explorer est une plateforme pédagogique qui met à disposition des modèles d'intelligence artificielle " +
     "(texte, image, vidéo) dans un cadre encadré par les formateurs. " +
-    "Le menu à gauche vous permet de naviguer dans l'application.";
+    "Les modèles disponibles dépendent des sessions ouvertes pour chaque groupe. " +
+    "Le menu à gauche donne accès à toutes vos pages ; les raccourcis ci-dessous sont ceux que vous utiliserez le plus.";
 
-// Une phrase par rôle ; tout autre rôle (Formé) reçoit le texte par défaut
+// Une phrase par rôle ; tout autre rôle (Formé) reçoit la phrase ci-dessous
 const PHRASE_PAR_ROLE: Record<string, string> = {
-    SuperAdmin: "Vous gérez l'ensemble de la plateforme : organismes, utilisateurs, modèles et facturation.",
-    Admin: "Vous gérez les groupes, les utilisateurs, les sessions et les modèles de votre organisme.",
+    SuperAdmin: "Vous gérez l'ensemble de la plateforme : organismes, utilisateurs, modèles, budgets et facturation.",
+    Admin: "Vous gérez votre organisme : ses groupes, ses utilisateurs, ses sessions et les modèles d'IA qu'il peut utiliser.",
     Formateur: "Vous créez des sessions pour vos groupes et choisissez les modèles d'IA que vos formés peuvent utiliser.",
 };
 const PHRASE_FORME =
-    "Les outils de génération apparaissent ci-dessous dès qu'une session est en cours pour votre groupe. " +
-    "S'ils ne sont pas affichés, aucune session n'est ouverte : rapprochez-vous de votre formateur.";
+    "Vous utilisez les modèles d'IA ouverts par votre formateur pendant les sessions de votre groupe.";
+const PHRASE_FORME_AVEC_OUTILS = " Vos outils sont disponibles ci-dessous.";
+const PHRASE_FORME_SANS_OUTILS =
+    " Aucune session n'est en cours pour votre groupe : les outils de génération apparaîtront dès qu'elle sera ouverte. " +
+    "Rapprochez-vous de votre formateur.";
 
 const DashboardPage = () => {
     const router = useRouter();
@@ -154,9 +156,8 @@ const DashboardPage = () => {
     const { user } = useUser();
     const { availableModels, hasFetched } = useAvailableModels();
 
-    // Rôle le plus élevé de l'utilisateur ; la phrase et les raccourcis n'apparaissent qu'une fois l'utilisateur chargé
+    // Rôle le plus élevé de l'utilisateur ; le rôle, la phrase et les raccourcis n'apparaissent qu'une fois l'utilisateur chargé
     const role = ["SuperAdmin", "Admin", "Formateur"].find((r) => user?.roles?.includes(r));
-    const phraseRole = role ? PHRASE_PAR_ROLE[role] : PHRASE_FORME;
     const raccourcis = user ? RACCOURCIS_PAR_ROLE[role ?? "Formé"] : [];
 
     // Même règle que la barre latérale pour les générateurs : SuperAdmin et Admin voient tout ; les autres
@@ -168,6 +169,12 @@ const DashboardPage = () => {
         return tool.requiredModelType in availableModels;
     });
 
+    // Le Formé est informé de la présence des générateurs une fois les modèles chargés
+    const generateurVisible = visibleTools.some((tool) => tool.requiredModelType);
+    const phraseForme = PHRASE_FORME +
+        (hasFetched ? (generateurVisible ? PHRASE_FORME_AVEC_OUTILS : PHRASE_FORME_SANS_OUTILS) : "");
+    const phraseRole = role ? PHRASE_PAR_ROLE[role] : phraseForme;
+
     return (
         <div className="bg-white dark:bg-[#111827] min-h-screen">
             <Navbar />
@@ -175,13 +182,25 @@ const DashboardPage = () => {
             <div className={"mb-8 space-y-4"}>
                 <h2 className={"text-2xl md:text-4xl font-bold text-center"}>Tableau de bord</h2>
                 <p className={"text-muted-foreground font-light text-sm md:text-lg text-center"}>Bienvenue sur AI Explorer !</p>
-                <div className={"max-w-2xl mx-auto px-4 space-y-2 text-muted-foreground font-light text-sm md:text-base text-center"}>
+                <div className={"max-w-2xl mx-auto px-4 text-muted-foreground font-light text-sm md:text-base text-center"}>
                     <p>{DESCRIPTION}</p>
-                    {user && <p>{phraseRole}</p>}
                 </div>
+                {user && (
+                    <>
+                        <div className={"flex justify-center px-4"}>
+                            <p className={"rounded-full border border-black/10 dark:border-white/10 px-4 py-1 text-sm text-center"}>
+                                Connecté en tant que <span className={"font-semibold"}>{role ?? "Formé"}</span>
+                                {user.organism_name && <> · {user.organism_name}</>}
+                            </p>
+                        </div>
+                        <div className={"max-w-2xl mx-auto px-4 text-muted-foreground font-light text-sm md:text-base text-center"}>
+                            <p>{phraseRole}</p>
+                        </div>
+                    </>
+                )}
             </div>
             <div className={"px-4 md:px-20 lg:px-32 space-y-4"}>
-                {visibleTools.map((tool, index) => (
+                {visibleTools.map((tool) => (
                     <Card
                         onClick={() => tool.href === TELECHARGER ? setModalOuvert(true) : router.push(tool.href)}
                         key={tool.href}
@@ -194,7 +213,24 @@ const DashboardPage = () => {
                                 <h3 className={"text-lg font-semibold"}>{tool.label}</h3>
                             </div>
                         </div>
-                        <ArrowRight className={"w-5 h-5"} />
+                        <div className={"flex items-center gap-x-3"}>
+                            {/* Aide : s'affiche au survol ou au focus du « ? », sans déclencher l'ouverture de la carte */}
+                            <span className={"relative group"}>
+                                <button
+                                    type="button"
+                                    aria-label={`Aide : ${tool.label}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className={"flex h-5 w-5 items-center justify-center rounded-full border border-current text-xs font-semibold text-muted-foreground hover:text-foreground"}>
+                                    ?
+                                </button>
+                                <span
+                                    role="tooltip"
+                                    className={"hidden group-hover:block group-focus-within:block absolute right-0 top-full mt-2 z-10 w-64 rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-[#1f2937] p-3 text-left text-sm font-light text-muted-foreground shadow-lg"}>
+                                    {DESCRIPTIONS_PAGES[tool.href]}
+                                </span>
+                            </span>
+                            <ArrowRight className={"w-5 h-5"} />
+                        </div>
                     </Card>
                 ))}
             </div>
