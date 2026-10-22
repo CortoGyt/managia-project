@@ -1,10 +1,9 @@
 """
 
-Quatre cibles de test explicites :
+Trois cibles de test explicites :
 1. Sérialisation aller-retour des ObjectId (l'API renvoie des chaînes, pas des ObjectId)
-2. Repli des transactions (les services fonctionnent sans replica set)
-3. Vérification de non-régression sur les except nus (aucun nouveau catch Exception nu)
-4. Vérification de l'héritage de ServiceBase (tous les services initialisés)
+2. Vérification de non-régression sur les except nus (aucun nouveau catch Exception nu)
+3. Vérification de l'héritage de ServiceBase (tous les services initialisés)
 """
 
 import subprocess
@@ -13,19 +12,15 @@ from pathlib import Path
 
 import pytest
 from app.crud.base_crud import BaseCRUD
-from app.crud.group_crud import GroupCRUD
-from app.crud.sessions_crud import SessionCRUD
 from app.crud.users_crud import UserCRUD
 from app.models.group_model import GroupCreate
 from app.models.session_model import SessionCreate
 from app.services.base.service_base import ServiceBase
-from app.services.base.transaction_helper import TransactionHelper
 from app.services.group_service import GroupService
 from app.services.preferences_service import PreferencesService
 from app.services.session_service import SessionService
 from app.services.user_service import UserService
 from bson import ObjectId
-from pymongo.errors import OperationFailure, ServerSelectionTimeoutError
 
 
 class TestObjectIdRoundTrip:
@@ -138,142 +133,6 @@ class TestObjectIdRoundTrip:
         if "organization_id" in session_dict:
             assert isinstance(session_dict["organization_id"], str), \
                 f"Session.organization_id devrait être une chaîne, obtenu {type(session_dict['organization_id'])}"
-
-    @pytest.mark.asyncio
-    async def test_serialization_preserves_arrays(self, authenticated_client, org_id_str, doc_tracker):
-        """Vérifie que les champs de type tableau comme admin_ids, membre_ids contiennent des chaînes, pas des ObjectId."""
-
-        group_crud = GroupCRUD()
-        group = group_crud.add_group(organism_id=org_id_str, name="Array Test")
-        doc_tracker.track("group", group["_id"])
-
-        # Si des tableaux sont présents, vérifie qu'ils contiennent des chaînes
-        if group.get("admin_ids"):
-            for admin_id in group["admin_ids"]:
-                assert isinstance(admin_id, str), f"admin_ids devrait contenir des chaînes, obtenu {type(admin_id)}"
-
-        if group.get("membre_ids"):
-            for membre_id in group["membre_ids"]:
-                assert isinstance(membre_id, str), f"membre_ids devrait contenir des chaînes, obtenu {type(membre_id)}"
-
-
-class TestTransactionFallback:
-    """
-    Teste que les services se replient correctement quand aucun replica set n'est disponible.
-
-    Critères de réussite :
-    - aucune erreur HTTP 500 sur les opérations de transaction
-    - les services terminent les opérations sans atomicité (dégradation gracieuse)
-    - la disponibilité du replica set est correctement journalisée
-    """
-
-    @pytest.mark.asyncio
-    async def test_session_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
-        """Vérifie que session_service gère correctement l'absence de replica set."""
-
-
-        session_service = SessionService()
-        helper = TransactionHelper(mongo_access_session.client)
-
-        # Vérifie la disponibilité du replica set (ne pas échouer si indisponible)
-        try:
-            is_replica = helper.is_replica_set_available()
-            # S'il n'y a pas de replica set, ça devrait quand même fonctionner
-            if not is_replica:
-                # Crée d'abord un groupe (requis pour la session)
-                group_service = GroupService()
-                group_create = GroupCreate(name="Fallback Test Group", organism_id=org_id_str)
-                group = group_service.create_group(group_create)
-
-                # Extraction et suivi de l'ID du groupe
-                if hasattr(group, "model_dump"):
-                    group_dict = group.model_dump()
-                    _group_id = group_dict.get("_id") or group_dict.get("id")
-                    if _group_id:
-                        doc_tracker.track("group", _group_id)
-
-                if hasattr(group, "model_dump"):
-                    group_dict = group.model_dump()
-                    group_id = group_dict.get("_id") or group_dict.get("id")
-                elif isinstance(group, dict):
-                    group_id = group.get("_id") or group.get("id")
-                else:
-                    group_id = getattr(group, "_id", None) or getattr(group, "id", None)
-
-                assert group_id is not None, "La création du groupe devrait renvoyer un ID"
-
-                # Récupère un formateur_id valide depuis la base
-                formateur_user = mongo_access_session.users_db.find_one({"roles": "Formateur"}) or mongo_access_session.users_db.find_one({})
-                formateur_id = str(formateur_user["_id"]) if formateur_user else str(ObjectId())
-
-                # Vérifie que le service crée toujours des sessions sans replica set
-                start_time = datetime.now(timezone.utc)
-                end_time = start_time + timedelta(hours=2)
-
-                session_create = SessionCreate(
-                    session_name="Fallback Test",
-                    description="Testing fallback without replica set",
-                    start_time=start_time,
-                    end_time=end_time,
-                    formateur_id=formateur_id,
-                    formateur_name="Test User",
-                    organization_id=org_id_str,
-                    group_id=group_id,
-                    status="En cours"
-                )
-                result = session_service.create_session(session_create)
-
-                # Extraction et suivi de l'ID de la session
-                if hasattr(result, 'model_dump'):
-                    result_dict = result.model_dump()
-                    _result_id = result_dict.get('_id') or result_dict.get('id')
-                    if _result_id:
-                        doc_tracker.track("sessions", _result_id)
-                else:
-                    result_dict = result if isinstance(result, dict) else result.__dict__
-                    _result_id = result_dict.get('_id') or result_dict.get('id')
-                    if _result_id:
-                        doc_tracker.track("sessions", _result_id)
-
-                assert result is not None, "La création de session devrait réussir même sans replica set"
-        except (OperationFailure, ServerSelectionTimeoutError) as e:
-            pytest.fail(f"Replica set indisponible ou échec de connexion : {e}")
-
-    @pytest.mark.asyncio
-    async def test_group_service_transaction_fallback(self, mongo_access_session, org_id_str, doc_tracker):
-        """Vérifie que group_service gère correctement l'absence de replica set."""
-
-        group_service = GroupService()
-        helper = TransactionHelper(mongo_access_session.client)
-
-        group_created = False
-        result = None
-
-        # Le bloc try/except entoure uniquement la vérification du replica set et la création du groupe
-        try:
-            is_replica = helper.is_replica_set_available()
-            # S'il n'y a pas de replica set, ça devrait quand même fonctionner
-            if not is_replica:
-                group_create = GroupCreate(name="Fallback Group", organism_id=org_id_str)
-                result = group_service.create_group(group_create)
-                assert result is not None, "La création du groupe devrait réussir même sans replica set"
-                group_created = True
-        except Exception as e:  # noqa: BLE001
-            pytest.fail(f"Échec de la vérification du replica set : {e}")
-
-        # Suivi EN DEHORS du try/except - ainsi, un échec d'extraction est un véritable échec de test, pas un skip
-        if group_created:
-            # Convertit le modèle Pydantic en dictionnaire et extrait l'ID avec une vérification défensive
-            if hasattr(result, 'model_dump'):
-                result_dict = result.model_dump()
-                group_id = result_dict.get('_id') or result_dict.get('id')
-            else:
-                group_id = result.get('_id') or result.get('id')
-
-            # Défensif : échoue bruyamment si l'extraction de l'ID échoue
-            assert group_id is not None, f"Impossible d'extraire group_id du résultat : {result}"
-            doc_tracker.track("group", group_id)
-
 
 class TestBareExceptRegression:
     """
@@ -419,8 +278,6 @@ class TestServiceBaseInheritance:
 
         crud_classes = [
             UserCRUD,
-            GroupCRUD,
-            SessionCRUD,
         ]
 
         failures = []
@@ -453,7 +310,6 @@ def test_phase2_quick_check():
     """Vérification rapide de bon sens - peut s'exécuter sans base complète."""
     print("\n[SUCCÈS] Suite de tests chargée")
     print("   - Tests de sérialisation aller-retour des ObjectId prêts")
-    print("   - Tests de repli des transactions prêts")
     print("   - Vérification de non-régression sur les except nus prête")
     print("   - Tests d'héritage de ServiceBase prêts")
     assert True

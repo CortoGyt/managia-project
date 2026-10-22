@@ -4,7 +4,7 @@ from app.core.exceptions import ValidationException
 from app.core.logger import get_logger
 from app.crud.preferences_crud import preferences_crud
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
-from app.services.base import ServiceBase, TransactionHelper
+from app.services.base import ServiceBase
 from fastapi import HTTPException, status
 from pymongo.errors import PyMongoError
 
@@ -31,7 +31,6 @@ class SessionService(ServiceBase):
         self.sessions_col = self.get_collection("sessions_db")
         self.groups_col = self.get_collection("group_db")
         self.users_col = self.get_collection("users_db")
-        self.tx_helper = TransactionHelper(self.client)
 
     def create_session(self, session_data: SessionCreate, formateur_id: str | None = None, current_user=None) -> SessionDisplay:
         """
