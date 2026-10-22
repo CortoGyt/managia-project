@@ -33,7 +33,7 @@ from app.utils.id_utils import to_object_id
 
 class TestGroupEndpoints:
     """
-    Teste les endpoints de groupes après le refactoring ServiceBase + TransactionHelper.
+    Teste les endpoints de groupes après le refactoring ServiceBase.
 
     Priorité haute car GroupService a subi le plus de changements structurels.
     Ces tests vérifient :
@@ -128,7 +128,7 @@ class TestSessionEndpoints:
     """
     Teste les endpoints de sessions après le refactoring complet ServiceBase.
 
-    SessionService utilise _parse_id partout, ainsi que l'intégration TransactionHelper.
+    SessionService utilise _parse_id partout.
     Vérifie que la sérialisation et la gestion des erreurs fonctionnent de bout en bout.
     """
 

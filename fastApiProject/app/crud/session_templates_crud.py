@@ -5,7 +5,7 @@ from app.models.session_template_model import SessionTemplateBase, SessionTempla
 
 
 class SessionTemplateCRUD(BaseCRUD):
-    """CRUD pour SessionTemplate - reprend le schéma de SessionCRUD"""
+    """CRUD pour SessionTemplate"""
 
     def __init__(self):
         super().__init__()
