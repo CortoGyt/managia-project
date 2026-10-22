@@ -26,6 +26,8 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const authFetch = useAuthFetch();
 
+  // Le filtrage et le tri se font dans le navigateur : inutile de recharger les commentaires à chaque
+  // changement de filtre
   useEffect(() => {
     const loadComments = async () => {
       try {
@@ -51,7 +53,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
     };
 
     loadComments();
-  }, [page, filter, authFetch, refreshTrigger]);
+  }, [authFetch, refreshTrigger]);
 
   const handleRatingFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFilter({
@@ -134,7 +136,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
         </TableHeader>
         <TableBody>
           {filteredComments.map((comment) => (
-            <TableRow key={comment.id}>
+            <TableRow key={comment._id}>
               <TableCell>{comment.titre}</TableCell>
               <TableCell>{comment.rating}/5</TableCell>
               <TableCell>{comment.user_email}</TableCell>

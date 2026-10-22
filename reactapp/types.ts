@@ -173,7 +173,7 @@ export interface FormProps {
 }
 
 export interface CommentModelDisplay {
-  id: string;
+  _id: string;
   user_email: string;
   titre: string;
   rating: number;

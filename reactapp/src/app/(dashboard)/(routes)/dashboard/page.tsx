@@ -1,7 +1,7 @@
 "use client";
 
 
-import { ArrowRight, Files, MessageSquare, Settings, Clapperboard, Camera } from "lucide-react";
+import { ArrowRight, Files, MessageSquare, Clapperboard, Camera } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -52,14 +52,22 @@ const tools: Tool[] = [
         color: "text-pink-500",
         bgColor: "bg-pink-500/10",
     },
-    {
-        label: "Paramètres",
-        href: "/settings",
-        icon: Settings,
-        color: "text-red-500",
-        bgColor: "bg-red-500/10",
-    },
 ];
+
+const DESCRIPTION =
+    "AI Explorer est une plateforme pédagogique qui met à disposition des modèles d'intelligence artificielle " +
+    "(texte, image, vidéo) dans un cadre encadré par les formateurs. " +
+    "Le menu à gauche vous permet de naviguer dans l'application.";
+
+// Une phrase par rôle ; tout autre rôle (Formé) reçoit le texte par défaut
+const PHRASE_PAR_ROLE: Record<string, string> = {
+    SuperAdmin: "Vous gérez l'ensemble de la plateforme : organismes, utilisateurs, modèles et facturation.",
+    Admin: "Vous gérez les groupes, les utilisateurs, les sessions et les modèles de votre organisme.",
+    Formateur: "Vous créez des sessions pour vos groupes et choisissez les modèles d'IA que vos formés peuvent utiliser.",
+};
+const PHRASE_FORME =
+    "Les outils de génération apparaissent ci-dessous dès qu'une session est en cours pour votre groupe. " +
+    "S'ils ne sont pas affichés, aucune session n'est ouverte : rapprochez-vous de votre formateur.";
 
 const DashboardPage = () => {
     const router = useRouter();
@@ -75,6 +83,10 @@ const DashboardPage = () => {
         return tool.requiredModelType in availableModels;
     });
 
+    // Rôle le plus élevé de l'utilisateur ; la phrase n'apparaît qu'une fois l'utilisateur chargé
+    const role = ["SuperAdmin", "Admin", "Formateur"].find((r) => user?.roles?.includes(r));
+    const phraseRole = role ? PHRASE_PAR_ROLE[role] : PHRASE_FORME;
+
     return (
         <div className="bg-white dark:bg-[#111827] min-h-screen">
             <Navbar />
@@ -82,6 +94,10 @@ const DashboardPage = () => {
             <div className={"mb-8 space-y-4"}>
                 <h2 className={"text-2xl md:text-4xl font-bold text-center"}>Tableau de bord</h2>
                 <p className={"text-muted-foreground font-light text-sm md:text-lg text-center"}>Bienvenue sur AI Explorer !</p>
+                <div className={"max-w-2xl mx-auto px-4 space-y-2 text-muted-foreground font-light text-sm md:text-base text-center"}>
+                    <p>{DESCRIPTION}</p>
+                    {user && <p>{phraseRole}</p>}
+                </div>
             </div>
             <div className={"px-4 md:px-20 lg:px-32 space-y-4"}>
                 {visibleTools.map((tool, index) => (

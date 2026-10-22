@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, Settings, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, HelpCircle, BarChart3, Calendar, Wallet } from 'lucide-react';
+import { Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet } from 'lucide-react';
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -22,6 +22,7 @@ interface Route {
     requiredModelType?: 'text' | 'image' | 'video';
 }
 
+// Ordre du menu : outils de génération, puis gestion (du quotidien au plus rare), puis suivi, puis aide et compte
 const routes: Route[] = [
     {
         label: "Accueil",
@@ -51,16 +52,18 @@ const routes: Route[] = [
         requiredModelType: 'video',
     },
     {
-        label: "Documentation",
-        href: "/documentations",
-        icon: Files,
-        color: "text-pink-500",
+        label: "Sessions",
+        href: "/sessions",
+        icon: Calendar,
+        color: "text-amber-500",
+        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
     {
-        label: "Paramètres",
-        href: "/settings",
-        icon: Settings,
-        color: "text-red-500",
+        label: "Gestion des Groupes",
+        href: "/groups",
+        icon: Users2,
+        color: "text-purple-500",
+        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
     {
         label: "Gestion des Utilisateurs",
@@ -77,25 +80,11 @@ const routes: Route[] = [
         allowedRoles: ["SuperAdmin"],
     },
     {
-        label: "Gestion des Groupes",
-        href: "/groups",
-        icon: Users2,
-        color: "text-purple-500",
-        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
-    },
-    {
         label: "Gestion des Modèles IA",
         href: "/models",
         icon: Sliders,
         color: "text-indigo-500",
         allowedRoles: ["SuperAdmin", "Admin"],
-    },
-    {
-        label: "Support",
-        href: "/support",
-        icon: HelpCircle,
-        color: "text-rose-500",
-        allowedRoles: ["Admin", "Formateur", "Formé", "SuperAdmin"],
     },
     {
         label: "Consommation & Coûts",
@@ -111,11 +100,17 @@ const routes: Route[] = [
         allowedRoles: ["SuperAdmin", "Admin"],
     },
     {
-        label: "Sessions",
-        href: "/sessions",
-        icon: Calendar,
-        color: "text-amber-500",
-        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
+        label: "Documentation",
+        href: "/documentations",
+        icon: Files,
+        color: "text-pink-500",
+    },
+    {
+        label: "Commentaires",
+        href: "/support",
+        icon: MessageCircle,
+        color: "text-rose-500",
+        allowedRoles: ["Admin", "Formateur", "Formé", "SuperAdmin"],
     },
 ];
 

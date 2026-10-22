@@ -18,7 +18,7 @@ const Support = () => {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-4">Support</h1>
+      <h1 className="text-2xl font-bold mb-4">Commentaires</h1>
       <div className="text-sm text-muted-foreground mb-4">
         <NoticeUserForm onSuccess={handleCommentSubmitted} />
       </div>
