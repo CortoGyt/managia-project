@@ -20,7 +20,6 @@ from slowapi.util import get_remote_address
 RATE_LIMIT_AUTH = "20/minute"  # Limite stricte pour les endpoints d'authentification (protection contre le brute force)
 RATE_LIMIT_DATA_OPS = "30/minute"  # Limite modérée pour les opérations intensives sur les données
 RATE_LIMIT_STANDARD = "100/minute"  # Limite standard pour la plupart des endpoints
-RATE_LIMIT_HIGH = "200/minute"  # Limite plus élevée pour les endpoints à forte lecture
 
 
 def cle_utilisateur_ou_ip(request: Request) -> str:
