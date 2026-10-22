@@ -28,4 +28,4 @@ L'application est accessible à l'adresse :
 http://localhost:3000
 
 Configuration :
-Veillez à bien configurer vos variables d’environnement dans un fichier ``.env.local`` en vous basant sur le fichier ``.env.example`` fourni.
+Veillez à bien configurer vos variables d’environnement dans un fichier ``.env.local`` : il doit définir ``NEXT_PUBLIC_API_BASE_URL`` (URL de l’API, par exemple ``http://localhost:8002/api``).
