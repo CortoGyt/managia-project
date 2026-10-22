@@ -329,28 +329,10 @@ class TestBareExceptRegression:
         print("  [OK] Acceptable - préexistant dans la base de code d'origine")
         print("  [SUCCÈS] La Phase 1 n'a pas introduit de nouveaux catch Exception nus")
 
-    def test_specific_exception_types_used(self):
-        """Vérifie que les services utilisent des types d'exception spécifiques."""
-
-        repo_root = Path(__file__).resolve().parents[4]
-
-        # Vérification d'exemple : redis_service devrait utiliser RedisError, pas Exception
-        result = subprocess.run(
-            ["grep", "-A2", "except", "fastApiProject/app/services/redis_service.py"],
-            cwd=str(repo_root),
-            check=False,
-            capture_output=True,
-            text=True
-        )
-
-        # Vérifie que les erreurs spécifiques à Redis sont capturées
-        assert "RedisError" in result.stdout or "ConnectionError" in result.stdout, \
-            "redis_service devrait capturer des exceptions Redis spécifiques, pas Exception de manière générique"
-
 
 class TestServiceBaseInheritance:
     """
-    Teste que les 17 services héritent correctement de ServiceBase.
+    Teste que les 16 services héritent correctement de ServiceBase.
 
     Critères de réussite :
     - tous les services sont des sous-classes de ServiceBase
@@ -359,7 +341,7 @@ class TestServiceBaseInheritance:
     """
 
     def test_all_services_are_servicebase_subclasses(self):
-        """Vérifie que les 17 services héritent de ServiceBase."""
+        """Vérifie que les 16 services héritent de ServiceBase."""
 
         service_modules = [
             'user_service',
@@ -376,7 +358,6 @@ class TestServiceBaseInheritance:
             'session_service',
             'csv_service',
             'prompt_service',
-            'redis_service',
             'group_service',
             'auth_service',
         ]
@@ -392,9 +373,6 @@ class TestServiceBaseInheritance:
                         # Bien - sous-classe de ServiceBase trouvée
                         break
                 else:
-                    # Cas particulier : redis_service n'a pas de services MongoDB, on l'ignore
-                    if module_name == 'redis_service':
-                        continue
                     failures.append(f"{module_name}: aucune sous-classe de ServiceBase trouvée")
             except Exception as e:  # noqa: BLE001
                 failures.append(f"{module_name}: {type(e).__name__}: {e}")
@@ -416,7 +394,6 @@ class TestServiceBaseInheritance:
         # - image_service (nécessite EdenAIClient)
         # - video_service (nécessite EdenAIClient)
         # - prompt_service (nécessite EdenAIClient)
-        # - redis_service (pas un service MongoDB, pas de super().__init__ nécessaire)
 
         failures = []
         for service_class in service_classes:
