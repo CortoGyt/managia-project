@@ -136,13 +136,6 @@ declare module 'pdfmake/build/vfs_fonts' {
     export default pdfFonts;
 }
 
-export interface PromptContextType {
-  messages: Message[];
-  loading: boolean;
-  error: string | null;
-  fetchPrompts: (shouldFetch: boolean) => void;
-}
-
 export interface CommentFormData  {
   titre: string;
   rating: number;

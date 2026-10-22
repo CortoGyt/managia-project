@@ -5,7 +5,6 @@ import { ThemeProvider } from '@/components/darkmode/theme-provider';
 import { UserProvider } from '@/components/user/UserContext';
 import { AvailableModelsProvider } from '@/components/providers/AvailableModelsContext';
 import { LayoutProps } from '@/types';
-import { PromptProvider } from '@/src/hooks/PromptContext';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 
 const inter = Inter({ subsets: ['latin'] });
@@ -31,9 +30,7 @@ export default function RootLayout({ children }: LayoutProps) {
           <QueryProvider>
             <UserProvider>
               <AvailableModelsProvider>
-                <PromptProvider>
-                  {children}
-                </PromptProvider>
+                {children}
               </AvailableModelsProvider>
             </UserProvider>
           </QueryProvider>
