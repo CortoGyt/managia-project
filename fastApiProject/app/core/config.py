@@ -48,12 +48,10 @@ class Settings(BaseSettings):
     """Paramètres de l'application, chargés depuis les variables d'environnement.
 
     Autorité : la variable APP_ENV (dev ou prod) dérive automatiquement les paramètres associés.
-    Si APP_ENV n'est pas défini, la variable ENV est utilisée pour la compatibilité ascendante.
     """
 
     # Source unique de vérité pour l'environnement
     APP_ENV: str = os.getenv("APP_ENV", "dev")  # dev ou prod
-    ENV: str = os.getenv("ENV", "development")
 
     # HTTPS_ENABLED dérivé automatiquement de APP_ENV s'il n'est pas défini explicitement
     @property
@@ -82,44 +80,10 @@ class Settings(BaseSettings):
     MONGO_DB_NAME: str = os.getenv("MONGO_DB")
     MONGO_HOST: str = os.getenv("MONGO_HOST", "mongodb")
 
-    # Configuration Redis pour le cache et l'aperçu d'import
-    REDIS_HOST: str = os.getenv("REDIS_HOST", "redis")
-    REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
-    REDIS_PASSWORD: str | None = os.getenv("REDIS_PASSWORD")
-    REDIS_DB: int = int(os.getenv("REDIS_DB", "0"))
-
-    @property
-    def REDIS_URL(self) -> str:
-        """Construit l'URL de connexion Redis"""
-        if self.REDIS_PASSWORD:
-            return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
-        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
-
-    # Durées de vie du cache Redis (en secondes)
-    REDIS_IMPORT_PREVIEW_TTL: int = 3600  # 1 heure pour les données d'aperçu d'import CSV
-    REDIS_SESSION_CACHE_TTL: int = 300    # 5 minutes pour le cache de session
-    REDIS_GROUP_CACHE_TTL: int = 300      # 5 minutes pour le cache de groupe
-
     EDEN_API_KEY: str | None = os.getenv("EDEN_API_KEY")
 
     SUPERADMIN_EMAIL: str | None = os.getenv("SUPERADMIN_EMAIL")
     SUPERADMIN_PASSWORD: str | None = os.getenv("SUPERADMIN_PASSWORD")
-
-    # OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
-    # OPENAI_ORG: Optional[str] = os.getenv("OPENAI_ORG")
-
-    # REPLICATE_API_KEY: Optional[str] = os.getenv("REPLICATE_KEY")
-
-    # MAILGUN_API_KEY: Optional[str] = os.getenv("MAILGUN_API_KEY")
-
-    # Modèles EdenAI
-    # image
-    EDEN_IMAGE_RESOLUTION_DEFAULT: str = "1024x1024"
-    #video
-    EDEN_VIDEO_MODEL_DEFAULT: str = "video/generation/openai/sora"
-
-    #Hebegerement des images :
-    IMGBB_API_KEY: str | None = os.getenv("IMGBB_API_KEY")
 
     model_config = ConfigDict(extra="allow", env_file=".env")
 
