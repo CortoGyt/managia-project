@@ -5,7 +5,7 @@ import CodeBlock from '@/components/prompt/CodeBlock';
 import { BotAvatar } from '@/components/user/bot-avatar';
 import { UserAvatar } from '@/components/user/user-avatar';
 
-export interface ComparisonResponse {
+interface ComparisonResponse {
   model_id: string;
   generated_response: string;
 }

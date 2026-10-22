@@ -13,12 +13,6 @@
 
 import { Group, User, GroupMember, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
 
-/**
- * Export de type hérité, conservé pour la compatibilité avec les composants existants
- * TODO : à supprimer une fois GroupMembers.tsx réécrit (phase 3)
- */
-export type MemberDetails = GroupMember;
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api';
 const GROUPS_URL = `${API_BASE_URL}/groups`;
 const USERS_URL = `${API_BASE_URL}/users`;
@@ -278,12 +272,7 @@ export const groupService = { ...groupServiceBase, ...legacyWrappers };
 
 
 
-/**
- * EXPORTS DE TYPES HÉRITÉS (COMPATIBILITÉ ASCENDANTE)
- * Ils conservent l'ancienne forme d'interface pour les composants existants
- * TODO : à supprimer une fois tous les composants concernés refactorisés
- */
-export interface GroupResponse {
+interface GroupResponse {
   _id: string;
   name: string;
   organism_id: string;
@@ -291,5 +280,3 @@ export interface GroupResponse {
   created_at?: string;
   updated_at?: string;
 }
-export type GroupCreateRequest = CreateGroupPayload;
-export type GroupUpdateRequest = UpdateGroupPayload;

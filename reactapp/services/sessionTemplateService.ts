@@ -7,7 +7,7 @@
 import { API_BASE_URL } from '@/lib/constants';
 import { SessionTemplate, Session } from '@/types';
 
-export interface SessionTemplateCreateRequest {
+interface SessionTemplateCreateRequest {
   name: string;
   description?: string;
   template_type: 'video_course' | 'text_course' | 'image_course';
@@ -16,7 +16,7 @@ export interface SessionTemplateCreateRequest {
   organization_id?: string;
 }
 
-export interface SessionTemplateUpdateRequest {
+interface SessionTemplateUpdateRequest {
   description?: string;
   model_allocation?: string[];
   default_duration?: number;
@@ -31,7 +31,7 @@ export interface CloneSessionTemplateRequest {
   description?: string;
 }
 
-export class SessionTemplateService {
+class SessionTemplateService {
   private baseUrl = `${API_BASE_URL}/session-templates`;
 
   /**

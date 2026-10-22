@@ -7,13 +7,6 @@ export interface LayoutProps {
   params?: Record<string, any>; // Paramètres optionnels passés au layout
 }
 
-// Interface pour les propriétés des pages
-export interface PageProps {
-  children?: ReactNode; // Contenu enfant à afficher sur la page
-  params?: Record<string, any>; // Paramètres optionnels passés à la page
-  searchParams?: Record<string, any>; // Paramètres de recherche optionnels passés à la page
-}
-
 // Interface pour les propriétés des composants avec authentification
 export interface WithAuthProps {
   // Actuellement vide, mais peut être utilisé pour ajouter des propriétés spécifiques aux composants authentifiés
@@ -45,13 +38,6 @@ export interface CodeBlockProps {
   language: string; // Langage de programmation du bloc de code
   value: string; // Contenu du bloc de code
 }
-
-// Interface pour les propriétés pour les fichiers
-export interface file {
-    name: string;// Nom du fichier
-    url: string; // URL du fichier
-}
-
 
 // Interface pour les propriétés du composant AuthHeader
 export interface AuthHeaderProps {
@@ -138,10 +124,6 @@ export interface PromptDownloadModalProps {
   onDownloadOnly: () => void;
 }
 
-export interface FileWithPreview extends File{
-    preview: string;
-}
-
 declare module 'pdfmake/build/pdfmake' {
   const pdfMake: any;
   // @ts-ignore
@@ -212,59 +194,11 @@ export interface FetchVideosProps {
     refreshKey: number;
 }
 
- export interface UserUpdateFormProps {
-  isOpen: boolean;
-  onClose: () => void;
-  user: User;
-  onUpdate: () => void;
-}
-
-export interface FormValues {
-  email: string;
-  is_active: boolean;
-  roles: string[];
-}
-
-export interface InviteModalProps {
-    isOpen: boolean,
-    onClose: () => void,
-    onSend: (email: string) => void,
-    initialEmail?: string,
-    userEmail?: string
-}
 export interface CardType {
   id: number;
   src: string;
   title: string;
 }
-export interface FormattedPromptsProps {
-  messages: Message[];
-}
-
-
 export interface FormatedPromptsProps {
     messages: Message[];
-}
-
-export interface Notebook {
-  cells: NotebookCell[];
-  metadata: Record<string, any>;
-  nbformat: number;
-  nbformat_minor: number;
-}
-
-export interface NotebookCell {
-  cell_type: 'markdown' | 'code';
-  source: string[];
-  outputs?: CellOutput[];
-  metadata: Record<string, any>;
-}
-
-export interface CellOutput {
-  output_type: string;
-  [key: string]: any;
-}
-
-export interface NotebookComponentProps {
-  notebookUrl?: string;
 }

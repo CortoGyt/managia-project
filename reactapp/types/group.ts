@@ -61,21 +61,3 @@ export interface UpdateGroupPayload {
   name?: string;
   // membres doit être modifié via les endpoints distincts d'ajout et de retrait de membre
 }
-
-/**
- * Forme de la réponse d'erreur de l'API
- */
-export interface ApiError {
-  error: string;
-  message: string;
-  status: number;
-  request_id?: string;
-}
-
-/**
- * Valeurs des champs React Hook Form pour le formulaire de groupe
- */
-export interface GroupFormFields {
-  name: string;
-  organism_id: string;
-}

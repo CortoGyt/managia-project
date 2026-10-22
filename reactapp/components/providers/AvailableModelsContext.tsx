@@ -11,13 +11,13 @@ import { useUser } from "@/components/user/UserContext";
  * Clé présente = l'utilisateur a accès à ce type
  * Clé absente = aucun accès à ce type
  */
-export interface AvailableModels {
+interface AvailableModels {
   text?: any[];
   image?: any[];
   video?: any[];
 }
 
-export interface AvailableModelsContextType {
+interface AvailableModelsContextType {
   availableModels: AvailableModels;
   isLoading: boolean;
   hasFetched: boolean;
