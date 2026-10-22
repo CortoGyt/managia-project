@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useRouter } from "next/navigation";
 import withAuth from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';
 import { useUser } from '@/components/user/UserContext';
@@ -11,7 +12,13 @@ const ModelsPageContent = () => {
   const { user: currentUser } = useUser();
   const [activeTab, setActiveTab] = useState<"configuration" | "allocation">("allocation");
 
-  if (!currentUser || !currentUser.roles?.some((role: string) => ["SuperAdmin", "Admin"].includes(role))) {
+  const routeur = useRouter();
+  const roleAutorise = currentUser?.roles?.some((role: string) => ["SuperAdmin", "Admin"].includes(role));
+  useEffect(() => {
+    if (currentUser && !roleAutorise) routeur.replace("/dashboard");
+  }, [currentUser, roleAutorise, routeur]);
+
+  if (!currentUser || !roleAutorise) {
     return null;
   }
 

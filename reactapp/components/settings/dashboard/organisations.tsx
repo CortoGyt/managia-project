@@ -1,11 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useRouter } from "next/navigation";
 import { useUser } from '@/components/user/UserContext';
 import OrganisationsManagement from '@/components/settings/dashboard/organisations-management';
 
 const Organizations = () => {
   const { user: currentUser } = useUser();
 
-  if (!currentUser || !currentUser.roles?.includes("SuperAdmin")) {
+  const routeur = useRouter();
+  const roleAutorise = currentUser?.roles?.includes("SuperAdmin");
+  useEffect(() => {
+    if (currentUser && !roleAutorise) routeur.replace("/dashboard");
+  }, [currentUser, roleAutorise, routeur]);
+
+  if (!currentUser || !roleAutorise) {
     return null;
   }
 

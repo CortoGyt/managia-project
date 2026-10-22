@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save, KeyRound } from "lucide-react";
@@ -326,7 +327,13 @@ const UsersManagementContent: React.FC = () => {
     setIsCreating(true);
   };
 
-  if (!currentUser || !currentUser.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur"].includes(role))) {
+  const routeur = useRouter();
+  const roleAutorise = currentUser?.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur"].includes(role));
+  useEffect(() => {
+    if (currentUser && !roleAutorise) routeur.replace("/dashboard");
+  }, [currentUser, roleAutorise, routeur]);
+
+  if (!currentUser || !roleAutorise) {
     return null;
   }
 
