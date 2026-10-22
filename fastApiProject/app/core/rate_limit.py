@@ -12,7 +12,7 @@ Paliers de limitation :
 """
 
 from app.core.config import settings
-from fastapi import FastAPI, Request
+from fastapi import Request
 from jose import JWTError, jwt
 from slowapi.util import get_remote_address
 
@@ -62,40 +62,6 @@ def cle_utilisateur_ou_ip(request: Request) -> str:
         except JWTError:
             pass
     return get_remote_address(request)
-
-
-def get_rate_limit_for_endpoint(endpoint_type: str) -> str:
-    """
-    Renvoie la limite de débit appropriée pour un type d'endpoint.
-
-    Args:
-        endpoint_type: Type d'endpoint (ex. : 'auth', 'data_operation', 'users')
-
-    Returns:
-        Chaîne de limite de débit au format "requêtes/période" (ex. : "20/minute")
-    """
-    return RATE_LIMIT_CONFIG.get(endpoint_type, RATE_LIMIT_STANDARD)
-
-
-def apply_rate_limits(app: FastAPI, limiter) -> None:
-    """
-    Applique les limites de débit aux routeurs de l'application FastAPI.
-
-    Cette fonction peut être appelée après l'inclusion de tous les routeurs pour
-    appliquer une limitation de débit cohérente dans toute l'application.
-
-    Args:
-        app: Instance de l'application FastAPI
-        limiter: Instance Limiter de slowapi
-
-    Usage :
-        from app.core.rate_limit import apply_rate_limits
-
-        # Dans main.py, après avoir inclus tous les routeurs :
-        # apply_rate_limits(app, limiter)
-    """
-    # Note : la limitation de débit directe sur les routeurs après inclusion n'est pas facilement disponible
-    # Utilisez plutôt le limiter directement dans les décorateurs d'endpoint
 
 
 # Documentation d'exemple d'utilisation :

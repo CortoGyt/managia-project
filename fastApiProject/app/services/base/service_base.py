@@ -18,9 +18,7 @@ class ServiceBase:
     - self.db, self.client depuis le singleton MongoAccess
     - get_collection(name): accès explicite à la collection (évite les erreurs de typage dans __getattr__)
     - _parse_id(raw_id, label): analyse ObjectId capturant uniquement InvalidId + TypeError
-    - _parse_id_safe(raw_id): retourne None au lieu de lever une exception (opérations par lot)
     - _serialize_doc(doc, extra_id_fields): conversion ObjectId → str pour la réponse API
-    - _serialize_docs(docs, extra_id_fields): version par lot
     """
 
     def __init__(self):
@@ -71,22 +69,6 @@ class ServiceBase:
         except TypeError:
             logger.exception(f"Erreur de type lors de l'analyse {label}")
             raise HTTPException(status_code=500, detail="Erreur interne")
-
-    def _parse_id_safe(self, raw_id: str) -> ObjectId | None:
-        """Analyser l'ID mais retourner None au lieu de lever une exception. Pour les opérations par lot.
-
-        Utiliser lors du traitement de tableaux d'ID et un ID incorrect ne devrait pas échouer le lot entier.
-
-        Args:
-            raw_id: Représentation chaîne de ObjectId
-
-        Returns:
-            bson.ObjectId ou None si l'analyse échoue
-        """
-        try:
-            return ObjectId(raw_id) if raw_id else None
-        except (InvalidId, TypeError):
-            return None
 
     def check_resource_access(self, resource: dict, current_user, action: str = "access") -> None:
         """
@@ -156,15 +138,3 @@ class ServiceBase:
                 ]
 
         return doc
-
-    def _serialize_docs(self, docs: list, extra_id_fields: list | None = None) -> list:
-        """Version par lot de _serialize_doc(). Convertir les ObjectIds en chaînes dans la liste des documents.
-
-        Args:
-            docs: Liste de documents MongoDB (dicts)
-            extra_id_fields: Noms de champs supplémentaires à convertir
-
-        Returns:
-            Liste de documents modifiés avec ObjectIds sous forme de chaînes
-        """
-        return [self._serialize_doc(doc, extra_id_fields) for doc in docs]

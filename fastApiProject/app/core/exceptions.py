@@ -130,17 +130,3 @@ class InvalidFileException(AppException):
             status_code=status.HTTP_400_BAD_REQUEST,
             log_details=log_details or message
         )
-
-
-# Correspondance d'exceptions pour les scénarios courants
-EXCEPTION_MAP = {
-    "email_exists": DuplicateResourceException("Email", "Tentative de création d'un utilisateur avec un email déjà existant"),
-    "user_not_found": ResourceNotFoundException("User"),
-    "session_not_found": ResourceNotFoundException("Session"),
-    "auth_failed": AuthenticationException("Identifiants invalides"),
-    "not_configured": AuthenticationException(
-        "Compte non configuré",
-        "Tentative de connexion avec un compte non configuré"
-    ),
-    "account_disabled": AuthorizationException("Compte désactivé"),
-}

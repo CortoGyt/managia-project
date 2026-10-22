@@ -193,15 +193,3 @@ def log_file_operation(operation: str, filename: str | None = None, size: int | 
         log_parts.append(f"{k}={v}")
 
     logger.info(f"Opération sur fichier : {' | '.join(log_parts)}")
-
-
-# Correspondance entre types d'erreur et codes de statut de réponse appropriés
-ERROR_STATUS_CODES = {
-    "validation": 400,
-    "authentication": 401,
-    "authorization": 403,
-    "not_found": 404,
-    "conflict": 409,
-    "internal_error": 500,
-    "external_service": 503,
-}

@@ -379,25 +379,6 @@ class OrganismeService(ServiceBase):
             logger.exception("Erreur lors de l'ajout de l'administrateur à l'organisme")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
-        """
-        API publique : lie un administrateur existant à un organisme.
-
-        Voir _link_existing_admin() pour la documentation détaillée et la logique de validation.
-
-        Args:
-            org_id: ObjectId de l'organisme sous forme de chaîne
-            admin_user_id: ObjectId de l'administrateur sous forme de chaîne
-
-        Returns:
-            dict: Organisme mis à jour
-
-        Raises:
-            ValueError: Si l'utilisateur n'existe pas ou n'a pas le rôle admin
-            HTTPException: Si l'opération en base échoue
-        """
-        return self._link_existing_admin(org_id, admin_user_id)
-
     def remove_admin_from_org(self, org_id: str, admin_user_id: str) -> dict:
         """
         Retire un administrateur d'un organisme, avec protection du dernier administrateur.

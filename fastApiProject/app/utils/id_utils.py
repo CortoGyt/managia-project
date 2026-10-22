@@ -16,18 +16,7 @@ Utilisation :
     user_doc["id"] = ensure_string_id(user_doc.get("_id"))
 """
 
-from typing import Any
-
 from bson import ObjectId
-
-
-def is_valid_object_id(value: Any) -> bool:
-    """Vérifie si une valeur est un ObjectId valide ou une représentation sous forme de chaîne."""
-    if isinstance(value, ObjectId):
-        return True
-    if isinstance(value, str):
-        return ObjectId.is_valid(value)
-    return False
 
 
 def to_object_id(value: str | ObjectId) -> ObjectId:
@@ -67,28 +56,3 @@ def ensure_string_id(value: str | ObjectId | None) -> str | None:
     if isinstance(value, str):
         return value
     return str(value)
-
-
-def serialize_doc(doc: dict, id_fields: list[str] | None = None) -> dict:
-    """
-    Sérialise un document MongoDB en convertissant les ObjectIds en chaînes.
-
-    Args:
-        doc: Document MongoDB (peut contenir des objets ObjectId)
-        id_fields: Liste des noms de champs à convertir (par défaut ["_id"])
-
-    Returns:
-        Document avec les ObjectIds convertis en chaînes
-    """
-    if not doc:
-        return doc
-
-    if id_fields is None:
-        id_fields = ["_id"]
-
-    result = doc.copy()
-    for field in id_fields:
-        if field in result:
-            result[field] = ensure_string_id(result[field])
-
-    return result

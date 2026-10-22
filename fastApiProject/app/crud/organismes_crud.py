@@ -49,16 +49,6 @@ class OrganismeCRUD(BaseCRUD):
         org = self._get_by_id(org_id)
         return self._convert_id(org)
 
-    def get_organisme_by_slug(self, slug: str) -> dict:
-        org = self.db.find_one({"nom": slug})
-        return self._convert_id(org)
-
-    def get_organisme_for_facture(self, org_id: str) -> dict:
-        org = self.db.find_one({"_id": bson.ObjectId(org_id)})
-        if not org:
-            return None
-        return org
-
     def list_organismes(self) -> list[dict]:
         organismes = self._list()
         result = []

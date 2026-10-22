@@ -40,30 +40,6 @@ def verify_password(password, hashed_password):
     return bcrypt.checkpw(password.encode("utf-8"), hashed_password.encode("utf-8"))
 
 
-def verify_access_token(token: str) -> str:
-    """
-    Vérifie l'access token et retourne le nom d'utilisateur.
-
-    Args:
-        token (str): L'access token à vérifier.
-
-    Returns:
-        str: Le nom d'utilisateur.
-
-    Raises:
-        HTTPException: Si le token est invalide ou si le nom d'utilisateur est absent du token.
-    """
-    credentials_exception = credentials
-    try:
-        payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
-            raise credentials_exception
-        return username
-    except JWTError:
-        raise credentials_exception
-
-
 def empreinte_mot_de_passe(hashed_password: str) -> str:
     """
     Empreinte courte du mot de passe haché, placée dans les liens d'activation et de réinitialisation.
