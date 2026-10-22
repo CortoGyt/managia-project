@@ -68,7 +68,7 @@ if [[ "$APP_ENV" == "prod" ]]; then
     echo "   Ensuite exécutez: docker-compose -f docker-compose.yml up"
 else
     echo "Mode développement prêt"
-    echo "  Exécutez: docker-compose -f docker-compose.test.yml up"
+    echo "  Exécutez: docker-compose -f docker-compose.local.yml up"
 fi
 
 echo ""
@@ -77,5 +77,5 @@ if [[ "$APP_ENV" == "prod" ]]; then
     echo "1. nano fastApiProject/.env  (modifier toutes les valeurs REPLACE-)"
     echo "2. docker-compose -f docker-compose.yml up -d"
 else
-    echo "1. docker-compose -f docker-compose.test.yml up -d"
+    echo "1. docker-compose -f docker-compose.local.yml up -d"
 fi

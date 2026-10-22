@@ -17,7 +17,7 @@ cd ~/AI-Education-Suite
 ./fastApiProject/scripts/switch-env.sh dev
 
 # Démarrer tous les services
-docker-compose -f docker-compose.test.yml up -d
+docker-compose -f docker-compose.local.yml up -d
 
 # Vérifier le statut
 docker ps
@@ -91,7 +91,7 @@ tentative) au lieu d'échouer immédiatement, ce qui peut faire passer la suite 
 ~80s à plusieurs dizaines de minutes sans qu'aucun test n'échoue.
 
 **Fix** : lancez pytest avec `REDIS_HOST=localhost` (le port 6379 est publié sur l'hôte par
-`docker-compose.test.yml`) :
+`docker-compose.local.yml`) :
 
 ```bash
 REDIS_HOST=localhost pytest fastApiProject/app/tests/ -q
@@ -184,8 +184,8 @@ Situé dans `fastApiProject/scripts/switch-env.sh` (pas à la racine du projet) 
 docker ps -a
 docker logs -f <service>
 docker exec <container> <commande>
-docker-compose -f docker-compose.test.yml down       # arrêter les services
-docker-compose -f docker-compose.test.yml down -v    # arrêter + supprimer les volumes (perte de données)
+docker-compose -f docker-compose.local.yml down       # arrêter les services
+docker-compose -f docker-compose.local.yml down -v    # arrêter + supprimer les volumes (perte de données)
 docker exec api env | grep -E "MONGO|REDIS"
 ```
 

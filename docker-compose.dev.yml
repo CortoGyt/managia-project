@@ -1,11 +1,11 @@
-# Complément de docker-compose.test.yml : remplace le front de production (next build + next start)
+# Complément de docker-compose.local.yml : remplace le front de production (next build + next start)
 # par un serveur de développement avec rechargement à chaud. Une modification du code du front
 # s'affiche dans le navigateur en quelques secondes, sans reconstruire l'image.
 #
 # Démarrer :
-#   docker compose -f docker-compose.test.yml -f docker-compose.dev.yml up -d --build reactapp
+#   docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d --build reactapp
 # Revenir au front de production :
-#   docker compose -f docker-compose.test.yml up -d --build reactapp
+#   docker compose -f docker-compose.local.yml up -d --build reactapp
 # Après un changement de package.json : ajouter -V à la commande de démarrage (recrée le volume node_modules).
 services:
   reactapp:

@@ -80,7 +80,7 @@ SUPERADMIN_PASSWORD=<your-dev-admin-pass>
 
 Then:
 ```bash
-docker-compose -f docker-compose.test.yml up
+docker-compose -f docker-compose.local.yml up
 ```
 
 ---
@@ -188,11 +188,11 @@ Switching to prod:
 # Start: switch to dev
 ./switch-env.sh dev
 
-# Compose will use docker-compose.test.yml with:
+# Compose will use docker-compose.local.yml with:
 # - App running on localhost:3000 (frontend) + localhost:8002 (API)
 # - Test MongoDB in container
 # - Volume mounts for live code changes
-docker-compose -f docker-compose.test.yml up
+docker-compose -f docker-compose.local.yml up
 
 # Make code changes (hot-reload active)
 # ...
@@ -275,7 +275,7 @@ AI-Education-Suite/
 │   ├── .env.backup.YYYYMMDD-HHMMSS  ← Auto-created on each switch
 │   └── app/core/config.py           ← Reads APP_ENV as authority
 ├── docker-compose.yml               ← Prod (no hardcoded ENV anymore)
-└── docker-compose.test.yml          ← Dev (no hardcoded ENV anymore)
+└── docker-compose.local.yml          ← Dev (no hardcoded ENV anymore)
 ```
 
 ---
@@ -287,7 +287,7 @@ Workflows can use:
 # In workflow step:
 ./switch-env.sh dev
 # Then run tests
-docker-compose -f docker-compose.test.yml up -d
+docker-compose -f docker-compose.local.yml up -d
 pytest app/tests
 ```
 
@@ -318,7 +318,7 @@ pytest app/tests
    ```bash
    ./switch-env.sh dev
    # Verify frontend .env.local still works with localhost
-   docker-compose -f docker-compose.test.yml up
+   docker-compose -f docker-compose.local.yml up
    ```
 
 3. **Document in team:**

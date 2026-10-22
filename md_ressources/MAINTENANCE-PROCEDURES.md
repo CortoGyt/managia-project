@@ -333,7 +333,7 @@ cat reactapp/package.json | grep '"version"'
 # If updates available:
 # 1. Update requirements.txt or package.json
 # 2. Rebuild images: docker-compose build --pull
-# 3. Test locally first (docker-compose -f docker-compose.test.yml)
+# 3. Test locally first (docker-compose -f docker-compose.local.yml)
 # 4. Deploy to production
 ```
 

@@ -130,7 +130,7 @@ Next Action: Use ./switch-env.sh prod to apply production template
 - ✓ switch-env.sh - Environment switcher script (executable)
 - ✓ config.py - APP_ENV as source of truth, auto-derives HTTPS_ENABLED
 - ✓ docker-compose.yml - Reads from .env (no hardcoded ENV)
-- ✓ docker-compose.test.yml - Dev configuration (no hardcoded ENV)
+- ✓ docker-compose.local.yml - Dev configuration (no hardcoded ENV)
 
 ---
 
