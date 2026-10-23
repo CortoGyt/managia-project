@@ -171,17 +171,27 @@ class ModelsConfigService(ServiceBase):
                 log_details=str(e)
             )
 
-        # # Met à jour la configuration JSON
+        # Met à jour la configuration JSON ; si cela échoue, la base reprend son état d'avant
         try:
             self._update_json_config(model_id, is_active)
-        except AppException as e:
+        except (AppException, FileNotFoundError, OSError) as e:
             logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
-            raise AppException(
-                message="Échec de la mise à jour du fichier de configuration",
-                log_details=str(e)
-            )
-        except (FileNotFoundError, OSError) as e:
-            logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
+            try:
+                ancienne_date = model.get("disabled_at")
+                if isinstance(ancienne_date, str):
+                    ancienne_date = datetime.fromisoformat(ancienne_date)
+                self.crud.update_model_active_state(
+                    model_id,
+                    bool(model.get("is_active")),
+                    disabled_reason=model.get("disabled_reason"),
+                    disabled_by=model.get("disabled_by"),
+                    disabled_at=ancienne_date
+                )
+            except (PyMongoError, ValueError) as erreur_retour:
+                logger.error(
+                    f"Retour arrière impossible pour le modèle {model_id} : "
+                    f"la base et models_config.json divergent ({erreur_retour!s})"
+                )
             raise AppException(
                 message="Échec de la mise à jour du fichier de configuration",
                 log_details=str(e)

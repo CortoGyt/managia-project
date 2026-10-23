@@ -12,11 +12,13 @@ import json
 import os
 import subprocess
 import tempfile
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
 from app.core.exceptions import AppException, ValidationException
 from app.services.models_config_service import ModelsConfigService
+from pymongo.errors import PyMongoError
 
 
 @pytest.fixture
@@ -168,6 +170,72 @@ class TestToggleModel:
             message="JSON update failed",
             log_details="File write error",
         )
+
+        with pytest.raises(AppException) as exc_info:
+            service.toggle_model("gpt-4o-mini", False)
+
+        assert "fichier de configuration" in exc_info.value.message.lower()
+
+    @patch("app.services.models_config_service.ModelCRUD")
+    @patch.object(ModelsConfigService, "_update_json_config")
+    @patch.object(ModelsConfigService, "_trigger_sync")
+    def test_toggle_model_json_fails_restaure_modele_actif(self, mock_sync, mock_update_json, mock_crud_class, service):
+        """Si le JSON échoue, un modèle actif qu'on désactivait est remis actif en base."""
+        mock_crud = MagicMock()
+        mock_crud.get_model_by_id.return_value = {"model_id": "gpt-4o-mini", "is_active": True}
+        mock_crud.update_model_active_state.return_value = True
+        mock_crud_class.return_value = mock_crud
+        service.crud = mock_crud
+        mock_update_json.side_effect = AppException(message="échec", log_details="écriture impossible")
+
+        with pytest.raises(AppException):
+            service.toggle_model("gpt-4o-mini", False)
+
+        assert mock_crud.update_model_active_state.call_count == 2
+        assert mock_crud.update_model_active_state.call_args.args == ("gpt-4o-mini", True)
+        mock_sync.assert_not_called()
+
+    @patch("app.services.models_config_service.ModelCRUD")
+    @patch.object(ModelsConfigService, "_update_json_config")
+    @patch.object(ModelsConfigService, "_trigger_sync")
+    def test_toggle_model_json_fails_restaure_modele_desactive(self, mock_sync, mock_update_json, mock_crud_class, service):
+        """Si le JSON échoue, un modèle désactivé qu'on réactivait retrouve son motif, son auteur et sa date."""
+        date = datetime(2026, 10, 1, 8, 30, tzinfo=timezone.utc)
+        mock_crud = MagicMock()
+        mock_crud.get_model_by_id.return_value = {
+            "model_id": "dall-e-3",
+            "is_active": False,
+            "disabled_reason": "Trop cher",
+            "disabled_by": "admin@test.com",
+            "disabled_at": date.isoformat(),
+        }
+        mock_crud.update_model_active_state.return_value = True
+        mock_crud_class.return_value = mock_crud
+        service.crud = mock_crud
+        mock_update_json.side_effect = AppException(message="échec", log_details="écriture impossible")
+
+        with pytest.raises(AppException):
+            service.toggle_model("dall-e-3", True)
+
+        retour = mock_crud.update_model_active_state.call_args
+        assert retour.args == ("dall-e-3", False)
+        assert retour.kwargs == {
+            "disabled_reason": "Trop cher",
+            "disabled_by": "admin@test.com",
+            "disabled_at": date,
+        }
+
+    @patch("app.services.models_config_service.ModelCRUD")
+    @patch.object(ModelsConfigService, "_update_json_config")
+    @patch.object(ModelsConfigService, "_trigger_sync")
+    def test_toggle_model_json_fails_retour_arriere_impossible(self, mock_sync, mock_update_json, mock_crud_class, service):
+        """Si le retour arrière échoue aussi, l'erreur renvoyée reste celle du fichier de configuration."""
+        mock_crud = MagicMock()
+        mock_crud.get_model_by_id.return_value = {"model_id": "gpt-4o-mini", "is_active": True}
+        mock_crud.update_model_active_state.side_effect = [True, PyMongoError("coupure")]
+        mock_crud_class.return_value = mock_crud
+        service.crud = mock_crud
+        mock_update_json.side_effect = AppException(message="échec", log_details="écriture impossible")
 
         with pytest.raises(AppException) as exc_info:
             service.toggle_model("gpt-4o-mini", False)
