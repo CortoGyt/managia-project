@@ -61,22 +61,6 @@ def semer(
 class TestUsageEndpoints:
     """Tests des endpoints /usage (rapports d'usage par utilisateur et hiérarchiques)."""
 
-    def test_my_usage_requires_auth(self, client):
-        """Une requête non authentifiée vers /usage/my-usage doit être rejetée."""
-        response = client.get("/usage/my-usage")
-        assert response.status_code in [401, 403]
-
-    def test_my_usage_returns_structure(self, client, login_tokens):
-        """Un utilisateur authentifié obtient une structure de réponse UserGlobalUsage valide."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        response = client.get("/usage/my-usage", headers=headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert "total_cost" in data
-        assert "total_requests" in data
-        assert "details" in data
-        assert isinstance(data["details"], list)
-
     def test_hierarchy_requires_auth(self, client):
         """Une requête non authentifiée vers /usage/hierarchy doit être rejetée."""
         response = client.get("/usage/hierarchy")

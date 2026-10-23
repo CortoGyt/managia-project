@@ -191,7 +191,7 @@ class TestBareExceptRegression:
 
 class TestServiceBaseInheritance:
     """
-    Teste que les 16 services héritent correctement de ServiceBase.
+    Teste que les 15 services héritent correctement de ServiceBase.
 
     Critères de réussite :
     - tous les services sont des sous-classes de ServiceBase
@@ -200,12 +200,11 @@ class TestServiceBaseInheritance:
     """
 
     def test_all_services_are_servicebase_subclasses(self):
-        """Vérifie que les 16 services héritent de ServiceBase."""
+        """Vérifie que les 15 services héritent de ServiceBase."""
 
         service_modules = [
             'user_service',
             'organisme_service',
-            'stats_service',
             'preferences_service',
             'documentation_service',
             'image_service',

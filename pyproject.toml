@@ -26,7 +26,6 @@ markers = [
     "models: configuration des modèles",
     "performance: tests de performance",
     "usage: rapports d'usage",
-    "stats: statistiques globales",
     "services: couche service",
     "integration: tests d'intégration",
     "groups: groupes et RBAC",

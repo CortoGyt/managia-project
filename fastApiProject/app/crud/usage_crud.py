@@ -233,10 +233,6 @@ class UsageCRUD(BaseCRUD):
             items.append(self._ligne_vers_item(ligne, reglages_par_organisme[organisme]))
         return items
 
-    def items_utilisateur(self, email: str) -> list[dict[str, Any]]:
-        """Toute la consommation d'un utilisateur, formatée pour l'affichage."""
-        return self._get_combined_usage([email])
-
     @staticmethod
     def _reponse(combined: list[dict[str, Any]], **extra) -> dict[str, Any]:
         total_cost = 0
@@ -249,14 +245,11 @@ class UsageCRUD(BaseCRUD):
             **extra,
         }
 
-    async def get_all_user_usage(self, email: str):
-        return self._reponse(self._get_combined_usage([email]))
-
     async def get_current_month_usage(self, email: str):
         """
         Récupère la consommation du mois calendaire en cours (du 1er au 1er).
 
-        Renvoie la même forme de réponse que get_all_user_usage(), filtrée sur la date de l'appel.
+        Renvoie la forme de réponse de `_reponse`, filtrée sur la date de l'appel.
         """
         from app.utils.calendar_utils import get_current_calendar_month
 

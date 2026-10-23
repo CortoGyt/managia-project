@@ -62,7 +62,6 @@ Il n'y a pas d'endpoint `/api/health` dédié : le `GET /` racine sert de health
 | `/organismes`       | organismes, preferences            |
 | `/models`           | models                             |
 | `/usage`            | usage                              |
-| `/stats`            | stats                              |
 | `/documentation`    | documentation                      |
 | `/comments`         | comments                           |
 | `/pdf`              | pdf_maker                          |

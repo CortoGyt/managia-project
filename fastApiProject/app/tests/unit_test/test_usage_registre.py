@@ -21,7 +21,6 @@ from app.models.consommation_model import (
     TypeConsommation,
 )
 from app.models.reglages_model import ReglagesEffectifs
-from app.services.stats_service import StatsService
 
 USD = 1_000_000
 DOMAINE = "@usage-registre.example"
@@ -147,7 +146,7 @@ class TestConversionEnEuros:
         )
         semer(mongo_access, 10 * USD)
 
-        usage = asyncio.run(crud.get_all_user_usage(f"eleve{DOMAINE}"))
+        usage = crud._reponse(crud._get_combined_usage([f"eleve{DOMAINE}"]))
 
         assert usage["total_cost"] == 10.8  # 10 x 0,90 x 1,20
 
@@ -174,7 +173,7 @@ class TestConversionEnEuros:
     def test_comparaison_compte_comme_du_texte(self, mongo_access, crud):
         semer(mongo_access, 1 * USD, type_ligne=TypeConsommation.COMPARISON)
 
-        item = crud.items_utilisateur(f"eleve{DOMAINE}")[0]
+        item = crud._get_combined_usage([f"eleve{DOMAINE}"])[0]
 
         assert item["type"] == "text"
         assert item["source"] == "comparison"
@@ -200,8 +199,8 @@ class TestConversionEnEuros:
             user="en-echec",
         )
 
-        en_cours = crud.items_utilisateur(f"en-cours{DOMAINE}")[0]
-        en_echec = crud.items_utilisateur(f"en-echec{DOMAINE}")[0]
+        en_cours = crud._get_combined_usage([f"en-cours{DOMAINE}"])[0]
+        en_echec = crud._get_combined_usage([f"en-echec{DOMAINE}"])[0]
 
         assert en_cours["cost"] == 1.0
         assert en_cours["statut"] == "reservee"
@@ -211,7 +210,7 @@ class TestConversionEnEuros:
     def test_tokens_et_modele(self, mongo_access, crud):
         semer(mongo_access, modele="mistral-small", tokens_in=120, tokens_out=30)
 
-        item = crud.items_utilisateur(f"eleve{DOMAINE}")[0]
+        item = crud._get_combined_usage([f"eleve{DOMAINE}"])[0]
 
         assert (
             item["modelused"],
@@ -281,7 +280,7 @@ class TestPeriodes:
             mongo_access, 2 * USD, created_at=datetime(2026, 6, 1, tzinfo=timezone.utc)
         )
 
-        items = crud.items_utilisateur(f"eleve{DOMAINE}")
+        items = crud._get_combined_usage([f"eleve{DOMAINE}"])
 
         assert [item["cost"] for item in items] == [2.0, 1.0]
 
@@ -422,37 +421,3 @@ class TestPerimetres:
 
     def test_filtre_aucune_ligne_n_est_un_filtre_vide(self):
         assert FILTRE_AUCUNE_LIGNE != {}
-
-
-class TestStatistiques:
-    def test_statistiques_par_modele_depuis_le_registre(
-        self, mongo_access, monkeypatch
-    ):
-        service = StatsService()
-        monkeypatch.setattr(
-            service.usage.reglages, "get_effectifs", lambda organism_id: reglages()
-        )
-        semer(mongo_access, 1 * USD, modele="gpt-4o-mini", tokens_in=10, tokens_out=5)
-        semer(mongo_access, 2 * USD, modele="gpt-4o-mini", tokens_in=20, tokens_out=5)
-        semer(
-            mongo_access,
-            3 * USD,
-            modele="dall-e-3",
-            type_ligne=TypeConsommation.IMAGE,
-            tokens_in=7,
-            tokens_out=0,
-        )
-        semer(
-            mongo_access,
-            1 * USD,
-            modele="gpt-4o-mini",
-            type_ligne=TypeConsommation.COMPARISON,
-        )
-
-        lignes = asyncio.run(service.get_global_usage(f"eleve{DOMAINE}"))
-
-        par_cle = {(ligne["model"], ligne["type"]): ligne for ligne in lignes}
-        assert par_cle[("gpt-4o-mini", "Text")]["total_cost"] == 4.0
-        assert par_cle[("gpt-4o-mini", "Text")]["request_count"] == 3
-        assert par_cle[("dall-e-3", "Image")]["total_cost"] == 3.0
-        assert par_cle[("dall-e-3", "Image")]["total_tokens"] == 7

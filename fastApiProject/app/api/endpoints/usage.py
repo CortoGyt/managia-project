@@ -12,17 +12,6 @@ usage_crud = UsageCRUD()
 # Mois demandé pour la consommation : AAAA-MM
 FORMAT_MOIS = r"^20\d{2}-(0[1-9]|1[0-2])$"
 
-@router.get("/my-usage", response_model=UserGlobalUsage)
-async def get_my_usage(current_user = Security(get_current_user)):
-    """
-    Renvoie le résumé global de consommation pour l'utilisateur actuellement authentifié.
-
-    Agrège les données de consommation sur tous les types de médias (texte, génération
-    d'images, génération de vidéos) et renvoie les indicateurs clés tels que le coût total
-    et le volume de tokens.
-    """
-    return await usage_crud.get_all_user_usage(current_user.email)
-
 @router.get("/my-current-month", response_model=UserGlobalUsage)
 async def get_my_current_month_usage(current_user = Security(get_current_user)):
     """

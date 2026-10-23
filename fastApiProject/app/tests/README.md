@@ -47,7 +47,7 @@ MongoDB doit tourner dans tous les cas, même pour `unit_test/` : des fixtures d
 | `test_droits_modeles_*`, `test_modeles_*`, `test_preferences_*` | Quels modèles voit chaque utilisateur (résolveur, application, régression), configuration des modèles, préférences d'organisme |
 | `test_prompts_*`, `test_images_*`, `test_videos_*`, `test_comparaisons_*` | Générations et leur historique ; `…_controle_acces` = qui peut lire quoi |
 | `test_auth_*`, `test_activation_*`, `test_mots_de_passe_*` | Connexion, activation par lien, mots de passe |
-| `test_comments_*`, `test_stats_*`, `test_documentation_*`, `test_errors_*` | Commentaires, statistiques, documentation de l'API, format des erreurs |
+| `test_comments_*`, `test_documentation_*`, `test_errors_*` | Commentaires, documentation de l'API, format des erreurs |
 | `test_mail*`, `test_eden_*` | Envoi d'e-mails (simulé), client EdenAI (réessais, statut vidéo) |
 | Petits utilitaires | `test_date_utils`, `test_calendar_utils`, `test_iban_utils`, `test_siren_utils`, `test_monnaie_utils`, `test_numerotation`, `test_infos_legales_model` |
 
