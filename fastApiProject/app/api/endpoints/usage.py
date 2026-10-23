@@ -2,12 +2,15 @@ from app.api.dependencies import get_current_user
 from app.core.logger import get_logger
 from app.crud.usage_crud import UsageCRUD
 from app.models.usage_model import UserGlobalUsage
-from fastapi import APIRouter, Security
+from fastapi import APIRouter, Query, Security
 
 logger = get_logger(__name__)
 
 router = APIRouter()
 usage_crud = UsageCRUD()
+
+# Mois demandé pour la consommation : AAAA-MM
+FORMAT_MOIS = r"^20\d{2}-(0[1-9]|1[0-2])$"
 
 @router.get("/my-usage", response_model=UserGlobalUsage)
 async def get_my_usage(current_user = Security(get_current_user)):
@@ -31,7 +34,10 @@ async def get_my_current_month_usage(current_user = Security(get_current_user)):
     return await usage_crud.get_current_month_usage(current_user.email)
 
 @router.get("/hierarchy", response_model=dict)
-async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
+async def get_usage_by_hierarchy(
+    mois: str | None = Query(None, pattern=FORMAT_MOIS),
+    current_user = Security(get_current_user)
+):
     """
     Renvoie les données de consommation selon la hiérarchie des rôles de l'utilisateur courant.
 
@@ -44,7 +50,8 @@ async def get_usage_by_hierarchy(current_user = Security(get_current_user)):
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
+        current_user_group_id=None,  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
+        mois=mois
     )
 
 @router.get("/hierarchy-options", response_model=dict)
@@ -72,6 +79,7 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
 async def get_usage_by_filter(
     filter_type: str | None = None,
     filter_id: str | None = None,
+    mois: str | None = Query(None, pattern=FORMAT_MOIS),
     current_user = Security(get_current_user)
 ):
     """
@@ -91,7 +99,8 @@ async def get_usage_by_filter(
         current_user_organism_id=current_user.organism_id,
         current_user_group_id=None,  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
         filter_type=filter_type,
-        filter_id=filter_id
+        filter_id=filter_id,
+        mois=mois
     )
     logger.info(f"[CONSOMMATION FILTRÉE] {len(result.get('details', []))} élément(s) de consommation trouvé(s)")
     return result

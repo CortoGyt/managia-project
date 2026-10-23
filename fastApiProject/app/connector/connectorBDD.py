@@ -269,6 +269,7 @@ class MongoAccess:
             self.consommation_collection.create_index([("organism_id", 1), ("finalisee_at", -1)])
             self.consommation_collection.create_index([("organism_id", 1), ("created_at", -1)])
             self.consommation_collection.create_index([("user_email", 1), ("created_at", -1)])
+            self.consommation_collection.create_index([("created_at", -1)])
             self.image_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.video_collection.create_index([("user_email", 1), ("created_at", -1)])
             self.sessions_collection.create_index([("start_time", 1), ("end_time", 1)])
