@@ -98,7 +98,6 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
     // /sign-in), à la déconnexion et au changement de compte.
     // AVANT : chargement une seule fois au montage du layout racine → liste figée (souvent vide si
     // chargée avant la connexion ou avant la création de la session), jusqu'à un rechargement complet.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchAvailableModels, userId, isAuthPage]);
 
   // Recharge discrètement quand l'onglet reprend le focus (ex. une session vient d'être créée ou

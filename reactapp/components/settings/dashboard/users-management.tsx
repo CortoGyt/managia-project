@@ -154,7 +154,6 @@ const UsersManagementContent: React.FC = () => {
     if (!currentUser?.roles?.includes("SuperAdmin") && currentUser?.organism_id) {
       setFormData((previous) => ({ ...previous, organism_id: currentUser.organism_id || "" }));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCreating, currentUser]);
 
   const handleCreateUser = async () => {
