@@ -147,7 +147,7 @@ const UsersManagementContent: React.FC = () => {
     } else {
       fetchGroups();
     }
-  }, [formData.organism_id, isCreating, fetchGroups]);
+  }, [formData.organism_id, currentUser?.organism_id, isCreating, fetchGroups]);
 
   useEffect(() => {
     if (!isCreating) return;

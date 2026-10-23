@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, AlertCircle, CheckCircle2, Zap } from 'lucide-react';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 import { useUser } from '@/components/user/UserContext';
@@ -41,7 +41,7 @@ const ModelsConfig = () => {
   });
   const authFetch = useAuthFetch();
 
-  const fetchModels = async () => {
+  const fetchModels = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -60,13 +60,13 @@ const ModelsConfig = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [authFetch]);
 
   useEffect(() => {
     if (currentUser?.roles?.includes("SuperAdmin")) {
       fetchModels();
     }
-  }, [currentUser]);
+  }, [currentUser, fetchModels]);
 
   if (!currentUser || !currentUser.roles?.includes("SuperAdmin")) {
     return null;

@@ -66,8 +66,8 @@ const TemplatesManagement: React.FC = () => {
           }));
 
           setOrganizations(mappedOrgs);
-          if (mappedOrgs.length > 0 && !selectedOrgId) {
-            setSelectedOrgId(mappedOrgs[0]._id);
+          if (mappedOrgs.length > 0) {
+            setSelectedOrgId((precedent) => precedent || mappedOrgs[0]._id);
           }
         }
       } catch (err) {
