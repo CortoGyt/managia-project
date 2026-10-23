@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import withAuth from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useUser } from "@/components/user/UserContext";
+import { peutAcceder } from "@/lib/roles";
 import ActiveSessions from "@/components/settings/dashboard/fetchSessions";
 import SuperAdminSessionsManagement from "@/components/settings/dashboard/SuperAdminSessionsManagement";
 import AdminSessionsManagement from "@/components/settings/dashboard/AdminSessionsManagement";
@@ -16,7 +17,7 @@ const SessionsPageContent = () => {
 
   // Garde au niveau de la page : seuls SuperAdmin, Admin et Formateur y ont accès
   const routeur = useRouter();
-  const roleAutorise = currentUser?.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur"].includes(role));
+  const roleAutorise = peutAcceder(currentUser?.roles, "/sessions");
   useEffect(() => {
     if (currentUser && !roleAutorise) routeur.replace("/dashboard");
   }, [currentUser, roleAutorise, routeur]);

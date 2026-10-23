@@ -13,6 +13,7 @@ import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
 import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
+import { peutAcceder } from "@/lib/roles";
 
 interface Tool {
     label: string;
@@ -122,7 +123,7 @@ const tools: Tool[] = [
 ];
 
 // Pages proposées sous le texte, par rôle (rôle le plus élevé de l'utilisateur) ;
-// chacune doit être autorisée à ce rôle dans la barre latérale
+// une page non autorisée à ce rôle (voir ROLES_PAR_PAGE) n'est jamais affichée
 const RACCOURCIS_PAR_ROLE: Record<string, string[]> = {
     SuperAdmin: ["/organizations", "/users", "/models", "/usage", "/budgets"],
     Admin: ["/sessions", "/groups", "/users", "/models", "/usage"],
@@ -166,6 +167,7 @@ const DashboardPage = () => {
     const voitTout = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
     const visibleTools = tools.filter((tool) => {
         if (!raccourcis.includes(tool.href)) return false;
+        if (!peutAcceder(user?.roles, tool.href)) return false;
         if (!tool.requiredModelType || voitTout || !hasFetched) return true;
         return tool.requiredModelType in availableModels;
     });

@@ -11,6 +11,7 @@ import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
 import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
+import { ROLES_PAR_PAGE, peutAcceder } from "@/lib/roles";
 
 const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
@@ -19,7 +20,6 @@ interface Route {
     href: string;
     icon: any;
     color: string;
-    allowedRoles?: string[];
     requiredModelType?: 'text' | 'image' | 'video';
 }
 
@@ -57,35 +57,30 @@ const routes: Route[] = [
         href: "/sessions",
         icon: Calendar,
         color: "text-amber-500",
-        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
     {
         label: "Gestion des Groupes",
         href: "/groups",
         icon: Users2,
         color: "text-purple-500",
-        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
     {
         label: "Gestion des Utilisateurs",
         href: "/users",
         icon: Users,
         color: "text-cyan-500",
-        allowedRoles: ["SuperAdmin", "Admin", "Formateur"],
     },
     {
         label: "Gestion des Organismes",
         href: "/organizations",
         icon: Building2,
         color: "text-emerald-500",
-        allowedRoles: ["SuperAdmin"],
     },
     {
         label: "Gestion des Modèles IA",
         href: "/models",
         icon: Sliders,
         color: "text-indigo-500",
-        allowedRoles: ["SuperAdmin", "Admin"],
     },
     {
         label: "Consommation & Coûts",
@@ -98,7 +93,6 @@ const routes: Route[] = [
         href: "/budgets",
         icon: Wallet,
         color: "text-lime-500",
-        allowedRoles: ["SuperAdmin", "Admin"],
     },
     {
         label: "Documentation",
@@ -111,7 +105,6 @@ const routes: Route[] = [
         href: "/support",
         icon: MessageCircle,
         color: "text-rose-500",
-        allowedRoles: ["Admin", "Formateur", "Formé", "SuperAdmin"],
     },
 ];
 
@@ -157,10 +150,8 @@ const Sidebar = () => {
     // Filtre les routes selon le rôle de l'utilisateur
     const visibleRoutes = routes.filter(route => {
         // Vérification selon le rôle
-        if (route.allowedRoles) {
-            return user?.roles?.some(role =>
-                route.allowedRoles!.includes(role)
-            );
+        if (ROLES_PAR_PAGE[route.href]) {
+            return peutAcceder(user?.roles, route.href);
         }
 
         // Vérification selon le type de modèle (nouvelle logique)

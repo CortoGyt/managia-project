@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import withAuth from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';
 import { useUser } from '@/components/user/UserContext';
+import { peutAcceder } from "@/lib/roles";
 import ModelsConfig from '@/components/settings/dashboard/models-config';
 import ModelAllocationSettings from '@/components/settings/dashboard/model-allocation';
 
@@ -13,7 +14,7 @@ const ModelsPageContent = () => {
   const [activeTab, setActiveTab] = useState<"configuration" | "allocation">("allocation");
 
   const routeur = useRouter();
-  const roleAutorise = currentUser?.roles?.some((role: string) => ["SuperAdmin", "Admin"].includes(role));
+  const roleAutorise = peutAcceder(currentUser?.roles, "/models");
   useEffect(() => {
     if (currentUser && !roleAutorise) routeur.replace("/dashboard");
   }, [currentUser, roleAutorise, routeur]);

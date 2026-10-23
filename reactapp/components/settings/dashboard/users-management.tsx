@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import { peutAcceder } from "@/lib/roles";
 import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save, KeyRound } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
@@ -328,7 +329,7 @@ const UsersManagementContent: React.FC = () => {
   };
 
   const routeur = useRouter();
-  const roleAutorise = currentUser?.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur"].includes(role));
+  const roleAutorise = peutAcceder(currentUser?.roles, "/users");
   useEffect(() => {
     if (currentUser && !roleAutorise) routeur.replace("/dashboard");
   }, [currentUser, roleAutorise, routeur]);
