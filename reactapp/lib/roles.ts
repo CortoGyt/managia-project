@@ -47,3 +47,24 @@ export function peutAcceder(roles: string[] | undefined, href: string): boolean 
   const autorises = ROLES_PAR_PAGE[href];
   return !autorises || !!roles?.some((role) => autorises.includes(role));
 }
+
+/**
+ * Indique si un lien ou une carte de génération (texte, image, vidéo) doit être affiché.
+ * SuperAdmin et Admin voient tout ; les autres seulement si un modèle de ce type leur est
+ * disponible. Tant que les modèles ne sont pas chargés, rien n'est masqué.
+ *
+ * @param roles - Rôles de l'utilisateur
+ * @param type - Type de modèle requis par la page
+ * @param modelesDisponibles - Modèles disponibles, classés par type
+ * @param modelesCharges - Vrai quand la récupération des modèles a réussi
+ */
+export function typeModeleVisible(
+  roles: string[] | undefined,
+  type: 'text' | 'image' | 'video',
+  modelesDisponibles: object,
+  modelesCharges: boolean,
+): boolean {
+  if (roles?.includes('SuperAdmin') || roles?.includes('Admin')) return true;
+  if (!modelesCharges) return true;
+  return type in modelesDisponibles;
+}

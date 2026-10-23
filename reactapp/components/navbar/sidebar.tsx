@@ -11,7 +11,7 @@ import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
 import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
-import { ROLES_PAR_PAGE, peutAcceder } from "@/lib/roles";
+import { ROLES_PAR_PAGE, peutAcceder, typeModeleVisible } from "@/lib/roles";
 
 const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
@@ -157,17 +157,7 @@ const Sidebar = () => {
         // Vérification selon le type de modèle (nouvelle logique)
         // Ne masque que si la récupération a réussi ET que le type est confirmé indisponible
         if (route.requiredModelType) {
-            // Le SuperAdmin voit toujours ces liens, sans contrôle du type de modèle
-            if (user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin')) {
-                return true;
-            }
-            // Si la récupération n'a pas encore réussi (chargement ou erreur), affiche la route
-            if (!hasFetched) {
-                return true;
-            }
-            // Après une récupération réussie, n'affiche que si ce type de modèle est disponible
-            const isAvailable = route.requiredModelType in availableModels;
-            return isAvailable;
+            return typeModeleVisible(user?.roles, route.requiredModelType, availableModels, hasFetched);
         }
 
         return true;

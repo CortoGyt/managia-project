@@ -13,7 +13,7 @@ import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
 import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
-import { peutAcceder } from "@/lib/roles";
+import { peutAcceder, typeModeleVisible } from "@/lib/roles";
 
 interface Tool {
     label: string;
@@ -162,14 +162,11 @@ const DashboardPage = () => {
     const role = ["SuperAdmin", "Admin", "Formateur"].find((r) => user?.roles?.includes(r));
     const raccourcis = user ? RACCOURCIS_PAR_ROLE[role ?? "Formé"] : [];
 
-    // Même règle que la barre latérale pour les générateurs : SuperAdmin et Admin voient tout ; les autres
-    // ne voient un générateur que si un modèle de ce type leur est disponible (rien n'est masqué avant le chargement)
-    const voitTout = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
     const visibleTools = tools.filter((tool) => {
         if (!raccourcis.includes(tool.href)) return false;
         if (!peutAcceder(user?.roles, tool.href)) return false;
-        if (!tool.requiredModelType || voitTout || !hasFetched) return true;
-        return tool.requiredModelType in availableModels;
+        return !tool.requiredModelType ||
+            typeModeleVisible(user?.roles, tool.requiredModelType, availableModels, hasFetched);
     });
 
     // Le Formé est informé de la présence des générateurs une fois les modèles chargés
