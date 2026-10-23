@@ -102,7 +102,7 @@ const VideoGeneratorPage = () => {
             }
         };
         fetchModels();
-    }, [authFetch, orgId, isSuperAdmin, isAdmin, allowedModels, sessionModels, sessionHasFetched]);
+    }, [authFetch, orgId, isSuperAdmin, isAdmin, isAdminOrSuper, allowedModels, sessionModels, sessionHasFetched]);
 
     const generateVideo = async (prompt: string) => {
         try {

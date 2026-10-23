@@ -102,7 +102,7 @@ const ImageGeneratorPage = () => {
             }
         };
         loadModels();
-    }, [authFetch, orgId, isSuperAdmin, isAdmin, allowedModels, sessionModels, sessionHasFetched]);
+    }, [authFetch, orgId, isSuperAdmin, isAdmin, isAdminOrSuper, allowedModels, sessionModels, sessionHasFetched]);
 
     const generateImage = async (prompt: string) => {
         try {
