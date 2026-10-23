@@ -4,7 +4,7 @@ from typing import Any
 
 import tiktoken
 from app.connector.eden_client import EdenAIClient
-from app.core.exceptions import ResourceNotFoundException
+from app.core.exceptions import ExternalServiceException, ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.video_crud import VideoCRUD
 from app.services.base import ServiceBase
@@ -58,7 +58,7 @@ class VideoService(ServiceBase):
 		eden_res = await self.edenai_client.call_factory_model(model_instance, prompt)
 		public_id = eden_res.get("public_id")
 		if not public_id:
-			raise RuntimeError("Erreur EdenAI : Aucun public_id reçu.")
+			raise ExternalServiceException("EdenAI", log_details="aucun public_id reçu à la soumission de la vidéo")
 		video_id = ObjectId()
 		tokens_in = self._count_tokens(prompt)
 

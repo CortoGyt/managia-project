@@ -7,6 +7,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from app.core.exceptions import ExternalServiceException
 from app.services import video_service as module_video
 from app.services.base import ServiceBase
 from app.services.video_service import VideoService
@@ -161,7 +162,7 @@ class TestSoumission:
         self, service, fournisseur, registre
     ):
         fournisseur.soumission = {"cost": 0.1}
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ExternalServiceException):
             await creer(service)
         assert registre.reservations == []
 

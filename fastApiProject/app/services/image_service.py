@@ -3,6 +3,7 @@ from typing import Any
 
 import tiktoken
 from app.connector.eden_client import EdenAIClient
+from app.core.exceptions import ExternalServiceException
 from app.core.logger import get_logger
 from app.crud.image_crud import ImageCRUD
 from app.models.consommation_model import TypeConsommation
@@ -50,7 +51,7 @@ class ImageService(ServiceBase):
         if not image_url:
             error_msg = f"Échec de la génération de l'image : aucun image_url dans la réponse. Réponse : {result}"
             logger.error(error_msg)
-            raise RuntimeError(error_msg)
+            raise ExternalServiceException("EdenAI", log_details=error_msg)
 
         # 2. Construit le document
         image_document = {

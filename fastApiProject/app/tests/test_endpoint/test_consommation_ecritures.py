@@ -211,3 +211,26 @@ class TestEcrituresImage:
         assert lignes[0]["organism_id"] == str(ID_ORG_TEST)
         assert lignes[0]["cost_usd_micros"] == 20_000
         assert lignes[0]["ref_collection"] == "image_db"
+
+    def test_une_image_sans_url_renvoie_503_et_ecrit_le_cout(
+        self, client, admin_headers, mongo_access, doc_tracker, monkeypatch
+    ):
+        async def appel_sans_url(self, model_instance, prompt):
+            return {"image_url": None, "cost": 0.02, "cost_found": True}
+
+        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_sans_url)
+        collection = mongo_access.consommation_collection
+        filtre = {"user_email": "test.admin@test.com"}
+        avant = {ligne["_id"] for ligne in collection.find(filtre)}
+
+        reponse = client.post(
+            "/images/generate-image/",
+            json={"prompt": "Un paysage", "model_id": "dall-e-3"}, headers=admin_headers,
+        )
+
+        nouvelles = [ligne for ligne in collection.find(filtre) if ligne["_id"] not in avant]
+        for ligne in nouvelles:
+            doc_tracker.track("consommation", ligne["_id"])
+        assert reponse.status_code == 503, reponse.text
+        assert len(nouvelles) == 1
+        assert nouvelles[0]["cost_usd_micros"] == 20_000
