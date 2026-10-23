@@ -33,6 +33,38 @@ const UsageContent: React.FC = () => {
     const [filterOptions, setFilterOptions] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [filterState, setFilterState] = useState<FilterState>({});
+    // Période affichée : mois en cours par défaut ('' = tout l'historique)
+    const [mois, setMois] = useState(() => new Date().toISOString().slice(0, 7));
+    const moisProposes = useMemo(() => {
+        const maintenant = new Date();
+        return Array.from({ length: 12 }, (_, i) => {
+            const d = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() - i, 1));
+            return {
+                valeur: d.toISOString().slice(0, 7),
+                libelle: d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+            };
+        });
+    }, []);
+
+    // Liste de la période, placée à la suite des filtres de chaque rôle
+    const selecteurPeriode = (
+        <div>
+            <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                📅 Période
+            </label>
+            <Select value={mois || "_tout"} onValueChange={(v) => setMois(v === "_tout" ? "" : v)}>
+                <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="_tout">Tout l&apos;historique</SelectItem>
+                    {moisProposes.map((m) => (
+                        <SelectItem key={m.valeur} value={m.valeur}>{m.libelle}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </div>
+    );
     const authFetch = useAuthFetch();
     const { user } = useUser();
 
@@ -78,6 +110,10 @@ const UsageContent: React.FC = () => {
                     url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=organization&filter_id=${encodeURIComponent(filterState.organization)}`;
                 }
 
+                if (mois) {
+                    url += (url.includes('?') ? '&' : '?') + `mois=${mois}`;
+                }
+
                 const result = await authFetch<any>(url, { method: 'GET' });
                 if (result && result.data) {
                     setUsageData(result.data);
@@ -89,7 +125,7 @@ const UsageContent: React.FC = () => {
             }
         };
         fetchUsage();
-    }, [authFetch, filterState]);
+    }, [authFetch, filterState, mois]);
 
     // Utilitaire : organismes filtrés (pour le SuperAdmin)
     const organizations = useMemo(() =>
@@ -203,7 +239,7 @@ const UsageContent: React.FC = () => {
                     {isSuperAdmin && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
                             {/* SuperAdmin : Organisme → Groupe → Utilisateur */}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                 {/* Sélecteur d'organisme */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
@@ -285,6 +321,8 @@ const UsageContent: React.FC = () => {
                                         </SelectContent>
                                     </Select>
                                 </div>
+
+                                {selecteurPeriode}
                             </div>
 
                             {/* Bouton de réinitialisation */}
@@ -302,7 +340,7 @@ const UsageContent: React.FC = () => {
                     {isAdmin && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
                             {/* Admin : Groupe → Utilisateur */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 {/* Sélecteur de groupe */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
@@ -356,6 +394,8 @@ const UsageContent: React.FC = () => {
                                         </SelectContent>
                                     </Select>
                                 </div>
+
+                                {selecteurPeriode}
                             </div>
 
                             {/* Bouton de réinitialisation */}
@@ -373,7 +413,7 @@ const UsageContent: React.FC = () => {
                     {isFormateur && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
                             {/* Formateur : Groupe → Utilisateur */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 {/* Sélecteur de groupe (son groupe uniquement) */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
@@ -427,6 +467,8 @@ const UsageContent: React.FC = () => {
                                         </SelectContent>
                                     </Select>
                                 </div>
+
+                                {selecteurPeriode}
                             </div>
 
                             {/* Bouton de réinitialisation */}
@@ -442,12 +484,13 @@ const UsageContent: React.FC = () => {
                     )}
 
                     {isFormed && (
-                        <div className="pt-3 border-t">
+                        <div className="pt-3 border-t grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div className="p-3 bg-green-50 dark:bg-green-900/10 rounded border border-green-200 dark:border-green-800/30">
                                 <p className="text-xs text-green-900 dark:text-green-100">
                                     <span className="font-semibold">👤 Votre consommation :</span> Affichage de votre consommation personnelle uniquement
                                 </p>
                             </div>
+                            {selecteurPeriode}
                         </div>
                     )}
                 </div>
@@ -468,7 +511,7 @@ const UsageContent: React.FC = () => {
 
                     <div className="flex-1 p-6 bg-white dark:bg-[#111827] flex flex-col justify-center items-end">
                         <span className="text-[11px] font-black uppercase text-green-600 mb-1 tracking-[0.2em]">
-                            Coût Total Cumulé
+                            Coût total de la période
                         </span>
                         <div className="flex items-baseline gap-2">
                             <span className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tabular-nums tracking-tighter">
