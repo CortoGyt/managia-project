@@ -32,6 +32,8 @@ const UsageContent: React.FC = () => {
     const [usageData, setUsageData] = useState<any>(null);
     const [filterOptions, setFilterOptions] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [erreurOptions, setErreurOptions] = useState(false);
+    const [erreurUsage, setErreurUsage] = useState(false);
     const [filterState, setFilterState] = useState<FilterState>({});
     // Période affichée : mois en cours par défaut ('' = tout l'historique)
     const [mois, setMois] = useState(() => new Date().toISOString().slice(0, 7));
@@ -83,11 +85,12 @@ const UsageContent: React.FC = () => {
                     `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-options`,
                     { method: 'GET' }
                 );
-                if (result && result.data) {
-                    setFilterOptions(result.data);
+                if (!result.success || !result.data) {
+                    throw new Error(result.error);
                 }
+                setFilterOptions(result.data);
             } catch (error) {
-
+                setErreurOptions(true);
             }
         };
         fetchOptions();
@@ -98,6 +101,7 @@ const UsageContent: React.FC = () => {
         const fetchUsage = async () => {
             try {
                 setLoading(true);
+                setErreurUsage(false);
 
                 let url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy`;
 
@@ -115,11 +119,13 @@ const UsageContent: React.FC = () => {
                 }
 
                 const result = await authFetch<any>(url, { method: 'GET' });
-                if (result && result.data) {
-                    setUsageData(result.data);
+                if (!result.success || !result.data) {
+                    throw new Error(result.error);
                 }
+                setUsageData(result.data);
             } catch (error) {
-
+                setUsageData(null);
+                setErreurUsage(true);
             } finally {
                 setLoading(false);
             }
@@ -351,6 +357,12 @@ const UsageContent: React.FC = () => {
                 </div>
             </div>
 
+            {(erreurOptions || erreurUsage) && (
+                <div className="p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
+                    Impossible de charger les données de consommation. Rechargez la page ou changez de période pour réessayer.
+                </div>
+            )}
+
             {/* RÉSUMÉ PAR MODÈLE */}
             <Card className="border-black/10 dark:border-white/10 overflow-hidden shadow-md">
                 <div className="p-0 border-b flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x border-black/10 dark:border-white/10">
@@ -370,7 +382,7 @@ const UsageContent: React.FC = () => {
                         </span>
                         <div className="flex items-baseline gap-2">
                             <span className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tabular-nums tracking-tighter">
-                                {loading ? "0.0000" : (usageData?.total_cost || 0).toFixed(4)}
+                                {loading ? "0.0000" : erreurUsage ? "—" : (usageData?.total_cost || 0).toFixed(4)}
                             </span>
                             <span className="text-2xl font-bold text-green-500">€</span>
                         </div>
@@ -394,7 +406,7 @@ const UsageContent: React.FC = () => {
                             {loading ? (
                                 <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Calcul des statistiques...</TableCell></TableRow>
                             ) : modelSummary.length === 0 ? (
-                                <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Aucune donnée d&apos;utilisation</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">{erreurUsage ? "Données indisponibles" : "Aucune donnée d'utilisation"}</TableCell></TableRow>
                             ) : modelSummary.map((m: any) => (
                                 <TableRow key={m.name} className="hover:bg-gray-50/30 dark:hover:bg-white/5 border-b last:border-0">
                                     <TableCell>
@@ -452,7 +464,7 @@ const UsageContent: React.FC = () => {
                             {loading ? (
                                 <TableRow><TableCell colSpan={6} className="text-center py-10">Chargement...</TableCell></TableRow>
                             ) : !usageData?.details || usageData.details.length === 0 ? (
-                                <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground">Aucun historique disponible</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground">{erreurUsage ? "Données indisponibles" : "Aucun historique disponible"}</TableCell></TableRow>
                             ) : usageData.details.map((item: any) => (
                                 <TableRow key={item.id} className="hover:bg-gray-50/50 dark:hover:bg-white/5">
                                     {usageData.access_level !== 'personal' && (
@@ -469,7 +481,7 @@ const UsageContent: React.FC = () => {
                                         {item.tokens_in} / {item.tokens_out}
                                     </TableCell>
                                     <TableCell className="text-right text-xs font-medium">
-                                        {item.cost.toFixed(5)} €
+                                        {(item.cost ?? 0).toFixed(5)} €
                                     </TableCell>
                                 </TableRow>
                             ))}
