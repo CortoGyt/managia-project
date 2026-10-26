@@ -237,7 +237,7 @@ class UserService(ServiceBase):
         # Construit la table : user_id → group_names
         user_groups_map = {}  # user_id (chaîne) → [group_names]
         for group in group_col.find({}):
-            group_name = group.get("nom_identifiant", group.get("name", "Unknown"))
+            group_name = group.get("name", group.get("nom_identifiant", "Unknown"))
             for member_id in group.get("membres", []):
                 user_groups_map.setdefault(str(member_id), []).append(group_name)
 
@@ -300,7 +300,7 @@ class UserService(ServiceBase):
         group_names = []
         user_id_str = str(user_display.id)
         for group in group_col.find({"membres": user_id_str}):
-            group_name = group.get("nom_identifiant", group.get("name", "Unknown"))
+            group_name = group.get("name", group.get("nom_identifiant", "Unknown"))
             group_names.append(group_name)
 
         logger.debug(f"[get_current_user_enhanced] User {user_email}: org_name={org_name}, group_count={len(group_names)}")

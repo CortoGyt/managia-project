@@ -76,7 +76,7 @@ class FacturationConsommationService(ServiceBase):
         organisme = self.organismes.get_organisme(emetteur_id)
         nom = None
         if organisme is not None:
-            nom = organisme.get("nom") or organisme.get("name")
+            nom = organisme.get("nom")
         return {"emetteur_id": emetteur_id, "nom": nom}
 
     def definir_emetteur(self, emetteur_id: str, par: str) -> dict:
@@ -186,7 +186,7 @@ class FacturationConsommationService(ServiceBase):
         if organisme is None:
             compte_rendu["ignores"].append({"organism_id": organism_id, "raison": "organisme introuvable"})
             return
-        nom = organisme.get("nom") or organisme.get("name")
+        nom = organisme.get("nom")
 
         existante = self.factures.get_facture_consommation(emetteur_id, organism_id, periode)
         if existante is not None:
