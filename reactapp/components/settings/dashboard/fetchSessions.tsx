@@ -197,6 +197,10 @@ const ActiveSessions: React.FC = () => {
     return <p>{error}</p>;
   }
 
+  if (loading) {
+    return <p>Chargement des sessions actives…</p>;
+  }
+
   return (
     <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
       <h2 className=" items-center text-2xl mb-4 p-2 border-b-2 border-black">Sessions Actives</h2>
