@@ -263,7 +263,6 @@ class UsageCRUD(BaseCRUD):
         current_user_email: str,
         current_user_roles: list[str],
         current_user_organism_id: str | None,
-        current_user_group_id: str | None,
     ) -> dict:
         """Périmètre du registre visible selon le rôle. Tout cas sans périmètre défini ne renvoie rien."""
         if "SuperAdmin" in current_user_roles:
@@ -276,7 +275,7 @@ class UsageCRUD(BaseCRUD):
             return {"user_email": {"$in": self._perimetre_formateur(current_user_email)["emails"]}}
         return {"user_email": current_user_email}
 
-    async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None, mois: str | None = None):
+    async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, mois: str | None = None):
         """
         Récupère les données de consommation selon la hiérarchie des rôles :
         - SuperAdmin : voit la consommation de tous les utilisateurs
@@ -285,7 +284,7 @@ class UsageCRUD(BaseCRUD):
         - Formé : ne voit que sa propre consommation
         """
         filtre = self._filtre_hierarchie(
-            current_user_email, current_user_roles, current_user_organism_id, current_user_group_id
+            current_user_email, current_user_roles, current_user_organism_id
         )
         debut, fin = self._bornes_du_mois(mois)
         combined = self._get_combined_usage([], debut, fin, filtre_registre=filtre)
@@ -301,7 +300,7 @@ class UsageCRUD(BaseCRUD):
             return "group"
         return "personal"
 
-    def get_hierarchy_options(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, current_user_group_id: str | None = None):
+    def get_hierarchy_options(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None):
         """
         Récupère les options de hiérarchie disponibles pour que l'utilisateur courant filtre les données de consommation.
 
@@ -457,7 +456,6 @@ class UsageCRUD(BaseCRUD):
         current_user_email: str,
         current_user_roles: list[str],
         current_user_organism_id: str | None = None,
-        current_user_group_id: str | None = None,
         filter_type: str | None = None,
         filter_id: str | None = None,
         mois: str | None = None
@@ -474,7 +472,7 @@ class UsageCRUD(BaseCRUD):
         # Si aucun filtre n'est précisé, utilise la hiérarchie par défaut
         if not filter_type or not filter_id:
             filtre_registre = self._filtre_hierarchie(
-                current_user_email, current_user_roles, current_user_organism_id, current_user_group_id
+                current_user_email, current_user_roles, current_user_organism_id
             )
             display_level = self._get_access_level_description(current_user_roles)
         else:

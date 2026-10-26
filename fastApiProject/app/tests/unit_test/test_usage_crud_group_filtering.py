@@ -90,8 +90,7 @@ class TestUsageCRUDGroupFiltering:
         result = crud.get_hierarchy_options(
             current_user_email="admin@testorg.com",
             current_user_roles=["Admin"],
-            current_user_organism_id=str(org_id),
-            current_user_group_id=None
+            current_user_organism_id=str(org_id)
         )
 
         # Vérifie la structure du résultat
@@ -173,8 +172,7 @@ class TestUsageCRUDGroupFiltering:
         result = crud.get_hierarchy_options(
             current_user_email="superadmin@site.com",
             current_user_roles=["SuperAdmin"],
-            current_user_organism_id=None,
-            current_user_group_id=None
+            current_user_organism_id=None
         )
 
         user_entries = []

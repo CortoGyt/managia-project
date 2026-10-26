@@ -104,7 +104,7 @@ def emails_vus(usage):
 
 
 def vue_formateur(crud, nom="formateur"):
-    return asyncio.run(crud.get_usage_by_role_hierarchy(adresse(nom), ["Formateur"], str(ORG), None))
+    return asyncio.run(crud.get_usage_by_role_hierarchy(adresse(nom), ["Formateur"], str(ORG)))
 
 
 @pytest.fixture
@@ -170,7 +170,7 @@ class TestPerimetre:
         semer(mongo_access, "seul")
         semer(mongo_access, "autre")
 
-        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("seul"), ["Formateur"], str(ORG), None))
+        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("seul"), ["Formateur"], str(ORG)))
 
         assert emails_vus(usage) == {adresse("seul")}
 
@@ -181,14 +181,14 @@ class TestPerimetre:
         semer(mongo_access, "sans-org")
         semer(mongo_access, "eleve-sans-org")
 
-        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("sans-org"), ["Formateur"], None, None))
+        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("sans-org"), ["Formateur"], None))
 
         assert emails_vus(usage) == {adresse("sans-org")}
 
     def test_compte_inconnu_ne_voit_que_son_adresse(self, mongo_access, crud):
         semer(mongo_access, "eleve1")
 
-        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("fantome"), ["Formateur"], str(ORG), None))
+        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("fantome"), ["Formateur"], str(ORG)))
 
         assert usage["total_requests"] == 0
 
@@ -196,47 +196,47 @@ class TestPerimetre:
 class TestFiltres:
     def test_filtre_sur_son_groupe(self, crud, decor):
         usage = crud.get_usage_by_filter(
-            adresse("formateur"), ["Formateur"], str(ORG), None, filter_type="group", filter_id=str(decor["groupe_a"])
+            adresse("formateur"), ["Formateur"], str(ORG), filter_type="group", filter_id=str(decor["groupe_a"])
         )
 
         assert emails_vus(usage) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
 
     def test_filtre_sur_un_groupe_qui_n_est_pas_le_sien(self, crud, decor):
         usage = crud.get_usage_by_filter(
-            adresse("formateur"), ["Formateur"], str(ORG), None, filter_type="group", filter_id=str(decor["groupe_b"])
+            adresse("formateur"), ["Formateur"], str(ORG), filter_type="group", filter_id=str(decor["groupe_b"])
         )
 
         assert usage["total_requests"] == 0
 
     def test_filtre_sur_un_membre_de_son_groupe(self, crud, decor):
         usage = crud.get_usage_by_filter(
-            adresse("formateur"), ["Formateur"], str(ORG), None, filter_type="user", filter_id=adresse("eleve1")
+            adresse("formateur"), ["Formateur"], str(ORG), filter_type="user", filter_id=adresse("eleve1")
         )
 
         assert emails_vus(usage) == {adresse("eleve1")}
 
     def test_filtre_sur_un_utilisateur_hors_perimetre(self, crud, decor):
         usage = crud.get_usage_by_filter(
-            adresse("formateur"), ["Formateur"], str(ORG), None, filter_type="user", filter_id=adresse("eleve3")
+            adresse("formateur"), ["Formateur"], str(ORG), filter_type="user", filter_id=adresse("eleve3")
         )
 
         assert usage["total_requests"] == 0
 
     def test_filtre_sur_lui_meme(self, crud, decor):
         usage = crud.get_usage_by_filter(
-            adresse("formateur"), ["Formateur"], str(ORG), None, filter_type="user", filter_id=adresse("formateur")
+            adresse("formateur"), ["Formateur"], str(ORG), filter_type="user", filter_id=adresse("formateur")
         )
 
         assert emails_vus(usage) == {adresse("formateur")}
 
     def test_sans_filtre_meme_perimetre_que_la_hierarchie(self, crud, decor):
-        usage = crud.get_usage_by_filter(adresse("formateur"), ["Formateur"], str(ORG), None)
+        usage = crud.get_usage_by_filter(adresse("formateur"), ["Formateur"], str(ORG))
 
         assert emails_vus(usage) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
 
     def test_filtre_organisme_refuse(self, crud, decor):
         usage = crud.get_usage_by_filter(
-            adresse("formateur"), ["Formateur"], str(ORG), None, filter_type="organization", filter_id=str(ORG)
+            adresse("formateur"), ["Formateur"], str(ORG), filter_type="organization", filter_id=str(ORG)
         )
 
         assert usage["total_requests"] == 0
@@ -244,7 +244,7 @@ class TestFiltres:
 
 class TestOptions:
     def test_groupes_et_utilisateurs_de_son_perimetre(self, crud, decor):
-        options = crud.get_hierarchy_options(adresse("formateur"), ["Formateur"], str(ORG), None)
+        options = crud.get_hierarchy_options(adresse("formateur"), ["Formateur"], str(ORG))
 
         groupes = {}
         utilisateurs = {}

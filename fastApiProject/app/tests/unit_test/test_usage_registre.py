@@ -297,7 +297,7 @@ class TestPerimetres:
 
         usage = asyncio.run(
             crud.get_usage_by_role_hierarchy(
-                f"formateur{DOMAINE}", ["Formateur"], ORG_A, None
+                f"formateur{DOMAINE}", ["Formateur"], ORG_A
             )
         )
 
@@ -311,7 +311,6 @@ class TestPerimetres:
             f"formateur{DOMAINE}",
             ["Formateur"],
             ORG_A,
-            None,
             filter_type="organization",
             filter_id=ORG_A,
         )
@@ -374,7 +373,6 @@ class TestPerimetres:
             f"admin{DOMAINE}",
             ["Admin"],
             ORG_A,
-            None,
             filter_type="organization",
             filter_id=ORG_A,
         )
@@ -388,7 +386,6 @@ class TestPerimetres:
             f"admin{DOMAINE}",
             ["Admin"],
             ORG_A,
-            None,
             filter_type="organization",
             filter_id=ORG_B,
         )
@@ -403,7 +400,6 @@ class TestPerimetres:
             f"super{DOMAINE}",
             ["SuperAdmin"],
             None,
-            None,
             filter_type="user",
             filter_id=f"b{DOMAINE}",
         )
@@ -414,7 +410,7 @@ class TestPerimetres:
     def test_sans_filtre_le_superadmin_voit_tout(self, mongo_access, crud):
         semer(mongo_access, 1 * USD, user="a")
 
-        usage = crud.get_usage_by_filter(f"super{DOMAINE}", ["SuperAdmin"], None, None)
+        usage = crud.get_usage_by_filter(f"super{DOMAINE}", ["SuperAdmin"], None)
 
         assert usage["access_level"] == "all_users"
         assert usage["total_requests"] >= 1

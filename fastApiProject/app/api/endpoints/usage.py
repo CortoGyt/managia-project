@@ -39,7 +39,6 @@ async def get_usage_by_hierarchy(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None,  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
         mois=mois
     )
 
@@ -59,7 +58,6 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
     )
     logger.info(f"[OPTIONS DE CONSOMMATION] {len(result.get('available_filters', []))} option(s) de filtre trouvée(s)")
     return result
@@ -86,7 +84,6 @@ async def get_usage_by_filter(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
-        current_user_group_id=None,  # Phase 1 : les utilisateurs appartiennent désormais aux groupes via group.membres[], pas un champ direct
         filter_type=filter_type,
         filter_id=filter_id,
         mois=mois
