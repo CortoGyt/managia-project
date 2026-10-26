@@ -56,6 +56,16 @@ class OrganismeCRUD(BaseCRUD):
             result.append(self._convert_id(org))
         return result
 
+    def ajouter_admin(self, org_id: str, admin_id: str) -> dict:
+        """Ajoute un administrateur sans réécrire la liste ; le désigne principal s'il n'y en a pas encore."""
+        oid = self._to_object_id(org_id)
+        self.db.update_one({"_id": oid}, {"$addToSet": {"admin_ids": admin_id}})
+        self.db.update_one(
+            {"_id": oid, "primary_admin_id": {"$in": [None, ""]}},
+            {"$set": {"primary_admin_id": admin_id}},
+        )
+        return self._convert_id(self._get_by_id(org_id))
+
     def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict:
         fields = {}
         for key, value in update_data.model_dump().items():

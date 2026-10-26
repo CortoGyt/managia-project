@@ -217,19 +217,8 @@ class OrganismeService(ServiceBase):
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
-            # Ajoute admin_id s'il n'est pas déjà présent
-            admin_ids = org.get("admin_ids", []) or []
-            if admin_user_id not in admin_ids:
-                admin_ids.append(admin_user_id)
-
-            # Défini comme principal si c'est le premier administrateur
-            primary_admin_id = org.get("primary_admin_id")
-            if not primary_admin_id:
-                primary_admin_id = admin_user_id
-
-            # Met à jour l'organisme
-            update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
-            result = self.update_organisme(org_id, update_data)
+            # Ajoute l'administrateur en une écriture atomique (sans doublon)
+            result = self.crud.ajouter_admin(org_id, admin_user_id)
             logger.info(f"Administrateur {admin_user_id} lié à l'organisme {org_id}")
             return result
 
@@ -280,16 +269,8 @@ class OrganismeService(ServiceBase):
                 if not org:
                     raise ValueError(f"Organisme introuvable : {org_id}")
 
-                # Ajoute admin_id
-                admin_ids = org.get("admin_ids", []) or []
-                admin_ids.append(new_admin_id)
-
-                # Défini comme principal si c'est le premier administrateur
-                primary_admin_id = org.get("primary_admin_id") or new_admin_id
-
-                # Met à jour l'organisme
-                update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
-                result = self.update_organisme(org_id, update_data)
+                # Ajoute l'administrateur en une écriture atomique
+                result = self.crud.ajouter_admin(org_id, new_admin_id)
                 logger.info(f"Nouvel administrateur {new_admin_id} lié à l'organisme {org_id}")
                 return result
             except (ValueError, HTTPException, PyMongoError):
