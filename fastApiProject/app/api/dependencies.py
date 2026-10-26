@@ -1,10 +1,15 @@
-from app.core.config import settings
+from datetime import datetime, timezone
+
+from app.connector.connectorBDD import MongoAccess
+from app.core.config import load_model_config, settings
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.core.security import empreinte_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
 from app.models.users_model import UserDisplay
+from app.services.budget_service import BudgetService, micro_euros_vers_euros
+from app.services.model_rights_resolver import resolve_model_rights
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
@@ -239,7 +244,6 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
     Raises:
         HTTPException: 403 si le modèle n'est pas dans allowed_models ou s'il est désactivé
     """
-    from app.core.config import load_model_config
 
     logger.info(f"[validate_model_allowed] Validation du modèle : {model_id}")
 
@@ -358,11 +362,6 @@ async def validate_model_rights(
         f"vérification de l'allocation de session pour le modèle '{model_id}'"
     )
 
-    from datetime import datetime, timezone
-
-    from app.connector.connectorBDD import MongoAccess
-    from app.services.model_rights_resolver import resolve_model_rights
-
     if db_client is None:
         mongo = MongoAccess()
         db_client = mongo.db
@@ -433,7 +432,6 @@ async def check_budget(
     Raises:
         HTTPException (402): Si le plafond de l'organisme est atteint
     """
-    from app.services.budget_service import BudgetService, micro_euros_vers_euros
 
     etat = BudgetService().evaluer(current_user.email, current_user.organism_id)
 

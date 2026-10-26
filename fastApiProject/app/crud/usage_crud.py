@@ -10,6 +10,7 @@ from app.models.consommation_model import (
 )
 from app.models.reglages_model import ReglagesEffectifs
 from app.services.reglages_service import ReglagesService
+from app.utils.calendar_utils import get_current_calendar_month
 from app.utils.groupes_utils import filtre_groupes_du_formateur
 from app.utils.monnaie_utils import MICROS_PAR_UNITE, prix_en_micro_euros
 from bson import ObjectId
@@ -251,7 +252,6 @@ class UsageCRUD(BaseCRUD):
 
         Renvoie la forme de réponse de `_reponse`, filtrée sur la date de l'appel.
         """
-        from app.utils.calendar_utils import get_current_calendar_month
 
         month_start_date, month_end_date = get_current_calendar_month()
         period_start = datetime.combine(month_start_date, datetime.min.time())
@@ -367,7 +367,6 @@ class UsageCRUD(BaseCRUD):
 
         elif "Admin" in current_user_roles and current_user_organism_id:
             # Récupère son organisme
-            from bson import ObjectId
             try:
                 org_id = ObjectId(current_user_organism_id)
             except (ValueError, InvalidId):

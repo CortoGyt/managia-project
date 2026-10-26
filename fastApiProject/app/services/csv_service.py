@@ -21,10 +21,13 @@ from app.core.logger import get_logger
 from app.core.validators import validate_email
 from app.crud.users_crud import UserCRUD
 from app.models.csv_models import (
+    AffectedGroup,
     CSVActivationLink,
     CSVError,
     CSVImportResponse,
     CSVRowData,
+    FormateursValidationError,
+    FormateursValidationReport,
 )
 from app.models.users_model import UserCreate
 from app.services.base import ServiceBase
@@ -426,11 +429,6 @@ des erreurs est précise afin de diagnostiquer les échecs.
         Schéma : reprend la validation à blanc des scripts de migration avant d'appliquer les changements.
         Si un formateur est manquant ou non autorisé, l'import est rejeté dès l'étape d'aperçu.
         """
-        from app.models.csv_models import (
-            AffectedGroup,
-            FormateursValidationError,
-            FormateursValidationReport,
-        )
 
         # Extrait les emails de formateur uniques des données groupées
         formateur_emails_to_groups: dict = {}  # email -> {groupe -> nombre_de_formes}

@@ -4,6 +4,7 @@ Centralise : initialisation de MongoAccess, analyse des ObjectId, sérialisation
 """
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
+from app.crud.users_crud import UserCRUD
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException
@@ -89,7 +90,6 @@ class ServiceBase:
             return
 
         if "Admin" in roles:
-            from app.crud.users_crud import UserCRUD
             owner = UserCRUD().get_user_by_email(owner_email)
             owner_org = owner.get("organism_id") if owner else None
             if owner_org and str(owner_org) == str(current_user.organism_id):

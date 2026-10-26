@@ -1,3 +1,4 @@
+import json
 import os
 
 from app.core.logger import get_logger
@@ -103,7 +104,6 @@ def load_model_config() -> dict:
     Renvoie des valeurs par défaut sensées si le fichier est introuvable (pour les tests/CI où les
     modèles sont directement injectés dans MongoDB).
     """
-    import json
 
     connector_dir = os.path.join(os.path.dirname(__file__), '..', 'connector')
     preferred_path = os.path.join(connector_dir, 'models_config.json')

@@ -1,6 +1,7 @@
 
 from app.crud.base_crud import BaseCRUD
 from app.models.comments_model import CommentModel, CommentModelDisplay
+from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException
 
@@ -58,7 +59,6 @@ class CommentaireCRUD(BaseCRUD):
         """
         Récupère un commentaire par son identifiant MongoDB (_id).
         """
-        from bson import ObjectId
         try:
             obj_id = ObjectId(id)
         except (InvalidId, ValueError, TypeError):
@@ -76,7 +76,6 @@ class CommentaireCRUD(BaseCRUD):
         """
         Supprime un commentaire en fonction de son identifiant MongoDB (_id).
         """
-        from bson import ObjectId
         comment = self.get_comment_by_id(id)
         obj_id = ObjectId(id)
         self.db.delete_one({"_id": obj_id})

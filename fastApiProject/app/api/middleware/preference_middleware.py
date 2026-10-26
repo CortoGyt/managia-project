@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.logger import get_logger
 from app.crud.organismes_crud import OrganismeCRUD
 from app.crud.preferences_crud import preferences_crud
+from app.crud.users_crud import UserCRUD
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from jose import JWTError, jwt
@@ -198,7 +199,6 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         try:
             email = self._extract_user_email_from_jwt(request)
             if email:
-                from app.crud.users_crud import UserCRUD
                 user_crud = UserCRUD()
                 user = user_crud.get_user_by_email(email=email)
                 if user and user.get("organism_id"):

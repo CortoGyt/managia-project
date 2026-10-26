@@ -1,7 +1,9 @@
 import asyncio
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+import tiktoken
 from app.connector.eden_client import EdenAIClient
 from app.core.constants import MAX_PROMPT_TOKENS
 from app.core.exceptions import ExternalServiceException
@@ -31,7 +33,6 @@ class PromptService(ServiceBase):
         self.crud = PromptCRUD()
         self.consommation = ConsommationService()
         self.eden_client = eden_client
-        import tiktoken
         self._encoding = tiktoken.get_encoding("cl100k_base")
 
     def _count_tokens(self, text: str) -> int:
@@ -134,7 +135,6 @@ class PromptService(ServiceBase):
     ) -> dict[str, Any]:
         """Appel parallèle aux modèles et stockage."""
         tokens_in = self._validate_prompt_length(user_prompt)
-        import uuid
         comparison_id = str(uuid.uuid4())
 
         # return_exceptions : si un des deux appels échoue, l'autre a pourtant été facturé et doit être inscrit

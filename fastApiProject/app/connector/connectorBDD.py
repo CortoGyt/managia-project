@@ -10,7 +10,7 @@ from app.core.security import hash_password
 from pymongo import MongoClient
 from pymongo.collation import Collation
 from pymongo.collection import Collection
-from pymongo.errors import PyMongoError
+from pymongo.errors import NotPrimaryError, PyMongoError
 
 logger = get_logger(__name__)
 
@@ -195,7 +195,6 @@ class MongoAccess:
             except PyMongoError as e:
                 # PyMongoError inclut NotPrimaryError, ServerSelectionTimeoutError, etc.
                 # Capture ciblée : les erreurs de timing du replica set sont des sous-classes de PyMongoError
-                from pymongo.errors import NotPrimaryError
                 if isinstance(e, NotPrimaryError) and attempt < max_retries:
                     logger.debug(
                         f"NotPrimaryError pendant initialize_db (tentative {attempt}/{max_retries}). "

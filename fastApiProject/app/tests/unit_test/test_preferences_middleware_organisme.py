@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 from app.api.middleware.preference_middleware import PreferenceMiddleware
-from app.crud import users_crud
 
 MON_ORG = "6a6a0b712f418c2ee419925d"  # pragma: allowlist secret
 AUTRE_ORG = "6a6a0b712f418c2ee419925e"  # pragma: allowlist secret
@@ -30,7 +29,7 @@ def _compte(monkeypatch, organisme):
         def get_user_by_email(self, email):
             return {"email": email, "organism_id": organisme}
 
-    monkeypatch.setattr(users_crud, "UserCRUD", FauxCRUD)
+    monkeypatch.setattr("app.api.middleware.preference_middleware.UserCRUD", FauxCRUD)
 
 
 def test_en_tete_d_un_autre_organisme_ignore(middleware, monkeypatch):

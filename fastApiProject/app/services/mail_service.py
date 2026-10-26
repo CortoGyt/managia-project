@@ -1,9 +1,11 @@
 import os
 from datetime import timedelta
 
+import boto3
 from app.auth.oauth2 import create_session_token
 from app.core.logger import get_logger
 from app.services.mailer.dryrun import DryRunMailer
+from botocore.exceptions import ClientError
 from fastapi import HTTPException
 
 logger = get_logger(__name__)
@@ -65,9 +67,6 @@ class MailService:
         # 1) Chemin AWS SES (uniquement si l'envoi est explicitement activé)
         if is_mail_enabled() and self.aws_key and self.aws_secret and self.aws_region:
             try:
-                import boto3
-                from botocore.exceptions import ClientError
-
                 client = boto3.client("ses", region_name=self.aws_region)
                 resp = client.send_email(
                     Source=os.getenv("SES_FROM_EMAIL", f"no-reply@{self.domain}"),

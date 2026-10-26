@@ -6,6 +6,7 @@ import tiktoken
 from app.connector.eden_client import EdenAIClient
 from app.core.exceptions import ExternalServiceException, ResourceNotFoundException
 from app.core.logger import get_logger
+from app.crud.users_crud import UserCRUD
 from app.crud.video_crud import VideoCRUD
 from app.services.base import ServiceBase
 from app.services.consommation_service import ConsommationService
@@ -224,7 +225,6 @@ class VideoService(ServiceBase):
 		if "Admin" in roles:
 			if user_email:
 				# Admin demandant les vidéos d'un utilisateur spécifique : vérifier la même organisation
-				from app.crud.users_crud import UserCRUD
 				try:
 					target_user = UserCRUD().get_user_by_email(user_email)
 				except ResourceNotFoundException:
@@ -240,7 +240,6 @@ class VideoService(ServiceBase):
 				return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
 			else:
 				# Admin sans user_email : récupérer toutes les vidéos de sa propre organisation
-				from app.crud.users_crud import UserCRUD
 				logger.info(f"[get_all_videos] Admin {current_user.email} demande toutes les vidéos de l'organisme, récupération des utilisateurs de l'organisme {current_user.organism_id}")
 
 				users_in_org = UserCRUD().get_users_by_organism(current_user.organism_id)

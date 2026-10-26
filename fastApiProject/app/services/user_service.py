@@ -4,6 +4,7 @@ from datetime import timedelta
 from app.auth.oauth2 import create_session_token
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
+from app.crud.organismes_crud import OrganismeCRUD
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import (
     UserCreate,
@@ -14,6 +15,7 @@ from app.models.users_model import (
 from app.services.base import ServiceBase
 from app.services.mail_service import build_activation_path, is_mail_enabled
 from app.services.mailer import DryRunMailer
+from app.services.mailer.ses import SESMailer
 from app.services.organisme_service import OrganismeService
 from app.utils.groupes_utils import filtre_groupes_du_formateur
 from app.utils.id_utils import to_object_id
@@ -54,7 +56,6 @@ class UserService(ServiceBase):
         if is_mail_enabled() and os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
             try:
                 # Import différé pour éviter boto3 dans les environnements sans envoi de mail
-                from app.services.mailer.ses import SESMailer
 
                 self.mailer = SESMailer()
             except (ImportError, AttributeError, ModuleNotFoundError):
@@ -544,8 +545,6 @@ class UserService(ServiceBase):
             logger.error(f"[UserService] Échec de l'envoi de l'email de réinitialisation à {email} : {e}")
 
     def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
-        from app.crud.organismes_crud import OrganismeCRUD
-
         current_user_obj = self.crud.get_user_by_email(current_user_email)
         if not current_user_obj:
             raise HTTPException(status_code=404, detail="Utilisateur courant introuvable")

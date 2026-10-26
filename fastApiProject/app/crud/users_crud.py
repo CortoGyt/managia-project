@@ -13,6 +13,8 @@ from app.crud.base_crud import BaseCRUD
 from app.models.users_model import DEFAULT_ROLE, UserCreate, UserInDB, UserUpdate
 from app.utils.counter_utils import generate_matricule
 from app.utils.id_utils import to_object_id
+from bson import ObjectId
+from bson.errors import InvalidId
 from fastapi import HTTPException
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
@@ -216,8 +218,6 @@ class UserCRUD(BaseCRUD):
         Returns:
             Liste de documents utilisateur avec les champs _id, email, organism_id
         """
-        from bson import ObjectId
-        from bson.errors import InvalidId
 
         # Tente de convertir en ObjectId au cas où il serait stocké ainsi
         try:

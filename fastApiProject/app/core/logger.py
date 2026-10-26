@@ -2,6 +2,7 @@
 Configuration de journalisation structurée pour l'application.
 """
 
+import json
 import logging
 import logging.handlers
 import os
@@ -18,7 +19,6 @@ class JSONFormatter(logging.Formatter):
     """Formate les logs en JSON pour une meilleure exploitation."""
 
     def format(self, record: logging.LogRecord) -> str:
-        import json
         log_data = {
             'timestamp': datetime.now(timezone.utc).isoformat(),
             'level': record.levelname,

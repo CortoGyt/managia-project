@@ -35,7 +35,7 @@ class TestValidateModelRightsUnit:
 
         # Simule resolve_model_rights pour renvoyer un ensemble vide (pas d'allocation de session)
         # Note : resolve_model_rights est importé dans dependencies.py, on le patche donc là-bas
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = set()  # Vide : aucun droit
 
             # Ne devrait PAS lever d'exception, devrait renvoyer None (contournement réussi)
@@ -53,7 +53,7 @@ class TestValidateModelRightsUnit:
         )
 
         # Le mock ne devrait même pas être appelé (l'admin contourne avant l'appel à resolve)
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = set()
 
             result = await validate_model_rights(user, "gpt-4o-mini")
@@ -72,7 +72,7 @@ class TestValidateModelRightsUnit:
         )
 
         # Simule resolve_model_rights pour renvoyer le modèle demandé
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = {"gpt-4o-mini", "claude-3-opus"}
 
             result = await validate_model_rights(user, "gpt-4o-mini")
@@ -90,7 +90,7 @@ class TestValidateModelRightsUnit:
         )
 
         # Simule resolve_model_rights pour renvoyer des modèles différents (pas celui demandé)
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = {"mistral-small"}  # gpt-4o-mini NON inclus
 
             with pytest.raises(HTTPException) as exc_info:
@@ -110,7 +110,7 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = {"dall-e-3", "stable-diffusion-3"}
 
             result = await validate_model_rights(user, "dall-e-3")
@@ -127,7 +127,7 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = set()  # Droits vides
 
             with pytest.raises(HTTPException) as exc_info:
@@ -145,7 +145,7 @@ class TestValidateModelRightsUnit:
             organism_id="org123"
         )
 
-        with patch('app.services.model_rights_resolver.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
             mock_resolve.return_value = set()  # Complètement vide
 
             with pytest.raises(HTTPException) as exc_info:

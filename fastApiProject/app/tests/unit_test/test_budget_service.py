@@ -161,7 +161,7 @@ def installer_etat(monkeypatch, etat):
         def evaluer(self, user_email, organism_id):
             return etat
 
-    monkeypatch.setattr(module_budget, "BudgetService", ServiceFactice)
+    monkeypatch.setattr("app.api.dependencies.BudgetService", ServiceFactice)
 
 
 class TestCheckBudget:

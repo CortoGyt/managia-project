@@ -2,6 +2,9 @@ import logging
 import os
 from typing import Any
 
+import boto3
+from botocore.exceptions import ClientError
+
 logger = logging.getLogger(__name__)
 
 
@@ -13,15 +16,11 @@ class SESMailer:
     """
 
     def __init__(self, region: str | None = None, source: str | None = None):
-        import boto3
-
         self.region = region or os.getenv("AWS_REGION")
         self.source = source or os.getenv("SES_FROM_EMAIL") or f"no-reply@{os.getenv('MAIL_HOST_IP','127.0.0.1')}"
         self.client = boto3.client("ses", region_name=self.region)
 
     def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None, timeout: int = 10) -> dict[str, Any]:
-        from botocore.exceptions import ClientError
-
         source = from_addr or self.source
         try:
             resp = self.client.send_email(
