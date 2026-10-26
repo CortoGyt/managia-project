@@ -1,6 +1,8 @@
 
 from app.connector.connectorBDD import MongoAccess
 from bson import ObjectId
+from bson.errors import InvalidId
+from fastapi import HTTPException
 from pymongo.collection import Collection
 
 
@@ -41,9 +43,16 @@ class BaseCRUD:
             self._serialize(doc)
         return docs
 
+    def _to_object_id(self, doc_id: str) -> ObjectId:
+        """Convertit un identifiant en ObjectId, ou lève une 400 s'il est mal formé."""
+        try:
+            return ObjectId(doc_id)
+        except (InvalidId, TypeError):
+            raise HTTPException(status_code=400, detail="Format d'ID invalide")
+
     def _get_by_id(self, doc_id: str) -> dict | None:
         """Renvoie un document par son _id, ou None."""
-        return self.db.find_one({"_id": ObjectId(doc_id)})
+        return self.db.find_one({"_id": self._to_object_id(doc_id)})
 
     def _list(self, query: dict | None = None, sort_field: str | None = None, sort_dir: int = -1) -> list:
         """Renvoie tous les documents correspondant à la requête (par défaut : tous)."""
@@ -63,10 +72,10 @@ class BaseCRUD:
     def _update(self, doc_id: str, fields: dict) -> dict | None:
         """Applique un patch $set à un document. Renvoie le document mis à jour, ou None."""
         if fields:
-            self.db.update_one({"_id": ObjectId(doc_id)}, {"$set": fields})
+            self.db.update_one({"_id": self._to_object_id(doc_id)}, {"$set": fields})
         return self._get_by_id(doc_id)
 
     def _delete(self, doc_id: str) -> bool:
         """Supprime un document par son _id. Renvoie True si supprimé."""
-        result = self.db.delete_one({"_id": ObjectId(doc_id)})
+        result = self.db.delete_one({"_id": self._to_object_id(doc_id)})
         return result.deleted_count > 0
