@@ -6,6 +6,8 @@ Fournit des fixtures de requête/réponse, des clients authentifiés, des usines
 import os
 
 import pytest
+from app.api.endpoints.login import limiter
+from app.services.mail_service import MailService
 
 from fastApiProject.app.core.logger import get_logger
 
@@ -37,8 +39,6 @@ def _mock_mail_send(monkeypatch, request):
         return
 
     try:
-        from app.services.mail_service import MailService
-
         def _fake_send_invite(self, email: str, session_name: str):
             return {"mail_response": {"mock": True, "to": email}}
 
@@ -77,7 +77,6 @@ def enable_rate_limit_for_test():
             # La limitation de débit sera active pour ce test
             ...
     """
-    from app.api.endpoints.login import limiter
     original_value = limiter.enabled
     limiter.enabled = True
     yield

@@ -7,6 +7,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from app.services.mail_service import MailService
 from bson import ObjectId
 
 from fastApiProject.app.core.logger import get_logger
@@ -45,8 +46,6 @@ def _mock_mail_send(monkeypatch, request):
         return
 
     try:
-        from app.services.mail_service import MailService
-
         def _fake_send_invite(self, email: str, session_name: str):
             return {"mail_response": {"mock": True, "to": email}}
 

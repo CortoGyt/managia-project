@@ -189,7 +189,6 @@ class TestSessionTemplateCRUD:
 
     def test_template_timestamps_updated_on_update(self, crud, sample_template, doc_tracker):
         """Test que updated_at change lors d'une mise à jour"""
-        import time
 
         created = crud.create_template(sample_template)
         doc_tracker.track("session_templates", created["_id"])

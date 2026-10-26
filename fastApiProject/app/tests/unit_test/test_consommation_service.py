@@ -7,6 +7,7 @@ import pytest
 from app.models.consommation_model import TypeConsommation
 from app.services.base import ServiceBase
 from app.services.consommation_service import ConsommationService
+from bson import ObjectId
 from pymongo.errors import PyMongoError
 
 
@@ -90,7 +91,6 @@ class TestConstructionDeLaLigne:
         assert enregistrer(service, {"cost": 0.001}, organism_id=None)["organism_id"] is None
 
     def test_organisme_objectid_est_converti_en_chaine(self, service):
-        from bson import ObjectId
         identifiant = ObjectId()
 
         assert enregistrer(service, {"cost": 0.001}, organism_id=identifiant)["organism_id"] == str(identifiant)

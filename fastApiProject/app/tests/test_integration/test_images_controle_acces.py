@@ -15,6 +15,7 @@ Schéma : reprend la structure de test_video_access_control.py et
          mais teste l'endpoint DELETE via check_resource_access() dans ImageService.
 """
 
+import sys
 from datetime import datetime, timezone
 
 import pytest
@@ -277,7 +278,6 @@ def setup_multi_org_images(mongo_access, doc_tracker):
         }
 
     except Exception as e:
-        import sys
         print(f"Erreur dans setup_multi_org_images : {e}", file=sys.stderr)
         raise
 

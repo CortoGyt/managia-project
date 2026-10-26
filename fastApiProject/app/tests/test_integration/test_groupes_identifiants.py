@@ -167,7 +167,6 @@ class TestSessionEndpoints:
 
     def test_get_session_by_id_returns_string_ids(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """GET /sessions/get/{session_id} devrait renvoyer tous les ID sous forme de chaînes."""
-        from datetime import timedelta
 
         # Crée d'abord un groupe de test
         created_group = db_group_factory(name="Test Group 2", organism_id=org_id_str)
@@ -206,7 +205,6 @@ class TestSessionEndpoints:
 
     def test_update_session_with_invalid_organism_id_returns_400(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """PUT /sessions/update/{sid} avec des données valides devrait réussir."""
-        from datetime import timedelta
 
         # Crée d'abord un groupe de test
         created_group = db_group_factory(name="Test Group 3", organism_id=org_id_str)

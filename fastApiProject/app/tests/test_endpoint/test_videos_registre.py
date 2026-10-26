@@ -9,6 +9,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from app.api.endpoints.video import video_service
+from bson import ObjectId
 
 from fastApiProject.app.tests.conftest import ID_ORG_TEST
 
@@ -200,8 +202,6 @@ class TestRattrapage:
     async def test_une_reservation_orpheline_est_reglee_avec_l_etat_reel_chez_le_fournisseur(
         self, client, admin_headers, mongo_access, doc_tracker, fournisseur, monkeypatch
     ):
-        from app.api.endpoints.video import video_service
-
         fournisseur.attente = TimeoutError("30 minutes")
         video_id = generer(client, admin_headers, doc_tracker)
         mongo_access.consommation_collection.update_one(
@@ -222,7 +222,6 @@ class TestRattrapage:
         ligne = ligne_du_registre(mongo_access, fournisseur.cle)
         assert ligne["statut"] == "finalisee"
         assert ligne["cost_usd_micros"] == 300_000
-        from bson import ObjectId
 
         video = mongo_access.video_collection.find_one({"_id": ObjectId(video_id)})
         assert video["status"] == "COMPLETED"
@@ -232,8 +231,6 @@ class TestRattrapage:
     async def test_une_reservation_recente_n_est_pas_touchee(
         self, client, admin_headers, mongo_access, doc_tracker, fournisseur, monkeypatch
     ):
-        from app.api.endpoints.video import video_service
-
         fournisseur.attente = TimeoutError("30 minutes")
         generer(client, admin_headers, doc_tracker)
 

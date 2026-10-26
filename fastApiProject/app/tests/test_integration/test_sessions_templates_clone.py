@@ -20,6 +20,7 @@ from app.services.group_service import GroupService
 from app.services.session_template_service import SessionTemplateService
 from bson import ObjectId
 from fastapi import HTTPException
+from pydantic_core import ValidationError
 
 
 @pytest.fixture
@@ -434,7 +435,6 @@ class TestSessionTemplateClone:
         self, template_service, template_with_duration, formateur_user, group_with_formateur
     ):
         """Test que le clonage échoue si end_time <= start_time (intercepté au niveau de la validation Pydantic)"""
-        from pydantic_core import ValidationError
         start_time = datetime.now(timezone.utc) + timedelta(hours=1)
         invalid_end_time = start_time - timedelta(minutes=10)  # Avant le début
 

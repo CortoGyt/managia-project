@@ -8,8 +8,10 @@ Optimisé pour la vitesse et une authentification fiable dans les environnements
 # ============================================================================
 # Cela doit s'exécuter AVANT l'importation de config.py, afin que le niveau de module de config.py
 # _load_layered_env() charge correctement .env.test au lieu de .env de base
+import logging
 import os
 import socket
+import traceback
 from typing import ClassVar
 
 os.environ["APP_ENV"] = "test"
@@ -108,7 +110,6 @@ class DocumentTracker:
             self.tracked_docs[collection_name].append(doc_id)
 
     def cleanup(self, mongo_access: MongoAccess) -> None:
-        import logging
         log = logging.getLogger("conftest")
         log.info(f"=== CLEANUP START === tracked_docs={self.tracked_docs}")
 
@@ -235,7 +236,6 @@ def _initialize_mongodb_replica_set(mongo_client):
 
     try:
         logger.info("→ En attente que MongoDB soit prêt...")
-        import os
         host = os.getenv("MONGO_HOST", "mongodb")
 
         # Attend jusqu'à 30 secondes que MongoDB soit complètement prêt
@@ -549,7 +549,6 @@ def setup_test_models(wipe_test_database, mongo_access_session):
                 mongo.models_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
         print(f"[ÉCHEC] setup_test_models A ÉCHOUÉ : {e}", file=sys.stderr)
-        import traceback
         traceback.print_exc()
         logger.error(f"setup_test_models a échoué : {e}")
         raise
@@ -561,7 +560,6 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
     Dépend de setup_test_models pour s'assurer que les documents de modèles complets (avec le champ type)
     sont insérés avant l'exécution de cette fixture.
     """
-    import sys
     mongo = mongo_access_session
 
     print("\n" + "="*80, file=sys.stderr)

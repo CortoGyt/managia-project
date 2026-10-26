@@ -7,12 +7,15 @@ Couverture des tests :
 3. Vérification que le contournement Admin/SuperAdmin fonctionne de bout en bout
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from app.api.dependencies import validate_model_rights
+from app.core.security import hash_password
 from app.models.users_model import UserDisplay
+from bson import ObjectId
 from fastapi import HTTPException, status
 
 # ============================================================================
@@ -169,11 +172,6 @@ class TestModelRightsIntegrationEndpointBlock:
         - Vérifie : réponse 403
         - Vérifie : le mock EdenAI n'a JAMAIS été appelé (prouve le blocage précoce)
         """
-        from datetime import timedelta
-        from uuid import uuid4
-
-        from app.core.security import hash_password
-        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.blocked.{uuid4().hex[:8]}@test.com"
@@ -257,10 +255,6 @@ class TestModelRightsIntegrationEndpointBlock:
         - Vérifie : succès (2xx)
         - Vérifie : le mock EdenAI A ÉTÉ appelé (prouve l'absence de blocage)
         """
-        from datetime import timedelta
-
-        from app.core.security import hash_password
-        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
 
@@ -338,10 +332,6 @@ class TestModelRightsIntegrationEndpointBlock:
         - Vérifie : succès (pas bloqué par le contrôle d'allocation)
         - Vérifie : EdenAI a été appelé (le contournement a fonctionné)
         """
-        from uuid import uuid4
-
-        from app.core.security import hash_password
-        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"admin.bypass.{uuid4().hex[:8]}@test.com"
@@ -412,11 +402,6 @@ class TestModelRightsCompareEndpoint:
 
     def test_compare_blocks_if_first_model_restricted(self, client, mongo_access, doc_tracker):
         """POST /compare bloque si le Formé n'a pas accès à model_id_1."""
-        from datetime import timedelta
-        from uuid import uuid4
-
-        from app.core.security import hash_password
-        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.compare1.{uuid4().hex[:8]}@test.com"
@@ -485,11 +470,6 @@ class TestModelRightsCompareEndpoint:
 
     def test_compare_blocks_if_second_model_restricted(self, client, mongo_access, doc_tracker):
         """POST /compare bloque si le Formé n'a pas accès à model_id_2."""
-        from datetime import timedelta
-        from uuid import uuid4
-
-        from app.core.security import hash_password
-        from bson import ObjectId
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.compare2.{uuid4().hex[:8]}@test.com"
