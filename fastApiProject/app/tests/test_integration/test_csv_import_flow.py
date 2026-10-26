@@ -100,6 +100,6 @@ def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadm
     doc_tracker.track('users', eleve_db.get('_id'))
 
     # Vérifie que le groupe a été créé/mis à jour
-    group = mongo_access.group_db.find_one({"nom_identifiant": "TEST-G1"})
+    group = mongo_access.group_db.find_one({"name": "TEST-G1"})
     assert group is not None
     doc_tracker.track('group', group.get('_id'))

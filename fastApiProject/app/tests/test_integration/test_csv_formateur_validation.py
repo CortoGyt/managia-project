@@ -549,12 +549,12 @@ class TestCrossOrgGroupCollisionRegression:
     de _upsert_group() dans le service CSV.
 
     PROBLÈME : auparavant, _upsert_group() filtrait uniquement par nom de groupe
-    ("nom_identifiant"), pas par organisme ("organism_id"). Cela permettait à des
+    ("name"), pas par organisme ("organism_id"). Cela permettait à des
     groupes d'organismes différents d'entrer en collision pendant l'import CSV,
     écrasant silencieusement le groupe d'un organisme par les données d'un autre.
 
     CORRECTIF : le filtre de requête inclut désormais à la fois le nom ET l'organism_id :
-         {"nom_identifiant": groupe, "organism_id": str(org_id)}
+         {"name": groupe, "organism_id": str(org_id)}
 
     Cela garantit que les noms de groupe sont uniques par organisme, et non globalement.
 
@@ -678,7 +678,7 @@ class TestCrossOrgGroupCollisionRegression:
 
         # Récupération du groupe ClassA de l'Organisme A
         group_a_docs = list(mongo_access.group_db.find({
-            "nom_identifiant": "ClassA",
+            "name": "ClassA",
             "organism_id": str(org_a_id)
         }))
         assert len(group_a_docs) == 1, f"Organisme A : 1 groupe 'ClassA' attendu, {len(group_a_docs)} trouvé(s)"
@@ -711,7 +711,7 @@ class TestCrossOrgGroupCollisionRegression:
 
         # Récupération du groupe ClassA de l'Organisme B
         group_b_docs = list(mongo_access.group_db.find({
-            "nom_identifiant": "ClassA",
+            "name": "ClassA",
             "organism_id": str(org_b_id)
         }))
         assert len(group_b_docs) == 1, f"Organisme B : 1 groupe 'ClassA' attendu, {len(group_b_docs)} trouvé(s)"
@@ -749,10 +749,10 @@ class TestCrossOrgGroupCollisionRegression:
         print(" [OK] Les groupes ont des organism_id différents")
 
         # 5. Une requête globale sur "ClassA" doit renvoyer des documents des deux organismes
-        all_class_a = list(mongo_access.group_db.find({"nom_identifiant": "ClassA"}))
+        all_class_a = list(mongo_access.group_db.find({"name": "ClassA"}))
         found_orgs = set()
         for g in all_class_a:
-            if g.get("nom_identifiant") == "ClassA":
+            if g.get("name") == "ClassA":
                 found_orgs.add(g.get("organism_id"))
         print(f" Recherche globale sur 'ClassA' : {len(all_class_a)} documents trouvés")
         assert str(org_a_id) in found_orgs, "Le 'ClassA' de l'Organisme A n'est pas en base"
@@ -763,4 +763,4 @@ class TestCrossOrgGroupCollisionRegression:
         print(f"   [OK] 'ClassA' de l'Organisme A : {org_a_recheck_count} membres (inchangé)")
         print(f"   [OK] 'ClassA' de l'Organisme B : {group_b_member_count} membres (séparé)")
         print("   [OK] Les deux groupes sont des documents séparés avec des périmètres d'organisme différents")
-        print("   [OK] Correctif confirmé : la requête de _upsert_group() est désormais bien cloisonnée par (nom_identifiant, organism_id)")
+        print("   [OK] Correctif confirmé : la requête de _upsert_group() est désormais bien cloisonnée par (name, organism_id)")

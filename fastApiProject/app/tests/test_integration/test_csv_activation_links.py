@@ -69,7 +69,7 @@ def _suivre_formes(mongo_access, doc_tracker, emails):
             doc_tracker.track("users", doc["_id"])
     groupes = mongo_access.group_db.find({})
     for groupe in groupes:
-        if str(groupe.get("nom_identifiant", "")).startswith("ACTCSV"):
+        if str(groupe.get("name", "")).startswith("ACTCSV"):
             doc_tracker.track("group", groupe["_id"])
 
 

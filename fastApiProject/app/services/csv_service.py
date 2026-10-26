@@ -634,7 +634,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             summary["errors"].append(CSVError(
                 field="Groupe",
                 error_message="Erreur inattendue lors du traitement du groupe",
-                row_context=f"Groupe: {groupe}, Error: {e!s}"
+                row_context=f"Groupe: {groupe}"
             ))
 
 
@@ -746,7 +746,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             summary["errors"].append(CSVError(
                 field="Eleve_Mail",
                 error_message="Erreur lors de la création du formé",
-                row_context=f"Groupe: {groupe}, Email: {eleve_email}, Error: {e!s}"
+                row_context=f"Groupe: {groupe}, Email: {eleve_email}"
             ))
             return None
 
@@ -754,15 +754,16 @@ des erreurs est précise afin de diagnostiquer les échecs.
         """Upsert du groupe avec prise en charge des transactions."""
         try:
             result = group_col.update_one(
-                {"nom_identifiant": groupe, "organism_id": str(org_id)},
+                {"name": groupe, "organism_id": str(org_id)},
                 {
                     "$setOnInsert": {
                         "organism_id": str(org_id),
                         "created_at": datetime.now(timezone.utc),
                     },
-                    "$set": {"membres": group_user_ids, "name": groupe},
+                    "$set": {"membres": group_user_ids},
                 },
                 upsert=True,
+                collation={"locale": "fr", "strength": 2},
                 session=session,
             )
             if result.upserted_id:
@@ -777,5 +778,5 @@ des erreurs est précise afin de diagnostiquer les échecs.
             summary["errors"].append(CSVError(
                 field="Groupe",
                 error_message="Erreur lors de la création/mise à jour du groupe",
-                row_context=f"Groupe: {groupe}, Error: {e!s}"
+                row_context=f"Groupe: {groupe}"
             ))
