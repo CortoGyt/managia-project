@@ -257,25 +257,30 @@ class MongoAccess:
             logger.info(f"Superadmin {email} créé.")
 
     def create_indexes(self):
-        try:
-            self.users_collection.create_index("email", unique=True, sparse=True)
-            self.users_collection.create_index("matricule", unique=True, sparse=True)
-            self.prompt_collection.create_index([("user_email", 1), ("created_at", -1)])
-            self.organismes_collection.create_index("name", unique=True, sparse=True)
-            self.preference_collection.create_index([("organism_id", 1)], unique=True)
-            self.facture_collection.create_index("numero", unique=True, partialFilterExpression={"numero": {"$type": "string"}})
-            self.consommation_collection.create_index("request_id", unique=True, partialFilterExpression={"request_id": {"$type": "string"}})
-            self.consommation_collection.create_index([("organism_id", 1), ("finalisee_at", -1)])
-            self.consommation_collection.create_index([("organism_id", 1), ("created_at", -1)])
-            self.consommation_collection.create_index([("user_email", 1), ("created_at", -1)])
-            self.consommation_collection.create_index([("created_at", -1)])
-            self.image_collection.create_index([("user_email", 1), ("created_at", -1)])
-            self.video_collection.create_index([("user_email", 1), ("created_at", -1)])
-            self.sessions_collection.create_index([("start_time", 1), ("end_time", 1)])
+        indexes = [
+            (self.users_collection, "email", {"unique": True, "sparse": True}),
+            (self.users_collection, "matricule", {"unique": True, "sparse": True}),
+            (self.prompt_collection, [("user_email", 1), ("created_at", -1)], {}),
+            (self.organismes_collection, "name", {"unique": True, "sparse": True}),
+            (self.preference_collection, [("organism_id", 1)], {"unique": True}),
+            (self.facture_collection, "numero", {"unique": True, "partialFilterExpression": {"numero": {"$type": "string"}}}),
+            (self.consommation_collection, "request_id", {"unique": True, "partialFilterExpression": {"request_id": {"$type": "string"}}}),
+            (self.consommation_collection, [("organism_id", 1), ("finalisee_at", -1)], {}),
+            (self.consommation_collection, [("organism_id", 1), ("created_at", -1)], {}),
+            (self.consommation_collection, [("user_email", 1), ("created_at", -1)], {}),
+            (self.consommation_collection, [("created_at", -1)], {}),
+            (self.image_collection, [("user_email", 1), ("created_at", -1)], {}),
+            (self.video_collection, [("user_email", 1), ("created_at", -1)], {}),
+            (self.sessions_collection, [("start_time", 1), ("end_time", 1)], {}),
             # Même règle que GroupService._verifier_nom_disponible : un nom par organisme, sans tenir compte de la casse
-            self.group_collection.create_index(
-                [("organism_id", 1), ("name", 1)], unique=True, collation=Collation(locale="fr", strength=2)
-            )
+            (self.group_collection, [("organism_id", 1), ("name", 1)], {"unique": True, "collation": Collation(locale="fr", strength=2)}),
+        ]
+        echecs = 0
+        for collection, cles, options in indexes:
+            try:
+                collection.create_index(cles, **options)
+            except PyMongoError as e:
+                echecs += 1
+                logger.error(f"Échec de la création de l'index {cles} sur {collection.name} : {e}")
+        if echecs == 0:
             logger.info("Index synchronisés.")
-        except PyMongoError as e:
-            logger.error(f"Échec de la synchronisation des index : {e}")
