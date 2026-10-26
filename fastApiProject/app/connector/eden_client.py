@@ -266,11 +266,15 @@ class EdenAIClient:
         """
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
 
-        async with httpx.AsyncClient(timeout=None) as client:
+        async with httpx.AsyncClient(timeout=30) as client:
             for i in range(90): # Maximum 30 minutes (90 * 20s)
                 await asyncio.sleep(20)
-                res = await client.get(url, headers=self._headers)
-                status_data = res.json()
+                try:
+                    res = await client.get(url, headers=self._headers)
+                    status_data = res.json()
+                except (httpx.HTTPError, ValueError) as e:
+                    logger.warning(f"Interrogation {i+1} de la vidéo {public_id} impossible : {type(e).__name__} - {e}")
+                    continue
                 logger.debug(f"Interrogation, tentative {i+1} - Statut : {status_data.get('status')}")
 
                 etat, video_url, final_cost = self._interpreter_statut_video(status_data, provider)
