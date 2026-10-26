@@ -764,3 +764,68 @@ class TestCrossOrgGroupCollisionRegression:
         print(f"   [OK] 'ClassA' de l'Organisme B : {group_b_member_count} membres (séparé)")
         print("   [OK] Les deux groupes sont des documents séparés avec des périmètres d'organisme différents")
         print("   [OK] Correctif confirmé : la requête de _upsert_group() est désormais bien cloisonnée par (name, organism_id)")
+
+
+class TestGroupeCreeAlaMainReimporteParCsv:
+    """
+    Un groupe créé à la main n'a que le champ "name". Un import CSV portant le même
+    nom (même avec une casse différente) doit mettre ce groupe à jour : pas de
+    doublon et pas d'erreur renvoyée par l'index unique (organisme, name).
+    """
+
+    def test_groupe_manuel_mis_a_jour_par_csv(self, mongo_access, doc_tracker):
+        org = {
+            "nom": "Organisme groupe manuel",
+            "adresse": "3 Rue C",
+            "ville": "City C",
+            "code_postal": "30000",
+            "contact": "admin@orgc.test",
+            "org_code": "GROUPE_MANUEL_TEST",
+            "created_at": datetime.now(timezone.utc)
+        }
+        org_id = mongo_access.organismes_collection.insert_one(org).inserted_id
+        doc_tracker.track('organismes', org_id)
+
+        formateur_email = "prof.manuel@groupemanuel.example"
+        eleve_email = "eleve.manuel@groupemanuel.example"
+        formateur = {
+            "email": formateur_email,
+            "firstName": "Prof",
+            "lastName": "Manuel",
+            "organism_id": str(org_id),
+            "roles": ["Formateur"],
+            "created_at": datetime.now(timezone.utc)
+        }
+        eleve = {"email": eleve_email, "organism_id": str(org_id), "roles": ["Eleve"]}
+        formateur_id = mongo_access.users_collection.insert_one(formateur).inserted_id
+        eleve_id = mongo_access.users_collection.insert_one(eleve).inserted_id
+        doc_tracker.track('users', formateur_id)
+        doc_tracker.track('users', eleve_id)
+
+        groupe_manuel = {
+            "name": "Groupe Manuel",
+            "organism_id": str(org_id),
+            "membres": [],
+            "created_at": datetime.now(timezone.utc)
+        }
+        groupe_id = mongo_access.group_db.insert_one(groupe_manuel).inserted_id
+        doc_tracker.track('group', groupe_id)
+
+        contenu_csv = (
+            "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
+            f"groupe manuel,Prof,Manuel,{formateur_email},Eleve,Manuel,{eleve_email}\n"
+        )
+        csv_service = CsvService()
+        apercu = csv_service.process_preview("groupe_manuel.csv", contenu_csv.encode())
+        assert apercu.get("success") is True, f"Le traitement a échoué : {apercu}"
+
+        for ligne in apercu.get("preview", []):
+            ligne["organism_id"] = str(org_id)
+        confirmation = csv_service.confirm_import(apercu.get("preview", []))
+        assert confirmation.success is True, f"La confirmation a échoué : {confirmation}"
+
+        groupes = list(mongo_access.group_db.find({"organism_id": str(org_id)}))
+        assert len(groupes) == 1, f"1 groupe attendu dans l'organisme, {len(groupes)} trouvé(s)"
+        assert groupes[0]["_id"] == groupe_id
+        assert groupes[0]["name"] == "Groupe Manuel"
+        assert len(groupes[0]["membres"]) == 2
