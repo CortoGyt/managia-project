@@ -118,7 +118,12 @@ class EdenAIClient:
         logger.debug(f"Envoi de la requête à : {url} (fournisseur : {provider})")
 
         response = await edenai_post_with_retry(url, self._headers, payload)
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as e:
+            cause = f"réponse non JSON (HTTP {response.status_code}) : {response.text[:300]}"
+            logger.error(f"[EDENAI] {cause} sur {url}")
+            raise ExternalServiceException("EdenAI", log_details=cause) from e
 
         class_name = ai_model_instance.__class__.__name__.lower()
         logger.debug(f"Réponse EdenAI reçue. Classe : {class_name}, Fournisseur : {provider}")
