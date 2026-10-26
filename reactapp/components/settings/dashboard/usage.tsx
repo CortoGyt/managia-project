@@ -235,42 +235,43 @@ const UsageContent: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* FILTRES EN CASCADE SELON LE RÔLE */}
-                    {isSuperAdmin && filterOptions?.available_filters && (
+                    {/* FILTRES EN CASCADE : SuperAdmin Organisme → Groupe → Utilisateur ; Admin et Formateur Groupe → Utilisateur */}
+                    {(isSuperAdmin || isAdmin || isFormateur) && filterOptions?.available_filters && (
                         <div className="space-y-3 pt-3 border-t">
-                            {/* SuperAdmin : Organisme → Groupe → Utilisateur */}
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                                {/* Sélecteur d'organisme */}
-                                <div>
-                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        🏢 Organisme
-                                    </label>
-                                    <Select
-                                        value={filterState.organization || "_all"}
-                                        onValueChange={(v) => setFilterState({
-                                            organization: v === "_all" ? undefined : v,
-                                            group: undefined,
-                                            user: undefined
-                                        })}
-                                    >
-                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Sélectionner un organisme..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="_all">Tous les organismes</SelectItem>
-                                            {organizations.map((org: any) => (
-                                                <SelectItem key={org.id} value={org.id}>
-                                                    {org.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
+                            <div className={`grid grid-cols-1 gap-3 ${isSuperAdmin ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+                                {/* Sélecteur d'organisme (SuperAdmin uniquement) */}
+                                {isSuperAdmin && (
+                                    <div>
+                                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">
+                                            🏢 Organisme
+                                        </label>
+                                        <Select
+                                            value={filterState.organization || "_all"}
+                                            onValueChange={(v) => setFilterState({
+                                                organization: v === "_all" ? undefined : v,
+                                                group: undefined,
+                                                user: undefined
+                                            })}
+                                        >
+                                            <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
+                                                <SelectValue placeholder="Sélectionner un organisme..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="_all">Tous les organismes</SelectItem>
+                                                {organizations.map((org: any) => (
+                                                    <SelectItem key={org.id} value={org.id}>
+                                                        {org.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
 
                                 {/* Sélecteur de groupe */}
                                 <div>
                                     <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👥 Groupe
+                                        {isSuperAdmin || isAdmin ? "👥 Groupe" : "👥 Mon groupe"}
                                     </label>
                                     <Select
                                         value={filterState.group || "_all"}
@@ -327,152 +328,6 @@ const UsageContent: React.FC = () => {
 
                             {/* Bouton de réinitialisation */}
                             {(filterState.organization || filterState.group || filterState.user) && (
-                                <button
-                                    onClick={() => setFilterState({})}
-                                    className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                                >
-                                    Réinitialiser les filtres
-                                </button>
-                            )}
-                        </div>
-                    )}
-
-                    {isAdmin && filterOptions?.available_filters && (
-                        <div className="space-y-3 pt-3 border-t">
-                            {/* Admin : Groupe → Utilisateur */}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                {/* Sélecteur de groupe */}
-                                <div>
-                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👥 Groupe
-                                    </label>
-                                    <Select
-                                        value={filterState.group || "_all"}
-                                        onValueChange={(v) => setFilterState({
-                                            ...filterState,
-                                            group: v === "_all" ? undefined : v,
-                                            user: undefined
-                                        })}
-                                    >
-                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Sélectionner un groupe..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="_all">Tous les groupes</SelectItem>
-                                            {groupsFiltered.map((group: any) => (
-                                                <SelectItem key={group.id} value={group.id}>
-                                                    {group.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {/* Sélecteur d'utilisateur */}
-                                <div>
-                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👤 Utilisateur
-                                    </label>
-                                    <Select
-                                        value={filterState.user || "_all"}
-                                        onValueChange={(v) => setFilterState({
-                                            ...filterState,
-                                            user: v === "_all" ? undefined : v
-                                        })}
-                                        disabled={usersFiltered.length === 0}
-                                    >
-                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Sélectionner un utilisateur..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="_all">Tous les utilisateurs</SelectItem>
-                                            {usersFiltered.map((u: any) => (
-                                                <SelectItem key={u.id} value={u.id}>
-                                                    {u.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {selecteurPeriode}
-                            </div>
-
-                            {/* Bouton de réinitialisation */}
-                            {(filterState.group || filterState.user) && (
-                                <button
-                                    onClick={() => setFilterState({})}
-                                    className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                                >
-                                    Réinitialiser les filtres
-                                </button>
-                            )}
-                        </div>
-                    )}
-
-                    {isFormateur && filterOptions?.available_filters && (
-                        <div className="space-y-3 pt-3 border-t">
-                            {/* Formateur : Groupe → Utilisateur */}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                {/* Sélecteur de groupe (son groupe uniquement) */}
-                                <div>
-                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👥 Mon groupe
-                                    </label>
-                                    <Select
-                                        value={filterState.group || "_all"}
-                                        onValueChange={(v) => setFilterState({
-                                            ...filterState,
-                                            group: v === "_all" ? undefined : v,
-                                            user: undefined
-                                        })}
-                                    >
-                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Sélectionner un groupe..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="_all">Tous les groupes</SelectItem>
-                                            {groupsFiltered.map((group: any) => (
-                                                <SelectItem key={group.id} value={group.id}>
-                                                    {group.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {/* Sélecteur d'utilisateur */}
-                                <div>
-                                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                                        👤 Sélectionner un utilisateur
-                                    </label>
-                                    <Select
-                                        value={filterState.user || "_all"}
-                                        onValueChange={(v) => setFilterState({
-                                            ...filterState,
-                                            user: v === "_all" ? undefined : v
-                                        })}
-                                        disabled={usersFiltered.length === 0}
-                                    >
-                                        <SelectTrigger className="w-full dark:bg-gray-700 dark:border-gray-600">
-                                            <SelectValue placeholder="Sélectionner un utilisateur..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="_all">Tous les utilisateurs</SelectItem>
-                                            {usersFiltered.map((u: any) => (
-                                                <SelectItem key={u.id} value={u.id}>
-                                                    {u.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {selecteurPeriode}
-                            </div>
-
-                            {/* Bouton de réinitialisation */}
-                            {(filterState.group || filterState.user) && (
                                 <button
                                     onClick={() => setFilterState({})}
                                     className="mt-2 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
