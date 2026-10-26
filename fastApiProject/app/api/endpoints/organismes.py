@@ -28,6 +28,25 @@ logger = get_logger(__name__)
 user_service = UserService()
 group_service = GroupService()
 
+async def _annuler_creation_organisme(org_id: str):
+    """Annule une création d'organisme restée à moitié faite : supprime l'organisme, puis ses préférences par défaut.
+
+    Chaque étape est tentée même si la précédente échoue ; un échec d'annulation est journalisé
+    sans masquer l'erreur d'origine.
+    """
+    try:
+        organisme_service.delete_organisme(org_id)
+        logger.warning(f"Organisme {org_id} annulé après l'échec de sa création")
+    except (HTTPException, PyMongoError):
+        logger.error(f"Échec de l'annulation pour l'organisme {org_id}")
+
+    try:
+        await preferences_service.delete_org_preferences(org_id)
+        logger.warning(f"Préférences annulées pour l'organisme {org_id}")
+    except PyMongoError:
+        logger.error(f"Échec de l'annulation des préférences pour l'organisme {org_id}")
+
+
 @router.post("/", response_model=dict, status_code=201)
 async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
     """
@@ -139,19 +158,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
 
     except ValueError as e:
         if created_org_id:
-            try:
-                organisme_service.delete_organisme(created_org_id)
-                logger.warning(f"Organisme {created_org_id} annulé après l'échec de validation de l'assignation d'admin")
-            except (HTTPException, PyMongoError):
-                # Journalise l'erreur d'annulation sans interrompre la gestion d'erreur principale
-                logger.error(f"Échec de l'annulation pour l'organisme {created_org_id}")
-
-            try:
-                await preferences_service.delete_org_preferences(created_org_id)
-                logger.warning(f"Préférences annulées pour l'organisme {created_org_id} après l'échec de validation de l'assignation d'admin")
-            except PyMongoError:
-                # Journalise l'erreur d'annulation sans interrompre la gestion d'erreur principale
-                logger.error(f"Échec de l'annulation des préférences pour l'organisme {created_org_id}")
+            await _annuler_creation_organisme(created_org_id)
 
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_CREATE,
@@ -164,7 +171,11 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
 
         logger.error(f"Erreur de validation lors de la création de l'organisme : {e}")
         raise HTTPException(status_code=400, detail=str(e))
-    # Les HTTPException de la couche service se propagent naturellement via le gestionnaire d'exceptions de FastAPI
+    except (HTTPException, PyMongoError):
+        # Échec après la création de l'organisme (affectation de l'admin) : on annule, puis l'erreur d'origine remonte
+        if created_org_id:
+            await _annuler_creation_organisme(created_org_id)
+        raise
 
 
 @router.get("/", response_model=list[dict])

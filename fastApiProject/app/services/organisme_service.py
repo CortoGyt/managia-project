@@ -274,23 +274,33 @@ class OrganismeService(ServiceBase):
 
             logger.info(f"Nouvel administrateur créé : {new_admin_id} pour l'email {admin_data.email}")
 
-            # Lie à l'organisme
-            org = self.get_organisme(org_id)
-            if not org:
-                raise ValueError(f"Organisme introuvable : {org_id}")
+            try:
+                # Lie à l'organisme
+                org = self.get_organisme(org_id)
+                if not org:
+                    raise ValueError(f"Organisme introuvable : {org_id}")
 
-            # Ajoute admin_id
-            admin_ids = org.get("admin_ids", []) or []
-            admin_ids.append(new_admin_id)
+                # Ajoute admin_id
+                admin_ids = org.get("admin_ids", []) or []
+                admin_ids.append(new_admin_id)
 
-            # Défini comme principal si c'est le premier administrateur
-            primary_admin_id = org.get("primary_admin_id") or new_admin_id
+                # Défini comme principal si c'est le premier administrateur
+                primary_admin_id = org.get("primary_admin_id") or new_admin_id
 
-            # Met à jour l'organisme
-            update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
-            result = self.update_organisme(org_id, update_data)
-            logger.info(f"Nouvel administrateur {new_admin_id} lié à l'organisme {org_id}")
-            return result
+                # Met à jour l'organisme
+                update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
+                result = self.update_organisme(org_id, update_data)
+                logger.info(f"Nouvel administrateur {new_admin_id} lié à l'organisme {org_id}")
+                return result
+            except (ValueError, HTTPException, PyMongoError):
+                # La liaison a échoué alors que le compte vient d'être créé : on le retire, sinon il resterait
+                # sans organisme et son e-mail bloquerait une nouvelle tentative
+                try:
+                    self.users_crud.delete_user(new_admin_id)
+                    logger.warning(f"Compte administrateur {new_admin_id} annulé : liaison à l'organisme {org_id} impossible")
+                except (HTTPException, PyMongoError):
+                    logger.error(f"Échec de l'annulation du compte administrateur {new_admin_id}")
+                raise
 
         except ValueError:
             raise
