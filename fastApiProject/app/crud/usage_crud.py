@@ -474,18 +474,10 @@ class UsageCRUD(BaseCRUD):
 
         # Si aucun filtre n'est précisé, utilise la hiérarchie par défaut
         if not filter_type or not filter_id:
-            if "SuperAdmin" in current_user_roles:
-                filtre_registre = {}
-                display_level = "all_users"
-            elif "Admin" in current_user_roles and current_user_organism_id:
-                filtre_registre = {"organism_id": str(current_user_organism_id)}
-                display_level = "organization"
-            elif "Formateur" in current_user_roles:
-                target_emails = self._perimetre_formateur(current_user_email)["emails"]
-                display_level = "group"
-            else:
-                target_emails = [current_user_email]
-                display_level = "personal"
+            filtre_registre = self._filtre_hierarchie(
+                current_user_email, current_user_roles, current_user_organism_id, current_user_group_id
+            )
+            display_level = self._get_access_level_description(current_user_roles)
         else:
             # Traite le filtre précis selon son type
             if filter_type == "organization":
@@ -501,13 +493,7 @@ class UsageCRUD(BaseCRUD):
                 elif "Admin" in current_user_roles and current_user_organism_id:
                     # Vérifie que le groupe est dans l'organisme de l'admin
                     group = self.db["group_db"].find_one({"_id": {"$in": vers_object_ids([str(filter_id)]) + [str(filter_id)]}})
-                    from bson import ObjectId
-                    try:
-                        admin_org_id = ObjectId(current_user_organism_id)
-                    except (ValueError, InvalidId):
-                        admin_org_id = current_user_organism_id
-
-                    if group and str(group.get("organism_id")) == str(admin_org_id):
+                    if group and str(group.get("organism_id")) == str(current_user_organism_id):
                         target_emails = self._get_users_by_group(filter_id)
                 elif "Formateur" in current_user_roles:
                     perimetre = self._perimetre_formateur(current_user_email)
@@ -526,13 +512,7 @@ class UsageCRUD(BaseCRUD):
                     target_emails = [filter_id]
                 elif "Admin" in current_user_roles and current_user_organism_id:
                     user = self.db["users_db"].find_one({"email": filter_id})
-                    from bson import ObjectId
-                    try:
-                        admin_org_id = ObjectId(current_user_organism_id)
-                    except (ValueError, InvalidId):
-                        admin_org_id = current_user_organism_id
-
-                    if user and str(user.get("organism_id")) == str(admin_org_id):
+                    if user and str(user.get("organism_id")) == str(current_user_organism_id):
                         target_emails = [filter_id]
                 elif "Formateur" in current_user_roles:
                     # Vérifie que l'utilisateur est dans le périmètre du formateur (lui-même ou un membre de ses groupes)
