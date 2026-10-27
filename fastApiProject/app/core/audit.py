@@ -1,12 +1,12 @@
 """
 Constantes et utilitaires de journalisation d'audit pour les opérations d'écriture critiques pour la conformité.
 
-Périmètre phase 6B : 20 points d'audit répartis en 5 catégories
+Périmètre phase 6B : 19 points d'audit répartis en 5 catégories
 - Authentification (3) : connexion réussie/échouée, déconnexion
 - Gestion des utilisateurs (4) : création, mise à jour, suppression, réinitialisation du mot de passe
 - Gestion des organismes (8) : CRUD + assignation d'admin + gestion des groupes
-- Import CSV (3) : confirmation, erreurs
-- Opérations admin (2) : bascule de modèle
+- Import CSV (3) : traitement, confirmation, erreurs
+- Opérations admin (1) : bascule de modèle
 
 Hors périmètre (phases futures) :
 - Gestion des sessions (opérationnel, pas de la conformité)
@@ -47,12 +47,12 @@ class AuditAction(str, Enum):
     ORGANISME_GROUP_ADD = "ORGANISME_GROUP_ADD"
     ORGANISME_GROUP_DELETE = "ORGANISME_GROUP_DELETE"
 
-    # IMPORT CSV (4)
+    # IMPORT CSV (3)
     CSV_IMPORT_PROCESS = "CSV_IMPORT_PROCESS"
     CSV_IMPORT_CONFIRM = "CSV_IMPORT_CONFIRM"
     CSV_IMPORT_ERROR = "CSV_IMPORT_ERROR"
 
-    # OPÉRATIONS ADMIN (2)
+    # OPÉRATIONS ADMIN (1)
     ADMIN_MODEL_TOGGLE = "ADMIN_MODEL_TOGGLE"
 
 

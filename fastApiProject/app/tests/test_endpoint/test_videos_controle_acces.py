@@ -8,7 +8,7 @@ l'endpoint GET /videos/ :
 - L'Admin ne voit que les vidéos de son organisme
 - Le Formateur/Formé ne voit que ses propres vidéos (le paramètre est ignoré)
 
-Schéma : reprend la structure de test_session_visibility_scoping.py avec une
+Schéma : reprend la structure de test_sessions_visibilite_perimetre.py avec une
          configuration multi-organismes.
 """
 from datetime import datetime, timezone

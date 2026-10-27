@@ -10,7 +10,7 @@ GET /prompts/get/{id} via check_resource_access() :
 - L'Admin accède à la requête d'un utilisateur d'un organisme différent (403)
 - Le Formateur/Formé (ni propriétaire, ni Admin) accède à la requête d'un autre utilisateur (403)
 
-Schéma : reprend la structure de test_video_access_control.py avec une
+Schéma : reprend la structure de test_videos_controle_acces.py avec une
          configuration multi-organismes, mais teste l'accès individuel à une
          ressource via check_resource_access() dans ServiceBase.
 """

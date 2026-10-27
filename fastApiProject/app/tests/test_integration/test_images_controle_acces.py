@@ -10,8 +10,8 @@ DELETE /images/delete-image/{image_id} via check_resource_access() :
 - L'Admin supprime une image d'un utilisateur d'un organisme différent (403)
 - Le Formateur/Formé (ni propriétaire, ni Admin) supprime l'image d'un autre utilisateur (403)
 
-Schéma : reprend la structure de test_video_access_control.py et
-         test_prompt_access_control.py avec une configuration multi-organismes,
+Schéma : reprend la structure de test_videos_controle_acces.py et
+         test_prompts_controle_acces.py avec une configuration multi-organismes,
          mais teste l'endpoint DELETE via check_resource_access() dans ImageService.
 """
 

@@ -40,7 +40,7 @@ def test_phase3_revalidation_after_single_formateur_creation(authenticated_clien
     6. Vérifie qu'il ne reste plus qu'un formateur dans la liste des manquants
 
     Ce test vérifie que le backend revalide correctement lors d'appels répétés.
-    Le du front déclenche cette revalidation en appelant handleInitialUpload()
+    Le front déclenche cette revalidation en appelant handleInitialUpload()
     après la fermeture de la modale.
     """
 

@@ -102,7 +102,7 @@ class UserService(ServiceBase):
         return result
 
     def _get_user_or_none(self, email: str) -> dict | None:
-        """Renvoie le dict utilisateur ou None (ne lève jamais d'exception)."""
+        """Renvoie le dict utilisateur, ou None si l'utilisateur n'existe pas."""
         try:
             return self.crud.get_user_by_email(email)
         except ResourceNotFoundException:

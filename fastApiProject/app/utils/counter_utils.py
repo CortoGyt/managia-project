@@ -61,7 +61,7 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
         int: Prochain numéro de séquence (1 pour le premier utilisateur, 2 pour le deuxième, etc.)
 
     Raises:
-        DatabaseException: Si l'opération MongoDB échoue
+        PyMongoError : Si l'opération MongoDB échoue (journalisée puis relancée)
 
     Exemple:
         seq1 = get_next_matricule_sequence("ISEN", "TM")  # Renvoie 1

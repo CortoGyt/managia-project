@@ -272,15 +272,15 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
     def _parse_csv(self, filename: str, content: bytes) -> pd.DataFrame:
         """
-        Analyse le CSV avec détection intelligente de l'encodage et du séparateur.
+        Analyse le CSV : encodage et séparateur détectés automatiquement.
 
-        Stratégie d'encodage (CRITIQUE pour les fichiers Excel français) :
-        1. Essaie d'abord UTF-8
-        2. Repli sur cp1252 (Latin-1) en cas de UnicodeDecodeError
+        Encodage : essaie dans l'ordre utf-8-sig, utf-8, cp1252 puis latin-1 ; en cas d'erreur de
+        décodage ou d'analyse, passe à l'encodage suivant (cp1252 couvre les fichiers Excel français).
 
-        Détection du séparateur :
-        1. Essaie de détecter automatiquement la virgule ou le point-virgule
-        2. Repli sur la virgule si la détection échoue
+        Séparateur : détecté par csv.Sniffer sur le premier Ko du texte ; repli sur la virgule si la
+        détection échoue.
+
+        Lève InvalidFileException si aucun encodage ne convient ou si le fichier est vide.
         """
         # Essaie d'abord UTF-8, puis se replie sur cp1252
         encodings = ["utf-8-sig", "utf-8", "cp1252", "latin-1"]

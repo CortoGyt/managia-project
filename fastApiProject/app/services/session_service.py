@@ -43,7 +43,8 @@ class SessionService(ServiceBase):
         - formateur_id doit exister dans users_db et avoir le rôle "Formateur"
         - group_id doit exister dans group_db
         - formateur et groupe doivent appartenir à l'organisme de la session (organization_id), sinon 400
-        - Évite les doublons : session_name + formateur_id + group_id doit être unique
+        - model_allocation : chaque modèle doit être autorisé pour l'organisme (préférences), sinon 400
+        - Idempotence : si une session avec le même session_name + formateur_id + group_id existe déjà, rien n'est créé (avertissement journalisé, réponse 201)
 
         GESTION DU NOM DU FORMATEUR :
         - Ignore le formateur_name soumis par le client (s'il y en a un)
@@ -58,7 +59,7 @@ class SessionService(ServiceBase):
 
         TRANSACTION :
         - Enveloppé dans une transaction MongoDB pour l'atomicité (avec repli si le replica set est indisponible)
-        - Si une validation ou une insertion échoue, tout est annulé
+        - Avec transaction, si une validation ou une insertion échoue, tout est annulé ; sans transaction (repli), rien n'est annulé
 
         Args:
             session_data: modèle SessionCreate (formateur_id requis, formateur_name ignoré)
@@ -413,7 +414,7 @@ class SessionService(ServiceBase):
 
     def update_session(self, session_id: str, update_data: SessionUpdate, current_user=None) -> SessionDisplay:
         """
-        Met à jour les champs d'une session (champs immuables : session_name, group_id, formateur_name, organization_id).
+        Met à jour les champs d'une session (champs immuables : session_name, group_id, formateur_id, formateur_name, organization_id, model_allocation, source_template_id).
 
         Met à jour : description, start_time, end_time, status
 

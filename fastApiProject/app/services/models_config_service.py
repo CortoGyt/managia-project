@@ -112,6 +112,9 @@ class ModelsConfigService(ServiceBase):
         Si désactivation (is_active=False), vérifie qu’aucune session active/à venir
         n’alloue actuellement ce modèle.
 
+        L'état est écrit d'abord en base, puis dans models_config.json : si le fichier ne peut pas être
+        écrit, la base reprend son état d'avant et l'erreur est renvoyée.
+
         Arguments :
             model_id : ID du modèle à basculer
             is_active : Nouvel état (True = actif, False = inactif)
@@ -123,7 +126,8 @@ class ModelsConfigService(ServiceBase):
 
         Lève :
             ValidationException : Si model_id introuvable, ou si le modèle est utilisé par des sessions actives
-            AppException : Si la synchronisation échoue
+            AppException : Si la mise à jour en base ou dans le fichier JSON échoue (un échec de la
+                synchronisation seule est seulement journalisé)
         """
         # Vérifie que le modèle existe
         model = self.crud.get_model_by_id(model_id)

@@ -53,7 +53,7 @@ class TestRateLimiting:
     def test_rate_limit_behavior(self, client):
         """
         Vérifie le code 429.
-        Note : si ce test échoue en CI, vérifier que le RateLimiter est activé pour l'environnement 'test'.
+        Note : si ce test échoue en CI, vérifier que le limiteur de débit est activé pour l'environnement 'test'.
         """
         triggered = False
         # Limite la boucle pour éviter de bloquer toute la suite de tests

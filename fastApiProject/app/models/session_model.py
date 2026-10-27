@@ -26,8 +26,6 @@ class SessionBase(BaseModel):
     - formateur_id
     - formateur_name (figé à la création)
     - organization_id
-    - start_time
-    - end_time (figé à la création)
     - model_allocation (figé à la création)
     - source_template_id (figé à la création)
     """

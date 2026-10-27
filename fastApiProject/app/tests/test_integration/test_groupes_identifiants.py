@@ -18,8 +18,6 @@ Structure des tests :
 - TestOrganismeEndpoints : gestion des organismes (priorité plus basse)
 
 Ordre d'exécution : Groupe → Session → Auth → CSV → Middleware → Organisme
-
-Voir PHASE_3_ENDPOINT_TEST_SCOPE.md pour le périmètre détaillé.
 """
 
 import io
