@@ -231,6 +231,10 @@ const ActiveSessions: React.FC = () => {
         </div>
       )}
 
+      {filteredSessions.length === 0 && (
+        <p className="font-normal text-gray-600">Aucune session à afficher.</p>
+      )}
+
       <Accordion type="single" collapsible>
         {filteredSessions.map((session) => (
           <AccordionItem key={session._id} value={session._id}>
