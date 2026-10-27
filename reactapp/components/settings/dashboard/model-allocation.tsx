@@ -79,7 +79,6 @@ const ModelAllocationSettings: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [allowedModels, setAllowedModels] = useState<string[]>([]);
   const [disableWarningVisible, setDisableWarningVisible] = useState(true);
-  const [modelConflictWarning, setModelConflictWarning] = useState<string | null>(null);
 
   // Récupère tous les modèles IA, groupés par type
   const fetchModels = useCallback(async () => {
@@ -454,23 +453,6 @@ const ModelAllocationSettings: React.FC = () => {
             >
               ✕
             </button>
-          </div>
-        </Card>
-      )}
-
-      {/* Avertissement de conflit de session : affiché si l'allocation concerne des modèles actuellement utilisés */}
-      {modelConflictWarning && (
-        <Card className="p-4 border-orange-200 bg-orange-50">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="h-5 w-5 text-orange-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="font-semibold text-orange-900">
-                Conflit avec une session active
-              </p>
-              <p className="text-sm text-orange-800 mt-1">
-                {modelConflictWarning}
-              </p>
-            </div>
           </div>
         </Card>
       )}
