@@ -10,14 +10,14 @@ from app.core.security import hash_password
 from pymongo import MongoClient
 from pymongo.collation import Collation
 from pymongo.collection import Collection
-from pymongo.errors import NotPrimaryError, PyMongoError
+from pymongo.errors import NotPrimaryError, PyMongoError, ServerSelectionTimeoutError
 
 logger = get_logger(__name__)
 
 class MongoAccess:
     _instance = None
     _lock = threading.Lock()
-    _MAX_RETRY_ATTEMPTS = 30  # Nombre maximal de tentatives en cas d'échec de connexion
+    _MAX_RETRY_ATTEMPTS = int(os.getenv("MONGO_CONNECT_MAX_ATTEMPTS", "30"))  # Nombre maximal de tentatives en cas d'échec de connexion
     _RETRY_DELAY_SECONDS = 1  # Attente entre les tentatives
 
     def __new__(cls):
@@ -25,7 +25,7 @@ class MongoAccess:
 
         Comprend des garde-fous de production :
         1. Validation de MONGO_HOST - lève une erreur si absent/vide
-        2. Logique de nouvelle tentative - réessaie la connexion pendant jusqu'à 30 secondes en cas d'échec
+        2. Logique de nouvelle tentative - réessaie la connexion jusqu'à 30 fois en cas d'échec (environ 3 minutes au plus : 5 s d'attente du serveur et 1 s de pause par tentative)
         """
         if cls._instance is None:
             with cls._lock:
@@ -55,13 +55,15 @@ class MongoAccess:
                         last_error = None
 
                         for attempt in range(1, cls._MAX_RETRY_ATTEMPTS + 1):
+                            candidat = MongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True)
                             try:
-                                client = MongoClient(uri, serverSelectionTimeoutMS=5000, tz_aware=True)
                                 # Teste la connexion avec un ping
-                                client.admin.command("ping")
+                                candidat.admin.command("ping")
+                                client = candidat
                                 logger.info(f"[OK] MongoDB connecté avec succès à la tentative {attempt}/{cls._MAX_RETRY_ATTEMPTS}")
                                 break
-                            except (ConnectionError, TimeoutError, OSError) as e:
+                            except (ConnectionError, TimeoutError, OSError, ServerSelectionTimeoutError) as e:
+                                candidat.close()
                                 last_error = e
                                 if attempt < cls._MAX_RETRY_ATTEMPTS:
                                     logger.warning(

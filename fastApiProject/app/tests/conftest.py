@@ -16,6 +16,7 @@ from typing import ClassVar
 
 os.environ["APP_ENV"] = "test"
 os.environ["DISABLE_RATE_LIMIT"] = "1"  # Désactive la limitation de débit dans les tests par défaut
+os.environ["MONGO_CONNECT_MAX_ATTEMPTS"] = "1"  # Une seule tentative de connexion MongoDB dans les tests : échec rapide si la pile est arrêtée
 
 import sys
 import time
