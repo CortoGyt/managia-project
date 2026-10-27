@@ -42,7 +42,6 @@ md_ressources/*
 !md_ressources/*.txt
 !md_ressources/README.md
 notes/
-md_ressources/
 .env.prod
 .env.dev
 # Test CSV files and scratch artifacts
