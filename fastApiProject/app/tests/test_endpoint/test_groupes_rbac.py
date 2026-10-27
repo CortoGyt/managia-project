@@ -81,7 +81,7 @@ class TestGroupRBACWaveA:
                     "ville": "Test City B",
                     "code_postal": "00001",
                     "contact": "testb@test.org",
-                    "org_code": "TESTORG",
+                    "org_code": "TESTORG_RBAC_B",
                     "created_at": datetime.now(timezone.utc)
                 },
                 {
@@ -91,7 +91,7 @@ class TestGroupRBACWaveA:
                     "ville": "Test City C",
                     "code_postal": "00002",
                     "contact": "testc@test.org",
-                    "org_code": "TESTORG",
+                    "org_code": "TESTORG_RBAC_C",
                     "created_at": datetime.now(timezone.utc)
                 }
             ])

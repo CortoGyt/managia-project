@@ -378,7 +378,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             "ville": "Test City",
             "code_postal": "00000",
             "contact": "test@test.org",
-            "org_code": "TESTORG",
+            "org_code": "TESTORG_SESSION",
             "created_at": datetime.now(timezone.utc)
         }, upsert=True)
         logger.info(f"[OK] Organisme de test créé : {ID_ORG_TEST} (matched={result.matched_count}, modified={result.modified_count}, upserted_id={result.upserted_id})")

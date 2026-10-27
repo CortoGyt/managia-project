@@ -263,7 +263,7 @@ class MongoAccess:
             (self.users_collection, "email", {"unique": True, "sparse": True}),
             (self.users_collection, "matricule", {"unique": True, "sparse": True}),
             (self.prompt_collection, [("user_email", 1), ("created_at", -1)], {}),
-            (self.organismes_collection, "name", {"unique": True, "sparse": True}),
+            (self.organismes_collection, "org_code", {"unique": True, "name": "unique_org_code"}),
             (self.preference_collection, [("organism_id", 1)], {"unique": True}),
             (self.facture_collection, "numero", {"unique": True, "partialFilterExpression": {"numero": {"$type": "string"}}}),
             (self.consommation_collection, "request_id", {"unique": True, "partialFilterExpression": {"request_id": {"$type": "string"}}}),

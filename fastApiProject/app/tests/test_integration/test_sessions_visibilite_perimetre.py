@@ -65,7 +65,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "ville": "Test City B",
                 "code_postal": "00001",
                 "contact": "testb@test.org",
-                "org_code": "TESTORG",
+                "org_code": "TESTORG_VIS_B",
                 "created_at": datetime.now(timezone.utc)
             },
             {
@@ -75,7 +75,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "ville": "Test City C",
                 "code_postal": "00002",
                 "contact": "testc@test.org",
-                "org_code": "TESTORG",
+                "org_code": "TESTORG_VIS_C",
                 "created_at": datetime.now(timezone.utc)
             }
         ])
