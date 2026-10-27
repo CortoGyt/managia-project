@@ -380,19 +380,13 @@ class OrganismeService(ServiceBase):
             if admin_user_id not in admin_ids:
                 raise ValueError(f"L'administrateur {admin_user_id} n'est pas lié à l'organisme {org_id}")
 
-            # Retire l'administrateur
-            admin_ids.remove(admin_user_id)
-
-            # Si l'administrateur principal est retiré, transfère au premier administrateur restant
-            primary_admin_id = org.get("primary_admin_id")
-            if primary_admin_id == admin_user_id and admin_ids:
-                primary_admin_id = admin_ids[0]
-            elif not admin_ids:
-                primary_admin_id = None
-
-            # Met à jour l'organisme
-            update_data = OrganismeUpdate(admin_ids=admin_ids, primary_admin_id=primary_admin_id)
-            result = self.update_organisme(org_id, update_data)
+            # Retrait atomique : refusé en base si c'est le dernier administrateur
+            result = self.crud.retirer_admin(org_id, admin_user_id)
+            if result is None:
+                raise ValueError(
+                    f"Impossible de retirer l'administrateur {admin_user_id} : "
+                    "il n'est plus lié à l'organisme ou c'en est le dernier"
+                )
             logger.info(f"Administrateur {admin_user_id} retiré de l'organisme {org_id}")
             return result
 

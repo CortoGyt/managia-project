@@ -5,6 +5,7 @@ from app.crud.base_crud import BaseCRUD
 from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
 from app.models.organismes_model import OrganismeUpdate
 from bson.errors import InvalidId
+from pymongo import ReturnDocument
 from pymongo.results import DeleteResult
 
 
@@ -63,6 +64,25 @@ class OrganismeCRUD(BaseCRUD):
         self.db.update_one(
             {"_id": oid, "primary_admin_id": {"$in": [None, ""]}},
             {"$set": {"primary_admin_id": admin_id}},
+        )
+        return self._convert_id(self._get_by_id(org_id))
+
+    def retirer_admin(self, org_id: str, admin_id: str) -> dict | None:
+        """Retire un administrateur en une écriture, sauf s'il est le dernier ; renvoie None si le retrait est refusé.
+
+        Si c'était l'administrateur principal, le premier administrateur restant le devient.
+        """
+        oid = self._to_object_id(org_id)
+        apres = self.db.find_one_and_update(
+            {"_id": oid, "admin_ids": admin_id, "admin_ids.1": {"$exists": True}},
+            {"$pull": {"admin_ids": admin_id}},
+            return_document=ReturnDocument.AFTER,
+        )
+        if apres is None:
+            return None
+        self.db.update_one(
+            {"_id": oid, "primary_admin_id": admin_id},
+            {"$set": {"primary_admin_id": apres["admin_ids"][0]}},
         )
         return self._convert_id(self._get_by_id(org_id))
 
