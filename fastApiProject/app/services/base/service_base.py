@@ -104,7 +104,7 @@ class ServiceBase:
         Convertit toujours :
         - _id
         - Clés étrangères standard: organism_id, primary_admin_id, session_id
-        - Tous les tableaux contenant des ID: admin_ids, membre_ids
+        - Tous les tableaux contenant des ID: admin_ids, membres
 
         Peut également convertir les champs ID personnalisés via le paramètre extra_id_fields.
 
@@ -129,7 +129,7 @@ class ServiceBase:
                 doc[field] = str(doc[field])
 
         # Convertir les tableaux d'ID
-        id_array_fields = ["admin_ids", "membre_ids"]
+        id_array_fields = ["admin_ids", "membres"]
         for field in id_array_fields:
             if field in doc and isinstance(doc[field], list):
                 doc[field] = [

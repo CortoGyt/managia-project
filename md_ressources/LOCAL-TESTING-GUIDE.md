@@ -65,7 +65,6 @@ Il n'y a pas d'endpoint `/api/health` dédié : le `GET /` racine sert de health
 | `/documentation`    | documentation                      |
 | `/comments`         | comments                           |
 | `/pdf`              | pdf_maker                          |
-| `/mail`             | mails                              |
 | (aucun)             | admin                              |
 
 ---

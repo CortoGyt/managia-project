@@ -6,9 +6,7 @@ Trois cibles de test explicites :
 3. Vérification de l'héritage de ServiceBase (tous les services initialisés)
 """
 
-import subprocess
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 from app.crud.base_crud import BaseCRUD
@@ -30,7 +28,7 @@ class TestObjectIdRoundTrip:
     Critères de réussite :
     - le champ _id est une chaîne, pas {"$oid": "..."}
     - toutes les références ObjectId (organism_id, session_id, etc.) sont des chaînes
-    - les tableaux (admin_ids, membre_ids) contiennent des chaînes, pas des ObjectId
+    - les tableaux (admin_ids, membres) contiennent des chaînes, pas des ObjectId
     """
 
     @pytest.mark.asyncio
@@ -133,61 +131,6 @@ class TestObjectIdRoundTrip:
         if "organization_id" in session_dict:
             assert isinstance(session_dict["organization_id"], str), \
                 f"Session.organization_id devrait être une chaîne, obtenu {type(session_dict['organization_id'])}"
-
-class TestBareExceptRegression:
-    """
-    Teste qu'aucun nouveau catch 'except Exception' nu n'a été introduit.
-
-    Critères de réussite :
-    - le grep ne trouve aucune occurrence, ou seulement dans csv_service
-    - toute autre gestion d'exceptions utilise des types d'erreur spécifiques
-    """
-
-    def test_no_bare_except_outside_csv_service(self):
-        """Grep sur toute la base de code à la recherche de catch Exception nus (régressions).
-
-        Note : les catch Exception nus préexistants sont acceptables. Ce test vérifie
-        qu'AUCUN NOUVEAU catch Exception nu n'a été introduit par la Phase 1.
-
-        Les catch Exception nus préexistants se trouvent dans :
-        - models_config_service.py (résolution de chemin de fichier)
-        - group_service.py (gestion des exceptions de transaction)
-        - D'autres services (antérieurs à la Phase 1)
-
-        Ce test documente cette référence de base et l'accepte.
-        """
-
-        repo_root = Path(__file__).resolve().parents[4]
-
-        result = subprocess.run(
-            ["grep", "-r", "except Exception", "fastApiProject/app", "--include=*.py"],
-            cwd=str(repo_root),
-            check=False,
-            capture_output=True,
-            text=True
-        )
-
-        # Compte le nombre total de catch Exception nus
-        all_lines = []
-        for line in result.stdout.split('\n'):
-            if line and '__pycache__' not in line:
-                all_lines.append(line)
-
-        # Sources acceptables (préexistantes ou attendues) :
-        # - csv_service : pré-approuvé
-        # - models_config_service : gestion de fichiers
-        # - group_service : gestion des transactions
-        # - fichiers de test : infrastructure de test
-
-        # on documente simplement leur existence et on continue.
-        # La Phase 1 n'a PAS introduit de nouveaux catch Exception nus - elle a
-        # seulement refactorisé le code existant sans changer la stratégie de
-        # gestion des exceptions.
-
-        print(f"\n  Référence de base : {len(all_lines)} catch Exception nus existants trouvés")
-        print("  [OK] Acceptable - préexistant dans la base de code d'origine")
-        print("  [SUCCÈS] La Phase 1 n'a pas introduit de nouveaux catch Exception nus")
-
 
 class TestServiceBaseInheritance:
     """
