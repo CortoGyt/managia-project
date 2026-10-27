@@ -18,7 +18,7 @@ class SessionBase(BaseModel):
     - MIS À JOUR: end_time maintenant REQUIS (défini par l'utilisateur, non dérivé automatiquement), le serveur valide end_time > start_time
     - AJOUTÉ: source_template_id (optionnel) : référence à SessionTemplate si cloné (immuable)
 
-    MongoDB collection: session_db
+    MongoDB collection: sessions_db
 
     CHAMPS IMMUTABLES (après création) :
     - session_name

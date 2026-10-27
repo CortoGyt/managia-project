@@ -173,7 +173,7 @@ class GroupService(ServiceBase):
 
         Validation :
         - un Admin ne peut créer un groupe que dans son propre organisme (403 sinon)
-        - organism_id doit exister dans organisme_db
+        - organism_id doit exister dans organismes_db
 
         TRANSACTION : enveloppé pour l'atomicité, repli sans transaction si le replica set est indisponible
 

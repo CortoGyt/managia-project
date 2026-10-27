@@ -7,13 +7,13 @@ from pymongo.collection import Collection
 
 
 class BaseCRUD:
-    """Classe CRUD de base - toutes les sous-classes héritent de self.db et self.client
+    """Classe CRUD de base - toutes les sous-classes héritent de self.mongo_access et self.client
     depuis le singleton MongoAccess.
 
     REFACTORISÉ : BaseCRUD est le SEUL endroit de la couche CRUD où MongoAccess() est instancié.
     - __init__ appelle MongoAccess() une seule fois (singleton thread-safe)
-    - Toutes les sous-classes obtiennent automatiquement self.db (base) et self.client (connexion)
-    - Les sous-classes définissent self.db = self.mongo_access.collection_specifique dans leur __init__
+    - Toutes les sous-classes obtiennent automatiquement self.mongo_access et self.client (connexion)
+    - Chaque sous-classe définit son propre self.db (sa collection) dans son __init__
     """
 
     def __init__(self):

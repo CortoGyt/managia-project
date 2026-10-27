@@ -24,7 +24,7 @@ class SessionTemplateService:
     PORTÉE PAR ORGANISME :
     - SuperAdmin : peut accéder/modifier les modèles de n'importe quelle organisation
     - Admin/Formateur : ne peut accéder/modifier que les modèles de sa propre organisation
-    - Organization_id est IMMUTABLE après la création du modèle
+    - organization_id est IMMUTABLE après la création du modèle
     """
 
     def __init__(self):

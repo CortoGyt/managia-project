@@ -38,7 +38,7 @@ logger = get_logger(__name__)
 
 
 class CsvService(ServiceBase):
-    """Service d'import CSV, avec prise en charge des transactions.
+    """Service d'import CSV (transaction MongoDB quand le replica set le permet, voir confirm_import).
 
 REFACTORISÉ : étend désormais ServiceBase pour l'accès MongoDB et utilise UserCRUD
 pour une création d'utilisateur cohérente, avec validation, hachage et déduplication.
@@ -755,7 +755,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             return None
 
     def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
-        """Upsert du groupe avec prise en charge des transactions."""
+        """Upsert du groupe, dans la session de la transaction si elle est fournie."""
         try:
             result = group_col.update_one(
                 {"name": groupe, "organism_id": str(org_id)},

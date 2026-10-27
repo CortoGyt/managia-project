@@ -8,7 +8,9 @@ Paliers de limitation :
 - STRICT : 20 requêtes/minute (Auth, Login, réinitialisation du mot de passe - protection contre le brute force)
 - MODÉRÉ : 30 requêtes/minute (opérations sur les données, imports CSV, génération de PDF)
 - STANDARD : 100 requêtes/minute (endpoints généraux de l'API)
-- ÉLEVÉ : 200 requêtes/minute (documentation, endpoints à forte lecture)
+
+Par défaut la clé de limitation est l'adresse IP ; cle_utilisateur_ou_ip donne un quota par
+utilisateur aux endpoints de génération (texte, image, vidéo).
 """
 
 from app.core.config import settings

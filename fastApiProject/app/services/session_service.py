@@ -22,9 +22,12 @@ class SessionService(ServiceBase):
         - Ajout de vérifications d'idempotence (évite les sessions en double)
         - CRUD complet avec validation
 
-        Toutes les opérations utilisent désormais des transactions MongoDB (via le paramètre session) :
-        - Si une étape échoue, toute l'opération est annulée
-        - Nécessite le mode Replica Set (--replSet rs0 dans docker-compose)
+        Les écritures utilisent des transactions MongoDB (via le paramètre session) :
+        - Dans une transaction, si une étape échoue, toute l'opération est annulée
+        - Création, modification et suppression : si MongoDB refuse la transaction (pas de replica set),
+          l'opération est rejouée sans transaction, donc sans annulation
+        - Clôture (mark_session_complete) : transaction sans repli, le mode Replica Set est requis
+          (--replSet rs0 dans docker-compose)
     """
     def __init__(self):
         super().__init__()
@@ -603,7 +606,7 @@ class SessionService(ServiceBase):
 
         Idempotence : si déjà terminée, renvoie la même session.
 
-        Transaction : enveloppé pour l'atomicité
+        Transaction : exécutée dans une transaction, sans repli (le mode Replica Set est requis)
 
         Args:
             session_id: ID MongoDB de la session
