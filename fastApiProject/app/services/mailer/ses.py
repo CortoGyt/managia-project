@@ -3,7 +3,7 @@ import os
 from typing import Any
 
 import boto3
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,6 @@ class SESMailer:
                 },
             )
             return resp
-        except ClientError as e:
+        except (BotoCoreError, ClientError) as e:
             logger.error(f"[SESMailer] Échec de l'envoi : {e}")
             raise

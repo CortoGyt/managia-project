@@ -23,7 +23,7 @@ class DryRunMailer:
     def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None, timeout: int = 10) -> dict[str, Any]:
         meta = {
             "id": str(uuid.uuid4()),
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat() + "Z",
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
             "to": to,
             "from": from_addr or self.default_from,
             "subject": subject,
