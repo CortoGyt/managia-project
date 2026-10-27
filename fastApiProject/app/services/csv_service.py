@@ -108,12 +108,16 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
     def confirm_import(self, data: list[CSVRowData], current_user=None) -> dict:
         """
-        Enregistre les données CSV prévisualisées dans MongoDB, avec transaction complète.
+        Enregistre les données CSV prévisualisées dans MongoDB.
 
-        CRITIQUE : utilise une transaction MongoDB native :
-        - Si la création d'un groupe ou d'une session échoue, tout le lot d'utilisateurs est annulé
-        - Évite les enregistrements utilisateur orphelins
-        - Nécessite le mode Replica Set (--replSet rs0 dans docker-compose)
+        Mode normal : les groupes sont traités dans une transaction MongoDB (replica set requis,
+        --replSet rs0 dans docker-compose). Sans replica set, ou avec DISABLE_TRANSACTIONS, le lot est
+        rejoué sans transaction.
+
+        Une erreur de ligne ou de groupe ne fait pas échouer le lot : elle est consignée dans
+        summary["errors"] et l'import continue, donc la transaction n'annule pas ce qui a réussi.
+        De plus, les formés sont créés par UserCRUD.create_user, hors de la session : seules la recherche
+        du formateur et l'écriture du groupe passent par la transaction.
         """
         if not data:
             log_file_operation("import", error="empty_data")
@@ -561,10 +565,12 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
     def _process_group(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session, current_user=None) -> None:
         """
-        Traite un groupe avec prise en charge des transactions.
+        Traite un groupe : formateur, formés, puis écriture du groupe.
 
         Utilise le cache existing_eleves pour éviter les requêtes N+1.
-        Toutes les insertions d'utilisateur sont atomiques au sein de la transaction.
+        Toute erreur est consignée dans summary["errors"] sans être relancée : un groupe en erreur
+        n'interrompt pas le lot. La session n'est transmise qu'à la recherche du formateur et à
+        l'écriture du groupe ; les formés sont créés hors transaction.
         """
         try:
             logger.debug("Début de _process_group : %s", groupe)
