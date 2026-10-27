@@ -65,6 +65,7 @@ services:
         - fastapi:dev-latest
     image: fastapi:dev-latest
     container_name: api
+    user: "1000:1000"
     ports:
       - "8002:8000"
     volumes:
