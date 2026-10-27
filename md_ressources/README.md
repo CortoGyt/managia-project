@@ -14,9 +14,6 @@ Complete 12-phase production deployment verification plan. Includes:
 - Security & monitoring setup
 - Status: **COMPLETED** ✅
 
-### [DEPLOYMENT-IN-PROGRESS.md](DEPLOYMENT-IN-PROGRESS.md)
-Real-time deployment progress tracking during active deployments.
-
 ### [ec2notes.txt](ec2notes.txt)
 EC2 instance details, configuration notes, and infrastructure status.
 
@@ -76,13 +73,6 @@ Pre-commit hooks and secrets detection documentation:
 
 ---
 
-## 📝 Notes & References
-
-### [prod&dev.MD](prod&dev.MD)
-Development vs Production comparison notes and configuration differences.
-
----
-
 ## Quick Navigation
 
 | Scenario | Document | Purpose |
@@ -103,14 +93,12 @@ Development vs Production comparison notes and configuration differences.
 md_ressources/
 ├── README.md (this file)
 ├── PROD-VERIFICATION-PLAN.md        [Deployment]
-├── DEPLOYMENT-IN-PROGRESS.md        [Deployment]
 ├── ec2notes.txt                     [Infrastructure]
 ├── MAINTENANCE-PROCEDURES.md        [Operations]
 ├── LOCAL-TESTING-GUIDE.md           [Operations]
 ├── DOMAIN-SSL-SETUP.md              [Operations]
 ├── ENV-SWITCHING.md                 [Configuration]
-├── PRECOMMIT-SECRETS-README.md      [Security]
-└── prod&dev.MD                      [Notes]
+└── PRECOMMIT-SECRETS-README.md      [Security]
 ```
 
 ---
