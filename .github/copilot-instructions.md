@@ -67,7 +67,7 @@ primary datastore, and AWS for infrastructure (SSM Parameter Store, Route 53, IA
 - Don't introduce breaking changes to existing endpoint contracts without an explicit version bump.
 
 ## Data migrations / schema changes
-- Location: `scripts/` (e.g. `migration_phase1.py`, `verify_migration.py`, `sync_models_config.py`).
+- Location: `scripts/` (e.g. `migration_phase1.py`, `verify_migration.py`).
 - Pattern: dry-run by default, JSON backup taken before applying any change, verification checks run
   after applying. Follow this pattern for any new migration script   don't write one that applies
   changes directly without a dry-run/backup/verify path.

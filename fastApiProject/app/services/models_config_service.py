@@ -1,13 +1,9 @@
 """
 Models Configuration Service
 
-Gère les opérations d’activation/désactivation des modèles, la récupération de tous les modèles,
-et la synchronisation de la logique avec models_config.json.
+Gère l’activation/désactivation des modèles et la récupération de tous les modèles.
 """
 
-import json
-import os
-import subprocess
 from datetime import datetime, timezone
 
 from app.connector.connectorBDD import MongoAccess
@@ -19,53 +15,11 @@ from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
 
-# Calculer des chemins, utiliser des chemins absolus pour éviter les problèmes avec la résolution de chemin relatifs
-def _get_json_path():
-    """Obtenez le chemin absolu vers models_config.json"""
-    # Essayez d’utiliser __file__ à partir du module actuel
-    try:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        json_path = os.path.join(root, 'connector', 'models_config.json')
-        if os.path.exists(json_path):
-            return json_path
-    except (OSError, FileNotFoundError):
-        pass
-
-    # Solution de repli : essayez à partir de PYTHONPATH ou des emplacements connus
-    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
-        json_path = os.path.join(base_path, 'app', 'connector', 'models_config.json')
-        if os.path.exists(json_path):
-            return json_path
-
-    # Retourner la meilleure estimation
-    return os.path.join('/fastApiProject', 'app', 'connector', 'models_config.json')
-
-def _get_sync_script():
-    """Obtenez le chemin absolu vers sync_models_config.py"""
-    try:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        script = os.path.join(root, '..', 'scripts', 'sync_models_config.py')
-        if os.path.exists(script):
-            return script
-    except (OSError, FileNotFoundError):
-        pass
-
-    # Solution de repli
-    for base_path in ['/fastApiProject', '/app', os.getcwd()]:
-        script = os.path.join(base_path, 'scripts', 'sync_models_config.py')
-        if os.path.exists(script):
-            return script
-
-    return os.path.join('/fastApiProject', 'scripts', 'sync_models_config.py')
-
-JSON_PATH = _get_json_path()
-SYNC_SCRIPT = _get_sync_script()
-
 
 class ModelsConfigService(ServiceBase):
     """
     Service pour la gestion des configurations de modèles.
-    Gère l’activation/désactivation des modèles et la synchronisation avec la configuration JSON.
+    Gère l’activation/désactivation des modèles.
     """
 
     def __init__(self):
@@ -107,13 +61,10 @@ class ModelsConfigService(ServiceBase):
         disabled_by: str | None = None
     ) -> dict:
         """
-        Basculer l’état actif/inactif du modèle et déclencher la synchronisation.
+        Basculer l’état actif/inactif du modèle.
 
         Si désactivation (is_active=False), vérifie qu’aucune session active/à venir
         n’alloue actuellement ce modèle.
-
-        L'état est écrit d'abord en base, puis dans models_config.json : si le fichier ne peut pas être
-        écrit, la base reprend son état d'avant et l'erreur est renvoyée.
 
         Arguments :
             model_id : ID du modèle à basculer
@@ -126,8 +77,7 @@ class ModelsConfigService(ServiceBase):
 
         Lève :
             ValidationException : Si model_id introuvable, ou si le modèle est utilisé par des sessions actives
-            AppException : Si la mise à jour en base ou dans le fichier JSON échoue (un échec de la
-                synchronisation seule est seulement journalisé)
+            AppException : Si la mise à jour en base échoue
         """
         # Vérifie que le modèle existe
         model = self.crud.get_model_by_id(model_id)
@@ -174,40 +124,6 @@ class ModelsConfigService(ServiceBase):
                 message="Échec de la mise à jour de l’état du modèle",
                 log_details=str(e)
             )
-
-        # Met à jour la configuration JSON ; si cela échoue, la base reprend son état d'avant
-        try:
-            self._update_json_config(model_id, is_active)
-        except (AppException, FileNotFoundError, OSError) as e:
-            logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
-            try:
-                ancienne_date = model.get("disabled_at")
-                if isinstance(ancienne_date, str):
-                    ancienne_date = datetime.fromisoformat(ancienne_date)
-                self.crud.update_model_active_state(
-                    model_id,
-                    bool(model.get("is_active")),
-                    disabled_reason=model.get("disabled_reason"),
-                    disabled_by=model.get("disabled_by"),
-                    disabled_at=ancienne_date
-                )
-            except (PyMongoError, ValueError) as erreur_retour:
-                logger.error(
-                    f"Retour arrière impossible pour le modèle {model_id} : "
-                    f"la base et models_config.json divergent ({erreur_retour!s})"
-                )
-            raise AppException(
-                message="Échec de la mise à jour du fichier de configuration",
-                log_details=str(e)
-            )
-
-        # Déclenche le script de synchronisation
-        try:
-            self._trigger_sync()
-        except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
-            logger.error(f"Erreur lors du déclenchement de la synchronisation : {e!s}")
-            # Ne pas échouer la synchronisation est secondaire par rapport à la mise à jour de la base de données
-            logger.warning(f"La synchronisation peut avoir échoué pour le modèle {model_id}, mais la base de données a été mise à jour")
 
         # Retourner le modèle mis à jour
         updated_model = self.crud.get_model_by_id(model_id)
@@ -273,134 +189,4 @@ class ModelsConfigService(ServiceBase):
             raise AppException(
                 message="Échec de la vérification de l'utilisation des sessions",
                 log_details=f"Erreur inattendue : {e!s}"
-            )
-
-    def _update_json_config(self, model_id: str, is_active: bool):
-        """
-        Met à jour models_config.json avec le nouvel état is_active.
-
-        Args:
-            model_id: Modèle à mettre à jour
-            is_active: Nouvel état
-        """
-        if not os.path.exists(JSON_PATH):
-            logger.error(f"Fichier de configuration JSON introuvable : {JSON_PATH}")
-            raise AppException(
-                message="Fichier de configuration introuvable",
-                log_details=f"models_config.json manquant à {JSON_PATH}"
-            )
-
-        try:
-            with open(JSON_PATH, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-
-            logger.debug(f"Configuration JSON chargée, type : {type(data)}")
-
-            # Gère à la fois le format tableau et le format objet avec la clé "models"
-            found = False
-            models_list = []
-
-            if isinstance(data, list):
-                # Format : tableau direct de modèles
-                logger.debug(f"La configuration est au format tableau avec {len(data)} éléments")
-                models_list = data
-            elif isinstance(data, dict):
-                if 'models' in data:
-                    # Format : objet avec la clé "models"
-                    logger.debug(f"La configuration est un dictionnaire avec la clé 'models', {len(data['models'])} modèles")
-                    models_list = data['models']
-                else:
-                    logger.error(f"Le dictionnaire de configuration a les clés : {list(data.keys())}")
-                    raise ValidationException(
-                        message="Structure de fichier de configuration invalide",
-                        log_details=f"Le dictionnaire du fichier de configuration doit avoir la clé 'models'. A les clés : {list(data.keys())}"
-                    )
-            else:
-                raise ValidationException(
-                    message="Structure de fichier de configuration invalide",
-                    log_details=f"Le fichier de configuration doit être un tableau ou un objet avec la clé 'models', obtenu {type(data)}"
-                )
-
-            # Met à jour le modèle dans la liste
-            for model in models_list:
-                if isinstance(model, dict) and (model.get('model_id') == model_id or model.get('model_path') == model_id):
-                    model['is_active'] = is_active
-                    found = True
-                    break
-
-            if not found:
-                raise ValidationException(
-                    message=f"Modèle '{model_id}' introuvable dans le fichier de configuration",
-                    log_details=f"ID du modèle introuvable lors de la mise à jour du JSON : {model_id}"
-                )
-
-            # Réécrit le fichier
-            with open(JSON_PATH, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=4, ensure_ascii=False)
-
-            logger.info(f"Configuration JSON mise à jour pour le modèle : {model_id}, is_active : {is_active}")
-
-        except json.JSONDecodeError as e:
-            logger.error(f"JSON invalide dans le fichier de configuration : {e!s}")
-            raise AppException(
-                message="Format de fichier de configuration invalide",
-                log_details=f"Erreur de décodage JSON : {e!s}"
-            )
-        except (FileNotFoundError, OSError) as e:
-            logger.error(f"Erreur lors de la mise à jour de la configuration JSON : {e!s}")
-            raise AppException(
-                message="Erreur lors de la mise à jour de la configuration JSON",
-                log_details=str(e)
-            )
-
-    def _trigger_sync(self):
-        """
-        Déclenche sync_models_config.py --apply pour synchroniser le JSON avec MongoDB.
-        """
-        if not os.path.exists(SYNC_SCRIPT):
-            logger.warning(f"Script de synchronisation introuvable : {SYNC_SCRIPT}")
-            raise AppException(
-                message="Script de synchronisation introuvable",
-                log_details=f"sync_models_config.py manquant à {SYNC_SCRIPT}"
-            )
-
-        try:
-            # Exécuter le script de synchronisation avec --apply
-            env = os.environ.copy()
-            # PYTHONPATH doit pointer vers /fastApiProject pour les imports de l'application
-            # Extraire /fastApiProject depuis JSON_PATH qui est /fastApiProject/app/connector/models_config.json
-            app_root = os.path.dirname(os.path.dirname(os.path.dirname(JSON_PATH)))  # Récupère /fastApiProject
-            env['PYTHONPATH'] = app_root
-
-            result = subprocess.run(
-                ['python', SYNC_SCRIPT, '--apply'],
-                capture_output=True,
-                check=False,
-                text=True,
-                timeout=30,
-                env=env
-            )
-
-            if result.returncode != 0:
-                error_msg = result.stderr or "Erreur inconnue"
-                logger.error(f"Échec du script de synchronisation : {error_msg}")
-                raise AppException(
-                    message="Échec du processus de synchronisation",
-                    log_details=f"Le script de synchronisation a retourné {result.returncode} : {error_msg}"
-                )
-
-            logger.info("Synchronisation terminée avec succès")
-            logger.debug(f"Sortie de la synchronisation : {result.stdout}")
-
-        except subprocess.TimeoutExpired:
-            logger.error("Le script de synchronisation a expiré")
-            raise AppException(
-                message="Le processus de synchronisation a expiré",
-                log_details="sync_models_config.py a dépassé le délai de 30 s"
-            )
-        except (OSError, FileNotFoundError, subprocess.CalledProcessError) as e:
-            logger.error(f"Erreur lors de l'exécution du script de synchronisation : {e!s}")
-            raise AppException(
-                message="Échec du déclenchement de la synchronisation",
-                log_details=str(e)
             )
