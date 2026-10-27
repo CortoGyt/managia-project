@@ -76,26 +76,14 @@ class PreferencesService(ServiceBase):
             ValueError: Si des modèles invalides sont fournis
         """
         try:
-            config = load_model_config()
             all_valid_models = set()
             modeles_inactifs = set()
-            for model in config.get("models", []):
+            for model in self.get_collection("models_config_db").find({}, {"model_id": 1, "is_active": 1}):
+                if not model.get("model_id"):
+                    continue
                 all_valid_models.add(model["model_id"])
                 if not model.get("is_active", True):
                     modeles_inactifs.add(model["model_id"])
-
-            # Si aucun modèle dans la configuration, tente de charger depuis la base (pour les environnements CI/test)
-            if not all_valid_models:
-                try:
-                    models_col = self.get_collection("models_config_db")
-                    models = models_col.find({"is_active": True})
-                    all_valid_models = set()
-                    for m in models:
-                        if m.get("model_id"):
-                            all_valid_models.add(m.get("model_id"))
-                    logger.info(f"Aucun modèle dans la configuration, {len(all_valid_models)} modèle(s) actif(s) chargé(s) depuis la base pour validation")
-                except PyMongoError as db_e:
-                    logger.warning(f"Impossible de charger les modèles depuis la base pour validation : {type(db_e).__name__} - {db_e}")
 
             invalid_models = set(allowed_models) - all_valid_models
             if invalid_models:
