@@ -90,7 +90,7 @@ async def create_managed_user(
             actor_email=current_user.email,
             target=user_data.email,
             org_id=user_data.organism_id,
-            details={"role": user_data.role if hasattr(user_data, 'role') else "N/A"},
+            details={"roles": ",".join(user_data.roles)},
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)

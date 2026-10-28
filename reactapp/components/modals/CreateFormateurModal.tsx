@@ -70,7 +70,6 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
             roles: [selectedRole],
             is_active: true,
             organism_id,
-            group_id: null,
             nom: nom.trim(),
             prenom: prenom.trim(),
           }),

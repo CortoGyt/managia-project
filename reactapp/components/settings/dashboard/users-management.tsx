@@ -323,7 +323,7 @@ const UsersManagementContent: React.FC = () => {
 
   const startEdit = (user: User) => {
     setEditingId(user.email);
-    // N'initialise que les champs modifiables en mode mise à jour : roles, is_active, group_id
+    // N'initialise que les champs modifiables en mode mise à jour : roles, is_active (et l'ajout à un groupe)
     // nom, prenom et organism_id sont immuables et ne sont pas affichés dans le formulaire d'édition du tableau
     setFormData({
       email: user.email,  // Affiché dans un champ désactivé pour le contexte
@@ -332,7 +332,7 @@ const UsersManagementContent: React.FC = () => {
       roles: user.roles || ["Formé"],  // Modifiable
       is_active: user.is_active,  // Modifiable
       organism_id: "",  // Non affiché en mode édition (affiché en lecture seule via user.organism_name)
-      group_id: user.group_id || "",  // Modifiable
+      group_id: "",  // Ajout à un groupe : l'appartenance est portée par le groupe
     });
     setGroupSearch("");
     setShowGroupSuggestions(false);
