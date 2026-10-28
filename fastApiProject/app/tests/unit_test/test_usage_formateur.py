@@ -1,6 +1,5 @@
 """Tests du périmètre de consommation d'un Formateur : lui-même et les membres des groupes dont il fait partie."""
 
-import asyncio
 import uuid
 from datetime import datetime, timezone
 
@@ -104,7 +103,7 @@ def emails_vus(usage):
 
 
 def vue_formateur(crud, nom="formateur"):
-    return asyncio.run(crud.get_usage_by_role_hierarchy(adresse(nom), ["Formateur"], str(ORG)))
+    return crud.get_usage_by_filter(adresse(nom), ["Formateur"], str(ORG))
 
 
 @pytest.fixture
@@ -170,7 +169,7 @@ class TestPerimetre:
         semer(mongo_access, "seul")
         semer(mongo_access, "autre")
 
-        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("seul"), ["Formateur"], str(ORG)))
+        usage = crud.get_usage_by_filter(adresse("seul"), ["Formateur"], str(ORG))
 
         assert emails_vus(usage) == {adresse("seul")}
 
@@ -181,14 +180,14 @@ class TestPerimetre:
         semer(mongo_access, "sans-org")
         semer(mongo_access, "eleve-sans-org")
 
-        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("sans-org"), ["Formateur"], None))
+        usage = crud.get_usage_by_filter(adresse("sans-org"), ["Formateur"], None)
 
         assert emails_vus(usage) == {adresse("sans-org")}
 
     def test_compte_inconnu_ne_voit_que_son_adresse(self, mongo_access, crud):
         semer(mongo_access, "eleve1")
 
-        usage = asyncio.run(crud.get_usage_by_role_hierarchy(adresse("fantome"), ["Formateur"], str(ORG)))
+        usage = crud.get_usage_by_filter(adresse("fantome"), ["Formateur"], str(ORG))
 
         assert usage["total_requests"] == 0
 

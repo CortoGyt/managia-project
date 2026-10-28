@@ -275,21 +275,6 @@ class UsageCRUD(BaseCRUD):
             return {"user_email": {"$in": self._perimetre_formateur(current_user_email)["emails"]}}
         return {"user_email": current_user_email}
 
-    async def get_usage_by_role_hierarchy(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None, mois: str | None = None):
-        """
-        Récupère les données de consommation selon la hiérarchie des rôles :
-        - SuperAdmin : voit la consommation de tous les utilisateurs
-        - Admin : voit la consommation de son organisme
-        - Formateur : voit la consommation des utilisateurs de son groupe
-        - Formé : ne voit que sa propre consommation
-        """
-        filtre = self._filtre_hierarchie(
-            current_user_email, current_user_roles, current_user_organism_id
-        )
-        debut, fin = self._bornes_du_mois(mois)
-        combined = self._get_combined_usage([], debut, fin, filtre_registre=filtre)
-        return self._reponse(combined, access_level=self._get_access_level_description(current_user_roles))
-
     def _get_access_level_description(self, roles: list[str]) -> str:
         """Renvoie une description lisible du niveau d'accès."""
         if "SuperAdmin" in roles:

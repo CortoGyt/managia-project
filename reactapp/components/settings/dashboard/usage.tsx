@@ -107,11 +107,11 @@ const UsageContent: React.FC = () => {
 
                 // Construit le filtre à partir de l'état en cascade
                 if (filterState.user) {
-                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=user&filter_id=${encodeURIComponent(filterState.user)}`;
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy?filter_type=user&filter_id=${encodeURIComponent(filterState.user)}`;
                 } else if (filterState.group) {
-                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=group&filter_id=${encodeURIComponent(filterState.group)}`;
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy?filter_type=group&filter_id=${encodeURIComponent(filterState.group)}`;
                 } else if (filterState.organization) {
-                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-filtered?filter_type=organization&filter_id=${encodeURIComponent(filterState.organization)}`;
+                    url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy?filter_type=organization&filter_id=${encodeURIComponent(filterState.organization)}`;
                 }
 
                 if (mois) {

@@ -88,19 +88,18 @@ class TestUsageEndpoints:
         assert response.status_code == 200
         assert isinstance(response.json(), dict)
 
-    def test_hierarchy_filtered_requires_auth(self, client):
-        """Une requête non authentifiée vers /usage/hierarchy-filtered doit être rejetée."""
-        response = client.get("/usage/hierarchy-filtered")
-        assert response.status_code in [401, 403]
-
-    def test_hierarchy_filtered_no_filter(self, client, login_tokens):
-        """L'endpoint filtré sans paramètre de requête retombe sur le périmètre basé sur le rôle."""
+    def test_hierarchy_with_filter_returns_applied_filter(self, client, login_tokens):
+        """Avec filter_type et filter_id, /usage/hierarchy renvoie la consommation de l'entité demandée."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        response = client.get("/usage/hierarchy-filtered", headers=headers)
+        response = client.get(
+            "/usage/hierarchy",
+            params={"filter_type": "user", "filter_id": "inconnu@example.com"},
+            headers=headers,
+        )
         assert response.status_code == 200
         data = response.json()
-        assert "total_cost" in data
-        assert "access_level" in data
+        assert data["filtered_by"] == {"type": "user", "id": "inconnu@example.com"}
+        assert data["total_requests"] == 0
 
     def test_hierarchy_scoping_by_role(self, client, login_tokens):
         """Chaque rôle voit des données : formateur et élève ne doivent pas échouer, juste voir moins."""

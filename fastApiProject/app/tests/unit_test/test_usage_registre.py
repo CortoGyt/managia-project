@@ -295,10 +295,8 @@ class TestPerimetres:
     def test_formateur_sans_groupe_ne_voit_rien(self, mongo_access, crud):
         semer(mongo_access, 5 * USD)
 
-        usage = asyncio.run(
-            crud.get_usage_by_role_hierarchy(
-                f"formateur{DOMAINE}", ["Formateur"], ORG_A
-            )
+        usage = crud.get_usage_by_filter(
+            f"formateur{DOMAINE}", ["Formateur"], ORG_A
         )
 
         assert usage["total_requests"] == 0
@@ -321,9 +319,7 @@ class TestPerimetres:
         semer(mongo_access, 1 * USD, user="a", organism_id=ORG_A)
         semer(mongo_access, 2 * USD, user="b", organism_id=ORG_B)
 
-        usage = asyncio.run(
-            crud.get_usage_by_role_hierarchy(f"super{DOMAINE}", ["SuperAdmin"])
-        )
+        usage = crud.get_usage_by_filter(f"super{DOMAINE}", ["SuperAdmin"])
 
         emails = {item["user_email"] for item in usage["details"]}
         assert {f"a{DOMAINE}", f"b{DOMAINE}"} <= emails
@@ -337,9 +333,7 @@ class TestPerimetres:
         )
         semer(mongo_access, 2 * USD, user="autre", organism_id=ORG_B)
 
-        usage = asyncio.run(
-            crud.get_usage_by_role_hierarchy(f"admin{DOMAINE}", ["Admin"], ORG_A)
-        )
+        usage = crud.get_usage_by_filter(f"admin{DOMAINE}", ["Admin"], ORG_A)
 
         emails = {item["user_email"] for item in usage["details"]}
         assert f"ancien-utilisateur-supprime{DOMAINE}" in emails
@@ -348,9 +342,7 @@ class TestPerimetres:
     def test_admin_sans_organisme_ne_voit_rien(self, mongo_access, crud):
         semer(mongo_access, 1 * USD)
 
-        usage = asyncio.run(
-            crud.get_usage_by_role_hierarchy(f"admin{DOMAINE}", ["Admin"], None)
-        )
+        usage = crud.get_usage_by_filter(f"admin{DOMAINE}", ["Admin"], None)
 
         assert usage["total_requests"] == 0
 
@@ -358,9 +350,7 @@ class TestPerimetres:
         semer(mongo_access, 1 * USD, user="moi")
         semer(mongo_access, 2 * USD, user="autre")
 
-        usage = asyncio.run(
-            crud.get_usage_by_role_hierarchy(f"moi{DOMAINE}", ["Formé"], ORG_A)
-        )
+        usage = crud.get_usage_by_filter(f"moi{DOMAINE}", ["Formé"], ORG_A)
 
         assert [item["user_email"] for item in usage["details"]] == [f"moi{DOMAINE}"]
         assert usage["access_level"] == "personal"

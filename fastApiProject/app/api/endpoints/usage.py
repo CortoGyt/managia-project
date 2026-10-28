@@ -24,6 +24,8 @@ async def get_my_current_month_usage(current_user = Security(get_current_user)):
 
 @router.get("/hierarchy", response_model=dict)
 async def get_usage_by_hierarchy(
+    filter_type: str | None = None,
+    filter_id: str | None = None,
     mois: str | None = Query(None, pattern=FORMAT_MOIS),
     current_user = Security(get_current_user)
 ):
@@ -34,11 +36,18 @@ async def get_usage_by_hierarchy(
     - Admin : voit la consommation de tous les utilisateurs de son organisme
     - Formateur : voit la consommation de tous les utilisateurs de son groupe
     - Formé : ne voit que sa propre consommation
+
+    Avec filter_type et filter_id, la consommation est restreinte à une entité précise :
+    - organization : un organisme précis (SuperAdmin et Admin uniquement)
+    - group : un groupe précis (SuperAdmin, Admin du même organisme, Formateur du groupe)
+    - user : un utilisateur précis (SuperAdmin, Admin de l'organisme, Formateur du groupe, ou soi-même)
     """
-    return await usage_crud.get_usage_by_role_hierarchy(
+    return usage_crud.get_usage_by_filter(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
+        filter_type=filter_type,
+        filter_id=filter_id,
         mois=mois
     )
 
@@ -60,33 +69,4 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
         current_user_organism_id=current_user.organism_id,
     )
     logger.info(f"[OPTIONS DE CONSOMMATION] {len(result.get('available_filters', []))} option(s) de filtre trouvée(s)")
-    return result
-
-@router.get("/hierarchy-filtered", response_model=dict)
-async def get_usage_by_filter(
-    filter_type: str | None = None,
-    filter_id: str | None = None,
-    mois: str | None = Query(None, pattern=FORMAT_MOIS),
-    current_user = Security(get_current_user)
-):
-    """
-    Renvoie les données de consommation filtrées par une entité précise.
-
-    Types de filtre :
-    - organization : un organisme précis (SuperAdmin et Admin uniquement)
-    - group : un groupe précis (SuperAdmin, Admin du même organisme, Formateur du groupe)
-    - user : un utilisateur précis (SuperAdmin, Admin de l'organisme, Formateur du groupe, ou soi-même)
-
-    Si aucun filtre n'est précisé, renvoie les données selon la hiérarchie des rôles de l'utilisateur.
-    """
-    logger.info(f"[CONSOMMATION FILTRÉE] Filtrage de la consommation pour {current_user.email}, filter_type={filter_type}, filter_id={filter_id}")
-    result = usage_crud.get_usage_by_filter(
-        current_user_email=current_user.email,
-        current_user_roles=current_user.roles,
-        current_user_organism_id=current_user.organism_id,
-        filter_type=filter_type,
-        filter_id=filter_id,
-        mois=mois
-    )
-    logger.info(f"[CONSOMMATION FILTRÉE] {len(result.get('details', []))} élément(s) de consommation trouvé(s)")
     return result
