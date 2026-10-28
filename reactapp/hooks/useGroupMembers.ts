@@ -22,6 +22,7 @@ export function useGroupMembers(groupId: string, organismId: string) {
   const memberIdsQuery = useQuery(
     ['groupMemberIds', groupId],
     () => groupService.listMembers(groupId),
+    // Rechargé à chaque affichage : les membres changent aussi hors de ce hook (suppression d'un utilisateur, import CSV)
     { enabled: !!groupId, refetchOnMount: 'always' }
   );
 
@@ -29,7 +30,8 @@ export function useGroupMembers(groupId: string, organismId: string) {
   const allUsersQuery = useQuery(
     ['allUsers'],
     () => groupService.getAllUsers(),
-    { staleTime: 5 * 60 * 1000, refetchOnMount: 'always' }
+    // Rechargé à chaque affichage : cette requête n'est invalidée nulle part, les utilisateurs changent hors de ce hook
+    { refetchOnMount: 'always' }
   );
 
   // 3. Convertit les identifiants des membres en objets GroupMember complets
