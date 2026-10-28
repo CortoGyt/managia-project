@@ -147,8 +147,8 @@ class TestUserLifecycle:
         if user_id:
             doc_tracker.track("users", user_id)
 
-    def test_create_non_superadmin_requires_organisation(self, client, login_tokens, doc_tracker):
-        """Gère les différences d'environnement : une politique stricte renvoie 400, une politique permissive autorise la création."""
+    def test_superadmin_cree_un_non_superadmin_sans_organisme(self, client, login_tokens, doc_tracker):
+        """Pour un SuperAdmin, l'organisme est facultatif à la création d'un utilisateur non SuperAdmin."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         user_data = {
             "email": f"missing_org_{int(datetime.now().timestamp())}@example.com",
@@ -159,11 +159,9 @@ class TestUserLifecycle:
         }
 
         response = client.post("/users/management/create", json=user_data, headers=headers)
-        assert response.status_code in [200, 201, 400]
-        if response.status_code == 400:
-            assert "Organization is required" in response.text
-        else:
-            data = response.json()
-            user_id = data.get("id") or data.get("_id")
-            if user_id:
-                doc_tracker.track("users", user_id)
+        assert response.status_code in [200, 201]
+        data = response.json()
+        user_id = data.get("id") or data.get("_id")
+        if user_id:
+            doc_tracker.track("users", user_id)
+        assert data.get("organism_id") is None

@@ -28,9 +28,50 @@ interface FilterState {
     user?: string;
 }
 
+interface OptionFiltre {
+    id: string;
+    type: "organization" | "group" | "user";
+    name: string;
+    organism_id?: string;
+    group_ids?: string[];
+}
+
+interface ReponseOptions {
+    available_filters: OptionFiltre[];
+}
+
+interface LigneUsage {
+    id: string;
+    type: string | null;
+    user_email: string;
+    modelused: string;
+    detail: string;
+    tokens_in: number;
+    tokens_out: number;
+    total_tokens: number;
+    cost: number;
+    created_at: string;
+}
+
+interface ReponseUsage {
+    total_cost: number;
+    access_level?: string;
+    details: LigneUsage[];
+}
+
+interface ResumeModele {
+    name: string;
+    type: string;
+    requestCount: number;
+    tokensIn: number;
+    tokensOut: number;
+    totalTokens: number;
+    cost: number;
+}
+
 const UsageContent: React.FC = () => {
-    const [usageData, setUsageData] = useState<any>(null);
-    const [filterOptions, setFilterOptions] = useState<any>(null);
+    const [usageData, setUsageData] = useState<ReponseUsage | null>(null);
+    const [filterOptions, setFilterOptions] = useState<ReponseOptions | null>(null);
     const [loading, setLoading] = useState(true);
     const [erreurOptions, setErreurOptions] = useState(false);
     const [erreurUsage, setErreurUsage] = useState(false);
@@ -81,7 +122,7 @@ const UsageContent: React.FC = () => {
     useEffect(() => {
         const fetchOptions = async () => {
             try {
-                const result = await authFetch<any>(
+                const result = await authFetch<ReponseOptions>(
                     `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-options`,
                     { method: 'GET' }
                 );
@@ -118,7 +159,7 @@ const UsageContent: React.FC = () => {
                     url += (url.includes('?') ? '&' : '?') + `mois=${mois}`;
                 }
 
-                const result = await authFetch<any>(url, { method: 'GET' });
+                const result = await authFetch<ReponseUsage>(url, { method: 'GET' });
                 if (!result.success || !result.data) {
                     throw new Error(result.error);
                 }
@@ -135,18 +176,18 @@ const UsageContent: React.FC = () => {
 
     // Utilitaire : organismes filtrés (pour le SuperAdmin)
     const organizations = useMemo(() =>
-        filterOptions?.available_filters?.filter((f: any) => f.type === "organization") || [],
+        filterOptions?.available_filters?.filter((f) => f.type === "organization") || [],
         [filterOptions]
     );
 
     // Utilitaire : groupes filtrés selon l'organisme sélectionné
     const groupsFiltered = useMemo(() => {
         if (!filterOptions?.available_filters) return [];
-        let groups = filterOptions.available_filters.filter((f: any) => f.type === "group");
+        let groups = filterOptions.available_filters.filter((f) => f.type === "group");
 
         // Si un organisme est sélectionné, filtre selon cet organisme
         if (filterState.organization) {
-            groups = groups.filter((g: any) => g.organism_id === filterState.organization);
+            groups = groups.filter((g) => g.organism_id === filterState.organization);
         }
         return groups;
     }, [filterOptions, filterState.organization]);
@@ -154,19 +195,19 @@ const UsageContent: React.FC = () => {
     // Utilitaire : utilisateurs filtrés selon l'organisme et le groupe sélectionnés (en cascade)
     const usersFiltered = useMemo(() => {
         if (!filterOptions?.available_filters) return [];
-        let users = filterOptions.available_filters.filter((f: any) => f.type === "user");
+        let users = filterOptions.available_filters.filter((f) => f.type === "user");
 
         // Premier filtre : par organisme (s'il est sélectionné)
         if (filterState.organization) {
-            users = users.filter((u: any) => u.organism_id === filterState.organization);
+            users = users.filter((u) => u.organism_id === filterState.organization);
         }
 
         // Second filtre : par groupe (s'il est sélectionné)
         // Un utilisateur appartient au groupe si son tableau group_ids contient le groupe sélectionné
         if (filterState.group) {
-            users = users.filter((u: any) => {
+            users = users.filter((u) => {
                 const groupIds = u.group_ids || [];
-                return groupIds.includes(filterState.group);
+                return groupIds.includes(filterState.group as string);
             });
         }
 
@@ -176,7 +217,7 @@ const UsageContent: React.FC = () => {
     const modelSummary = useMemo(() => {
         if (!usageData?.details) return [];
 
-        const summary = usageData.details.reduce((acc: any, curr: any) => {
+        const summary = usageData.details.reduce<Record<string, ResumeModele>>((acc, curr) => {
             const model = curr.modelused;
             if (!acc[model]) {
                 acc[model] = {
@@ -197,7 +238,7 @@ const UsageContent: React.FC = () => {
             return acc;
         }, {});
 
-        return Object.values(summary).sort((a: any, b: any) => b.cost - a.cost);
+        return Object.values(summary).sort((a, b) => b.cost - a.cost);
     }, [usageData]);
 
     const getAccessLevelInfo = () => {
@@ -264,7 +305,7 @@ const UsageContent: React.FC = () => {
                                             </SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="_all">Tous les organismes</SelectItem>
-                                                {organizations.map((org: any) => (
+                                                {organizations.map((org) => (
                                                     <SelectItem key={org.id} value={org.id}>
                                                         {org.name}
                                                     </SelectItem>
@@ -293,7 +334,7 @@ const UsageContent: React.FC = () => {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="_all">Tous les groupes</SelectItem>
-                                            {groupsFiltered.map((group: any) => (
+                                            {groupsFiltered.map((group) => (
                                                 <SelectItem key={group.id} value={group.id}>
                                                     {group.name}
                                                 </SelectItem>
@@ -320,7 +361,7 @@ const UsageContent: React.FC = () => {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="_all">Tous les utilisateurs</SelectItem>
-                                            {usersFiltered.map((u: any) => (
+                                            {usersFiltered.map((u) => (
                                                 <SelectItem key={u.id} value={u.id}>
                                                     {u.name}
                                                 </SelectItem>
@@ -407,7 +448,7 @@ const UsageContent: React.FC = () => {
                                 <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">Calcul des statistiques...</TableCell></TableRow>
                             ) : modelSummary.length === 0 ? (
                                 <TableRow><TableCell colSpan={7} className="text-center py-6 italic text-muted-foreground">{erreurUsage ? "Données indisponibles" : "Aucune donnée d'utilisation"}</TableCell></TableRow>
-                            ) : modelSummary.map((m: any) => (
+                            ) : modelSummary.map((m) => (
                                 <TableRow key={m.name} className="hover:bg-gray-50/30 dark:hover:bg-white/5 border-b last:border-0">
                                     <TableCell>
                                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${m.type === 'video' ? 'bg-purple-500/10 text-purple-600 border-purple-500/20' :
@@ -465,7 +506,7 @@ const UsageContent: React.FC = () => {
                                 <TableRow><TableCell colSpan={6} className="text-center py-10">Chargement...</TableCell></TableRow>
                             ) : !usageData?.details || usageData.details.length === 0 ? (
                                 <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground">{erreurUsage ? "Données indisponibles" : "Aucun historique disponible"}</TableCell></TableRow>
-                            ) : usageData.details.map((item: any) => (
+                            ) : usageData.details.map((item) => (
                                 <TableRow key={item.id} className="hover:bg-gray-50/50 dark:hover:bg-white/5">
                                     {usageData.access_level !== 'personal' && (
                                         <TableCell className="text-xs text-blue-600 font-mono">{item.user_email || 'N/A'}</TableCell>
