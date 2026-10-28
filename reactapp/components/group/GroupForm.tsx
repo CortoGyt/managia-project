@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useGroupForm } from '@/hooks/useGroupForm';
@@ -48,7 +48,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
     handleSubmit,
     formState: { errors },
     reset,
-    watch,
+    control,
     setValue,
   } = useForm<GroupFormData>({
     resolver: zodResolver(groupFormSchema),
@@ -58,7 +58,7 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
     },
   });
 
-  const organism_id = watch('organism_id');
+  const organism_id = useWatch({ control, name: 'organism_id' });
 
   // Pré-remplit le formulaire en mode édition une fois le groupe chargé
   useEffect(() => {
