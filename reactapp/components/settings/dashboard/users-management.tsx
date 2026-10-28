@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { useUser } from "@/components/user/UserContext";
 import { peutAcceder } from "@/lib/roles";
 import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save, KeyRound } from "lucide-react";
@@ -20,6 +21,7 @@ import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
 import { libelleRole } from "@/lib/roles";
+import { groupService } from "@/services/groupService";
 
 interface Organisme {
   _id: string;
@@ -196,7 +198,6 @@ const UsersManagementContent: React.FC = () => {
             roles: formData.roles,
             is_active: formData.is_active,
             organism_id: isSuperAdminCreation ? null : formData.organism_id,
-            group_id: formData.group_id || null,
           }),
         }
       );
@@ -204,6 +205,8 @@ const UsersManagementContent: React.FC = () => {
       if (result.success && result.data) {
         const activationPath = (result.data as any).activation_path as string | undefined;
         setUsers([...users, result.data]);
+        await ajouterAuGroupe(result.data.id, formData.group_id);
+        invaliderUtilisateurs();
         resetForm();
         if (activationPath) {
           setActivationLink({ email: formData.email, path: activationPath });
@@ -213,6 +216,17 @@ const UsersManagementContent: React.FC = () => {
       }
     } catch (err: any) {
       alert(err.message || "Erreur lors de la création de l'utilisateur");
+    }
+  };
+
+  // L'appartenance à un groupe est portée par le groupe : l'utilisateur y est ajouté après son enregistrement
+  const ajouterAuGroupe = async (userId?: string, groupId?: string) => {
+    if (!userId || !groupId) return;
+    try {
+      await groupService.addMember(groupId, userId);
+      await fetchUsers();
+    } catch (err: any) {
+      alert(err.message || "L'utilisateur est enregistré, mais son ajout au groupe a échoué");
     }
   };
 
@@ -228,7 +242,6 @@ const UsersManagementContent: React.FC = () => {
           body: JSON.stringify({
             roles: formData.roles,
             is_active: formData.is_active,
-            group_id: formData.group_id || null,
           }),
         }
       );
@@ -236,6 +249,8 @@ const UsersManagementContent: React.FC = () => {
       if (result.success && result.data) {
         const updatedUser = result.data;
         setUsers(users.map((u) => (u.email === email ? updatedUser : u)));
+        await ajouterAuGroupe(updatedUser.id, formData.group_id);
+        invaliderUtilisateurs();
         setEditingId(null);
         resetForm();
       } else {
@@ -281,6 +296,7 @@ const UsersManagementContent: React.FC = () => {
 
       if (result.success) {
         setUsers(users.filter((u) => u.email !== email));
+        invaliderUtilisateurs();
       } else {
         alert(result.error || "Échec de la suppression de l'utilisateur");
       }
@@ -675,7 +691,7 @@ const UsersManagementContent: React.FC = () => {
                       {editingId === user.email ? (
                         <div className="relative">
                           <Input
-                            placeholder="Saisissez le nom du groupe..."
+                            placeholder="Ajouter à un groupe..."
                             value={groupSearch}
                             onChange={(e) => {
                               setGroupSearch(e.target.value);

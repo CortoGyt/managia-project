@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AlertCircle, Shield } from "lucide-react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { Card } from "@/components/ui/Card";
 import { Admin, Organisme } from "./types";
 
@@ -37,6 +38,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
       );
       if (result.success) {
         setSelectedCandidateId("");
+        invaliderUtilisateurs();
         onAdminLinked();
       }
     } catch (err) {

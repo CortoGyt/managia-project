@@ -18,6 +18,7 @@ import { Button } from "../ui/button";
 import { z } from "zod";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { queryClient } from '@/components/providers/QueryProvider';
 import { useUser } from "@/components/user/UserContext";
 
 
@@ -54,6 +55,9 @@ const LoginForm = () => {
       });
 
       if (response.ok) {
+        // Nouveau compte : les listes du compte précédent ne doivent pas être réaffichées
+        queryClient.clear();
+
         // Le jeton est désormais dans un cookie HttpOnly : inutile de le stocker dans localStorage
         // Le cookie sera envoyé automatiquement avec les requêtes suivantes grâce à credentials: 'include'
 

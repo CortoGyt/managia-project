@@ -14,8 +14,6 @@ export function useGroups(organismId?: string) {
   const { data, isLoading, error, refetch } = useQuery(
     ['groups', organismId],
     () => groupService.list(organismId),
-    // Rechargé à chaque affichage : un import CSV crée des groupes sans invalider ce cache
-    { refetchOnMount: 'always' }
   );
 
   const groups = data ?? [];

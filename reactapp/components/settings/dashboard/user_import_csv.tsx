@@ -5,6 +5,7 @@ import { Upload, FileText, CheckCircle2, AlertCircle, X, Loader2, Download, Tabl
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import CreateFormateurModal from "@/components/modals/CreateFormateurModal";
 import ActivationLinksList, { ActivationLinkItem } from "@/components/settings/dashboard/ActivationLinksList";
 import CsvImportGuide, { CSV_HEADERS, CSV_EXAMPLE_ROWS } from "@/components/settings/dashboard/CsvImportGuide";
@@ -100,6 +101,9 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             if (!result.success) {
                 throw new Error(result.error || "Erreur lors de l'enregistrement final");
             }
+
+            // Même avec des erreurs de ligne, l'import a pu créer des utilisateurs et des groupes
+            invaliderUtilisateurs();
 
             // Si le backend signale des erreurs dans les détails, on traite cela comme un échec et on les affiche à l'utilisateur
             const details = result.data?.details || (result.data || {});

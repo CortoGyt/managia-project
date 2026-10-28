@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { Building2, Plus, AlertCircle, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
@@ -189,6 +190,8 @@ const OrganisationsManagement: React.FC = () => {
       setFormData(initialFormData);
       setAdminAssignment({ mode: "none" });
       setIsCreating(false);
+      // Un administrateur a pu être créé ou rattaché à l'organisme
+      invaliderUtilisateurs();
       await fetchOrganismes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors de la création de l'organisme");

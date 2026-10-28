@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,6 +79,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
 
       if (response.success) {
         setIsSuccess(true);
+        invaliderUtilisateurs();
         // Bref état de succès avant l'appel du callback
         setTimeout(() => {
           onSuccess();
