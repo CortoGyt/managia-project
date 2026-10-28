@@ -39,6 +39,12 @@ async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2
     raise ExternalServiceException("EdenAI", log_details=derniere_cause)
 
 
+def lever_erreur_fournisseur(modele: str, erreur: Any) -> None:
+    """Transforme une erreur renvoyée par le fournisseur (HTTP 200 avec une clé « error ») en 503."""
+    logger.error(f"[EDENAI] Erreur du fournisseur pour le modèle {modele} : {erreur}")
+    raise ExternalServiceException("EdenAI", log_details=f"{modele} : {erreur}")
+
+
 class EdenAIClient:
     def __init__(self, api_key: str | None = None):
         self.api_key = api_key or os.getenv("EDEN_API_KEY")
@@ -131,43 +137,21 @@ class EdenAIClient:
         extracted_cost = self._recursive_find_cost(data)
         cost_found = self._cost_present(data)
 
-        # --- LOGIQUE TEXTE (la partie souvent manquante pour les chaînes vides) ---
+        # --- LOGIQUE TEXTE ---
         if "text" in class_name:
-            logger.info(f"[TEXT_MODEL] Fournisseur : {provider}, Modèle : {ai_model_instance.model}")
-            logger.info(f"   Clés complètes de la réponse EdenAI : {list(data.keys())}")
-
-            # Vérifie si le fournisseur a renvoyé une erreur
             provider_data = data.get(provider, {})
-            logger.info(f"   Clés des données du fournisseur '{provider}' : {list(provider_data.keys()) if isinstance(provider_data, dict) else 'PAS UN DICT'}")
 
+            # Le fournisseur a renvoyé une erreur : on la rend avec le coût, le service l'inscrit puis lève le 503
             if isinstance(provider_data, dict) and provider_data.get("error"):
-                error_msg = provider_data.get("error")
-                logger.error(f"   [ERREUR] ERREUR EdenAI depuis {provider} : {error_msg}")
-                logger.error(f"   Réponse d'erreur complète : {provider_data}")
                 return {
                     "generated_response": "",
                     "cost": extracted_cost,
                     "cost_found": cost_found,
-                    "error": error_msg
+                    "error": provider_data.get("error")
                 }
 
-            generated_text = provider_data.get("generated_text", "")
-            logger.info(f"   generated_text depuis le fournisseur : '{generated_text[:50] if generated_text else 'VIDE'}'")
-
-            # Si absent, tente les structures imbriquées courantes
-            if not generated_text:
-                generated_text = data.get("generated_text", "")
-                logger.info(f"   Repli sur generated_text à la racine : '{generated_text[:50] if generated_text else 'VIDE'}'")
-
-            if not generated_text:
-                logger.warning("   [AVERTISSEMENT] AUCUN TEXTE TROUVÉ - Recherche dans toutes les clés de la réponse...")
-                for key, value in data.items():
-                    if isinstance(value, dict):
-                        logger.info(f"      La clé '{key}' a les clés : {list(value.keys())}")
-                    elif isinstance(value, str) and value:
-                        logger.info(f"      La clé '{key}' a pour valeur : {value[:50]}")
-
-            logger.info(f"   [OK] Renvoi de generated_response : '{generated_text[:80] if generated_text else 'VIDE'}'")
+            # Repli sur la racine de la réponse si le fournisseur n'a pas renvoyé de texte
+            generated_text = provider_data.get("generated_text", "") or data.get("generated_text", "")
             return {
                 "generated_response": generated_text,
                 "cost": extracted_cost,
