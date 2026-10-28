@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from fastApiProject.app.core.security import hash_password
+from app.core.security import hash_password
 
 
 @pytest.mark.auth

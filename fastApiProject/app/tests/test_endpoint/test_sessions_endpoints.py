@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from bson import ObjectId
 
-from fastApiProject.app.core.security import hash_password
+from app.core.security import hash_password
 from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 

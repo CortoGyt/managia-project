@@ -3,11 +3,11 @@
 import pytest
 from bson import ObjectId
 
-from fastApiProject.app.core.security import hash_password
-from fastApiProject.app.crud.users_crud import UserCRUD
-from fastApiProject.app.models.admin_assignment_model import AdminAssignmentCreate
-from fastApiProject.app.models.users_model import UserCreate
-from fastApiProject.app.services.organisme_service import organisme_service
+from app.core.security import hash_password
+from app.crud.users_crud import UserCRUD
+from app.models.admin_assignment_model import AdminAssignmentCreate
+from app.models.users_model import UserCreate
+from app.services.organisme_service import organisme_service
 
 
 @pytest.mark.integration

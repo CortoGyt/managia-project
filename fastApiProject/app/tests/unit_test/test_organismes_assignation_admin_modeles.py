@@ -3,7 +3,7 @@
 import pytest
 from bson import ObjectId
 
-from fastApiProject.app.models.admin_assignment_model import (
+from app.models.admin_assignment_model import (
     AdminAssignmentCreate,
     AdminAssignmentLink,
     AdminAssignmentNone,

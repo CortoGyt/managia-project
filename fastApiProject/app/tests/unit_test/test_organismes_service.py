@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from fastApiProject.app.models.organismes_model import OrganismeUpdate
-from fastApiProject.app.services.organisme_service import (
+from app.models.organismes_model import OrganismeUpdate
+from app.services.organisme_service import (
     OrganismeService,
     organisme_service,
 )

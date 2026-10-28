@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-module = importlib.import_module("fastApiProject.app.services.preferences_service")
+module = importlib.import_module("app.services.preferences_service")
 service = module.preferences_service
 
 

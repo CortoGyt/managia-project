@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from fastApiProject.app.crud.preferences_crud import preferences_crud
+from app.crud.preferences_crud import preferences_crud
 
 
 @pytest.mark.preferences

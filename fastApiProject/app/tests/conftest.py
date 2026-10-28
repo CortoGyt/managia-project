@@ -51,9 +51,9 @@ if FASTAPI_PROJECT not in sys.path:
     sys.path.insert(0, FASTAPI_PROJECT)
 
 # Utiliser des imports absolus pour la compatibilité
-from fastApiProject.app.connector.connectorBDD import MongoAccess
-from fastApiProject.app.core.logger import get_logger
-from fastApiProject.app.core.security import hash_password
+from app.connector.connectorBDD import MongoAccess
+from app.core.logger import get_logger
+from app.core.security import hash_password
 
 logger = get_logger(__name__)
 
@@ -639,7 +639,7 @@ def client():
     # `with`, le lifespan ne s'exécute jamais et app.state.model_crud n'existe pas, ce qui fait
     # échouer silencieusement le contournement SuperAdmin dans PreferenceMiddleware
     # (_get_all_active_models) avec une AttributeError avalée, retombant sur allowed_models=[].
-    from fastApiProject.main import app
+    from main import app
     with TestClient(app) as test_client:
         yield test_client
 
@@ -668,7 +668,7 @@ def login_tokens(setup_test_users):
     if not setup_test_users:
         return tokens
 
-    from fastApiProject.main import app
+    from main import app
     with TestClient(app) as login_client:
         for role_key, user in setup_test_users.items():
             key = "student" if role_key == "formé" else role_key

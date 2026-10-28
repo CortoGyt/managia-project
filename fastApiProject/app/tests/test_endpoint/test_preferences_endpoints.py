@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from fastApiProject.app.core.cache import cache
+from app.core.cache import cache
 
 
 @pytest.mark.preferences
