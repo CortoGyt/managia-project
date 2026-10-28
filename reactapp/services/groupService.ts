@@ -38,8 +38,8 @@ function transformUserResponse(data: any): User {
   return {
     id: data._id || data.id,
     email: data.email,
-    firstName: data.firstName || '',
-    lastName: data.lastName || '',
+    firstName: data.prenom || '',
+    lastName: data.nom || '',
     organism_id: data.organism_id,
     roles: data.roles || [],
   };
