@@ -62,9 +62,10 @@ CODE_ERREUR_TRANSACTIONS_NON_SUPPORTEES = 20
 class FactureService(ServiceBase):
     """Gestion des brouillons de facture.
 
-    Périmètre : un Admin ne voit et ne modifie que les factures émises par son organisme.
-    Le SuperAdmin voit tout et doit préciser l'organisme émetteur à la création.
-    Une facture hors périmètre est traitée comme introuvable (404) : on ne révèle pas
+    Périmètre : le SuperAdmin voit tout et fait toutes les écritures. Un Admin est destinataire :
+    il ne voit que les documents émis dont son organisme est le client, jamais les brouillons.
+    Les rôles autorisés à écrire sont contrôlés sur les routes (ROLES_ECRITURE_FACTURATION).
+    Un document hors périmètre est traité comme introuvable (404) : on ne révèle pas
     son existence.
 
     Tous les montants sont calculés ici, côté serveur, en centimes entiers.
@@ -107,7 +108,9 @@ class FactureService(ServiceBase):
         facture = self.crud.get_facture(facture_oid, session=session)
         if facture is None:
             raise AppException("Facture introuvable", status.HTTP_404_NOT_FOUND)
-        if perimetre is not None and facture.get("emetteur_id") != perimetre:
+        if perimetre is not None and (
+            facture.get("client_id") != perimetre or facture.get("statut") == StatutFacture.BROUILLON.value
+        ):
             raise AppException("Facture introuvable", status.HTTP_404_NOT_FOUND)
         return facture
 
@@ -119,16 +122,11 @@ class FactureService(ServiceBase):
             raise ValidationException(f"{libelle} introuvable")
         return organisme
 
-    def _determiner_emetteur(self, data: FactureCreate, current_user: UserDisplay) -> str:
-        """Organisme émetteur : celui de l'Admin, ou celui précisé par le SuperAdmin."""
-        perimetre = self._organisme_du_perimetre(current_user)
-        if perimetre is None:
-            if not data.emetteur_id:
-                raise ValidationException("L'organisme émetteur (emetteur_id) est obligatoire")
-            return data.emetteur_id
-        if data.emetteur_id and data.emetteur_id.lower() != perimetre.lower():
-            raise AuthorizationException("Vous ne pouvez pas facturer au nom d'un autre organisme")
-        return perimetre
+    def _determiner_emetteur(self, data: FactureCreate) -> str:
+        """Organisme émetteur : toujours précisé par le SuperAdmin qui crée le brouillon."""
+        if not data.emetteur_id:
+            raise ValidationException("L'organisme émetteur (emetteur_id) est obligatoire")
+        return data.emetteur_id
 
     def _charger_facture_origine(self, facture_id: str, current_user: UserDisplay) -> dict:
         """Charge la facture d'origine d'un avoir : doit être une facture (pas déjà un avoir),
@@ -194,7 +192,7 @@ class FactureService(ServiceBase):
         champs_supplementaires : champs ajoutés tels quels au document, pour les brouillons générés par le
         système (par exemple la facturation mensuelle de la consommation). Jamais fournis par l'API.
         """
-        emetteur_id = self._determiner_emetteur(data, current_user)
+        emetteur_id = self._determiner_emetteur(data)
         emetteur = self._charger_organisme(emetteur_id, "emetteur_id", "Organisme émetteur")
         client = self._charger_organisme(data.client_id, "client_id", "Client")
 
@@ -311,14 +309,18 @@ class FactureService(ServiceBase):
         skip: int = 0,
         limit: int = 50,
     ) -> list:
-        """Liste les factures du périmètre, les plus récentes d'abord.
+        """Liste les documents du périmètre, les plus récents d'abord.
 
+        Un Admin ne reçoit que les documents émis dont son organisme est le client.
         emetteur_id n'a d'effet que pour le SuperAdmin ; il est ignoré pour un Admin.
         """
         requete = {}
         perimetre = self._organisme_du_perimetre(current_user)
         if perimetre is not None:
-            requete["emetteur_id"] = perimetre
+            if statut == StatutFacture.BROUILLON:
+                return []
+            requete["client_id"] = perimetre
+            requete["statut"] = {"$ne": StatutFacture.BROUILLON.value}
         elif emetteur_id:
             requete["emetteur_id"] = emetteur_id.lower()
         if statut is not None:

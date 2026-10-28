@@ -11,8 +11,10 @@ from app.services.facturation_consommation_service import FacturationConsommatio
 from app.services.facture_service import FactureService
 from fastapi import APIRouter, Query, Response, Security, status
 
-# Rôles autorisés sur toute la facturation : unique endroit à modifier pour élargir l'accès
-ROLES_FACTURATION = ("Admin", "SuperAdmin")
+# Rôles autorisés à lire : l'Admin est destinataire (documents émis adressés à son organisme)
+ROLES_LECTURE_FACTURATION = ("Admin", "SuperAdmin")
+# Rôles autorisés à créer, modifier, émettre et supprimer : seule la plateforme émet
+ROLES_ECRITURE_FACTURATION = ("SuperAdmin",)
 
 router = APIRouter()
 facture_service = FactureService()
@@ -22,7 +24,7 @@ facturation_consommation_service = FacturationConsommationService()
 @router.post("/", response_model=FactureDisplay, status_code=201)
 def create_facture_brouillon(
     facture_data: FactureCreate,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Crée un brouillon de facture (sans numéro : le numéro est attribué à l'émission).
@@ -34,7 +36,8 @@ def create_facture_brouillon(
     UNITÉS : montants en centimes, quantités en centièmes (100 = 1), taux en points de base (2000 = 20 %).
     Les totaux sont calculés par le serveur et ne peuvent pas être envoyés.
 
-    ÉMETTEUR : pour un Admin, c'est toujours son organisme. Le SuperAdmin doit préciser emetteur_id.
+    ÉMETTEUR : emetteur_id est obligatoire (organisme au nom duquel la facture est émise).
+    L'écriture est réservée au SuperAdmin : l'Admin est destinataire des factures.
     """
     return facture_service.create_brouillon(facture_data, current_user)
 
@@ -64,7 +67,7 @@ def generer_brouillons_consommation(
 @router.post("/{facture_id}/avoir", response_model=FactureDisplay, status_code=201)
 def creer_avoir(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Crée un brouillon d'avoir à partir d'une facture émise ou payée.
@@ -74,7 +77,7 @@ def creer_avoir(
     des lignes avant émission pour obtenir un avoir partiel, puis
     POST /factures/{avoir_id}/emettre l'émet avec son propre numéro (A-AAAA-001).
 
-    ERREURS : 404 (facture d'origine hors de votre organisme), 409 (la facture d'origine
+    ERREURS : 404 (facture d'origine introuvable), 409 (la facture d'origine
     n'est pas une facture émise ou payée).
     """
     return facture_service.creer_avoir(facture_id, current_user)
@@ -83,7 +86,7 @@ def creer_avoir(
 @router.post("/{facture_id}/emettre", response_model=FactureDisplay)
 def emettre_facture(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Émet un brouillon : attribue le numéro (F-AAAA-001), fige les informations de l'émetteur
@@ -93,7 +96,7 @@ def emettre_facture(
     de paiement, mentions de TVA...), l'erreur 400 les liste toutes en une fois.
     Le brouillon reste inchangé et aucun numéro n'est consommé.
 
-    ERREURS : 404 (hors de votre organisme), 409 (la facture n'est plus un brouillon),
+    ERREURS : 404 (facture introuvable), 409 (la facture n'est plus un brouillon),
     503 (base de données sans transactions).
     """
     return facture_service.emettre(facture_id, current_user)
@@ -102,7 +105,7 @@ def emettre_facture(
 @router.post("/{facture_id}/marquer-payee", response_model=FactureDisplay)
 def marquer_facture_payee(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Marque une facture émise comme payée, avec la date du marquage.
@@ -110,7 +113,7 @@ def marquer_facture_payee(
     Définitif : il n'y a pas de transition retour. Une erreur de marquage se corrige
     manuellement en base, pas via l'API.
 
-    ERREURS : 404 (hors de votre organisme), 409 (ce n'est pas une facture émise :
+    ERREURS : 404 (facture introuvable), 409 (ce n'est pas une facture émise :
     un avoir, un brouillon, une facture déjà payée ou annulée).
     """
     return facture_service.marquer_payee(facture_id, current_user)
@@ -122,10 +125,11 @@ def list_factures(
     emetteur_id: str | None = Query(default=None, pattern=OBJECT_ID_PATTERN),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
 ):
     """
-    Liste les factures du périmètre de l'utilisateur, les plus récentes d'abord.
+    Liste les documents du périmètre de l'utilisateur, les plus récents d'abord.
+    Un Admin ne reçoit que les documents émis dont son organisme est le client (jamais de brouillon).
 
     Paramètres de requête :
     - statut : filtre par statut (optionnel)
@@ -140,16 +144,20 @@ def list_factures(
 @router.get("/{facture_id}", response_model=FactureDisplay)
 def get_facture(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
 ):
-    """Récupère une facture par son ID (404 si elle n'existe pas ou n'appartient pas à votre organisme)."""
+    """
+    Récupère une facture par son ID.
+
+    Un Admin ne voit que les documents émis adressés à son organisme (404 sinon).
+    """
     return facture_service.get_facture(facture_id, current_user)
 
 
 @router.get("/{facture_id}/pdf")
 def telecharger_facture_pdf(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
 ):
     """
     Télécharge le PDF d'une facture.
@@ -157,7 +165,7 @@ def telecharger_facture_pdf(
     - Facture émise : le PDF archivé (généré une seule fois, toujours identique).
     - Brouillon : un PDF filigrané « BROUILLON », sans numéro, généré à la demande.
 
-    ERREURS : 404 (hors de votre organisme), 503 (génération de PDF indisponible sur ce serveur).
+    ERREURS : 404 (introuvable, ou brouillon pour un Admin), 503 (génération de PDF indisponible sur ce serveur).
     """
     octets, nom_fichier = facture_service.get_pdf(facture_id, current_user)
     return Response(
@@ -174,7 +182,7 @@ def telecharger_facture_pdf(
 def update_facture_brouillon(
     facture_id: str,
     facture_update_data: FactureUpdate,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Modifie un brouillon (409 si la facture n'est plus un brouillon).
@@ -188,7 +196,7 @@ def update_facture_brouillon(
 @router.delete("/{facture_id}", status_code=204)
 def delete_facture_brouillon(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_FACTURATION))
+    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """Supprime un brouillon (409 si la facture n'est plus un brouillon)."""
     facture_service.delete_brouillon(facture_id, current_user)
