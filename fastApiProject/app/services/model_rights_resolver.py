@@ -112,17 +112,17 @@ def resolve_model_rights(
     # Étape 1 : récupère uniquement les sessions en cours à cet horodatage (start_time <= timestamp < end_time)
     try:
         all_sessions = list(sessions_col.find({"start_time": {"$lte": timestamp}, "end_time": {"$gt": timestamp}}))
-        logger.info(f"DEBUG : {len(all_sessions)} session(s) en cours récupérée(s)")
+        logger.debug(f"DEBUG : {len(all_sessions)} session(s) en cours récupérée(s)")
     except Exception:
         logger.exception("Erreur lors de la récupération des sessions pour la résolution des droits")
         raise
 
     # Étape 2 : applique la logique pure de chevauchement
     overlapping_sessions = sessions_overlapping_pure(timestamp, all_sessions)
-    logger.info(f"DEBUG : après le filtre de chevauchement : {len(overlapping_sessions)} session(s)")
+    logger.debug(f"DEBUG : après le filtre de chevauchement : {len(overlapping_sessions)} session(s)")
 
     if not overlapping_sessions:
-        logger.info(
+        logger.debug(
             f"Utilisateur {user_id} : aucune session chevauchante à {timestamp}"
         )
         return set()
@@ -132,38 +132,38 @@ def resolve_model_rights(
 
     if user_roles and ("Admin" in user_roles or "SuperAdmin" in user_roles):
         # Cas Admin/SuperAdmin : contourne l'appartenance au groupe, utilise la portée au niveau organisme
-        logger.info(f"DEBUG : chemin Admin/SuperAdmin pour l'utilisateur {user_id}")
+        logger.debug(f"DEBUG : chemin Admin/SuperAdmin pour l'utilisateur {user_id}")
 
         for session in overlapping_sessions:
             session_org_id = session.get("organization_id")
-            logger.info(f"DEBUG : vérification de l'organisme pour la session {session.get('session_name')}, organization_id={session_org_id}")
+            logger.debug(f"DEBUG : vérification de l'organisme pour la session {session.get('session_name')}, organization_id={session_org_id}")
 
             if "Admin" in user_roles:
                 # Admin : doit correspondre à organization_id (normalisation explicite en chaîne)
                 if str(session_org_id) != str(user_org_id):
-                    logger.info(f"  Admin {user_id} : org_id ne correspond pas (session={session_org_id!s}, utilisateur={user_org_id!s}), ignoré")
+                    logger.debug(f"  Admin {user_id} : org_id ne correspond pas (session={session_org_id!s}, utilisateur={user_org_id!s}), ignoré")
                     continue
-                logger.info(f"  [OK] Admin {user_id} : org_id correspond, ajout de la session")
+                logger.debug(f"  [OK] Admin {user_id} : org_id correspond, ajout de la session")
             else:
                 # SuperAdmin : aucun filtre d'organisme
-                logger.info(f"  [OK] SuperAdmin {user_id} : aucun filtre d'organisme, ajout de la session")
+                logger.debug(f"  [OK] SuperAdmin {user_id} : aucun filtre d'organisme, ajout de la session")
 
             user_accessible_sessions.append(session)
     else:
         # Cas appartenance à un groupe : logique d'origine pour les utilisateurs Formé/Formateur
-        logger.info(f"DEBUG : chemin appartenance à un groupe pour l'utilisateur {user_id}")
+        logger.debug(f"DEBUG : chemin appartenance à un groupe pour l'utilisateur {user_id}")
 
         for session in overlapping_sessions:
             # Le formateur d'une session a ses droits, même s'il n'est pas membre du groupe
             if str(session.get("formateur_id")) == user_id:
-                logger.info(f"  [OK] Utilisateur {user_id} formateur de la session {session.get('session_name')}")
+                logger.debug(f"  [OK] Utilisateur {user_id} formateur de la session {session.get('session_name')}")
                 user_accessible_sessions.append(session)
                 continue
 
             group_id = session.get("group_id")
-            logger.info(f"DEBUG : vérification du groupe pour la session {session.get('session_name')}, group_id={group_id}")
+            logger.debug(f"DEBUG : vérification du groupe pour la session {session.get('session_name')}, group_id={group_id}")
             if not group_id:
-                logger.info("  Aucun group_id, ignoré")
+                logger.debug("  Aucun group_id, ignoré")
                 continue
 
             # Convertit group_id en ObjectId pour la recherche si besoin
@@ -177,24 +177,24 @@ def resolve_model_rights(
                 continue
 
             group = groups_col.find_one({"_id": group_id_obj})
-            logger.info(f"  Groupe trouvé : {group is not None}")
+            logger.debug(f"  Groupe trouvé : {group is not None}")
             if not group:
-                logger.info(f"  Groupe {group_id} introuvable, ignoré")
+                logger.debug(f"  Groupe {group_id} introuvable, ignoré")
                 continue
 
             # Vérifie que l'utilisateur figure dans membres du groupe
             membres = group.get("membres", [])
-            logger.info(f"  Utilisateur {user_id} dans le groupe ? {user_id in membres} (membres : {membres})")
+            logger.debug(f"  Utilisateur {user_id} dans le groupe ? {user_id in membres} (membres : {membres})")
             if user_id not in membres:
-                logger.info(
+                logger.debug(
                     f"  Utilisateur {user_id} absent du groupe {group_id}, ignoré"
                 )
                 continue
 
-            logger.info("  [OK] L'utilisateur EST dans le groupe, ajout de la session")
+            logger.debug("  [OK] L'utilisateur EST dans le groupe, ajout de la session")
             user_accessible_sessions.append(session)
 
-    logger.info(f"DEBUG : après le filtre par rôle : {len(user_accessible_sessions)} session(s)")
+    logger.debug(f"DEBUG : après le filtre par rôle : {len(user_accessible_sessions)} session(s)")
 
     if not user_accessible_sessions:
         logger.debug(
@@ -212,7 +212,7 @@ def resolve_model_rights(
                 f"Utilisateur {user_id} : ajout de {len(model_allocation)} modèle(s) depuis la session {session.get('_id')}"
             )
 
-    logger.info(
+    logger.debug(
         f"Utilisateur {user_id} à {timestamp} : {len(rights_union)} droit(s) de modèle unique(s) résolu(s) "
         f"à partir de {len(user_accessible_sessions)} session(s) chevauchante(s)"
     )

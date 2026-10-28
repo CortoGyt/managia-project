@@ -45,21 +45,21 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
     ]
 
     async def dispatch(self, request: Request, call_next):
-        logger.info(f"[PreferenceMiddleware] Chemin : {request.url.path} | Méthode : {request.method}")
+        logger.debug(f"[PreferenceMiddleware] Chemin : {request.url.path} | Méthode : {request.method}")
 
         # 1. Gère les requêtes préliminaires CORS (preflight) - laisse le middleware CORS de FastAPI s'en occuper
         if request.method == "OPTIONS":
-            logger.info("[OK] Requête préliminaire CORS (OPTIONS) ignorée")
+            logger.debug("[OK] Requête préliminaire CORS (OPTIONS) ignorée")
             return await call_next(request)
 
         # Normalise le chemin pour retirer le préfixe /api avant la correspondance des routes
         normalized_path = self._normalize_path(request.url.path)
-        logger.info(f"Chemin normalisé : {normalized_path}")
+        logger.debug(f"Chemin normalisé : {normalized_path}")
 
         # 2. Ignore les routes de documentation/authentification - elles n'ont pas besoin de contexte d'organisme
         for skip_route in self.SKIP_ROUTES:
             if normalized_path.startswith(skip_route):
-                logger.info(f"[OK] Route {skip_route} ignorée")
+                logger.debug(f"[OK] Route {skip_route} ignorée")
                 return await call_next(request)
 
         # 2. Vérifie si la route nécessite un contexte d'organisme
@@ -67,7 +67,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         for protected_route in self.PROTECTED_ROUTES:
             if normalized_path.startswith(protected_route):
                 requires_org = True
-                logger.info(f"[OK] La route nécessite un contexte d'organisme : {protected_route}")
+                logger.debug(f"[OK] La route nécessite un contexte d'organisme : {protected_route}")
                 break
 
         if requires_org:
@@ -75,20 +75,20 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             email = self._extract_user_email_from_jwt(request)
             if email:
                 roles = get_user_roles_from_email(email)
-                logger.info(f"[AUTH] Email utilisateur : {email}, rôles : {roles}")
+                logger.debug(f"[AUTH] Email utilisateur : {email}, rôles : {roles}")
 
                 if "SuperAdmin" in roles:
-                    logger.info("[OK] SuperAdmin détecté - contournement du contrôle d'organisme, chargement de TOUS les modèles")
+                    logger.debug("[OK] SuperAdmin détecté - contournement du contrôle d'organisme, chargement de TOUS les modèles")
                     request.state.org_id = "superadmin"
                     all_models = self._get_all_active_models(request)
                     request.state.allowed_models = all_models
-                    logger.info(f"[OK] allowed_models du SuperAdmin : {request.state.allowed_models}")
+                    logger.debug(f"[OK] allowed_models du SuperAdmin : {request.state.allowed_models}")
                     response = await call_next(request)
                     return response
 
             # Pas SuperAdmin → org_id requis
             org_id = self._extract_org_id(request)
-            logger.info(f"[INSPECTION] org_id extrait : {org_id}")
+            logger.debug(f"[INSPECTION] org_id extrait : {org_id}")
 
             if not org_id:
                 logger.error(f"[ERREUR] Aucun org_id trouvé pour la route protégée {request.url.path}")
@@ -110,12 +110,12 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
                 # 4. Récupère les modèles autorisés (cache → base de données → valeurs par défaut)
                 allowed_models = await preferences_crud.get_allowed_models_for_org(org_id)
-                logger.info(f"[OK] allowed_models chargés pour {org_id} : {allowed_models}")
+                logger.debug(f"[OK] allowed_models chargés pour {org_id} : {allowed_models}")
 
                 # 5. Ajoute au contexte de la requête
                 request.state.org_id = org_id
                 request.state.allowed_models = allowed_models
-                logger.info(f"[OK] Définition de request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
+                logger.debug(f"[OK] Définition de request.state.org_id={org_id}, request.state.allowed_models={allowed_models}")
 
             except Exception:
                 # INTENTIONNEL : capture les erreurs inattendues en dernier recours
@@ -153,7 +153,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
             email = payload.get("sub")
             if email:
-                logger.info(f"  - Email depuis le JWT : {email}")
+                logger.debug(f"  - Email depuis le JWT : {email}")
                 return email
         except JWTError as e:
             logger.warning(f"Échec du décodage du JWT : {str(e)[:50]}")
@@ -174,7 +174,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             for m in models:
                 if m.get("model_id"):
                     all_models.append(m.get("model_id"))
-            logger.info(f"[OK] {len(all_models)} modèles actifs chargés depuis la base pour le SuperAdmin")
+            logger.debug(f"[OK] {len(all_models)} modèles actifs chargés depuis la base pour le SuperAdmin")
             return all_models
         except Exception as e:  # noqa: BLE001
             # INTENTIONNEL : dégradation gracieuse, repli sur [] en cas d'échec de la requête sur les modèles
@@ -203,7 +203,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                 user = user_crud.get_user_by_email(email=email)
                 if user and user.get("organism_id"):
                     org_id = str(user.get("organism_id"))
-                    logger.info(f"  - org_id depuis user.organism_id du JWT : {org_id}")
+                    logger.debug(f"  - org_id depuis user.organism_id du JWT : {org_id}")
                     return org_id
         except Exception as e:  # noqa: BLE001
             # INTENTIONNEL : dégradation gracieuse, repli sur les valeurs de la requête si la recherche échoue
@@ -212,13 +212,13 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         # Compte sans organisme : essaie l'en-tête
         org_id = request.headers.get("X-Organism-ID")
         if org_id:
-            logger.info(f"  - org_id depuis l'en-tête : {org_id}")
+            logger.debug(f"  - org_id depuis l'en-tête : {org_id}")
             return org_id
 
         # Essaie le paramètre de requête
         org_id = request.query_params.get("org_id")
         if org_id:
-            logger.info(f"  - org_id depuis le paramètre de requête : {org_id}")
+            logger.debug(f"  - org_id depuis le paramètre de requête : {org_id}")
             return org_id
 
         # Essaie le chemin de l'URL (/organismes/{org_id}/...)
@@ -226,7 +226,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         match = re.match(r"^/organismes/([^/]+)", normalized_path)
         if match:
             org_id = match.group(1)
-            logger.info(f"  - org_id depuis le chemin de l'URL : {org_id}")
+            logger.debug(f"  - org_id depuis le chemin de l'URL : {org_id}")
             return org_id
 
         return None

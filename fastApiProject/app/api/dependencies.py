@@ -245,25 +245,25 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         HTTPException: 403 si le modèle n'est pas dans allowed_models ou s'il est désactivé
     """
 
-    logger.info(f"[validate_model_allowed] Validation du modèle : {model_id}")
+    logger.debug(f"[validate_model_allowed] Validation du modèle : {model_id}")
 
     allowed_models = getattr(request.state, "allowed_models", None)
     org_id = getattr(request.state, "org_id", None)
 
-    logger.info(f"  - org_id depuis request.state : {org_id}")
-    logger.info(f"  - allowed_models depuis le middleware : {allowed_models}")
+    logger.debug(f"  - org_id depuis request.state : {org_id}")
+    logger.debug(f"  - allowed_models depuis le middleware : {allowed_models}")
 
     # Si le middleware n'a pas défini allowed_models, utilise les valeurs par défaut de la config ou de la base
     if allowed_models is None:
         logger.warning("[ERREUR] Aucun allowed_models dans request.state, tentative de repli")
         try:
-            logger.info("Tentative de chargement des modèles depuis le fichier de configuration...")
+            logger.debug("Tentative de chargement des modèles depuis le fichier de configuration...")
             config = load_model_config()
             defaults = []
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
             allowed_models = defaults
-            logger.info(f"{len(allowed_models)} modèle(s) chargé(s) depuis la configuration : {allowed_models}")
+            logger.debug(f"{len(allowed_models)} modèle(s) chargé(s) depuis la configuration : {allowed_models}")
 
             # Si la configuration est vide, essaie aussi la base
             if not allowed_models:
@@ -275,19 +275,19 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             logger.warning(f"Impossible de charger les modèles par défaut depuis la configuration : {e}")
             # Repli : tente de charger tous les modèles actifs depuis MongoDB via le singleton ModelCRUD
             try:
-                logger.info("Tentative de chargement des modèles actifs depuis MongoDB...")
+                logger.debug("Tentative de chargement des modèles actifs depuis MongoDB...")
                 model_crud = request.app.state.model_crud
-                logger.info("Singleton ModelCRUD récupéré, interrogation des modèles actifs...")
+                logger.debug("Singleton ModelCRUD récupéré, interrogation des modèles actifs...")
 
                 # Interroge puis convertit immédiatement en liste
                 models_list = model_crud.list_models()
-                logger.info(f"{len(models_list)} document(s) de modèle actif trouvé(s) en base")
+                logger.debug(f"{len(models_list)} document(s) de modèle actif trouvé(s) en base")
 
                 allowed_models = [m.get("model_id") for m in models_list if m.get("model_id")]
-                logger.info(f"model_ids extraits : {allowed_models}")
+                logger.debug(f"model_ids extraits : {allowed_models}")
 
                 if allowed_models:
-                    logger.info(f"[OK] Utilisation des modèles actifs depuis la base : {allowed_models}")
+                    logger.debug(f"[OK] Utilisation des modèles actifs depuis la base : {allowed_models}")
                 else:
                     logger.error("Aucun modèle actif trouvé en base - allowed_models est vide !")
                     raise HTTPException(
@@ -321,7 +321,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
             detail=f"Le modèle '{model_id}' est désactivé",
         )
 
-    logger.info(f"[OK] [validate_model_allowed] Le modèle '{model_id}' EST autorisé")
+    logger.debug(f"[OK] [validate_model_allowed] Le modèle '{model_id}' EST autorisé")
 
 
 # ============================================================================
