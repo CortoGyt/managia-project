@@ -1,51 +1,27 @@
 
 from app.api.dependencies import get_current_superadmin
 from app.core.audit import AuditAction, AuditResult, build_audit_log
-from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.models.admin_assignment_model import (
     AdminAssignmentCreate,
     AdminAssignmentLink,
-    AdminAssignmentNone,
     AdminDisplay,
 )
 from app.models.group_model import GroupCreate, GroupDisplay
-from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
 from app.models.organismes_model import OrganismeCreate, OrganismeUpdate
 from app.models.users_model import UserDisplay
 from app.services.group_service import GroupService
 from app.services.organisme_service import organisme_service
-from app.services.preferences_service import preferences_service
 from app.services.user_service import UserService
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException
-from pymongo.errors import PyMongoError
 
 router = APIRouter()
 
 logger = get_logger(__name__)
 user_service = UserService()
 group_service = GroupService()
-
-async def _annuler_creation_organisme(org_id: str):
-    """Annule une création d'organisme restée à moitié faite : supprime l'organisme, puis ses préférences par défaut.
-
-    Chaque étape est tentée même si la précédente échoue ; un échec d'annulation est journalisé
-    sans masquer l'erreur d'origine.
-    """
-    try:
-        organisme_service.delete_organisme(org_id)
-        logger.warning(f"Organisme {org_id} annulé après l'échec de sa création")
-    except (HTTPException, PyMongoError):
-        logger.error(f"Échec de l'annulation pour l'organisme {org_id}")
-
-    try:
-        await preferences_service.delete_org_preferences(org_id)
-        logger.warning(f"Préférences annulées pour l'organisme {org_id}")
-    except PyMongoError:
-        logger.error(f"Échec de l'annulation des préférences pour l'organisme {org_id}")
-
 
 @router.post("/", response_model=dict, status_code=201)
 async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
@@ -67,99 +43,10 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
     Raises:
         HTTPException: Si la validation échoue ou en cas d'erreur de base de données
     """
-    created_org_id = None
+    admin_assignment = org_create.admin_assignment
     try:
-        # Valide l'assignation d'admin avant de créer l'organisme, pour éviter une création partielle.
-        admin_assignment = org_create.admin_assignment
-        if isinstance(admin_assignment, AdminAssignmentCreate):
-            admin_assignment.validate_password_strength()
-            try:
-                organisme_service.users_crud.get_user_by_email(admin_assignment.email)
-                raise ValueError("Un compte avec cet email d'administrateur existe déjà")
-            except ResourceNotFoundException:
-                pass
-
-        elif isinstance(admin_assignment, AdminAssignmentLink):
-            candidate_admin = organisme_service.users_crud.get_user(admin_assignment.admin_user_id)
-            if not candidate_admin:
-                raise ValueError(f"Administrateur introuvable : {admin_assignment.admin_user_id}")
-
-            candidate_roles = candidate_admin.get("roles", [])
-            has_admin_role = "Admin" in candidate_roles or "SuperAdmin" in candidate_roles
-            if not has_admin_role:
-                raise ValueError(
-                    f"L'utilisateur {admin_assignment.admin_user_id} n'a pas le rôle Admin ou SuperAdmin"
-                )
-
-        # Extrait les données de l'organisme (hors admin_assignment)
-        org_data = {
-            "nom": org_create.nom,
-            "adresse": org_create.adresse,
-            "ville": org_create.ville,
-            "code_postal": org_create.code_postal,
-            "contact": org_create.contact,
-            "org_code": org_create.org_code
-        }
-
-        # Copie les champs infos légales du modèle de requête si présents et non None
-        for champ in CHAMPS_INFOS_LEGALES:
-            valeur = getattr(org_create, champ, None)
-            if valeur is not None:
-                org_data[champ] = valeur
-
-        result = organisme_service.create_organisme(org_data)
-        org_id = result.get("_id")
-        created_org_id = org_id
-
-        # Crée les préférences par défaut pour le nouvel organisme
-        try:
-            await preferences_service.create_default_preferences(org_id)
-            logger.info(f"Préférences par défaut créées pour l'organisme {org_id}")
-        except HTTPException:
-            # Best-effort : journalise mais n'échoue pas la création de l'organisme si les préférences échouent
-            logger.warning(f"Échec de la création des préférences par défaut pour l'organisme {org_id}")
-
-        # Traite l'assignation d'admin si elle est fournie
-        if admin_assignment:
-
-            if isinstance(admin_assignment, AdminAssignmentLink):
-                result = organisme_service._link_existing_admin(org_id, admin_assignment.admin_user_id)
-                logger.info(f"Organisme {org_id} créé avec l'administrateur lié {admin_assignment.admin_user_id}")
-
-            elif isinstance(admin_assignment, AdminAssignmentCreate):
-                result = organisme_service._create_and_link_new_admin(org_id, admin_assignment)
-                logger.info(f"Organisme {org_id} créé avec le nouvel administrateur {admin_assignment.email}")
-                # Mail d'activation (simulé si MAIL_ENABLED est désactivé) ; dans ce cas le lien est
-                # renvoyé au SuperAdmin dans `activation_path` pour qu'il le transmette à l'admin.
-                activation_extra = user_service.send_activation_email(admin_assignment.email)
-                if activation_extra:
-                    result = {**result, **activation_extra}
-
-            elif isinstance(admin_assignment, AdminAssignmentNone):
-                logger.info(f"Organisme {org_id} créé sans assignation d'admin")
-
-        # Journal d'audit pour la création réussie
-        admin_mode = "none"
-        if isinstance(admin_assignment, AdminAssignmentLink):
-            admin_mode = "link_existing"
-        elif isinstance(admin_assignment, AdminAssignmentCreate):
-            admin_mode = "create_new"
-
-        audit_msg = build_audit_log(
-            action=AuditAction.ORGANISME_CREATE,
-            actor_email=user.email,
-            target=org_create.nom,
-            org_id=org_id,
-            details={"admin_mode": admin_mode},
-            result=AuditResult.SUCCESS
-        )
-        logger.info(audit_msg)
-        return result
-
+        result = await organisme_service.creer_organisme_complet(org_create)
     except ValueError as e:
-        if created_org_id:
-            await _annuler_creation_organisme(created_org_id)
-
         audit_msg = build_audit_log(
             action=AuditAction.ORGANISME_CREATE,
             actor_email=user.email,
@@ -171,11 +58,28 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
 
         logger.error(f"Erreur de validation lors de la création de l'organisme : {e}")
         raise HTTPException(status_code=400, detail=str(e))
-    except (HTTPException, PyMongoError):
-        # Échec après la création de l'organisme (affectation de l'admin) : on annule, puis l'erreur d'origine remonte
-        if created_org_id:
-            await _annuler_creation_organisme(created_org_id)
-        raise
+
+    admin_mode = "none"
+    if isinstance(admin_assignment, AdminAssignmentLink):
+        admin_mode = "link_existing"
+    elif isinstance(admin_assignment, AdminAssignmentCreate):
+        admin_mode = "create_new"
+        # Mail d'activation (simulé si MAIL_ENABLED est désactivé) ; dans ce cas le lien est
+        # renvoyé au SuperAdmin dans `activation_path` pour qu'il le transmette à l'admin.
+        activation_extra = user_service.send_activation_email(admin_assignment.email)
+        if activation_extra:
+            result = {**result, **activation_extra}
+
+    audit_msg = build_audit_log(
+        action=AuditAction.ORGANISME_CREATE,
+        actor_email=user.email,
+        target=org_create.nom,
+        org_id=result.get("_id"),
+        details={"admin_mode": admin_mode},
+        result=AuditResult.SUCCESS
+    )
+    logger.info(audit_msg)
+    return result
 
 
 @router.get("/", response_model=list[dict])

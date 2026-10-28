@@ -4,14 +4,17 @@ Gère la logique métier et la validation pour la gestion des organismes.
 """
 
 
+from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.facture_crud import FactureCRUD
 from app.crud.organismes_crud import OrganismeCRUD
 from app.crud.users_crud import UserCRUD
-from app.models.admin_assignment_model import AdminAssignmentCreate
-from app.models.organismes_model import OrganismeUpdate
+from app.models.admin_assignment_model import AdminAssignmentCreate, AdminAssignmentLink
+from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
+from app.models.organismes_model import OrganismeCreate, OrganismeUpdate
 from app.models.users_model import UserCreate
 from app.services.base import ServiceBase
+from app.services.preferences_service import preferences_service
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
@@ -29,7 +32,7 @@ class OrganismeService(ServiceBase):
 
     def create_organisme(self, org_data: dict) -> dict:
         """
-        Crée un nouvel organisme et initialise ses préférences par défaut.
+        Crée un nouvel organisme en base, sans préférences ni administrateur (voir creer_organisme_complet).
 
         Args:
             org_data: Dict des champs de l'organisme (nom, adresse, ville, code_postal, contact)
@@ -42,21 +45,7 @@ class OrganismeService(ServiceBase):
             HTTPException: Si l'opération en base échoue
         """
         try:
-            # Crée l'organisme en base
-            result = self.crud.create_organisme(org_data)
-
-            # Crée automatiquement les préférences par défaut du nouvel organisme
-            try:
-                org_id = result.get("_id")
-                if org_id:
-                    # Note : la création asynchrone des préférences est gérée au niveau de l'endpoint
-                    logger.debug(f"Organisme créé : {org_id}, les préférences seront créées par l'endpoint")
-            except (PyMongoError, HTTPException):
-                raise
-            except (TypeError, AttributeError, KeyError) as e:
-                logger.warning(f"Erreur lors du traitement de la création de l'organisme {result.get('_id')} : {e}")
-
-            return result
+            return self.crud.create_organisme(org_data)
         except HTTPException:
             raise
         except DuplicateKeyError:
@@ -68,6 +57,106 @@ class OrganismeService(ServiceBase):
         except PyMongoError:
             logger.exception("Erreur lors de la création de l'organisme")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
+
+    async def creer_organisme_complet(self, org_create: OrganismeCreate) -> dict:
+        """
+        Crée un organisme avec ses préférences par défaut et l'assignation d'admin demandée.
+
+        L'assignation d'admin est validée avant toute écriture. Si une étape échoue après la création
+        de l'organisme, la création est annulée (organisme puis préférences) et l'erreur d'origine remonte.
+        L'envoi du mail d'activation reste à la charge de l'appelant.
+
+        Args:
+            org_create: Données de l'organisme, avec admin_assignment optionnel (link_existing, create_new, none)
+
+        Returns:
+            dict: Organisme créé, avec les liens d'administrateur
+
+        Raises:
+            ValueError: Si l'assignation d'admin est invalide
+            HTTPException: Si une opération échoue (409 sur code d'organisme en doublon, 500 sur erreur de base)
+        """
+        # Valide l'assignation d'admin avant de créer l'organisme, pour éviter une création partielle.
+        admin_assignment = org_create.admin_assignment
+        if isinstance(admin_assignment, AdminAssignmentCreate):
+            admin_assignment.validate_password_strength()
+            try:
+                self.users_crud.get_user_by_email(admin_assignment.email)
+                raise ValueError("Un compte avec cet email d'administrateur existe déjà")
+            except ResourceNotFoundException:
+                pass
+
+        elif isinstance(admin_assignment, AdminAssignmentLink):
+            candidate_admin = self.users_crud.get_user(admin_assignment.admin_user_id)
+            if not candidate_admin:
+                raise ValueError(f"Administrateur introuvable : {admin_assignment.admin_user_id}")
+
+            candidate_roles = candidate_admin.get("roles", [])
+            has_admin_role = "Admin" in candidate_roles or "SuperAdmin" in candidate_roles
+            if not has_admin_role:
+                raise ValueError(
+                    f"L'utilisateur {admin_assignment.admin_user_id} n'a pas le rôle Admin ou SuperAdmin"
+                )
+
+        # Extrait les données de l'organisme (hors admin_assignment)
+        org_data = {
+            "nom": org_create.nom,
+            "adresse": org_create.adresse,
+            "ville": org_create.ville,
+            "code_postal": org_create.code_postal,
+            "contact": org_create.contact,
+            "org_code": org_create.org_code
+        }
+
+        # Copie les champs infos légales du modèle de requête si présents et non None
+        for champ in CHAMPS_INFOS_LEGALES:
+            valeur = getattr(org_create, champ, None)
+            if valeur is not None:
+                org_data[champ] = valeur
+
+        result = self.create_organisme(org_data)
+        org_id = result.get("_id")
+
+        try:
+            # Crée les préférences par défaut pour le nouvel organisme
+            try:
+                await preferences_service.create_default_preferences(org_id)
+                logger.info(f"Préférences par défaut créées pour l'organisme {org_id}")
+            except HTTPException:
+                #journalise mais n'échoue pas la création de l'organisme si les préférences échouent
+                logger.warning(f"Échec de la création des préférences par défaut pour l'organisme {org_id}")
+
+            if isinstance(admin_assignment, AdminAssignmentLink):
+                result = self._link_existing_admin(org_id, admin_assignment.admin_user_id)
+                logger.info(f"Organisme {org_id} créé avec l'administrateur lié {admin_assignment.admin_user_id}")
+
+            elif isinstance(admin_assignment, AdminAssignmentCreate):
+                result = self._create_and_link_new_admin(org_id, admin_assignment)
+                logger.info(f"Organisme {org_id} créé avec le nouvel administrateur {admin_assignment.email}")
+
+            return result
+        except (ValueError, HTTPException, PyMongoError):
+            # Échec après la création de l'organisme : on annule, puis l'erreur d'origine remonte
+            await self._annuler_creation_organisme(org_id)
+            raise
+
+    async def _annuler_creation_organisme(self, org_id: str):
+        """Annule une création d'organisme restée à moitié faite : supprime l'organisme, puis ses préférences par défaut.
+
+        Chaque étape est tentée même si la précédente échoue ; un échec d'annulation est journalisé
+        sans masquer l'erreur d'origine.
+        """
+        try:
+            self.delete_organisme(org_id)
+            logger.warning(f"Organisme {org_id} annulé après l'échec de sa création")
+        except (HTTPException, PyMongoError):
+            logger.error(f"Échec de l'annulation pour l'organisme {org_id}")
+
+        try:
+            await preferences_service.delete_org_preferences(org_id)
+            logger.warning(f"Préférences annulées pour l'organisme {org_id}")
+        except PyMongoError:
+            logger.error(f"Échec de l'annulation des préférences pour l'organisme {org_id}")
 
     def get_organisme(self, org_id: str) -> dict | None:
         """
