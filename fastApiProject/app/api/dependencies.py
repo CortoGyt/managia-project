@@ -350,14 +350,14 @@ async def validate_model_rights(
     """
     # Étape 1 : vérifie le rôle - contournement Admin/SuperAdmin
     if "Admin" in current_user.roles or "SuperAdmin" in current_user.roles:
-        logger.info(
+        logger.debug(
             f"[validate_model_rights] Utilisateur {current_user.email} est Admin/SuperAdmin, "
             f"contournement de la vérification d'allocation pour le modèle '{model_id}'"
         )
         return  # ← CONTOURNEMENT POUR ADMIN/SUPERADMIN
 
     # Étape 2 : pour Formé/Formateur, résout les droits à l'instant présent
-    logger.info(
+    logger.debug(
         f"[validate_model_rights] Utilisateur {current_user.email} est Formé/Formateur, "
         f"vérification de l'allocation de session pour le modèle '{model_id}'"
     )
@@ -389,7 +389,7 @@ async def validate_model_rights(
                        f"Modèles disponibles: {available_str}"
             )
 
-        logger.info(
+        logger.debug(
             f"[validate_model_rights] Le modèle '{model_id}' EST dans les droits résolus de l'utilisateur"
         )
 
