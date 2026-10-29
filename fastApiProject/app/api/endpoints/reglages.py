@@ -1,4 +1,4 @@
-from app.api.dependencies import require_roles
+from app.api.dependencies import ensure_org_access, require_roles
 from app.core.logger import get_logger
 from app.models.facturation_consommation_model import ReglageFacturationUpdate
 from app.models.reglages_model import ReglagesGlobauxUpdate, ReglagesOrganismeUpdate
@@ -15,13 +15,6 @@ service = ReglagesService()
 budget = BudgetService()
 organismes = OrganismeService()
 facturation = FacturationConsommationService()
-
-
-def _verifier_acces_organisme(org_id: str, utilisateur: UserDisplay) -> None:
-    if "SuperAdmin" in utilisateur.roles:
-        return
-    if getattr(utilisateur, "organism_id", None) != org_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé pour cet organisme")
 
 
 @router.get("")
@@ -60,7 +53,7 @@ async def lire_reglages_organisme(
     utilisateur: UserDisplay = Depends(require_roles("SuperAdmin", "Admin")),
 ):
     """Surcharges de l'organisme et valeurs réellement appliquées. Un Admin ne lit que son organisme."""
-    _verifier_acces_organisme(org_id, utilisateur)
+    ensure_org_access(org_id, utilisateur)
     return {
         "surcharges": service.get_surcharges(org_id),
         "effectifs": service.get_effectifs(org_id),
@@ -104,7 +97,7 @@ async def lire_consommation_organisme(
     utilisateur: UserDisplay = Depends(require_roles("SuperAdmin", "Admin")),
 ):
     """Situation du mois d'un organisme. Un Admin ne lit que son organisme."""
-    _verifier_acces_organisme(org_id, utilisateur)
+    ensure_org_access(org_id, utilisateur)
     if not service.crud.organisme_existe(org_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisme introuvable")
     return {"surcharges": service.get_surcharges(org_id), **budget.situation_organisme(org_id)}

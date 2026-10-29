@@ -192,6 +192,29 @@ def check_user_role(current_user: UserDisplay, required_roles: list[str]):
     if not has_role:
         raise HTTPException(status_code=403, detail="Accès refusé : permissions insuffisantes")
 
+
+def ensure_org_access(org_id: str, current_user: UserDisplay) -> None:
+    """
+    Vérifie qu'un Admin/Formateur/Formé n'accède qu'aux données de son propre organisme.
+    Un SuperAdmin n'a aucune restriction.
+
+    Utilisée par les endpoints /preferences et /reglages/organismes (auparavant dupliquée
+    mot pour mot dans ces deux fichiers sous deux noms différents, constat M2 de l'audit
+    du 29/10/2026).
+
+    Args:
+        org_id: ID de l'organisme demandé
+        current_user: Utilisateur authentifié
+
+    Raises:
+        HTTPException: 403 si l'utilisateur n'a pas accès à cet organisme
+    """
+    if "SuperAdmin" in current_user.roles:
+        return
+    if getattr(current_user, "organism_id", None) != org_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé pour cet organisme")
+
+
 def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)):
     """
     Vérifie que l'utilisateur est superadmin.
