@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { useUser } from "@/components/user/UserContext";
-import { peutAcceder } from "@/lib/roles";
 import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save, KeyRound } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
@@ -371,13 +369,8 @@ const UsersManagementContent: React.FC = () => {
     setIsCreating(true);
   };
 
-  const routeur = useRouter();
-  const roleAutorise = peutAcceder(currentUser?.roles, "/users");
-  useEffect(() => {
-    if (currentUser && !roleAutorise) routeur.replace("/dashboard");
-  }, [currentUser, roleAutorise, routeur]);
-
-  if (!currentUser || !roleAutorise) {
+  // Garde de rôle : déplacée dans page.tsx (B3), le composant suppose currentUser déjà autorisé
+  if (!currentUser) {
     return null;
   }
 
