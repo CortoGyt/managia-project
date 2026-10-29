@@ -11,7 +11,7 @@
  * - Authentification par cookie HttpOnly (credentials: include)
  */
 
-import { Group, User, GroupMember, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
+import { Group, User, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api';
 const GROUPS_URL = `${API_BASE_URL}/groups`;
@@ -66,7 +66,7 @@ async function handleApiError(response: Response): Promise<never> {
  * OBJET DU SERVICE DE GROUPES
  * Modèle de module : export const groupService = { méthodes }
  */
-const groupServiceBase = {
+export const groupService = {
   /**
    * LISTE : récupère tous les groupes, avec un filtre facultatif par organisme
    */
@@ -200,83 +200,3 @@ const groupServiceBase = {
     return Array.isArray(data) ? data.map(transformUserResponse) : [];
   },
 };
-
-/**
- * INTERFACE DES ENVELOPPES HÉRITÉES
- * Définit les types des méthodes héritées, conservées pour la compatibilité
- * Garantit que le code des phases 2 et suivantes qui appelle les nouvelles méthodes reste entièrement typé
- */
-interface LegacyWrappers {
-  getAllGroups: (orgId?: string) => Promise<GroupResponse[]>;
-  getGroup: (groupId: string) => Promise<GroupResponse>;
-  createGroup: (payload: CreateGroupPayload) => Promise<GroupResponse>;
-  updateGroup: (groupId: string, payload: UpdateGroupPayload) => Promise<GroupResponse>;
-  deleteGroup: (groupId: string) => Promise<void>;
-  listMembersWithDetails: (groupId: string) => Promise<GroupMember[]>;
-}
-
-// Ajoute les méthodes d'enveloppe héritées
-const legacyWrappers: LegacyWrappers = {
-  getAllGroups: async (orgId?: string): Promise<GroupResponse[]> => {
-    const groups = await groupServiceBase.list(orgId);
-    return groups.map(g => ({
-      _id: g.id,
-      name: g.name,
-      organism_id: g.organism_id,
-      membres: g.membres,
-      created_at: g.created_at,
-      updated_at: g.updated_at
-    }));
-  },
-  getGroup: async (groupId: string): Promise<GroupResponse> => {
-    const group = await groupServiceBase.get(groupId);
-    return {
-      _id: group.id,
-      name: group.name,
-      organism_id: group.organism_id,
-      membres: group.membres,
-      created_at: group.created_at,
-      updated_at: group.updated_at
-    };
-  },
-  createGroup: async (payload: CreateGroupPayload): Promise<GroupResponse> => {
-    const group = await groupServiceBase.create(payload);
-    return {
-      _id: group.id,
-      name: group.name,
-      organism_id: group.organism_id,
-      membres: group.membres,
-      created_at: group.created_at,
-      updated_at: group.updated_at
-    };
-  },
-  updateGroup: async (groupId: string, payload: UpdateGroupPayload): Promise<GroupResponse> => {
-    const group = await groupServiceBase.update(groupId, payload);
-    return {
-      _id: group.id,
-      name: group.name,
-      organism_id: group.organism_id,
-      membres: group.membres,
-      created_at: group.created_at,
-      updated_at: group.updated_at
-    };
-  },
-  deleteGroup: (groupId: string) => groupServiceBase.delete(groupId),
-  listMembersWithDetails: (groupId: string) =>
-    groupServiceBase.listMembers(groupId).then(ids =>
-      ids.map(id => ({ id, email: '', name: '', roles: [] }))
-    ),
-};
-
-export const groupService = { ...groupServiceBase, ...legacyWrappers };
-
-
-
-interface GroupResponse {
-  _id: string;
-  name: string;
-  organism_id: string;
-  membres: string[];
-  created_at?: string;
-  updated_at?: string;
-}
