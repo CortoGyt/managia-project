@@ -530,34 +530,47 @@ class UserService(ServiceBase):
 
         raise HTTPException(status_code=403, detail=f"Non autorisé à {action} des utilisateurs")
 
-    def activation_extra(self, email: str) -> dict:
+    def activation_extra(self, email: str, token: str | None = None) -> dict:
         """Champ à ajouter à la réponse API destinée à la personne qui gère l'utilisateur.
 
         Quand l'envoi de mail est désactivé (MAIL_ENABLED), personne ne reçoit le lien d'activation :
         on le renvoie donc à l'appelant (déjà autorisé à gérer cet utilisateur) pour qu'il le transmette.
         Quand le mail est activé, le lien part uniquement par mail et rien n'est renvoyé.
+
+        `token` : réutilise un token déjà généré (ex. celui envoyé par mail dans la même opération)
+        plutôt que d'en émettre un second. Si absent, un nouveau token est généré ici.
         """
         if is_mail_enabled():
             return {}
-        return {"activation_path": build_activation_path(email)}
+        return {"activation_path": build_activation_path(email, token=token)}
 
     def send_activation_email(self, email: str) -> dict:
-        """Envoie le mail d'activation (simulé si MAIL_ENABLED est désactivé) et renvoie activation_extra."""
-        self.send_password_reset_email(email)
-        return self.activation_extra(email)
+        """Envoie le mail d'activation (simulé si MAIL_ENABLED est désactivé) et renvoie activation_extra.
 
-    def send_password_reset_email(self, email: str) -> bool:
+        Un seul token est généré pour cette opération, réutilisé pour le mail et pour le lien
+        éventuellement renvoyé à l'appelant (évite deux tokens valides distincts pour la même activation).
+        """
+        token = self._build_activation_token(email)
+        self.send_password_reset_email(email, token=token)
+        return self.activation_extra(email, token=token)
+
+    def _build_activation_token(self, email: str) -> str:
+        return create_session_token(
+            email=email,
+            session_name="password_reset",
+            expires_delta=timedelta(days=1),
+        )
+
+    def send_password_reset_email(self, email: str, token: str | None = None) -> bool:
         """Envoie un email de configuration/réinitialisation du mot de passe via le mailer configuré.
 
         Renvoie True si l'envoi a réussi, False sinon. L'échec est journalisé, jamais levé : il ne doit pas bloquer l'action appelante.
+
+        `token` : réutilise un token déjà généré au lieu d'en émettre un nouveau (voir `send_activation_email`).
         """
 
         try:
-            session_token = create_session_token(
-                email=email,
-                session_name="password_reset",
-                expires_delta=timedelta(days=1),
-            )
+            session_token = token or self._build_activation_token(email)
             frontend = self.frontend_base.rstrip("/")
             reset_link = f"{frontend}/sign-up?session_token={session_token}"
 
@@ -632,8 +645,9 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=400, detail="L'utilisateur existe déjà")
 
         new_user = self.crud.create_user(user_data)
-        if not user_data.password:
-            self.send_password_reset_email(user_data.email)
+        # B2 : l'envoi du mail d'activation (si pertinent) est laissé à l'appelant via
+        # send_activation_email, pour qu'un seul token soit généré pour le mail ET le
+        # lien éventuellement renvoyé à l'admin (cf. endpoint /management/create).
         return self._format_user(new_user)
 
     def managed_update_user(self, current_user_email: str, user_email: str, user_data: UserUpdate) -> UserDisplay:

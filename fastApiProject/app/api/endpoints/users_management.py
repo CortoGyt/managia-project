@@ -95,8 +95,10 @@ async def create_managed_user(
         )
         logger.info(audit_msg)
         content = serialize_user_response(user)
-        # Mail désactivé : renvoie le lien d'activation à l'admin (sinon `activation_path` est absent)
-        content.update(user_service.activation_extra(user_data.email))
+        if not user_data.password:
+            # Un seul token généré pour le mail et pour le lien éventuellement renvoyé à l'admin
+            # (si mail désactivé, sinon `activation_path` est absent).
+            content.update(user_service.send_activation_email(user_data.email))
         return JSONResponse(content=content, status_code=status.HTTP_201_CREATED)
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
