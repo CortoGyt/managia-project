@@ -1,64 +1,76 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useOrgPreferences } from "@/hooks/useOrgPreferences";
 import { useUser } from "@/components/user/UserContext";
 import { useGroups } from "@/hooks/useGroups";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { localDatetimeInputToISOString, isSessionActuallyOver } from "@/lib/utils";
+import {
+  formatDateTime,
+  isoStringToLocalDatetimeInputValue,
+  isSessionActuallyOver,
+  localDatetimeInputToISOString,
+} from "@/lib/utils";
 
 interface Organization {
   _id: string;
-  name?: string;
-  nom?: string;
+  name: string;
 }
 
 interface ModelOption {
   id: string;
   name: string;
-  model_type?: string;
 }
 
-interface OrgPreference {
-  organism_id: string;
-  allowed_models: string[];
-}
-
-const formatDateTime = (dateTimeString: string | number | Date) => {
-  const options = {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  };
-  const date = new Date(dateTimeString);
-  return date.toLocaleString('fr-FR');
+const FORMULAIRE_CREATION_VIDE = {
+  session_name: '',
+  description: '',
+  formateur_id: '',
+  group_id: '',
+  start_time: '',
+  end_time: '',
 };
 
-const SuperAdminSessionsManagement: React.FC = () => {
+/**
+ * Gestion des sessions (création, modification, suppression) pour le SuperAdmin et l'Admin.
+ *
+ * L'Admin gère l'organisme auquel il appartient ; le SuperAdmin choisit l'organisme dans un sélecteur.
+ * Tout le reste est identique : `orgId` est l'organisme dont on gère les sessions.
+ */
+const SessionsManagement: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
   const [formaturs, setFormaturs] = useState<any[]>([]);
+  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
+  const [selectedModelsForCreate, setSelectedModelsForCreate] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<Session | null>(null);
   const [isEditSheetOpen, setIsEditSheetOpen] = useState(false);
-  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
-  const [selectedModelsForCreate, setSelectedModelsForCreate] = useState<string[]>([]);
-  const [orgAllowedModels, setOrgAllowedModels] = useState<string[]>([]);
-  const [orgPreferencesLoading, setOrgPreferencesLoading] = useState(false);
+  const [createForm, setCreateForm] = useState(FORMULAIRE_CREATION_VIDE);
+  const [editForm, setEditForm] = useState({
+    description: '',
+    start_time: '',
+    end_time: '',
+    status: '',
+  });
 
   const authFetch = useAuthFetch();
   const { user } = useUser();
-  const { groups } = useGroups(selectedOrgId || undefined);
 
-  const isSuperAdmin = user?.roles?.includes('SuperAdmin');
+  const isSuperAdmin = !!user?.roles?.includes('SuperAdmin');
+  const isAdmin = !!user?.roles?.includes('Admin');
+  const orgId: string | undefined = (isSuperAdmin ? selectedOrgId : user?.organism_id) || undefined;
+
+  const { groups } = useGroups(orgId);
+  const { allowedModels: orgAllowedModels, isLoading: orgPreferencesLoading } = useOrgPreferences(orgId);
+  const modelesAutorises = availableModels.filter((model) => orgAllowedModels.includes(model.id));
 
   // Récupère tous les modèles IA actifs (global, exécuté une seule fois)
   useEffect(() => {
@@ -72,7 +84,6 @@ const SuperAdminSessionsManagement: React.FC = () => {
           const models = result.data.map((m: any) => ({
             id: m.model_id,
             name: m.display_name || m.model_name || m.name,
-            model_type: m.type
           }));
           setAvailableModels(models);
         }
@@ -84,43 +95,24 @@ const SuperAdminSessionsManagement: React.FC = () => {
     fetchModels();
   }, [authFetch]);
 
-  // État du formulaire de création
-  const [createForm, setCreateForm] = useState({
-    session_name: '',
-    description: '',
-    formateur_id: '',
-    group_id: '',
-    organization_id: '',
-    start_time: '',
-    end_time: '',
-  });
-
-  // État du formulaire d'édition
-  const [editForm, setEditForm] = useState({
-    description: '',
-    start_time: '',
-    end_time: '',
-    status: '',
-  });
-
-  // Récupère les organismes
+  // Récupère les organismes (le sélecteur est réservé au SuperAdmin)
   useEffect(() => {
     if (!isSuperAdmin) return;
 
     const fetchOrgs = async () => {
       try {
-        const result = await authFetch<Organization[]>(
+        const result = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          const mappedOrgs = result.data.map((org: any) => ({
-            ...org,
-            name: org.nom || org.name || 'Sans nom'
+          const orgs = result.data.map((org: any) => ({
+            _id: org._id,
+            name: org.nom || org.name || 'Sans nom',
           }));
-          setOrganizations(mappedOrgs);
-          if (mappedOrgs.length > 0 && !selectedOrgId) {
-            setSelectedOrgId(mappedOrgs[0]._id);
+          setOrganizations(orgs);
+          if (orgs.length > 0) {
+            setSelectedOrgId((prev) => prev || orgs[0]._id);
           }
         }
       } catch (err) {
@@ -129,54 +121,25 @@ const SuperAdminSessionsManagement: React.FC = () => {
     };
 
     fetchOrgs();
-  }, [isSuperAdmin, authFetch, selectedOrgId]);
+  }, [isSuperAdmin, authFetch]);
 
-  // Récupère les préférences de l'organisme et filtre les modèles quand selectedOrgId change
+  // Retire les modèles sélectionnés qui ne sont plus autorisés pour l'organisme
   useEffect(() => {
-    if (!selectedOrgId) {
-      setOrgAllowedModels([]);
-      setSelectedModelsForCreate([]);
+    setSelectedModelsForCreate((prev) =>
+      prev.filter((modelId) => orgAllowedModels.includes(modelId))
+    );
+  }, [orgAllowedModels]);
+
+  // Récupère les formateurs de l'organisme (un Admin ne peut de toute façon obtenir que les siens)
+  useEffect(() => {
+    if (!orgId) {
+      setFormaturs([]);
       return;
     }
 
-    const fetchOrgPreferences = async () => {
-      try {
-        setOrgPreferencesLoading(true);
-        const result = await authFetch<OrgPreference>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${selectedOrgId}/preferences`,
-          { method: 'GET' }
-        );
-        if (result.success && result.data && result.data.allowed_models) {
-          const allowedModels = result.data.allowed_models;
-          setOrgAllowedModels(allowedModels);
-          // Retire les modèles sélectionnés qui ne figurent plus dans la liste autorisée du nouvel organisme
-          setSelectedModelsForCreate((prev) =>
-            prev.filter((modelId) => allowedModels.includes(modelId))
-          );
-        } else {
-          setOrgAllowedModels([]);
-          setSelectedModelsForCreate([]);
-        }
-      } catch (err) {
-        console.error("Échec du chargement des préférences de l'organisme :", err);
-        setOrgAllowedModels([]);
-        setSelectedModelsForCreate([]);
-      } finally {
-        setOrgPreferencesLoading(false);
-      }
-    };
-
-    fetchOrgPreferences();
-  }, [selectedOrgId, authFetch]);
-
-  // Récupère les formateurs de l'organisme sélectionné.
-  // AVANT : appel sans organism_id et sans selectedOrgId dans les dépendances → liste chargée
-  // une seule fois au montage, jamais filtrée par organisme (le backend renvoyait alors tous
-  // les formateurs de toutes les organisations au SuperAdmin).
-  useEffect(() => {
     const fetchFormaturs = async () => {
       try {
-        const params = new URLSearchParams({ organism_id: selectedOrgId });
+        const params = new URLSearchParams({ organism_id: orgId });
         const result = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs?${params.toString()}`,
           { method: 'GET' }
@@ -192,37 +155,37 @@ const SuperAdminSessionsManagement: React.FC = () => {
       }
     };
 
-    if (user && selectedOrgId) {
-      fetchFormaturs();
-    } else {
-      setFormaturs([]);
-    }
-  }, [user, selectedOrgId, authFetch]);
+    fetchFormaturs();
+  }, [orgId, authFetch]);
 
   // Changement d'organisme : on vide le formateur et le groupe déjà choisis dans le formulaire
   // de création, sinon on pourrait créer une session rattachée au nouvel organisme mais avec
   // un formateur/groupe de l'ancien (le backend ne vérifie pas cette cohérence).
   useEffect(() => {
     setCreateForm((prev) => ({ ...prev, formateur_id: '', group_id: '' }));
-  }, [selectedOrgId]);
+  }, [orgId]);
 
-  // Récupère les sessions
+  // Charge les sessions de l'organisme ; renvoie false si la réponse n'est pas valide
+  const chargerSessions = useCallback(async (): Promise<boolean> => {
+    const result = await authFetch<Session[]>(
+      `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
+      { method: 'GET' }
+    );
+    if (result.success && result.data) {
+      setSessions(result.data.filter((s) => s.organization_id === orgId));
+      return true;
+    }
+    return false;
+  }, [authFetch, orgId]);
+
   useEffect(() => {
-    const fetchSessions = async () => {
+    if (!orgId) return;
+
+    const load = async () => {
       try {
         setLoading(true);
         setError(null);
-        const result = await authFetch<Session[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
-          { method: 'GET' }
-        );
-        if (result.success && result.data) {
-          // Filtre selon l'organisme sélectionné
-          const filtered = selectedOrgId
-            ? result.data.filter((s) => s.organization_id === selectedOrgId)
-            : result.data;
-          setSessions(filtered);
-        } else {
+        if (!(await chargerSessions())) {
           setError('Échec du chargement des sessions');
         }
       } catch (err) {
@@ -232,10 +195,8 @@ const SuperAdminSessionsManagement: React.FC = () => {
       }
     };
 
-    if (selectedOrgId && isSuperAdmin) {
-      fetchSessions();
-    }
-  }, [selectedOrgId, isSuperAdmin, authFetch]);
+    load();
+  }, [orgId, chargerSessions]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -261,7 +222,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
         start_time: localDatetimeInputToISOString(createForm.start_time),
         end_time: localDatetimeInputToISOString(createForm.end_time),
         group_id: createForm.group_id,
-        organization_id: selectedOrgId,
+        organization_id: orgId,
         model_allocation: selectedModelsForCreate,
       };
 
@@ -274,29 +235,13 @@ const SuperAdminSessionsManagement: React.FC = () => {
         }
       );
 
-      if (result.success && result.data) {
+      if (result.success) {
         alert('Session créée avec succès');
         setIsCreateSheetOpen(false);
-        setCreateForm({
-          session_name: '',
-          description: '',
-          formateur_id: '',
-          group_id: '',
-          organization_id: '',
-          start_time: '',
-          end_time: '',
-        });
+        setCreateForm(FORMULAIRE_CREATION_VIDE);
         setSelectedModelsForCreate([]);
         setError(null);
-        // Recharge les sessions
-        const refetch = await authFetch<Session[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
-          { method: 'GET' }
-        );
-        if (refetch.success && refetch.data) {
-          const filtered = refetch.data.filter((s) => s.organization_id === selectedOrgId);
-          setSessions(filtered);
-        }
+        await chargerSessions();
       } else {
         setError(result.error || 'Échec de la création de la session');
       }
@@ -309,8 +254,8 @@ const SuperAdminSessionsManagement: React.FC = () => {
     setEditingSession(session);
     setEditForm({
       description: session.description || '',
-      start_time: session.start_time,
-      end_time: session.end_time,
+      start_time: isoStringToLocalDatetimeInputValue(session.start_time),
+      end_time: isoStringToLocalDatetimeInputValue(session.end_time),
       status: session.status || 'En cours',
     });
     setIsEditSheetOpen(true);
@@ -336,8 +281,8 @@ const SuperAdminSessionsManagement: React.FC = () => {
     try {
       const payload = {
         description: editForm.description,
-        start_time: editForm.start_time ? localDatetimeInputToISOString(editForm.start_time) : undefined,
-        end_time: editForm.end_time ? localDatetimeInputToISOString(editForm.end_time) : undefined,
+        start_time: localDatetimeInputToISOString(editForm.start_time),
+        end_time: localDatetimeInputToISOString(editForm.end_time),
         status: editForm.status,
       };
 
@@ -350,20 +295,12 @@ const SuperAdminSessionsManagement: React.FC = () => {
         }
       );
 
-      if (result.success && result.data) {
+      if (result.success) {
         alert('Session mise à jour');
         setIsEditSheetOpen(false);
         setEditingSession(null);
         setError(null);
-        // Recharge les sessions
-        const refetch = await authFetch<Session[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
-          { method: 'GET' }
-        );
-        if (refetch.success && refetch.data) {
-          const filtered = refetch.data.filter((s) => s.organization_id === selectedOrgId);
-          setSessions(filtered);
-        }
+        await chargerSessions();
       } else {
         setError(result.error || 'Échec de la mise à jour');
       }
@@ -383,17 +320,9 @@ const SuperAdminSessionsManagement: React.FC = () => {
         { method: 'DELETE' }
       );
 
-      if (result.success && result.data) {
+      if (result.success) {
         alert('Session supprimée');
-        // Recharge les sessions
-        const refetch = await authFetch<Session[]>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/all_session/`,
-          { method: 'GET' }
-        );
-        if (refetch.success && refetch.data) {
-          const filtered = refetch.data.filter((s) => s.organization_id === selectedOrgId);
-          setSessions(filtered);
-        }
+        await chargerSessions();
       } else {
         setError(result.error || 'Échec de la suppression');
       }
@@ -402,21 +331,23 @@ const SuperAdminSessionsManagement: React.FC = () => {
     }
   };
 
-  if (!isSuperAdmin) {
+  if (!isSuperAdmin && !isAdmin) {
     return (
       <Card className="p-4 m-4 border text-black dark:bg-white shadow-md">
-        <p className="text-red-600">Accès réservé aux SuperAdmin</p>
+        <p className="text-red-600">Accès réservé aux Administrateurs</p>
       </Card>
     );
   }
 
   return (
     <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
-      <h2 className="text-2xl mb-4 p-2 border-b-2 border-black">Gestion des Sessions</h2>
+      <h2 className="text-2xl mb-4 p-2 border-b-2 border-black">
+        {isSuperAdmin ? 'Gestion des Sessions' : 'Gestion des Sessions (Votre Organisme)'}
+      </h2>
 
       {error && <p className="text-red-600 mb-4">{error}</p>}
 
-      {organizations.length > 0 && (
+      {isSuperAdmin && organizations.length > 0 && (
         <div className="mb-4 flex items-center gap-2">
           <label htmlFor="org-select" className="font-semibold">Organisme:</label>
           <select
@@ -457,7 +388,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Description</label>
+              <label className="block font-semibold mb-2">Description (optionnel)</label>
               <textarea
                 value={createForm.description}
                 onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
@@ -526,40 +457,30 @@ const SuperAdminSessionsManagement: React.FC = () => {
               <label className="block font-semibold mb-2">Modèles IA</label>
               {orgPreferencesLoading ? (
                 <p className="text-gray-500 text-sm">Chargement des modèles IA disponibles...</p>
-              ) : orgAllowedModels.length === 0 ? (
+              ) : modelesAutorises.length === 0 ? (
                 <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour cet organisme</p>
               ) : (
                 <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
-                  {availableModels
-                    .filter((model) => orgAllowedModels.includes(model.id))
-                    .length === 0 ? (
-                    <p className="text-gray-500 text-sm">Aucun modèle IA disponible</p>
-                  ) : (
-                    availableModels
-                      .filter((model) => orgAllowedModels.includes(model.id))
-                      .map((model) => (
-                        <div key={model.id} className="flex items-center">
-                          <input
-                            type="checkbox"
-                            id={`model-create-${model.id}`}
-                            checked={selectedModelsForCreate.includes(model.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedModelsForCreate([...selectedModelsForCreate, model.id]);
-                              } else {
-                                setSelectedModelsForCreate(
-                                  selectedModelsForCreate.filter((m) => m !== model.id)
-                                );
-                              }
-                            }}
-                            className="mr-2"
-                          />
-                          <label htmlFor={`model-create-${model.id}`} className="text-sm cursor-pointer">
-                            {model.name}
-                          </label>
-                        </div>
-                      ))
-                  )}
+                  {modelesAutorises.map((model) => (
+                    <div key={model.id} className="flex items-center">
+                      <input
+                        type="checkbox"
+                        id={`model-create-${model.id}`}
+                        checked={selectedModelsForCreate.includes(model.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedModelsForCreate([...selectedModelsForCreate, model.id]);
+                          } else {
+                            setSelectedModelsForCreate(selectedModelsForCreate.filter((m) => m !== model.id));
+                          }
+                        }}
+                        className="mr-2"
+                      />
+                      <label htmlFor={`model-create-${model.id}`} className="text-sm cursor-pointer">
+                        {model.name}
+                      </label>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -578,7 +499,7 @@ const SuperAdminSessionsManagement: React.FC = () => {
       {loading ? (
         <p>Chargement des sessions...</p>
       ) : sessions.length === 0 ? (
-        <p className="text-gray-600">Aucune session trouvée pour cet organisme.</p>
+        <p className="text-gray-600">Aucune session trouvée.</p>
       ) : (
         <div className="space-y-4">
           {sessions.map((session) => (
@@ -688,4 +609,4 @@ const SuperAdminSessionsManagement: React.FC = () => {
   );
 };
 
-export default SuperAdminSessionsManagement;
+export default SessionsManagement;

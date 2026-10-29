@@ -7,8 +7,7 @@ import Navbar from "@/components/navbar/navbar";
 import { useUser } from "@/components/user/UserContext";
 import { peutAcceder } from "@/lib/roles";
 import ActiveSessions from "@/components/settings/dashboard/fetchSessions";
-import SuperAdminSessionsManagement from "@/components/settings/dashboard/SuperAdminSessionsManagement";
-import AdminSessionsManagement from "@/components/settings/dashboard/AdminSessionsManagement";
+import SessionsManagement from "@/components/settings/dashboard/SessionsManagement";
 import TemplatesManagement from "@/components/settings/dashboard/templates-management";
 
 const SessionsPageContent = () => {
@@ -78,12 +77,7 @@ const SessionsPageContent = () => {
       {/* Contenu de l'onglet */}
       <div>
         {activeTab === "active" && <ActiveSessions />}
-        {activeTab === "management" && (
-          <>
-            {isSuperAdmin && <SuperAdminSessionsManagement />}
-            {isAdmin && !isSuperAdmin && <AdminSessionsManagement />}
-          </>
-        )}
+        {activeTab === "management" && <SessionsManagement />}
         {activeTab === "templates" && <TemplatesManagement />}
       </div>
     </div>

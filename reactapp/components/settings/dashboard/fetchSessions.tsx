@@ -8,20 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Send, UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
-import { isSessionActuallyOver } from "@/lib/utils";
+import { formatDateTime, isSessionActuallyOver } from "@/lib/utils";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
-
-const formatDateTime = (dateTimeString: string | number | Date) => {
-  const options = {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  };
-  const date = new Date(dateTimeString);
-  return date.toLocaleString('fr-FR');
-};
 
 const ActiveSessions: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);

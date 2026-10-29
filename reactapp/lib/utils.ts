@@ -36,6 +36,43 @@ export function localDatetimeInputToISOString(localDatetimeValue: string): strin
 }
 
 /**
+ * Convertit une chaîne ISO UTC (issue du backend) au format d'un champ datetime-local.
+ *
+ * INVERSE SYMÉTRIQUE de localDatetimeInputToISOString().
+ *
+ * POURQUOI C'EST NÉCESSAIRE :
+ * Lors du pré-remplissage d'un champ datetime-local avec des données du backend (ex. : modification
+ * d'une session existante), on dispose d'une chaîne ISO UTC (ex. : "2026-07-31T09:00:00Z").
+ * Un champ datetime-local n'affiche pas cette chaîne telle quelle (il reste vide), et la tronquer
+ * donnerait l'heure UTC au lieu de l'heure locale.
+ *
+ * SOLUTION :
+ * Les accesseurs de date LOCAUX (getHours, etc.) donnent les composantes de l'heure locale :
+ *   - new Date("2026-07-31T09:00:00Z") est analysé comme de l'UTC
+ *   - .getHours() renvoie l'heure LOCALE (ex. : 11 si le navigateur est en CEST = UTC+2)
+ *
+ * @param isoString - Chaîne ISO 8601 UTC issue du backend (ex. : "2026-07-31T09:00:00Z")
+ * @returns Chaîne au format datetime-local, en heure locale (ex. : "2026-07-31T11:00")
+ */
+export function isoStringToLocalDatetimeInputValue(isoString: string): string {
+  if (!isoString) return ""
+  const date = new Date(isoString)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  return `${year}-${month}-${day}T${hours}:${minutes}`
+}
+
+/**
+ * Formate une date pour l'affichage, en français et en heure locale (ex. : "31/07/2026 11:00:00").
+ */
+export function formatDateTime(dateTimeString: string | number | Date): string {
+  return new Date(dateTimeString).toLocaleString('fr-FR')
+}
+
+/**
  * Vérifie si une session est réellement terminée en comparant son end_time à l'heure actuelle.
  *
  * Cette fonction considère une session comme « terminée » si :
