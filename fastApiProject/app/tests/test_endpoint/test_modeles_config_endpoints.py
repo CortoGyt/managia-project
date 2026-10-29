@@ -189,7 +189,13 @@ class TestToggleModel:
             client.app.dependency_overrides.clear()
 
     def test_toggle_model_missing_fields(self, client, superadmin_dependency):
-        """Test avec des champs obligatoires manquants"""
+        """Test avec des champs obligatoires manquants.
+
+        Depuis M4, le corps de la requête est validé par le modèle Pydantic
+        ModelToggleRequest (model_id et is_active obligatoires) au lieu d'un
+        contrôle manuel sur un payload: dict. FastAPI répond donc 422, avec le
+        détail standard de Pydantic, plutôt que le 400 "message français" d'avant.
+        """
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
 
         try:
@@ -197,9 +203,9 @@ class TestToggleModel:
             payload = {"model_id": "gpt-4o-mini"}
             response = client.post("/admin/models-config/toggle", json=payload)
 
-            # L'endpoint valide et retourne 400 en cas de champs manquants
-            assert response.status_code == 400
-            assert "manquant" in response.json()["detail"].lower() or "requis" in response.json()["detail"].lower()
+            assert response.status_code == 422
+            detail = response.json()["detail"]
+            assert any(error["loc"][-1] == "is_active" for error in detail)
         finally:
             client.app.dependency_overrides.clear()
 

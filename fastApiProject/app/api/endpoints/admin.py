@@ -11,6 +11,7 @@ from app.api.dependencies import require_roles
 from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.core.exceptions import AppException, ValidationException
 from app.core.logger import get_logger
+from app.models.model_model import ModelToggleRequest
 from app.models.users_model import UserDisplay
 from app.services.admin_service import AdminService
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -56,7 +57,7 @@ async def get_models_config(
 
 @router.post("/models-config/toggle", response_model=dict)
 async def toggle_model(
-    payload: dict,
+    payload: ModelToggleRequest,
     current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
     admin_service: AdminService = Depends(get_admin_service)
 ):
@@ -74,15 +75,9 @@ async def toggle_model(
 
     Renvoie la configuration du modèle mise à jour, avec les métadonnées de désactivation.
     """
-    model_id = payload.get("model_id")
-    is_active = payload.get("is_active")
-    disabled_reason = payload.get("disabled_reason")
-
-    if not model_id or is_active is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Champs requis manquants : model_id, is_active"
-        )
+    model_id = payload.model_id
+    is_active = payload.is_active
+    disabled_reason = payload.disabled_reason
 
     try:
         result = admin_service.toggle_model(
