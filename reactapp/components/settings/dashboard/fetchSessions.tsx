@@ -169,29 +169,6 @@ const ActiveSessions: React.FC = () => {
       alert("Échec du renvoi de l'invitation. Veuillez réessayer.");
     }
   };
-  const handleDeleteSession = async (sessionId: string) => {
-    if (confirm("Êtes-vous sûr de vouloir supprimer cette session ?")) {
-      try {
-        //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-        const result = await authFetch<any>(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/delete/${sessionId}`,
-          { method: 'DELETE' }
-        );
-
-        if (!result.success) {
-          alert(`Échec de la suppression de la session : ${result.error}`);
-          return;
-        }
-
-        // Met à jour l'état pour retirer la session supprimée
-        setSessions(prevSessions => prevSessions.filter(session => session._id !== sessionId));
-        alert("Session supprimée avec succès");
-      } catch (error) {
-        alert("Échec de la suppression. Veuillez réessayer.");
-      }
-    }
-  };
-
   const handleDialogClose = () => {
     setIsDialogOpen(false);
   };
@@ -257,10 +234,7 @@ const ActiveSessions: React.FC = () => {
               </h1>
               <div className="flex flex-col mt-4">
                 <h3 className="text-lg flex-col-1 font-bold mb-2">Participants</h3>
-                <Button className=" flex-col-2 text-white bg-red-500" onClick={() => handleDeleteSession(session._id)}>
-                  Supprimer la session
-                </Button>
-
+                {/* B6 : suppression retirée d'ici, redondante avec « Gestion des Sessions » (voir audit) */}
               </div>
 
               <ul className="grid-cols-1 mt-4">
