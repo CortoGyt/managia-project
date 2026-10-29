@@ -204,6 +204,12 @@ class UsageCRUD(BaseCRUD):
         Le périmètre est donné soit par une liste d'e-mails, soit par un filtre du registre (organisme, ou
         filtre vide pour tout le registre). Une liste d'e-mails vide ne renvoie rien.
 
+        Limite connue : toute la période est lue en mémoire et renvoyée d'un bloc (ni limite ni pagination), et le
+        front calcule le résumé par modèle à partir de cette liste complète. Sans mois (option « tout l'historique »
+        de la page), la lecture n'est même pas bornée par une période. Sans conséquence aux volumes de développement ;
+        à revoir avant un déploiement avec beaucoup d'appels : totaux et résumé par modèle calculés par agrégation
+        (`$group`) et tableau limité aux lignes les plus récentes.
+
         Args:
             user_emails: E-mails des utilisateurs à inclure (ignorée si filtre_registre est fourni)
             period_start: Début de période optionnel (inclus, champ created_at)
