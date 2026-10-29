@@ -7,6 +7,9 @@ def filtre_groupes_du_formateur(sessions_col, formateur_id: str) -> dict:
     Filtre `group_db` des groupes d'un Formateur : ceux dont il est membre OU ceux de ses sessions.
 
     Règle commune à la visibilité des groupes, à celle des utilisateurs et à la consommation.
+    NE s'applique PAS à la gestion (modification/suppression) : la gestion suit une règle plus
+    stricte, membre direct uniquement (`_shares_group_with` dans `user_service.py`), volontairement
+    distincte (voir H1 de l'audit du 29/10/2026).
     L'accès via une session est permanent, quel que soit son statut (En cours ou Terminé).
     """
     ids_sessions = []
