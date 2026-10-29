@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from app.connector.connectorBDD import MongoAccess
-from app.core.config import load_model_config, settings
+from app.core.config import settings
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.core.security import empreinte_mot_de_passe
@@ -276,57 +276,22 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
     logger.debug(f"  - org_id depuis request.state : {org_id}")
     logger.debug(f"  - allowed_models depuis le middleware : {allowed_models}")
 
-    # Si le middleware n'a pas défini allowed_models, utilise les valeurs par défaut de la config ou de la base
+    # Si le middleware n'a pas défini allowed_models, c'est que cette route n'a pas été ajoutée
+    # à PreferenceMiddleware.PROTECTED_ROUTES : erreur de configuration, pas un cas utilisateur
+    # normal. Avant M3, un repli improvisé ici autorisait silencieusement tous les modèles par
+    # défaut (sans aucune notion d'organisme, puisque org_id est alors aussi absent de
+    # request.state) : un endpoint de génération oublié dans PROTECTED_ROUTES ignorait la
+    # préférence réelle de l'organisme sans qu'aucune erreur n'apparaisse. On échoue maintenant
+    # bruyamment pour que l'oubli soit détecté immédiatement (tests, dev) plutôt qu'en production.
     if allowed_models is None:
-        logger.warning("[ERREUR] Aucun allowed_models dans request.state, tentative de repli")
-        try:
-            logger.debug("Tentative de chargement des modèles depuis le fichier de configuration...")
-            config = load_model_config()
-            defaults = []
-            for model_list in config["defaults"].values():
-                defaults.extend(model_list)
-            allowed_models = defaults
-            logger.debug(f"{len(allowed_models)} modèle(s) chargé(s) depuis la configuration : {allowed_models}")
-
-            # Si la configuration est vide, essaie aussi la base
-            if not allowed_models:
-                logger.warning("La configuration a renvoyé une liste de modèles vide, repli sur la base...")
-                raise ValueError("Configuration vide")
-        except Exception as e:  # noqa: BLE001
-            # VOLONTAIRE : capture large pour le repli du chargement de configuration
-            # Réessaie avec la base si le chargement de la configuration échoue de façon inattendue
-            logger.warning(f"Impossible de charger les modèles par défaut depuis la configuration : {e}")
-            # Repli : tente de charger tous les modèles actifs depuis MongoDB via le singleton ModelCRUD
-            try:
-                logger.debug("Tentative de chargement des modèles actifs depuis MongoDB...")
-                model_crud = request.app.state.model_crud
-                logger.debug("Singleton ModelCRUD récupéré, interrogation des modèles actifs...")
-
-                # Interroge puis convertit immédiatement en liste
-                models_list = model_crud.list_models()
-                logger.debug(f"{len(models_list)} document(s) de modèle actif trouvé(s) en base")
-
-                allowed_models = [m.get("model_id") for m in models_list if m.get("model_id")]
-                logger.debug(f"model_ids extraits : {allowed_models}")
-
-                if allowed_models:
-                    logger.debug(f"[OK] Utilisation des modèles actifs depuis la base : {allowed_models}")
-                else:
-                    logger.error("Aucun modèle actif trouvé en base - allowed_models est vide !")
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Validation des modèles indisponible (aucun modèle en base)",
-                    )
-            except HTTPException:
-                raise
-            except Exception:
-                # VOLONTAIRE : capture large pour la gestion d'erreur du repli sur la base
-                # Journalise l'erreur critique tout en fournissant une réponse HTTP explicite
-                logger.exception("CRITIQUE : impossible de charger les modèles depuis la base")
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Validation des modèles indisponible (erreur de base de données)",
-                )
+        logger.error(
+            f"[validate_model_allowed] allowed_models absent de request.state pour {request.url.path} : "
+            "cette route doit être ajoutée à PreferenceMiddleware.PROTECTED_ROUTES"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Validation des modèles indisponible : route non enregistrée dans PROTECTED_ROUTES",
+        )
 
     if model_id not in allowed_models:
         logger.error(f"[ERREUR] [validate_model_allowed] Le modèle '{model_id}' N'EST PAS dans allowed_models : {allowed_models}")
