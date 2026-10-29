@@ -80,7 +80,6 @@ export interface User {
 
 // Interface pour les propriétés du composant Session
 export interface Session {
-  participants: any;
   _id: string;
   session_name: string;
   description: string;
@@ -88,7 +87,6 @@ export interface Session {
   end_time: string;
   formateur_id: string;
   formateur_name: string;
-  emails: string[];
   organization_id?: string;
   group_id?: string;
   model_allocation?: string[];
