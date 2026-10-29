@@ -1,3 +1,6 @@
+import os
+import tempfile
+import uuid
 from datetime import datetime
 
 from app.utilitaires.utf8_fpdf import FPDF_UTF8
@@ -41,7 +44,8 @@ class PdfService:
             pdf.line(15, pdf.get_y(), 195, pdf.get_y())
             pdf.ln(5)
 
-        safe_email = email.replace("@", "_").replace(".", "_")
-        file_path = f"{safe_email}_resume.pdf"
+        # B1 : nom unique dans un répertoire temporaire, pour que deux requêtes
+        # concurrentes du même utilisateur n'écrivent/ne suppriment jamais le même fichier.
+        file_path = os.path.join(tempfile.gettempdir(), f"managia_resume_{uuid.uuid4().hex}.pdf")
         pdf.output(file_path)
         return file_path
