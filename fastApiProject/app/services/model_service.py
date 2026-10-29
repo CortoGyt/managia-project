@@ -83,22 +83,36 @@ class ModelService(ServiceBase):
             result.append(self._transform(m))
         return result
 
-    def get_active_models(self) -> list:
+    def get_active_models(self, allowed_model_ids: list[str] | None = None) -> list:
+        """
+        Modèles actifs. Si allowed_model_ids est fourni, ne renvoie que les modèles dont
+        le model_id y figure (scoping par organisme pour les rôles non-admin, voir
+        app/api/endpoints/models.py::_allowed_model_ids_for). None = pas de restriction
+        (comportement historique, toujours utilisé par Admin/SuperAdmin et par les appels
+        internes comme app/api/endpoints/sessions.py qui filtrent eux-mêmes ensuite).
+        """
         models = self.crud.list_models()
         result = []
         for m in models:
-            if m.get("is_active", False):
-                result.append(self._transform(m))
+            if not m.get("is_active", False):
+                continue
+            if allowed_model_ids is not None and m.get("model_id") not in allowed_model_ids:
+                continue
+            result.append(self._transform(m))
         return result
 
-    def get_active_models_by_type(self, model_type: str) -> list:
+    def get_active_models_by_type(self, model_type: str, allowed_model_ids: list[str] | None = None) -> list:
+        """Comme get_active_models, filtré en plus par type. Même paramètre de scoping."""
         models = self.crud.list_models()
         transformed = []
 
         for model in models:
-            if model.get("is_active", False):
-                transformed_model = self._transform(model)
-                if transformed_model.get("type") == model_type:
-                    transformed.append(transformed_model)
+            if not model.get("is_active", False):
+                continue
+            if allowed_model_ids is not None and model.get("model_id") not in allowed_model_ids:
+                continue
+            transformed_model = self._transform(model)
+            if transformed_model.get("type") == model_type:
+                transformed.append(transformed_model)
 
         return transformed

@@ -1,12 +1,31 @@
 from app.api.dependencies import get_current_user, require_roles
 from app.core.logger import get_logger
+from app.crud.preferences_crud import preferences_crud
 from app.models.model_model import ModelConfigCreate
+from app.models.users_model import UserDisplay
 from app.services.model_service import ModelService
 from fastapi import APIRouter, Security, status
 
 logger = get_logger(__name__)
 router = APIRouter()
 model_service = ModelService()
+
+
+def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
+    """
+    Renvoie les model_id autorisés pour l'organisme de current_user, ou None si
+    current_user est Admin/SuperAdmin (pas de restriction : ces rôles ont besoin du
+    catalogue complet pour l'allocation de modèles aux organismes/sessions).
+
+    Utilisé par /models/active et /models/active/{model_type} pour éviter qu'un Formé
+    ou un Formateur ne récupère le catalogue de TOUS les organismes (constat M1 de
+    l'audit du 29/10/2026) : scope sur les modèles réellement autorisés pour son
+    organisme plutôt qu'un simple refus d'accès, pour ne pas casser
+    reactapp/src/hooks/fetchModelHistory.tsx (appelé par tous les rôles).
+    """
+    if "SuperAdmin" in current_user.roles or "Admin" in current_user.roles:
+        return None
+    return preferences_crud.get_allowed_models_for_org_sync(current_user.organism_id or "")
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
@@ -21,10 +40,12 @@ async def get_all_models(current_user=Security(require_roles("SuperAdmin", "Admi
 
 
 @router.get("/active")
-async def get_all_active_models(current_user=Security(get_current_user)):
-    return model_service.get_active_models()
+async def get_all_active_models(current_user: UserDisplay = Security(get_current_user)):
+    allowed_model_ids = _allowed_model_ids_for(current_user)
+    return model_service.get_active_models(allowed_model_ids)
 
 
 @router.get("/active/{model_type}")
-async def get_active_models(model_type: str, current_user=Security(get_current_user)):
-    return model_service.get_active_models_by_type(model_type)
+async def get_active_models(model_type: str, current_user: UserDisplay = Security(get_current_user)):
+    allowed_model_ids = _allowed_model_ids_for(current_user)
+    return model_service.get_active_models_by_type(model_type, allowed_model_ids)
