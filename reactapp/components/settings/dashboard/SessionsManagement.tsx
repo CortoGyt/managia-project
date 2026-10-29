@@ -278,6 +278,14 @@ const SessionsManagement: React.FC = () => {
       return;
     }
 
+    // B5 : remettre "En cours" une session dont la date de fin est déjà passée ne change rien à
+    // l'affichage (isSessionActuallyOver retombe sur end_time) ni aux filtres qui lisent le statut
+    // brut en base — ça créerait une incohérence silencieuse. Pousser end_time dans le futur reste possible.
+    if (editForm.status === 'En cours' && endDate <= new Date()) {
+      setError('Impossible de remettre "En cours" une session dont la date de fin est déjà passée. Modifiez aussi la date de fin si besoin.');
+      return;
+    }
+
     try {
       const payload = {
         description: editForm.description,
