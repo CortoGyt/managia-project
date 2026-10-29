@@ -31,7 +31,8 @@ from app.models.csv_models import (
 )
 from app.models.users_model import UserCreate
 from app.services.base import ServiceBase
-from app.services.mail_service import MailService, build_activation_path, is_mail_enabled
+from app.services.mail_service import build_activation_path, is_mail_enabled
+from app.services.user_service import UserService
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -50,13 +51,8 @@ des erreurs est précise afin de diagnostiquer les échecs.
     def __init__(self):
         super().__init__()
         self.user_crud = UserCRUD()
-        # Mailer utilisé pour envoyer les invitations aux utilisateurs importés (simulation si aucun fournisseur)
-        try:
-            self.mail_service = MailService()
-        except Exception:  # noqa: BLE001
-            # VOLONTAIRE : capture large pour l'initialisation du service de mail
-            # Poursuit l'import même si le service de mail n'est pas configuré
-            self.mail_service = None
+        # Envoi du mail de mot de passe aux utilisateurs importés (le même que pour un utilisateur créé à la main)
+        self.user_service = UserService()
 
 
     def process_preview(self, filename: str, content: bytes, current_user=None) -> dict:
@@ -702,19 +698,10 @@ des erreurs est précise afin de diagnostiquer les échecs.
                     ))
                     return created_user["_id"]
 
-                # Envoi de mail activé : envoie le lien d'invitation par mail
-                try:
-                    if self.mail_service:
-                        self.mail_service.send_invite(eleve_email, session_name="password_reset")
-                        summary["emails_sent"] += 1
-                except Exception as e:
-                    # VOLONTAIRE : capture large pour l'envoi de mail
-                    # Non bloquant : un échec d'envoi de mail ne doit pas interrompre la création de l'utilisateur
-                    logger.exception("Échec de l'envoi de l'invitation à %s", eleve_email)
-                    # Consigne l'échec dans les logs sans le traiter comme une erreur
-                    # d'import. Les administrateurs peuvent corriger la configuration du mail séparément
-                    # sans bloquer la création de l'utilisateur ou du groupe.
-                    logger.warning("Échec de l'envoi de l'invitation à %s ; poursuite de l'import (erreur de mail : %s)", eleve_email, str(e))
+                # Envoi de mail activé : le même mail de mot de passe que pour un utilisateur créé à la main.
+                # Un échec d'envoi est journalisé par UserService et ne bloque pas l'import.
+                if self.user_service.send_password_reset_email(eleve_email):
+                    summary["emails_sent"] += 1
 
                 return created_user["_id"]
 

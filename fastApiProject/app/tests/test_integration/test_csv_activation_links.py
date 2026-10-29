@@ -9,7 +9,7 @@ MAIL_ENABLED=true, les liens partent par mail et `activation_links` reste vide.
 
 from datetime import datetime, timezone
 
-from app.services.mail_service import MailService
+from app.services.mailer import DryRunMailer
 from bson import ObjectId
 
 PREFIXE_LIEN = "/sign-up?session_token="
@@ -145,7 +145,7 @@ class TestCsvActivationLinks:
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
         # Évite toute écriture disque ou appel réseau : seul le contrat de réponse est testé.
-        monkeypatch.setattr(MailService, "send_invite", lambda self, email, session_name: {})
+        monkeypatch.setattr(DryRunMailer, "send_email", lambda self, **kwargs: {})
         formateur_email = "formateur.actcsv3@example.com"
         eleve = "eleve.actcsv3@example.com"
         mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
@@ -162,3 +162,31 @@ class TestCsvActivationLinks:
 
         assert resultat["users"] == 1
         assert resultat["activation_links"] == []
+        assert resultat["emails_sent"] == 1
+
+    def test_import_does_not_count_email_when_sending_fails(
+        self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
+    ):
+        monkeypatch.setenv("MAIL_ENABLED", "true")
+
+        def echec(self, **kwargs):
+            raise RuntimeError("fournisseur indisponible")
+
+        monkeypatch.setattr(DryRunMailer, "send_email", echec)
+        formateur_email = "formateur.actcsv4@example.com"
+        eleve = "eleve.actcsv4@example.com"
+        mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
+        _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV4", formateur_email)
+
+        resultat = _importer(
+            client,
+            headers_superadmin,
+            "ACTCSV-G4",
+            formateur_email,
+            [("DUPONT", "Jean", eleve)],
+        )
+        _suivre_formes(mongo_access, doc_tracker, [eleve])
+
+        # L'échec d'envoi ne bloque pas l'import et n'est pas compté comme un mail envoyé
+        assert resultat["users"] == 1
+        assert resultat["emails_sent"] == 0

@@ -644,10 +644,6 @@ def client():
         yield test_client
 
 
-# utiliser Autouse fixture pour remplacer MailService.send_invite par une opération nulle pendant les tests.
-# Cela empêche DryRunMailer d'écrire des fichiers et évite les appels réseau externes.
-
-
 @pytest.fixture(scope="session", autouse=True)
 def setup_edenai_mock_env():
     """définir une fausse clé API EdenAI pour empêcher les appels HTTP réels à edenai.com."""

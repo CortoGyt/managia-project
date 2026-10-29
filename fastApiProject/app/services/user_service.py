@@ -512,11 +512,14 @@ class UserService(ServiceBase):
 
     def send_activation_email(self, email: str) -> dict:
         """Envoie le mail d'activation (simulé si MAIL_ENABLED est désactivé) et renvoie activation_extra."""
-        self._send_password_reset_email(email)
+        self.send_password_reset_email(email)
         return self.activation_extra(email)
 
-    def _send_password_reset_email(self, email: str) -> None:
-        """Envoie un email de configuration/réinitialisation du mot de passe via le mailer configuré. Consigne un avertissement en cas d'échec, sans lever d'exception."""
+    def send_password_reset_email(self, email: str) -> bool:
+        """Envoie un email de configuration/réinitialisation du mot de passe via le mailer configuré.
+
+        Renvoie True si l'envoi a réussi, False sinon. L'échec est journalisé, jamais levé : il ne doit pas bloquer l'action appelante.
+        """
 
         try:
             session_token = create_session_token(
@@ -539,10 +542,12 @@ class UserService(ServiceBase):
 
             resp = self.mailer.send_email(to=email, subject="Configurer votre mot de passe - Bienvenue", html=html)
             logger.info(f"[UserService] Email de réinitialisation du mot de passe envoyé à {email}, resp={resp}")
+            return True
         except Exception as e:  # noqa: BLE001
             # Capture volontairement large : un échec d'envoi (ex. ClientError de botocore, domaine
             # non vérifié) ne doit jamais bloquer l'action appelante (création d'utilisateur).
             logger.error(f"[UserService] Échec de l'envoi de l'email de réinitialisation à {email} : {e}")
+            return False
 
     def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
         current_user_obj = self.crud.get_user_by_email(current_user_email)
@@ -597,7 +602,7 @@ class UserService(ServiceBase):
 
         new_user = self.crud.create_user(user_data)
         if not user_data.password:
-            self._send_password_reset_email(user_data.email)
+            self.send_password_reset_email(user_data.email)
         return self._format_user(new_user)
 
     def managed_update_user(self, current_user_email: str, user_email: str, user_data: UserUpdate) -> UserDisplay:
