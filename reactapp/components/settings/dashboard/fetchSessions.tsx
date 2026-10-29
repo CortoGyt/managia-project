@@ -17,6 +17,7 @@ const ActiveSessions: React.FC = () => {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
   const [currentUserOrgId, setCurrentUserOrgId] = useState<string | null>(null);
+  const [currentUserGroupIds, setCurrentUserGroupIds] = useState<string[]>([]);
   const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [membres, setMembres] = useState<Record<string, { id: string; email: string; roles: string[] }[]>>({});
@@ -38,6 +39,7 @@ const ActiveSessions: React.FC = () => {
           setCurrentUserId(result.data.id);
           setCurrentUserRoles(result.data.roles || []);
           setCurrentUserOrgId(result.data.organism_id || null);
+          setCurrentUserGroupIds(result.data.group_ids || []);
           return (result.data.roles || []) as string[];
         } else {
           throw new Error("Échec du chargement de l'utilisateur courant");
@@ -131,6 +133,19 @@ const ActiveSessions: React.FC = () => {
       setFilteredSessions(userSessions);
     }
   }, [sessions, currentUserId, currentUserRoles, selectedOrgId, currentUserOrgId]);
+
+  // Même règle que _check_management_permission côté back : SuperAdmin et Admin peuvent
+  // toujours agir sur les participants d'une session qu'ils voient ; un Formateur ne le peut
+  // que s'il est lui-même membre direct du groupe de la session (pas seulement son animateur).
+  const peutGererParticipants = (session: Session): boolean => {
+    if (currentUserRoles.includes('SuperAdmin') || currentUserRoles.includes('Admin')) {
+      return true;
+    }
+    if (currentUserRoles.includes('Formateur')) {
+      return !!session.group_id && currentUserGroupIds.includes(session.group_id);
+    }
+    return false;
+  };
 
   const handleResendEmail = async (email: string) => {
     try {
@@ -260,10 +275,12 @@ const ActiveSessions: React.FC = () => {
                         </span>
                       </div>
                       <div className="flex">
-                        <Button className="text-white ml-2 dark:bg-[#111827]"
-                                onClick={() => handleResendEmail(membre.email)}>
-                          <Send/>
-                        </Button>
+                        {peutGererParticipants(session) && (
+                          <Button className="text-white ml-2 dark:bg-[#111827]"
+                                  onClick={() => handleResendEmail(membre.email)}>
+                            <Send/>
+                          </Button>
+                        )}
                       </div>
                     </li>
                 ))}

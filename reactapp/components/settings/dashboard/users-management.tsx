@@ -51,6 +51,8 @@ const UsersManagementContent: React.FC = () => {
   const [showImportCSV, setShowImportCSV] = useState(false);
   const [groupSearch, setGroupSearch] = useState("");
   const [showGroupSuggestions, setShowGroupSuggestions] = useState(false);
+  // En édition : groupes dont l'utilisateur est déjà membre et qu'on va retirer (checkbox décochée)
+  const [groupesARetirer, setGroupesARetirer] = useState<Set<string>>(new Set());
   const [userSearch, setUserSearch] = useState("");
   // Lien d'activation à transmettre (renvoyé par l'API uniquement quand l'envoi de mail est désactivé)
   const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
@@ -206,6 +208,7 @@ const UsersManagementContent: React.FC = () => {
         const activationPath = (result.data as any).activation_path as string | undefined;
         setUsers([...users, result.data]);
         await ajouterAuGroupe(result.data.id, formData.group_id);
+        await fetchUsers();
         invaliderUtilisateurs();
         resetForm();
         if (activationPath) {
@@ -224,10 +227,33 @@ const UsersManagementContent: React.FC = () => {
     if (!userId || !groupId) return;
     try {
       await groupService.addMember(groupId, userId);
-      await fetchUsers();
     } catch (err: any) {
       alert(err.message || "L'utilisateur est enregistré, mais son ajout au groupe a échoué");
     }
+  };
+
+  // Applique en une fois l'ajout à un nouveau groupe et les retraits des groupes décochés,
+  // puis ne recharge la liste qu'une seule fois (évite un fetchUsers par appel de groupe).
+  const appliquerChangementsDeGroupe = async (
+    userId?: string,
+    nouveauGroupId?: string,
+    groupesARetirerIds?: Set<string>
+  ) => {
+    if (!userId) return;
+    const retraits = Array.from(groupesARetirerIds || []);
+    if (!nouveauGroupId && retraits.length === 0) return;
+
+    if (nouveauGroupId) {
+      await ajouterAuGroupe(userId, nouveauGroupId);
+    }
+    for (const groupId of retraits) {
+      try {
+        await groupService.removeMember(groupId, userId);
+      } catch (err: any) {
+        alert(err.message || "Le retrait d'un groupe a échoué");
+      }
+    }
+    await fetchUsers();
   };
 
   const handleUpdateUser = async (email: string) => {
@@ -249,7 +275,7 @@ const UsersManagementContent: React.FC = () => {
       if (result.success && result.data) {
         const updatedUser = result.data;
         setUsers(users.map((u) => (u.email === email ? updatedUser : u)));
-        await ajouterAuGroupe(updatedUser.id, formData.group_id);
+        await appliquerChangementsDeGroupe(updatedUser.id, formData.group_id, groupesARetirer);
         invaliderUtilisateurs();
         setEditingId(null);
         resetForm();
@@ -317,13 +343,14 @@ const UsersManagementContent: React.FC = () => {
     });
     setGroupSearch("");
     setShowGroupSuggestions(false);
+    setGroupesARetirer(new Set());
     setEditingId(null);
     setIsCreating(false);
   };
 
   const startEdit = (user: User) => {
     setEditingId(user.email);
-    // N'initialise que les champs modifiables en mode mise à jour : roles, is_active (et l'ajout à un groupe)
+    // N'initialise que les champs modifiables en mode mise à jour : roles, is_active (et les groupes)
     // nom, prenom et organism_id sont immuables et ne sont pas affichés dans le formulaire d'édition du tableau
     setFormData({
       email: user.email,  // Affiché dans un champ désactivé pour le contexte
@@ -332,10 +359,11 @@ const UsersManagementContent: React.FC = () => {
       roles: user.roles || ["Formé"],  // Modifiable
       is_active: user.is_active,  // Modifiable
       organism_id: "",  // Non affiché en mode édition (affiché en lecture seule via user.organism_name)
-      group_id: "",  // Ajout à un groupe : l'appartenance est portée par le groupe
+      group_id: "",  // Ajout à un NOUVEAU groupe : l'appartenance est portée par le groupe
     });
     setGroupSearch("");
     setShowGroupSuggestions(false);
+    setGroupesARetirer(new Set());  // Aucun groupe actuel décoché au départ
   };
 
   const startCreate = () => {
@@ -689,39 +717,75 @@ const UsersManagementContent: React.FC = () => {
 
                     <td className="px-6 py-4">
                       {editingId === user.email ? (
-                        <div className="relative">
-                          <Input
-                            placeholder="Ajouter à un groupe..."
-                            value={groupSearch}
-                            onChange={(e) => {
-                              setGroupSearch(e.target.value);
-                              setShowGroupSuggestions(true);
-                            }}
-                            onFocus={() => setShowGroupSuggestions(true)}
-                            className="dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                          />
-                          {showGroupSuggestions && groupSearch && (
-                            <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded shadow-lg max-h-40 overflow-y-auto z-10">
-                              {groups
-                                .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
-                                .map((group) => (
-                                  <div
-                                    key={group.id}
-                                    onClick={() => {
-                                      setFormData({ ...formData, group_id: group.id });
-                                      setGroupSearch(group.name);
-                                      setShowGroupSuggestions(false);
+                        <div className="flex flex-col gap-2 min-w-[180px]">
+                          {/* Groupes actuels : décocher = retirer de ce groupe à l'enregistrement */}
+                          {(user.group_ids && user.group_ids.length > 0) && (
+                            <div className="flex flex-col gap-1">
+                              {user.group_ids.map((groupId, idx) => (
+                                <label key={groupId} className="flex items-center gap-2 text-sm cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={!groupesARetirer.has(groupId)}
+                                    onChange={(e) => {
+                                      const suivant = new Set(groupesARetirer);
+                                      if (e.target.checked) {
+                                        suivant.delete(groupId);
+                                      } else {
+                                        suivant.add(groupId);
+                                      }
+                                      setGroupesARetirer(suivant);
                                     }}
-                                    className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer text-sm"
-                                  >
-                                    {group.name}
-                                  </div>
-                                ))}
-                              {groups.filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
-                                <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Aucun groupe trouvé</div>
-                              )}
+                                    className="w-4 h-4"
+                                  />
+                                  <span>{user.group_names?.[idx] || groupId}</span>
+                                </label>
+                              ))}
                             </div>
                           )}
+
+                          {/* Ajout à un nouveau groupe (groupes déjà rejoints exclus des suggestions) */}
+                          <div className="relative">
+                            <Input
+                              placeholder="Ajouter à un groupe..."
+                              value={groupSearch}
+                              onChange={(e) => {
+                                setGroupSearch(e.target.value);
+                                setShowGroupSuggestions(true);
+                              }}
+                              onFocus={() => setShowGroupSuggestions(true)}
+                              className="dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+                            />
+                            {showGroupSuggestions && groupSearch && (
+                              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded shadow-lg max-h-40 overflow-y-auto z-10">
+                                {groups
+                                  .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
+                                  .filter((g) => !(user.group_ids || []).includes(g.id))
+                                  .map((group) => (
+                                    <div
+                                      key={group.id}
+                                      onClick={() => {
+                                        setFormData({ ...formData, group_id: group.id });
+                                        setGroupSearch(group.name);
+                                        setShowGroupSuggestions(false);
+                                      }}
+                                      className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer text-sm"
+                                    >
+                                      {group.name}
+                                    </div>
+                                  ))}
+                                {groups
+                                  .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
+                                  .filter((g) => !(user.group_ids || []).includes(g.id)).length === 0 && (
+                                  <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Aucun groupe trouvé</div>
+                                )}
+                              </div>
+                            )}
+                            {formData.group_id && !groupSearch && (
+                              <p className="text-xs text-green-600 mt-1">
+                                ✓ À ajouter : {groups.find((g) => g.id === formData.group_id)?.name || formData.group_id}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       ) : (
                         <>
@@ -776,6 +840,10 @@ const UsersManagementContent: React.FC = () => {
                               <X className="w-4 h-4 text-gray-500" />
                             </button>
                           </>
+                        ) : user.can_manage === false ? (
+                          <span className="text-xs text-gray-400 italic" title="Vous n'êtes pas membre d'un groupe commun avec cet utilisateur">
+                            Lecture seule
+                          </span>
                         ) : (
                           <>
                             <button onClick={() => startEdit(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Modifier l'utilisateur">

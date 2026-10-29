@@ -76,6 +76,8 @@ export interface User {
   organism_id?: string; // Identifiant de l'organisation
   organism_name?: string; // Nom de l'organisation
   group_names?: string[]; // Liste des noms des groupes auxquels appartient l'utilisateur
+  group_ids?: string[]; // Mêmes groupes, par ID (appartenance directe)
+  can_manage?: boolean; // Vrai si l'utilisateur courant peut gérer celui-ci (absent = traité comme vrai)
 }
 
 // Interface pour les propriétés du composant Session

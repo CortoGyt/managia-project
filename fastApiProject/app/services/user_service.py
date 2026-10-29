@@ -215,11 +215,23 @@ class UserService(ServiceBase):
 
     def get_accessible_users_enhanced(self, current_user_email: str) -> list['UserDisplayEnhanced']:
         """
-        Renvoie les utilisateurs accessibles avec des détails enrichis : nom de l'organisme et noms des groupes.
-        Utilisé par les pages de gestion des utilisateurs nécessitant un contexte plus riche.
+        Renvoie les utilisateurs accessibles avec des détails enrichis : nom de l'organisme, noms et ID
+        des groupes, et si l'utilisateur courant peut réellement gérer chacun (`can_manage`).
+
+        `can_manage` applique la même règle que `_check_management_permission` : un Formateur voit
+        (règle large, `filtre_groupes_du_formateur` : membre OU session) plus d'utilisateurs qu'il ne
+        peut en gérer (règle stricte : membre direct d'un groupe commun, `_shares_group_with`). Calculé
+        ici pour que le front puisse masquer les actions refusées sans dupliquer la règle.
 
         OPTIMISÉ : utilise une requête groupée pour les organismes (un seul find() au lieu de N find_one())
         """
+
+        # Utilisateur courant (pour la règle Formateur de can_manage)
+        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        if not current_user_obj:
+            raise HTTPException(status_code=404, detail="Utilisateur courant introuvable en base")
+        current_roles = current_user_obj.get("roles", [])
+        current_id = str(current_user_obj.get("_id", ""))
 
         # Récupère les utilisateurs accessibles de base
         accessible_users = self.get_accessible_users(current_user_email)
@@ -235,24 +247,40 @@ class UserService(ServiceBase):
             orgs = organismes_col.find({"_id": {"$in": [to_object_id(oid) for oid in org_ids]}})
             org_map = {str(o["_id"]): o.get("nom", "Unknown") for o in orgs}
 
-        # Construit la table : user_id → group_names
+        # Construit les tables : user_id → group_names, user_id → group_ids
         user_groups_map = {}  # user_id (chaîne) → [group_names]
+        user_group_ids_map = {}  # user_id (chaîne) → [group_ids]
         for group in group_col.find({}):
             group_name = group.get("name", group.get("nom_identifiant", "Unknown"))
+            group_id = str(group.get("_id", ""))
             for member_id in group.get("membres", []):
-                user_groups_map.setdefault(str(member_id), []).append(group_name)
+                member_id = str(member_id)
+                user_groups_map.setdefault(member_id, []).append(group_name)
+                user_group_ids_map.setdefault(member_id, []).append(group_id)
 
-        # Enrichit chaque utilisateur avec le nom de l'organisme et les noms de groupes (recherches en O(1))
+        current_group_ids = set(user_group_ids_map.get(current_id, []))
+
+        # Enrichit chaque utilisateur avec le nom de l'organisme, les groupes et can_manage (recherches en O(1))
         enhanced = []
         for user in accessible_users:
-            # Récupère les noms de groupes de cet utilisateur
-            group_names = user_groups_map.get(str(user.id), [])
+            user_id = str(user.id)
+            group_names = user_groups_map.get(user_id, [])
+            group_ids = user_group_ids_map.get(user_id, [])
+
+            if "SuperAdmin" in current_roles or "Admin" in current_roles:
+                can_manage = True
+            elif "Formateur" in current_roles:
+                can_manage = user_id == current_id or bool(current_group_ids & set(group_ids))
+            else:
+                can_manage = user_id == current_id
 
             # Crée l'utilisateur enrichi avec org_name depuis la table groupée (sans accès base)
             enhanced_user = UserDisplayEnhanced(
                 **user.model_dump(by_alias=False),
                 organism_name=org_map.get(str(user.organism_id)) if user.organism_id else None,
-                group_names=group_names
+                group_names=group_names,
+                group_ids=group_ids,
+                can_manage=can_manage
             )
             enhanced.append(enhanced_user)
 
@@ -296,13 +324,15 @@ class UserService(ServiceBase):
             if org:
                 org_name = org.get("nom", "Unknown Organization")
 
-        # Récupère les noms des groupes contenant cet utilisateur
+        # Récupère les noms et ID des groupes contenant cet utilisateur (appartenance directe)
         # Filtre direct sur le tableau members plutôt que scan complet
         group_names = []
+        group_ids = []
         user_id_str = str(user_display.id)
         for group in group_col.find({"membres": user_id_str}):
             group_name = group.get("name", group.get("nom_identifiant", "Unknown"))
             group_names.append(group_name)
+            group_ids.append(str(group.get("_id", "")))
 
         logger.debug(f"[get_current_user_enhanced] User {user_email}: org_name={org_name}, group_count={len(group_names)}")
 
@@ -310,7 +340,8 @@ class UserService(ServiceBase):
         enhanced_user = UserDisplayEnhanced(
             **user_display.model_dump(by_alias=False),
             organism_name=org_name,
-            group_names=group_names
+            group_names=group_names,
+            group_ids=group_ids
         )
 
         return enhanced_user

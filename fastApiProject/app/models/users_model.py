@@ -148,6 +148,12 @@ class UserDisplayEnhanced(UserDisplay):
     Étend UserDisplay avec :
     - organism_name : Nom de l'organisation lisible par l'homme
     - group_names : Liste des noms de groupes lisibles par l'homme (l'utilisateur peut appartenir à plusieurs groupes)
+    - group_ids : Mêmes groupes, par ID (appartenance directe, `group_db.membres`)
+    - can_manage : Vrai si l'utilisateur courant (celui qui a fait la requête) peut gérer cet
+      utilisateur (modifier, désactiver, supprimer, réinitialiser son mot de passe) selon la
+      même règle que `UserService._check_management_permission`. Rempli par
+      `get_accessible_users_enhanced` ; vaut toujours `True` ailleurs (ex. `/users/me`, où la
+      question ne se pose pas).
     """
     organism_name: str | None = Field(
         default=None,
@@ -156,6 +162,14 @@ class UserDisplayEnhanced(UserDisplay):
     group_names: list[str] = Field(
         default_factory=list,
         description="Liste des noms de groupes auxquels l'utilisateur appartient (à partir de la collection group_db)"
+    )
+    group_ids: list[str] = Field(
+        default_factory=list,
+        description="Liste des ID de groupes dont l'utilisateur est membre direct (group_db.membres)"
+    )
+    can_manage: bool = Field(
+        default=True,
+        description="Vrai si l'utilisateur courant peut gérer (modifier/désactiver/supprimer/réinitialiser) cet utilisateur"
     )
 
 
