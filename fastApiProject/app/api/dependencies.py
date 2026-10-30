@@ -140,6 +140,13 @@ async def get_current_user(
         logger.warning(f"Jeton refusé : le mot de passe a changé depuis la connexion ({token_data.email})")
         raise credentials_exception
 
+    # Compte désactivé par un administrateur : refusé même si le jeton est encore valide.
+    # Même règle qu'à la connexion (auth_service.authenticate) : un champ absent vaut actif.
+    # 401 et non 403 : le front redirige alors vers /sign-in, qui affiche « compte désactivé ».
+    if not user.get("is_active", True):
+        logger.warning(f"Jeton refusé : compte désactivé ({token_data.email})")
+        raise credentials_exception
+
     logger.debug("[get_current_user] Utilisateur brut depuis la base :")
     logger.debug(f"  - email: {user.get('email')}")
     logger.debug(f"  - _id: {user.get('_id')} (type: {type(user.get('_id')).__name__})")
