@@ -1,6 +1,6 @@
 import os
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import require_roles
 from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.core.constants import MAX_FILE_SIZE_BYTES
 from app.core.exceptions import InvalidFileException, ValidationException
@@ -27,9 +27,12 @@ logger = get_logger(__name__)
 
 @router.post("/process", response_model=CSVPreviewResponseWithValidation)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(get_current_user)):
+async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
     """
     Traite le CSV pour l'aperçu.
+
+    Réservé à SuperAdmin et Admin, comme /confirm : le rapport de validation révèle quels formateurs
+    existent dans l'organisme de l'appelant.
 
     Vérifie que tous les formateurs existent en base.
     Si des formateurs sont manquants, renvoie le rapport de validation (success=false) avec les détails.
