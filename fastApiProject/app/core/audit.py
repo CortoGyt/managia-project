@@ -109,7 +109,10 @@ def build_audit_log(
 
     if details:
         # Formate le dict details en paires clé=valeur
-        detail_str = " | ".join([f"{k}={v}" for k, v in details.items()])
+        detail_paires = []
+        for cle, valeur in details.items():
+            detail_paires.append(f"{cle}={valeur}")
+        detail_str = " | ".join(detail_paires)
         parts.append(f"Détails : {detail_str}")
 
     if error_reason and result == AuditResult.FAILURE:

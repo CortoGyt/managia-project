@@ -32,9 +32,13 @@ class BaseCRUD:
                 if field in doc and isinstance(doc[field], ObjectId):
                     doc[field] = str(doc[field])
             if "admin_ids" in doc and isinstance(doc["admin_ids"], list):
-                doc["admin_ids"] = [
-                    str(a) if isinstance(a, ObjectId) else a for a in doc["admin_ids"]
-                ]
+                admin_ids = []
+                for admin_id in doc["admin_ids"]:
+                    if isinstance(admin_id, ObjectId):
+                        admin_ids.append(str(admin_id))
+                    else:
+                        admin_ids.append(admin_id)
+                doc["admin_ids"] = admin_ids
         return doc
 
     def _serialize_list(self, docs: list) -> list:

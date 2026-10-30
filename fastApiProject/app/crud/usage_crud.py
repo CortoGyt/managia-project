@@ -186,7 +186,9 @@ class UsageCRUD(BaseCRUD):
         """Bornes [1er du mois, 1er du mois suivant) en UTC pour un mois 'AAAA-MM' ; (None, None) sans mois."""
         if not mois:
             return None, None
-        annee, numero = (int(partie) for partie in mois.split("-"))
+        annee_texte, numero_texte = mois.split("-")
+        annee = int(annee_texte)
+        numero = int(numero_texte)
         debut = datetime(annee, numero, 1, tzinfo=timezone.utc)
         fin = datetime(annee + (numero == 12), numero % 12 + 1, 1, tzinfo=timezone.utc)
         return debut, fin

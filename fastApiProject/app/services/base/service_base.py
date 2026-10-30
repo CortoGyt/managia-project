@@ -132,9 +132,12 @@ class ServiceBase:
         id_array_fields = ["admin_ids", "membres"]
         for field in id_array_fields:
             if field in doc and isinstance(doc[field], list):
-                doc[field] = [
-                    str(item) if isinstance(item, ObjectId) else item
-                    for item in doc[field]
-                ]
+                ids_convertis = []
+                for item in doc[field]:
+                    if isinstance(item, ObjectId):
+                        ids_convertis.append(str(item))
+                    else:
+                        ids_convertis.append(item)
+                doc[field] = ids_convertis
 
         return doc

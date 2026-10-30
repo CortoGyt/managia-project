@@ -34,7 +34,10 @@ class ReglagesCRUD(BaseCRUD):
         champs_definis["updated_by"] = par
         operation = {"$set": champs_definis, "$setOnInsert": {"created_at": maintenant}}
         if a_retirer:
-            operation["$unset"] = {champ: "" for champ in a_retirer}
+            champs_retires = {}
+            for champ in a_retirer:
+                champs_retires[champ] = ""
+            operation["$unset"] = champs_retires
         return self.db.find_one_and_update(
             {"_id": id_document},
             operation,
