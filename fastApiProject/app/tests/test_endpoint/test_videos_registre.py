@@ -12,7 +12,7 @@ import pytest
 from app.api.endpoints.video import video_service
 from bson import ObjectId
 
-from fastApiProject.app.tests.conftest import ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST
 
 ORG = str(ID_ORG_TEST)
 EMAIL_ADMIN = "test.admin@test.com"

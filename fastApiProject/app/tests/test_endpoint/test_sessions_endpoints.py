@@ -4,7 +4,7 @@ import pytest
 from bson import ObjectId
 
 from app.core.security import hash_password
-from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
+from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.mark.sessions

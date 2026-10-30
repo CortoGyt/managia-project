@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
+from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.fixture

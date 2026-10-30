@@ -12,7 +12,7 @@ from app.models.consommation_model import (
 )
 from bson import ObjectId
 
-from fastApiProject.app.tests.conftest import ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST
 
 ORG = str(ID_ORG_TEST)
 EMAIL = "test.facturation.conso@test.com"

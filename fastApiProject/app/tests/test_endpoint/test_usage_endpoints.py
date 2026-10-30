@@ -9,7 +9,7 @@ from app.models.consommation_model import (
     TypeConsommation,
 )
 
-from fastApiProject.app.tests.conftest import ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST
 
 ORG = str(ID_ORG_TEST)
 EMAIL_FORMATEUR = "test.formateur@test.com"

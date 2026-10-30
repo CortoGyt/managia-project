@@ -21,7 +21,7 @@ import pytest
 from app.auth.oauth2 import create_access_token
 from bson import ObjectId
 
-from fastApiProject.app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
+from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.fixture

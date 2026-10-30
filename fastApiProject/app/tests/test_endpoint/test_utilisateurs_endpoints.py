@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from fastApiProject.app.tests.conftest import ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST
 
 
 @pytest.mark.users

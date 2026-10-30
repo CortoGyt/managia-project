@@ -4,7 +4,7 @@ EdenAI est simulé. Le coût simulé est de 0,0005 USD par appel texte, soit 500
 """
 
 import pytest
-from fastApiProject.app.tests.conftest import ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST
 from fastapi import HTTPException
 
 COUT_SIMULE_MICROS = 500

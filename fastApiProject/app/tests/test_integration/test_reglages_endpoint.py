@@ -5,7 +5,7 @@ Le document global éventuellement présent en base de test est sauvegardé puis
 """
 
 import pytest
-from fastApiProject.app.tests.conftest import ID_ORG_TEST
+from app.tests.conftest import ID_ORG_TEST
 
 ID_DOC_ORGANISME = f"organisme:{ID_ORG_TEST}"
 
