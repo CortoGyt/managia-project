@@ -58,8 +58,12 @@ from app.core.security import hash_password
 logger = get_logger(__name__)
 
 # Constantes pour des tests cohérents
+# ID_GROUPE_TEST est fixe (et non généré à chaque import) : conftest.py est parfois chargé deux fois
+# sous deux noms de module différents (app.tests.conftest / fastApiProject.app.tests.conftest selon le
+# cwd d'invocation de pytest) ; un ObjectId() aléatoire désynchroniserait le groupe réellement inséré
+# en base (par l'instance utilisée par les fixtures) de la valeur lue par l'autre instance.
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
-ID_GROUPE_TEST = ObjectId()
+ID_GROUPE_TEST = ObjectId('69c2ab6efc63cb82d941e920')
 
 # ============================================================================
 # SUIVI DES DOCUMENTS (NETTOYAGE)
