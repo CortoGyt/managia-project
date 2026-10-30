@@ -86,6 +86,13 @@ class OrganismeCRUD(BaseCRUD):
         )
         return self._convert_id(self._get_by_id(org_id))
 
+    def org_code_existe(self, org_code: str, exclure_id: str | None = None) -> bool:
+        """Indique si un autre organisme porte déjà cet org_code (comparaison exacte, comme l'index unique)."""
+        requete = {"org_code": org_code}
+        if exclure_id is not None:
+            requete["_id"] = {"$ne": self._to_object_id(exclure_id)}
+        return self.db.find_one(requete, {"_id": 1}) is not None
+
     def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict:
         fields = {}
         for key, value in update_data.model_dump().items():

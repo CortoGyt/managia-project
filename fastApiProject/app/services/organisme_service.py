@@ -30,6 +30,25 @@ class OrganismeService(ServiceBase):
         self.users_crud = UserCRUD()
         self.facture_crud = FactureCRUD()
 
+    @staticmethod
+    def _erreur_org_code_en_doublon(org_code) -> HTTPException:
+        """409 commun à la création et à la modification : le code d'organisme est déjà pris."""
+        logger.warning(f"Tentative de code d'organisme en doublon : {org_code}")
+        return HTTPException(
+            status_code=409,
+            detail=f"Le code d'organisation '{org_code}' est déjà utilisé, veuillez en choisir un autre.",
+        )
+
+    def _verifier_org_code_disponible(self, org_code, exclure_id: str | None = None) -> None:
+        """
+        Refuse (409) un org_code déjà porté par un autre organisme.
+
+        L'index unique_org_code protège aussi, mais seulement s'il existe en base : ce contrôle donne le même
+        résultat sans lui, avec un message lisible. L'index reste le filet contre deux requêtes simultanées.
+        """
+        if org_code is not None and self.crud.org_code_existe(org_code, exclure_id):
+            raise self._erreur_org_code_en_doublon(org_code)
+
     def create_organisme(self, org_data: dict) -> dict:
         """
         Crée un nouvel organisme en base, sans préférences ni administrateur (voir creer_organisme_complet).
@@ -45,15 +64,12 @@ class OrganismeService(ServiceBase):
             HTTPException: Si l'opération en base échoue
         """
         try:
+            self._verifier_org_code_disponible(org_data.get("org_code"))
             return self.crud.create_organisme(org_data)
         except HTTPException:
             raise
         except DuplicateKeyError:
-            logger.warning(f"Tentative de code d'organisme en doublon : {org_data.get('org_code')}")
-            raise HTTPException(
-                status_code=409,
-                detail=f"Le code d'organisation '{org_data.get('org_code')}' est déjà utilisé, veuillez en choisir un autre."
-            )
+            raise self._erreur_org_code_en_doublon(org_data.get("org_code"))
         except PyMongoError:
             logger.exception("Erreur lors de la création de l'organisme")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
@@ -212,9 +228,12 @@ class OrganismeService(ServiceBase):
             if not update_dict:
                 return self.get_organisme(org_id)
 
+            self._verifier_org_code_disponible(update_dict.get("org_code"), exclure_id=org_id)
             return self.crud.update_organisme(org_id, update_data)
         except HTTPException:
             raise
+        except DuplicateKeyError:
+            raise self._erreur_org_code_en_doublon(update_data.org_code)
         except PyMongoError:
             logger.exception(f"Erreur lors de la mise à jour de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
