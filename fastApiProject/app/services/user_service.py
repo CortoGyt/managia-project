@@ -81,10 +81,13 @@ class UserService(ServiceBase):
 
         # Normalise les rôles
         if user_copy.get("roles"):
-            user_copy["roles"] = [
-                ROLE_NORMALIZATION.get(r.lower(), r) if isinstance(r, str) else r
-                for r in user_copy["roles"]
-            ]
+            roles_normalises = []
+            for role in user_copy["roles"]:
+                if isinstance(role, str):
+                    roles_normalises.append(ROLE_NORMALIZATION.get(role.lower(), role))
+                else:
+                    roles_normalises.append(role)
+            user_copy["roles"] = roles_normalises
 
         try:
             return UserDisplay(**user_copy)
@@ -158,7 +161,8 @@ class UserService(ServiceBase):
         visibles = {formateur_id}
         filtre_groupes = filtre_groupes_du_formateur(self.get_collection("sessions_db"), formateur_id)
         for groupe in self.get_collection("group_db").find(filtre_groupes):
-            visibles.update(str(m) for m in groupe.get("membres", []))
+            for membre in groupe.get("membres", []):
+                visibles.add(str(membre))
 
         filtered = []
         for u in all_users:
@@ -241,11 +245,18 @@ class UserService(ServiceBase):
         group_col = self.get_collection("group_db")
 
         # Organismes groupés : récupère TOUS les org_ids uniques en UNE requête (au lieu de N find_one())
-        org_ids = {u.organism_id for u in accessible_users if u.organism_id}
+        org_ids = set()
+        for utilisateur in accessible_users:
+            if utilisateur.organism_id:
+                org_ids.add(utilisateur.organism_id)
         org_map = {}
         if org_ids:
-            orgs = organismes_col.find({"_id": {"$in": [to_object_id(oid) for oid in org_ids]}})
-            org_map = {str(o["_id"]): o.get("nom", "Unknown") for o in orgs}
+            ids_organismes = []
+            for oid in org_ids:
+                ids_organismes.append(to_object_id(oid))
+            orgs = organismes_col.find({"_id": {"$in": ids_organismes}})
+            for org in orgs:
+                org_map[str(org["_id"])] = org.get("nom", "Unknown")
 
         # Construit les tables : user_id → group_names, user_id → group_ids
         user_groups_map = {}  # user_id (chaîne) → [group_names]
