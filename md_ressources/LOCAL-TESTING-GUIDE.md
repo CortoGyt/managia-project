@@ -79,31 +79,32 @@ cd ~/AI-Education-Suite
 pytest fastApiProject/app/tests/ -q
 ```
 
-### Redis en local (hors Docker)
+### Redis
 
 `REDIS_HOST=redis` (hérité de `.env.dev` via `switch-env.sh`) est un hostname Docker qui ne
 résout **que depuis l'intérieur du réseau Docker**. Si vous lancez `pytest` directement depuis
-votre machine hôte (pas dans un conteneur), ce hostname ne résout pas, et les appels au cache
-Redis timeoutent silencieusement (fallback "proceeding without cache" après ~10-25s par
-tentative) au lieu d'échouer immédiatement, ce qui peut faire passer la suite de tests de
-~80s à plusieurs dizaines de minutes sans qu'aucun test n'échoue.
+votre machine hôte (pas dans un conteneur), ce hostname ne résout pas.
 
-**Fix** : lancez pytest avec `REDIS_HOST=localhost` (le port 6379 est publié sur l'hôte par
-`docker-compose.local.yml`) :
+**C'est géré automatiquement** : `fastApiProject/app/tests/conftest.py` détecte que `redis` ne
+résout pas et bascule seul sur `127.0.0.1` (le port 6379 est publié sur l'hôte par
+`docker-compose.local.yml`). Aucune variable d'environnement à positionner à la main.
 
 ```bash
-REDIS_HOST=localhost pytest fastApiProject/app/tests/ -q
+pytest fastApiProject/app/tests/ -q
 ```
 
-**Vérification rapide en cas de lenteur suspecte** :
+**Vérification rapide en cas de lenteur suspecte** (si malgré le repli automatique la suite
+reste anormalement lente, par exemple si une valeur `REDIS_HOST` explicite autre que `redis`
+a été positionnée ailleurs et empêche le repli) :
 
 ```bash
 getent hosts redis
 ```
 
-Si ça ne retourne rien, c'est ce problème. Assurez-vous aussi que les conteneurs
-(`docker ps`) sont bien démarrés avant de lancer les tests : une suite qui tourne sans Mongo/
-Redis accessibles peut aussi expliquer une lenteur anormale ou des échecs en cascade.
+Ne rien retourner est normal hors Docker (le repli automatique prend le relais). Si la lenteur
+persiste malgré tout, assurez-vous que les conteneurs (`docker ps`) sont bien démarrés avant de
+lancer les tests : une suite qui tourne sans Mongo/Redis accessibles peut aussi expliquer une
+lenteur anormale ou des échecs en cascade.
 
 ### Isoler un fichier ou un test
 
