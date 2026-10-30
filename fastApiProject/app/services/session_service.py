@@ -42,7 +42,7 @@ class SessionService(ServiceBase):
         self.groups_col = self.get_collection("group_db")
         self.users_col = self.get_collection("users_db")
 
-    def create_session(self, session_data: SessionCreate, formateur_id: str | None = None, current_user=None) -> SessionDisplay:
+    def create_session(self, session_data: SessionCreate, current_user=None) -> SessionDisplay:
         """
         Crée une session avec validation et idempotence.
 
@@ -70,7 +70,6 @@ class SessionService(ServiceBase):
 
         Args:
             session_data: modèle SessionCreate (formateur_id requis, formateur_name ignoré)
-            formateur_id: OBSOLÈTE (inutilisé ; formateur_id provient de session_data)
             current_user: UserDisplay optionnel pour l'application du RBAC
 
         Returns:

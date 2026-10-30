@@ -90,8 +90,7 @@ async def create_session(
     """
     return session_service.create_session(
         session_data,
-        current_user=current_user,
-        formateur_id=str(current_user.id)
+        current_user=current_user
     )
 
 

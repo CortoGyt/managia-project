@@ -484,7 +484,7 @@ class SessionTemplateService:
         )
 
         # Étape 6 : appeler create_session (réutilise toutes les validations)
-        session = self.session_service.create_session(session_create, formateur_id=str(current_user.id))
+        session = self.session_service.create_session(session_create)
         logger.info(f"Session créée à partir du clonage du template: {session.id}")
 
         return session
