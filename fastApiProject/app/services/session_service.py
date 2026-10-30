@@ -11,6 +11,13 @@ from pymongo.errors import PyMongoError
 logger = get_logger(__name__)
 
 
+def _en_utc(valeur: datetime | None) -> datetime | None:
+    """Attache UTC à un datetime naïf (MongoDB renvoie des datetimes naïfs) pour pouvoir le comparer."""
+    if valeur is not None and valeur.tzinfo is None:
+        return valeur.replace(tzinfo=timezone.utc)
+    return valeur
+
+
 class SessionService(ServiceBase):
     """
 
@@ -418,6 +425,9 @@ class SessionService(ServiceBase):
 
         Met à jour : description, start_time, end_time, status
 
+        Si start_time ou end_time est fourni, la fin doit rester strictement après le début, en tenant compte
+        de la date restée en base quand une seule des deux change (sinon 400, avant toute écriture).
+
         APPLICATION DE LA PORTÉE PAR ORGANISME :
         - SuperAdmin : peut mettre à jour n'importe quelle session
         - Admin : ne peut mettre à jour que les sessions où organization_id == current_user.organism_id (403 sinon)
@@ -487,6 +497,17 @@ class SessionService(ServiceBase):
             if not session:
                 raise HTTPException(status_code=404, detail="Session introuvable")
             return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+
+        # Contrôle « fin strictement après début » sur les dates effectives (nouvelle valeur, sinon valeur stockée),
+        # avant toute écriture : sans cela, la réponse SessionDisplay échoue en 500 après l'écriture.
+        if "start_time" in update_dict or "end_time" in update_dict:
+            debut = _en_utc(update_dict.get("start_time", session.get("start_time")))
+            fin = _en_utc(update_dict.get("end_time", session.get("end_time")))
+            if debut is not None and fin is not None and fin <= debut:
+                raise ValidationException(
+                    message="La fin de la session doit être strictement après son début.",
+                    log_details=f"Dates de session incohérentes à la mise à jour : session={session_id}, start_time={debut}, end_time={fin}"
+                )
 
         update_dict["updated_at"] = datetime.now(timezone.utc)
 
