@@ -32,8 +32,6 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         "/prompts/list_prompt_user",
         "/prompts/list_prompts_page",  # N'a pas non plus besoin d'organisme
         "/prompts/list_comparisons_user",
-        "/images/fetch_images_user",
-        "/videos/fetch_videos_user",
     ]
 
     # Routes nécessitant un contexte d'organisme
