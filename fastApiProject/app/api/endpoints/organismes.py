@@ -7,10 +7,8 @@ from app.models.admin_assignment_model import (
     AdminAssignmentLink,
     AdminDisplay,
 )
-from app.models.group_model import GroupCreate, GroupDisplay
 from app.models.organismes_model import OrganismeCreate, OrganismeUpdate
 from app.models.users_model import UserDisplay
-from app.services.group_service import GroupService
 from app.services.organisme_service import organisme_service
 from app.services.user_service import UserService
 from bson import ObjectId
@@ -21,7 +19,6 @@ router = APIRouter()
 
 logger = get_logger(__name__)
 user_service = UserService()
-group_service = GroupService()
 
 @router.post("/", response_model=dict, status_code=201)
 async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
@@ -228,67 +225,6 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     )
     logger.info(audit_msg)
     return {"message": "Organisme supprimé"}
-
-
-@router.post("/{org_id}/groups", response_model=GroupDisplay)
-async def add_group(org_id: str, group: GroupCreate, user: UserDisplay = Depends(get_current_superadmin)):
-    """Ajoute un groupe à un organisme."""
-    try:
-        # Valide le format ObjectId
-        ObjectId(org_id)
-    except InvalidId:
-        raise HTTPException(status_code=400, detail="Format d'ID invalide")
-
-    # Vérifie l'existence de l'organisme
-    org = organisme_service.get_organisme(org_id)
-    if not org:
-        raise HTTPException(status_code=404, detail="Organisme non trouvé")
-    created = group_service.add_group(org_id, group.name)
-
-    # Journal d'audit pour l'ajout du groupe
-    audit_msg = build_audit_log(
-        action=AuditAction.ORGANISME_GROUP_ADD,
-        actor_email=user.email,
-        org_id=org_id,
-        target=group.name,
-        result=AuditResult.SUCCESS
-    )
-    logger.info(audit_msg)
-    return created
-
-@router.get("/{org_id}/groups", response_model=list[GroupDisplay])
-async def list_groups(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
-    """Liste les groupes d'un organisme."""
-    try:
-        # Valide le format ObjectId
-        ObjectId(org_id)
-    except InvalidId:
-        raise HTTPException(status_code=400, detail="Format d'ID invalide")
-
-    return group_service.list_groups(org_id, user)
-
-@router.delete("/{org_id}/groups/{group_name}", status_code=204)
-async def delete_group(org_id: str, group_name: str, user: UserDisplay = Depends(get_current_superadmin)):
-    """Supprime un groupe d'un organisme."""
-    try:
-        # Valide le format ObjectId
-        ObjectId(org_id)
-    except InvalidId:
-        raise HTTPException(status_code=400, detail="Format d'ID invalide")
-
-    deleted = group_service.delete_group_by_name(org_id, group_name)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Groupe non trouvé")
-
-    # Journal d'audit pour la suppression du groupe
-    audit_msg = build_audit_log(
-        action=AuditAction.ORGANISME_GROUP_DELETE,
-        actor_email=user.email,
-        org_id=org_id,
-        target=group_name,
-        result=AuditResult.SUCCESS
-    )
-    logger.info(audit_msg)
 
 
 # Endpoints de gestion des administrateurs

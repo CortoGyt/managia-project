@@ -244,22 +244,6 @@ class GroupService(ServiceBase):
                 logger.exception("Erreur lors de la création du groupe")
                 raise HTTPException(status_code=500, detail="Échec de la création du groupe")
 
-    def add_group(self, organism_id: str, name: str) -> GroupDisplay:
-        """
-        Enveloppe pratique pour créer un groupe.
-
-        Cette méthode est utilisée par l'endpoint REST pour créer un groupe à partir d'un organism_id et d'un nom.
-
-        Args:
-            organism_id: ID de l'organisme (sous forme de chaîne)
-            name: nom du groupe
-
-        Returns:
-            GroupDisplay avec le groupe créé
-        """
-        group_data = GroupCreate(organism_id=organism_id, name=name)
-        return self.create_group(group_data)
-
     def get_group(self, group_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """Récupère un groupe par son ID, avec vérification de visibilité selon le rôle.
 
@@ -353,15 +337,6 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
                 continue
         logger.info(f"  → {len(result)} groupe(s) renvoyé(s)")
         return result
-
-    def list_groups(self, organism_id: str, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
-        """Enveloppe de compatibilité utilisée par l'endpoint organismes."""
-        return self.get_all_groups(organism_id, current_user=current_user)
-
-    def delete_group_by_name(self, organism_id: str, group_name: str) -> bool:
-        """Supprime un groupe par organisme et nom. Renvoie True s'il a été supprimé."""
-        result = self.groups_col.delete_one({"organism_id": organism_id, "name": group_name})
-        return result.deleted_count > 0
 
     def update_group(self, group_id: str, update_data: GroupUpdate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """

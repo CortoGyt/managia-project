@@ -13,7 +13,6 @@ Endpoints concernés :
 - GET /groups/{group_id} - récupération d'un groupe unique
 - GET /groups/{group_id}/members - liste des membres (IDs uniquement)
 - GET /groups/{group_id}/members/details - liste des membres avec détails utilisateur
-- GET /organismes/{org_id}/groups - endpoint enveloppant (vérification de non-régression)
 """
 
 from datetime import datetime, timezone
@@ -276,7 +275,7 @@ class TestGroupRBACWaveA:
             pytest.fail(f"Échec de la préparation des données de test : {e}")
 
     # ========================================================================
-    # SCÉNARIOS DE TEST (8 au total pour la Vague A)
+    # SCÉNARIOS DE TEST (7 au total pour la Vague A)
     # ========================================================================
 
     def test_superadmin_sees_all_groups_in_get_all(self, client, login_tokens):
@@ -430,20 +429,9 @@ class TestGroupRBACWaveA:
             f"Attendu 404, obtenu {response.status_code} : {response.json()}"
         )
 
-    def test_superadmin_organismes_endpoint_works(self, client, login_tokens, setup_multi_org_groups):
-        """
-        SCÉNARIO 7 : le SuperAdmin appelle GET /organismes/{org_id}/groups
-        → fonctionne toujours comme avant (vérification de non-régression sur le correctif de l'endpoint enveloppant)
-        """
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
-        org_b_id = setup_multi_org_groups["org_b"]
-
-        response = client.get(f"/organismes/{org_b_id!s}/groups", headers=headers)
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
-
     def test_forme_denied_members_endpoints(self, client, mongo_access, setup_multi_org_groups):
         """
-        SCÉNARIO 8 : le Formé appelle GET /groups/{group_id}/members et
+        SCÉNARIO 7 : le Formé appelle GET /groups/{group_id}/members et
         GET /groups/{group_id}/members/details → 403 (route réservée à l'encadrement)
         """
         group_b_1_id = setup_multi_org_groups["group_b_1"]
