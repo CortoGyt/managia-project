@@ -130,9 +130,13 @@ async def get_current_user(
         logger.warning(f"Jeton JWT invalide : {str(e)[:50]}")  # Tronqué pour la journalisation
         raise credentials_exception
 
-    user = user_crud.get_user_by_email(email=token_data.email)
-    if user is None:
-        logger.warning(f"Utilisateur introuvable pour le jeton : {token_data.email}")
+    # get_user_by_email lève ResourceNotFoundException (404) si le compte n'existe plus : compte supprimé,
+    # ou e-mail modifié depuis la connexion. Réponse 401 comme pour les autres jetons refusés,
+    # sinon le front ne redirige pas vers /sign-in.
+    try:
+        user = user_crud.get_user_by_email(email=token_data.email)
+    except ResourceNotFoundException:
+        logger.warning(f"Jeton refusé : utilisateur introuvable ({token_data.email})")
         raise credentials_exception
 
     # Jeton lié au mot de passe : refusé si le mot de passe a changé depuis la connexion
