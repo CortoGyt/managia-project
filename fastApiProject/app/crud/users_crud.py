@@ -196,9 +196,6 @@ class UserCRUD(BaseCRUD):
         search_email = update_data.get("email", normalized_old_email)
         return self.db.find_one({"email": search_email})
 
-    def set_user_active(self, email: str):
-        self.db.update_one({"email": email.lower()}, {"$set": {"is_active": True}})
-
     def set_user_inactive(self, email: str):
         self.db.update_one({"email": email.lower()}, {"$set": {"is_active": False}})
 

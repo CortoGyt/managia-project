@@ -463,9 +463,6 @@ class UserService(ServiceBase):
             # Volontaire : l'utilisateur est déjà supprimé, on ne remonte pas d'erreur
             logger.exception(f"Impossible de retirer l'utilisateur {user_id} des groupes après suppression")
 
-    def set_user_active(self, email: str):
-        self.crud.set_user_active(email)
-
     def set_user_inactive(self, email: str):
         self.crud.set_user_inactive(email)
 

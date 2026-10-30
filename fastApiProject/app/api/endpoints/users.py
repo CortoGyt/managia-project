@@ -86,20 +86,3 @@ async def delete_user_by_id(user_id: str, current_user=Security(require_roles("S
 
     """
     return user_service.delete_user(user_id)
-
-
-@router.post("/login")
-async def login_user(current_user: UserDisplay = Security(get_current_user)):
-    """
-    Met à jour l'état en ligne de l'utilisateur lors de la connexion.
-
-    Args:
-        current_user (UserDisplay): L'utilisateur actuellement authentifié.
-
-    Returns:
-        UserDisplay: Les détails de l'utilisateur actuellement authentifié.
-
-    """
-    user_service.set_user_active(current_user.email)
-    user = user_service.get_user_by_email(current_user.email)
-    return JSONResponse(content=serialize_user_response(user))
