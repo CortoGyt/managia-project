@@ -22,6 +22,11 @@ build/
 *.swp
 *.swo
 *~
+.env
+.env.bak
+.env.backup.*
+.env.dev
+.env.prod
 .env.local
 logs/
 dev_artefact/
