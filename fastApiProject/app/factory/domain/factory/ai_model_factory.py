@@ -50,7 +50,7 @@ class AIModelFactory:
         logger.debug(f"[FACTORY] Type de modèle : {raw_type} -> Classe : {ModelClass.__name__ if ModelClass else 'Aucune'}")
 
         if not ModelClass:
-            raise UnsupportedModelTypeError(f"Type de modèle non pris en charge : '{raw_type}'")
+            raise UnsupportedModelTypeError(raw_type)
 
         instance = ModelClass(config)
 

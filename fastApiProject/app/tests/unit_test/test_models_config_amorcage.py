@@ -7,6 +7,7 @@ endpoint doit correspondre à son type, et les modèles par défaut doivent exis
 import json
 from pathlib import Path
 
+from app.factory.domain.exceptions import ModelConfigurationError
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
 
 FICHIER = Path(__file__).resolve().parents[2] / "connector" / "models_config.json"
@@ -41,8 +42,8 @@ def test_chaque_modele_actif_peut_etre_instancie_par_la_fabrique():
             continue
         try:
             classe(dict(modele))
-        except ValueError as erreur:
-            en_erreur.append(f"{modele.get('model_id')} : {erreur}")
+        except ModelConfigurationError as erreur:
+            en_erreur.append(f"{modele.get('model_id')} : {erreur.log_details}")
 
     assert en_erreur == [], "Modèles actifs inutilisables : " + " ; ".join(en_erreur)
 

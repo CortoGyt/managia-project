@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from app.factory.domain.exceptions import ModelConfigurationError
+
 
 class AIModel(ABC):
     """
@@ -35,7 +37,7 @@ class AIModel(ABC):
             self.model_path = config["model_path"]
             self._db_provider = config.get("provider")
         except KeyError as e:
-            raise ValueError(f"Champ manquant : {e}")
+            raise ModelConfigurationError(config.get("model_id"), str(e).strip("'\"")) from e
 
         self.options = config.get("options") if isinstance(config.get("options"), dict) else {}
 
