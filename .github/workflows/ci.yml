@@ -4,7 +4,8 @@ on:
   push:
 
 jobs:
-  test:
+  back:
+    name: Back (tests Python)
     # Versions figées : un runner ou une image "latest" qui change peut casser la CI sans qu'une ligne de code bouge
     runs-on: ubuntu-24.04
 
@@ -79,6 +80,7 @@ jobs:
         run: pytest app/tests
 
   front:
+    name: Front (types, lint, build)
     # Même version de Node que le Dockerfile du front. Le déploiement en production attend la réussite de toute la CI :
     # un front qui ne compile pas bloque donc aussi le déploiement.
     runs-on: ubuntu-24.04
