@@ -276,6 +276,11 @@ class MongoAccess:
             (self.sessions_collection, [("start_time", 1), ("end_time", 1)], {}),
             # Même règle que GroupService._verifier_nom_disponible : un nom par organisme, sans tenir compte de la casse
             (self.group_collection, [("organism_id", 1), ("name", 1)], {"unique": True, "collation": Collation(locale="fr", strength=2)}),
+            # Filtres de chaque liste et du résolveur de droits (visibilité des groupes, des sessions, des utilisateurs)
+            (self.group_collection, [("membres", 1)], {}),
+            (self.sessions_collection, [("formateur_id", 1)], {}),
+            (self.sessions_collection, [("organization_id", 1)], {}),
+            (self.users_collection, [("organism_id", 1)], {}),
         ]
         echecs = 0
         for collection, cles, options in indexes:
