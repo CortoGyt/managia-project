@@ -44,7 +44,7 @@ class PdfService:
             pdf.line(15, pdf.get_y(), 195, pdf.get_y())
             pdf.ln(5)
 
-        # B1 : nom unique dans un répertoire temporaire, pour que deux requêtes
+        # Nom unique dans un répertoire temporaire, pour que deux requêtes
         # concurrentes du même utilisateur n'écrivent/ne suppriment jamais le même fichier.
         file_path = os.path.join(tempfile.gettempdir(), f"managia_resume_{uuid.uuid4().hex}.pdf")
         pdf.output(file_path)

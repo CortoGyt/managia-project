@@ -8,7 +8,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# M5 : les liens d'activation/réinitialisation embarqués dans le HTML contiennent
+# Les liens d'activation/réinitialisation embarqués dans le HTML contiennent
 # un session_token en clair (ex: /sign-up?session_token=<jwt>). Ce fichier n'est
 # qu'un artefact de debug local ; on le garde pour l'inspection visuelle du rendu,
 # mais le token ne doit jamais finir en clair sur disque.

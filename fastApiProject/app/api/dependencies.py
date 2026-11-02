@@ -210,8 +210,7 @@ def ensure_org_access(org_id: str, current_user: UserDisplay) -> None:
     Un SuperAdmin n'a aucune restriction.
 
     Utilisée par les endpoints /preferences et /reglages/organismes (auparavant dupliquée
-    mot pour mot dans ces deux fichiers sous deux noms différents, constat M2 de l'audit
-    du 29/10/2026).
+    mot pour mot dans ces deux fichiers sous deux noms différents).
 
     Args:
         org_id: ID de l'organisme demandé
@@ -289,7 +288,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
 
     # Si le middleware n'a pas défini allowed_models, c'est que cette route n'a pas été ajoutée
     # à PreferenceMiddleware.PROTECTED_ROUTES : erreur de configuration, pas un cas utilisateur
-    # normal. Avant M3, un repli improvisé ici autorisait silencieusement tous les modèles par
+    # normal. Auparavant, un repli improvisé ici autorisait silencieusement tous les modèles par
     # défaut (sans aucune notion d'organisme, puisque org_id est alors aussi absent de
     # request.state) : un endpoint de génération oublié dans PROTECTED_ROUTES ignorait la
     # préférence réelle de l'organisme sans qu'aucune erreur n'apparaisse. On échoue maintenant

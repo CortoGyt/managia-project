@@ -18,8 +18,7 @@ def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
     catalogue complet pour l'allocation de modèles aux organismes/sessions).
 
     Utilisé par /models/active et /models/active/{model_type} pour éviter qu'un Formé
-    ou un Formateur ne récupère le catalogue de TOUS les organismes (constat M1 de
-    l'audit du 29/10/2026) : scope sur les modèles réellement autorisés pour son
+    ou un Formateur ne récupère le catalogue de TOUS les organismes : scope sur les modèles réellement autorisés pour son
     organisme plutôt qu'un simple refus d'accès, pour ne pas casser
     reactapp/src/hooks/fetchModelHistory.tsx (appelé par tous les rôles).
     """

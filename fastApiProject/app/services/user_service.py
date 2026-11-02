@@ -653,7 +653,7 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=400, detail="L'utilisateur existe déjà")
 
         new_user = self.crud.create_user(user_data)
-        # B2 : l'envoi du mail d'activation (si pertinent) est laissé à l'appelant via
+        # L'envoi du mail d'activation (si pertinent) est laissé à l'appelant via
         # send_activation_email, pour qu'un seul token soit généré pour le mail ET le
         # lien éventuellement renvoyé à l'admin (cf. endpoint /management/create).
         return self._format_user(new_user)

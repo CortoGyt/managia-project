@@ -19,7 +19,7 @@ class ModelToggleRequest(BaseModel):
     """
     Corps de requête pour POST /admin/models-config/toggle.
 
-    Avant M4, cet endpoint prenait un `payload: dict` brut et ne vérifiait is_active
+    Auparavant, cet endpoint prenait un `payload: dict` brut et ne vérifiait is_active
     que par `is_active is None` (pas son type) : un appel avec is_active="false" (chaîne)
     passait ce contrôle et écrivait la chaîne, pas un booléen, en base. Pydantic valide et
     convertit maintenant réellement is_active en bool avant que le code ne le voie.
