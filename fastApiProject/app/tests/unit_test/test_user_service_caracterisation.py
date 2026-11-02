@@ -1,5 +1,5 @@
 """
-Tests de caractérisation (B17, lot 2) : comportement de UserService avant et après la suppression de ses
+Tests de caractérisation : comportement de UserService avant et après la suppression de ses
 compréhensions (préférence de style : boucles for explicites).
 
 - _format_user : normalisation des rôles ;

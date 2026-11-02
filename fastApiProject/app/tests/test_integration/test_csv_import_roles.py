@@ -1,5 +1,5 @@
 """
-Test d'intégration de B2 (audit du 30/10/2026) : l'aperçu de l'import CSV (POST /users/import/process)
+Test d'intégration : l'aperçu de l'import CSV (POST /users/import/process)
 est réservé à SuperAdmin et Admin, comme la confirmation.
 
 Avant le correctif, tout utilisateur connecté pouvait téléverser un CSV et lire le rapport

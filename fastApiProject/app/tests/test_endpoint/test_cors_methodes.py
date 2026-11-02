@@ -1,5 +1,5 @@
 """
-Test de B7 (audit du 30/10/2026) : le CORS autorise PATCH, comme les autres méthodes utilisées par l'API.
+Test : le CORS autorise PATCH, comme les autres méthodes utilisées par l'API.
 
 Avant le correctif, la requête préalable (preflight) d'un navigateur pour un PATCH venant du front en local
 (http://localhost:3000) recevait un 400 : PATCH /factures/{id} était donc inutilisable depuis le front

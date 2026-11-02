@@ -1,5 +1,5 @@
 """
-Test d'intégration de H2 (audit du 30/10/2026) : une session clôturée (status « Terminé »)
+Test d'intégration : une session clôturée (status « Terminé »)
 ne donne plus de droits sur les modèles, même avant sa date de fin prévue.
 
 Avant le correctif, resolve_model_rights ne lisait que start_time et end_time : une session

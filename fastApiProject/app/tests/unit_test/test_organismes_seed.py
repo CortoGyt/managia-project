@@ -1,5 +1,5 @@
 """
-Test du seed des organismes (M3 de l'audit du 30/10/2026).
+Test du seed des organismes.
 
 Le seed est inséré tel quel dans organismes_db quand la collection est vide. Un organisme sans org_code
 est invalide (champ obligatoire du modèle), ne peut recevoir aucun compte (matricule impossible à générer)

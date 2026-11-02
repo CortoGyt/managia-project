@@ -1,5 +1,5 @@
 """
-Test d'intégration de H1 (audit du 30/10/2026) : un compte désactivé par un administrateur
+Test d'intégration : un compte désactivé par un administrateur
 perd son accès immédiatement, même avec un jeton encore valide.
 
 Avant le correctif, get_current_user ne lisait jamais is_active : un jeton émis avant la

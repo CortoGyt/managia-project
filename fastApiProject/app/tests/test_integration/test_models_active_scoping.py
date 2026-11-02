@@ -1,7 +1,7 @@
 """
 Test d'intégration : scoping par organisme de /models/active et /models/active/{type}.
 
-AVANT CE FIX (constat M1 de l'audit du 29/10/2026) : ces deux routes exigeaient
+AVANT CE FIX : ces deux routes exigeaient
 seulement une authentification (get_current_user) et renvoyaient TOUS les modèles
 actifs de la plateforme, tous organismes confondus, à n'importe quel rôle. Un Formé ou
 un Formateur pouvait ainsi lire le catalogue complet de modèles (y compris ceux non

@@ -1,5 +1,5 @@
 """
-Tests de caractérisation (B17, lot 1) : comportement de cinq helpers purs, avant et après la suppression
+Tests de caractérisation : comportement de cinq helpers purs, avant et après la suppression
 de leurs compréhensions (préférence de style : boucles for explicites).
 
 - build_audit_log (core/audit.py) : mise en forme des détails ;

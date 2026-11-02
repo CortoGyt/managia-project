@@ -1,6 +1,6 @@
 """
 Test unitaire : validate_model_allowed() quand allowed_models n'est pas présent dans
-request.state (constat M3 de l'audit du 29/10/2026).
+request.state.
 
 AVANT CE FIX : si une route de génération n'était pas ajoutée à
 PreferenceMiddleware.PROTECTED_ROUTES, le middleware ne posait ni org_id ni

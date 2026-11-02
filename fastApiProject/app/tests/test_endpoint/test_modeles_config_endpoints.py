@@ -191,7 +191,7 @@ class TestToggleModel:
     def test_toggle_model_missing_fields(self, client, superadmin_dependency):
         """Test avec des champs obligatoires manquants.
 
-        Depuis M4, le corps de la requête est validé par le modèle Pydantic
+        Le corps de la requête est validé par le modèle Pydantic
         ModelToggleRequest (model_id et is_active obligatoires) au lieu d'un
         contrôle manuel sur un payload: dict. FastAPI répond donc 422, avec le
         détail standard de Pydantic, plutôt que le 400 "message français" d'avant.

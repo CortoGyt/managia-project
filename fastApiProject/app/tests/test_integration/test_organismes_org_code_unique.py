@@ -1,5 +1,5 @@
 """
-Tests d'intégration de M3 (audit du 30/10/2026) : un org_code déjà pris par un autre organisme est refusé
+Tests d'intégration : un org_code déjà pris par un autre organisme est refusé
 en 409, à la création comme à la modification, avec ou sans l'index unique_org_code.
 
 Avant le correctif :

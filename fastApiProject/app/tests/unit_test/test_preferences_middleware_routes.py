@@ -1,5 +1,5 @@
 """
-Test de B6 (audit du 30/10/2026) : chaque entrée de SKIP_ROUTES et de PROTECTED_ROUTES du
+Test : chaque entrée de SKIP_ROUTES et de PROTECTED_ROUTES du
 PreferenceMiddleware correspond au préfixe d'au moins une route réelle de l'application.
 
 Avant le correctif, SKIP_ROUTES contenait /images/fetch_images_user et /videos/fetch_videos_user, qui n'existent

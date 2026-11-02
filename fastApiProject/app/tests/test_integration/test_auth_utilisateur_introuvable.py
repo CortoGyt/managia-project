@@ -1,5 +1,5 @@
 """
-Test d'intégration de M1 (audit du 30/10/2026) : un jeton dont le compte n'existe plus
+Test d'intégration : un jeton dont le compte n'existe plus
 répond 401, pour que le front redirige vers /sign-in.
 
 Avant le correctif, get_user_by_email levait ResourceNotFoundException : la réponse était un 404

@@ -1,5 +1,5 @@
 """
-Test d'intégration de B1 (audit du 30/10/2026) : la mise à jour d'une session refuse une fin qui n'est
+Test d'intégration : la mise à jour d'une session refuse une fin qui n'est
 pas strictement après le début, que les deux dates soient envoyées ou une seule.
 
 Avant le correctif, SessionUpdate ne contrôlait rien et update_session n'utilisait pas la date restée en base :
