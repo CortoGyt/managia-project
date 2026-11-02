@@ -64,6 +64,8 @@ services:
       - "127.0.0.1:8002:8000"
     volumes:
       - ./logs/fastapi:/app/logs
+    environment:
+      - REDIS_HOST=redis
     depends_on:
       mongo-init :
         condition : service_completed_successfully
