@@ -33,7 +33,7 @@ const ConversationPage = () => {
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
 
   // Le hook est appelé ici - récupère maintenant depuis toutes les collections selon le type de modèle
-  const { messages: fetchedMessages, loading, error } = useFetchModelHistory(user, shouldFetch, selectedModel, 'conversation');
+  const { messages: fetchedMessages, loading, error } = useFetchModelHistory(user, shouldFetch, selectedModel);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
