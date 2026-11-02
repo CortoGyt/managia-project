@@ -24,7 +24,7 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
     });
 
     if (reponse.status === 401 && typeof window !== 'undefined') {
-      window.location.href = '/sign-in';
+      window.location.replace('/sign-in');
     }
 
     return reponse;

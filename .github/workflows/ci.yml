@@ -61,9 +61,6 @@ jobs:
       - name: Install dependencies
         run: pip install -r fastApiProject/requirements-dev.txt
 
-      - name: Setup credentials for tests
-        run: cp fastApiProject/app/connector/credentials.exemple.json fastApiProject/app/connector/credentials.json
-
       - name: Run tests
         working-directory: fastApiProject
         env:
@@ -80,3 +77,35 @@ jobs:
           # Les transactions sont obligatoires : sans replica set, la suite échoue au lieu d'ignorer des tests
           REQUIRE_TRANSACTIONS: "1"
         run: pytest app/tests
+
+  front:
+    # Même version de Node que le Dockerfile du front. Le déploiement en production attend la réussite de toute la CI :
+    # un front qui ne compile pas bloque donc aussi le déploiement.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: reactapp/package-lock.json
+
+      - name: Installer les dépendances
+        working-directory: reactapp
+        run: npm ci
+
+      - name: Vérifier les types
+        working-directory: reactapp
+        run: npx tsc --noEmit
+
+      - name: Lint
+        working-directory: reactapp
+        run: npm run lint
+
+      - name: Construire le front
+        working-directory: reactapp
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8002/api
+        run: npm run build
