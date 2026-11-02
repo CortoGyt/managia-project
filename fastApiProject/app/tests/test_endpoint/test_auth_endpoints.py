@@ -73,10 +73,18 @@ class TestLoginEndpoints:
         """Test que l'endpoint de déconnexion efface l'authentification."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
-        response = client.get("/auth/logout", headers=headers)
+        response = client.post("/auth/logout", headers=headers)
 
         assert response.status_code == 200
         assert "réussie" in response.json()["message"].lower()
+
+    def test_logout_en_get_est_refuse(self, client, login_tokens):
+        """La déconnexion modifie l'état : un GET (lien ou image d'un autre site) ne doit pas la déclencher."""
+        token = login_tokens.get("superadmin")
+        headers = {"Authorization": f"Bearer {token}"}
+        response = client.get("/auth/logout", headers=headers)
+
+        assert response.status_code == 405
 
     def test_protected_route_with_valid_token(self, client, login_tokens):
         """Test d'accès avec un jeton valide issu de la fixture de session."""

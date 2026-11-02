@@ -21,7 +21,7 @@ const LogoutButton = () => {
     try {
       // Appelle l'endpoint de déconnexion pour effacer le cookie HttpOnly
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/logout`, {
-        method: 'GET',
+        method: 'POST',
         credentials: 'include', // Envoie le cookie HttpOnly
       });
 

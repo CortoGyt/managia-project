@@ -279,8 +279,8 @@ class TestAuthEndpoints:
         assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
 
     def test_logout_clears_cookie(self, authenticated_client):
-        """GET /auth/logout devrait effacer le cookie d'authentification."""
-        response = authenticated_client.get("/auth/logout")
+        """POST /auth/logout devrait effacer le cookie d'authentification."""
+        response = authenticated_client.post("/auth/logout")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         assert data["status"] == "success"

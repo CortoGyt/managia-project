@@ -80,7 +80,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     logger.info(audit_msg)
     return {"access_token": access_token, "token_type": "bearer"}
 
-@router.get("/logout")
+@router.post("/logout")
 @limiter.limit(RATE_LIMIT_STANDARD)
 async def logout(request: Request, response: Response, user: UserDisplay = Depends(get_current_user)):
     """
