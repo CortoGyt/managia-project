@@ -64,24 +64,6 @@ async def lifespan(app: FastAPI):
     app.state.model_crud = ModelCRUD()
     logger.info("✓ Singleton ModelCRUD initialisé au démarrage")
 
-    # Garantit les index critiques (idempotent, ne bloque pas le démarrage en cas d'échec)
-    if os.getenv("APP_ENV") != "test":
-        try:
-            from scripts.init_matricule_infrastructure import create_indexes
-            create_indexes()
-            logger.info("✓ Index de l'infrastructure matricule vérifiés/créés")
-        except Exception as e:  # noqa: BLE001
-            logger.error(f" Échec de l'initialisation des index matricule au démarrage : {e}")
-
-        try:
-            from scripts.init_preferences_index import main as init_preferences_indexes
-            init_preferences_indexes()
-            logger.info("✓ Index des préférences vérifié/créé")
-        except Exception as e:  # noqa: BLE001
-            logger.error(f" Échec de l'initialisation de l'index des préférences au démarrage : {e}")
-    else:
-        logger.info(" Initialisation des index ignorée (APP_ENV=test)")
-
     tache_rattrapage = None
     if os.getenv("APP_ENV") != "test":
         tache_rattrapage = asyncio.create_task(video_service.boucle_rattrapage())
