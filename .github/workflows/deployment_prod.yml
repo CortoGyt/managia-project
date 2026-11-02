@@ -36,6 +36,14 @@ jobs:
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
             cd ~/managia-project
+            # Espace disque, contrôlé AVANT toute modification du serveur : on retire les images orphelines, puis on s'arrête
+            # avec un message clair s'il reste moins de 5 Go
+            docker image prune -f
+            LIBRE_KO=$(df --output=avail -k / | tail -n 1 | tr -d ' ')
+            if [ "$LIBRE_KO" -lt 5242880 ]; then
+              echo "DÉPLOIEMENT ANNULÉ : moins de 5 Go libres sur le serveur ($((LIBRE_KO / 1024)) Mo). Libérez de l'espace (docker system df, docker builder prune) puis relancez le déploiement."
+              exit 1
+            fi
             git diff --quiet && git diff --cached --quiet || { echo "DÉPLOIEMENT ANNULÉ : des modifications locales non commitées existent sur le serveur (~/managia-project). Connectez-vous en SSH, committez-les ou faites un 'git checkout .' pour les annuler, puis relancez le déploiement."; exit 1; }
             git fetch --prune
             git pull origin prod
@@ -59,13 +67,6 @@ jobs:
             set -e
             cd ~/managia-project
             grep -q '^EDEN_API_KEY=' fastApiProject/.env
-            # Espace disque : on retire les images orphelines, puis on s'arrête avec un message clair s'il reste moins de 5 Go
-            docker image prune -f
-            LIBRE_KO=$(df --output=avail -k / | tail -n 1 | tr -d ' ')
-            if [ "$LIBRE_KO" -lt 5242880 ]; then
-              echo "DÉPLOIEMENT ANNULÉ : moins de 5 Go libres sur le serveur ($((LIBRE_KO / 1024)) Mo). Libérez de l'espace (docker system df, docker builder prune) puis relancez le déploiement."
-              exit 1
-            fi
             docker compose build
             docker compose down
             docker network prune -f
