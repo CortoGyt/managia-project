@@ -63,7 +63,6 @@ services:
     ports:
       - "127.0.0.1:8002:8000"
     volumes:
-      - images:/images
       - ./logs/fastapi:/app/logs
     depends_on:
       mongo-init :
@@ -167,6 +166,5 @@ networks:
     driver: bridge
 
 volumes:
-  images:
   uptime-kuma-data:
   redis_data:

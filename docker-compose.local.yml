@@ -3,7 +3,7 @@ services:
     image: mongo:latest
     container_name: mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodb-data:/data/db
       - ./mongo-keyfile:/etc/mongo-keyfile:ro
@@ -44,7 +44,7 @@ services:
     image: redis:7-alpine
     container_name: redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -70,8 +70,6 @@ services:
       - "8002:8000"
     volumes:
       - ./fastApiProject:/fastApiProject
-      - images:/images
-      - /home/managia/llamatest/llama.cpp/models:/models
     depends_on:
       mongo-init:
         condition: service_completed_successfully
@@ -118,4 +116,3 @@ networks:
 volumes:
   mongodb-data:
   redis_data:
-  images:
