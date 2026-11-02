@@ -15,11 +15,6 @@ FALLBACK_MODELS = {
         "type": "text",
         "provider": "mistral",
     },
-    "llama3-8b-instruct-v1:0": {
-        "display_name": "Llama 3.1 8B Instruct",
-        "type": "text",
-        "provider": "meta",
-    },
     "dall-e-3": {
         "display_name": "DALL-E 3",
         "type": "image",

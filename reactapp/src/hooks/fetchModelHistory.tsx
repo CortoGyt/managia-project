@@ -11,7 +11,6 @@ interface ModelInfo {
 // Correspondance de repli des types de modèle en cas d'échec de l'API
 const MODEL_TYPE_MAPPING: Record<string, 'text' | 'image' | 'video'> = {
   'gpt-4o-mini': 'text',
-  'llama3-8b-instruct-v1:0': 'text',
   'mistral-small': 'text',
   'dall-e-3': 'image',
   'amazon-nova-reel-1-0': 'video'
