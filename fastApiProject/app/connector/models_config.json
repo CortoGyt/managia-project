@@ -1,0 +1,67 @@
+{
+    "defaults": {
+        "text": [
+            "mistral-small"
+        ],
+        "image": [
+            "dall-e-3"
+        ],
+        "video": [
+            "amazon-nova-reel-1-0"
+        ]
+    },
+    "models": [
+        {
+            "model_id": "gpt-4o-mini",
+            "display_name": "GPT-4o Mini",
+            "type": "text",
+            "provider": "openai",
+            "model_path": "gpt-4o-mini",
+            "endpoint": "https://api.edenai.run/v2/text/generation/",
+            "is_active": true
+        },
+        {
+            "model_id": "mistral-small",
+            "display_name": "Mistral Small",
+            "type": "text",
+            "provider": "mistral",
+            "model_path": "mistral-small",
+            "endpoint": "https://api.edenai.run/v2/text/generation/",
+            "is_active": true
+        },
+        {
+            "model_id": "dall-e-3",
+            "display_name": "DALL-E 3",
+            "type": "image",
+            "provider": "openai",
+            "model_path": "dall-e-3",
+            "endpoint": "https://api.edenai.run/v2/image/generation/",
+            "is_active": true
+        },
+        {
+            "model_id": "amazon-nova-reel-1-0",
+            "display_name": "Amazon Nova Reel 1.0",
+            "type": "video",
+            "provider": "aws",
+            "model_path": "amazon-nova-reel-1-0",
+            "endpoint": "https://api.edenai.run/v2/video/generation_async/",
+            "is_active": false
+        },
+        {
+            "model_id": "stable-diffusion-3",
+            "display_name": "Stable Diffusion 3",
+            "type": "image",
+            "provider": "stabilityai",
+            "model_path": "stable-diffusion-3",
+            "is_active": false
+        },
+        {
+            "model_id": "runway-gen-2",
+            "display_name": "Runway Gen-2",
+            "type": "video",
+            "provider": "runway",
+            "model_path": "gen-2",
+            "is_active": false
+        }
+    ]
+}
