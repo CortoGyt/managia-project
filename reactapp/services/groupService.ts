@@ -8,12 +8,13 @@
  * - CRUD complet des groupes
  * - Gestion des membres (ajout, retrait, liste)
  * - Recherche d'utilisateurs pour les listes déroulantes de membres
- * - Authentification par cookie HttpOnly (credentials: include)
+ * - Authentification par cookie HttpOnly (envoyé par apiFetch, qui renvoie aussi vers la connexion sur un 401)
  */
 
 import { Group, User, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
+import { API_BASE_URL } from '@/lib/constants';
+import { apiFetch } from '@/lib/apiFetch';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api';
 const GROUPS_URL = `${API_BASE_URL}/groups`;
 const USERS_URL = `${API_BASE_URL}/users`;
 
@@ -75,9 +76,8 @@ export const groupService = {
     if (organismId) params.append('organism_id', organismId);
 
     const url = `${GROUPS_URL}/all${params.toString() ? '?' + params.toString() : ''}`;
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: 'GET',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
@@ -89,10 +89,9 @@ export const groupService = {
    * CRÉATION : crée un nouveau groupe
    */
   create: async (payload: CreateGroupPayload): Promise<Group> => {
-    const response = await fetch(`${GROUPS_URL}/create`, {
+    const response = await apiFetch(`${GROUPS_URL}/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify(payload),
     });
 
@@ -105,9 +104,8 @@ export const groupService = {
    * LECTURE : récupère un groupe par son identifiant
    */
   get: async (groupId: string): Promise<Group> => {
-    const response = await fetch(`${GROUPS_URL}/${groupId}`, {
+    const response = await apiFetch(`${GROUPS_URL}/${groupId}`, {
       method: 'GET',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
@@ -119,10 +117,9 @@ export const groupService = {
    * MISE À JOUR : met à jour un groupe (nom uniquement ; organism_id est immuable)
    */
   update: async (groupId: string, payload: UpdateGroupPayload): Promise<Group> => {
-    const response = await fetch(`${GROUPS_URL}/${groupId}`, {
+    const response = await apiFetch(`${GROUPS_URL}/${groupId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify(payload),
     });
 
@@ -135,9 +132,8 @@ export const groupService = {
    * SUPPRESSION : supprime un groupe (la confirmation est demandée côté interface)
    */
   delete: async (groupId: string): Promise<void> => {
-    const response = await fetch(`${GROUPS_URL}/${groupId}`, {
+    const response = await apiFetch(`${GROUPS_URL}/${groupId}`, {
       method: 'DELETE',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
@@ -147,9 +143,8 @@ export const groupService = {
    * MEMBRES : liste les identifiants des membres d'un groupe
    */
   listMembers: async (groupId: string): Promise<string[]> => {
-    const response = await fetch(`${GROUPS_URL}/${groupId}/members`, {
+    const response = await apiFetch(`${GROUPS_URL}/${groupId}/members`, {
       method: 'GET',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
@@ -162,9 +157,8 @@ export const groupService = {
    * IDEMPOTENCE : renvoie l'état actuel du groupe si l'utilisateur en est déjà membre
    */
   addMember: async (groupId: string, userId: string): Promise<void> => {
-    const response = await fetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
+    const response = await apiFetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
       method: 'POST',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
@@ -175,9 +169,8 @@ export const groupService = {
    * IDEMPOTENCE : sans effet si l'utilisateur n'est pas dans le groupe
    */
   removeMember: async (groupId: string, userId: string): Promise<void> => {
-    const response = await fetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
+    const response = await apiFetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
       method: 'DELETE',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
@@ -190,9 +183,8 @@ export const groupService = {
    * Formateur -> son groupe, Formé -> lui-même uniquement.
    */
   getAllUsers: async (): Promise<User[]> => {
-    const response = await fetch(`${USERS_URL}/management/accessible`, {
+    const response = await apiFetch(`${USERS_URL}/management/accessible`, {
       method: 'GET',
-      credentials: 'include',
     });
 
     if (!response.ok) await handleApiError(response);
