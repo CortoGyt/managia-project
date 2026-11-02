@@ -7,9 +7,9 @@
 Fonctionnalités principales :
 Génération de contenu :
 
-- [Texte](/reactapp/src/app/(dashboard)/(routes)/conversation/page.tsx) (GPT-4o, Mistral, Llama, etc.)
-- [Images](/reactapp/src/app/(dashboard)/(routes)/imagegenerator/page.tsx) (Replicate/flux, etc)
-- [Vidéos](/reactapp/src/app/(dashboard)/(routes)/videogenerator/page.tsx) (Replicate/animatediff, etc.)
+- [Texte](/reactapp/src/app/(dashboard)/(routes)/conversation/page.tsx) (GPT-4o Mini, Mistral Small, etc.)
+- [Images](/reactapp/src/app/(dashboard)/(routes)/imagegenerator/page.tsx) (DALL-E 3, etc.)
+- [Vidéos](/reactapp/src/app/(dashboard)/(routes)/videogenerator/page.tsx) (Amazon Nova Reel, etc.)
 - [Documentation](/reactapp/src/app/(dashboard)/(routes)/documentations/page.tsx) : - création de sessions - gestion des utilisateurs - création d'invitation par mail à partir de liste - section commentaire ...
 ## Stack technique (Front) :
 - [`Next`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app)
