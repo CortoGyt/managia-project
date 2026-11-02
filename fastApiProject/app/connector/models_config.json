@@ -45,7 +45,7 @@
             "provider": "aws",
             "model_path": "amazon-nova-reel-1-0",
             "endpoint": "https://api.edenai.run/v2/video/generation_async/",
-            "is_active": false
+            "is_active": true
         },
         {
             "model_id": "stable-diffusion-3",

@@ -73,3 +73,18 @@ def test_les_modeles_par_defaut_existent_dans_le_fichier():
                 manquants.append(f"{type_modele} : {identifiant}")
 
     assert manquants == [], "Modèles par défaut absents du fichier : " + " ; ".join(manquants)
+
+
+def test_les_modeles_par_defaut_sont_actifs():
+    donnees = _charger()
+    actifs = []
+    for modele in _modeles_actifs(donnees):
+        actifs.append(modele["model_id"])
+
+    inactifs = []
+    for type_modele, par_defaut in donnees["defaults"].items():
+        for identifiant in par_defaut:
+            if identifiant not in actifs:
+                inactifs.append(f"{type_modele} : {identifiant}")
+
+    assert inactifs == [], "Modèles par défaut inactifs dans le fichier : " + " ; ".join(inactifs)
