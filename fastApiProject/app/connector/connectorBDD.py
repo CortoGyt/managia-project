@@ -280,6 +280,7 @@ class MongoAccess:
             (self.group_collection, [("membres", 1)], {}),
             (self.sessions_collection, [("formateur_id", 1)], {}),
             (self.sessions_collection, [("organization_id", 1)], {}),
+            (self.sessions_collection, [("group_id", 1)], {}),
             (self.users_collection, [("organism_id", 1)], {}),
         ]
         echecs = 0

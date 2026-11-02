@@ -5,6 +5,7 @@ de droits (visibilité des groupes, des sessions et des utilisateurs), et peut �
 - group_db.membres (tableau, donc index multi-clé) ;
 - sessions_db.formateur_id ;
 - sessions_db.organization_id ;
+- sessions_db.group_id ;
 - users_db.organism_id.
 """
 
@@ -14,6 +15,7 @@ INDEX_ATTENDUS = (
     ("group_collection", [("membres", 1)]),
     ("sessions_collection", [("formateur_id", 1)]),
     ("sessions_collection", [("organization_id", 1)]),
+    ("sessions_collection", [("group_id", 1)]),
     ("users_collection", [("organism_id", 1)]),
 )
 
