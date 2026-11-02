@@ -37,6 +37,9 @@ const UsersManagementContent: React.FC = () => {
   const { user: currentUser } = useUser();
   const authFetch = useAuthFetch();
 
+  // L'import CSV est réservé aux rôles que le back autorise sur /users/import
+  const peutImporterCsv = currentUser?.roles?.some((r: string) => ["SuperAdmin", "Admin"].includes(r)) ?? false;
+
   const [users, setUsers] = useState<User[]>([]);
   const [organismes, setOrganismes] = useState<Organisme[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -385,28 +388,30 @@ const UsersManagementContent: React.FC = () => {
       </div>
 
       {/* Bascule de la section d'import CSV */}
-      <div className="mb-6 flex gap-3 flex-wrap">
-        {!showImportCSV && (
-          <Button
-            onClick={() => {
-              setShowImportCSV(true);
-              resetForm();
-            }}
-            className="bg-green-500 hover:bg-green-600 text-white"
-          >
-            Importer un CSV
-          </Button>
-        )}
-        {showImportCSV && (
-          <Button
-            onClick={() => setShowImportCSV(false)}
-            variant="outline"
-            className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-          >
-            Retour à la gestion des utilisateurs
-          </Button>
-        )}
-      </div>
+      {peutImporterCsv && (
+        <div className="mb-6 flex gap-3 flex-wrap">
+          {!showImportCSV && (
+            <Button
+              onClick={() => {
+                setShowImportCSV(true);
+                resetForm();
+              }}
+              className="bg-green-500 hover:bg-green-600 text-white"
+            >
+              Importer un CSV
+            </Button>
+          )}
+          {showImportCSV && (
+            <Button
+              onClick={() => setShowImportCSV(false)}
+              variant="outline"
+              className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+            >
+              Retour à la gestion des utilisateurs
+            </Button>
+          )}
+        </div>
+      )}
 
       {showImportCSV && (
         <Card className="p-6 mb-8 bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 border-green-200 dark:border-green-700">
