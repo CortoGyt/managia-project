@@ -41,20 +41,31 @@ jobs:
             git pull origin prod
           DEPLOY
 
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} \
+          # Les secrets passent par l'entrée standard de ssh (tube) : ils n'apparaissent ni dans la ligne de commande
+          # ni dans `ps` sur le serveur, et une apostrophe dans un secret ne casse plus la commande.
+          {
+            printf 'EDEN_API_KEY=%s\n' "$EDEN_API_KEY_PROD"
+            printf 'SECRET_KEY=%s\n' "$SECRET_KEY_PROD"
+            printf 'SUPERADMIN_EMAIL=%s\n' "$SUPERADMIN_EMAIL_PROD"
+            printf 'SUPERADMIN_PASSWORD=%s\n' "$SUPERADMIN_PASSWORD_PROD"
+          } | ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} \
             "cd ~/managia-project && \
              cp fastApiProject/.env fastApiProject/.env.bak && \
              sed -i '/^EDEN_API_KEY=/d;/^SECRET_KEY=/d;/^SUPERADMIN_EMAIL=/d;/^SUPERADMIN_PASSWORD=/d;/^APP_ENV=/d;/^NODE_ENV=/d;/^ALLOWED_ORIGINS=/d' fastApiProject/.env && \
              printf 'APP_ENV=prod\nNODE_ENV=production\nALLOWED_ORIGINS=http://16.192.3.43\n' >> fastApiProject/.env && \
-             printf 'EDEN_API_KEY=%s\n' '${EDEN_API_KEY_PROD}' >> fastApiProject/.env && \
-             printf 'SECRET_KEY=%s\n' '${SECRET_KEY_PROD}' >> fastApiProject/.env && \
-             printf 'SUPERADMIN_EMAIL=%s\n' '${SUPERADMIN_EMAIL_PROD}' >> fastApiProject/.env && \
-             printf 'SUPERADMIN_PASSWORD=%s\n' '${SUPERADMIN_PASSWORD_PROD}' >> fastApiProject/.env"
+             cat >> fastApiProject/.env"
 
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
             cd ~/managia-project
             grep -q '^EDEN_API_KEY=' fastApiProject/.env
+            # Espace disque : on retire les images orphelines, puis on s'arrête avec un message clair s'il reste moins de 5 Go
+            docker image prune -f
+            LIBRE_KO=$(df --output=avail -k / | tail -n 1 | tr -d ' ')
+            if [ "$LIBRE_KO" -lt 5242880 ]; then
+              echo "DÉPLOIEMENT ANNULÉ : moins de 5 Go libres sur le serveur ($((LIBRE_KO / 1024)) Mo). Libérez de l'espace (docker system df, docker builder prune) puis relancez le déploiement."
+              exit 1
+            fi
             docker compose build
             docker compose down
             docker network prune -f
