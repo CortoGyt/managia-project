@@ -122,13 +122,16 @@ class GroupService(ServiceBase):
         if not uniques:
             return []
 
-        trouves = {
-            str(u["_id"]): u
-            for u in self.users_col.find(
-                {"_id": {"$in": [ObjectId(uid) for uid in uniques]}}, {"organism_id": 1}
-            )
-        }
-        refuses = [uid for uid in uniques if uid not in trouves or not self._meme_organisme(trouves[uid], organism_id)]
+        ids_objets = []
+        for uid in uniques:
+            ids_objets.append(ObjectId(uid))
+        trouves = {}
+        for u in self.users_col.find({"_id": {"$in": ids_objets}}, {"organism_id": 1}):
+            trouves[str(u["_id"])] = u
+        refuses = []
+        for uid in uniques:
+            if uid not in trouves or not self._meme_organisme(trouves[uid], organism_id):
+                refuses.append(uid)
         if refuses:
             logger.warning(f"Membres refusés (inexistants ou hors organisme {organism_id}) : {refuses}")
             raise HTTPException(

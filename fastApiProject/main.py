@@ -130,8 +130,9 @@ mongo_access.initialize_db()
 
 # --- Configuration CORS (support des cookies HttpOnly) ---
 # ✓ allow_credentials=True est REQUIS pour que les cookies HttpOnly fonctionnent entre origines
-allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
-allowed_origins = [origin.strip() for origin in allowed_origins]
+allowed_origins = []
+for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","):
+    allowed_origins.append(origin.strip())
 
 logger.info(f"Origines autorisées CORS : {allowed_origins}")
 logger.info("✓ Support des cookies HttpOnly activé (allow_credentials=True)")

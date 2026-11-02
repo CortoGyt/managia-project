@@ -243,7 +243,10 @@ class VideoService(ServiceBase):
 				logger.info(f"[get_all_videos] Admin {current_user.email} demande toutes les vidéos de l'organisme, récupération des utilisateurs de l'organisme {current_user.organism_id}")
 
 				users_in_org = UserCRUD().get_users_by_organism(current_user.organism_id)
-				user_emails_in_org = [u.get("email") for u in users_in_org if u.get("email")]
+				user_emails_in_org = []
+				for utilisateur in users_in_org:
+					if utilisateur.get("email"):
+						user_emails_in_org.append(utilisateur.get("email"))
 
 				if not user_emails_in_org:
 					logger.debug(f"[get_all_videos] Admin {current_user.email} : l'organisme {current_user.organism_id} n'a aucun utilisateur")
