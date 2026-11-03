@@ -79,7 +79,7 @@ async def create_session(
     PORTÉE PAR ORGANISME :
     - SuperAdmin : peut créer dans n'importe quel organisme
     - Admin : ne peut créer QUE dans son propre organisme (organism_id)
-    - Formateur : NON AUTORISÉ (utiliser /clone_template_to_session à la place)
+    - Formateur : NON AUTORISÉ (utiliser POST /session-templates/{template_id}/clone à la place)
 
     Note : les participants sont dérivés de group_id.membres, pas d'un fichier téléversé.
     Utiliser l'endpoint d'import CSV pour ajouter des utilisateurs à un groupe avant de créer des sessions.
@@ -103,7 +103,7 @@ async def read_all_sessions(
     """
     Récupère toutes les sessions, avec filtrage optionnel et visibilité selon le rôle.
 
-    PORTÉE PHASE 1 :
+    Visibilité selon le rôle :
     - SuperAdmin : voit toutes les sessions
     - Admin : ne voit que les sessions de son organization_id
     - Formateur : ne voit que ses propres sessions assignées (formateur_id == current_user.id)
@@ -124,7 +124,7 @@ async def get_session(
     """
     Récupère une session par son ID, avec vérification de visibilité selon le rôle.
 
-    PORTÉE PHASE 1 :
+    Visibilité selon le rôle :
     - SuperAdmin : peut récupérer n'importe quelle session
     - Admin : ne peut récupérer que les sessions de son organization_id
     - Formateur : ne peut récupérer que ses propres sessions assignées

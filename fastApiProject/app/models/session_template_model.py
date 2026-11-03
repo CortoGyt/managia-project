@@ -20,7 +20,7 @@ class SessionTemplateBase(BaseModel):
     - entité autonome, PAS une variante de Session
     - Stocke uniquement les parties réutilisables, non spécifiques à l'instance : type, model_allocation, default_duration, org
     - PAS de champs spécifiques à l'instance : group_id, formateur_id, start_time, end_time
-    - Les modèles deviennent des sessions plus tard via une action "clone" séparée (phase future)
+    - Les modèles deviennent des sessions plus tard via une action "clone" séparée (POST /session-templates/{template_id}/clone)
 
     CHAMPS IMMUABLES (après la création):
     - template_type

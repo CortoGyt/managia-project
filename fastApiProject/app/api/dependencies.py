@@ -163,7 +163,7 @@ async def get_current_user(
     if user.get("organism_id"):
         user["organism_id"] = str(user["organism_id"])
 
-    # Retire group_id s'il est présent (refonte phase 1 : les utilisateurs n'ont plus de group_id direct)
+    # Retire group_id s'il est présent (les utilisateurs n'ont plus de group_id direct)
     # Les utilisateurs appartiennent à des groupes via la relation group_db.membres
     if "group_id" in user:
         del user["group_id"]

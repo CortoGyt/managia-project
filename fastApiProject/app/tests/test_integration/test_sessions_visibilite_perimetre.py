@@ -325,7 +325,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
 @pytest.mark.sessions
 class TestSessionVisibilityScoping:
     """
-    Tests complets pour la visibilité des sessions basée sur les rôles (Phase 1-SCOPING).
+    Tests complets pour la visibilité des sessions basée sur les rôles.
     """
 
     def test_superadmin_sees_all_sessions_across_orgs(
@@ -492,7 +492,7 @@ class TestSessionVisibilityScoping:
     ):
         """
         VÉRIFICATION DE NON-RÉGRESSION : SessionDisplay tolère toujours formateur_id et
-        end_time optionnels (correctif de tolérance historique d'une phase précédente).
+        end_time optionnels (correctif de tolérance historique).
 
         Récupère la session A1 en tant que SuperAdmin, vérifie que :
         - formateur_id est présent
@@ -556,7 +556,7 @@ class TestSessionVisibilityScoping:
     ):
         """
         VÉRIFICATION : Formateur_2 ne peut voir que A2 (sa session), pas A1 (formateur_1).
-        Ce test vérifie le correctif central de la Phase 1-SCOPING qui régressait.
+        Ce test vérifie le filtrage par formateur_id, qui avait régressé.
         """
         formateur_2_email = "test.formateur2@test.org"
         token = create_access_token(data={"sub": formateur_2_email}, expires_delta=timedelta(days=1))

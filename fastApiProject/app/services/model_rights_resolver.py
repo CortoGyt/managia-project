@@ -39,7 +39,7 @@ def sessions_overlapping_pure(
 
     Notes:
         - Aucun appel à la base de données
-        - Suppose que toutes les sessions ont des start_time et end_time valides (champs requis depuis la phase 1b)
+        - Suppose que toutes les sessions ont des start_time et end_time valides (champs requis)
         - Tous les datetime doivent être UTC avec fuseau horaire pour garantir une comparaison cohérente
         - Logique pure uniquement — testable indépendamment en unitaire
     """

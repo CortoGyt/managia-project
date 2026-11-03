@@ -30,9 +30,9 @@ class GroupService(ServiceBase):
         """
         Construit un filtre de requête MongoDB selon le rôle, pour la visibilité des groupes.
 
-        Contrôle d'accès (PHASE 1 - PORTÉE VAGUE A) :
+        Contrôle d'accès selon le rôle :
         - SuperAdmin : voit tous les groupes (aucun filtre)
-        - Admin : ne voit que les groupes de son organization_id
+        - Admin : ne voit que les groupes de son organism_id
         - Formé : ne voit que les groupes où il figure dans membres
         - Autre/Inconnu : accès refusé (ensemble de résultats vide)
 
@@ -60,7 +60,7 @@ class GroupService(ServiceBase):
             return {}
 
         if "Admin" in roles:
-            logger.debug(f"  → Admin : filtre sur organization_id={org_id}")
+            logger.debug(f"  → Admin : filtre sur organism_id={org_id}")
             return {"organism_id": org_id}
 
         if "Formateur" in roles:
@@ -286,7 +286,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         """
         Récupère les groupes, avec filtrage optionnel par organisme et visibilité selon le rôle.
 
-        PHASE 1 - PORTÉE VAGUE A :
+        Visibilité selon le rôle :
         - SuperAdmin : voit tous les groupes
         - Admin : ne voit que les groupes de son organisme (le paramètre organism_id est écrasé silencieusement)
         - Formé : ne voit que les groupes où il figure comme membre

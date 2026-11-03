@@ -1,5 +1,5 @@
 """
-Tests d'autorisation RBAC Vague A pour les endpoints de groupes
+Tests d'autorisation RBAC pour les endpoints de groupes
 
 Ces tests vérifient le filtrage de visibilité basé sur les rôles pour les
 opérations de lecture seule sur les groupes :
@@ -26,7 +26,7 @@ from app.tests.conftest import ID_ORG_TEST
 
 @pytest.mark.groups
 class TestGroupRBACWaveA:
-    """Tests RBAC pour les endpoints de lecture de groupes de la Vague A."""
+    """Tests RBAC pour les endpoints de lecture de groupes."""
 
     @pytest.fixture
     def setup_multi_org_groups(self, mongo_access, doc_tracker):
@@ -275,7 +275,7 @@ class TestGroupRBACWaveA:
             pytest.fail(f"Échec de la préparation des données de test : {e}")
 
     # ========================================================================
-    # SCÉNARIOS DE TEST (7 au total pour la Vague A)
+    # SCÉNARIOS DE TEST (7 au total)
     # ========================================================================
 
     def test_superadmin_sees_all_groups_in_get_all(self, client, login_tokens):

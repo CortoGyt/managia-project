@@ -22,7 +22,7 @@ class SessionService(ServiceBase):
     """
 
     CHANGEMENTS CRITIQUES :
-        - Réintroduction de formateur_id (phase 1.5) : référence à user._id avec le rôle Formateur
+        - formateur_id : référence à user._id avec le rôle Formateur
         - formateur_name est désormais mis en cache, dérivé côté serveur de formateur_id (jamais soumis par le client)
         - group_id est devenu OBLIGATOIRE (lien unique vers tous les participants)
         - Ajout de la prise en charge des transactions pour l'atomicité
@@ -271,7 +271,7 @@ class SessionService(ServiceBase):
         """
         Construit un filtre de requête MongoDB selon le rôle, pour la visibilité des sessions.
 
-        Contrôle d'accès (PORTÉE PHASE 1) :
+        Contrôle d'accès selon le rôle :
         - SuperAdmin : voit toutes les sessions (aucun filtre)
         - Admin : ne voit que les sessions de son organization_id
         - Formateur : ne voit que les sessions où formateur_id == current_user.id
@@ -374,7 +374,7 @@ class SessionService(ServiceBase):
         """
         Récupère les sessions avec visibilité selon le rôle et filtrage optionnel.
 
-        PORTÉE PHASE 1 : règles de visibilité selon le rôle de l'utilisateur :
+        Règles de visibilité selon le rôle de l'utilisateur :
         - SuperAdmin : voit toutes les sessions (les filtres org/formateur sont ignorés)
         - Admin : ne voit que les sessions de son organization_id
         - Formateur : ne voit que les sessions où formateur_id == current_user.id

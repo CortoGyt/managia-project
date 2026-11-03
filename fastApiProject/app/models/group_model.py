@@ -11,7 +11,7 @@ class GroupBase(BaseModel):
     MongoDB collection: group_db
 
     Attributes:
-    - nom: Nom lisible du groupe (par exemple, "Promo 2026 - Data Science")
+    - name: Nom lisible du groupe (par exemple, "Promo 2026 - Data Science")
     - organism_id: Référence de l'organisation
     - membres: Liste des identifiants d'utilisateurs (chaînes) dans ce groupe
     """
@@ -23,7 +23,7 @@ class GroupBase(BaseModel):
 
     @field_validator('organism_id', mode='before')
     def validate_organism_id(cls, value):
-        """Assure que organization_id est une string"""
+        """Assure que organism_id est une string"""
         if isinstance(value, ObjectId):
             return str(value)
         return value

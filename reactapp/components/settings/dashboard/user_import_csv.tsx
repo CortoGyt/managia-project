@@ -359,7 +359,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     organism_id={organism_id}
                     onSuccess={() => {
                         setShowFormateurModal(false);
-                        handleInitialUpload(); // Phase 3 : revalide le CSV avec le même fichier, détecte automatiquement si tous les formateurs existent désormais
+                        handleInitialUpload(); // Revalide le CSV avec le même fichier, détecte automatiquement si tous les formateurs existent désormais
                     }}
                     onClose={() => {
                         setShowFormateurModal(false);
