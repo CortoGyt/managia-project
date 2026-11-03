@@ -14,8 +14,10 @@ COPY package.json package-lock.json ./
 # Installer les dépendances
 # Cache de montage BuildKit : le cache npm est conservé entre deux builds, même quand
 # package.json change (les paquets déjà téléchargés ne sont pas retéléchargés).
+# npm ci : installe exactement les versions du package-lock.json et échoue s'il n'est pas à jour
+# avec package.json (npm install, lui, réécrit le lockfile dans l'image sans que le dépôt le voie).
 RUN --mount=type=cache,target=/root/.npm \
-    npm install --prefer-offline --no-audit --fetch-timeout=60000 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+    npm ci --prefer-offline --no-audit --fetch-timeout=60000 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 
 # Copier les fichiers source de l'application
 COPY . .
