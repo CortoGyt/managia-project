@@ -85,11 +85,11 @@ class SessionService(ServiceBase):
             if "Formateur" in roles and "Admin" not in roles and "SuperAdmin" not in roles:
                 logger.warning(
                     f"[create_session] Accès refusé : Formateur {current_user.email} ne peut pas créer de session directement. "
-                    f"Doit utiliser /clone_template_to_session à la place."
+                    "Doit utiliser POST /session-templates/{template_id}/clone à la place."
                 )
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Le rôle Formateur ne peut pas créer de session directement. Utilisez /clone_template_to_session pour cloner un template."
+                    detail="Le rôle Formateur ne peut pas créer de session directement. Utilisez POST /session-templates/{template_id}/clone pour cloner un template."
                 )
 
             # Un Admin ne peut pas créer de session dans un autre organisme
