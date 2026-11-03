@@ -83,7 +83,7 @@ const SessionsManagement: React.FC = () => {
         if (result.success && result.data) {
           const models = result.data.map((m: any) => ({
             id: m.model_id,
-            name: m.display_name || m.model_name || m.name,
+            name: m.display_name || m.name,
           }));
           setAvailableModels(models);
         }

@@ -119,7 +119,7 @@ const UsersManagementContent: React.FC = () => {
       if (result.success && result.data) {
         const groupList: Group[] = result.data.map((g: any) => ({
           id: g.id || g._id,
-          name: g.name || g.nom_identifiant || g.id,
+          name: g.name || g.id,
           organism_id: g.organism_id,
         }));
         setGroups(groupList);

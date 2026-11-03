@@ -79,7 +79,7 @@ class TestUsageCRUDGroupFiltering:
         # Création du groupe avec ces utilisateurs comme membres (stockés par ID, pas par email)
         group = {
             "_id": group_id,
-            "nom_identifiant": "Test Group",
+            "name": "Test Group",
             "organism_id": org_id,
             "membres": [str(user1_id), str(user2_id)]  # CRITIQUE : stockés en ID
         }
@@ -162,7 +162,7 @@ class TestUsageCRUDGroupFiltering:
 
         group = {
             "_id": group_id,
-            "nom_identifiant": "Group",
+            "name": "Group",
             "organism_id": org_id,
             "membres": [str(user_id)]
         }

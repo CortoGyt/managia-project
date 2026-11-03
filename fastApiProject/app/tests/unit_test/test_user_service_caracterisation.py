@@ -86,7 +86,7 @@ class TestUtilisateursEnrichis:
             "group_db": FausseCollectionGroupes(
                 [
                     {"_id": g1, "name": "Groupe 1", "membres": [u1, u2]},
-                    {"_id": g2, "nom_identifiant": "Groupe 2", "membres": [u1]},
+                    {"_id": g2, "name": "Groupe 2", "membres": [u1]},
                 ]
             ),
         }

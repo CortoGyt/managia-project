@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 import pytest
-from app.crud.usage_crud import UsageCRUD, nom_du_groupe
+from app.crud.usage_crud import UsageCRUD
 from app.models.consommation_model import (
     LigneConsommation,
     StatutConsommation,
@@ -263,8 +263,3 @@ class TestOutils:
         emails = crud._get_users_by_group(str(decor["groupe_a"]))
 
         assert sorted(emails) == sorted([adresse("formateur"), adresse("eleve1"), adresse("eleve2")])
-
-    def test_nom_du_groupe(self):
-        assert nom_du_groupe({"name": "Promo 1"}) == "Promo 1"
-        assert nom_du_groupe({"nom_identifiant": "Ancien nom"}) == "Ancien nom"
-        assert nom_du_groupe({}) == "Unknown"

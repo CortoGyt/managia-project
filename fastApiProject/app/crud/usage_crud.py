@@ -66,11 +66,6 @@ def vers_object_ids(identifiants: list) -> list:
     return resultat
 
 
-def nom_du_groupe(groupe: dict) -> str:
-    """Nom affiché d'un groupe : `name` (champ actuel), sinon l'ancien `nom_identifiant`."""
-    return groupe.get("name") or groupe.get("nom_identifiant") or "Unknown"
-
-
 class UsageCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
@@ -321,13 +316,13 @@ class UsageCRUD(BaseCRUD):
             options["available_filters"].extend(orgs_list)
 
             # Récupère tous les groupes
-            groups = list(self.db["group_db"].find({}, {"_id": 1, "name": 1, "nom_identifiant": 1, "organism_id": 1}))
+            groups = list(self.db["group_db"].find({}, {"_id": 1, "name": 1, "organism_id": 1}))
             groups_list = []
             for group in groups:
                 groups_list.append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": nom_du_groupe(group),
+                    "name": group.get("name", "Unknown"),
                     "organism_id": str(group.get("organism_id", ""))
                 })
             options["available_filters"].extend(groups_list)
@@ -373,13 +368,13 @@ class UsageCRUD(BaseCRUD):
                 })
 
             # Récupère tous les groupes de son organisme
-            groups = list(self.db["group_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "name": 1, "nom_identifiant": 1}))
+            groups = list(self.db["group_db"].find({"organism_id": {"$in": [org_id, str(current_user_organism_id)]}}, {"_id": 1, "name": 1}))
             groups_list = []
             for group in groups:
                 groups_list.append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": nom_du_groupe(group)
+                    "name": group.get("name", "Unknown")
                 })
             options["available_filters"].extend(groups_list)
 
@@ -415,7 +410,7 @@ class UsageCRUD(BaseCRUD):
                 options["available_filters"].append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": nom_du_groupe(group)
+                    "name": group.get("name", "Unknown")
                 })
 
             # Lui-même et les utilisateurs de ses groupes
