@@ -1,5 +1,6 @@
 
 from app.api.dependencies import get_current_user, require_roles
+from app.core.audit import AuditAction, AuditResult, build_audit_log
 from app.core.logger import get_logger
 from app.models.users_model import UserCreate, UserDisplay
 from app.services.user_service import UserService
@@ -62,27 +63,28 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
     Returns:
         UserDisplay: Les données de l'utilisateur créé.
     """
-    user = user_service.create_user(user_data)
+    try:
+        user = user_service.create_user(user_data)
+    except Exception as e:
+        # VOLONTAIRE : capture large pour laisser une trace de la tentative avant la relance (raise nu)
+        logger.warning(build_audit_log(
+            action=AuditAction.USER_CREATE,
+            actor_email=current_user.email,
+            target=user_data.email,
+            org_id=user_data.organism_id,
+            result=AuditResult.FAILURE,
+            error_reason=str(e),
+        ))
+        raise
+    logger.info(build_audit_log(
+        action=AuditAction.USER_CREATE,
+        actor_email=current_user.email,
+        target=user_data.email,
+        org_id=user_data.organism_id,
+        details={"roles": ",".join(user_data.roles)},
+        result=AuditResult.SUCCESS,
+    ))
     content = serialize_user_response(user)
     # Mail désactivé : renvoie le lien d'activation (sinon `activation_path` est absent)
     content.update(user_service.activation_extra(user_data.email))
     return JSONResponse(content=content)
-
-
-@router.delete("/delete/{user_id}", response_model=bool)
-async def delete_user_by_id(user_id: str, current_user=Security(require_roles("SuperAdmin"))):
-    """
-    Supprime un utilisateur de la base de données.
-
-    Args:
-        user_id (str): L'ID de l'utilisateur à supprimer.
-        current_user (UserDisplay): L'utilisateur actuellement authentifié.
-
-    Returns:
-        bool: True si la suppression a réussi, False sinon.
-
-    Raises:
-        HTTPException: Si l'utilisateur n'est pas authentifié.
-
-    """
-    return user_service.delete_user(user_id)

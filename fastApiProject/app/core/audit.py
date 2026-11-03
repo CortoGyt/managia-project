@@ -1,18 +1,21 @@
 """
 Constantes et utilitaires de journalisation d'audit pour les opérations d'écriture critiques pour la conformité.
 
-Périmètre phase 6B : 19 points d'audit répartis en 5 catégories
-- Authentification (3) : connexion réussie/échouée, déconnexion
-- Gestion des utilisateurs (4) : création, mise à jour, suppression, réinitialisation du mot de passe
-- Gestion des organismes (8) : CRUD + assignation d'admin + gestion des groupes
-- Import CSV (3) : traitement, confirmation, erreurs
-- Opérations admin (1) : bascule de modèle
+Périmètre : les opérations d'écriture critiques pour la conformité, en six catégories
+- Authentification : connexion réussie/échouée, déconnexion
+- Gestion des utilisateurs : création, mise à jour, suppression, réinitialisation du mot de passe
+- Gestion des organismes : création, mise à jour, suppression, administrateurs
+- Gestion des groupes : création, mise à jour, suppression, ajout et retrait d'un membre
+- Import CSV : traitement, confirmation
+- Opérations admin : bascule de modèle
 
-Hors périmètre (phases futures) :
-- Gestion des sessions (opérationnel, pas de la conformité)
+Hors périmètre :
+- Gestion des sessions et des templates (opérationnel, pas de la conformité)
 - Génération de contenu (pas des opérations d'écriture)
 - Commentaires (faible valeur)
 - Opérations de lecture, opérations de cache internes
+- Facturation, réglages de facturation, préférences de modèles par organisme, activation de compte
+  (écritures non tracées à ce jour)
 
 Motif : [AUDIT] {ACTION} | Acteur : {actor} | Cible : {target} | Organisme : {org_id} | Détails : {details} | Résultat : {result}
 
@@ -24,20 +27,20 @@ from typing import Any
 
 
 class AuditAction(str, Enum):
-    """Énumération des actions auditables (périmètre phase 6B : opérations d'écriture critiques pour la conformité)."""
+    """Énumération des actions auditables (opérations d'écriture critiques pour la conformité)."""
 
-    # AUTHENTIFICATION (3)
+    # AUTHENTIFICATION
     USER_LOGIN = "USER_LOGIN"
     USER_LOGIN_FAILED = "USER_LOGIN_FAILED"
     USER_LOGOUT = "USER_LOGOUT"
 
-    # GESTION DES UTILISATEURS (4)
+    # GESTION DES UTILISATEURS
     USER_CREATE = "USER_CREATE"
     USER_UPDATE = "USER_UPDATE"
     USER_DELETE = "USER_DELETE"
     USER_PASSWORD_RESET = "USER_PASSWORD_RESET"
 
-    # GESTION DES ORGANISMES (6)
+    # GESTION DES ORGANISMES
     ORGANISME_CREATE = "ORGANISME_CREATE"
     ORGANISME_UPDATE = "ORGANISME_UPDATE"
     ORGANISME_DELETE = "ORGANISME_DELETE"
@@ -45,12 +48,18 @@ class AuditAction(str, Enum):
     ORGANISME_ADMIN_REMOVE = "ORGANISME_ADMIN_REMOVE"
     ORGANISME_ADMIN_PRIMARY_TRANSFER = "ORGANISME_ADMIN_PRIMARY_TRANSFER"
 
-    # IMPORT CSV (3)
+    # GESTION DES GROUPES
+    GROUP_CREATE = "GROUP_CREATE"
+    GROUP_UPDATE = "GROUP_UPDATE"
+    GROUP_DELETE = "GROUP_DELETE"
+    GROUP_MEMBER_ADD = "GROUP_MEMBER_ADD"
+    GROUP_MEMBER_REMOVE = "GROUP_MEMBER_REMOVE"
+
+    # IMPORT CSV
     CSV_IMPORT_PROCESS = "CSV_IMPORT_PROCESS"
     CSV_IMPORT_CONFIRM = "CSV_IMPORT_CONFIRM"
-    CSV_IMPORT_ERROR = "CSV_IMPORT_ERROR"
 
-    # OPÉRATIONS ADMIN (1)
+    # OPÉRATIONS ADMIN
     ADMIN_MODEL_TOGGLE = "ADMIN_MODEL_TOGGLE"
 
 

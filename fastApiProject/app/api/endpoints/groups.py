@@ -1,10 +1,36 @@
 from app.api.dependencies import require_roles
+from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.logger import get_logger
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.services.group_service import GroupService
 from fastapi import APIRouter, Security
 
 router = APIRouter()
+logger = get_logger(__name__)
 group_service = GroupService()
+
+
+def _tracer(action, current_user, cible, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    """
+    echec = erreur is not None
+    message = build_audit_log(
+        action=action,
+        actor_email=current_user.email,
+        target=cible,
+        org_id=org_id,
+        details=details,
+        result=AuditResult.FAILURE if echec else AuditResult.SUCCESS,
+        error_reason=str(erreur) if echec else None,
+    )
+    if echec:
+        logger.warning(message)
+    else:
+        logger.info(message)
 
 
 @router.post("/create", response_model=GroupDisplay, status_code=201)
@@ -23,7 +49,13 @@ async def create_group(
 
     IMMUABLE : organism_id ne peut pas être modifié après la création
     """
-    return group_service.create_group(group_data, current_user=current_user)
+    try:
+        groupe = group_service.create_group(group_data, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.GROUP_CREATE, current_user, group_data.name, group_data.organism_id, erreur=e)
+        raise
+    _tracer(AuditAction.GROUP_CREATE, current_user, groupe.name, groupe.organism_id)
+    return groupe
 
 
 @router.get("/all", response_model=list[GroupDisplay])
@@ -62,7 +94,14 @@ async def update_group(
     - name : str - Nom du groupe
     - membres : List[str] - Liste des ID utilisateur
     """
-    return group_service.update_group(group_id, group_update_data, current_user=current_user)
+    try:
+        groupe = group_service.update_group(group_id, group_update_data, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.GROUP_UPDATE, current_user, group_id, erreur=e)
+        raise
+    champs = ",".join(group_update_data.model_dump(exclude_unset=True))
+    _tracer(AuditAction.GROUP_UPDATE, current_user, group_id, groupe.organism_id, details={"fields_changed": champs})
+    return groupe
 
 
 @router.delete("/{group_id}")
@@ -71,7 +110,13 @@ async def delete_group(
     current_user=Security(require_roles("SuperAdmin", "Admin"))
 ):
     """Supprime un groupe par son ID"""
-    return group_service.delete_group(group_id, current_user=current_user)
+    try:
+        resultat = group_service.delete_group(group_id, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.GROUP_DELETE, current_user, group_id, erreur=e)
+        raise
+    _tracer(AuditAction.GROUP_DELETE, current_user, group_id)
+    return resultat
 
 
 # GESTION DES MEMBRES
@@ -91,7 +136,13 @@ async def add_member(
     - group_id : ID MongoDB du groupe
     - user_id : ID MongoDB de l'utilisateur
     """
-    return group_service.add_member(group_id, user_id, current_user=current_user)
+    try:
+        groupe = group_service.add_member(group_id, user_id, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.GROUP_MEMBER_ADD, current_user, group_id, details={"user_id": user_id}, erreur=e)
+        raise
+    _tracer(AuditAction.GROUP_MEMBER_ADD, current_user, group_id, groupe.organism_id, details={"user_id": user_id})
+    return groupe
 
 
 @router.delete("/{group_id}/members/{user_id}", response_model=GroupDisplay)
@@ -109,7 +160,13 @@ async def remove_member(
     - group_id : ID MongoDB du groupe
     - user_id : ID MongoDB de l'utilisateur
     """
-    return group_service.remove_member(group_id, user_id, current_user=current_user)
+    try:
+        groupe = group_service.remove_member(group_id, user_id, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.GROUP_MEMBER_REMOVE, current_user, group_id, details={"user_id": user_id}, erreur=e)
+        raise
+    _tracer(AuditAction.GROUP_MEMBER_REMOVE, current_user, group_id, groupe.organism_id, details={"user_id": user_id})
+    return groupe
 
 
 @router.get("/{group_id}/members", response_model=dict)
