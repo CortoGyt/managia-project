@@ -11,6 +11,9 @@ services:
       - MONGO_INITDB_DATABASE=${MONGO_DB}
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
+      # Contournement : MongoDB 8 plante (code 139) sur un noyau Linux 6.19 ou plus récent
+      # (bibliothèque tcmalloc). À retirer quand MongoDB ou le noyau sera corrigé.
+      - GLIBC_TUNABLES=glibc.pthread.rseq=1
     command: mongod --replSet rs0 --keyFile /etc/mongo-keyfile
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
