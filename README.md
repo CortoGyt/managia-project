@@ -37,12 +37,10 @@ Déploiement :
 
 ## 📚 Documentation
 
-All operational, deployment, and maintenance documentation is centralized in the [`md_ressources/`](./md_ressources/) directory:
+Les guides d'exploitation et de développement sont dans le dossier [`md_ressources/`](./md_ressources/) :
 
-- **[PROD-VERIFICATION-PLAN.md](./md_ressources/PROD-VERIFICATION-PLAN.md)** - Deployment & verification checklist
-- **[MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md)** - Daily/weekly/monthly operations
-- **[LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md)** - Local testing & debugging
-- **[DOMAIN-SSL-SETUP.md](./md_ressources/DOMAIN-SSL-SETUP.md)** - Domain & SSL configuration
-- **[ENV-SWITCHING.md](./md_ressources/ENV-SWITCHING.md)** - Environment switching guide
+- **[LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md)** - Lancer et tester en local, variables d'environnement
+- **[MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md)** - Exploitation courante
+- **[DOMAIN-SSL-SETUP.md](./md_ressources/DOMAIN-SSL-SETUP.md)** - Nom de domaine et HTTPS
 
-See [md_ressources/README.md](./md_ressources/README.md) for complete documentation index.
+Voir [md_ressources/README.md](./md_ressources/README.md) pour l'index complet.

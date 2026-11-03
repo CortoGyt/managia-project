@@ -13,8 +13,9 @@ Ce guide explique comment lancer et tester AI Education Suite en local.
 ```bash
 cd ~/AI-Education-Suite
 
-# Passer en mode dev (copie .env.dev -> .env, ajuste MONGO_HOST pour Docker)
-./fastApiProject/scripts/switch-env.sh dev
+# Préparer l'environnement (une seule fois) : copier le modèle, puis remplir les valeurs
+# (voir la section « Variables d'environnement » plus bas)
+cp fastApiProject/.env.example fastApiProject/.env
 
 # Démarrer tous les services
 docker-compose -f docker-compose.local.yml up -d
@@ -81,7 +82,7 @@ pytest fastApiProject/app/tests/ -q
 
 ### Redis
 
-`REDIS_HOST=redis` (hérité de `.env.dev` via `switch-env.sh`) est un hostname Docker qui ne
+`REDIS_HOST=redis` (valeur du modèle `.env.example`) est un hostname Docker qui ne
 résout **que depuis l'intérieur du réseau Docker**. Si vous lancez `pytest` directement depuis
 votre machine hôte (pas dans un conteneur), ce hostname ne résout pas.
 
@@ -166,14 +167,26 @@ pytest fastApiProject/app/tests/ --pdb        # debugger interactif
 
 ---
 
-## `switch-env.sh`
+## Variables d'environnement
 
-Situé dans `fastApiProject/scripts/switch-env.sh` (pas à la racine du projet) :
+Le fichier `fastApiProject/.env` n'est pas versionné. Son modèle, `fastApiProject/.env.example`, liste toutes
+les clés lues par l'API, avec un commentaire pour chacune.
 
 ```bash
-./fastApiProject/scripts/switch-env.sh dev    # copie .env.dev -> .env, ajuste MONGO_HOST pour Docker
-./fastApiProject/scripts/switch-env.sh prod   # copie .env.prod -> .env
+cp fastApiProject/.env.example fastApiProject/.env   # puis remplir SECRET_KEY, MONGO_*, SUPERADMIN_*
 ```
+
+Il n'y a rien à basculer entre dev et prod : `app/core/config.py` charge les valeurs par couches, de la plus
+forte à la plus faible :
+
+1. les variables d'environnement du processus (`env_file` / `environment` de Docker, `export` du shell, CI) ;
+2. le fichier `.env.<APP_ENV>` s'il existe (`.env.dev` ou `.env.prod`, facultatifs et non versionnés) ;
+3. le fichier `.env`.
+
+`APP_ENV` vaut `dev` par défaut. `HTTPS_ENABLED`, laissé vide, vaut `true` si `APP_ENV=prod`, `false` sinon.
+
+Avec Docker, `env_file` n'est lu qu'à la création du conteneur : après avoir modifié `.env`, lancer
+`docker compose -f docker-compose.local.yml up -d` (un simple `restart` ne relit pas le fichier).
 
 ---
 
@@ -190,4 +203,4 @@ docker exec api env | grep -E "MONGO|REDIS"
 
 ---
 
-**Dernière mise à jour** : 11 septembre 2026
+**Dernière mise à jour** : 3 novembre 2026
