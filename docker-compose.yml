@@ -1,6 +1,9 @@
 services:
   mongodb:
-    image: mongo
+    # MongoDB 8.2.9, fixé par empreinte : c'est l'image qui tourne sur l'EC2 avec le contournement
+    # GLIBC_TUNABLES (ci-dessous). Pour la mettre à jour : tester d'abord en local, puis relever la
+    # nouvelle empreinte (docker images --digests) et la remplacer ici et dans mongo-init.
+    image: mongo@sha256:d6566e93e6a913cdb622ebe34e0ae7937d50efa60e92363fb4a84404dc890415
     container_name: mongodb
     ports:
       - "127.0.0.1:27017:27017"
@@ -37,7 +40,8 @@ services:
       - backend-network
 
   mongo-init:
-    image: mongo
+    # Même image que mongodb (MongoDB 8.2.9), fixée par empreinte
+    image: mongo@sha256:d6566e93e6a913cdb622ebe34e0ae7937d50efa60e92363fb4a84404dc890415
     container_name: mongo-init
     depends_on:
       mongodb:
@@ -127,7 +131,8 @@ services:
       - frontend-network
 
   nginx:
-    image: nginx:latest
+    # nginx 1.31.0, fixé par empreinte : c'est l'image qui tourne sur l'EC2
+    image: nginx@sha256:06aa3d7be10bc6307990c81bdca075793132e9163391abc370c015e344e23128
     container_name: nginx
     restart: unless-stopped
     volumes:
