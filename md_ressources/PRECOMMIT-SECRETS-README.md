@@ -1,170 +1,168 @@
-PRECOMMIT & SECRETS BASELINE — Setup and Maintenance
-=====================================================
+PRECOMMIT & BASELINE DES SECRETS — Installation et maintenance
+==============================================================
 
-Purpose
--------
-- Make `pre-commit` + `detect-secrets` baseline reliable across dev machines and CI.
-- Prevent accidental secret leaks, keep CI green, manage false positives.
+Objectif
+--------
+- Rendre la baseline `pre-commit` + `detect-secrets` fiable sur les postes de développement et en CI.
+- Prévenir les fuites accidentelles de secrets, garder la CI verte, gérer les faux positifs.
 
-Project Setup (AI-Education-Suite)
-----------------------------------
-**Backend:** FastAPI (Python 3.11 in CI; use 3.10.19 locally if needed)
+Configuration du projet (AI-Education-Suite)
+--------------------------------------------
+**Backend:** FastAPI (Python 3.11 en CI ; utiliser 3.10.19 localement si nécessaire)
 **Frontend:** React/Next.js (Node.js, ESLint/TypeScript)
-**CI:** GitHub Actions (`.github/workflows/ci.yml` and others)
-**Secret scanning:** `detect-secrets` v1.5.0 with `.secrets.baseline`
-**Environments:**
-  - Dev: `.mangiavenv` venv
-  - Dev deps: `fastApiProject/requirements-dev.txt`
-  - Prod deps: `fastApiProject/requirements.txt`
-  - Node: `package.json` devDeps
+**CI:** GitHub Actions (`.github/workflows/ci.yml` et autres)
+**Analyse des secrets:** `detect-secrets` v1.5.0 avec `.secrets.baseline`
+**Environnements:**
+  - Dev : venv `.mangiavenv`
+  - Dépendances dev : `fastApiProject/requirements-dev.txt`
+  - Dépendances prod : `fastApiProject/requirements.txt`
+  - Node : devDeps de `package.json`
 
-Current State (Status)
-----------------------
-✅ `.pre-commit-config.yaml` configured with detect-secrets v1.5.0
-✅ `.secrets.baseline` initialized with 27 detectors (AWS, Azure, GitHub tokens, JWT, crypto keys, etc.)
-✅ GitHub Actions CI jobs exist
-❌ **MISSING:** `pre-commit install` not yet run in CI; no pre-commit step in workflows
-❌ **MISSING:** No CI step to enforce pre-commit run on every push
+État actuel
+-----------
+✅ `.pre-commit-config.yaml` configuré avec detect-secrets v1.5.0
+✅ `.secrets.baseline` initialisée avec 27 détecteurs (AWS, Azure, tokens GitHub, JWT, clés cryptographiques, etc.)
+✅ Les jobs GitHub Actions de CI existent
+✅ Le job Back de `.github/workflows/ci.yml` installe pre-commit puis lance `pre-commit run --all-files`, avant les tests
 
-Explicit Setup Steps
---------------------
+Étapes de configuration explicites
+----------------------------------
 
-### Phase 1: Validate Local Environment
-1. **Install pre-commit** in active venv:
+### Phase 1 : Valider l'environnement local
+1. **Installer pre-commit** dans le venv actif :
    ```bash
    source .mangiavenv/bin/activate
    pip install pre-commit==4.1.0
    ```
 
-2. **Install git hooks** (runs on `git commit`):
+2. **Installer les hooks git** (exécutés lors de `git commit`) :
    ```bash
    pre-commit install
    ```
 
-3. **Test hooks on all files** (first-time baseline run):
+3. **Tester les hooks sur tous les fichiers** (première exécution de référence) :
    ```bash
    pre-commit run --all-files
    ```
 
-4. **Review first-run output:**
-   - If detect-secrets flags files: review each one (see Phase 2 below).
-   - If trailing-whitespace/end-of-file-fixer fails: auto-fixes on next run.
-   - If check-yaml fails: fix YAML syntax in flagged files.
+4. **Examiner la sortie de la première exécution :**
+   - Si detect-secrets signale des fichiers : examiner chacun d'eux (voir la Phase 2 ci-dessous).
+   - Si trailing-whitespace/end-of-file-fixer échoue : les corrections sont appliquées automatiquement à la prochaine exécution.
+   - Si check-yaml échoue : corriger la syntaxe YAML des fichiers signalés.
 
-### Phase 2: Manage Baseline (Approve False Positives Only)
-When detect-secrets flags a string:
+### Phase 2 : Gérer la baseline (approuver uniquement les faux positifs)
+Lorsque detect-secrets signale une chaîne de caractères :
 
-**If real secret:**
-1. Identify source (where secret came from).
-2. Rotate credential immediately (invalidate old token/key).
-3. Remove flagged secret from code/config (don't commit it).
-4. Create GitHub issue: `[Security] Secret rotation: {service}` with ticket link.
-5. Re-run `pre-commit run --all-files` to verify clean.
+**Si c'est un secret réel :**
+1. Identifier la source (d'où provient le secret).
+2. Renouveler immédiatement l'identifiant (invalider l'ancien token/la clé).
+3. Supprimer le secret signalé du code/de la configuration (ne pas le committer).
+4. Créer une issue GitHub : `[Security] Secret rotation: {service}` avec le lien vers le ticket.
+5. Relancer `pre-commit run --all-files` pour vérifier que tout est propre.
 
-**If false positive** (e.g., test mock value, placeholder):
-1. **Verify false positive locally:**
+**Si c'est un faux positif** (par exemple, valeur de mock de test, placeholder) :
+1. **Vérifier le faux positif localement :**
    ```bash
    detect-secrets scan --baseline .secrets.baseline | grep {file-path}
    ```
-2. **Add to baseline** (with rationale):
+2. **Ajouter à la baseline** (avec la justification) :
    ```bash
    detect-secrets scan --update .secrets.baseline --all-files
    ```
-3. **Commit baseline update** with message:
+3. **Committer la mise à jour de la baseline** avec le message :
    ```
    [security] update baseline: false positive in {file}
    reason: {why it's not a secret, e.g., "test mock JWT value, not a real token"}
    ref: {ticket number if exists}
    ```
-4. **Push to PR** with explanation in description. Require review + approval before merge.
+4. **Pousser vers la PR** avec une explication dans la description. Exiger une revue et une approbation avant la fusion.
 
-### Phase 3: Integrate pre-commit into CI
-Add step to **`.github/workflows/ci.yml`** (after `actions/checkout` and setup steps):
+### Phase 3 : Intégration dans la CI (déjà en place)
+Les deux étapes suivantes existent déjà dans **`.github/workflows/ci.yml`** (job Back, Python 3.11) :
 ```yaml
 - name: Install pre-commit
   run: pip install pre-commit==4.1.0
 
-- name: Run pre-commit (all files)
+- name: Run pre-commit (detect-secrets, formatting)
   run: pre-commit run --all-files
 ```
 
-Ensure CI job uses **Python 3.11** (matches current `ci.yml` setup).
+### Phase 4 : Politique de baseline
+Cette politique est déjà décrite dans `CONTRIBUTING.md` :
+- Les modifications de la baseline nécessitent une PR et une approbation (pas de push direct).
+- Petites modifications de la baseline uniquement ; inclure la justification dans le message de commit.
+- Ne jamais utiliser `detect-secrets scan --all-files > .secrets.baseline` (cela écrase le fichier sans raison).
+- En cas de renouvellement d'un secret : mettre à jour la baseline et référencer le ticket dans la PR.
 
-### Phase 4: Document Baseline Policy
-Add to `CONTRIBUTING.md` or team wiki:
-- Baseline edits require PR + approval (no direct pushes).
-- Small baseline diffs only; include rationale in commit message.
-- Never use `detect-secrets scan --all-files > .secrets.baseline` (overwrites without reason).
-- On secret rotation: update baseline + reference ticket in PR.
+### Phase 5 : Maintenance (mensuelle)
+- Vérifier les mises à jour : `pip install --upgrade pre-commit detect-secrets`
+- Tester les mises à jour d'abord dans une branche de fonctionnalité.
+- Exécuter `pre-commit run --all-files` après la mise à jour, et committer si la baseline change.
 
-### Phase 5: Maintenance (Monthly)
-- Check for updates: `pip install --upgrade pre-commit detect-secrets`
-- Test upgrades in feature branch first.
-- Run `pre-commit run --all-files` after upgrade and commit if baseline changes.
+Dépannage
+---------
 
-Troubleshooting
----------------
-
-| Problem | Solution |
+| Problème | Solution |
 |---------|----------|
-| Local hook passes, CI fails | Python version mismatch (3.10 vs 3.11). Use 3.11 in venv or update CI to 3.10. |
-| detect-secrets reports `error: reading baseline` | Delete `.secrets.baseline` and regenerate with `detect-secrets scan > .secrets.baseline` then re-baseline. |
-| Hook too slow on CI | Add caching for pip/pre-commit, or run on PR only (not on every commit). |
-| False positive appears 10 times | Check if baseline generation is broken; regenerate. |
-| Merge conflicts in `.secrets.baseline` | Don't manually edit. Regenerate baseline on main, then re-baseline feature branch. |
+| Le hook local passe, la CI échoue | Incompatibilité de version Python (3.10 vs 3.11). Utiliser 3.11 dans le venv ou mettre la CI à jour vers 3.10. |
+| detect-secrets signale `error: reading baseline` | Supprimer `.secrets.baseline`, le régénérer avec `detect-secrets scan > .secrets.baseline`, puis refaire la baseline. |
+| Hook trop lent en CI | Ajouter un cache pour pip/pre-commit, ou exécuter uniquement sur les PR (pas à chaque commit). |
+| Un faux positif apparaît 10 fois | Vérifier si la génération de la baseline est défaillante ; la régénérer. |
+| Conflits de fusion dans `.secrets.baseline` | Ne pas éditer manuellement. Régénérer la baseline sur main, puis refaire la baseline de la branche de fonctionnalité. |
 
-Safety Notes
------------
-- **Never delete `.secrets.baseline` blindly.** Always regenerate with `detect-secrets scan`.
-- **Never use empty filter in any DB operations.** See `CRITICAL-database-safety.md`.
-- **Review every baseline change.** Approvals required to prevent secret leaks via baseline.
-- **Rotate immediately on real secrets.** Do not commit secrets even temporarily.
+Notes de sécurité
+-----------------
+- **Ne jamais supprimer `.secrets.baseline` aveuglément.** Toujours la régénérer avec `detect-secrets scan`.
+- **Examiner chaque modification de la baseline.** Des approbations sont requises pour éviter les fuites de secrets via la baseline.
+- **Renouveler immédiatement en cas de secret réel.** Ne pas committer de secrets, même temporairement.
 
-Commands Reference
-------------------
+Référence des commandes
+-----------------------
 ```bash
-# Install and activate
+# Installer et activer
 source .mangiavenv/bin/activate
 pip install pre-commit==4.1.0
 pre-commit install
 
-# Test (all files)
+# Test (tous les fichiers)
 pre-commit run --all-files
 
-# Test (only staged files)
+# Test (fichiers indexés uniquement)
 pre-commit run
 
-# Update baseline
+# Mettre à jour la baseline
 detect-secrets scan --update .secrets.baseline --all-files
 
-# View baseline config
+# Afficher la configuration de la baseline
 cat .secrets.baseline | head -100
 
-# Regenerate baseline from scratch (careful!)
+# Régénérer la baseline depuis zéro (attention !)
 detect-secrets scan --all-files > .secrets.baseline
 ```
 
-Baseline Content (27 Detectors)
-------------------------------
-Currently enabled detectors in `.secrets.baseline`:
+Contenu de la baseline (27 détecteurs)
+--------------------------------------
+Détecteurs actuellement activés dans `.secrets.baseline` :
 - AWS (AccessKey, SecretKey)
-- Azure (Storage keys)
-- GitHub tokens
-- GitLab tokens
+- Azure (clés de stockage)
+- Tokens GitHub
+- Tokens GitLab
 - Basic Auth (HTTP)
-- JWT tokens
-- OpenAI API keys
-- Private keys (PEM, RSA)
-- Slack, Twilio, Stripe tokens
-- Plus 12 more entropy-based detectors
+- Tokens JWT
+- Clés API OpenAI
+- Clés privées (PEM, RSA)
+- Tokens Slack, Twilio, Stripe
+- Entropie élevée (Base64 et hexadécimal), mots-clés (`KeywordDetector`), adresses IP publiques
+- Autres services : Artifactory, Cloudant, Discord, IBM Cloud (2), Mailchimp, npm, PyPI, SendGrid, Softlayer, Square, Telegram
 
-**No exceptions** to detectors currently configured. If false positive rate too high, adjust in `.pre-commit-config.yaml` only after team review.
+**Aucune exception** n'est actuellement configurée pour les détecteurs. Si le taux de faux positifs est trop élevé, ajuster uniquement `.pre-commit-config.yaml` après validation par l'équipe.
 
-Record of Changes
------------------
-- v1 (2026-06-09): Rebuilt with project context (FastAPI + React, Python 3.11 CI, detect-secrets v1.5.0, GitHub Actions)
-  - Added local setup (Phase 1)
-  - Added baseline management (Phase 2)
-  - Added CI integration template (Phase 3)
-  - Added troubleshooting matrix
-  - Flagged missing CI step (pre-commit not yet enforced in workflows)
+Journal des modifications
+-------------------------
+- v1 (2026-06-09) : Reconstruit avec le contexte du projet (FastAPI + React, CI Python 3.11, detect-secrets v1.5.0, GitHub Actions)
+  - Ajout de la configuration locale (Phase 1)
+  - Ajout de la gestion de la baseline (Phase 2)
+  - Ajout du modèle d'intégration CI (Phase 3)
+  - Ajout d'une matrice de dépannage
+  - Signalement de l'étape CI manquante (pre-commit pas encore imposé dans les workflows)
+- 2026-11-03 : traduction en français ; état de la CI mis à jour (l'étape pre-commit existe déjà) ; renvoi vers un fichier inexistant retiré

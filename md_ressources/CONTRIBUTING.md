@@ -1,82 +1,84 @@
-# Contributing to AI-Education-Suite
+# Contribuer à AI-Education-Suite
 
-## Code Quality & Security
+## Qualité du code et sécurité
 
-### Pre-commit Hooks
+### Hooks pre-commit
 
-All commits run through `pre-commit` hooks to catch secrets, formatting issues, and YAML errors **before** they reach the repository.
+Tous les commits passent par les hooks `pre-commit`, qui détectent les secrets, les problèmes de formatage et les erreurs YAML **avant** qu'ils n'atteignent le dépôt.
 
-**Setup locally:**
+**Installation en local :**
 ```bash
 source .mangiavenv/bin/activate
 pip install pre-commit==4.1.0
 pre-commit install
-pre-commit run --all-files  # test all files once
+pre-commit run --all-files  # tester tous les fichiers une fois
 ```
 
-After setup, hooks run automatically on `git commit`.
+Une fois l'installation terminée, les hooks s'exécutent automatiquement lors d'un `git commit`.
 
-### Secrets & `.secrets.baseline`
+### Secrets et `.secrets.baseline`
 
-We use `detect-secrets` to prevent accidental credential leaks.
+Nous utilisons `detect-secrets` pour prévenir les fuites accidentelles d'identifiants.
 
-**If detect-secrets flags your code on commit:**
+**Si detect-secrets signale votre code lors d'un commit :**
 
-1. **Is it a real secret?** (API key, token, password)
-   - Rotate the credential immediately (mark as invalid).
-   - Remove the secret from your code.
-   - Create GitHub issue: `[Security] Secret rotation: {service}`.
-   - Commit the clean code; CI will pass.
+1. **S'agit-il d'un vrai secret ?** (clé API, token, mot de passe)
+   - Renouvelez immédiatement l'identifiant (marquez-le comme invalide).
+   - Supprimez le secret de votre code.
+   - Créez une issue GitHub : `[Security] Secret rotation: {service}`.
+   - Committez le code nettoyé ; la CI passera.
 
-2. **Is it a false positive?** (test mock value, placeholder string, example)
-   - Document why it's safe (test fixture, mock, not a real token).
-   - Run: `detect-secrets scan --update .secrets.baseline --all-files`
-   - Commit baseline change with message:
+2. **S'agit-il d'un faux positif ?** (valeur de mock de test, chaîne d'exemple, placeholder)
+   - Documentez pourquoi cette valeur est sans danger (fixture de test, mock, pas un vrai token).
+   - Exécutez : `detect-secrets scan --update .secrets.baseline --all-files`
+   - Committez la modification de la baseline avec le message suivant :
      ```
      [security] update baseline: false positive in {file}
      reason: {why not a secret, e.g., "test JWT mock"}
      ```
-   - Include explanation in PR description.
-   - **Requires review + approval before merge** (no self-merge).
+   - Ajoutez une explication dans la description de la PR.
+   - **Une revue et une approbation sont requises avant la fusion** (pas d'auto-fusion).
 
-### Baseline Review Policy
+### Politique de revue de la baseline
 
-- Every `.secrets.baseline` edit must have a PR with justification.
-- Keep diffs small and include rationale in commit message.
-- Link to incident/ticket if rotating a real secret.
-- Reviewers must approve before merge (prevents secret leaks via baseline).
+- Toute modification de `.secrets.baseline` doit faire l'objet d'une PR justifiée.
+- Gardez des diffs réduits et incluez la justification dans le message de commit.
+- Indiquez le lien vers l'incident ou le ticket lorsqu'un vrai secret est renouvelé.
+- Les relecteurs doivent approuver avant la fusion (cela évite les fuites de secrets via la baseline).
 
-## Testing
+## Tests
 
-### Run Tests Locally
+### Exécuter les tests en local
 
 ```bash
 cd fastApiProject
 pytest app/tests
 ```
 
-### Run Full Pre-commit Check
+### Exécuter la vérification pre-commit complète
 
 ```bash
 pre-commit run --all-files
 ```
 
-CI runs both pre-commit and pytest on every push.
+La CI exécute pre-commit et pytest à chaque push.
 
-## CI/CD Workflow
+## Workflow CI/CD
 
-1. **Pre-commit step** runs first (detects secrets, formats code, validates YAML).
-2. **Tests** run after pre-commit passes.
-3. Build fails if either step fails.
+1. **L'étape pre-commit** s'exécute en premier (détection des secrets, formatage du code, validation YAML).
+2. **Les tests** s'exécutent une fois pre-commit réussi.
+3. Le build échoue si l'une de ces étapes échoue.
+
+Un second job, Front, vérifie les types, le lint et la construction du front.
 
 ## Documentation
 
-- Update [PRECOMMIT-SECRETS-README.md](PRECOMMIT-SECRETS-README.md) when adding new secret detection rules.
-- Update this file when changing baseline policy or adding new checks.
+- Mettez à jour [PRECOMMIT-SECRETS-README.md](PRECOMMIT-SECRETS-README.md) lors de l'ajout de nouvelles règles de détection de secrets.
+- Mettez à jour ce fichier lors d'une modification de la politique de baseline ou de l'ajout de nouveaux contrôles.
 
-## Questions?
+## Des questions ?
 
-Refer to:
-- Secrets setup: [PRECOMMIT-SECRETS-README.md](PRECOMMIT-SECRETS-README.md)
-- Testing: [fastApiProject/README.md](fastApiProject/README.md)
-- Architecture: [README.md](README.md)
+Consultez :
+- Configuration des secrets : [PRECOMMIT-SECRETS-README.md](PRECOMMIT-SECRETS-README.md)
+- Tests : [fastApiProject/README.md](../fastApiProject/README.md)
+- Architecture : [README.md](../README.md)

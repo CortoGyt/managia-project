@@ -1,39 +1,39 @@
-# Domain + SSL Configuration Guide
+# Guide de configuration du domaine et du SSL
 
-## Current Status
+## État actuel
 
-- **Deployment**: HTTP-only on IP address `16.192.3.43`
-- **Reason**: No domain currently registered
-- **When ready**: This guide shows how to migrate to HTTPS with a domain
-
----
-
-## Step 1: Prerequisites
-
-Before configuring domain + SSL, you'll need:
-
-1. ✅ **Domain name** (e.g., `app.yourdomain.com`)
-2. ✅ **SSL certificate**
-   - Option A: Free with Let's Encrypt (recommended)
-   - Option B: Purchased SSL certificate
-3. ✅ **DNS records** pointing to EC2 IP `16.192.3.43`
-4. ✅ **Email address** for Let's Encrypt (if using free certs)
+- **Déploiement** : HTTP uniquement, sur l'adresse IP `16.192.3.43`
+- **Raison** : Aucun domaine n'est enregistré pour le moment
+- **Lorsque tout sera prêt** : Ce guide montre comment migrer vers HTTPS avec un domaine
 
 ---
 
-## Step 2: Register Domain & Point DNS
+## Étape 1 : Prérequis
 
-### Example with Route53 (AWS)
+Avant de configurer le domaine et le SSL, vous aurez besoin de :
+
+1. ✅ **Nom de domaine** (par exemple `app.yourdomain.com`)
+2. ✅ **Certificat SSL**
+   - Option A : Gratuit avec Let's Encrypt
+   - Option B : Certificat SSL acheté
+3. ✅ **Enregistrements DNS** pointant vers l'IP EC2 `16.192.3.43`
+4. ✅ **Adresse e-mail** pour Let's Encrypt (si vous utilisez des certificats gratuits)
+
+---
+
+## Étape 2 : Enregistrer le domaine et configurer le DNS
+
+### Exemple avec Route53 (AWS)
 
 ```bash
-# In AWS Route53, create an A record:
+# Dans AWS Route53, créer un enregistrement A :
 Name:  app.yourdomain.com
 Type:  A
 Value: 16.192.3.43
-TTL:   300 (or higher)
+TTL:   300 (ou plus)
 ```
 
-### Example with other providers (GoDaddy, Namecheap, etc.)
+### Exemple avec d'autres fournisseurs (GoDaddy, Namecheap, etc.)
 
 ```
 A Record:
@@ -41,87 +41,111 @@ Hostname: app.yourdomain.com
 Points to: 16.192.3.43
 ```
 
-**Wait for DNS propagation (5-30 minutes):**
+**Attendez la propagation DNS (5 à 30 minutes) :**
 
 ```bash
-# On EC2, verify DNS is working:
+# Sur EC2, vérifier que le DNS fonctionne :
 nslookup app.yourdomain.com
-# Should return: 16.192.3.43
+# Doit renvoyer : 16.192.3.43
 ```
 
 ---
 
-## Step 3: Update Application Configuration
+## Étape 3 : Mettre à jour la configuration de l'application
 
-### 3a. SSH to EC2 and update .env
+Trois endroits portent encore l'adresse IP : le `.env` du serveur, le déploiement automatique (qui réécrit
+`ALLOWED_ORIGINS` à chaque déploiement) et l'URL de l'API compilée dans le front.
+
+### 3a. Se connecter en SSH à EC2 et modifier le fichier .env
 
 ```bash
 ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
 
 cd ~/managia-project
 
-# Edit .env with your domain
+# Modifier .env avec votre domaine
 nano fastApiProject/.env
 ```
 
-### 3b. Update These Values in .env
-
 ```ini
-# Change FROM:
+# Modifier DE :
 FRONTEND_BASE_URL=http://16.192.3.43
+
+# Modifier VERS :
+FRONTEND_BASE_URL=https://app.yourdomain.com
+```
+
+`APP_ENV` reste `prod`. `HTTPS_ENABLED` reste vide : il vaut `true` quand `APP_ENV=prod`, et le cookie de connexion
+n'est alors envoyé qu'en HTTPS. Ne modifiez pas `ALLOWED_ORIGINS` dans ce fichier : le déploiement le réécrit
+(voir 3b).
+
+### 3b. Modifier le déploiement automatique
+
+À chaque déploiement, `.github/workflows/deployment_prod.yml` supprime puis réécrit `ALLOWED_ORIGINS` dans le
+`.env` du serveur. Dans le dépôt, remplacez la valeur de la ligne `printf` :
+
+```
+# Modifier DE :
 ALLOWED_ORIGINS=http://16.192.3.43
 
-# Change TO:
-FRONTEND_BASE_URL=https://app.yourdomain.com
+# Modifier VERS :
 ALLOWED_ORIGINS=https://app.yourdomain.com,https://www.app.yourdomain.com
-
-# Change FROM:
-APP_ENV=prod
-
-# Keep AS IS (no change needed - HTTPS_ENABLED will auto-derive):
-# HTTPS_ENABLED is auto-derived from APP_ENV=prod
 ```
+
+Sans cette modification, l'API refuse les requêtes du site (CORS) après le prochain déploiement.
+
+### 3c. Modifier l'URL de l'API du front
+
+Dans `docker-compose.yml`, service `reactapp`, argument de build :
+
+```yaml
+args:
+  - NEXT_PUBLIC_API_BASE_URL=https://app.yourdomain.com/api
+```
+
+Cette valeur est compilée dans l'image du front : elle ne prend effet qu'après un nouveau build, que le
+déploiement automatique effectue.
 
 ---
 
-## Step 4: Set Up SSL Certificate
+## Étape 4 : Configurer le certificat SSL
 
-### Option A: Let's Encrypt (Free & Recommended)
+### Option A : Let's Encrypt (gratuit et recommandé)
 
 ```bash
 ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
 
-# Install Certbot
+# Installer Certbot
 sudo apt update
-sudo apt install -y certbot python3-certbot-nginx
+sudo apt install -y certbot
 
-# Stop nginx temporarily
-docker exec nginx nginx -s stop
-sleep 2
+# Créer le dossier lu par nginx (ignoré par git : /certificates/ est dans le .gitignore)
+mkdir -p ~/managia-project/certificates
 
-# Generate certificate
+# Générer le certificat. Le mode standalone a besoin du port 80 : --pre-hook et --post-hook arrêtent puis
+# relancent nginx (le site est coupé quelques secondes), --deploy-hook copie les fichiers dans le dossier lu par nginx.
 sudo certbot certonly --standalone \
   -d app.yourdomain.com \
   -d www.app.yourdomain.com \
   --email your-email@example.com \
   --agree-tos \
-  --non-interactive
+  --non-interactive \
+  --pre-hook "docker compose -f /home/ubuntu/managia-project/docker-compose.yml stop nginx" \
+  --deploy-hook "cp /etc/letsencrypt/live/app.yourdomain.com/fullchain.pem /etc/letsencrypt/live/app.yourdomain.com/privkey.pem /home/ubuntu/managia-project/certificates/ && chown ubuntu:ubuntu /home/ubuntu/managia-project/certificates/*.pem" \
+  --post-hook "docker compose -f /home/ubuntu/managia-project/docker-compose.yml start nginx"
 
-# Certificates will be at:
-# /etc/letsencrypt/live/app.yourdomain.com/
-
-# Copy to docker volume (where nginx can access):
-sudo cp /etc/letsencrypt/live/app.yourdomain.com/fullchain.pem ~/managia-project/certificates/
-sudo cp /etc/letsencrypt/live/app.yourdomain.com/privkey.pem ~/managia-project/certificates/
-sudo chown ubuntu:ubuntu ~/managia-project/certificates/*.pem
+# Les certificats sont dans /etc/letsencrypt/live/app.yourdomain.com/ et leurs copies dans ~/managia-project/certificates/
 ```
 
-### Option B: Existing SSL Certificate
+Certbot enregistre ces trois options et les rejoue à chaque renouvellement automatique : les certificats copiés
+restent donc à jour. Les chemins sont absolus car `sudo` change le dossier personnel (`~`).
 
-If you have a purchased certificate:
+### Option B : Certificat SSL existant
+
+Si vous disposez d'un certificat acheté :
 
 ```bash
-# Copy files to EC2
+# Copier les fichiers sur EC2
 scp -i ~/.ssh/managia-ec2.pem \
   /path/to/certificate.crt \
   ubuntu@16.192.3.43:~/managia-project/certificates/fullchain.pem
@@ -133,315 +157,273 @@ scp -i ~/.ssh/managia-ec2.pem \
 
 ---
 
-## Step 5: Configure Nginx for HTTPS
+## Étape 5 : Configurer Nginx pour HTTPS
 
-Update Nginx config on EC2:
+Le fichier `nginx/conf.d/default.conf` est versionné et déployé par `git pull` : modifiez-le dans le dépôt, pas sur
+le serveur (le déploiement s'arrête si le serveur contient des modifications locales). Il se termine par un bloc SSL
+commenté, à remplacer.
 
-```bash
-ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
-
-cd ~/managia-project
-
-# Edit nginx configuration
-nano nginx/conf.d/default.conf
-```
-
-**Replace with this config:**
+Conservez les trois `upstream` en haut du fichier et le bloc `listen 8080` (Uptime Kuma). Remplacez le bloc
+`server { listen 80; ... }` qui sert le site par ces deux blocs, et supprimez le bloc SSL commenté en bas du fichier :
 
 ```nginx
-upstream fastapi {
-    server fastapi:8000;
-}
-
+# HTTP : redirection vers HTTPS
 server {
     listen 80;
-    listen [::]:80;
     server_name app.yourdomain.com www.app.yourdomain.com;
 
-    # Redirect HTTP to HTTPS
-    return 301 https://$server_name$request_uri;
+    return 301 https://$host$request_uri;
 }
 
+# HTTPS : le site
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    http2 on;
     server_name app.yourdomain.com www.app.yourdomain.com;
 
-    # SSL Certificates
-    ssl_certificate /etc/nginx/certs/fullchain.pem;
-    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    client_max_body_size 50M;
+    proxy_read_timeout 120s;
+    proxy_connect_timeout 10s;
 
-    # SSL Configuration (recommended)
+    # Certificats (montés à l'étape 6)
+    ssl_certificate /etc/nginx/certificates/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certificates/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers HIGH:!aNULL:!MD5;
-    ssl_prefer_server_ciphers on;
 
-    # Security Headers
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "DENY" always;
+    # En-têtes transmis aux applications
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    # Remplace (et n'ajoute pas à) l'en-tête du client : l'API lit ainsi la vraie IP, non falsifiable
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
 
-    # API Routes
+    # Transmettre les cookies
+    proxy_pass_header Set-Cookie;
+
+    # FastAPI : le préfixe /api est retiré (le « / » final de proxy_pass est indispensable)
     location /api/ {
-        proxy_pass http://fastapi;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_redirect off;
+        proxy_pass http://fastapi/;
     }
 
-    # Frontend Routes
+    # React : tout le reste
     location / {
-        proxy_pass http://react:3000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    # Uptime Kuma
-    location /uptime {
-        proxy_pass http://uptime-kuma:3001;
-        proxy_set_header Host $host;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-}
-
-server {
-    listen 8080;
-    listen [::]:8080;
-    location /uptime {
-        proxy_pass http://uptime-kuma:3001;
+        proxy_pass http://reactapp;
     }
 }
 ```
 
 ---
 
-## Step 6: Mount SSL Certificates in Docker
+## Étape 6 : Monter les certificats SSL dans Docker
 
-Update `docker-compose.yml`:
+Dans `docker-compose.yml`, service `nginx`, remplacez la ligne commentée des certificats par :
 
 ```yaml
-services:
   nginx:
-    image: nginx:latest
-    container_name: nginx
-    ports:
-      - "80:80"
-      - "443:443"
-      - "8080:8080"
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./certificates:/etc/nginx/certs:ro  # ← Add this line
-    depends_on:
-      - fastapi
-      - react
-    networks:
-      - backend-network
-      - frontend-network
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf
+      - ./certificates:/etc/nginx/certificates:ro
 ```
+
+Le port 443 est déjà publié et l'image est fixée par empreinte : ne les modifiez pas. Ne montez pas directement
+`/etc/letsencrypt/live/...` : ce dossier ne contient que des liens symboliques vers `archive/`, que le conteneur ne
+sait pas suivre. C'est pourquoi les fichiers sont copiés dans `./certificates` (étape 4).
 
 ---
 
-## Step 7: Restart Containers
+## Étape 7 : Redémarrer les conteneurs
+
+Le plus simple est de pousser les modifications des étapes 3, 5 et 6 sur la branche `prod` : le déploiement
+automatique reconstruit et recrée les conteneurs. Pour appliquer à la main :
 
 ```bash
 cd ~/managia-project
 
-# Verify config changes
-docker-compose config | grep -A 20 "volumes:"
+# Vérifier que le montage des certificats est pris en compte
+docker compose config | grep certificates
 
-# Restart nginx with new config
-docker-compose restart nginx
+# Recréer nginx (un simple « restart » ne relit pas docker-compose.yml)
+docker compose up -d nginx
 
-# Wait for startup
+# Attendre le démarrage
 sleep 3
 
-# Check logs
+# Vérifier la configuration, puis les journaux
+docker exec nginx nginx -t
 docker logs nginx | tail -10
 
-# Test HTTPS
+# Tester HTTPS
 curl -I https://app.yourdomain.com/api/health
-# Should return: HTTP/2 200
+# Doit renvoyer : HTTP/2 200
 ```
 
 ---
 
-## Step 8: Verify SSL Certificate
+## Étape 8 : Vérifier le certificat SSL
 
 ```bash
-# Check certificate details
+# Consulter les détails du certificat
 openssl s_client -connect app.yourdomain.com:443
 
-# Or use online tools
+# Ou utiliser des outils en ligne
 https://www.ssllabs.com/ssltest/analyze.html?d=app.yourdomain.com
 ```
 
 ---
 
-## Step 9: Update Local Development
+## Étape 9 : Mettre à jour l'environnement de développement local
 
-On your local machine:
+Sur votre poste :
 
 ```bash
 cd ~/AI-Education-Suite
 
-# Update dev environment back to localhost
-./switch-env.sh dev
-
-# Or manually update FRONTEND_BASE_URL in .env.dev
-nano fastApiProject/.env.dev
-# FRONTEND_BASE_URL=http://localhost:3000 (for local dev)
+# Remettre l'URL locale dans le .env de votre poste
+nano fastApiProject/.env
+# FRONTEND_BASE_URL=http://localhost:3000 (pour le développement local)
 ```
 
 ---
 
-## Step 10: Auto-Renewal (Let's Encrypt Only)
+## Étape 10 : Renouvellement automatique (Let's Encrypt uniquement)
 
 ```bash
 ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
 
-# Check renewal status
+# Simuler un renouvellement (rejoue l'arrêt et le redémarrage de nginx ;
+# la copie des fichiers n'a lieu que lors d'un vrai renouvellement)
 sudo certbot renew --dry-run
 
-# Certbot auto-renewal should be enabled by default
-# Verify:
+# Le renouvellement automatique est normalement activé par défaut. Vérifier :
 sudo systemctl list-timers | grep certbot
 ```
 
 ---
 
-## SSL Certificate Renewal Process
+## Processus de renouvellement du certificat SSL
 
-### Automatic (recommended)
+### Automatique (recommandé)
 
-Let's Encrypt certificates renew automatically 30 days before expiry:
+Les certificats Let's Encrypt se renouvellent automatiquement 30 jours avant leur expiration. Les options
+`--pre-hook`, `--deploy-hook` et `--post-hook` de l'étape 4 arrêtent nginx, copient les nouveaux fichiers dans
+`~/managia-project/certificates/` puis relancent nginx :
 
 ```bash
-# Monitor renewal logs
+# Suivre les journaux de renouvellement
 sudo journalctl -u certbot -f
 
-# Check next renewal date
+# Consulter la date du prochain renouvellement
 sudo certbot certificates
 ```
 
-### Manual Renewal
+### Renouvellement manuel
 
 ```bash
 ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
 
-# Renew all certificates
+# Renouveler les certificats arrivant à expiration (les hooks s'occupent de nginx et de la copie)
 sudo certbot renew
-
-# Copy updated certs to docker volume
-sudo cp /etc/letsencrypt/live/app.yourdomain.com/fullchain.pem ~/managia-project/certificates/
-sudo cp /etc/letsencrypt/live/app.yourdomain.com/privkey.pem ~/managia-project/certificates/
-sudo chown ubuntu:ubuntu ~/managia-project/certificates/*.pem
-
-# Restart nginx
-docker-compose -f docker-compose.yml restart nginx
 ```
 
 ---
 
-## Troubleshooting
+## Dépannage
 
-### 502 Bad Gateway with HTTPS
+### 502 Bad Gateway avec HTTPS
 
 ```bash
-# Check nginx config
+# Vérifier la configuration nginx
 docker exec nginx nginx -t
 
-# View nginx error logs
+# Consulter les journaux d'erreurs nginx
 docker logs nginx | grep error
 
-# Verify upstream is reachable
-docker exec nginx curl http://fastapi:8000/api/health
+# Vérifier que l'upstream est accessible (/health et non /api/health : nginx retire le préfixe /api/)
+docker exec nginx curl http://fastapi:8000/health
 ```
 
-### Certificate Not Found
+### Certificat introuvable
 
 ```bash
-# Check certificate volume mount
+# Vérifier le montage du volume de certificats
 docker inspect nginx | grep -A 5 "Mounts"
 
-# Verify files exist in container
-docker exec nginx ls -la /etc/nginx/certs/
+# Vérifier que les fichiers existent dans le conteneur
+docker exec nginx ls -la /etc/nginx/certificates/
 ```
 
-### SSL Handshake Failure
+### Échec de la négociation SSL (SSL handshake)
 
 ```bash
-# Check OpenSSL version
+# Vérifier la version d'OpenSSL
 openssl version
 
-# Test certificate
+# Tester le certificat
 openssl x509 -in ~/managia-project/certificates/fullchain.pem -text -noout
 ```
 
-### DNS Not Resolving
+### Le DNS ne se résout pas
 
 ```bash
-# Flush DNS cache and retry
+# Vider le cache DNS et réessayer
 nslookup app.yourdomain.com
 dig app.yourdomain.com
 ```
 
 ---
 
-## Checklist for Going Live with Domain+SSL
+## Liste de contrôle pour la mise en production avec domaine et SSL
 
-- [ ] Domain name registered
-- [ ] DNS A record pointing to 16.192.3.43
-- [ ] DNS propagated (verified with `nslookup`)
-- [ ] SSL certificate obtained (Let's Encrypt or purchased)
-- [ ] `.env` updated with domain name and HTTPS URLs
-- [ ] Nginx config updated with SSL certificates and HTTPS ports
-- [ ] `docker-compose.yml` volumes mounted for certificates
-- [ ] Containers restarted with new config
-- [ ] HTTPS works: `curl https://app.yourdomain.com/api/health`
-- [ ] Auto-renewal configured (for Let's Encrypt)
-- [ ] Local `.env.dev` reverted to localhost URLs
-- [ ] CI/CD pipeline updated if needed
+- [ ] Nom de domaine enregistré
+- [ ] Enregistrement DNS A pointant vers 16.192.3.43
+- [ ] DNS propagé (vérifié avec `nslookup`)
+- [ ] Certificat SSL obtenu (Let's Encrypt ou acheté) et copié dans `~/managia-project/certificates/`
+- [ ] `FRONTEND_BASE_URL` du `.env` du serveur mis à jour avec l'URL HTTPS
+- [ ] `ALLOWED_ORIGINS` mis à jour dans `.github/workflows/deployment_prod.yml`
+- [ ] `NEXT_PUBLIC_API_BASE_URL` mis à jour dans `docker-compose.yml` (service `reactapp`)
+- [ ] `nginx/conf.d/default.conf` mis à jour (redirection HTTP, serveur HTTPS) dans le dépôt
+- [ ] Volume `./certificates` monté dans `docker-compose.yml`
+- [ ] Modifications poussées sur `prod` et déploiement réussi (conteneurs recréés)
+- [ ] HTTPS fonctionnel : `curl https://app.yourdomain.com/api/health`
+- [ ] Renouvellement automatique vérifié (`sudo certbot renew --dry-run`)
+- [ ] `.env` local rétabli avec les URL localhost
 
 ---
 
-## Quick Reference Commands
+## Commandes de référence rapide
 
 ```bash
-# SSH to production
+# Connexion SSH à la production
 ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
 
-# Test HTTPS endpoint
+# Tester le point de terminaison HTTPS
 curl -I https://app.yourdomain.com/api/health
 
-# Check certificate expiry
+# Vérifier la date d'expiration du certificat
 echo | openssl s_client -servername app.yourdomain.com -connect app.yourdomain.com:443 2>/dev/null | openssl x509 -noout -dates
 
-# Monitor logs
+# Suivre les journaux
 docker logs -f nginx
 
-# Reload nginx (no downtime)
+# Recharger nginx (sans interruption de service)
 docker exec nginx nginx -s reload
 
-# Full restart
-docker-compose restart nginx
+# Redémarrage complet
+docker compose restart nginx
 ```
 
 ---
 
-## Resources
+## Ressources
 
-- **Let's Encrypt**: https://letsencrypt.org/
-- **Certbot**: https://certbot.eff.org/
-- **Nginx SSL**: https://nginx.org/en/docs/http/ngx_http_ssl_module.html
-- **Mozilla SSL Config**: https://ssl-config.mozilla.org/
+- **Let's Encrypt** : https://letsencrypt.org/
+- **Certbot** : https://certbot.eff.org/
+- **Nginx SSL** : https://nginx.org/en/docs/http/ngx_http_ssl_module.html
+- **Mozilla SSL Config** : https://ssl-config.mozilla.org/
 
 ---
 
-**Status**: Ready to deploy with domain + SSL when available
-**Last Updated**: June 9, 2026
+**Statut** : Prêt à être déployé avec domaine et SSL dès que disponible
+**Dernière mise à jour** : 3 novembre 2026
