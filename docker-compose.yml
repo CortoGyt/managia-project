@@ -70,7 +70,9 @@ services:
     ports:
       - "127.0.0.1:8002:8000"
     volumes:
-      - ./logs/fastapi:/app/logs
+      # Logs de l'API (app.log, traces d'audit, e-mails simulés) : volume nommé pour survivre aux
+      # déploiements. Lecture : docker exec api tail -n 50 /fastApiProject/logs/app.log
+      - api_logs:/fastApiProject/logs
     environment:
       - REDIS_HOST=redis
     depends_on:
@@ -176,5 +178,6 @@ networks:
     driver: bridge
 
 volumes:
+  api_logs:
   uptime-kuma-data:
   redis_data:
