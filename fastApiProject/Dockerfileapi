@@ -33,6 +33,10 @@ COPY --chown=appuser:appuser . /fastApiProject
 # Ensure the app can write to mounted volumes (logs, images)
 RUN mkdir -p /fastApiProject/logs /app/logs /images && chown -R appuser:appuser /fastApiProject/logs /app/logs /images
 
+# Cache des polices de Fontconfig (utilisé par WeasyPrint) : appuser n'a pas de dossier personnel
+# inscriptible (HOME=/) et /var/cache/fontconfig appartient à root, d'où un avertissement au démarrage.
+ENV XDG_CACHE_HOME=/tmp/cache
+
 USER appuser
 
 EXPOSE 8000
