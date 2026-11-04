@@ -49,6 +49,8 @@ jobs:
             git pull origin prod
           DEPLOY
 
+          # HTTPS_ENABLED=false : site servi en HTTP (pas de domaine), le cookie de connexion ne doit pas être « Secure ».
+          # À passer à true dans la commande ci-dessous le jour où le site sera servi en HTTPS.
           # Les secrets passent par l'entrée standard de ssh (tube) : ils n'apparaissent ni dans la ligne de commande
           # ni dans `ps` sur le serveur, et une apostrophe dans un secret ne casse plus la commande.
           {
@@ -59,8 +61,8 @@ jobs:
           } | ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} \
             "cd ~/managia-project && \
              cp fastApiProject/.env fastApiProject/.env.bak && \
-             sed -i '/^EDEN_API_KEY=/d;/^SECRET_KEY=/d;/^SUPERADMIN_EMAIL=/d;/^SUPERADMIN_PASSWORD=/d;/^APP_ENV=/d;/^NODE_ENV=/d;/^ALLOWED_ORIGINS=/d' fastApiProject/.env && \
-             printf 'APP_ENV=prod\nALLOWED_ORIGINS=http://16.192.3.43\n' >> fastApiProject/.env && \
+             sed -i '/^EDEN_API_KEY=/d;/^SECRET_KEY=/d;/^SUPERADMIN_EMAIL=/d;/^SUPERADMIN_PASSWORD=/d;/^APP_ENV=/d;/^NODE_ENV=/d;/^HTTPS_ENABLED=/d;/^ALLOWED_ORIGINS=/d' fastApiProject/.env && \
+             printf 'APP_ENV=prod\nHTTPS_ENABLED=false\nALLOWED_ORIGINS=http://16.192.3.43\n' >> fastApiProject/.env && \
              cat >> fastApiProject/.env && \
              chmod 600 fastApiProject/.env fastApiProject/.env.bak"
 
