@@ -11,16 +11,16 @@ from app.core.cache import cache
 
 
 @pytest.mark.preferences
-class TestPreferencesEndpoints:
+class TestEndpointsDesPreferences:
     """Suite de tests pour les endpoints API de préférences."""
 
-    def test_get_preferences_not_authenticated(self, client, test_org_id):
+    def test_lecture_des_preferences_refusee_sans_connexion(self, client, test_org_id):
         """Test de GET preferences sans authentification."""
         response = client.get(f"/organismes/{test_org_id}/preferences")
 
         assert response.status_code == 401
 
-    def test_get_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access, doc_tracker):
+    def test_superadmin_lit_les_preferences(self, client, headers_superadmin, test_org_id, mongo_access, doc_tracker):
         """Test de GET preferences en tant que superadmin."""
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
@@ -47,7 +47,7 @@ class TestPreferencesEndpoints:
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_get_preferences_returns_defaults(self, client, headers_superadmin, test_org_id, mongo_access):
+    def test_valeurs_par_defaut_sans_preference_enregistree(self, client, headers_superadmin, test_org_id, mongo_access):
         """Test que GET preferences renvoie les valeurs par défaut en l'absence de préférence."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
@@ -61,7 +61,7 @@ class TestPreferencesEndpoints:
         assert data["organism_id"] == str(test_org_id)
         assert "allowed_models" in data
 
-    def test_put_preferences_as_superadmin(self, client, headers_superadmin, test_org_id, mongo_access):
+    def test_superadmin_modifie_les_preferences(self, client, headers_superadmin, test_org_id, mongo_access):
         """Test de PUT preferences en tant que superadmin."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
@@ -83,7 +83,7 @@ class TestPreferencesEndpoints:
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_put_preferences_invalid_model(self, client, headers_superadmin, test_org_id):
+    def test_modification_refusee_pour_un_modele_invalide(self, client, headers_superadmin, test_org_id):
         """Test de PUT preferences avec un ID de modèle invalide."""
         response = client.put(
             f"/organismes/{test_org_id}/preferences",
@@ -94,7 +94,7 @@ class TestPreferencesEndpoints:
         # Doit rejeter le modèle invalide
         assert response.status_code in [400, 422]
 
-    def test_put_preferences_as_non_admin(self, client, formateur_headers, test_org_id):
+    def test_modification_refusee_a_un_non_admin(self, client, formateur_headers, test_org_id):
         """Test de PUT preferences pour un utilisateur non-admin (doit échouer)."""
         assert formateur_headers and "Authorization" in formateur_headers, "En-têtes formateur non disponibles"
 

@@ -24,10 +24,10 @@ def ensure_test_doc(mongo_access, doc_tracker):
         doc_tracker.track("documentation", result.upserted_id)
 
 @pytest.mark.documentation
-class TestDocumentationRetrieval:
+class TestLectureDeLaDocumentation:
     """Tests de récupération de la documentation avec solution de repli pour les bases vides."""
 
-    def test_get_all_documentation(self, client, login_tokens):
+    def test_lecture_de_toute_la_documentation(self, client, login_tokens):
         """Test de récupération de toute la documentation."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -44,7 +44,7 @@ class TestDocumentationRetrieval:
                 break
         assert found_test_doc
 
-    def test_get_documentation_by_category(self, client, login_tokens):
+    def test_lecture_de_la_documentation_par_categorie(self, client, login_tokens):
         """Test de récupération de la documentation par catégorie."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -56,7 +56,7 @@ class TestDocumentationRetrieval:
         for d in docs:
             assert d.get("categorie") == "general"
 
-    def test_get_documentation_non_existent_category(self, client, login_tokens):
+    def test_categorie_inexistante_renvoie_une_liste_vide(self, client, login_tokens):
         """Test de récupération de la documentation avec une catégorie inexistante : renvoie une liste vide."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -65,16 +65,16 @@ class TestDocumentationRetrieval:
         assert response.status_code == 200
         assert response.json() == []
 
-    def test_documentation_requires_authentication(self, client):
+    def test_documentation_refusee_sans_jeton(self, client):
         """Vérifie le code 401 Unauthorized pour les invités."""
         response = client.get("/documentation/all_docs/")
         assert response.status_code == 401
 
 @pytest.mark.documentation
-class TestDocumentationMetadata:
+class TestChampsDeLaDocumentation:
     """Tests de la structure des métadonnées propres à un document."""
 
-    def test_documentation_has_required_fields(self, client, login_tokens):
+    def test_les_objets_de_documentation_ont_les_champs_obligatoires(self, client, login_tokens):
         """Vérifie le schéma des objets de documentation renvoyés."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 

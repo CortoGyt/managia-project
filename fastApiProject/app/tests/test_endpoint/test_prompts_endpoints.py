@@ -4,10 +4,10 @@ import pytest
 
 
 @pytest.mark.prompts
-class TestPromptsEndpoints:
+class TestEndpointsDesPrompts:
     """Tests du cycle de vie des requêtes : création, récupération et suppression."""
 
-    def test_create_prompt_requires_auth(self, client):
+    def test_creation_de_prompt_refusee_sans_jeton(self, client):
         """Vérifie le code 401/403 quand aucun jeton n'est fourni."""
         model_id = "gpt-4o-mini"
         payload = {"user_prompt": "What is machine learning?"}
@@ -16,7 +16,7 @@ class TestPromptsEndpoints:
         resp = client.post(f"/prompts/create_prompt/{model_id}?page=test", data=payload)
         assert resp.status_code in [401, 403]
 
-    def test_create_prompt_empty_content(self, client, superadmin_headers):
+    def test_creation_de_prompt_refusee_si_le_contenu_est_vide(self, client, superadmin_headers):
         """Vérifie l'erreur de validation (422) pour une requête vide."""
         model_id = "gpt-4o-mini"
 
@@ -28,7 +28,7 @@ class TestPromptsEndpoints:
         )
         assert resp.status_code in [400, 422]
 
-    def test_prompt_lifecycle(self, client, superadmin_headers, doc_tracker):
+    def test_cycle_creation_lecture_modification_suppression_d_un_prompt(self, client, superadmin_headers, doc_tracker):
         """
         Cycle CRUD complet : Création -> Lecture -> Mise à jour -> Suppression.
         Utilise des mocks pour éviter les appels réels à l'API IA externe.
@@ -82,7 +82,7 @@ class TestPromptsEndpoints:
         verify_resp = client.get(f"/prompts/get/{prompt_id}", headers=superadmin_headers)
         assert verify_resp.status_code == 404
 
-    def test_list_user_prompts(self, client, superadmin_headers):
+    def test_la_liste_des_prompts_de_l_utilisateur_est_une_liste(self, client, superadmin_headers):
         """Vérifie que l'endpoint de liste renvoie bien une liste."""
         response = client.get("/prompts/list_prompt_user", headers=superadmin_headers)
         assert response.status_code == 200

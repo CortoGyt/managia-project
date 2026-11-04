@@ -58,15 +58,15 @@ def semer(
 
 
 @pytest.mark.usage
-class TestUsageEndpoints:
+class TestEndpointsDeConsommation:
     """Tests des endpoints /usage (rapports d'usage par utilisateur et hiérarchiques)."""
 
-    def test_hierarchy_requires_auth(self, client):
+    def test_hierarchie_refusee_sans_connexion(self, client):
         """Une requête non authentifiée vers /usage/hierarchy doit être rejetée."""
         response = client.get("/usage/hierarchy")
         assert response.status_code in [401, 403]
 
-    def test_hierarchy_returns_structure(self, client, login_tokens):
+    def test_hierarchie_renvoie_les_cles_attendues(self, client, login_tokens):
         """L'endpoint d'usage hiérarchique renvoie les clés de dictionnaire attendues."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.get("/usage/hierarchy", headers=headers)
@@ -76,19 +76,19 @@ class TestUsageEndpoints:
         assert "total_requests" in data
         assert "access_level" in data
 
-    def test_hierarchy_options_requires_auth(self, client):
+    def test_options_de_hierarchie_refusees_sans_connexion(self, client):
         """Une requête non authentifiée vers /usage/hierarchy-options doit être rejetée."""
         response = client.get("/usage/hierarchy-options")
         assert response.status_code in [401, 403]
 
-    def test_hierarchy_options_returns_structure(self, client, login_tokens):
+    def test_options_de_hierarchie_renvoient_un_dictionnaire_filtrable(self, client, login_tokens):
         """L'endpoint des options hiérarchiques renvoie un dictionnaire filtrable."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.get("/usage/hierarchy-options", headers=headers)
         assert response.status_code == 200
         assert isinstance(response.json(), dict)
 
-    def test_hierarchy_with_filter_returns_applied_filter(self, client, login_tokens):
+    def test_hierarchie_avec_filtre_renvoie_la_consommation_de_l_entite_demandee(self, client, login_tokens):
         """Avec filter_type et filter_id, /usage/hierarchy renvoie la consommation de l'entité demandée."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.get(
@@ -101,7 +101,7 @@ class TestUsageEndpoints:
         assert data["filtered_by"] == {"type": "user", "id": "inconnu@example.com"}
         assert data["total_requests"] == 0
 
-    def test_hierarchy_scoping_by_role(self, client, login_tokens):
+    def test_hierarchie_accessible_a_chaque_role_avec_son_niveau_d_acces(self, client, login_tokens):
         """Chaque rôle voit des données : formateur et élève ne doivent pas échouer, juste voir moins."""
         for role in ["formateur", "student"]:
             headers = {"Authorization": f"Bearer {login_tokens[role]}"}
@@ -110,12 +110,12 @@ class TestUsageEndpoints:
             data = response.json()
             assert "access_level" in data
 
-    def test_my_current_month_usage_requires_auth(self, client):
+    def test_consommation_du_mois_refusee_sans_connexion(self, client):
         """Une requête non authentifiée vers /usage/my-current-month doit être rejetée."""
         response = client.get("/usage/my-current-month")
         assert response.status_code in [401, 403]
 
-    def test_my_current_month_usage_returns_structure(self, client, login_tokens):
+    def test_consommation_du_mois_renvoie_une_structure_valide(self, client, login_tokens):
         """Un utilisateur authentifié obtient une réponse UserGlobalUsage valide pour le mois en cours."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         response = client.get("/usage/my-current-month", headers=headers)
@@ -126,7 +126,7 @@ class TestUsageEndpoints:
         assert "details" in data
         assert isinstance(data["details"], list)
 
-    def test_my_current_month_usage_only_current_user(
+    def test_consommation_du_mois_ne_contient_que_les_lignes_de_l_utilisateur(
         self, client, login_tokens, mongo_access, reglages_neutres
     ):
         """L'endpoint d'usage du mois en cours renvoie UNIQUEMENT les lignes du registre de l'utilisateur authentifié, pas celles des autres."""

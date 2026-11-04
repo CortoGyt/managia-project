@@ -72,10 +72,10 @@ def admin_user():
     )
 
 
-class TestGetModelsConfig:
+class TestLectureDeLaConfigurationDesModeles:
     """Tests de GET /admin/models-config"""
 
-    def test_get_models_config_success(self, client, superadmin_dependency):
+    def test_lecture_de_tous_les_modeles_reussie(self, client, superadmin_dependency):
         """Test de récupération réussie de tous les modèles"""
         # Retour simulé du service
         mock_models = [
@@ -120,7 +120,7 @@ class TestGetModelsConfig:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_get_models_config_error(self, client, superadmin_dependency):
+    def test_erreur_du_service_a_la_lecture_geree(self, client, superadmin_dependency):
         """Test de la gestion d'erreur lorsque le service échoue."""
         # Simule une AppException levée par le service
         mock_service = MagicMock()
@@ -141,7 +141,7 @@ class TestGetModelsConfig:
             client.app.dependency_overrides.clear()
 
     @patch('app.api.endpoints.admin.require_roles')
-    def test_get_models_config_unauthorized(self, mock_require_roles, client):
+    def test_acces_refuse_a_un_non_superadmin_a_la_lecture(self, mock_require_roles, client):
         """Test d'accès non autorisé (utilisateur non SuperAdmin)"""
         # Simule une erreur 403
         def raise_403(*args, **kwargs):
@@ -154,10 +154,10 @@ class TestGetModelsConfig:
         assert router is not None
 
 
-class TestToggleModel:
+class TestActivationDesModeles:
     """Tests de POST /admin/models-config/toggle"""
 
-    def test_toggle_model_success(self, client, superadmin_dependency):
+    def test_activation_ou_desactivation_d_un_modele_reussie(self, client, superadmin_dependency):
         """Test d'activation/désactivation réussie d'un modèle"""
         mock_updated = {
             "model_id": "gpt-4o-mini",
@@ -188,7 +188,7 @@ class TestToggleModel:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_toggle_model_missing_fields(self, client, superadmin_dependency):
+    def test_activation_refusee_si_des_champs_obligatoires_manquent(self, client, superadmin_dependency):
         """Test avec des champs obligatoires manquants.
 
         Le corps de la requête est validé par le modèle Pydantic
@@ -209,7 +209,7 @@ class TestToggleModel:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_toggle_model_not_found(self, client, superadmin_dependency):
+    def test_activation_d_un_modele_inexistant(self, client, superadmin_dependency):
         """Test d'activation/désactivation d'un modèle inexistant"""
         mock_service = MagicMock()
         mock_service.toggle_model.side_effect = ValidationException(
@@ -232,7 +232,7 @@ class TestToggleModel:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_toggle_model_sync_error(self, client, superadmin_dependency):
+    def test_erreur_de_synchronisation_pendant_l_activation(self, client, superadmin_dependency):
         """Test d'une erreur pendant le processus de synchronisation"""
         mock_service = MagicMock()
         mock_service.toggle_model.side_effect = AppException(
@@ -256,15 +256,15 @@ class TestToggleModel:
             client.app.dependency_overrides.clear()
 
 
-class TestAdminRouterIntegration:
+class TestRouteurDAdministrationDesModeles:
     """Tests d'intégration du routeur admin"""
 
-    def test_router_is_configured(self):
+    def test_le_routeur_a_le_bon_prefixe_et_les_bons_tags(self):
         """Vérifie que le routeur a le bon préfixe et les bons tags"""
         assert router.prefix == "/admin"
         assert "admin" in router.tags
 
-    def test_router_routes_exist(self):
+    def test_les_routes_attendues_sont_enregistrees(self):
         """Vérifie que les routes attendues sont enregistrées"""
         routes = []
         for route in router.routes:

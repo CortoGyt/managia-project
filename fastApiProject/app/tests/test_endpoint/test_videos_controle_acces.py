@@ -277,13 +277,13 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
 
 
 @pytest.mark.videos
-class TestVideoAccessControl:
+class TestControleDAccesAuxVideos:
     """
     Tests complets du contrôle d'accès aux vidéos (propriétaire/cloisonnement).
     Vérifie le comportement SuperAdmin/Admin/Formateur/Formé sur GET /videos/.
     """
 
-    def test_admin_without_user_email_sees_own_org_videos(
+    def test_admin_sans_email_voit_les_videos_de_son_organisme(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
@@ -342,7 +342,7 @@ class TestVideoAccessControl:
 
         print(f"[OK] L'Admin sans user_email voit {len(videos)} vidéos (toutes de son organisme)")
 
-    def test_admin_with_other_org_user_email_gets_403(
+    def test_admin_avec_l_email_d_un_autre_organisme_recoit_403(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
@@ -375,7 +375,7 @@ class TestVideoAccessControl:
 
         print("[OK] Admin_A reçoit un 403 en tentant d'accéder aux vidéos d'un utilisateur d'un autre organisme")
 
-    def test_superadmin_without_user_email_sees_all_videos(
+    def test_superadmin_sans_email_voit_toutes_les_videos(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """
@@ -420,7 +420,7 @@ class TestVideoAccessControl:
 
         print(f"[OK] Le SuperAdmin voit les {len(test_videos)} vidéos de tous les organismes")
 
-    def test_formateur_ignores_user_email_parameter(
+    def test_formateur_voit_ses_videos_et_le_parametre_email_est_ignore(
         self, client, login_tokens, setup_multi_org_videos, mongo_access, doc_tracker
     ):
         """

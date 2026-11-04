@@ -4,7 +4,7 @@ import pytest
 
 
 @pytest.mark.images
-class TestImageFlow:
+class TestParcoursDesImages:
     """Tests de génération, récupération et nettoyage des images."""
 
     @pytest.fixture(autouse=True)
@@ -22,7 +22,7 @@ class TestImageFlow:
             mock_call
         )
 
-    def test_upload_image_as_student(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_un_forme_genere_une_image(self, client, login_tokens, mongo_access, doc_tracker):
         """Test de génération/envoi d'une image via l'endpoint."""
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
 
@@ -71,7 +71,7 @@ class TestImageFlow:
         assert image_id is not None
         doc_tracker.track("image", image_id)
 
-    def test_get_user_images_integrity(self, client, login_tokens):
+    def test_un_utilisateur_lit_la_liste_de_ses_images(self, client, login_tokens):
         """Vérifie que l'utilisateur peut récupérer la liste de ses images générées."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -91,7 +91,7 @@ class TestImageFlow:
                     break
             assert has_path_field
 
-    def test_delete_image_permissions(self, client, login_tokens):
+    def test_suppression_d_une_image_avec_un_identifiant_inconnu(self, client, login_tokens):
         """Test de la logique de suppression d'image."""
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
 
@@ -103,7 +103,7 @@ class TestImageFlow:
         # 404 est acceptable si l'enregistrement n'existe pas ; 401/403 signalerait un échec d'authentification
         assert response.status_code in [200, 204, 404]
 
-    def test_get_images_unauthorized(self, client):
+    def test_galerie_d_images_refusee_sans_connexion(self, client):
         """Vérifie que les invités ne peuvent pas accéder à la galerie d'images."""
         response = client.get("/images/user-images/")
         assert response.status_code == 401

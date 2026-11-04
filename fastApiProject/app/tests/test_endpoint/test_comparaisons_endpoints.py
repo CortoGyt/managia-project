@@ -3,7 +3,7 @@ import pytest
 
 
 @pytest.mark.prompts
-class TestPromptComparisons:
+class TestComparaisonsDePrompts:
     """Tests de comparaison de modèles et de stockage des requêtes."""
 
     # --- FIXTURES DE SIMULATION ---
@@ -76,7 +76,7 @@ class TestPromptComparisons:
 
     # --- CAS DE TEST ---
 
-    def test_create_comparison(self, client, superadmin_headers, doc_tracker, mock_ai_responses):
+    def test_creation_d_une_comparaison_renvoie_201(self, client, superadmin_headers, doc_tracker, mock_ai_responses):
         """Vérifie que la création d'une comparaison renvoie 201 et les données simulées attendues."""
         params = {
             "model_id_1": "gpt-4o-mini",
@@ -101,14 +101,14 @@ class TestPromptComparisons:
 
         doc_tracker.track("prompt", res["id"])
 
-    def test_get_comparison_not_found(self, client, superadmin_headers):
+    def test_lecture_d_une_comparaison_inexistante_renvoie_404(self, client, superadmin_headers):
         """Vérifie le code 404 pour un UUID inexistant."""
         fake_id = "00000000-0000-0000-0000-000000000000"
 
         response = client.get(f"/prompts/comparisons/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
-    def test_list_comparisons_user(self, client, superadmin_headers, comparison_id, mock_ai_responses):
+    def test_la_liste_contient_la_comparaison_creee(self, client, superadmin_headers, comparison_id, mock_ai_responses):
         """Vérifie que la liste contient la comparaison que nous venons de créer."""
         response = client.get("/prompts/list_comparisons_user", headers=superadmin_headers)
 
@@ -122,7 +122,7 @@ class TestPromptComparisons:
                 break
         assert found
 
-    def test_comparison_fields_integrity(self, client, superadmin_headers, comparison_id, mock_ai_responses):
+    def test_les_champs_obligatoires_d_une_comparaison_sont_presents(self, client, superadmin_headers, comparison_id, mock_ai_responses):
         """Vérifie la présence des champs obligatoires dans le schéma."""
         response = client.get(f"/prompts/comparisons/{comparison_id}", headers=superadmin_headers)
         res = response.json()

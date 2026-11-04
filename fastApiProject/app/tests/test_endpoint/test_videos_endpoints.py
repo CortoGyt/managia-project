@@ -4,7 +4,7 @@ import pytest
 
 
 @pytest.mark.videos
-class TestVideoFlow:
+class TestParcoursDesVideos:
     """Tests d'envoi de vidéo, de tri et des mocks de traitement asynchrone."""
 
     @pytest.fixture(autouse=True)
@@ -36,7 +36,7 @@ class TestVideoFlow:
             mock_factory_create
         )
 
-    def test_upload_video(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_envoi_d_une_video_enregistre_un_document_en_base(self, client, login_tokens, mongo_access, doc_tracker):
         """Test d'envoi d'une vidéo et de suivi de l'enregistrement en base."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -82,7 +82,7 @@ class TestVideoFlow:
         assert video_id is not None
         doc_tracker.track("video", video_id)
 
-    def test_get_videos_filtered_and_sorted(self, client, login_tokens, formateur_credentials):
+    def test_videos_filtrees_par_email_et_triees_par_date_de_creation(self, client, login_tokens, formateur_credentials):
         """Vérifie le filtrage par email et la logique de tri par created_at."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         user_email = formateur_credentials["email"].lower()
@@ -104,7 +104,7 @@ class TestVideoFlow:
                 if v1 and v2:
                     assert v1 >= v2
 
-    def test_delete_video(self, client, login_tokens, mongo_access, formateur_credentials, doc_tracker):
+    def test_suppression_d_une_video(self, client, login_tokens, mongo_access, formateur_credentials, doc_tracker):
         """Insère manuellement un document vidéo et teste sa suppression."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -129,7 +129,7 @@ class TestVideoFlow:
         response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]
 
-    def test_video_unauthorized(self, client):
+    def test_videos_refusees_sans_connexion(self, client):
         """Garantit que les endpoints sont protégés contre les utilisateurs non authentifiés."""
         response = client.get("/videos")
         assert response.status_code in [401, 403]

@@ -2,10 +2,10 @@ import pytest
 
 
 @pytest.mark.errors
-class TestSecurityAndValidation:
+class TestSecuriteEtValidation:
     """Tests de la bonne gestion des erreurs et de la prévention des fuites d'informations."""
 
-    def test_invalid_registration_data(self, client, login_tokens):
+    def test_inscription_refusee_pour_un_email_mal_forme_ou_un_mot_de_passe_faible(self, client, login_tokens):
         """Vérifie le code 422 pour les emails mal formés et les mots de passe faibles."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
@@ -21,7 +21,7 @@ class TestSecurityAndValidation:
         })
         assert res.status_code == 422
 
-    def test_no_sensitive_leaks_on_failure(self, client):
+    def test_aucune_fuite_d_information_sensible_apres_un_echec(self, client):
         """Garantit que les messages d'erreur ne divulguent ni chemins internes ni existence d'utilisateur."""
         # 1. Tentative de connexion avec un faux utilisateur
         response = client.post("/auth/token", data={
@@ -32,7 +32,7 @@ class TestSecurityAndValidation:
         detail = str(response.json().get("detail", "")).lower()
         assert "ghost@example.com" not in detail
 
-    def test_database_query_error_handling(self, client, login_tokens):
+    def test_une_requete_mal_formee_ne_divulgue_pas_de_trace_de_la_base(self, client, login_tokens):
         """Test que des requêtes mal formées ne divulguent pas de traces de pile de la base de données."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
@@ -47,10 +47,10 @@ class TestSecurityAndValidation:
             assert response.status_code in [404, 422, 400]
 
 @pytest.mark.errors
-class TestRateLimiting:
+class TestLimitationDeDebit:
     """Test isolé de la limitation de débit."""
 
-    def test_rate_limit_behavior(self, client):
+    def test_la_limitation_de_debit_renvoie_429_quand_elle_se_declenche(self, client):
         """
         Vérifie le code 429.
         Note : si ce test échoue en CI, vérifier que le limiteur de débit est activé pour l'environnement 'test'.
@@ -70,17 +70,17 @@ class TestRateLimiting:
             assert "limite de débit" in str(response.json()).lower()
 
 @pytest.mark.errors
-class TestAuthEdgeCases:
+class TestCasLimitesDAuthentification:
     """Tests de falsification et d'expiration des jetons."""
 
 
-    def test_tampered_token(self, client):
+    def test_jeton_a_la_signature_modifiee_refuse(self, client):
         """Vérifie que la modification de la signature d'un JWT entraîne un code 401."""
         headers = {"Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake.signature"}
         response = client.get("/users/users/me", headers=headers)
         assert response.status_code == 401
 
-    def test_missing_auth_header(self, client):
+    def test_route_restreinte_refusee_sans_en_tete_d_authentification(self, client):
         """Vérifie la protection d'une route restreinte."""
         response = client.get("/users/users/me")
         assert response.status_code == 401
