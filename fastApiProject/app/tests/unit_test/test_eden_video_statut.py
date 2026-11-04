@@ -24,7 +24,7 @@ class TestInterpretation:
         donnees = {"status": "finished", "results": {"amazon": {}}}
         assert client._interpreter_statut_video(donnees, "amazon") == ("en_cours", None, 0.0)
 
-    def test_statut_failed(self, client):
+    def test_statut_failed_donne_un_echec(self, client):
         donnees = {"status": "failed", "cost": 0.0}
         assert client._interpreter_statut_video(donnees, "amazon") == ("echec", None, 0.0)
 
@@ -32,7 +32,7 @@ class TestInterpretation:
         donnees = {"status": "finished", "results": {"amazon": {"error": "contenu refusé", "cost": 0.1}}}
         assert client._interpreter_statut_video(donnees, "amazon") == ("echec", None, 0.1)
 
-    def test_final_status_failed(self, client):
+    def test_final_status_failed_donne_un_echec(self, client):
         donnees = {"status": "finished", "results": {"amazon": {"final_status": "failed"}}}
         assert client._interpreter_statut_video(donnees, "amazon")[0] == "echec"
 

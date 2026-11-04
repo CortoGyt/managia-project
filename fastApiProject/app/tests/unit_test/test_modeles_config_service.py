@@ -46,11 +46,11 @@ def mock_models():
     ]
 
 
-class TestGetAllModels:
+class TestLectureDeTousLesModeles:
     """Tests de get_all_models()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_get_all_models_success(self, mock_crud_class, service, mock_models):
+    def test_lecture_reussie_de_tous_les_modeles(self, mock_crud_class, service, mock_models):
         """Test de récupération réussie de tous les modèles."""
         mock_crud = MagicMock()
         mock_crud.list_all_models.return_value = mock_models
@@ -66,7 +66,7 @@ class TestGetAllModels:
         assert result[1]["is_active"] is False
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_get_all_models_empty(self, mock_crud_class, service):
+    def test_lecture_quand_aucun_modele_n_existe(self, mock_crud_class, service):
         """Test de récupération quand aucun modèle n'existe."""
         mock_crud = MagicMock()
         mock_crud.list_all_models.return_value = []
@@ -78,7 +78,7 @@ class TestGetAllModels:
         assert result == []
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_get_all_models_error(self, mock_crud_class, service):
+    def test_erreur_du_crud_a_la_lecture_geree(self, mock_crud_class, service):
         """Test de la gestion d'erreur quand le CRUD échoue."""
         mock_crud = MagicMock()
         mock_crud.list_all_models.side_effect = Exception("DB connection error")
@@ -91,11 +91,11 @@ class TestGetAllModels:
         assert "Échec de la récupération des modèles" in exc_info.value.message
 
 
-class TestToggleModel:
+class TestActivationDUnModele:
     """Tests de toggle_model()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_toggle_model_success(self, mock_crud_class, service):
+    def test_activation_ou_desactivation_reussie(self, mock_crud_class, service):
         """Test d'activation/désactivation réussie d'un modèle."""
         mock_model = {"_id": "id1", "model_id": "gpt-4o-mini", "is_active": True}
         updated_model = {**mock_model, "is_active": False}
@@ -114,7 +114,7 @@ class TestToggleModel:
         mock_crud.update_model_active_state.assert_called_once()
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_toggle_model_not_found(self, mock_crud_class, service):
+    def test_activation_d_un_modele_inexistant(self, mock_crud_class, service):
         """Test d'activation/désactivation d'un modèle inexistant."""
         mock_crud = MagicMock()
         mock_crud.get_model_by_id.return_value = None
@@ -127,7 +127,7 @@ class TestToggleModel:
         assert "introuvable" in exc_info.value.message
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_toggle_model_db_update_fails(self, mock_crud_class, service):
+    def test_echec_de_la_mise_a_jour_en_base(self, mock_crud_class, service):
         """Test lorsque la mise à jour en base échoue."""
         mock_model = {"model_id": "gpt-4o-mini", "_id": "id1"}
 
@@ -143,10 +143,10 @@ class TestToggleModel:
         assert "échec" in exc_info.value.message.lower()
 
 
-class TestFormatModel:
+class TestMiseEnFormeDUnModele:
     """Tests de _format_model()."""
 
-    def test_format_model_complete(self, service):
+    def test_mise_en_forme_avec_tous_les_champs(self, service):
         """Test de mise en forme avec tous les champs."""
         raw_model = {
             "model_id": "gpt-4o-mini",
@@ -164,7 +164,7 @@ class TestFormatModel:
         assert result["display_name"] == "GPT-4o Mini"
         assert result["is_active"] is True
 
-    def test_format_model_missing_fields(self, service):
+    def test_mise_en_forme_sans_les_champs_optionnels(self, service):
         """Test de mise en forme avec des champs optionnels manquants."""
         raw_model = {
             "model_id": "gpt-4o-mini",

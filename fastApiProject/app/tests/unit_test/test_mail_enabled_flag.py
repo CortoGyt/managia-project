@@ -17,12 +17,12 @@ def _fake_aws_env(monkeypatch):
     monkeypatch.setenv("AWS_REGION", "eu-west-3")
 
 
-def test_mail_disabled_by_default(monkeypatch):
+def test_mail_desactive_par_defaut(monkeypatch):
     monkeypatch.delenv("MAIL_ENABLED", raising=False)
     assert is_mail_enabled() is False
 
 
-def test_mail_enabled_values(monkeypatch):
+def test_valeurs_qui_activent_ou_desactivent_le_mail(monkeypatch):
     for value in ("true", "TRUE", "1", "yes", "on"):
         monkeypatch.setenv("MAIL_ENABLED", value)
         assert is_mail_enabled() is True
@@ -31,14 +31,14 @@ def test_mail_enabled_values(monkeypatch):
         assert is_mail_enabled() is False
 
 
-def test_userservice_uses_dryrun_when_disabled_even_with_aws_keys(monkeypatch):
+def test_le_service_utilisateur_utilise_le_dryrun_si_mail_desactive_meme_avec_des_cles_aws(monkeypatch):
     _fake_aws_env(monkeypatch)
     monkeypatch.delenv("MAIL_ENABLED", raising=False)
 
     assert isinstance(UserService().mailer, DryRunMailer)
 
 
-def test_send_password_reset_email_never_raises(monkeypatch):
+def test_l_envoi_du_mail_de_reinitialisation_ne_leve_jamais_d_erreur(monkeypatch):
     """Même si le fournisseur lève une erreur quelconque, l'action appelante n'est pas bloquée."""
     monkeypatch.delenv("MAIL_ENABLED", raising=False)
 

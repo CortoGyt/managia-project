@@ -11,10 +11,10 @@ from app.crud.preferences_crud import preferences_crud
 
 
 @pytest.mark.preferences
-class TestPreferencesCRUD:
+class TestCrudDesPreferences:
     """Suite de tests pour les opérations CRUD sur les préférences."""
 
-    def test_create_preference(self, mongo_access, test_org_id):
+    def test_creation_d_une_preference(self, mongo_access, test_org_id):
         """Test de création d'un nouveau document de préférence."""
         models = ["mistral-small", "gpt-4o-mini"]
 
@@ -32,7 +32,7 @@ class TestPreferencesCRUD:
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_update_preference(self, mongo_access, test_org_id, doc_tracker):
+    def test_modification_d_une_preference_existante(self, mongo_access, test_org_id, doc_tracker):
         """Test de mise à jour d'un document de préférence existant."""
         # Création de la préférence initiale
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
@@ -54,7 +54,7 @@ class TestPreferencesCRUD:
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_get_preference_nonexistent(self, mongo_access, test_org_id):
+    def test_lecture_d_une_preference_inexistante(self, mongo_access, test_org_id):
         """Test de récupération d'une préférence inexistante."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
@@ -63,7 +63,7 @@ class TestPreferencesCRUD:
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_get_allowed_models_with_defaults(self, mongo_access, test_org_id):
+    async def test_modeles_autorises_par_defaut_si_absents(self, mongo_access, test_org_id):
         """Test que la récupération des modèles autorisés renvoie les valeurs par défaut si absentes."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 

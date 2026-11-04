@@ -1,7 +1,7 @@
 from app.services.user_service import UserService
 
 
-def test_userservice_password_reset_calls_resend(monkeypatch):
+def test_la_reinitialisation_du_mot_de_passe_appelle_resend(monkeypatch):
     # Garantit l'absence d'identifiants AWS pour que UserService utilise DryRunMailer
     monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
     monkeypatch.delenv("AWS_SECRET_ACCESS_KEY", raising=False)

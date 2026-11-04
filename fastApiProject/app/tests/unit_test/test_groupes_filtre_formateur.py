@@ -30,7 +30,7 @@ def test_sans_session_reste_membre_uniquement():
     assert filtre == {"$or": [{"membres": FORMATEUR}, {"_id": {"$in": []}}]}
 
 
-def test_group_id_invalide_ignore():
+def test_identifiant_de_groupe_invalide_ignore():
     sessions = [
         {"formateur_id": FORMATEUR, "group_id": "pas-un-objectid"},
         {"formateur_id": FORMATEUR},

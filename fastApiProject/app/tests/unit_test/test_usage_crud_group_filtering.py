@@ -15,10 +15,10 @@ from bson import ObjectId
 
 
 @pytest.mark.usage
-class TestUsageCRUDGroupFiltering:
+class TestFiltrageParGroupeDeLaConsommation:
     """Tests d'intégration du filtrage par membres de groupe dans get_hierarchy_options."""
 
-    def test_admin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
+    def test_les_options_de_hierarchie_de_l_admin_renseignent_les_groupes(self, mongo_access_session, doc_tracker):
         """
         L'Admin appelle get_hierarchy_options : les utilisateurs renvoyés devraient
         avoir group_ids renseigné via l'ID utilisateur (pas l'email).
@@ -133,7 +133,7 @@ class TestUsageCRUDGroupFiltering:
         assert str(group_id) in user2_entry["group_ids"], \
             f"le groupe {group_id} n'est pas dans les group_ids de user2"
 
-    def test_superadmin_hierarchy_options_populates_group_ids_correctly(self, mongo_access_session, doc_tracker):
+    def test_les_options_de_hierarchie_du_superadmin_renseignent_les_groupes(self, mongo_access_session, doc_tracker):
         """
         Le SuperAdmin appelle get_hierarchy_options : même validation que pour l'Admin,
         sur tous les organismes/groupes confondus.

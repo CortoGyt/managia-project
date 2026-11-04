@@ -72,7 +72,7 @@ class TestUsageCRUDDateFiltering:
 
         assert modeles(combined) == ["dall-e", "gpt-3.5", "gpt-4"]
 
-    def test_period_start_inclut_la_borne(self, registre):
+    def test_debut_de_periode_inclut_la_borne(self, registre):
         crud = UsageCRUD()
         email = "test_datefilter_start@example.com"
         semer(registre, email, "janvier", datetime(2026, 1, 15))
@@ -83,7 +83,7 @@ class TestUsageCRUDDateFiltering:
 
         assert modeles(combined) == ["aout", "mars"]
 
-    def test_period_end_exclut_la_borne(self, registre):
+    def test_fin_de_periode_exclut_la_borne(self, registre):
         crud = UsageCRUD()
         email = "test_datefilter_end@example.com"
         semer(registre, email, "janvier", datetime(2026, 1, 15))

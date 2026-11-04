@@ -10,10 +10,10 @@ from app.core.security import hash_password
 
 
 @pytest.mark.preferences
-class TestPreferencesFactory:
+class TestFabriqueDesPreferences:
     """Suite de tests pour la validation des modèles par la factory avec les préférences."""
 
-    def test_factory_rejects_disallowed_model(self, client, test_org_id, mongo_access, doc_tracker):
+    def test_la_fabrique_refuse_un_modele_non_autorise(self, client, test_org_id, mongo_access, doc_tracker):
         """Teste que factory.create() échoue pour les modèles absents d'allowed_models."""
         # Création de l'organisme de test en base
         org = {
@@ -79,7 +79,7 @@ class TestPreferencesFactory:
         # Devrait échouer avec 403 Forbidden
         assert response.status_code == 403, f"Attendu 403 mais obtenu {response.status_code}. Réponse : {response.json()}"
 
-    def test_factory_allows_whitelisted_model(self, mongo_access, test_org_id, doc_tracker):
+    def test_la_fabrique_accepte_un_modele_autorise(self, mongo_access, test_org_id, doc_tracker):
         """Teste que factory.create() réussit pour les modèles autorisés."""
         # Création de l'organisme de test en base
         org = {

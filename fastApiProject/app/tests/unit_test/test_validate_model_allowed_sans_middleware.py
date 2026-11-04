@@ -18,22 +18,22 @@ from app.api.dependencies import validate_model_allowed
 from fastapi import HTTPException
 
 
-class FakeURL:
+class FausseUrl:
     def __init__(self, path: str):
         self.path = path
 
 
-class FakeRequest:
+class FausseRequete:
     """Simule une requête dont le middleware n'a PAS posé allowed_models/org_id."""
 
     def __init__(self):
         self.state = SimpleNamespace()
-        self.url = FakeURL("/une/route/non-protegee")
+        self.url = FausseUrl("/une/route/non-protegee")
 
 
 class TestValidateModelAllowedSansMiddleware:
     def test_leve_une_erreur_500_explicite_si_allowed_models_absent(self):
-        request = FakeRequest()
+        request = FausseRequete()
 
         with pytest.raises(HTTPException) as exc_info:
             validate_model_allowed(request, "gpt-4o-mini")
