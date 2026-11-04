@@ -44,7 +44,13 @@ jobs:
               echo "DÉPLOIEMENT ANNULÉ : moins de 5 Go libres sur le serveur ($((LIBRE_KO / 1024)) Mo). Libérez de l'espace (docker system df, docker builder prune) puis relancez le déploiement."
               exit 1
             fi
-            git diff --quiet && git diff --cached --quiet || { echo "DÉPLOIEMENT ANNULÉ : des modifications locales non commitées existent sur le serveur (~/managia-project). Connectez-vous en SSH, committez-les ou faites un 'git checkout .' pour les annuler, puis relancez le déploiement."; exit 1; }
+            # Fichiers modifiés, indexés ou non suivis (hors .gitignore) : un fichier non suivi peut bloquer le git pull
+            if [ -n "$(git status --porcelain)" ]; then
+              echo "DÉPLOIEMENT ANNULÉ : le serveur (~/managia-project) contient des fichiers modifiés ou non suivis par git :"
+              git status --porcelain
+              echo "Connectez-vous en SSH, committez-les, supprimez-les ou annulez les modifications ('git checkout .'), puis relancez le déploiement."
+              exit 1
+            fi
             git fetch --prune
             git pull origin prod
           DEPLOY
