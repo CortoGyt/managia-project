@@ -199,6 +199,5 @@ class UserUpdate(BaseModel):
 
     email: str | None = None
     is_active: bool | None = None
-    is_configured: bool | None = None
     roles: list[str] | None = None
     # NOTE: organism_id, matricule, et id sont immuables (ne sont pas des champs de ce modèle)
