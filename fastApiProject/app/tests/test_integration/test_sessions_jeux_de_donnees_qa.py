@@ -26,7 +26,7 @@ import pytest
 # ============================================================================
 
 @pytest.mark.sessions
-def test_session_qa_visibility_data_fixture_smoke(session_qa_visibility_data):
+def test_fixture_de_donnees_de_visibilite_renvoie_la_structure_attendue(session_qa_visibility_data):
     """
     Test de fumée : vérifie que la fixture session_qa_visibility_data renvoie la structure attendue.
 

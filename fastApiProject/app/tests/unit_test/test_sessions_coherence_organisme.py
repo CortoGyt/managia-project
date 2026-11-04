@@ -49,7 +49,7 @@ def _payload(org=ORG_A):
     )
 
 
-def test_create_session_group_other_org_refused():
+def test_creation_refusee_si_le_groupe_est_d_un_autre_organisme():
     svc = _service(group_org=ORG_B, formateur_org=ORG_A)
     with pytest.raises(HTTPException) as exc:
         svc.create_session(_payload(ORG_A))
@@ -58,7 +58,7 @@ def test_create_session_group_other_org_refused():
     svc.sessions_col.insert_one.assert_not_called()
 
 
-def test_create_session_formateur_other_org_refused():
+def test_creation_refusee_si_le_formateur_est_d_un_autre_organisme():
     svc = _service(group_org=ORG_A, formateur_org=ORG_B)
     with pytest.raises(HTTPException) as exc:
         svc.create_session(_payload(ORG_A))
@@ -67,7 +67,7 @@ def test_create_session_formateur_other_org_refused():
     svc.sessions_col.insert_one.assert_not_called()
 
 
-def test_create_session_formateur_without_org_refused():
+def test_creation_refusee_si_le_formateur_n_a_pas_d_organisme():
     svc = _service(group_org=ORG_A, formateur_org=None)
     with pytest.raises(HTTPException) as exc:
         svc.create_session(_payload(ORG_A))
@@ -75,7 +75,7 @@ def test_create_session_formateur_without_org_refused():
     svc.sessions_col.insert_one.assert_not_called()
 
 
-def test_create_session_same_org_ok():
+def test_creation_reussie_si_meme_organisme():
     svc = _service(group_org=ORG_A, formateur_org=ORG_A)
     svc.create_session(_payload(ORG_A))
     svc.sessions_col.insert_one.assert_called_once()
@@ -101,7 +101,7 @@ def _clone_request():
     )
 
 
-def test_clone_superadmin_uses_group_org():
+def test_clonage_du_superadmin_utilise_l_organisme_du_groupe():
     """SuperAdmin rattaché à l'organisme A qui clone dans un groupe de B : la session est dans B."""
     tsvc = _template_service(template_org=None)
     user = SimpleNamespace(roles=["SuperAdmin"], organism_id=ORG_A, email="sa@test.fr", id=ObjectId())
@@ -110,7 +110,7 @@ def test_clone_superadmin_uses_group_org():
     assert created.organization_id == ORG_B
 
 
-def test_clone_superadmin_without_org_ok():
+def test_clonage_du_superadmin_sans_organisme_reussit():
     tsvc = _template_service(template_org=None)
     user = SimpleNamespace(roles=["SuperAdmin"], organism_id=None, email="sa@test.fr", id=ObjectId())
     tsvc.clone_template_into_session("tpl", _clone_request(), user)
@@ -118,7 +118,7 @@ def test_clone_superadmin_without_org_ok():
     assert created.organization_id == ORG_B
 
 
-def test_clone_private_template_other_org_refused():
+def test_clonage_refuse_pour_un_template_prive_d_un_autre_organisme():
     tsvc = _template_service(template_org=ORG_A)  # template privé de A, groupe de B
     user = SimpleNamespace(roles=["SuperAdmin"], organism_id=None, email="sa@test.fr", id=ObjectId())
     with pytest.raises(HTTPException) as exc:
@@ -127,7 +127,7 @@ def test_clone_private_template_other_org_refused():
     tsvc.session_service.create_session.assert_not_called()
 
 
-def test_clone_admin_uses_own_org():
+def test_clonage_de_l_admin_utilise_son_organisme():
     tsvc = _template_service(template_org=None)
     user = SimpleNamespace(roles=["Admin"], organism_id=ORG_A, email="ad@test.fr", id=ObjectId())
     tsvc.clone_template_into_session("tpl", _clone_request(), user)

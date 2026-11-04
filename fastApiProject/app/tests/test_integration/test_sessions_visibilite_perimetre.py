@@ -323,12 +323,12 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
 
 
 @pytest.mark.sessions
-class TestSessionVisibilityScoping:
+class TestVisibiliteDesSessionsParPerimetre:
     """
     Tests complets pour la visibilité des sessions basée sur les rôles.
     """
 
-    def test_superadmin_sees_all_sessions_across_orgs(
+    def test_superadmin_voit_les_sessions_de_tous_les_organismes(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -359,7 +359,7 @@ class TestSessionVisibilityScoping:
         assert expected.issubset(session_names), \
             f"Le SuperAdmin devrait voir toutes les sessions. Obtenu : {session_names}"
 
-    def test_admin_sees_only_their_org_sessions(
+    def test_admin_ne_voit_que_les_sessions_de_son_organisme(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -389,7 +389,7 @@ class TestSessionVisibilityScoping:
         assert "Session B1 (formateur_3, org_b)" not in session_names
         assert "Session C1 (formateur_1, org_c)" not in session_names
 
-    def test_formateur_sees_only_their_assigned_sessions(
+    def test_formateur_ne_voit_que_les_sessions_qui_lui_sont_assignees(
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -427,7 +427,7 @@ class TestSessionVisibilityScoping:
         assert "Session A2 (formateur_2, org_a)" not in session_names
         assert "Session B1 (formateur_3, org_b)" not in session_names
 
-    def test_forme_sees_only_group_membership_sessions(
+    def test_forme_ne_voit_que_les_sessions_de_ses_groupes(
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -462,7 +462,7 @@ class TestSessionVisibilityScoping:
         # Ne devrait PAS voir B1 (group_b) - forme_a n'en est pas membre
         assert "Session B1 (formateur_3, org_b)" not in session_names
 
-    def test_direct_fetch_out_of_scope_returns_404(
+    def test_lecture_directe_hors_perimetre_renvoie_404(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -487,7 +487,7 @@ class TestSessionVisibilityScoping:
         assert response.status_code == 404, \
             f"Attendu 404 pour une session hors périmètre, obtenu {response.status_code} : {response.text}"
 
-    def test_sessiondisplay_legacy_fields_optional(
+    def test_champs_historiques_facultatifs_dans_l_affichage_d_une_session(
         self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -519,7 +519,7 @@ class TestSessionVisibilityScoping:
         assert "end_time" in session_data
         assert session_data["session_name"] == "Session A1 (formateur_1, org_a)"
 
-    def test_admin_b_blocked_from_org_a_sessions(
+    def test_admin_d_un_organisme_ne_voit_pas_les_sessions_d_un_autre(
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """
@@ -551,7 +551,7 @@ class TestSessionVisibilityScoping:
         assert "Session A2 (formateur_2, org_a)" not in session_names
         assert "Session C1 (formateur_1, org_c)" not in session_names
 
-    def test_formateur_cannot_see_other_formaturs_sessions(
+    def test_formateur_ne_voit_pas_les_sessions_d_un_autre_formateur(
         self, client, setup_multi_org_sessions, mongo_access, doc_tracker
     ):
         """

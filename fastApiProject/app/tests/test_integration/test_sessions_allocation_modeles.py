@@ -22,10 +22,10 @@ def _convert_to_objectid(doc_id):
 
 
 @pytest.mark.sessions
-class TestSessionModelAllocation:
+class TestAllocationDeModelesDesSessions:
     """Teste le champ model_allocation lors de la création et de la récupération d'une session."""
 
-    def test_create_session_with_model_allocation_and_fetch(
+    def test_creation_avec_allocation_de_modeles_puis_lecture(
         self, client, login_tokens, doc_tracker, mongo_access
     ):
         """
@@ -104,7 +104,7 @@ class TestSessionModelAllocation:
         print(f"[SUCCÈS] SUCCÈS : la session récupérée a model_allocation {stored_models}")
         print("[SUCCÈS] SUCCÈS : les valeurs correspondent exactement")
 
-    def test_create_session_without_model_allocation_defaults_to_empty_list(
+    def test_creation_sans_allocation_donne_une_liste_vide(
         self, client, login_tokens, doc_tracker, mongo_access
     ):
         """

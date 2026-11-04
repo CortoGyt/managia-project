@@ -7,10 +7,10 @@ from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.mark.sessions
-class TestSessionRBACEnforcement:
+class TestRespectDesDroitsSurLesSessions:
     """Tests de l'application du RBAC sur les opérations CRUD de sessions (cas 403 Forbidden)."""
 
-    def test_formateur_cannot_create_session_directly(self, client, login_tokens, mongo_access):
+    def test_formateur_ne_peut_pas_creer_de_session_directement(self, client, login_tokens, mongo_access):
         """Vérifie que le Formateur est rejeté s'il tente de créer une session directement (doit utiliser le clonage de modèle)."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
@@ -34,7 +34,7 @@ class TestSessionRBACEnforcement:
         assert response.status_code == 403
         assert "cloner" in response.json()["detail"].lower()
 
-    def test_admin_forced_to_own_org_on_create(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_admin_cree_ses_sessions_uniquement_dans_son_organisme(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que l'Admin est contraint de créer des sessions uniquement dans son propre organisme."""
         headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
         admin_user = mongo_access.users_db.find_one({"email": "test.admin@test.com"})
@@ -66,7 +66,7 @@ class TestSessionRBACEnforcement:
         # VÉRIFICATION : la session a été créée dans l'organisme de l'admin (pas celui demandé)
         assert data["organization_id"] == admin_org_id
 
-    def test_admin_cannot_update_cross_org_session(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_admin_ne_peut_pas_modifier_une_session_d_un_autre_organisme(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que l'Admin ne peut pas mettre à jour des sessions d'un autre organisme."""
         # Préparation : création d'une session dans un organisme DIFFÉRENT via le SuperAdmin
         # Utilise un faux ID d'organisme qui n'est pas celui de l'admin
@@ -109,7 +109,7 @@ class TestSessionRBACEnforcement:
         assert update_response.status_code == 403
         assert "propre organisme" in update_response.json()["detail"]
 
-    def test_admin_cannot_delete_cross_org_session(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_admin_ne_peut_pas_supprimer_une_session_d_un_autre_organisme(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que l'Admin ne peut pas supprimer des sessions d'un autre organisme."""
         # Préparation : création d'une session dans un organisme DIFFÉRENT via le SuperAdmin
         # Utilise un faux ID d'organisme qui n'est pas celui de l'admin
@@ -150,7 +150,7 @@ class TestSessionRBACEnforcement:
         assert delete_response.status_code == 403
         assert "propre organisme" in delete_response.json()["detail"]
 
-    def test_formateur_cannot_update_other_formaturs_session(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_formateur_ne_peut_pas_modifier_la_session_d_un_autre_formateur(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que le Formateur ne peut pas mettre à jour les sessions assignées à un autre formateur."""
         # Préparation : création d'une session en tant que superadmin, assignée au formateur A
         superadmin_headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
@@ -186,7 +186,7 @@ class TestSessionRBACEnforcement:
             assert update_response.status_code == 403
             assert "propres sessions" in update_response.json()["detail"]
 
-    def test_formateur_cannot_delete_other_formaturs_session(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_formateur_ne_peut_pas_supprimer_la_session_d_un_autre_formateur(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que le Formateur ne peut pas supprimer les sessions assignées à un autre formateur."""
         # Préparation : création d'une session en tant que superadmin, assignée au formateur A
         superadmin_headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
@@ -219,7 +219,7 @@ class TestSessionRBACEnforcement:
             assert delete_response.status_code == 403
             assert "propres sessions" in delete_response.json()["detail"]
 
-    def test_superadmin_can_create_any_org_session(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_superadmin_cree_une_session_dans_n_importe_quel_organisme(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que le SuperAdmin peut créer des sessions dans n'importe quel organisme, sans restriction."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
@@ -245,7 +245,7 @@ class TestSessionRBACEnforcement:
         doc_tracker.track("sessions", session_id)
         assert response.json()["organization_id"] == str(ID_ORG_TEST)
 
-    def test_superadmin_can_update_any_org_session(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_superadmin_modifie_une_session_de_n_importe_quel_organisme(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que le SuperAdmin peut mettre à jour les sessions de n'importe quel organisme, sans restriction."""
         # Préparation : création d'une session en tant que superadmin
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}

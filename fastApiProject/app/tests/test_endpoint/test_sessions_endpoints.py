@@ -8,10 +8,10 @@ from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.mark.sessions
-class TestSessionManagement:
+class TestGestionDesSessions:
     """Tests du cycle de vie des sessions : planification, listing et modification."""
 
-    def test_create_session_success(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_superadmin_cree_une_session(self, client, login_tokens, doc_tracker, mongo_access):
         """Vérifie qu'une session peut être créée par le SuperAdmin."""
         # Utilise le SuperAdmin pour créer la session (le Formateur doit utiliser l'endpoint de clonage de modèle)
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
@@ -43,7 +43,7 @@ class TestSessionManagement:
         doc_tracker.track("sessions", session_id)
         assert data["session_name"] == "AI Workshop 2026"
 
-    def test_get_session_lifecycle(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_cycle_lecture_modification_suppression_par_le_formateur(self, client, login_tokens, doc_tracker, mongo_access):
         """Test d'intégration pour la lecture, la mise à jour et la suppression d'une session précise."""
         # Utilise le SuperAdmin pour créer (le Formateur doit utiliser l'endpoint de clonage de modèle)
         create_headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
@@ -87,7 +87,7 @@ class TestSessionManagement:
         del_res = client.delete(f"/sessions/delete/{session_id}", headers=formateur_headers)
         assert del_res.status_code in [200, 204]
 
-    def test_create_session_invalid_input(self, client, login_tokens):
+    def test_creation_refusee_sans_authentification_ou_avec_une_date_invalide(self, client, login_tokens):
         """Vérifie les erreurs de validation pour des dates invalides ou une authentification manquante."""
         # Pas d'authentification
         res_no_auth = client.post("/sessions/create_session", data={"session_name": "Ghost"})
@@ -101,7 +101,7 @@ class TestSessionManagement:
         }, headers=headers)
         assert res_bad_date.status_code in [400, 422]
 
-    def test_get_all_sessions(self, client, login_tokens):
+    def test_liste_des_sessions_renvoie_une_liste(self, client, login_tokens):
         """Vérifie que l'endpoint de liste fonctionne et renvoie une collection."""
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
         response = client.get("/sessions/all_session/", headers=headers)
@@ -111,10 +111,10 @@ class TestSessionManagement:
 
 
 @pytest.mark.sessions
-class TestAvailableModelsEndpoint:
+class TestEndpointModelesDisponibles:
     """Tests de l'endpoint GET /sessions/available-models."""
 
-    def test_available_models_grouped_response(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_modeles_disponibles_renvoyes_groupes_par_type(self, client, login_tokens, doc_tracker, mongo_access):
         """Vérifie que /available-models renvoie une réponse correctement groupée pour un utilisateur authentifié avec des droits résolus."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
@@ -191,7 +191,7 @@ class TestAvailableModelsEndpoint:
         assert "display_name" in data["image"][0]
         assert "display_name" in data["video"][0]
 
-    def test_available_models_empty_rights(self, client, login_tokens):
+    def test_modeles_disponibles_dictionnaire_vide_sans_droits(self, client, login_tokens):
         """Vérifie que /available-models renvoie 200 avec un dictionnaire vide quand l'utilisateur n'a aucun droit résolu."""
         formateur_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
@@ -206,13 +206,13 @@ class TestAvailableModelsEndpoint:
         data = response.json()
         assert data == {}
 
-    def test_available_models_no_auth(self, client):
+    def test_modeles_disponibles_refuses_sans_jeton(self, client):
         """Vérifie que /available-models renvoie 401 sans jeton d'authentification."""
         response = client.get("/sessions/available-models")
 
         assert response.status_code == 401
 
-    def test_available_models_ignores_foreign_user_id(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_modeles_disponibles_ignorent_l_identifiant_d_un_autre_utilisateur(self, client, login_tokens, doc_tracker, mongo_access):
         """Vérifie que /available-models ne peut pas être manipulé via le paramètre user_id pour accéder à des sessions non autorisées.
 
         Prouve que l'endpoint ignore user_id en :

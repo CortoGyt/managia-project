@@ -16,7 +16,7 @@ from app.models.session_template_model import (
 from bson import ObjectId
 
 
-class TestSessionTemplateCRUD:
+class TestCrudDesTemplatesDeSession:
     """Teste les opérations de SessionTemplateCRUD"""
 
     @pytest.fixture
@@ -36,7 +36,7 @@ class TestSessionTemplateCRUD:
             organization_id=str(ObjectId()),
         )
 
-    def test_create_template_success(self, crud, sample_template, doc_tracker):
+    def test_creation_stocke_tous_les_champs(self, crud, sample_template, doc_tracker):
         """Test que la création d'un modèle stocke correctement tous les champs"""
         result = crud.create_template(sample_template)
 
@@ -54,7 +54,7 @@ class TestSessionTemplateCRUD:
         # Suivi pour le nettoyage
         doc_tracker.track("session_templates", result["_id"])
 
-    def test_get_template_success(self, crud, sample_template, doc_tracker):
+    def test_lecture_par_id(self, crud, sample_template, doc_tracker):
         """Test de récupération d'un modèle par ID"""
         created = crud.create_template(sample_template)
         doc_tracker.track("session_templates", created["_id"])
@@ -65,13 +65,13 @@ class TestSessionTemplateCRUD:
         assert retrieved["_id"] == created["_id"]
         assert retrieved["name"] == sample_template.name
 
-    def test_get_template_not_found(self, crud):
+    def test_lecture_d_un_id_inexistant_renvoie_none(self, crud):
         """Test que get renvoie None pour un ID inexistant"""
         fake_id = str(ObjectId())
         result = crud.get_template(fake_id)
         assert result is None
 
-    def test_get_all_templates_by_org(self, crud, sample_template, doc_tracker):
+    def test_liste_filtree_par_organisme(self, crud, sample_template, doc_tracker):
         """Test du listing des modèles filtrés par organisme"""
         org_id = sample_template.organization_id
 
@@ -108,7 +108,7 @@ class TestSessionTemplateCRUD:
             result_names.add(t["name"])
         assert result_names == {"Template 1", "Template 2"}
 
-    def test_get_all_templates_sorted(self, crud, sample_template, doc_tracker):
+    def test_liste_triee_du_plus_recent_au_plus_ancien(self, crud, sample_template, doc_tracker):
         """Test que les modèles sont triés par created_at décroissant (les plus récents en premier)"""
         org_id = sample_template.organization_id
         t1 = sample_template.model_copy(update={"name": "First"})
@@ -127,7 +127,7 @@ class TestSessionTemplateCRUD:
         assert results[0]["name"] == "Second"
         assert results[1]["name"] == "First"
 
-    def test_update_template_success(self, crud, sample_template, doc_tracker):
+    def test_modification_des_champs(self, crud, sample_template, doc_tracker):
         """Test de mise à jour des champs d'un modèle"""
         created = crud.create_template(sample_template)
         doc_tracker.track("session_templates", created["_id"])
@@ -148,7 +148,7 @@ class TestSessionTemplateCRUD:
         assert updated["name"] == sample_template.name
         assert updated["template_type"] == sample_template.template_type
 
-    def test_update_template_partial(self, crud, sample_template, doc_tracker):
+    def test_modification_partielle(self, crud, sample_template, doc_tracker):
         """Test de mise à jour partielle (certains champs seulement)"""
         created = crud.create_template(sample_template)
         doc_tracker.track("session_templates", created["_id"])
@@ -160,14 +160,14 @@ class TestSessionTemplateCRUD:
         assert updated["description"] == "Just description"
         assert updated["default_duration"] == sample_template.default_duration  # Inchangé
 
-    def test_update_template_not_found(self, crud):
+    def test_modification_d_un_id_inexistant_renvoie_none(self, crud):
         """Test que la mise à jour d'un modèle inexistant renvoie None"""
         fake_id = str(ObjectId())
         update_data = SessionTemplateUpdate(description="New desc")
         result = crud.update_template(fake_id, update_data)
         assert result is None
 
-    def test_delete_template_success(self, crud, sample_template, doc_tracker):
+    def test_suppression(self, crud, sample_template, doc_tracker):
         """Test de suppression d'un modèle"""
         created = crud.create_template(sample_template)
         template_id = str(created["_id"])
@@ -181,13 +181,13 @@ class TestSessionTemplateCRUD:
 
         # Pas besoin de suivi puisqu'il a été supprimé
 
-    def test_delete_template_not_found(self, crud):
+    def test_suppression_d_un_id_inexistant_renvoie_false(self, crud):
         """Test que la suppression renvoie False pour un modèle inexistant"""
         fake_id = str(ObjectId())
         result = crud.delete_template(fake_id)
         assert result is False
 
-    def test_template_timestamps_updated_on_update(self, crud, sample_template, doc_tracker):
+    def test_date_de_modification_change_apres_modification(self, crud, sample_template, doc_tracker):
         """Test que updated_at change lors d'une mise à jour"""
 
         created = crud.create_template(sample_template)

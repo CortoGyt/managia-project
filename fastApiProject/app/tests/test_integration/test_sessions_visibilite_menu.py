@@ -19,7 +19,7 @@ import pytest
 
 
 @pytest.mark.sessions
-class TestSessionMenuVisibilityByAllocationState:
+class TestVisibiliteDuMenuSelonLEtatDAllocation:
     """Teste GET /sessions/available-models sur les combinaisons rôle × état."""
 
     @pytest.mark.parametrize("role_key,expected_visible_by_state", [
@@ -42,7 +42,7 @@ class TestSessionMenuVisibilityByAllocationState:
             }
         ),
     ])
-    def test_available_models_by_allocation_state(
+    def test_modeles_disponibles_selon_l_etat_d_allocation(
         self,
         client,
         login_tokens,
@@ -114,7 +114,7 @@ class TestSessionMenuVisibilityByAllocationState:
 
 
 @pytest.mark.sessions
-def test_zero_models_empty_dict(client, login_tokens, session_qa_visibility_data):
+def test_zero_modele_renvoie_un_dictionnaire_vide(client, login_tokens, session_qa_visibility_data):
     """Vérifie que l'état d'allocation zéro renvoie un dictionnaire totalement vide au bon horodatage."""
     token = login_tokens["admin"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -132,7 +132,7 @@ def test_zero_models_empty_dict(client, login_tokens, session_qa_visibility_data
 
 
 @pytest.mark.sessions
-def test_partial_only_text_models(client, login_tokens, session_qa_visibility_data):
+def test_allocation_partielle_texte_uniquement(client, login_tokens, session_qa_visibility_data):
     """Vérifie que l'allocation partielle (text uniquement) ne renvoie que le type text au bon horodatage."""
     token = login_tokens["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -155,7 +155,7 @@ def test_partial_only_text_models(client, login_tokens, session_qa_visibility_da
 
 
 @pytest.mark.sessions
-def test_full_all_model_types(client, login_tokens, session_qa_visibility_data):
+def test_allocation_complete_tous_les_types(client, login_tokens, session_qa_visibility_data):
     """Vérifie que l'allocation complète renvoie les types text + image + video au bon horodatage."""
     token = login_tokens["admin"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -178,7 +178,7 @@ def test_full_all_model_types(client, login_tokens, session_qa_visibility_data):
 
 
 @pytest.mark.sessions
-def test_expired_session_correctly_excluded(client, login_tokens, session_qa_visibility_data):
+def test_session_expiree_exclue(client, login_tokens, session_qa_visibility_data):
     """
     EXPLICITE : une session expirée est totalement exclue de la sortie du résolveur.
 
@@ -206,7 +206,7 @@ def test_expired_session_correctly_excluded(client, login_tokens, session_qa_vis
 
 
 @pytest.mark.sessions
-def test_available_models_no_models_allocation_state_isolated(
+def test_zero_modele_en_isolation(
     client, login_tokens, session_qa_visibility_data
 ):
     """Test autonome : l'état d'allocation zéro renvoie un dictionnaire vide lorsqu'isolé à son horodatage."""
@@ -228,7 +228,7 @@ def test_available_models_no_models_allocation_state_isolated(
 
 
 @pytest.mark.sessions
-def test_available_models_partial_text_only_isolation(
+def test_allocation_partielle_texte_uniquement_en_isolation(
     client, login_tokens, session_qa_visibility_data
 ):
     """Test autonome : l'allocation partielle (text uniquement) exclut image/video lorsqu'isolée."""
@@ -253,7 +253,7 @@ def test_available_models_partial_text_only_isolation(
 
 
 @pytest.mark.sessions
-def test_available_models_full_all_types_isolation(
+def test_allocation_complete_en_isolation(
     client, login_tokens, session_qa_visibility_data
 ):
     """Test autonome : l'allocation complète inclut les trois types lorsqu'isolée."""
@@ -280,7 +280,7 @@ def test_available_models_full_all_types_isolation(
 
 
 @pytest.mark.sessions
-def test_expired_session_time_based_exclusion_not_status_based(
+def test_exclusion_d_une_session_expiree_selon_l_heure_et_non_le_statut(
     client, login_tokens, session_qa_visibility_data
 ):
     """

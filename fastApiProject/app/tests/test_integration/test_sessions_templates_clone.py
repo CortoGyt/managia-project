@@ -213,10 +213,10 @@ def group_with_formateur(group_service, org_id, formateur_user, admin_user, doc_
     return group
 
 
-class TestSessionTemplateClone:
+class TestClonageDeTemplateEnSession:
     """Teste le clonage de SessionTemplates en Sessions"""
 
-    def test_clone_template_into_session_success(
+    def test_clonage_reussi_reprend_les_champs_du_template_et_de_la_requete(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test de clonage réussi : crée une session avec les champs du modèle + les champs de la requête"""
@@ -255,7 +255,7 @@ class TestSessionTemplateClone:
         # Suivi pour le nettoyage
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_with_explicit_end_time(
+    def test_heure_de_fin_explicite_prevaut_sur_la_duree_par_defaut(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test que le clonage avec un end_time explicite prévaut sur default_duration"""
@@ -279,7 +279,7 @@ class TestSessionTemplateClone:
 
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_with_custom_session_name(
+    def test_nom_personnalise_prevaut_sur_celui_du_template(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test que le clonage avec un session_name personnalisé prévaut sur le nom du modèle"""
@@ -303,7 +303,7 @@ class TestSessionTemplateClone:
 
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_with_custom_description(
+    def test_description_personnalisee_prevaut_sur_celle_du_template(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test que le clonage avec une description personnalisée prévaut sur celle du modèle"""
@@ -327,7 +327,7 @@ class TestSessionTemplateClone:
 
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_template_not_found(
+    def test_clonage_refuse_si_le_template_est_introuvable(
         self, template_service, formateur_user, group_with_formateur
     ):
         """Test que le clonage échoue si le modèle est introuvable"""
@@ -347,7 +347,7 @@ class TestSessionTemplateClone:
 
         assert exc_info.value.status_code == 404
 
-    def test_clone_template_visibility_denied(
+    def test_clonage_refuse_si_le_template_n_est_pas_visible(
         self, template_service, template_with_duration, org_id, formateur_other_org, group_with_formateur
     ):
         """Test que le clonage échoue si le modèle n'est pas visible (organisme différent, non global)"""
@@ -367,7 +367,7 @@ class TestSessionTemplateClone:
 
         assert exc_info.value.status_code == 404
 
-    def test_clone_global_template_visible_to_all_orgs(
+    def test_clonage_d_un_template_global_reussit_depuis_tout_organisme(
         self, template_service, global_template, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test que le clonage réussit lors du clonage d'un modèle global depuis n'importe quel organisme"""
@@ -389,7 +389,7 @@ class TestSessionTemplateClone:
 
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_invalid_group_id_fails(
+    def test_clonage_refuse_si_le_groupe_n_existe_pas(
         self, template_service, template_with_duration, formateur_user, doc_tracker
     ):
         """Test que le clonage échoue si group_id n'existe pas (délégué à create_session)"""
@@ -410,7 +410,7 @@ class TestSessionTemplateClone:
         # Devrait lever un 404 depuis create_session (groupe introuvable)
         assert exc_info.value.status_code == 404
 
-    def test_clone_invalid_formateur_id_fails(
+    def test_clonage_refuse_si_le_formateur_n_existe_pas(
         self, template_service, template_with_duration, group_with_formateur, admin_user, doc_tracker
     ):
         """Test que le clonage échoue si formateur_id n'existe pas (délégué à create_session)"""
@@ -431,7 +431,7 @@ class TestSessionTemplateClone:
         # Devrait lever un 404 depuis create_session (utilisateur introuvable)
         assert exc_info.value.status_code == 404
 
-    def test_clone_end_time_validation_fails(
+    def test_clonage_refuse_si_la_fin_n_est_pas_apres_le_debut(
         self, template_service, template_with_duration, formateur_user, group_with_formateur
     ):
         """Test que le clonage échoue si end_time <= start_time (intercepté au niveau de la validation Pydantic)"""
@@ -450,7 +450,7 @@ class TestSessionTemplateClone:
                 str(template_with_duration.id), clone_request, formateur_user
             )
 
-    def test_clone_source_template_id_immutable(
+    def test_identifiant_du_template_source_est_renseigne(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test que source_template_id est défini à la création et ne peut pas être None"""
@@ -472,7 +472,7 @@ class TestSessionTemplateClone:
 
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_respects_model_allocation_from_template(
+    def test_session_clonee_reprend_l_allocation_de_modeles_du_template(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
     ):
         """Test que la session clonée possède le model_allocation du modèle"""
@@ -495,7 +495,7 @@ class TestSessionTemplateClone:
 
         doc_tracker.track("sessions", result.id)
 
-    def test_clone_forbidden_for_forme(
+    def test_clonage_interdit_a_un_forme(
         self, template_service, template_with_duration, forme_user, formateur_user, group_with_formateur
     ):
         """Test que le clonage est interdit pour un utilisateur Formé (aucun accès au clonage/à la création de session)."""

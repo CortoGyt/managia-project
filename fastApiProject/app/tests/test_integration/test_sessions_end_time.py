@@ -28,10 +28,10 @@ def formateur_id(setup_test_users):
 
 
 @pytest.mark.sessions
-class TestEndTimeValidation:
+class TestValidationDeLHeureDeFin:
     """Tests du champ obligatoire end_time et de sa validation."""
 
-    def test_create_session_with_valid_end_time_greater_than_start_time(
+    def test_creation_reussie_si_la_fin_est_apres_le_debut(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
@@ -68,7 +68,7 @@ class TestEndTimeValidation:
         session_id = data.get("id") or data.get("_id")
         doc_tracker.track("sessions", session_id)
 
-    def test_create_session_with_end_time_equal_to_start_time_rejected(
+    def test_creation_refusee_si_la_fin_egale_le_debut(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
@@ -110,7 +110,7 @@ class TestEndTimeValidation:
             session_id = data.get("id") or data.get("_id")
             doc_tracker.track("sessions", session_id)
 
-    def test_create_session_with_end_time_before_start_time_rejected(
+    def test_creation_refusee_si_la_fin_est_avant_le_debut(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
@@ -153,7 +153,7 @@ class TestEndTimeValidation:
             session_id = data.get("id") or data.get("_id")
             doc_tracker.track("sessions", session_id)
 
-    def test_create_session_without_end_time_rejected(
+    def test_creation_refusee_sans_heure_de_fin(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
@@ -187,7 +187,7 @@ class TestEndTimeValidation:
             session_id = data.get("id") or data.get("_id")
             doc_tracker.track("sessions", session_id)
 
-    def test_create_session_with_very_long_session_duration(
+    def test_creation_reussie_pour_une_session_de_plusieurs_jours(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
@@ -222,7 +222,7 @@ class TestEndTimeValidation:
         session_id = data.get("id") or data.get("_id")
         doc_tracker.track("sessions", session_id)
 
-    def test_create_session_with_minimal_duration(
+    def test_creation_reussie_pour_une_duree_minimale_d_une_seconde(
         self, client, login_tokens, formateur_id, doc_tracker
     ):
         """
