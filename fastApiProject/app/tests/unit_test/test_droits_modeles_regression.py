@@ -85,10 +85,10 @@ def organisme_au_plafond(mongo_access):
 # TESTS LACUNE 1 : logique d'union de bout en bout via de vraies requêtes HTTP
 # ============================================================================
 
-class TestModelRightsUnionLogicEndToEnd:
+class TestUnionDesDroitsDeBoutEnBout:
     """Prouve que le comportement d'union de resolve_model_rights fonctionne via de vrais endpoints HTTP."""
 
-    def test_union_across_overlapping_sessions_same_group(self, client, mongo_access, doc_tracker):
+    def test_union_de_sessions_chevauchantes_du_meme_groupe(self, client, mongo_access, doc_tracker):
         """
         Formé dans 1 groupe avec 2 sessions qui se chevauchent, accordant des modèles différents.
         - Session 1 : accorde ["gpt-4o-mini"]
@@ -201,7 +201,7 @@ class TestModelRightsUnionLogicEndToEnd:
                 f"Un modèle absent des deux allocations devrait être bloqué, obtenu {resp_denied.status_code} : {resp_denied.json()}"
             assert "Vous n'avez pas accès" in resp_denied.json()["detail"]
 
-    def test_union_across_multiple_groups(self, client, mongo_access, doc_tracker):
+    def test_union_entre_plusieurs_groupes(self, client, mongo_access, doc_tracker):
         """
         Le Formé est membre de 2 groupes différents, chacun avec une session active
         accordant un modèle différent. Prouve que l'union inter-groupes fonctionne
@@ -320,7 +320,7 @@ class TestModelRightsUnionLogicEndToEnd:
             )
             assert resp_denied.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_non_overlapping_sessions_do_not_union(self, client, mongo_access, doc_tracker):
+    def test_sessions_sans_chevauchement_ne_s_additionnent_pas(self, client, mongo_access, doc_tracker):
         """
         Formé dans 1 groupe avec 2 sessions :
         - Session 1 : actuellement active, accorde ["gpt-4o-mini"]
@@ -430,10 +430,10 @@ class TestModelRightsUnionLogicEndToEnd:
 # TESTS LACUNE 2 : précédence budget × droits sur les modèles
 # ============================================================================
 
-class TestBudgetModelRightsPrecedence:
+class TestPrioriteDuBudgetSurLesDroits:
     """Verrouille le comportement et la précédence de l'interaction budget × droits."""
 
-    def test_over_budget_and_lacking_rights_returns_budget_error_not_rights_error(
+    def test_budget_depasse_et_droits_absents_renvoie_l_erreur_de_budget_pas_celle_de_droits(
         self, client, mongo_access, doc_tracker, organisme_au_plafond
     ):
         """
@@ -519,7 +519,7 @@ class TestBudgetModelRightsPrecedence:
         assert "Monthly budget exceeded" in detail or "budget" in detail.lower(), \
             f"Message d'erreur de budget attendu, obtenu : {detail}"
 
-    def test_over_budget_but_has_rights_returns_budget_error(
+    def test_budget_depasse_avec_droits_renvoie_l_erreur_de_budget(
         self, client, mongo_access, doc_tracker, organisme_au_plafond
     ):
         """

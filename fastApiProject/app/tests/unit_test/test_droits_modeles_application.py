@@ -22,11 +22,11 @@ from fastapi import HTTPException, status
 # TESTS UNITAIRES POUR validate_model_rights()
 # ============================================================================
 
-class TestValidateModelRightsUnit:
+class TestValidationDesDroitsSurLesModeles:
     """Tests unitaires de la fonction validate_model_rights()."""
 
     @pytest.mark.asyncio
-    async def test_superadmin_bypass_no_session(self):
+    async def test_superadmin_sans_droits_de_session_contourne_le_controle(self):
         """Le SuperAdmin SANS droits de session devrait contourner le contrôle (pas de 403)."""
         # Préparation : utilisateur SuperAdmin sans droits sur les modèles
         user = UserDisplay(
@@ -46,7 +46,7 @@ class TestValidateModelRightsUnit:
             assert result is None  # Aucune exception levée
 
     @pytest.mark.asyncio
-    async def test_admin_bypass_no_session(self):
+    async def test_admin_sans_droits_de_session_contourne_le_controle(self):
         """L'Admin SANS droits de session devrait contourner le contrôle (pas de 403)."""
         user = UserDisplay(
             id="user123",
@@ -65,7 +65,7 @@ class TestValidateModelRightsUnit:
             mock_resolve.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_forme_with_model_in_rights(self):
+    async def test_forme_passe_si_le_modele_est_dans_ses_droits(self):
         """Le Formé avec le modèle dans ses droits résolus devrait passer (pas d'exception)."""
         user = UserDisplay(
             id="user456",
@@ -83,7 +83,7 @@ class TestValidateModelRightsUnit:
             mock_resolve.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_forme_without_model_in_rights(self):
+    async def test_forme_refuse_si_le_modele_n_est_pas_dans_ses_droits(self):
         """Le Formé sans le modèle dans ses droits résolus devrait lever un 403."""
         user = UserDisplay(
             id="user456",
@@ -104,7 +104,7 @@ class TestValidateModelRightsUnit:
             assert "Vous n'avez pas accès à ce modèle" in exc_info.value.detail
 
     @pytest.mark.asyncio
-    async def test_formateur_with_model_in_rights(self):
+    async def test_formateur_passe_si_le_modele_est_dans_ses_droits(self):
         """Le Formateur avec le modèle dans ses droits résolus devrait passer."""
         user = UserDisplay(
             id="user789",
@@ -121,7 +121,7 @@ class TestValidateModelRightsUnit:
             mock_resolve.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_formateur_without_model_in_rights(self):
+    async def test_formateur_refuse_si_le_modele_n_est_pas_dans_ses_droits(self):
         """Le Formateur sans le modèle dans ses droits résolus devrait lever un 403."""
         user = UserDisplay(
             id="user789",
@@ -139,7 +139,7 @@ class TestValidateModelRightsUnit:
             assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 
     @pytest.mark.asyncio
-    async def test_forme_with_empty_rights(self):
+    async def test_forme_refuse_avec_des_droits_vides(self):
         """Le Formé SANS droits de session (ensemble vide) devrait lever un 403."""
         user = UserDisplay(
             id="user456",
@@ -161,10 +161,10 @@ class TestValidateModelRightsUnit:
 # TESTS D'INTÉGRATION : prouver que le blocage a lieu AVANT les appels coûteux
 # ============================================================================
 
-class TestModelRightsIntegrationEndpointBlock:
+class TestBlocageParLesDroitsSurLEndpointDePrompts:
     """Tests d'intégration prouvant que le contrôle des droits sur les modèles bloque avant les appels API coûteux."""
 
-    def test_create_prompt_blocks_restricted_model_before_edenai_call(self, client, mongo_access, doc_tracker):
+    def test_creation_de_prompt_bloque_un_modele_non_autorise_avant_l_appel_edenai(self, client, mongo_access, doc_tracker):
         """
         Intégration : POST /prompts/create_prompt/{restricted_model} en tant que Formé
         - L'utilisateur a une session avec accès uniquement au modèle A
@@ -247,7 +247,7 @@ class TestModelRightsIntegrationEndpointBlock:
             # Vérifie : EdenAI n'a JAMAIS été appelé (le blocage a eu lieu tôt)
             mock_call.assert_not_called()
 
-    def test_create_prompt_allows_allocated_model_and_calls_edenai(self, client, mongo_access, doc_tracker):
+    def test_creation_de_prompt_autorise_un_modele_alloue_et_appelle_edenai(self, client, mongo_access, doc_tracker):
         """
         Intégration : POST /prompts/create_prompt/{allocated_model} en tant que Formé
         - L'utilisateur a une session avec accès au modèle A
@@ -324,7 +324,7 @@ class TestModelRightsIntegrationEndpointBlock:
             # Vérifie : EdenAI A ÉTÉ appelé (aucun blocage n'a eu lieu)
             mock_call.assert_called()
 
-    def test_superadmin_bypasses_allocation_check_end_to_end(self, client, mongo_access, doc_tracker):
+    def test_superadmin_contourne_le_controle_d_allocation_de_bout_en_bout(self, client, mongo_access, doc_tracker):
         """
         Intégration : POST /prompts/create_prompt/{any_model} en tant que SuperAdmin
         - Le SuperAdmin n'a AUCUNE session
@@ -397,10 +397,10 @@ class TestModelRightsIntegrationEndpointBlock:
 # TESTS D'INTÉGRATION : endpoint /compare (validation de deux modèles)
 # ============================================================================
 
-class TestModelRightsCompareEndpoint:
+class TestDroitsSurLEndpointDeComparaison:
     """Tests d'intégration pour POST /compare avec validation de deux modèles."""
 
-    def test_compare_blocks_if_first_model_restricted(self, client, mongo_access, doc_tracker):
+    def test_comparaison_bloquee_si_le_premier_modele_n_est_pas_autorise(self, client, mongo_access, doc_tracker):
         """POST /compare bloque si le Formé n'a pas accès à model_id_1."""
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
@@ -468,7 +468,7 @@ class TestModelRightsCompareEndpoint:
             # Devrait bloquer car model_id_1 n'est pas dans l'allocation
             assert response.status_code == status.HTTP_403_FORBIDDEN, f"Attendu 403, obtenu {response.status_code} : {response.json()}"
 
-    def test_compare_blocks_if_second_model_restricted(self, client, mongo_access, doc_tracker):
+    def test_comparaison_bloquee_si_le_second_modele_n_est_pas_autorise(self, client, mongo_access, doc_tracker):
         """POST /compare bloque si le Formé n'a pas accès à model_id_2."""
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
