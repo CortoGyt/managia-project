@@ -22,9 +22,10 @@ Back :
 - [`MongoDB`](https://github.com/mongodb/mongo-python-driver)
 
 Déploiement :
-- [`OVH`](https://github.com/ovh/python-ovh)
-- [`Docker`](https://github.com/docker-library/docker)
-- [`NginX`](https://github.com/nginx-proxy/nginx-proxy)
+- [`AWS EC2`](https://aws.amazon.com/ec2/)
+- [`Docker Compose`](https://github.com/docker/compose)
+- [`NginX`](https://github.com/nginx/nginx)
+- [`GitHub Actions`](https://github.com/features/actions)
 
 
 ##

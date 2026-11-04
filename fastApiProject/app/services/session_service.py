@@ -77,7 +77,7 @@ class SessionService(ServiceBase):
         """
         logger.info(f"Création de la session : {session_data.session_name} pour le groupe {session_data.group_id}, formateur {session_data.formateur_id}")
 
-        # APPLICATION DE LA PORTÉE PAR ORGANISME (NOUVEAU)
+        # APPLICATION DE LA PORTÉE PAR ORGANISME
         if current_user:
             roles = set(current_user.roles or [])
 
@@ -451,7 +451,7 @@ class SessionService(ServiceBase):
         if not session:
             raise HTTPException(status_code=404, detail="Session introuvable")
 
-        # VÉRIFICATION DE LA PORTÉE PAR ORGANISME (NOUVEAU)
+        # VÉRIFICATION DE LA PORTÉE PAR ORGANISME
         if current_user:
             roles = set(current_user.roles or [])
 
@@ -564,7 +564,7 @@ class SessionService(ServiceBase):
         if not session:
             raise HTTPException(status_code=404, detail="Session introuvable")
 
-        # VÉRIFICATION DE LA PORTÉE PAR ORGANISME (NOUVEAU)
+        # VÉRIFICATION DE LA PORTÉE PAR ORGANISME
         if current_user:
             roles = set(current_user.roles or [])
 

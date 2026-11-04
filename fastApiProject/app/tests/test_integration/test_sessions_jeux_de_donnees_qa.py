@@ -77,7 +77,7 @@ def test_session_qa_visibility_data_fixture_smoke(session_qa_visibility_data):
     assert isinstance(user_ids["admin"], str), "user_ids['admin'] devrait être une chaîne"
     assert isinstance(user_ids["formateur"], str), "user_ids['formateur'] devrait être une chaîne"
 
-    # Validation de la structure de query_timestamps (NOUVEAU)
+    # Validation de la structure de query_timestamps
     query_timestamps = session_qa_visibility_data["query_timestamps"]
     assert isinstance(query_timestamps, dict), "query_timestamps devrait être un dictionnaire"
     assert len(query_timestamps) == 4, f"4 horodatages attendus, {len(query_timestamps)} obtenus"
