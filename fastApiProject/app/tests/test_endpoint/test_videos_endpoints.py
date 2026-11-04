@@ -1,3 +1,5 @@
+"""Tests des endpoints de vidéos : envoi, liste filtrée et triée, suppression, accès sans connexion."""
+
 from datetime import datetime, timedelta, timezone
 
 import pytest

@@ -1,3 +1,5 @@
+"""Tests des endpoints de prompts : création, validation, cycle de vie, liste."""
+
 from unittest.mock import patch
 
 import pytest

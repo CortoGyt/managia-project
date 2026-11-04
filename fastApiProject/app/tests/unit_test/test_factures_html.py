@@ -1,3 +1,6 @@
+"""Tests du rendu HTML des factures : numéro et filigrane, titre, échappement, formats français,
+mentions légales, identités de l'émetteur et du client."""
+
 from app.utils.facture.facture_calculs import calculer_facture
 from app.utils.facture.facture_html import (
     ESPACE_INSECABLE,

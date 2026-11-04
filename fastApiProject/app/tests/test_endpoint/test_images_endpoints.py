@@ -1,3 +1,5 @@
+"""Tests des endpoints d'images : génération, liste, suppression, accès sans connexion."""
+
 from datetime import datetime, timedelta, timezone
 
 import pytest

@@ -1,3 +1,6 @@
+"""Tests de sécurité et de robustesse : validation des entrées, absence de fuite d'information,
+limitation de débit, jetons altérés."""
+
 import pytest
 
 

@@ -1,3 +1,6 @@
+"""Tests des endpoints de sessions (création, lecture-modification-suppression, liste) et de
+/sessions/available-models."""
+
 from datetime import datetime, timedelta, timezone
 
 import pytest

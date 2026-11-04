@@ -1,3 +1,5 @@
+"""Tests des endpoints des commentaires : création, lecture cloisonnée par rôle, suppression."""
+
 import pytest
 
 

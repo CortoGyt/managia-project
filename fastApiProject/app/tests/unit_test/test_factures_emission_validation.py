@@ -1,3 +1,6 @@
+"""Tests de la validation avant émission d'une facture (champs obligatoires de l'émetteur et du client,
+dates, pénalités, TVA) et des snapshots d'organisme."""
+
 from datetime import date
 
 import pytest

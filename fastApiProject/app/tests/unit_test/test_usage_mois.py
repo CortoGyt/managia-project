@@ -1,3 +1,6 @@
+"""Tests du calcul des bornes d'un mois pour la consommation (UsageCRUD) : sans mois, mois ordinaire,
+passage de décembre à janvier."""
+
 from datetime import datetime, timezone
 
 from app.crud.usage_crud import UsageCRUD

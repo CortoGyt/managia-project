@@ -1,3 +1,6 @@
+"""Tests des endpoints d'import CSV : envoi et aperçu, erreurs de validation, normalisation,
+confirmation et taille maximale."""
+
 from io import BytesIO
 
 import pytest

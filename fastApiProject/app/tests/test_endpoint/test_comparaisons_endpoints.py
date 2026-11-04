@@ -1,3 +1,4 @@
+"""Tests de l'endpoint de comparaison de prompts : création, lecture, liste et champs de la réponse."""
 
 import pytest
 

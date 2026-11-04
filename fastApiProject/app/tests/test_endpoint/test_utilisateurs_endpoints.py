@@ -1,3 +1,6 @@
+"""Tests des endpoints de gestion des utilisateurs : création, droits, lecture par email, modification,
+suppression, validation de l'email, SuperAdmin sans organisme."""
+
 from datetime import datetime
 
 import pytest

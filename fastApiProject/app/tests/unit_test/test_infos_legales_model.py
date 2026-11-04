@@ -1,3 +1,6 @@
+"""Tests du modèle des informations légales d'un organisme : SIREN, SIRET, TVA intracommunautaire,
+IBAN, BIC, pays, capital et pénalités."""
+
 import pytest
 from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES, InfosLegalesOrganisme
 from pydantic import ValidationError

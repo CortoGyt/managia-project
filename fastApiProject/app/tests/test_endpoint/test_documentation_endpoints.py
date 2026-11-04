@@ -1,3 +1,6 @@
+"""Tests des endpoints de la documentation : lecture complète ou par catégorie, accès sans jeton,
+champs des objets renvoyés."""
+
 import pytest
 
 

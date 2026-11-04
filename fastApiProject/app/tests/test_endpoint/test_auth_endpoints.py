@@ -1,3 +1,5 @@
+"""Tests des endpoints d'authentification : connexion, déconnexion, route protégée, limitation de débit."""
+
 import os
 
 import pytest

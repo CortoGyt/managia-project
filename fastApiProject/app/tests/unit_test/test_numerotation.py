@@ -1,3 +1,5 @@
+"""Tests de la numérotation des factures : clé de compteur, formatage et analyse des numéros."""
+
 import pytest
 from app.utils.facture.numerotation import (
     ANNEE_MAX,

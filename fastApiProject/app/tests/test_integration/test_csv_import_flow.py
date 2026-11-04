@@ -1,3 +1,5 @@
+"""Test d'intégration du flux d'import CSV avec création d'un formateur manquant."""
+
 from datetime import datetime, timezone
 
 from bson import ObjectId

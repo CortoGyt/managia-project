@@ -1,3 +1,5 @@
+"""Tests de la validation et de la normalisation des IBAN."""
+
 import pytest
 from app.utils.facture.iban_utils import iban_valide, normaliser_iban
 

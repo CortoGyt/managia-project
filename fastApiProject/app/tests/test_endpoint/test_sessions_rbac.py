@@ -1,3 +1,6 @@
+"""Tests des droits sur les sessions selon le rôle : création, modification et suppression pour le
+SuperAdmin, l'Admin et le Formateur."""
+
 from datetime import datetime, timedelta, timezone
 
 import pytest

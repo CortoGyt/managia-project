@@ -1,3 +1,5 @@
+"""Test du service utilisateur : la réinitialisation du mot de passe passe par le mailer Resend."""
+
 from app.services.user_service import UserService
 
 

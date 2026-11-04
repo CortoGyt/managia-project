@@ -1,3 +1,6 @@
+"""Tests des endpoints de consommation : hiérarchie, options de hiérarchie et consommation du mois
+courant."""
+
 import uuid
 from datetime import datetime, timezone
 

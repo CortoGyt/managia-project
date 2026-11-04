@@ -1,3 +1,5 @@
+"""Tests de la validation des SIREN et des SIRET."""
+
 import pytest
 from app.utils.facture.siren_siret_utils import siren_valide, siret_valide
 

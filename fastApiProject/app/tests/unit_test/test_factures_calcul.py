@@ -1,3 +1,6 @@
+"""Tests des calculs de facture : division arrondie, quantités en centièmes, lignes, totaux par taux
+de TVA et formatage des montants."""
+
 from decimal import Decimal
 
 import pytest

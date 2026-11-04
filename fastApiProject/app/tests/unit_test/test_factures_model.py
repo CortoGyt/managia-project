@@ -1,3 +1,6 @@
+"""Tests des modèles de facture : lignes, création, modification, transitions de statut, affichage et
+snapshots."""
+
 import pytest
 from app.models.facture_model import (
     MAX_LIGNES,

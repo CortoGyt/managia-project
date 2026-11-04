@@ -1,3 +1,6 @@
+"""Tests des endpoints des modèles IA : liste des modèles actifs et liste complète, création réservée
+au SuperAdmin."""
+
 import pytest
 
 
