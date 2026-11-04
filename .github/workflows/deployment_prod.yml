@@ -61,7 +61,8 @@ jobs:
              cp fastApiProject/.env fastApiProject/.env.bak && \
              sed -i '/^EDEN_API_KEY=/d;/^SECRET_KEY=/d;/^SUPERADMIN_EMAIL=/d;/^SUPERADMIN_PASSWORD=/d;/^APP_ENV=/d;/^NODE_ENV=/d;/^ALLOWED_ORIGINS=/d' fastApiProject/.env && \
              printf 'APP_ENV=prod\nALLOWED_ORIGINS=http://16.192.3.43\n' >> fastApiProject/.env && \
-             cat >> fastApiProject/.env"
+             cat >> fastApiProject/.env && \
+             chmod 600 fastApiProject/.env fastApiProject/.env.bak"
 
           ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
