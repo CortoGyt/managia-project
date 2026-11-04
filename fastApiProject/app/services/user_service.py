@@ -111,6 +111,12 @@ class UserService(ServiceBase):
         except ResourceNotFoundException:
             return None
 
+    def organisme_de_utilisateur(self, email: str) -> str | None:
+        """Organisme d'un utilisateur (None s'il n'existe pas ou n'en a pas), pour renseigner les traces d'audit."""
+        cible = self._get_user_or_none(email)
+        organisme = cible.get("organism_id") if cible else None
+        return str(organisme) if organisme else None
+
     # --- Role hierarchy ---
 
     def check_role_hierarchy(self, current_roles: list[str], target_roles: list[str]):

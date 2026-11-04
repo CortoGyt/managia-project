@@ -74,6 +74,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     audit_msg = build_audit_log(
         action=AuditAction.USER_LOGIN,
         actor_email=user_email,
+        org_id=getattr(user, "organism_id", None),
         details={"ip": ip_address},
         result=AuditResult.SUCCESS
     )
@@ -96,6 +97,7 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
     audit_msg = build_audit_log(
         action=AuditAction.USER_LOGOUT,
         actor_email=user.email,
+        org_id=user.organism_id,
         result=AuditResult.SUCCESS
     )
     logger.info(audit_msg)

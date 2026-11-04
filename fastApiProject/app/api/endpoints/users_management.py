@@ -120,6 +120,8 @@ async def update_managed_user(
     user_data: UserUpdate,
     current_user: UserDisplay = Security(get_current_user),
 ):
+    # Organisme de la cible, lu avant l'action pour la trace d'audit
+    org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         user = user_service.managed_update_user(current_user.email, user_email, user_data)
         # Capture les champs modifiés
@@ -131,6 +133,7 @@ async def update_managed_user(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             details={"fields_changed": ",".join(updated_fields)},
             result=AuditResult.SUCCESS
         )
@@ -142,6 +145,7 @@ async def update_managed_user(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             result=AuditResult.FAILURE,
             error_reason=str(e)
         )
@@ -154,12 +158,15 @@ async def delete_managed_user(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
+    # Organisme de la cible, lu avant l'action pour la trace d'audit
+    org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         result = user_service.managed_delete_user(current_user.email, user_email)
         audit_msg = build_audit_log(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)
@@ -170,6 +177,7 @@ async def delete_managed_user(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             result=AuditResult.FAILURE,
             error_reason=str(e)
         )
@@ -182,12 +190,15 @@ async def set_managed_user_inactive(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
+    # Organisme de la cible, lu avant l'action pour la trace d'audit
+    org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         result = user_service.managed_set_user_inactive(current_user.email, user_email)
         audit_msg = build_audit_log(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             details={"field_changed": "is_active", "new_value": False},
             result=AuditResult.SUCCESS
         )
@@ -199,6 +210,7 @@ async def set_managed_user_inactive(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             details={"field_changed": "is_active"},
             result=AuditResult.FAILURE,
             error_reason=str(e)
@@ -221,12 +233,15 @@ async def send_password_reset_email(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
+    # Organisme de la cible, lu avant l'action pour la trace d'audit
+    org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         result = user_service.managed_send_password_reset(current_user.email, user_email)
         audit_msg = build_audit_log(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)
@@ -237,6 +252,7 @@ async def send_password_reset_email(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,
             target=user_email,
+            org_id=org_id,
             result=AuditResult.FAILURE,
             error_reason=str(e)
         )
