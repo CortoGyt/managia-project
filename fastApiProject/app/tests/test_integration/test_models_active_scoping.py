@@ -33,7 +33,7 @@ def _headers(email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-class TestModelsActiveScoping:
+class TestPerimetreDesModelesActifs:
     def test_formateur_ne_voit_que_les_modeles_autorises_pour_son_organisme(
         self, client, db_user_factory, db_organisme_factory
     ):

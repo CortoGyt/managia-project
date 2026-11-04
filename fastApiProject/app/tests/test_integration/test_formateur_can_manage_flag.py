@@ -24,7 +24,7 @@ def _formateur_headers(email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-class TestFormateurCanManageFlag:
+class TestIndicateurPeutGererDuFormateur:
     def test_can_manage_false_pour_un_eleve_vu_seulement_via_session(
         self, client, db_user_factory, db_organisme_factory, db_group_factory, db_session_factory
     ):

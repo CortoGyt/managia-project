@@ -31,7 +31,7 @@ class FausseRequete:
         self.url = FausseUrl("/une/route/non-protegee")
 
 
-class TestValidateModelAllowedSansMiddleware:
+class TestValidationDuModeleAutoriseSansMiddleware:
     def test_leve_une_erreur_500_explicite_si_allowed_models_absent(self):
         request = FausseRequete()
 

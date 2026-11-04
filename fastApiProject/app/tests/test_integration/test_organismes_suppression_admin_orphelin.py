@@ -8,7 +8,7 @@ La protection du dernier administrateur d'un organisme existant doit en revanche
 """
 
 
-class TestDeleteOrphanAdmin:
+class TestSuppressionDUnAdminOrphelin:
     def test_le_superadmin_supprime_un_admin_dont_l_organisme_a_disparu(
         self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
     ):

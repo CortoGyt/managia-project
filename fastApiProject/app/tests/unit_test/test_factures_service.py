@@ -29,7 +29,7 @@ from fastapi import HTTPException
 from pymongo.errors import ConfigurationError, OperationFailure
 
 
-class FakeFactureCRUD:
+class FauxCrudFactures:
     """CRUD en mémoire, qui reproduit le comportement du vrai (filtre sur le statut brouillon)."""
 
     def __init__(self):
@@ -108,7 +108,7 @@ class FakeFactureCRUD:
         return True
 
 
-class FakeOrganismeCRUD:
+class FauxCrudOrganismes:
     def __init__(self):
         self.organismes = {}
 
@@ -126,7 +126,7 @@ class FakeOrganismeCRUD:
         return dict(organisme)
 
 
-class FakePdfCRUD:
+class FauxCrudPdf:
     """Stockage GridFS en mémoire."""
 
     def __init__(self):
@@ -148,7 +148,7 @@ class FakePdfCRUD:
         self.fichiers.pop(file_id, None)
 
 
-class FakeCounterCRUD:
+class FauxCrudCompteurs:
     def __init__(self, journal=None):
         self.valeurs = {}
         self.sessions = []
@@ -169,7 +169,7 @@ class FakeCounterCRUD:
         return self.valeurs.get(cle, 0)
 
 
-class FakeSession:
+class FausseSession:
     def __init__(self, client):
         self.client = client
 
@@ -186,7 +186,7 @@ class FakeSession:
         return callback(self)
 
 
-class FakeClient:
+class FauxClientMongo:
     def __init__(self, journal=None):
         self.options_de_transaction = []
         self.erreur_a_la_transaction = None
@@ -195,7 +195,7 @@ class FakeClient:
 
     def start_session(self):
         self.journal.append("start_session")
-        self.derniere_session = FakeSession(self)
+        self.derniere_session = FausseSession(self)
         return self.derniere_session
 
 
@@ -232,12 +232,12 @@ def decor(monkeypatch):
         return b"%PDF-1.7 faux pdf n" + str(len(generations)).encode()
 
     monkeypatch.setattr("app.services.facture_service.generer_pdf", fausse_generation)
-    pdf_crud = FakePdfCRUD()
-    crud = FakeFactureCRUD()
-    organismes = FakeOrganismeCRUD()
+    pdf_crud = FauxCrudPdf()
+    crud = FauxCrudFactures()
+    organismes = FauxCrudOrganismes()
     journal = []
-    compteur = FakeCounterCRUD(journal)
-    client_mongo = FakeClient(journal)
+    compteur = FauxCrudCompteurs(journal)
+    client_mongo = FauxClientMongo(journal)
     org_a = organismes.ajouter(ID_ORG_A)
     org_b = organismes.ajouter()
     org_c = organismes.ajouter()

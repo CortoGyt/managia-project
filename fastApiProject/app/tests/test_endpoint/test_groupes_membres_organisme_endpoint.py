@@ -10,7 +10,7 @@ def _preparer(db_user_factory, db_group_factory, org_id_str):
     return str(groupe["_id"]), str(collegue["_id"]), str(etranger["_id"])
 
 
-def test_add_member_du_meme_organisme(
+def test_ajout_de_membre_du_meme_organisme(
     authenticated_client, db_user_factory, db_group_factory, org_id_str
 ):
     groupe_id, collegue_id, _ = _preparer(db_user_factory, db_group_factory, org_id_str)
@@ -19,7 +19,7 @@ def test_add_member_du_meme_organisme(
     assert collegue_id in reponse.json()["membres"]
 
 
-def test_add_member_d_un_autre_organisme_refuse(
+def test_ajout_de_membre_d_un_autre_organisme_refuse(
     authenticated_client, db_user_factory, db_group_factory, org_id_str
 ):
     groupe_id, _, etranger_id = _preparer(db_user_factory, db_group_factory, org_id_str)

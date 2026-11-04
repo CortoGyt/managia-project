@@ -50,7 +50,7 @@ def _corps_creation(org_code: str) -> dict:
     }
 
 
-class TestOrgCodeUnique:
+class TestUniciteDuCodeOrganisme:
     def test_modification_vers_un_code_deja_pris_repond_409(self, client, login_tokens, mongo_access, doc_tracker):
         code_a, code_b = _code(), _code()
         _creer_organisme(mongo_access, doc_tracker, code_a)

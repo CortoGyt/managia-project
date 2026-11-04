@@ -14,7 +14,7 @@ from app.services.organisme_service import (
 
 
 @pytest.mark.services
-class TestOrganismeService:
+class TestServiceDesOrganismes:
     """Tests unitaires pour OrganismeService."""
 
     @pytest.fixture

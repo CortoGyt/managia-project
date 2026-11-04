@@ -30,7 +30,7 @@ def _sauter_si_transactions_indisponibles():
 
 
 @pytest.mark.integration
-class TestCounterCRUD:
+class TestCrudDesCompteurs:
 
     def test_premiere_valeur_est_un(self, counter_crud, cle_test):
         assert counter_crud.next_value(cle_test) == 1
@@ -51,10 +51,10 @@ class TestCounterCRUD:
         finally:
             counter_crud.db.delete_one({"_id": autre_cle})
 
-    def test_get_value_sans_compteur_renvoie_zero(self, counter_crud, cle_test):
+    def test_lecture_sans_compteur_renvoie_zero(self, counter_crud, cle_test):
         assert counter_crud.get_value(cle_test) == 0
 
-    def test_get_value_ne_consomme_pas_de_numero(self, counter_crud, cle_test):
+    def test_lecture_ne_consomme_pas_de_numero(self, counter_crud, cle_test):
         counter_crud.next_value(cle_test)
         assert counter_crud.get_value(cle_test) == 1
         assert counter_crud.get_value(cle_test) == 1

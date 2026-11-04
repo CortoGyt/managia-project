@@ -29,45 +29,45 @@ def _service(groupe=True, utilisateur=True):
     return svc
 
 
-def test_add_member_utilise_addtoset():
+def test_ajout_de_membre_utilise_addtoset():
     svc = _service()
     svc.add_member(GROUPE_ID, USER_ID)
     mise_a_jour = svc.groups_col.find_one_and_update.call_args.args[1]
     assert mise_a_jour["$addToSet"] == {"membres": USER_ID}
 
 
-def test_add_member_groupe_introuvable_404():
+def test_ajout_de_membre_groupe_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         _service(groupe=False).add_member(GROUPE_ID, USER_ID)
     assert exc.value.status_code == 404
 
 
-def test_add_member_utilisateur_introuvable_404():
+def test_ajout_de_membre_utilisateur_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         _service(utilisateur=False).add_member(GROUPE_ID, USER_ID)
     assert exc.value.status_code == 404
 
 
-def test_remove_member_utilise_pull():
+def test_retrait_de_membre_utilise_pull():
     svc = _service()
     svc.remove_member(GROUPE_ID, USER_ID)
     mise_a_jour = svc.groups_col.find_one_and_update.call_args.args[1]
     assert mise_a_jour["$pull"] == {"membres": USER_ID}
 
 
-def test_remove_member_groupe_introuvable_404():
+def test_retrait_de_membre_groupe_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         _service(groupe=False).remove_member(GROUPE_ID, USER_ID)
     assert exc.value.status_code == 404
 
 
-def test_delete_group_supprime():
+def test_suppression_du_groupe():
     svc = _service()
     svc.groups_col.delete_one.return_value = SimpleNamespace(deleted_count=1)
     assert "deleted" in svc.delete_group(GROUPE_ID)["message"]
 
 
-def test_delete_group_introuvable_404():
+def test_suppression_du_groupe_introuvable_404():
     svc = _service(groupe=False)
     with pytest.raises(HTTPException) as exc:
         svc.delete_group(GROUPE_ID)

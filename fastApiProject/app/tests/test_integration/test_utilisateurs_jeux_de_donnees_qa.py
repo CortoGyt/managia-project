@@ -19,7 +19,7 @@ import pytest
 # TEST DE FUMÉE
 
 @pytest.mark.matricule
-def test_matricule_disambiguation_users_fixture_smoke(matricule_disambiguation_users):
+def test_fixture_de_desambiguisation_des_matricules_renvoie_la_structure_attendue(matricule_disambiguation_users):
     """
     Test de fumée : vérifie que la fixture matricule_disambiguation_users renvoie la structure attendue.
 

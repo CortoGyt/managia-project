@@ -11,7 +11,7 @@ from app.services.organisme_service import organisme_service
 
 
 @pytest.mark.integration
-class TestOrganismeAdminService:
+class TestServiceDAssignationDAdmin:
     """Teste les méthodes de liaison d'administrateur du service organisme contre la base de test."""
 
     @pytest.fixture

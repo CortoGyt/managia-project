@@ -8,7 +8,7 @@ from app.models.organismes_model import Organisme
 
 
 @pytest.mark.integration
-class TestOrganismeInfosLegalesCompat:
+class TestCompatibiliteDesInfosLegalesDesOrganismes:
     """Tests de compatibilité backward pour les champs infos légales."""
 
     def test_un_ancien_organisme_sans_champs_legaux_se_charge_sans_erreur(self, db_organisme_factory, mongo_access):

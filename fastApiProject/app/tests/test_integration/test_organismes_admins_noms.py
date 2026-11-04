@@ -13,7 +13,7 @@ from app.models.users_model import UserCreate
 from app.services.organisme_service import organisme_service
 
 
-class TestAdminNamesDisplay:
+class TestAffichageDesNomsDAdmins:
     """Teste que les noms d'administrateur sont correctement affichés par l'endpoint."""
 
     def test_les_admins_d_un_organisme_ont_les_champs_prenom_et_nom(self, client, doc_tracker, headers_superadmin):

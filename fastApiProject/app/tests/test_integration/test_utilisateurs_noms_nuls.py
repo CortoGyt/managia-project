@@ -9,7 +9,7 @@ from app.models.users_model import UserDisplay
 from bson import ObjectId
 
 
-def test_legacy_user_with_null_prenom_nom_no_break(client, mongo_access, headers_superadmin, doc_tracker):
+def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mongo_access, headers_superadmin, doc_tracker):
     """
     Test : un utilisateur historique avec prenom: null et nom: null ne casse pas l'API.
 

@@ -10,7 +10,7 @@ from app.services.organisme_service import organisme_service
 
 
 @pytest.mark.integration
-class TestOrganismeAdminIntegration:
+class TestIntegrationDeLAssignationDAdmin:
     """Tests d'intégration des flux de création d'assignation d'administrateur."""
 
     @pytest.fixture

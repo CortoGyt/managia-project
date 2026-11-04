@@ -58,7 +58,7 @@ def registre(mongo_access):
 
 
 @pytest.mark.usage
-class TestUsageCRUDDateFiltering:
+class TestFiltrageParDateDeLaConsommation:
     """Tests du filtrage par plage de dates dans _get_combined_usage()."""
 
     def test_sans_filtre_de_date_renvoie_tout(self, registre):

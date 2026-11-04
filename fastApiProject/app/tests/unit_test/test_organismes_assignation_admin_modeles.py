@@ -10,7 +10,7 @@ from app.models.admin_assignment_model import (
 )
 
 
-class TestAdminAssignmentModels:
+class TestModelesDAssignationDAdmin:
     """Teste la validation du modèle d'assignation d'administrateur."""
 
     def test_le_modele_de_liaison_d_un_admin_est_valide(self):

@@ -165,7 +165,7 @@ def installer_etat(monkeypatch, etat):
     monkeypatch.setattr("app.api.dependencies.BudgetService", ServiceFactice)
 
 
-class TestCheckBudget:
+class TestVerificationDuBudget:
 
     @pytest.mark.asyncio
     async def test_laisse_passer_sous_les_plafonds(self, monkeypatch):
