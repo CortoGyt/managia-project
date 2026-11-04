@@ -1,4 +1,5 @@
 from app.api.dependencies import ensure_org_access, require_roles
+from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.users_model import UserDisplay
 from app.services.preferences_service import preferences_service
@@ -7,6 +8,16 @@ from pydantic import BaseModel, ConfigDict
 
 router = APIRouter()
 logger = get_logger(__name__)
+
+
+def _tracer(action, current_user, cible=None, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    """
+    tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
 
 
 class PreferenceUpdate(BaseModel):
@@ -70,15 +81,19 @@ async def update_org_preferences(
         HTTPException 400: Si des modèles invalides sont fournis
         HTTPException 500: Si la mise à jour échoue
     """
+    modeles = ",".join(body.allowed_models)
     try:
         ensure_org_access(org_id, current_user)
         result = await preferences_service.update_org_preferences(org_id, body.allowed_models)
-        logger.info(f"Préférences mises à jour pour l'organisme {org_id} par l'utilisateur {current_user.email}")
-        return result
-
     except ValueError as e:
         # Erreur de modèles invalides
+        _tracer(AuditAction.MODEL_PREFERENCES_UPDATE, current_user, org_id, org_id, {"allowed_models": modeles}, erreur=e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
+    except Exception as e:
+        _tracer(AuditAction.MODEL_PREFERENCES_UPDATE, current_user, org_id, org_id, {"allowed_models": modeles}, erreur=e)
+        raise
+    _tracer(AuditAction.MODEL_PREFERENCES_UPDATE, current_user, org_id, org_id, {"allowed_models": modeles})
+    return result

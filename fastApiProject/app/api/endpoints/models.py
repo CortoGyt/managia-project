@@ -1,4 +1,5 @@
 from app.api.dependencies import get_current_user, require_roles
+from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.crud.preferences_crud import preferences_crud
 from app.models.model_model import ModelConfigCreate
@@ -9,6 +10,16 @@ from fastapi import APIRouter, Security, status
 logger = get_logger(__name__)
 router = APIRouter()
 model_service = ModelService()
+
+
+def _tracer(action, current_user, cible=None, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    """
+    tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
 
 
 def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
@@ -29,7 +40,15 @@ def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def add_new_model(config: ModelConfigCreate, current_user=Security(require_roles("SuperAdmin"))):
-    inserted_id = await model_service.create_model(config.model_dump())
+    # Ni l'endpoint ni les options (propres au fournisseur) ne sont journalisés
+    details = {"name": config.name, "provider": config.provider, "type": config.type, "is_active": config.is_active}
+    try:
+        inserted_id = await model_service.create_model(config.model_dump())
+    except Exception as e:
+        _tracer(AuditAction.MODEL_CREATE, current_user, config.model_id, details=details, erreur=e)
+        raise
+    details["id"] = inserted_id
+    _tracer(AuditAction.MODEL_CREATE, current_user, config.model_id, details=details)
     return {"message": "Modèle configuré avec succès", "id": inserted_id}
 
 

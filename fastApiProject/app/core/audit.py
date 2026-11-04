@@ -1,8 +1,8 @@
 """
 Constantes et utilitaires de journalisation d'audit pour les opérations d'écriture critiques pour la conformité.
 
-Périmètre : les opérations d'écriture critiques pour la conformité, en huit catégories
-- Authentification : connexion réussie/échouée, déconnexion
+Périmètre : les opérations d'écriture critiques pour la conformité, en neuf catégories
+- Authentification : connexion réussie/échouée, déconnexion, activation de compte ou mot de passe posé par un lien
 - Gestion des utilisateurs : création, mise à jour, suppression, réinitialisation du mot de passe
 - Gestion des organismes : création, mise à jour, suppression, administrateurs
 - Gestion des groupes : création, mise à jour, suppression, ajout et retrait d'un membre
@@ -10,14 +10,13 @@ Périmètre : les opérations d'écriture critiques pour la conformité, en huit
 - Opérations admin : bascule de modèle
 - Facturation : création, génération depuis la consommation, avoir, modification, émission, marquage payée, suppression
 - Réglages : réglages globaux, organisme émetteur des factures, réglages d'un organisme
+- Modèles : création d'un modèle, préférences de modèles d'un organisme
 
 Hors périmètre :
 - Gestion des sessions et des templates (opérationnel, pas de la conformité)
 - Génération de contenu (pas des opérations d'écriture)
 - Commentaires (faible valeur)
 - Opérations de lecture, opérations de cache internes
-- Préférences de modèles par organisme, création de modèle, activation de compte
-  (écritures non tracées à ce jour)
 
 Motif : [AUDIT] {ACTION} | Acteur : {actor} | Cible : {target} | Organisme : {org_id} | Détails : {details} | Résultat : {result}
 
@@ -35,6 +34,7 @@ class AuditAction(str, Enum):
     USER_LOGIN = "USER_LOGIN"
     USER_LOGIN_FAILED = "USER_LOGIN_FAILED"
     USER_LOGOUT = "USER_LOGOUT"
+    USER_PASSWORD_SET = "USER_PASSWORD_SET"  # pragma: allowlist-secret # mot de passe posé par un lien (activation ou réinitialisation)
 
     # GESTION DES UTILISATEURS
     USER_CREATE = "USER_CREATE"
@@ -77,6 +77,10 @@ class AuditAction(str, Enum):
     SETTINGS_UPDATE = "SETTINGS_UPDATE"
     SETTINGS_BILLING_UPDATE = "SETTINGS_BILLING_UPDATE"
     SETTINGS_ORG_UPDATE = "SETTINGS_ORG_UPDATE"
+
+    # MODÈLES
+    MODEL_CREATE = "MODEL_CREATE"
+    MODEL_PREFERENCES_UPDATE = "MODEL_PREFERENCES_UPDATE"
 
 
 class AuditResult(str, Enum):

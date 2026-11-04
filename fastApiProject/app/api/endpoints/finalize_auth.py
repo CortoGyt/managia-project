@@ -1,5 +1,7 @@
 import os
 
+from app.core.audit import AuditAction, tracer_audit
+from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_AUTH
 from app.services.auth_service import AuthService
 from fastapi import APIRouter, Request, status
@@ -14,6 +16,7 @@ limiter = Limiter(
     enabled=os.getenv("DISABLE_RATE_LIMIT", "").strip().lower() not in ("1", "true", "yes"),
 )
 auth_service = AuthService()
+logger = get_logger(__name__)
 
 
 class FinalizeSignupRequest(BaseModel):
@@ -24,4 +27,11 @@ class FinalizeSignupRequest(BaseModel):
 @router.post("/finalize-signup", status_code=status.HTTP_200_OK)
 @limiter.limit(RATE_LIMIT_AUTH)  # endpoint sensible (pose un mot de passe) : même limite stricte que /auth/token
 async def finalize_signup(request: Request, data: FinalizeSignupRequest):
-    return auth_service.finalize_signup(data.token, data.password)
+    adresse_ip = request.client.host if request.client else "unknown"
+    try:
+        return auth_service.finalize_signup(data.token, data.password)
+    except Exception as e:
+        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
+        # L'utilisateur n'est pas identifié à ce stade, et ni le jeton ni le mot de passe ne sont journalisés
+        tracer_audit(logger, AuditAction.USER_PASSWORD_SET, "inconnu", details={"ip": adresse_ip}, erreur=e)
+        raise

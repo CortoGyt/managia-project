@@ -1,3 +1,4 @@
+from app.core.audit import AuditAction, tracer_audit
 from app.core.error_handler import log_security_event
 from app.core.exceptions import AuthenticationException, AuthorizationException
 from app.core.logger import get_logger
@@ -123,9 +124,11 @@ class AuthService(ServiceBase):
                 detail="Erreur lors de la mise à jour du compte.",
             )
 
+        organisme = str(user.get("organism_id")) if user.get("organism_id") else None
+        type_operation = "activation" if is_first_activation else "reinitialisation"
+        tracer_audit(logger, AuditAction.USER_PASSWORD_SET, email, email, organisme, {"type": type_operation})
+
         if is_first_activation:
-            logger.info(f"Compte activé avec succès pour {email}")
             return {"message": "Compte configuré avec succès."}
 
-        logger.info(f"Mot de passe réinitialisé avec succès pour {email}")
         return {"message": "Mot de passe mis à jour avec succès."}

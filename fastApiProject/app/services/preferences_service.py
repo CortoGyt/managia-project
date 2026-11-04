@@ -99,7 +99,6 @@ class PreferencesService(ServiceBase):
             result = self.crud.create_or_update_preference(org_id, allowed_models)
 
             self.cache.invalidate(org_id)
-            logger.info(f"Préférences mises à jour pour l'organisme {org_id} : {allowed_models}")
 
             return {
                 "organism_id": result["organism_id"],
