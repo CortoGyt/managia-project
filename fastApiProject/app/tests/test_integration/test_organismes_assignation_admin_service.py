@@ -50,7 +50,7 @@ class TestOrganismeAdminService:
             "admin_email": "test.admin.for.org@test.com",
         }
 
-    def test_link_existing_admin(self, setup_data, doc_tracker):
+    def test_lier_un_admin_existant_a_un_organisme(self, setup_data, doc_tracker):
         """Test de liaison d'un admin existant à un organisme."""
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
@@ -60,7 +60,7 @@ class TestOrganismeAdminService:
         assert result["admin_ids"] == [admin_id]
         assert result["primary_admin_id"] == admin_id
 
-    def test_link_existing_admin_nonexistent_user(self, setup_data):
+    def test_lier_un_utilisateur_inexistant_echoue(self, setup_data):
         """Test que la liaison d'un utilisateur inexistant échoue."""
         org_id = setup_data["org_id"]
         fake_admin_id = str(ObjectId())
@@ -68,7 +68,7 @@ class TestOrganismeAdminService:
         with pytest.raises(ValueError, match="Administrateur introuvable"):
             organisme_service._link_existing_admin(org_id, fake_admin_id)
 
-    def test_link_existing_admin_non_admin_user(self, setup_data, doc_tracker):
+    def test_lier_un_utilisateur_sans_role_admin_echoue(self, setup_data, doc_tracker):
         """Test que la liaison d'un utilisateur sans rôle Admin échoue."""
         users_crud = UserCRUD()
         org_id = setup_data["org_id"]
@@ -89,7 +89,7 @@ class TestOrganismeAdminService:
         with pytest.raises(ValueError, match="n'a pas le rôle Admin ou SuperAdmin"):
             organisme_service._link_existing_admin(org_id, non_admin_id)
 
-    def test_create_and_link_new_admin(self, setup_data, doc_tracker):
+    def test_creer_un_nouvel_admin_et_le_lier_a_l_organisme(self, setup_data, doc_tracker):
         """Test de création d'un nouvel admin et de sa liaison à l'organisme."""
         org_id = setup_data["org_id"]
 
@@ -109,7 +109,7 @@ class TestOrganismeAdminService:
         new_admin_id = result["admin_ids"][0]
         doc_tracker.track("users", new_admin_id)
 
-    def test_multiple_admins_per_org(self, setup_data, doc_tracker):
+    def test_lier_plusieurs_admins_au_meme_organisme(self, setup_data, doc_tracker):
         """Test de liaison de plusieurs admins au même organisme."""
         users_crud = UserCRUD()
         org_id = setup_data["org_id"]
@@ -136,7 +136,7 @@ class TestOrganismeAdminService:
         assert second_admin_id in result["admin_ids"]
         assert result["primary_admin_id"] == first_admin_id
 
-    def test_prevent_duplicate_admin_link(self, setup_data):
+    def test_lier_deux_fois_le_meme_admin_ne_cree_pas_de_doublon(self, setup_data):
         """Test qu'une liaison en double du même admin ne crée pas de doublon."""
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
@@ -146,7 +146,7 @@ class TestOrganismeAdminService:
 
         assert result["admin_ids"].count(admin_id) == 1
 
-    def test_remove_admin_from_org(self, setup_data, doc_tracker):
+    def test_retirer_un_admin_d_un_organisme(self, setup_data, doc_tracker):
         """Test de suppression d'un admin d'un organisme."""
         users_crud = UserCRUD()
         org_id = setup_data["org_id"]
@@ -174,7 +174,7 @@ class TestOrganismeAdminService:
         assert second_admin_id in result["admin_ids"]
         assert result["primary_admin_id"] == second_admin_id
 
-    def test_prevent_remove_last_admin(self, setup_data):
+    def test_retirer_le_dernier_admin_est_bloque(self, setup_data):
         """Test que la suppression du dernier admin est bloquée."""
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
@@ -184,7 +184,7 @@ class TestOrganismeAdminService:
         with pytest.raises(ValueError, match="Impossible de retirer le dernier administrateur"):
             organisme_service.remove_admin_from_org(org_id, admin_id)
 
-    def test_transfer_primary_admin(self, setup_data, doc_tracker):
+    def test_transferer_le_role_d_admin_principal(self, setup_data, doc_tracker):
         """Test de transfert du rôle d'admin principal."""
         users_crud = UserCRUD()
         org_id = setup_data["org_id"]
@@ -210,7 +210,7 @@ class TestOrganismeAdminService:
 
         assert result["primary_admin_id"] == second_admin_id
 
-    def test_transfer_primary_to_non_linked_admin(self, setup_data, doc_tracker):
+    def test_transferer_vers_un_admin_non_lie_echoue(self, setup_data, doc_tracker):
         """Test que le transfert vers un admin non lié échoue."""
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
@@ -221,7 +221,7 @@ class TestOrganismeAdminService:
         with pytest.raises(ValueError, match="n'est pas lié à l'organisme"):
             organisme_service.transfer_primary_admin(org_id, fake_admin_id)
 
-    def test_get_org_admins(self, setup_data, doc_tracker):
+    def test_lire_les_admins_d_un_organisme(self, setup_data, doc_tracker):
         """Test de récupération de tous les admins d'un organisme."""
         users_crud = UserCRUD()
         org_id = setup_data["org_id"]
@@ -253,7 +253,7 @@ class TestOrganismeAdminService:
         assert len(primary_admins) == 1
         assert primary_admins[0]["_id"] == first_admin_id
 
-    def test_list_eligible_admins(self, setup_data, doc_tracker):
+    def test_lister_les_utilisateurs_eligibles_au_role_d_admin(self, setup_data, doc_tracker):
         """Test de listing des utilisateurs éligibles au rôle d'admin."""
         users_crud = UserCRUD()
 

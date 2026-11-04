@@ -9,7 +9,7 @@ La protection du dernier administrateur d'un organisme existant doit en revanche
 
 
 class TestDeleteOrphanAdmin:
-    def test_superadmin_can_delete_admin_whose_organisme_was_deleted(
+    def test_le_superadmin_supprime_un_admin_dont_l_organisme_a_disparu(
         self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
     ):
         org = db_organisme_factory(org_code="ORPHAN1")
@@ -29,7 +29,7 @@ class TestDeleteOrphanAdmin:
         assert response.status_code == 200, response.text
         assert mongo_access.users_collection.find_one({"_id": admin["_id"]}) is None
 
-    def test_last_admin_of_existing_organisme_is_still_protected(
+    def test_le_dernier_admin_d_un_organisme_existant_reste_protege(
         self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
     ):
         org = db_organisme_factory(org_code="ORPHAN2")

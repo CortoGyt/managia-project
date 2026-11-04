@@ -16,7 +16,7 @@ from app.services.organisme_service import organisme_service
 class TestAdminNamesDisplay:
     """Teste que les noms d'administrateur sont correctement affichés par l'endpoint."""
 
-    def test_get_org_admins_returns_prenom_nom_fields(self, client, doc_tracker, headers_superadmin):
+    def test_les_admins_d_un_organisme_ont_les_champs_prenom_et_nom(self, client, doc_tracker, headers_superadmin):
         """
         Vérifie que GET /organismes/{org_id}/admins renvoie des objets admin avec les champs prenom et nom.
         """
@@ -73,7 +73,7 @@ class TestAdminNamesDisplay:
 
         print(f"Réponse admin : {first_admin}")
 
-    def test_get_org_admins_with_names(self, client, doc_tracker, headers_superadmin):
+    def test_les_noms_renseignes_des_admins_sont_renvoyes(self, client, doc_tracker, headers_superadmin):
         """
         Teste que lorsque les admins ont des valeurs prenom/nom, elles sont correctement renvoyées.
         """

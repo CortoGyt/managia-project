@@ -10,12 +10,12 @@ de statut HTTP.
 Ce ne sont PAS des tests de logique métier (qui devraient déjà fonctionner).
 
 Structure des tests :
-- TestGroupEndpoints : CRUD des groupes + gestion des membres
-- TestSessionEndpoints : opérations CRUD des sessions
-- TestAuthEndpoints : flux d'authentification
-- TestCSVImportEndpoints : import CSV d'utilisateurs avec validation
-- TestPreferenceMiddleware : vérification du middleware transverse
-- TestOrganismeEndpoints : gestion des organismes (priorité plus basse)
+- TestContratsDesGroupes : CRUD des groupes + gestion des membres
+- TestContratsDesSessions : opérations CRUD des sessions
+- TestContratsDeLAuthentification : flux d'authentification
+- TestContratsDeLImportCsv : import CSV d'utilisateurs avec validation
+- TestContratsDuMiddlewareDePreferences : vérification du middleware transverse
+- TestContratsDesOrganismes : gestion des organismes (priorité plus basse)
 
 Ordre d'exécution : Groupe → Session → Auth → CSV → Middleware → Organisme
 """
@@ -29,7 +29,7 @@ from app.utils.id_utils import to_object_id
 # ENDPOINTS DE GROUPES
 # =============================================================================
 
-class TestGroupEndpoints:
+class TestContratsDesGroupes:
     """
     Teste les endpoints de groupes après le refactoring ServiceBase.
 
@@ -41,7 +41,7 @@ class TestGroupEndpoints:
     - que le repli de transaction fonctionne (les opérations se terminent sans erreur)
     """
 
-    def test_create_group_returns_string_id(self, authenticated_client, org_id_str, doc_tracker):
+    def test_la_creation_d_un_groupe_renvoie_un_id_en_chaine(self, authenticated_client, org_id_str, doc_tracker):
         """POST /groups devrait renvoyer un groupe avec _id sous forme de chaîne."""
         response = authenticated_client.post(
             "/groups/create",
@@ -56,7 +56,7 @@ class TestGroupEndpoints:
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
         doc_tracker.track("group", data["_id"])
 
-    def test_get_group_by_id_returns_string_id(self, authenticated_client, db_group_factory, org_id_str):
+    def test_la_lecture_d_un_groupe_renvoie_un_id_en_chaine(self, authenticated_client, db_group_factory, org_id_str):
         """GET /groups/{group_id} devrait renvoyer un groupe avec un _id en chaîne."""
         created_group = db_group_factory(name="Test Group 2", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
@@ -67,17 +67,17 @@ class TestGroupEndpoints:
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert data["_id"] == group_id_str
 
-    def test_invalid_group_id_returns_400_not_500(self, authenticated_client):
+    def test_un_identifiant_de_groupe_mal_forme_renvoie_400_et_non_500(self, authenticated_client):
         """GET /groups/invalid-objectid devrait renvoyer 400, pas 500."""
         response = authenticated_client.get("/groups/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
-    def test_missing_group_returns_404_not_500(self, authenticated_client, valid_but_missing_objectid):
+    def test_un_groupe_absent_renvoie_404_et_non_500(self, authenticated_client, valid_but_missing_objectid):
         """GET /groups/{valid_but_missing_id} devrait renvoyer 404, pas 500."""
         response = authenticated_client.get(f"/groups/{valid_but_missing_objectid}")
         assert response.status_code == 404, f"Attendu 404, obtenu {response.status_code} : {response.text}"
 
-    def test_add_member_with_invalid_user_id_returns_400(self, authenticated_client, db_group_factory, org_id_str):
+    def test_ajouter_un_membre_avec_un_identifiant_invalide_renvoie_400(self, authenticated_client, db_group_factory, org_id_str):
         """POST /groups/{gid}/members avec un user_id invalide devrait renvoyer 400."""
         created_group = db_group_factory(name="Test Group 3", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
@@ -87,7 +87,7 @@ class TestGroupEndpoints:
         )
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
-    def test_update_group_name_only_succeeds(self, authenticated_client, db_group_factory, org_id_str):
+    def test_renommer_un_groupe_reussit(self, authenticated_client, db_group_factory, org_id_str):
         """PUT /groups/{gid} avec un nom valide devrait réussir (organism_id immuable)."""
         created_group = db_group_factory(name="Test Group 4", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
@@ -102,7 +102,7 @@ class TestGroupEndpoints:
         assert data["name"] == "Updated Group Name"
         assert isinstance(data["_id"], str)
 
-    def test_update_group_with_organism_id_in_payload_rejected(self, authenticated_client, db_group_factory, org_id_str):
+    def test_modifier_l_organisme_d_un_groupe_est_refuse(self, authenticated_client, db_group_factory, org_id_str):
         """PUT /groups/{gid} avec organism_id dans le corps devrait être rejeté (extra='forbid')."""
         created_group = db_group_factory(name="Test Group 5", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
@@ -122,7 +122,7 @@ class TestGroupEndpoints:
 # ENDPOINTS DE SESSIONS
 # =============================================================================
 
-class TestSessionEndpoints:
+class TestContratsDesSessions:
     """
     Teste les endpoints de sessions après le refactoring complet ServiceBase.
 
@@ -130,7 +130,7 @@ class TestSessionEndpoints:
     Vérifie que la sérialisation et la gestion des erreurs fonctionnent de bout en bout.
     """
 
-    def test_create_session_returns_string_ids(self, authenticated_client, db_group_factory, org_id_str, mongo_access, doc_tracker):
+    def test_la_creation_d_une_session_renvoie_des_ids_en_chaine(self, authenticated_client, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """POST /sessions/create_session devrait renvoyer une session avec _id sous forme de chaîne."""
         # Crée d'abord un groupe de test
         created_group = db_group_factory(name="Test Group for Session", organism_id=org_id_str)
@@ -163,7 +163,7 @@ class TestSessionEndpoints:
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
 
-    def test_get_session_by_id_returns_string_ids(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
+    def test_la_lecture_d_une_session_renvoie_des_ids_en_chaine(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """GET /sessions/get/{session_id} devrait renvoyer tous les ID sous forme de chaînes."""
 
         # Crée d'abord un groupe de test
@@ -196,12 +196,12 @@ class TestSessionEndpoints:
         data = response.json()
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
 
-    def test_invalid_session_id_returns_400_not_500(self, authenticated_client):
+    def test_un_identifiant_de_session_mal_forme_renvoie_400_et_non_500(self, authenticated_client):
         """GET /sessions/get/invalid-objectid devrait renvoyer 400, pas 500."""
         response = authenticated_client.get("/sessions/get/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
-    def test_update_session_with_invalid_organism_id_returns_400(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
+    def test_la_mise_a_jour_valide_d_une_session_reussit(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
         """PUT /sessions/update/{sid} avec des données valides devrait réussir."""
 
         # Crée d'abord un groupe de test
@@ -244,7 +244,7 @@ class TestSessionEndpoints:
 # ENDPOINTS D'AUTHENTIFICATION
 # =============================================================================
 
-class TestAuthEndpoints:
+class TestContratsDeLAuthentification:
     """
     Teste les endpoints d'authentification après le refactoring d'auth_service.
 
@@ -253,7 +253,7 @@ class TestAuthEndpoints:
     jeton ne cassent pas sur des entrées invalides.
     """
 
-    def test_login_with_valid_credentials_returns_token(self, client):
+    def test_la_connexion_avec_des_identifiants_valides_renvoie_un_jeton(self, client):
         """POST /auth/token avec un email/mot de passe valides devrait renvoyer un jeton."""
         response = client.post(
             "/auth/token",
@@ -267,7 +267,7 @@ class TestAuthEndpoints:
         assert "access_token" in data
         assert data["token_type"] == "bearer"
 
-    def test_login_with_invalid_email_returns_401(self, client):
+    def test_la_connexion_avec_un_email_inconnu_renvoie_401(self, client):
         """POST /auth/token avec un email inexistant devrait renvoyer 401."""
         response = client.post(
             "/auth/token",
@@ -278,14 +278,14 @@ class TestAuthEndpoints:
         )
         assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
 
-    def test_logout_clears_cookie(self, authenticated_client):
+    def test_la_deconnexion_efface_le_cookie_d_authentification(self, authenticated_client):
         """POST /auth/logout devrait effacer le cookie d'authentification."""
         response = authenticated_client.post("/auth/logout")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         assert data["status"] == "success"
 
-    def test_protected_route_requires_auth(self, client):
+    def test_la_route_protegee_sans_authentification_renvoie_401(self, client):
         """GET /auth/protected-route sans authentification devrait renvoyer 401."""
         response = client.get("/auth/protected-route")
         assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
@@ -295,7 +295,7 @@ class TestAuthEndpoints:
 # ENDPOINTS D'IMPORT CSV
 # =============================================================================
 
-class TestCSVImportEndpoints:
+class TestContratsDeLImportCsv:
     """
     Teste l'endpoint d'import CSV après le refactoring de csv_service.
 
@@ -304,7 +304,7 @@ class TestCSVImportEndpoints:
     validation renvoient 400, pas 500.
     """
 
-    def test_import_valid_csv_returns_created_users_with_string_ids(self, authenticated_client, csv_valid, org_id_str):
+    def test_l_apercu_d_un_csv_valide_repond_200(self, authenticated_client, csv_valid, org_id_str):
         """POST /users/import/process avec un CSV valide devrait se traiter avec succès."""
         # Crée un objet BytesIO à partir du contenu CSV
         csv_bytes = csv_valid.encode()
@@ -313,7 +313,7 @@ class TestCSVImportEndpoints:
         response = authenticated_client.post("/users/import/process", files=files)
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
-    def test_import_duplicate_emails_handled_gracefully(self, authenticated_client, csv_duplicates):
+    def test_l_apercu_d_un_csv_avec_emails_en_doublon_repond_200_ou_400(self, authenticated_client, csv_duplicates):
         """POST /users/import/process avec des emails en doublon devrait être rejeté ou signalé."""
         csv_bytes = csv_duplicates.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
@@ -322,7 +322,7 @@ class TestCSVImportEndpoints:
         # Devrait soit rejeter (400), soit signaler les doublons pour décision de l'utilisateur
         assert response.status_code in [200, 400], f"Attendu 200 ou 400, obtenu {response.status_code} : {response.text}"
 
-    def test_import_invalid_organisme_id_returns_400(self, authenticated_client, csv_bad_organisme):
+    def test_l_apercu_d_un_csv_a_organisme_invalide_repond_200(self, authenticated_client, csv_bad_organisme):
         """POST /users/import/process avec un format CSV valide renvoie 200 (la validation a lieu au stade de la confirmation)."""
         csv_bytes = csv_bad_organisme.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
@@ -330,7 +330,7 @@ class TestCSVImportEndpoints:
         response = authenticated_client.post("/users/import/process", files=files)
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
-    def test_import_weak_password_returns_400(self, authenticated_client, csv_missing_password_field):
+    def test_un_csv_sans_colonne_mot_de_passe_est_refuse(self, authenticated_client, csv_missing_password_field):
         """POST /users/import/process avec un champ mot de passe manquant devrait renvoyer 400."""
         csv_bytes = csv_missing_password_field.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
@@ -343,7 +343,7 @@ class TestCSVImportEndpoints:
 # MIDDLEWARE DE PRÉFÉRENCES
 # =============================================================================
 
-class TestPreferenceMiddleware:
+class TestContratsDuMiddlewareDePreferences:
     """
     Teste le middleware de préférences sur plusieurs endpoints.
 
@@ -351,7 +351,7 @@ class TestPreferenceMiddleware:
     Vérifie que cela ne provoque ni erreurs 500 ni fuites d'ObjectId.
     """
 
-    def test_any_endpoint_does_not_leak_objectid_in_middleware(self, authenticated_client):
+    def test_la_route_protegee_repond_normalement_derriere_le_middleware(self, authenticated_client):
         """GET /auth/protected-route ne devrait pas divulguer d'ObjectId (le middleware s'exécute)."""
         response = authenticated_client.get("/auth/protected-route")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
@@ -359,7 +359,7 @@ class TestPreferenceMiddleware:
         # Le message devrait être présent (le middleware ne devrait pas corrompre la réponse)
         assert "message" in data
 
-    def test_invalid_model_in_preference_returns_400_not_500(self, authenticated_client, db_group_factory, org_id_str):
+    def test_un_groupe_lu_derriere_le_middleware_a_un_id_en_chaine(self, authenticated_client, db_group_factory, org_id_str):
         """Le middleware devrait gérer les endpoints correctement même pendant le chargement des préférences."""
         # Crée un groupe et vérifie que le middleware ne casse pas l'endpoint
         created_group = db_group_factory(name="Test Group Middleware", organism_id=org_id_str)
@@ -377,7 +377,7 @@ class TestPreferenceMiddleware:
 # ENDPOINTS D'ORGANISMES
 # =============================================================================
 
-class TestOrganismeEndpoints:
+class TestContratsDesOrganismes:
     """
     Teste les endpoints d'organismes (priorité plus basse, changements minimes).
 
@@ -386,7 +386,7 @@ class TestOrganismeEndpoints:
     Nécessite la permission SuperAdmin.
     """
 
-    def test_create_organisme_returns_string_id(self, authenticated_superadmin_client, mongo_access, doc_tracker):
+    def test_la_creation_d_un_organisme_renvoie_un_id_en_chaine(self, authenticated_superadmin_client, mongo_access, doc_tracker):
         """POST /organismes devrait renvoyer un organisme avec _id sous forme de chaîne."""
         response = authenticated_superadmin_client.post(
             "/organismes",
@@ -414,7 +414,7 @@ class TestOrganismeEndpoints:
         if pref:
             doc_tracker.track("preference", pref["_id"])
 
-    def test_invalid_organisme_id_returns_400_not_500(self, authenticated_superadmin_client):
+    def test_un_identifiant_d_organisme_mal_forme_renvoie_400_et_non_500(self, authenticated_superadmin_client):
         """GET /organismes/invalid-objectid devrait renvoyer 400, pas 500."""
         response = authenticated_superadmin_client.get("/organismes/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"

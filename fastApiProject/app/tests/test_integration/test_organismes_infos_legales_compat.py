@@ -11,8 +11,8 @@ from app.models.organismes_model import Organisme
 class TestOrganismeInfosLegalesCompat:
     """Tests de compatibilité backward pour les champs infos légales."""
 
-    def test_old_organisme_without_legal_fields_loads_without_error(self, db_organisme_factory, mongo_access):
-        """Test 7 : Organisme ancien (sans champs légaux) se charge sans erreur."""
+    def test_un_ancien_organisme_sans_champs_legaux_se_charge_sans_erreur(self, db_organisme_factory, mongo_access):
+        """Organisme ancien (sans champs légaux) se charge sans erreur."""
         # Crée un organisme sans champs légaux via db_organisme_factory
         # La factory insère directement en MongoDB sans champs légaux
         old_org_doc = db_organisme_factory(nom="OldOrg_NoLegal", org_code="OLDORG")

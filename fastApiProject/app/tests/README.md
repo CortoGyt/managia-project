@@ -1,6 +1,6 @@
 # Tests de l'API ManagIA
 
-Environ 1300 tests, tous en français. Ce fichier dit où chercher et quoi lancer.
+Environ 1400 tests, tous en français. Ce fichier dit où chercher et quoi lancer.
 
 ## Lancer les tests
 
@@ -39,7 +39,8 @@ MongoDB doit tourner dans tous les cas, même pour `unit_test/` : des fixtures d
 |---|---|
 | `test_sessions_*` | Sessions et templates : création, clonage, droits (RBAC), visibilité, fin de session, allocation de modèles, cohérence avec l'organisme |
 | `test_organismes_*` | Organismes : CRUD, assignation d'un admin, suppression (avec dépendances, factures), informations légales |
-| `test_groupes_*` | Groupes : création, membres, nom unique, suppression, RBAC, filtres du formateur, identifiants |
+| `test_groupes_*` | Groupes : création, membres, nom unique, suppression, RBAC, filtres du formateur |
+| `test_contrats_*` | Contrats de l'API : identifiants renvoyés en chaîne (jamais d'ObjectId), 400 ou 404 plutôt que 500 sur une entrée invalide, pour les groupes, sessions, authentification, import CSV, organismes |
 | `test_utilisateurs_*` | Utilisateurs : endpoints, gestion enrichie, matricule, suppression (retrait des groupes), jeux de données de QA |
 | `test_csv_*` | Import CSV : validation, formateurs, doublons, liens d'activation, reprise après création du formateur |
 | `test_factures_*` et `test_facturation_*` | Factures : modèle, calcul, HTML, PDF, service, émission (validation puis concurrence sur vraie base), endpoints ; facturation mensuelle depuis le registre de consommation |

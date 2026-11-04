@@ -36,7 +36,7 @@ class TestOrganismeService:
     # --- TESTS DU SERVICE DE CRÉATION ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_create_organisme_calls_crud(self, mock_crud_class, service, valid_org_dict):
+    def test_la_creation_appelle_la_couche_crud(self, mock_crud_class, service, valid_org_dict):
         """Vérifie que create_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -49,7 +49,7 @@ class TestOrganismeService:
         assert result["_id"] == "123"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_create_organisme_returns_created_org(self, mock_crud_class, service, valid_org_dict):
+    def test_la_creation_renvoie_l_organisme_cree(self, mock_crud_class, service, valid_org_dict):
         """Vérifie que la création de l'organisme renvoie l'organisme créé."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -64,7 +64,7 @@ class TestOrganismeService:
         mock_crud_instance.create_organisme.assert_called_once_with(valid_org_dict)
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_create_organisme_handles_crud_exception(self, mock_crud_class, service, valid_org_dict):
+    def test_la_creation_propage_les_exceptions_du_crud(self, mock_crud_class, service, valid_org_dict):
         """Vérifie que le service propage les exceptions du CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -77,7 +77,7 @@ class TestOrganismeService:
     # --- TESTS DU SERVICE DE LECTURE ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_get_organisme_calls_crud(self, mock_crud_class, service):
+    def test_la_lecture_appelle_la_couche_crud(self, mock_crud_class, service):
         """Vérifie que get_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -90,7 +90,7 @@ class TestOrganismeService:
         assert result["_id"] == "123"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_get_organisme_returns_none_when_not_found(self, mock_crud_class, service):
+    def test_la_lecture_d_un_organisme_inexistant_renvoie_none(self, mock_crud_class, service):
         """Vérifie que get_organisme renvoie None quand l'organisme n'existe pas."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -104,7 +104,7 @@ class TestOrganismeService:
     # --- TESTS DU SERVICE DE LISTE ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_list_organismes_calls_crud(self, mock_crud_class, service):
+    def test_la_liste_appelle_la_couche_crud(self, mock_crud_class, service):
         """Vérifie que list_organismes appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -120,7 +120,7 @@ class TestOrganismeService:
         assert len(result) == 2
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_list_organismes_returns_empty_list(self, mock_crud_class, service):
+    def test_le_service_renvoie_une_liste_vide_sans_organisme(self, mock_crud_class, service):
         """Vérifie que list_organismes renvoie une liste vide en l'absence d'organismes."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -134,7 +134,7 @@ class TestOrganismeService:
     # --- TESTS DU SERVICE DE MISE À JOUR ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_update_organisme_calls_crud(self, mock_crud_class, service):
+    def test_la_modification_appelle_la_couche_crud(self, mock_crud_class, service):
         """Vérifie que update_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -148,7 +148,7 @@ class TestOrganismeService:
         assert result["nom"] == "Updated"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_update_organisme_filters_none_values(self, mock_crud_class, service):
+    def test_la_modification_ignore_les_valeurs_none(self, mock_crud_class, service):
         """Vérifie que update_organisme filtre les valeurs None."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -164,7 +164,7 @@ class TestOrganismeService:
     # --- TESTS DU SERVICE DE SUPPRESSION ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_delete_organisme_calls_crud(self, mock_crud_class, service):
+    def test_la_suppression_appelle_la_couche_crud(self, mock_crud_class, service):
         """Vérifie que delete_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -182,7 +182,7 @@ class TestOrganismeService:
     # --- TESTS DE GESTION DES ERREURS ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_service_handles_crud_exception_on_list(self, mock_crud_class, service):
+    def test_la_liste_propage_les_exceptions_du_crud(self, mock_crud_class, service):
         """Vérifie que le service gère correctement les exceptions du CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -194,7 +194,7 @@ class TestOrganismeService:
 
     # --- TEST DU SINGLETON ---
 
-    def test_organisme_service_singleton_exists(self):
+    def test_l_instance_unique_du_service_existe(self):
         """Vérifie que l'instance singleton est bien créée."""
         assert organisme_service is not None
         assert isinstance(organisme_service, OrganismeService)

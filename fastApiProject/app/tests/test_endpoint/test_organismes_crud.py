@@ -9,7 +9,7 @@ from app.utils.id_utils import to_object_id
 
 
 @pytest.mark.organismes
-class TestOrganismeCRUD:
+class TestCrudDesOrganismes:
     """Tests du cycle de vie CRUD complet pour les Organismes."""
 
     @pytest.fixture
@@ -36,7 +36,7 @@ class TestOrganismeCRUD:
 
     # --- TESTS DE CRÉATION ---
 
-    def test_create_organisme_success(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
+    def test_le_superadmin_cree_un_organisme(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
         """Vérifie que le superadmin peut créer un nouvel organisme."""
         response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
 
@@ -59,7 +59,7 @@ class TestOrganismeCRUD:
             if pref:
                 doc_tracker.track("preference", pref["_id"])
 
-    def test_create_organisme_missing_field(self, client, valid_org_data, superadmin_headers):
+    def test_la_creation_sans_champ_obligatoire_est_refusee(self, client, valid_org_data, superadmin_headers):
         """Vérifie que la validation échoue quand des champs obligatoires sont manquants."""
         invalid_data = valid_org_data.copy()
         del invalid_data["nom"]
@@ -67,7 +67,7 @@ class TestOrganismeCRUD:
         response = client.post("/organismes/", json=invalid_data, headers=superadmin_headers)
         assert response.status_code in [422, 400]
 
-    def test_create_organisme_invalid_email(self, client, valid_org_data, superadmin_headers):
+    def test_la_creation_avec_un_email_de_contact_invalide_est_refusee(self, client, valid_org_data, superadmin_headers):
         """Vérifie que la validation échoue pour un email de contact invalide."""
         invalid_data = valid_org_data.copy()
         invalid_data["contact"] = "not-an-email"
@@ -75,17 +75,17 @@ class TestOrganismeCRUD:
         response = client.post("/organismes/", json=invalid_data, headers=superadmin_headers)
         assert response.status_code in [422, 400]
 
-    def test_create_organisme_forbidden_for_formateur(self, client, valid_org_data, formateur_headers):
+    def test_un_formateur_ne_peut_pas_creer_d_organisme(self, client, valid_org_data, formateur_headers):
         """Vérifie que les formateurs ne peuvent pas créer d'organismes."""
         response = client.post("/organismes/", json=valid_org_data, headers=formateur_headers)
         assert response.status_code in [403, 401]
 
-    def test_create_organisme_forbidden_for_unauthenticated(self, client, valid_org_data):
+    def test_un_visiteur_non_authentifie_ne_peut_pas_creer_d_organisme(self, client, valid_org_data):
         """Vérifie que les utilisateurs non authentifiés ne peuvent pas créer d'organismes."""
         response = client.post("/organismes/", json=valid_org_data)
         assert response.status_code in [403, 401]
 
-    def test_create_organisme_auto_creates_preferences(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
+    def test_la_creation_d_un_organisme_cree_ses_preferences_par_defaut(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
         """Vérifie que des préférences par défaut sont créées pour le nouvel organisme."""
         response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
         assert response.status_code in [200, 201]
@@ -107,7 +107,7 @@ class TestOrganismeCRUD:
             # Doit soit trouver des préférences, soit renvoyer un résultat vide (les deux sont valides)
             assert pref_response.status_code in [200, 404]
 
-    def test_create_organisme_with_invalid_admin_password_does_not_create_org(
+    def test_un_mot_de_passe_d_admin_invalide_ne_cree_pas_l_organisme(
         self,
         client,
         superadmin_headers,
@@ -149,7 +149,7 @@ class TestOrganismeCRUD:
 
     # --- TESTS DE LECTURE / LISTE ---
 
-    def test_list_organismes_success(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_le_superadmin_liste_les_organismes(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Vérifie que le superadmin peut lister tous les organismes."""
         # Crée d'abord un organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -170,19 +170,19 @@ class TestOrganismeCRUD:
         assert isinstance(data, list)
         assert len(data) >= 1
 
-    def test_list_organismes_empty(self, client, superadmin_headers):
+    def test_la_liste_est_vide_sans_organisme(self, client, superadmin_headers):
         """Vérifie que la liste renvoie un tableau vide en l'absence d'organismes."""
         response = client.get("/organismes/", headers=superadmin_headers)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
 
-    def test_list_organismes_forbidden_for_formateur(self, client, formateur_headers):
+    def test_un_formateur_ne_peut_pas_lister_les_organismes(self, client, formateur_headers):
         """Vérifie que les formateurs ne peuvent pas lister les organismes."""
         response = client.get("/organismes/", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
-    def test_get_organisme_by_id(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_le_superadmin_lit_un_organisme_par_son_identifiant(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Vérifie que le superadmin peut récupérer un organisme précis par son ID."""
         # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -205,7 +205,7 @@ class TestOrganismeCRUD:
         assert data.get("nom") == valid_org_data["nom"]
         assert data.get("contact") == valid_org_data["contact"]
 
-    def test_get_nonexistent_organisme(self, client, superadmin_headers):
+    def test_lire_un_organisme_inexistant_renvoie_404(self, client, superadmin_headers):
         """Vérifie le code 404 lors de la récupération d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.get(f"/organismes/{fake_id}", headers=superadmin_headers)
@@ -213,7 +213,7 @@ class TestOrganismeCRUD:
 
     # --- TESTS DE MISE À JOUR ---
 
-    def test_update_organisme_partial(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_partielle_d_un_organisme(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Vérifie la mise à jour partielle d'un organisme."""
         # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -243,7 +243,7 @@ class TestOrganismeCRUD:
         # Les autres champs doivent rester inchangés
         assert updated_org.get("adresse") == valid_org_data["adresse"]
 
-    def test_update_organisme_full(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_complete_d_un_organisme(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Vérifie la mise à jour complète d'un organisme."""
         # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -274,7 +274,7 @@ class TestOrganismeCRUD:
         for key, value in update_data.items():
             assert updated_org.get(key) == value
 
-    def test_update_organisme_invalid_email(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_avec_un_email_invalide_est_refusee(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Vérifie que la validation échoue pour un email invalide lors d'une mise à jour."""
         # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -298,7 +298,7 @@ class TestOrganismeCRUD:
         )
         assert response.status_code in [422, 400]
 
-    def test_update_nonexistent_organisme(self, client, superadmin_headers):
+    def test_modifier_un_organisme_inexistant_renvoie_404(self, client, superadmin_headers):
         """Vérifie le code 404 lors de la mise à jour d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.put(
@@ -308,7 +308,7 @@ class TestOrganismeCRUD:
         )
         assert response.status_code == 404
 
-    def test_update_organisme_forbidden_for_formateur(self, client, formateur_headers, valid_org_data, doc_tracker):
+    def test_un_formateur_ne_peut_pas_modifier_un_organisme(self, client, formateur_headers, valid_org_data, doc_tracker):
         """Vérifie que les formateurs ne peuvent pas mettre à jour les organismes."""
         # Créé d'abord en tant que superadmin
         fake_id = "000000000000000000000000"
@@ -322,7 +322,7 @@ class TestOrganismeCRUD:
 
     # --- TESTS DE SUPPRESSION ---
 
-    def test_delete_organisme_success(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_le_superadmin_supprime_un_organisme(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
         """Vérifie que le superadmin peut supprimer un organisme."""
         # Création de l'organisme
         create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
@@ -346,13 +346,13 @@ class TestOrganismeCRUD:
         get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
         assert get_response.status_code == 404
 
-    def test_delete_nonexistent_organisme(self, client, superadmin_headers):
+    def test_supprimer_un_organisme_inexistant_renvoie_404(self, client, superadmin_headers):
         """Vérifie le code 404 lors de la suppression d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.delete(f"/organismes/{fake_id}", headers=superadmin_headers)
         assert response.status_code == 404
 
-    def test_delete_organisme_forbidden_for_formateur(self, client, formateur_headers):
+    def test_un_formateur_ne_peut_pas_supprimer_un_organisme(self, client, formateur_headers):
         """Vérifie que les formateurs ne peuvent pas supprimer les organismes."""
         fake_id = "000000000000000000000000"
         response = client.delete(f"/organismes/{fake_id}", headers=formateur_headers)
@@ -360,20 +360,20 @@ class TestOrganismeCRUD:
 
     # --- TESTS DE GESTION DES ERREURS ---
 
-    def test_invalid_organisme_id_format(self, client, superadmin_headers):
+    def test_un_identifiant_d_organisme_mal_forme_est_refuse(self, client, superadmin_headers):
         """Vérifie la bonne gestion d'erreur pour un format d'ID invalide."""
         response = client.get("/organismes/invalid-id-format", headers=superadmin_headers)
         assert response.status_code in [404, 400]
 
-    def test_empty_json_body(self, client, superadmin_headers):
+    def test_un_corps_json_vide_est_refuse(self, client, superadmin_headers):
         """Vérifie la bonne gestion d'erreur pour un corps JSON vide."""
         response = client.post("/organismes/", json={}, headers=superadmin_headers)
         assert response.status_code in [422, 400]
 
     # --- TESTS INFOS LEGALES ---
 
-    def test_create_organisme_with_valid_legal_fields_normalized(self, client, superadmin_headers, doc_tracker, mongo_access):
-        """Test 1 : Création avec champs légaux valides, normalisation (espaces ôtés)."""
+    def test_la_creation_normalise_les_champs_legaux_valides(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Création avec champs légaux valides, normalisation (espaces ôtés)."""
         org_data = {
             "nom": f"Org_Legal_1_{id(self)}",
             "adresse": "1 Legal Street",
@@ -411,8 +411,8 @@ class TestOrganismeCRUD:
         assert get_data.get("bic") == "AGRIFRPP"
         assert get_data.get("pays") == "FR"
 
-    def test_create_organisme_without_legal_fields_defaults_to_fr(self, client, superadmin_headers, doc_tracker, mongo_access):
-        """Test 2 : Création sans champs légaux, pays défaut FR."""
+    def test_sans_champs_legaux_le_pays_par_defaut_est_la_france(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """Création sans champs légaux, pays défaut FR."""
         org_data = {
             "nom": f"Org_NoLegal_{id(self)}",
             "adresse": "2 NoLegal Street",
@@ -442,8 +442,8 @@ class TestOrganismeCRUD:
         assert get_data.get("siren") is None or get_data.get("siren") == ""
         assert get_data.get("iban") is None or get_data.get("iban") == ""
 
-    def test_create_organisme_with_invalid_siren_rejected(self, client, superadmin_headers):
-        """Test 3 : Création avec SIREN invalide, 422."""
+    def test_la_creation_avec_un_siren_invalide_est_refusee(self, client, superadmin_headers):
+        """Création avec SIREN invalide, 422."""
         org_data = {
             "nom": f"Org_BadSIREN_{id(self)}",
             "adresse": "3 BadSIREN Street",
@@ -457,8 +457,8 @@ class TestOrganismeCRUD:
         response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
         assert response.status_code == 422
 
-    def test_create_organisme_with_invalid_iban_rejected(self, client, superadmin_headers):
-        """Test 4 : Création avec IBAN invalide, 422."""
+    def test_la_creation_avec_un_iban_invalide_est_refusee(self, client, superadmin_headers):
+        """Création avec IBAN invalide, 422."""
         org_data = {
             "nom": f"Org_BadIBAN_{id(self)}",
             "adresse": "4 BadIBAN Street",
@@ -472,8 +472,8 @@ class TestOrganismeCRUD:
         response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
         assert response.status_code == 422
 
-    def test_update_organisme_preserves_legal_fields_on_other_update(self, client, superadmin_headers, doc_tracker, mongo_access):
-        """Test 5 : PUT modifier ville seul, champs légaux (siren, bic, pays) inchangés."""
+    def test_modifier_la_ville_conserve_les_champs_legaux(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """PUT modifier ville seul, champs légaux (siren, bic, pays) inchangés."""
         # Création avec siren, bic, pays="BE"
         org_data = {
             "nom": f"Org_Preserve_{id(self)}",
@@ -511,8 +511,8 @@ class TestOrganismeCRUD:
         assert get_data.get("bic") == "AGRIFRPP"
         assert get_data.get("pays") == "BE"
 
-    def test_update_organisme_adds_legal_fields(self, client, superadmin_headers, doc_tracker, mongo_access):
-        """Test 6 : PUT ajouter champs légaux (siren, iban, pays) sur organisme existant."""
+    def test_la_mise_a_jour_ajoute_les_champs_legaux_a_un_organisme_existant(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """PUT ajouter champs légaux (siren, iban, pays) sur organisme existant."""
         # Création sans champs légaux
         org_data = {
             "nom": f"Org_AddLegal_{id(self)}",
@@ -550,8 +550,8 @@ class TestOrganismeCRUD:
         assert get_data.get("iban") == "FR7630006000011234567890189"
         assert get_data.get("pays") == "FR"
 
-    def test_update_organisme_with_invalid_siren_rejected(self, client, superadmin_headers, doc_tracker, mongo_access):
-        """Test 8 : PUT avec SIREN invalide, 422."""
+    def test_la_mise_a_jour_avec_un_siren_invalide_est_refusee(self, client, superadmin_headers, doc_tracker, mongo_access):
+        """PUT avec SIREN invalide, 422."""
         # Création basique
         org_data = {
             "nom": f"Org_InvalidSIREN_{id(self)}",

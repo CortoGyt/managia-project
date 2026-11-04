@@ -31,7 +31,7 @@ class TestOrganismeAdminIntegration:
         doc_tracker.track("users", admin_id)
         return admin_id
 
-    def test_create_org_with_linked_admin(self, admin_user, doc_tracker):
+    def test_creer_un_organisme_en_liant_un_admin_existant(self, admin_user, doc_tracker):
         """Test de création d'un organisme puis de liaison à un admin existant dans un même flux."""
         org_data = {
             "nom": "Org With Linked Admin",
@@ -51,7 +51,7 @@ class TestOrganismeAdminIntegration:
         assert result["admin_ids"] == [admin_user]
         assert result["primary_admin_id"] == admin_user
 
-    def test_create_org_with_new_admin(self, doc_tracker):
+    def test_creer_un_organisme_avec_un_nouvel_admin(self, doc_tracker):
         """Test de création d'un organisme avec un nouvel admin créé à la volée."""
         org_data = {
             "nom": "Org With New Admin",
