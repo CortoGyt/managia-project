@@ -27,7 +27,7 @@ ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ORG_ID_STRING = str(ID_ORG_TEST)  # "69c2ab6efc63cb82d941e919"
 
 
-def test_phase3_revalidation_after_single_formateur_creation(authenticated_client, mongo_access, doc_tracker):
+def test_revalidation_apres_creation_d_un_formateur(authenticated_client, mongo_access, doc_tracker):
     """
     Retraitement CSV côté backend : succès partiel
 
@@ -46,12 +46,12 @@ def test_phase3_revalidation_after_single_formateur_creation(authenticated_clien
 
     # CSV de test avec 2 formateurs manquants
     csv_content = """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-ISEN-Phase3-01,MARTIN,Alice,alice.phase3@test.com,DUPONT,Jean,jean.dupont@test.com
-ISEN-Phase3-01,MARTIN,Alice,alice.phase3@test.com,BERNARD,Marie,marie.bernard@test.com
-ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com"""
+ISEN-Revalidation-01,MARTIN,Alice,alice.revalidation@test.com,DUPONT,Jean,jean.dupont@test.com
+ISEN-Revalidation-01,MARTIN,Alice,alice.revalidation@test.com,BERNARD,Marie,marie.bernard@test.com
+ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thomas@test.com"""
 
-    formateur1_email = "alice.phase3@test.com"
-    formateur2_email = "bob.phase3@test.com"
+    formateur1_email = "alice.revalidation@test.com"
+    formateur2_email = "bob.revalidation@test.com"
 
     # Nettoyage
     mongo_access.users_collection.delete_many(
@@ -139,7 +139,7 @@ ISEN-Phase3-02,DUBOIS,Bob,bob.phase3@test.com,THOMAS,Paul,paul.thomas@test.com""
     print("  Succès partiel vérifié - l'état de chargement afficherait le tableau mis à jour")
 
 
-def test_phase3_full_revalidation_success(authenticated_client, mongo_access, doc_tracker):
+def test_revalidation_complete_reussie(authenticated_client, mongo_access, doc_tracker):
     """
     Retraitement CSV côté backend : succès complet
 
@@ -156,9 +156,9 @@ def test_phase3_full_revalidation_success(authenticated_client, mongo_access, do
     """
 
     csv_content = """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-ISEN-Phase3-Complete,CLARK,Charlie,charlie.phase3.complete@test.com,SMITH,Frank,frank.smith@test.com"""
+ISEN-Revalidation-Complete,CLARK,Charlie,charlie.revalidation.complete@test.com,SMITH,Frank,frank.smith@test.com"""
 
-    formateur_email = "charlie.phase3.complete@test.com"
+    formateur_email = "charlie.revalidation.complete@test.com"
 
     # Nettoyage
     mongo_access.users_collection.delete_many(

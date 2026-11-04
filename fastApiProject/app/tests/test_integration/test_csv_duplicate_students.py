@@ -8,16 +8,7 @@ Vérifie que :
 import io
 from datetime import datetime, timezone
 
-import pytest
 from app.tests.conftest import ID_ORG_TEST, track_users_by_email
-
-
-@pytest.fixture
-def test_csv_with_formateur_and_students():
-    """CSV avec un formateur et deux élèves."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice@example.com
-TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
 
 
 def test_csv_duplicate_students_during_reimport(authenticated_client, mongo_access, doc_tracker):

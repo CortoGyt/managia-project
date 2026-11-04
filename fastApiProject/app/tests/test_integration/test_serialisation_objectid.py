@@ -242,16 +242,3 @@ class TestServiceBaseInheritance:
                 failures.append(f"{crud_class.__name__}: {type(e).__name__}: {e}")
 
         assert not failures, "Échecs d'héritage CRUD :\n" + "\n".join(failures)
-
-
-# ============================================================================
-# VÉRIFICATION RAPIDE (exécutable de manière autonome)
-# ============================================================================
-
-def test_phase2_quick_check():
-    """Vérification rapide de bon sens - peut s'exécuter sans base complète."""
-    print("\n[SUCCÈS] Suite de tests chargée")
-    print("   - Tests de sérialisation aller-retour des ObjectId prêts")
-    print("   - Vérification de non-régression sur les except nus prête")
-    print("   - Tests d'héritage de ServiceBase prêts")
-    assert True

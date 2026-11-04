@@ -1,9 +1,9 @@
 """
-Phase 3 : tests d'intégration des endpoints
-=============================================
+Contrats de l'API : tests d'intégration des endpoints
+=====================================================
 
-Vérifie que le refactoring de la Phase 1 (singleton MongoAccess, héritage
-ServiceBase) n'a pas cassé les contrats de l'API.
+Vérifie que le refactoring (singleton MongoAccess, héritage ServiceBase) n'a pas
+cassé les contrats de l'API.
 
 Axes : sérialisation des ObjectId, gestion des erreurs (400 vs 500) et codes
 de statut HTTP.
@@ -26,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 from app.utils.id_utils import to_object_id
 
 # =============================================================================
-# Phase 3.1 : ENDPOINTS DE GROUPES
+# ENDPOINTS DE GROUPES
 # =============================================================================
 
 class TestGroupEndpoints:
@@ -46,7 +46,7 @@ class TestGroupEndpoints:
         response = authenticated_client.post(
             "/groups/create",
             json={
-                "name": "Test Group Phase 3",
+                "name": "Test Group Contrats",
                 "organism_id": org_id_str
             }
         )
@@ -119,7 +119,7 @@ class TestGroupEndpoints:
 
 
 # =============================================================================
-# Phase 3.2 : ENDPOINTS DE SESSIONS
+# ENDPOINTS DE SESSIONS
 # =============================================================================
 
 class TestSessionEndpoints:
@@ -146,7 +146,7 @@ class TestSessionEndpoints:
         response = authenticated_client.post(
             "/sessions/create_session",
             json={
-                "session_name": "Test Session Phase 3",
+                "session_name": "Test Session Contrats",
                 "start_time": start.isoformat(),
                 "end_time": end.isoformat(),
                 "formateur_id": formateur_id,
@@ -241,7 +241,7 @@ class TestSessionEndpoints:
 
 
 # =============================================================================
-# Phase 3.3 : ENDPOINTS D'AUTHENTIFICATION
+# ENDPOINTS D'AUTHENTIFICATION
 # =============================================================================
 
 class TestAuthEndpoints:
@@ -292,7 +292,7 @@ class TestAuthEndpoints:
 
 
 # =============================================================================
-# Phase 3.4 : ENDPOINTS D'IMPORT CSV
+# ENDPOINTS D'IMPORT CSV
 # =============================================================================
 
 class TestCSVImportEndpoints:
@@ -340,7 +340,7 @@ class TestCSVImportEndpoints:
 
 
 # =============================================================================
-# Phase 3.5 : MIDDLEWARE DE PRÉFÉRENCES
+# MIDDLEWARE DE PRÉFÉRENCES
 # =============================================================================
 
 class TestPreferenceMiddleware:
@@ -374,7 +374,7 @@ class TestPreferenceMiddleware:
 
 
 # =============================================================================
-# Phase 3.6 : ENDPOINTS D'ORGANISMES
+# ENDPOINTS D'ORGANISMES
 # =============================================================================
 
 class TestOrganismeEndpoints:
@@ -418,27 +418,3 @@ class TestOrganismeEndpoints:
         """GET /organismes/invalid-objectid devrait renvoyer 400, pas 500."""
         response = authenticated_superadmin_client.get("/organismes/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
-
-
-# =============================================================================
-# RÉSUMÉ DE LA PHASE 3
-# =============================================================================
-
-"""
-Critères de réussite (Phase 3 terminée) :
-[OK] Les 20+ tests d'endpoints passent
-[OK] Zéro erreur 500 sur des entrées invalides (tout renvoie 400 ou 404 selon le cas)
-[OK] Tous les champs _id des réponses sont des chaînes, jamais des objets ObjectId
-[OK] Les réponses d'erreur contiennent des messages d'erreur pertinents
-[SUCCÈS] Codes de statut HTTP corrects (201 pour la création, 200 pour la lecture, 404 pour l'absence, etc.)
-
-Un échec en Phase 3 signifie :
-[ERREUR] La sérialisation des ObjectId est cassée quelque part dans la chaîne
-[ERREUR] La gestion des erreurs ne se propage pas correctement (InvalidId levée mais non capturée)
-[ERREUR] Un endpoint a contourné la validation ServiceBase._parse_id
-
-Prochaines étapes après la Phase 3 :
-- Phase 4 : tests de charge et référentiels de performance
-- Phase 5 : liste de contrôle de préparation à la production
-- Déploiement sur la branche de développement pour les tests d'intégration
-"""
