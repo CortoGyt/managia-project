@@ -2,10 +2,10 @@ import pytest
 
 
 @pytest.mark.comments
-class TestCommentCreation:
+class TestCreationDeCommentaires:
     """Tests de l'endpoint de création de commentaire avec des données de formulaire."""
 
-    def test_create_comment_success(self, client, login_tokens, sample_comment_data, doc_tracker):
+    def test_formateur_cree_un_commentaire(self, client, login_tokens, sample_comment_data, doc_tracker):
         """Test de création réussie d'un commentaire en tant que Formateur avec des clés françaises."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -23,7 +23,7 @@ class TestCommentCreation:
         comment_id = data.get("_id") or data.get("id")
         doc_tracker.track("commentaire", comment_id)
 
-    def test_create_comment_invalid_rating_boundaries(self, client, login_tokens):
+    def test_creation_refusee_si_la_note_est_hors_de_1_a_5(self, client, login_tokens):
         """Vérifie que les notes hors de l'intervalle 1-5 sont rejetées avec un code 422."""
         token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -41,7 +41,7 @@ class TestCommentCreation:
             )
             assert response.status_code == 422, f"La note {invalid_rating} aurait dû déclencher un code 422"
 
-    def test_create_comment_unauthorized(self, client):
+    def test_creation_refusee_sans_jeton(self, client):
         """Vérifie que les invités (sans jeton) reçoivent un code 401."""
         response = client.post(
             "/comments/",
@@ -51,10 +51,10 @@ class TestCommentCreation:
 
 
 @pytest.mark.comments
-class TestCommentRetrieval:
+class TestLectureDeCommentaires:
     """Tests de lecture des commentaires avec contrôle d'accès par rôle et cloisonnement."""
 
-    def test_get_all_comments_as_superadmin(self, client, login_tokens):
+    def test_superadmin_lit_tous_les_commentaires(self, client, login_tokens):
         """Vérifie que le SuperAdmin peut récupérer la liste complète des commentaires."""
         token = login_tokens["superadmin"]
         headers = {"Authorization": f"Bearer {token}"}
@@ -64,7 +64,7 @@ class TestCommentRetrieval:
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
-    def test_get_comments_scoped_for_formé_student(self, client, login_tokens, doc_tracker):
+    def test_forme_ne_lit_que_ses_propres_commentaires(self, client, login_tokens, doc_tracker):
         """Vérifie qu'un Formé (élève) ne voit que ses propres commentaires (cloisonnés par email)."""
         formé_token = login_tokens["student"]  # 'student' correspond à 'formé' dans le conftest
         headers = {"Authorization": f"Bearer {formé_token}"}
@@ -91,7 +91,7 @@ class TestCommentRetrieval:
             my_comment_ids.append(c.get("id") or c.get("_id"))
         assert comment_id in my_comment_ids, "Le Formé devrait voir son propre commentaire"
 
-    def test_get_comments_org_scoped_for_admin(self, client, login_tokens, doc_tracker):
+    def test_admin_ne_lit_que_les_commentaires_de_son_organisme(self, client, login_tokens, doc_tracker):
         """Vérifie qu'un Admin ne voit que les commentaires de son organisme."""
         admin_token = login_tokens["admin"]
         headers = {"Authorization": f"Bearer {admin_token}"}
@@ -117,7 +117,7 @@ class TestCommentRetrieval:
             assert "organism_id" in comment, "Tous les commentaires devraient inclure organism_id"
             # Vérifie l'absence de fuite entre organismes (nécessiterait une fixture pour comparer l'organism_id)
 
-    def test_get_comments_org_scoped_for_formateur(self, client, login_tokens, doc_tracker):
+    def test_formateur_ne_lit_que_les_commentaires_de_son_organisme(self, client, login_tokens, doc_tracker):
         """Vérifie qu'un Formateur ne voit que les commentaires de son organisme."""
         formateur_token = login_tokens["formateur"]
         headers = {"Authorization": f"Bearer {formateur_token}"}
@@ -144,10 +144,10 @@ class TestCommentRetrieval:
 
 
 @pytest.mark.comments
-class TestCommentDeletion:
+class TestSuppressionDeCommentaires:
     """Tests du cycle de suppression et du nettoyage."""
 
-    def test_delete_comment_lifecycle(self, client, login_tokens, doc_tracker):
+    def test_formateur_cree_puis_superadmin_supprime_un_commentaire(self, client, login_tokens, doc_tracker):
         """Garantit qu'un Formateur peut créer un commentaire et qu'un SuperAdmin peut le supprimer."""
         admin_token = login_tokens["superadmin"]
         trainer_token = login_tokens["formateur"]

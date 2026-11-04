@@ -6,10 +6,10 @@ from app.core.security import hash_password
 
 
 @pytest.mark.auth
-class TestLoginEndpoints:
+class TestConnexionEtDeconnexion:
     """Tests des endpoints /login, alignés sur le conftest localisé."""
 
-    def test_login_success_with_valid_credentials(self, client, superadmin_credentials):
+    def test_connexion_reussie_avec_des_identifiants_valides(self, client, superadmin_credentials):
         """Test de connexion réussie avec des identifiants valides (issus de la fixture localisée)."""
         response = client.post(
             "/auth/token",
@@ -23,7 +23,7 @@ class TestLoginEndpoints:
         assert "access_token" in data
         assert data["token_type"].lower() == "bearer"
 
-    def test_login_fails_with_invalid_password(self, client, superadmin_credentials):
+    def test_connexion_refusee_avec_un_mauvais_mot_de_passe(self, client, superadmin_credentials):
         """Test d'échec de connexion avec un mot de passe incorrect."""
         response = client.post(
             "/auth/token",
@@ -34,7 +34,7 @@ class TestLoginEndpoints:
         )
         assert response.status_code == 401
 
-    def test_login_fails_with_non_existent_user(self, client):
+    def test_connexion_refusee_pour_un_email_inexistant(self, client):
         """Test d'échec de connexion avec un email inexistant."""
         response = client.post(
             "/auth/token",
@@ -45,7 +45,7 @@ class TestLoginEndpoints:
         )
         assert response.status_code == 401
 
-    def test_login_fails_with_unconfigured_account(self, client, mongo_access, doc_tracker):
+    def test_connexion_refusee_pour_un_compte_non_configure(self, client, mongo_access, doc_tracker):
         """
         Test d'échec de connexion pour un compte utilisateur non configuré.
         CORRECTIF : utilise hash_password() pour éviter la ValueError 'Invalid Salt'.
@@ -69,7 +69,7 @@ class TestLoginEndpoints:
         response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 
-    def test_logout_clears_cookie(self, client, login_tokens):
+    def test_deconnexion_efface_le_cookie(self, client, login_tokens):
         """Test que l'endpoint de déconnexion efface l'authentification."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
@@ -86,7 +86,7 @@ class TestLoginEndpoints:
 
         assert response.status_code == 405
 
-    def test_protected_route_with_valid_token(self, client, login_tokens):
+    def test_route_protegee_accessible_avec_un_jeton_valide(self, client, login_tokens):
         """Test d'accès avec un jeton valide issu de la fixture de session."""
         token = login_tokens.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
@@ -94,7 +94,7 @@ class TestLoginEndpoints:
         assert response.status_code == 200
 
     @pytest.mark.performance
-    def test_multiple_login_attempts_rate_limited(self, client, enable_rate_limit_for_test):
+    def test_connexions_repetees_limitees_par_un_code_429(self, client, enable_rate_limit_for_test):
         """Vérifie que la limitation de débit déclenche un code 429.
 
         Nécessite la fixture enable_rate_limit_for_test pour surcharger le réglage
@@ -116,7 +116,7 @@ class TestLoginEndpoints:
 
         assert rate_limited
 
-    def test_login_case_insensitive_email(self, client, superadmin_credentials):
+    def test_connexion_insensible_a_la_casse_de_l_email(self, client, superadmin_credentials):
         """Test que la connexion par email est insensible à la casse."""
         upper_email = superadmin_credentials["email"].upper()
         response = client.post(

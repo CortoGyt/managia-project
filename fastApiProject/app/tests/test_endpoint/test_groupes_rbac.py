@@ -25,7 +25,7 @@ from app.tests.conftest import ID_ORG_TEST
 
 
 @pytest.mark.groups
-class TestGroupRBACWaveA:
+class TestDroitsSurLesGroupes:
     """Tests RBAC pour les endpoints de lecture de groupes."""
 
     @pytest.fixture
@@ -278,7 +278,7 @@ class TestGroupRBACWaveA:
     # SCÉNARIOS DE TEST (7 au total)
     # ========================================================================
 
-    def test_superadmin_sees_all_groups_in_get_all(self, client, login_tokens):
+    def test_superadmin_voit_tous_les_groupes(self, client, login_tokens):
         """
         SCÉNARIO 1 : le SuperAdmin appelle GET /groups/all
         → reçoit les groupes de TOUS les organismes (aucun filtrage)
@@ -296,7 +296,7 @@ class TestGroupRBACWaveA:
         # Vérifie qu'on obtient au moins le groupe de test pré-créé
         assert len(group_names) > 0, "Le SuperAdmin devrait voir au moins quelques groupes"
 
-    def test_admin_sees_only_own_org_groups(self, client, mongo_access, setup_multi_org_groups, doc_tracker):
+    def test_admin_ne_voit_que_les_groupes_de_son_organisme(self, client, mongo_access, setup_multi_org_groups, doc_tracker):
         """
         SCÉNARIO 2 : l'Admin appelle GET /groups/all sans paramètre organism_id
         → reçoit uniquement les groupes de son PROPRE organism_id
@@ -319,7 +319,7 @@ class TestGroupRBACWaveA:
         # Devrait inclure les groupes de son propre organisme (group-a-1-rbac-test, group-a-2-rbac-test)
         # et NE PAS inclure les groupes d'autres organismes (group-b-1-rbac-test, etc.)
 
-    def test_admin_silent_override_with_different_org(self, client, mongo_access, setup_multi_org_groups):
+    def test_admin_demandant_un_autre_organisme_garde_le_sien(self, client, mongo_access, setup_multi_org_groups):
         """
         SCÉNARIO 3 : l'Admin appelle GET /groups/all?organism_id={different_org_id}
         → l'org_id demandé est silencieusement écrasé, seuls les groupes de son PROPRE organisme sont renvoyés
@@ -361,7 +361,7 @@ class TestGroupRBACWaveA:
                 f"mais a reçu des groupes de l'organisme {returned_org_id} (org_b : {org_b_id!s})"
             )
 
-    def test_forme_sees_only_member_groups(self, client, mongo_access, setup_multi_org_groups):
+    def test_forme_lit_un_groupe_dont_il_est_membre(self, client, mongo_access, setup_multi_org_groups):
         """
         SCÉNARIO 4 : le Formé appelle GET /groups/{group_id} pour un groupe dont il EST membre
         → 200, groupe renvoyé
@@ -383,7 +383,7 @@ class TestGroupRBACWaveA:
         group = response.json()
         assert group["name"] == "group-a-1-rbac-test"
 
-    def test_forme_denied_non_member_group(self, client, mongo_access, setup_multi_org_groups):
+    def test_forme_refuse_pour_un_groupe_dont_il_n_est_pas_membre(self, client, mongo_access, setup_multi_org_groups):
         """
         SCÉNARIO 5 : le Formé appelle GET /groups/{group_id} pour un groupe dont il N'EST PAS membre
         → 404 (pas 403 : confirmer le code de statut exact)
@@ -406,7 +406,7 @@ class TestGroupRBACWaveA:
             f"obtenu {response.status_code} : {response.json()}"
         )
 
-    def test_admin_denied_cross_org_group(self, client, mongo_access, setup_multi_org_groups):
+    def test_admin_refuse_pour_un_groupe_d_un_autre_organisme(self, client, mongo_access, setup_multi_org_groups):
         """
         SCÉNARIO 6 : l'Admin appelle GET /groups/{group_id} pour un groupe d'un organisme DIFFÉRENT
         → 404
@@ -429,7 +429,7 @@ class TestGroupRBACWaveA:
             f"Attendu 404, obtenu {response.status_code} : {response.json()}"
         )
 
-    def test_forme_denied_members_endpoints(self, client, mongo_access, setup_multi_org_groups):
+    def test_forme_refuse_sur_les_endpoints_des_membres(self, client, mongo_access, setup_multi_org_groups):
         """
         SCÉNARIO 7 : le Formé appelle GET /groups/{group_id}/members et
         GET /groups/{group_id}/members/details → 403 (route réservée à l'encadrement)

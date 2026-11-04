@@ -6,10 +6,10 @@ from app.tests.conftest import ID_ORG_TEST
 
 
 @pytest.mark.users
-class TestUserLifecycle:
+class TestCycleDeVieDesUtilisateurs:
     """Tests complets pour la création des utilisateurs, le RBAC et le nettoyage."""
 
-    def test_create_user_success(self, client, login_tokens, doc_tracker):
+    def test_superadmin_cree_un_utilisateur(self, client, login_tokens, doc_tracker):
         """Test qu'un Superadmin peut créer un nouvel utilisateur."""
         # Debug : affiche login_tokens pour vérifier le bon mapping
         print("LOGIN TOKENS :", login_tokens)
@@ -36,7 +36,7 @@ class TestUserLifecycle:
         doc_tracker.track("users", user_id)
         assert data["email"] == unique_email
 
-    def test_rbac_restrictions(self, client, login_tokens):
+    def test_eleves_et_formateurs_ne_peuvent_pas_creer_d_utilisateur(self, client, login_tokens):
         """Vérifie que les Élèves et les Formateurs ne peuvent pas créer d'utilisateurs."""
         user_data = {"email": "illegal@example.com", "nom": "Test", "prenom": "User", "roles": ["Admin"]}
 
@@ -46,7 +46,7 @@ class TestUserLifecycle:
             # Attendu : Forbidden (403) ou Unauthorized (401)
             assert response.status_code in [400, 401, 403], f"Le rôle {role} ne devrait pas pouvoir créer d'utilisateurs"
 
-    def test_get_user_by_email(self, client, login_tokens, superadmin_credentials):
+    def test_lecture_d_un_utilisateur_par_email(self, client, login_tokens, superadmin_credentials):
         """Vérifie qu'on peut récupérer le profil d'un utilisateur précis."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         email = superadmin_credentials["email"]
@@ -55,7 +55,7 @@ class TestUserLifecycle:
         assert response.status_code == 200
         assert response.json()["email"] == email
 
-    def test_update_user_flow(self, client, login_tokens, doc_tracker):
+    def test_modification_des_roles_d_un_utilisateur(self, client, login_tokens, doc_tracker):
         """Test de mise à jour des rôles utilisateur sur un utilisateur de test isolé."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
@@ -81,7 +81,7 @@ class TestUserLifecycle:
         # Certaines API renvoient 204 No Content lors d'une mise à jour, d'autres 200 OK avec l'objet
         assert response.status_code in [200, 204]
 
-    def test_delete_user(self, client, login_tokens, doc_tracker):
+    def test_superadmin_cree_puis_supprime_un_utilisateur(self, client, login_tokens, doc_tracker):
         """Crée un utilisateur en tant que superadmin, puis le supprime."""
         # Debug : affiche login_tokens et vérifie la présence du jeton superadmin
         print("LOGIN TOKENS (delete_user) :", login_tokens)
@@ -116,7 +116,7 @@ class TestUserLifecycle:
         verify = client.get(f"/users/management/user/{unique_email}", headers=headers)
         assert verify.status_code == 404
 
-    def test_create_user_invalid_email(self, client, login_tokens):
+    def test_creation_refusee_si_l_email_est_invalide(self, client, login_tokens):
         """Test de la validation Pydantic sur le format d'email."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         bad_data = {"email": "not-an-email", "nom": "Test", "prenom": "User", "roles": ["Formé"]}
@@ -124,7 +124,7 @@ class TestUserLifecycle:
         response = client.post("/users/management/create", json=bad_data, headers=headers)
         assert response.status_code == 422
 
-    def test_create_superadmin_without_organisation(self, client, login_tokens, doc_tracker):
+    def test_creation_d_un_superadmin_sans_organisme(self, client, login_tokens, doc_tracker):
         """Les utilisateurs SuperAdmin doivent pouvoir être créés sans organisme."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         unique_email = f"superadmin_{int(datetime.now().timestamp())}@example.com"

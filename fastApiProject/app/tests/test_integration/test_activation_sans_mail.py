@@ -25,8 +25,8 @@ def _headers(email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-class TestActivationLinkWithoutMail:
-    def test_create_user_returns_activation_path_when_mail_disabled(
+class TestLienDActivationSansMail:
+    def test_creation_d_utilisateur_renvoie_le_lien_d_activation_si_mail_desactive(
         self, client, monkeypatch, db_user_factory, db_organisme_factory, doc_tracker
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
@@ -52,7 +52,7 @@ class TestActivationLinkWithoutMail:
             doc_tracker.track("users", created_id)
         assert response.json()["activation_path"].startswith(PREFIXE_LIEN)
 
-    def test_create_user_has_no_activation_path_when_mail_enabled(
+    def test_creation_d_utilisateur_sans_lien_d_activation_si_mail_active(
         self, client, monkeypatch, db_user_factory, db_organisme_factory, doc_tracker
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
@@ -78,7 +78,7 @@ class TestActivationLinkWithoutMail:
             doc_tracker.track("users", created_id)
         assert "activation_path" not in response.json()
 
-    def test_send_password_reset_returns_activation_path_when_mail_disabled(
+    def test_reinitialisation_renvoie_le_lien_d_activation_si_mail_desactive(
         self, client, monkeypatch, db_user_factory, db_organisme_factory
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
@@ -96,7 +96,7 @@ class TestActivationLinkWithoutMail:
         assert data["simulated"] is True
         assert data["activation_path"].startswith(PREFIXE_LIEN)
 
-    def test_send_password_reset_has_no_activation_path_when_mail_enabled(
+    def test_reinitialisation_sans_lien_d_activation_si_mail_active(
         self, client, monkeypatch, db_user_factory, db_organisme_factory
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
@@ -114,7 +114,7 @@ class TestActivationLinkWithoutMail:
         assert response.status_code == 200, response.text
         assert "activation_path" not in response.json()
 
-    def test_create_organisme_with_new_admin_returns_activation_path_when_mail_disabled(
+    def test_creation_d_organisme_avec_nouvel_admin_renvoie_le_lien_d_activation_si_mail_desactive(
         self, client, monkeypatch, db_user_factory, doc_tracker
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
