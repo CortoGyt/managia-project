@@ -1,20 +1,22 @@
 """
 Constantes et utilitaires de journalisation d'audit pour les opérations d'écriture critiques pour la conformité.
 
-Périmètre : les opérations d'écriture critiques pour la conformité, en six catégories
+Périmètre : les opérations d'écriture critiques pour la conformité, en huit catégories
 - Authentification : connexion réussie/échouée, déconnexion
 - Gestion des utilisateurs : création, mise à jour, suppression, réinitialisation du mot de passe
 - Gestion des organismes : création, mise à jour, suppression, administrateurs
 - Gestion des groupes : création, mise à jour, suppression, ajout et retrait d'un membre
 - Import CSV : traitement, confirmation
 - Opérations admin : bascule de modèle
+- Facturation : création, génération depuis la consommation, avoir, modification, émission, marquage payée, suppression
+- Réglages : réglages globaux, organisme émetteur des factures, réglages d'un organisme
 
 Hors périmètre :
 - Gestion des sessions et des templates (opérationnel, pas de la conformité)
 - Génération de contenu (pas des opérations d'écriture)
 - Commentaires (faible valeur)
 - Opérations de lecture, opérations de cache internes
-- Facturation, réglages de facturation, préférences de modèles par organisme, activation de compte
+- Préférences de modèles par organisme, création de modèle, activation de compte
   (écritures non tracées à ce jour)
 
 Motif : [AUDIT] {ACTION} | Acteur : {actor} | Cible : {target} | Organisme : {org_id} | Détails : {details} | Résultat : {result}
@@ -61,6 +63,20 @@ class AuditAction(str, Enum):
 
     # OPÉRATIONS ADMIN
     ADMIN_MODEL_TOGGLE = "ADMIN_MODEL_TOGGLE"
+
+    # FACTURATION
+    FACTURE_CREATE = "FACTURE_CREATE"
+    FACTURE_GENERATE = "FACTURE_GENERATE"
+    FACTURE_CREDIT_NOTE = "FACTURE_CREDIT_NOTE"
+    FACTURE_UPDATE = "FACTURE_UPDATE"
+    FACTURE_ISSUE = "FACTURE_ISSUE"
+    FACTURE_MARK_PAID = "FACTURE_MARK_PAID"
+    FACTURE_DELETE = "FACTURE_DELETE"
+
+    # RÉGLAGES
+    SETTINGS_UPDATE = "SETTINGS_UPDATE"
+    SETTINGS_BILLING_UPDATE = "SETTINGS_BILLING_UPDATE"
+    SETTINGS_ORG_UPDATE = "SETTINGS_ORG_UPDATE"
 
 
 class AuditResult(str, Enum):
@@ -130,3 +146,40 @@ def build_audit_log(
     parts.append(f"Résultat : {result.value}")
 
     return " | ".join(parts)
+
+
+def tracer_audit(
+    journal,
+    action: AuditAction,
+    acteur_email: str,
+    cible: str | None = None,
+    org_id: str | None = None,
+    details: dict[str, Any] | None = None,
+    erreur: Exception | None = None,
+) -> None:
+    """
+    Écrit une ligne d'audit dans le journal donné : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Args:
+        journal: logger du module appelant (la ligne garde ainsi le nom de son module)
+        action: valeur de l'énumération AuditAction
+        acteur_email: email de l'utilisateur qui agit
+        cible: cible de l'action (email, identifiant, nom) - optionnel
+        org_id: ID de l'organisme concerné - optionnel
+        details: dict de contexte supplémentaire
+        erreur: exception à l'origine d'un échec ; son absence signifie un succès
+    """
+    echec = erreur is not None
+    message = build_audit_log(
+        action=action,
+        actor_email=acteur_email,
+        target=cible,
+        org_id=org_id,
+        details=details,
+        result=AuditResult.FAILURE if echec else AuditResult.SUCCESS,
+        error_reason=str(erreur) if echec else None,
+    )
+    if echec:
+        journal.warning(message)
+    else:
+        journal.info(message)

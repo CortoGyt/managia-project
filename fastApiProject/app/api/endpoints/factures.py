@@ -1,4 +1,6 @@
 from app.api.dependencies import require_roles
+from app.core.audit import AuditAction, tracer_audit
+from app.core.logger import get_logger
 from app.models.facturation_consommation_model import GenererBrouillonsConsommation
 from app.models.facture_model import (
     OBJECT_ID_PATTERN,
@@ -19,6 +21,23 @@ ROLES_ECRITURE_FACTURATION = ("SuperAdmin",)
 router = APIRouter()
 facture_service = FactureService()
 facturation_consommation_service = FacturationConsommationService()
+logger = get_logger(__name__)
+
+
+def _tracer(action, current_user, cible=None, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    Aucun montant ni contenu de ligne n'est journalisé : identifiants, numéro, statut et organisme seulement.
+    """
+    tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
+
+
+def _id_de(facture: dict) -> str:
+    """Identifiant d'un document renvoyé par le service (clé _id ou id)."""
+    return str(facture.get("_id") or facture.get("id") or "")
 
 
 @router.post("/", response_model=FactureDisplay, status_code=201)
@@ -39,7 +58,19 @@ def create_facture_brouillon(
     ÉMETTEUR : emetteur_id est obligatoire (organisme au nom duquel la facture est émise).
     L'écriture est réservée au SuperAdmin : l'Admin est destinataire des factures.
     """
-    return facture_service.create_brouillon(facture_data, current_user)
+    try:
+        facture = facture_service.create_brouillon(facture_data, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_CREATE, current_user, None, facture_data.client_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.FACTURE_CREATE,
+        current_user,
+        _id_de(facture),
+        facture.get("client_id"),
+        {"type": facture.get("type"), "statut": facture.get("statut"), "emetteur_id": facture.get("emetteur_id")},
+    )
+    return facture
 
 
 @router.post("/consommation/generer", status_code=200)
@@ -61,7 +92,25 @@ def generer_brouillons_consommation(
 
     ERREURS : 400 (mois non terminé, ou organisme émetteur non défini).
     """
-    return facturation_consommation_service.generer_brouillons(demande.periode, current_user)
+    try:
+        compte_rendu = facturation_consommation_service.generer_brouillons(demande.periode, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_GENERATE, current_user, demande.periode, erreur=e)
+        raise
+    crees = compte_rendu.get("crees", [])
+    details = {
+        "crees": len(crees),
+        "deja_factures": len(compte_rendu.get("deja_factures", [])),
+        "ignores": len(compte_rendu.get("ignores", [])),
+    }
+    identifiants = []
+    for cree in crees:
+        if cree.get("facture_id"):
+            identifiants.append(str(cree["facture_id"]))
+    if identifiants:
+        details["factures_creees"] = ",".join(identifiants)
+    _tracer(AuditAction.FACTURE_GENERATE, current_user, demande.periode, details=details)
+    return compte_rendu
 
 
 @router.post("/{facture_id}/avoir", response_model=FactureDisplay, status_code=201)
@@ -80,7 +129,19 @@ def creer_avoir(
     ERREURS : 404 (facture d'origine introuvable), 409 (la facture d'origine
     n'est pas une facture émise ou payée).
     """
-    return facture_service.creer_avoir(facture_id, current_user)
+    try:
+        avoir = facture_service.creer_avoir(facture_id, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_CREDIT_NOTE, current_user, facture_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.FACTURE_CREDIT_NOTE,
+        current_user,
+        _id_de(avoir),
+        avoir.get("client_id"),
+        {"facture_origine_id": facture_id},
+    )
+    return avoir
 
 
 @router.post("/{facture_id}/emettre", response_model=FactureDisplay)
@@ -99,7 +160,19 @@ def emettre_facture(
     ERREURS : 404 (facture introuvable), 409 (la facture n'est plus un brouillon),
     503 (base de données sans transactions).
     """
-    return facture_service.emettre(facture_id, current_user)
+    try:
+        facture = facture_service.emettre(facture_id, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_ISSUE, current_user, facture_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.FACTURE_ISSUE,
+        current_user,
+        facture_id,
+        facture.get("client_id"),
+        {"type": facture.get("type"), "numero": facture.get("numero"), "statut": facture.get("statut")},
+    )
+    return facture
 
 
 @router.post("/{facture_id}/marquer-payee", response_model=FactureDisplay)
@@ -116,7 +189,19 @@ def marquer_facture_payee(
     ERREURS : 404 (facture introuvable), 409 (ce n'est pas une facture émise :
     un avoir, un brouillon, une facture déjà payée ou annulée).
     """
-    return facture_service.marquer_payee(facture_id, current_user)
+    try:
+        facture = facture_service.marquer_payee(facture_id, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_MARK_PAID, current_user, facture_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.FACTURE_MARK_PAID,
+        current_user,
+        facture_id,
+        facture.get("client_id"),
+        {"numero": facture.get("numero"), "statut": facture.get("statut")},
+    )
+    return facture
 
 
 @router.get("/", response_model=list[FactureDisplay])
@@ -190,7 +275,20 @@ def update_facture_brouillon(
     Si lignes est fourni, il remplace toutes les lignes et les totaux sont recalculés.
     Le statut, le numéro et les totaux ne sont pas modifiables.
     """
-    return facture_service.update_brouillon(facture_id, facture_update_data, current_user)
+    champs_envoyes = ",".join(facture_update_data.model_dump(exclude_unset=True).keys())
+    try:
+        facture = facture_service.update_brouillon(facture_id, facture_update_data, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_UPDATE, current_user, facture_id, details={"fields_changed": champs_envoyes}, erreur=e)
+        raise
+    _tracer(
+        AuditAction.FACTURE_UPDATE,
+        current_user,
+        facture_id,
+        facture.get("client_id"),
+        {"fields_changed": champs_envoyes},
+    )
+    return facture
 
 
 @router.delete("/{facture_id}", status_code=204)
@@ -199,5 +297,10 @@ def delete_facture_brouillon(
     current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """Supprime un brouillon (409 si la facture n'est plus un brouillon)."""
-    facture_service.delete_brouillon(facture_id, current_user)
+    try:
+        facture_service.delete_brouillon(facture_id, current_user)
+    except Exception as e:
+        _tracer(AuditAction.FACTURE_DELETE, current_user, facture_id, erreur=e)
+        raise
+    _tracer(AuditAction.FACTURE_DELETE, current_user, facture_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

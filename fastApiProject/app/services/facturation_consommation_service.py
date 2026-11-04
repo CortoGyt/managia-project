@@ -84,7 +84,6 @@ class FacturationConsommationService(ServiceBase):
         if organisme is None:
             raise ValidationException("Organisme émetteur introuvable")
         self.reglages_crud.modifier(ID_DOCUMENT_FACTURATION, {"emetteur_id": emetteur_id}, [], par)
-        logger.info(f"[FACTURATION] Organisme émetteur des factures de consommation défini par {par} : {emetteur_id}")
         return self.get_emetteur()
 
     # ------------------------------------------------------------------
@@ -148,10 +147,6 @@ class FacturationConsommationService(ServiceBase):
                 current_user,
                 compte_rendu,
             )
-        logger.info(
-            f"[FACTURATION] Période {periode} par {current_user.email} : {len(compte_rendu['crees'])} brouillon(s) créé(s), "
-            f"{len(compte_rendu['deja_factures'])} déjà facturé(s), {len(compte_rendu['ignores'])} ignoré(s)"
-        )
         return compte_rendu
 
     @staticmethod

@@ -1,4 +1,5 @@
 from app.api.dependencies import ensure_org_access, require_roles
+from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.facturation_consommation_model import ReglageFacturationUpdate
 from app.models.reglages_model import ReglagesGlobauxUpdate, ReglagesOrganismeUpdate
@@ -17,6 +18,16 @@ organismes = OrganismeService()
 facturation = FacturationConsommationService()
 
 
+def _tracer(action, utilisateur, cible=None, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    """
+    tracer_audit(logger, action, utilisateur.email, cible, org_id, details, erreur)
+
+
 @router.get("")
 async def lire_reglages_globaux(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
     """Réglages globaux de consommation (taux USD vers EUR, marge, plafonds par défaut)."""
@@ -29,7 +40,14 @@ async def modifier_reglages_globaux(
     utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
 ):
     """Modifie les réglages globaux. Seuls les champs envoyés changent."""
-    return service.update_globaux(modification, utilisateur.email)
+    valeurs = modification.model_dump(exclude_none=True)
+    try:
+        resultat = service.update_globaux(modification, utilisateur.email)
+    except Exception as e:
+        _tracer(AuditAction.SETTINGS_UPDATE, utilisateur, "globaux", details=valeurs, erreur=e)
+        raise
+    _tracer(AuditAction.SETTINGS_UPDATE, utilisateur, "globaux", details=valeurs)
+    return resultat
 
 
 @router.get("/facturation")
@@ -44,7 +62,13 @@ async def modifier_reglage_facturation(
     utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
 ):
     """Définit l'organisme émetteur des factures de consommation (l'organisme « plateforme »)."""
-    return facturation.definir_emetteur(modification.emetteur_id, utilisateur.email)
+    try:
+        resultat = facturation.definir_emetteur(modification.emetteur_id, utilisateur.email)
+    except Exception as e:
+        _tracer(AuditAction.SETTINGS_BILLING_UPDATE, utilisateur, "emetteur_id", modification.emetteur_id, erreur=e)
+        raise
+    _tracer(AuditAction.SETTINGS_BILLING_UPDATE, utilisateur, "emetteur_id", modification.emetteur_id)
+    return resultat
 
 
 @router.get("/organismes/{org_id}")
@@ -67,7 +91,13 @@ async def modifier_reglages_organisme(
     utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
 ):
     """Modifie les surcharges d'un organisme (champ à null = retour à la valeur globale)."""
-    service.update_surcharges(org_id, modification, utilisateur.email)
+    valeurs = modification.model_dump(exclude_unset=True)
+    try:
+        service.update_surcharges(org_id, modification, utilisateur.email)
+    except Exception as e:
+        _tracer(AuditAction.SETTINGS_ORG_UPDATE, utilisateur, org_id, org_id, valeurs, erreur=e)
+        raise
+    _tracer(AuditAction.SETTINGS_ORG_UPDATE, utilisateur, org_id, org_id, valeurs)
     return {
         "surcharges": service.get_surcharges(org_id),
         "effectifs": service.get_effectifs(org_id),

@@ -1,4 +1,3 @@
-from app.core.logger import get_logger
 from app.crud.reglages_crud import ReglagesCRUD
 from app.models.reglages_model import (
     ID_DOCUMENT_GLOBAL,
@@ -10,8 +9,6 @@ from app.models.reglages_model import (
 )
 from app.services.base import ServiceBase
 from fastapi import HTTPException, status
-
-logger = get_logger(__name__)
 
 CHAMPS_SURCHARGEABLES = ("marge_bp", "plafond_organisme_centimes", "plafond_utilisateur_centimes")
 
@@ -36,7 +33,6 @@ class ReglagesService(ServiceBase):
         a_definir = modification.model_dump(exclude_none=True)
         if a_definir:
             self.crud.modifier(ID_DOCUMENT_GLOBAL, a_definir, [], par)
-            logger.info(f"[REGLAGES] Réglages globaux modifiés par {par} : {a_definir}")
         return self.get_globaux()
 
     def get_surcharges(self, organism_id: str) -> dict:
@@ -61,10 +57,6 @@ class ReglagesService(ServiceBase):
                 a_definir[champ] = valeur
         if a_definir or a_retirer:
             self.crud.modifier(id_document_organisme(organism_id), a_definir, a_retirer, par)
-            logger.info(
-                f"[REGLAGES] Surcharges de l'organisme {organism_id} modifiées par {par} : "
-                f"définies {a_definir}, retirées {a_retirer}"
-            )
         return self.get_surcharges(organism_id)
 
     def get_effectifs(self, organism_id: str | None) -> ReglagesEffectifs:

@@ -1,5 +1,5 @@
 from app.api.dependencies import require_roles
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.services.group_service import GroupService
@@ -17,20 +17,7 @@ def _tracer(action, current_user, cible, org_id=None, details=None, erreur=None)
     Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
     que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
     """
-    echec = erreur is not None
-    message = build_audit_log(
-        action=action,
-        actor_email=current_user.email,
-        target=cible,
-        org_id=org_id,
-        details=details,
-        result=AuditResult.FAILURE if echec else AuditResult.SUCCESS,
-        error_reason=str(erreur) if echec else None,
-    )
-    if echec:
-        logger.warning(message)
-    else:
-        logger.info(message)
+    tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
 
 
 @router.post("/create", response_model=GroupDisplay, status_code=201)

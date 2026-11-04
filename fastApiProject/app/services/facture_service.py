@@ -240,7 +240,6 @@ class FactureService(ServiceBase):
             document.update(champs_supplementaires)
 
         cree = self.crud.create_brouillon(document)
-        logger.info(f"Brouillon de facture créé : {cree['_id']} par {current_user.email}")
         return self._serialize_doc(cree)
 
     def creer_avoir(self, facture_id: str, current_user: UserDisplay) -> dict:
@@ -292,9 +291,6 @@ class FactureService(ServiceBase):
         }
 
         cree = self.crud.create_brouillon(document)
-        logger.info(
-            f"Brouillon d'avoir créé : {cree['_id']} (origine {origine['_id']}) par {current_user.email}"
-        )
         return self._serialize_doc(cree)
 
     def get_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
@@ -453,7 +449,7 @@ class FactureService(ServiceBase):
 
         try:
             with self.client.start_session() as session:
-                numero = session.with_transaction(
+                session.with_transaction(
                     operation, write_concern=WriteConcern("majority")
                 )
         except ConfigurationError as erreur:
@@ -463,7 +459,6 @@ class FactureService(ServiceBase):
                 raise self._transactions_indisponibles(erreur) from erreur
             raise
 
-        logger.info(f"Document {numero} émis ({facture_id}) par {current_user.email}")
         self._archiver_apres_emission(facture_oid)
         return self._serialize_doc(self.crud.get_facture(facture_oid))
 
@@ -494,7 +489,6 @@ class FactureService(ServiceBase):
                 status.HTTP_409_CONFLICT,
             )
 
-        logger.info(f"Facture {facture.get('numero')} marquée payée ({facture_id}) par {current_user.email}")
         return self._serialize_doc(self.crud.get_facture(facture_oid))
 
     def _preparer_les_compteurs(self, type_document: str) -> None:
@@ -641,4 +635,3 @@ class FactureService(ServiceBase):
                 "Cette facture n'est plus un brouillon et ne peut plus être supprimée",
                 status.HTTP_409_CONFLICT,
             )
-        logger.info(f"Brouillon de facture supprimé : {facture_id} par {current_user.email}")
