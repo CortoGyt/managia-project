@@ -73,8 +73,8 @@ def _suivre_formes(mongo_access, doc_tracker, emails):
             doc_tracker.track("group", groupe["_id"])
 
 
-class TestCsvActivationLinks:
-    def test_import_returns_one_link_per_created_student_when_mail_disabled(
+class TestLiensDActivationDeLImportCsv:
+    def test_import_renvoie_un_lien_par_eleve_cree_si_mail_desactive(
         self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
@@ -103,7 +103,7 @@ class TestCsvActivationLinks:
             assert lien["activation_path"].startswith(PREFIXE_LIEN)
         assert sorted(emails_renvoyes) == sorted(emails)
 
-    def test_import_gives_no_link_for_existing_student(
+    def test_import_sans_lien_pour_un_eleve_existant(
         self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
@@ -140,7 +140,7 @@ class TestCsvActivationLinks:
             emails_renvoyes.append(lien["email"])
         assert emails_renvoyes == [nouveau]
 
-    def test_import_has_no_links_when_mail_enabled(
+    def test_import_sans_lien_si_mail_active(
         self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
@@ -164,7 +164,7 @@ class TestCsvActivationLinks:
         assert resultat["activation_links"] == []
         assert resultat["emails_sent"] == 1
 
-    def test_import_does_not_count_email_when_sending_fails(
+    def test_import_ne_compte_pas_le_mail_si_l_envoi_echoue(
         self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")

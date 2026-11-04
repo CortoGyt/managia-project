@@ -10,13 +10,13 @@ critères d'acceptation.
 import json
 
 
-class TestCSVErrorStructure:
+class TestStructureDesErreursDImportCsv:
     """
     Vérifie que l'import CSV avec des lignes invalides renvoie des objets
     CSVError avec field, error_message et row_context correctement renseignés.
     """
 
-    def test_csv_import_with_invalid_email_returns_structured_errors(
+    def test_email_invalide_renvoie_des_erreurs_structurees(
         self, authenticated_client, doc_tracker
     ):
         """
@@ -86,7 +86,7 @@ class TestCSVErrorStructure:
         print(f"[OK] L'erreur a un 'error_message' : {error['error_message']}")
         print(f"[OK] L'erreur a un 'row_context' : {error['row_context']}")
 
-    def test_csv_import_with_missing_group_returns_422(
+    def test_groupe_manquant_renvoie_422(
         self, authenticated_client, doc_tracker
     ):
         """
@@ -154,7 +154,7 @@ class TestCSVErrorStructure:
             f"'Groupe' attendu dans le chemin du champ, obtenu {error['field']}"
         )
 
-    def test_csv_import_response_model_structure(
+    def test_la_reponse_contient_tous_les_champs_attendus(
         self, authenticated_client, doc_tracker
     ):
         """

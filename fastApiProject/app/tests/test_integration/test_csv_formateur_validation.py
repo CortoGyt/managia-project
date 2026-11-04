@@ -18,13 +18,13 @@ from app.services.csv_service import CsvService
 from app.tests.conftest import ID_ORG_TEST, track_users_by_email
 
 
-class TestFormateursValidationInPreview:
+class TestValidationDesFormateursDansLApercu:
     """
     Vérifie que l'endpoint /process valide l'existence des formateurs et
     renvoie un rapport de validation détaillé si certains sont manquants.
     """
 
-    def test_process_with_all_formateurs_existing_returns_preview(
+    def test_traitement_avec_tous_les_formateurs_existants_renvoie_l_apercu(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
@@ -98,7 +98,7 @@ class TestFormateursValidationInPreview:
         assert len(resp_json.get("preview", [])) > 0, "L'aperçu devrait contenir des lignes"
         assert resp_json.get("formateurs_validation") is None, "Ne devrait pas avoir de rapport de validation quand tous les formateurs existent"
 
-    def test_process_with_missing_formateurs_returns_validation_report(
+    def test_traitement_avec_formateurs_manquants_renvoie_un_rapport_de_validation(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
@@ -198,7 +198,7 @@ class TestFormateursValidationInPreview:
         assert missing2_entry["affected_groups"][0]["groupe_name"] == "GroupB"
         assert missing2_entry["affected_groups"][0]["eleve_count"] == 1
 
-    def test_process_missing_formateurs_prevents_silent_eleve_drops(
+    def test_formateurs_manquants_empechent_la_perte_silencieuse_d_eleves(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
@@ -255,7 +255,7 @@ class TestFormateursValidationInPreview:
         # aussi), mais l'utilisateur a déjà été rejeté à /process, donc ce scénario ne devrait
         # pas se produire dans le flux normal.
 
-    def test_process_formateur_validation_multiple_groups_per_formateur(
+    def test_rapport_agrege_les_groupes_de_chaque_formateur(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
@@ -308,13 +308,13 @@ class TestFormateursValidationInPreview:
         assert groups[2]["groupe_name"] == "Group3" and groups[2]["eleve_count"] == 1
 
 
-class TestFormateursValidationReValidationFlow:
+class TestParcoursDeRevalidationDesFormateurs:
     """
     Vérifie que l'utilisateur peut ajouter les formateurs manquants et
     revalider le même CSV dans le même flux, sans réenvoyer le fichier.
     """
 
-    def test_add_formateur_then_revalidate_csv_succeeds(
+    def test_ajout_d_un_formateur_puis_revalidation_reussit(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
@@ -437,7 +437,7 @@ class TestFormateursValidationReValidationFlow:
         doc_tracker.track('users', eleve_check.get('_id'))
         print(f" Élève créé : {eleve_email}")
 
-    def test_single_formateur_missing_then_added_then_revalidate(
+    def test_un_formateur_manquant_puis_ajoute_puis_revalidation(
         self, authenticated_client, mongo_access, doc_tracker
     ):
         """
@@ -543,7 +543,7 @@ class TestFormateursValidationReValidationFlow:
         track_users_by_email(mongo_access, doc_tracker, [student1_email, student2_email, student3_email])
 
 
-class TestCrossOrgGroupCollisionRegression:
+class TestCollisionDeGroupesEntreOrganismes:
     """
     Test de non-régression pour la correction d'un bug : le filtre de requête
     de _upsert_group() dans le service CSV.
@@ -562,7 +562,7 @@ class TestCrossOrgGroupCollisionRegression:
     et qu'ils restent distincts et non corrompus après des imports CSV indépendants.
     """
 
-    def test_same_group_name_across_orgs_no_collision(
+    def test_meme_nom_de_groupe_dans_deux_organismes_sans_collision(
         self, mongo_access, doc_tracker
     ):
         """

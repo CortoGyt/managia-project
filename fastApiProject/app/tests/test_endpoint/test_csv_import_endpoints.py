@@ -4,7 +4,7 @@ import pytest
 
 
 @pytest.mark.csv
-class TestCSVImport:
+class TestEndpointsImportCsv:
     """Tests consolidés du traitement et de la confirmation des imports CSV."""
 
     # --- DONNÉES UTILITAIRES ---
@@ -13,7 +13,7 @@ class TestCSVImport:
         "Test Org,Group A,DUPONT,Jean,jean@test.com,MARTIN,Marie,marie@test.com"
     ).encode()
 
-    def test_csv_upload_and_preview_success(self, client, login_tokens):
+    def test_envoi_et_apercu_reussis_pour_un_superadmin(self, client, login_tokens):
         """Test du flux standard d'envoi de fichier pour un SuperAdmin."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         files = {"file": ("data.csv", BytesIO(self.VALID_CSV), "text/csv")}
@@ -24,7 +24,7 @@ class TestCSVImport:
         data = response.json()
         assert "preview" in data or "count" in data or "rows" in data
 
-    def test_csv_upload_validation_errors(self, client, login_tokens):
+    def test_envoi_refuse_avec_400_pour_un_fichier_invalide(self, client, login_tokens):
         """Test de différents cas d'échec lors de l'envoi de fichiers CSV."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
@@ -39,7 +39,7 @@ class TestCSVImport:
         res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
-    def test_csv_normalization_logic(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_les_espaces_et_la_casse_sont_normalises(self, client, login_tokens, mongo_access, doc_tracker):
         """Vérifie que l'API nettoie les données désordonnées (espaces et casse)."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 
@@ -71,7 +71,7 @@ class TestCSVImport:
         assert "jean@test.com" in data_str
         assert "dupont" in data_str
 
-    def test_confirm_import_requires_auth(self, client):
+    def test_confirmation_refusee_sans_jeton(self, client):
         """Vérifie la protection de l'endpoint. Corps vide (mais valide) : un 401 ici
         concerne donc sans ambiguïté l'authentification, et non la validation de la
         forme du corps de la requête."""
@@ -79,7 +79,7 @@ class TestCSVImport:
         assert response.status_code == 401
 
     @pytest.mark.performance
-    def test_csv_upload_size_limit(self, client, login_tokens):
+    def test_envoi_trop_volumineux_refuse_par_413_ou_400(self, client, login_tokens):
         """Vérifie la gestion de la limite de taille sans faire planter l'exécuteur de tests."""
         headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
 

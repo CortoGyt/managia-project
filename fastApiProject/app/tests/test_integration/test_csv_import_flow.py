@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from bson import ObjectId
 
 
-def test_csv_import_create_formateur_flow(client, mongo_access, headers_superadmin, doc_tracker):
+def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, headers_superadmin, doc_tracker):
     """
     Test d'intégration pour le flux d'import CSV où un formateur manquant est
     créé, puis l'import est relancé pour créer avec succès les élèves et le groupe.

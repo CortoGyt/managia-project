@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from app.tests.conftest import ID_ORG_TEST, track_users_by_email
 
 
-def test_csv_duplicate_students_during_reimport(authenticated_client, mongo_access, doc_tracker):
+def test_eleves_en_doublon_lors_d_une_reimportation(authenticated_client, mongo_access, doc_tracker):
     """
     Teste que la réimportation du même CSV avec des élèves en doublon
     signale des erreurs pour les élèves déjà existants.
@@ -155,7 +155,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     print("\n[SUCCÈS] Test de gestion des doublons terminé avec succès")
 
 
-def test_csv_duplicate_student_emails_in_single_import(authenticated_client, mongo_access, doc_tracker):
+def test_emails_d_eleves_en_doublon_dans_un_meme_import(authenticated_client, mongo_access, doc_tracker):
     """
     Teste qu'un CSV unique contenant des emails d'élèves en doublon est détecté et géré.
 
