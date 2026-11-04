@@ -34,12 +34,15 @@ def journal_audit(caplog):
 
 def _ligne(journal, action: str, cible: str | None = None) -> str:
     """Dernière ligne d'audit de l'action (et de la cible, si elle est donnée)."""
-    lignes = [
-        ligne for ligne in journal.text.splitlines()
-        if f"[AUDIT] {action}" in ligne and (cible is None or cible in ligne)
-    ]
-    assert lignes, f"Aucune trace {action} dans le journal :\n{journal.text}"
-    return lignes[-1]
+    trouvee = None
+    for ligne in journal.text.splitlines():
+        if f"[AUDIT] {action}" not in ligne:
+            continue
+        if cible is not None and cible not in ligne:
+            continue
+        trouvee = ligne
+    assert trouvee is not None, f"Aucune trace {action} dans le journal :\n{journal.text}"
+    return trouvee
 
 
 class TestOrganismeDansLesTraces:
