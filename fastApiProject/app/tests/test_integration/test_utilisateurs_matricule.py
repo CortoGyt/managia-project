@@ -12,7 +12,7 @@ from fastapi import status
 from pymongo.errors import DuplicateKeyError
 
 
-def test_new_user_creation_persists_matricule(client, mongo_access, headers_superadmin, doc_tracker):
+def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_access, headers_superadmin, doc_tracker):
     """
     Test : la création d'un nouvel utilisateur persiste le matricule sur le document.
 
@@ -80,7 +80,7 @@ def test_new_user_creation_persists_matricule(client, mongo_access, headers_supe
     print("\n[OK] TEST RÉUSSI : la création d'un nouvel utilisateur persiste le matricule sur le document")
 
 
-def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_superadmin, doc_tracker):
+def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, headers_superadmin, doc_tracker):
     """
     Test : l'index unique rejette une valeur de matricule en doublon.
 
@@ -166,7 +166,7 @@ def test_unique_index_rejects_duplicate_matricule(client, mongo_access, headers_
     print("\n[OK] TEST RÉUSSI : l'index unique rejette correctement le matricule en doublon")
 
 
-def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_superadmin, doc_tracker):
+def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_access, headers_superadmin, doc_tracker):
     """
     Test : un utilisateur historique sans champ matricule ne casse rien.
 
@@ -289,7 +289,7 @@ def test_legacy_user_without_matricule_no_break(client, mongo_access, headers_su
     print("\n[OK][OK][OK] TEST RÉUSSI : un utilisateur historique sans matricule ne casse ni UserDisplay ni les endpoints")
 
 
-def test_duplicate_matricule_returns_409_conflict(mongo_access, doc_tracker, monkeypatch):
+def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypatch):
     """
     Test : une DuplicateKeyError sur le matricule est capturée et convertie en 409 Conflict.
 

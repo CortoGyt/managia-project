@@ -7,10 +7,10 @@ ne respecte pas les exigences.
 
 
 
-class TestPasswordValidationErrors:
+class TestErreursDeValidationDuMotDePasse:
     """Teste que les messages d'erreur de validation du mot de passe sont correctement renvoyés."""
 
-    def test_finalize_signup_weak_password_no_uppercase(self, client):
+    def test_finalisation_refusee_sans_majuscule_dans_le_mot_de_passe(self, client):
         """
         Vérifie que finalize-signup renvoie une erreur de validation quand le mot de passe n'a pas de majuscule.
         """
@@ -30,7 +30,7 @@ class TestPasswordValidationErrors:
         assert "majuscule" in data["detail"].lower() or "uppercase" in data["detail"].lower(), \
             f"Le message d'erreur devrait mentionner l'exigence de majuscule : {data['detail']}"
 
-    def test_finalize_signup_weak_password_too_short(self, client):
+    def test_finalisation_refusee_si_le_mot_de_passe_est_trop_court(self, client):
         """
         Vérifie que finalize-signup renvoie une erreur de validation quand le mot de passe est trop court.
         """
@@ -49,7 +49,7 @@ class TestPasswordValidationErrors:
         assert "6" in data["detail"], \
             f"Le message d'erreur devrait mentionner le minimum de 6 caractères : {data['detail']}"
 
-    def test_finalize_signup_weak_password_no_digit(self, client):
+    def test_finalisation_refusee_sans_chiffre_dans_le_mot_de_passe(self, client):
         """
         Vérifie que finalize-signup renvoie une erreur de validation quand le mot de passe n'a pas de chiffre.
         """
@@ -68,7 +68,7 @@ class TestPasswordValidationErrors:
         assert "chiffre" in data["detail"].lower() or "digit" in data["detail"].lower(), \
             f"Le message d'erreur devrait mentionner l'exigence de chiffre : {data['detail']}"
 
-    def test_finalize_signup_valid_password_then_invalid_token(self, client):
+    def test_mot_de_passe_valide_puis_echec_sur_un_jeton_invalide(self, client):
         """
         Vérifie qu'un mot de passe valide passe la validation mais échoue à cause d'un jeton invalide.
         Ce test vérifie que la validation du mot de passe a lieu AVANT la validation du jeton.
@@ -92,7 +92,7 @@ class TestPasswordValidationErrors:
         assert "invalid" in error_lower or "expiré" in error_lower or "expired" in error_lower, \
             f"L'erreur devrait concerner le jeton, obtenu : {data['detail']}"
 
-    def test_finalize_signup_strong_password_format(self, client):
+    def test_mot_de_passe_bien_forme_passe_la_validation_puis_echoue_sur_le_jeton(self, client):
         """
         Vérifie qu'un mot de passe correctement formé passe la validation.
         """

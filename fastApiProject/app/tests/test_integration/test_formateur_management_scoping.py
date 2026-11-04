@@ -27,8 +27,8 @@ def _formateur_headers(email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-class TestFormateurManagementScoping:
-    def test_formateur_can_access_user_in_own_group(
+class TestPerimetreDeGestionDuFormateur:
+    def test_formateur_accede_a_un_utilisateur_de_son_groupe(
         self, client, db_user_factory, db_organisme_factory, db_group_factory
     ):
         org = db_organisme_factory(org_code="FMTSCOPE1")
@@ -50,7 +50,7 @@ class TestFormateurManagementScoping:
         )
         assert update_resp.status_code in (200, 204), update_resp.text
 
-    def test_formateur_cannot_access_user_in_different_group_same_org(
+    def test_formateur_n_accede_pas_a_un_utilisateur_d_un_autre_groupe_du_meme_organisme(
         self, client, db_user_factory, db_organisme_factory, db_group_factory
     ):
         org = db_organisme_factory(org_code="FMTSCOPE2")
@@ -81,7 +81,7 @@ class TestFormateurManagementScoping:
         delete_resp = client.delete(f"/users/management/delete/{other_group_formé['email']}", headers=headers)
         assert delete_resp.status_code == 403, delete_resp.text
 
-    def test_formateur_cannot_create_user_in_different_organism(
+    def test_formateur_ne_peut_pas_creer_d_utilisateur_dans_un_autre_organisme(
         self, client, db_user_factory, db_organisme_factory, doc_tracker
     ):
         own_org = db_organisme_factory(org_code="FMTSCOPE3A")
@@ -108,7 +108,7 @@ class TestFormateurManagementScoping:
             if created_id:
                 doc_tracker.track("users", created_id)
 
-    def test_formateur_can_still_create_user_in_own_organism(
+    def test_formateur_peut_creer_un_utilisateur_dans_son_organisme(
         self, client, db_user_factory, db_organisme_factory, doc_tracker
     ):
         org = db_organisme_factory(org_code="FMTSCOPE4")

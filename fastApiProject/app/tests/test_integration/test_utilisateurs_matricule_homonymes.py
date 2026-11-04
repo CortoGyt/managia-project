@@ -18,10 +18,10 @@ des matricules différents
 
 
 
-class TestFormateursEndpoint:
+class TestEndpointDesFormateurs:
     """GET /users/management/formaturs - Filtrage par rôle Formateur"""
 
-    def test_formaturs_both_users_appear_as_distinct_entries(
+    def test_formateurs_les_deux_homonymes_apparaissent_separement(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -67,7 +67,7 @@ class TestFormateursEndpoint:
         print(f"   ID utilisateur 1 : {user1_resp['id']}")
         print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
-    def test_formaturs_matricule_correctly_attributed_per_user(
+    def test_formateurs_chaque_matricule_est_attribue_au_bon_utilisateur(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -116,7 +116,7 @@ class TestFormateursEndpoint:
         print(f"   Utilisateur 1 ({user1_resp['email']}) : matricule={user1_resp['matricule']}")
         print(f"   Utilisateur 2 ({user2_resp['email']}) : matricule={user2_resp['matricule']}")
 
-    def test_formaturs_both_have_duplicate_name(
+    def test_formateurs_le_scenario_de_nom_en_doublon_est_present(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -165,10 +165,10 @@ class TestFormateursEndpoint:
         print(f"   Utilisateur 2 : {user2_resp['prenom']} {user2_resp['nom']}")
 
 
-class TestAccessibleUsersEndpoint:
+class TestEndpointDesUtilisateursAccessibles:
     """GET /users/management/accessible - Utilisateurs accessibles pour l'organisme/le groupe de l'utilisateur courant"""
 
-    def test_accessible_both_users_appear_as_distinct_entries(
+    def test_accessibles_les_deux_homonymes_apparaissent_separement(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -220,7 +220,7 @@ class TestAccessibleUsersEndpoint:
         print(f"   ID utilisateur 1 : {user1_resp['id']}")
         print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
-    def test_accessible_matricule_correctly_attributed_per_user(
+    def test_accessibles_chaque_matricule_est_attribue_au_bon_utilisateur(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -268,7 +268,7 @@ class TestAccessibleUsersEndpoint:
         print(f"   Utilisateur 1 ({user1_resp['email']}) : matricule={user1_resp['matricule']}")
         print(f"   Utilisateur 2 ({user2_resp['email']}) : matricule={user2_resp['matricule']}")
 
-    def test_accessible_backend_returns_both_distinctly_precondition_for_frontend_search(
+    def test_accessibles_le_back_renvoie_les_deux_homonymes_pour_la_recherche_du_front(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -313,10 +313,10 @@ class TestAccessibleUsersEndpoint:
         print(f"   Emails distincts : {emails}")
 
 
-class TestMatriculeDataIntegrity:
+class TestIntegriteDesMatricules:
     """Test explicite d'absence de collision de données - vérifie qu'aucune donnée n'est jamais perdue/fusionnée"""
 
-    def test_both_users_have_distinct_ids_despite_identical_names(
+    def test_les_homonymes_ont_des_identifiants_distincts(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -365,7 +365,7 @@ class TestMatriculeDataIntegrity:
         print(f"   ID utilisateur 1 : {user1_resp['id']}")
         print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
-    def test_matricule_never_null_missing_for_either_user(
+    def test_aucun_homonyme_n_a_un_matricule_nul_ou_absent(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """
@@ -416,7 +416,7 @@ class TestMatriculeDataIntegrity:
             print(f"   Matricule utilisateur 1 : {user1_resp['matricule']}")
             print(f"   Matricule utilisateur 2 : {user2_resp['matricule']}")
 
-    def test_matricule_never_swapped_between_users(
+    def test_les_matricules_ne_sont_pas_echanges_entre_homonymes(
         self, client, login_tokens, matricule_disambiguation_users
     ):
         """

@@ -12,10 +12,10 @@ from app.core.cache import cache
 
 
 @pytest.mark.preferences
-class TestPreferencesIntegration:
+class TestIntegrationDesPreferences:
     """Suite de tests pour les flux de travail d'intégration des préférences."""
 
-    def test_full_workflow(self, client, headers_superadmin, test_org_id, mongo_access):
+    def test_parcours_complet_creation_preferences_et_lecture(self, client, headers_superadmin, test_org_id, mongo_access):
         """Test du flux de travail complet : création d'un organisme, définition des préférences, utilisation d'un modèle."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
         selected_models = ["mistral-small", "gpt-4o-mini"]
@@ -40,7 +40,7 @@ class TestPreferencesIntegration:
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_cache_invalidation_on_update(self, client, headers_superadmin, test_org_id, mongo_access):
+    def test_le_cache_est_invalide_apres_une_mise_a_jour(self, client, headers_superadmin, test_org_id, mongo_access):
         """Teste que le cache est invalidé lors de la mise à jour des préférences."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
@@ -68,7 +68,7 @@ class TestPreferencesIntegration:
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-    def test_middleware_loads_preferences(self, test_org_id, mongo_access, doc_tracker):
+    def test_le_middleware_charge_les_preferences_de_l_organisme(self, test_org_id, mongo_access, doc_tracker):
         """Teste que le middleware charge les préférences dans le contexte de la requête."""
         # Création de la préférence pour l'organisme
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})

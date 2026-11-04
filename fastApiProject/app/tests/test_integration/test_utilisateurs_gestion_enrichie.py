@@ -5,7 +5,7 @@ Test de l'endpoint enrichi de gestion des utilisateurs avec les détails d'organ
 import json
 
 
-def test_enhanced_endpoint_returns_organism_and_group_fields(
+def test_l_endpoint_enrichi_renvoie_les_champs_organisme_et_groupe(
     authenticated_client, mongo_access, doc_tracker
 ):
     """
@@ -50,7 +50,7 @@ def test_enhanced_endpoint_returns_organism_and_group_fields(
         print(f"   Groupes : {first_user['group_names']}")
 
 
-def test_enhanced_endpoint_handles_null_organization_name(
+def test_l_endpoint_enrichi_gere_un_nom_d_organisme_nul(
     authenticated_client, mongo_access, doc_tracker
 ):
     """

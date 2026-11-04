@@ -305,13 +305,13 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
 
 
 @pytest.mark.prompts
-class TestPromptAccessControl:
+class TestControleDAccesAuxPrompts:
     """
     Tests complets du contrôle d'accès aux requêtes via check_resource_access().
     Vérifie le comportement SuperAdmin/Admin/Formateur/Formé sur GET /prompts/get/{id}.
     """
 
-    def test_owner_accesses_own_prompt_200(
+    def test_le_proprietaire_accede_a_son_prompt_200(
         self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
     ):
         """
@@ -342,7 +342,7 @@ class TestPromptAccessControl:
 
         print(f"[OK] Le propriétaire (Admin_A) accède à sa propre requête {prompt_a1_id} → 200")
 
-    def test_admin_accesses_prompt_from_same_org_200(
+    def test_l_admin_accede_au_prompt_de_son_organisme_200(
         self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
     ):
         """
@@ -378,7 +378,7 @@ class TestPromptAccessControl:
 
         print("[OK] L'Admin (Admin_A) accède à la requête d'un utilisateur du même organisme (Formateur_A) → 200")
 
-    def test_admin_accesses_prompt_from_different_org_403(
+    def test_l_admin_n_accede_pas_au_prompt_d_un_autre_organisme_403(
         self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
     ):
         """
@@ -412,7 +412,7 @@ class TestPromptAccessControl:
 
         print("[OK] L'Admin (Admin_A) tente d'accéder à la requête d'un utilisateur d'un autre organisme → 403")
 
-    def test_formateur_accesses_other_user_prompt_403(
+    def test_le_formateur_n_accede_pas_au_prompt_d_un_autre_utilisateur_403(
         self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
     ):
         """
@@ -446,7 +446,7 @@ class TestPromptAccessControl:
 
         print("[OK] Le Formateur (Formateur_A) tente d'accéder à la requête d'un autre utilisateur → 403")
 
-    def test_superadmin_accesses_any_prompt_200(
+    def test_le_superadmin_accede_a_n_importe_quel_prompt_200(
         self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
     ):
         """

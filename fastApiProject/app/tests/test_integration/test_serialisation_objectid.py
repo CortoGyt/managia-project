@@ -21,7 +21,7 @@ from app.services.user_service import UserService
 from bson import ObjectId
 
 
-class TestObjectIdRoundTrip:
+class TestAllerRetourDesObjectId:
     """
     Teste que les champs ObjectId sont sérialisés en chaînes dans les réponses de l'API.
 
@@ -32,7 +32,7 @@ class TestObjectIdRoundTrip:
     """
 
     @pytest.mark.asyncio
-    async def test_user_crud_objectid_serialization(self, client, db_user_factory):
+    async def test_l_id_d_un_utilisateur_est_une_chaine_dans_la_reponse_crud(self, client, db_user_factory):
         """Crée un utilisateur via le service, vérifie que _id est une chaîne dans la réponse CRUD."""
         # Création de l'utilisateur via la factory
         user_data = db_user_factory()
@@ -46,7 +46,7 @@ class TestObjectIdRoundTrip:
         assert not isinstance(user["_id"], ObjectId), "User._id ne devrait pas être une instance d'ObjectId"
 
     @pytest.mark.asyncio
-    async def test_group_api_objectid_serialization(self, authenticated_client, db_group_factory, org_id_str, doc_tracker):
+    async def test_l_id_d_un_groupe_est_une_chaine_dans_la_reponse_api(self, authenticated_client, db_group_factory, org_id_str, doc_tracker):
         """Crée un groupe via le service, vérifie que _id est une chaîne dans la réponse API."""
 
         group_service = GroupService()
@@ -70,7 +70,7 @@ class TestObjectIdRoundTrip:
         assert not isinstance(group_id, ObjectId), "Group._id ne devrait pas être une instance d'ObjectId"
 
     @pytest.mark.asyncio
-    async def test_session_api_objectid_serialization(self, authenticated_client, db_session_factory, org_id_str, mongo_access, doc_tracker):
+    async def test_les_id_d_une_session_sont_des_chaines_dans_la_reponse_api(self, authenticated_client, db_session_factory, org_id_str, mongo_access, doc_tracker):
         """Crée une session via le service, vérifie que _id et les IDs associés sont des chaînes."""
 
 
@@ -132,7 +132,7 @@ class TestObjectIdRoundTrip:
             assert isinstance(session_dict["organization_id"], str), \
                 f"Session.organization_id devrait être une chaîne, obtenu {type(session_dict['organization_id'])}"
 
-class TestServiceBaseInheritance:
+class TestHeritageDeServiceBase:
     """
     Teste que les 15 services héritent correctement de ServiceBase.
 
@@ -142,7 +142,7 @@ class TestServiceBaseInheritance:
     - super().__init__() est appelé (les attributs sont initialisés, pas None)
     """
 
-    def test_all_services_are_servicebase_subclasses(self):
+    def test_tous_les_services_heritent_de_servicebase(self):
         """Vérifie que les 15 services héritent de ServiceBase."""
 
         service_modules = [
@@ -180,7 +180,7 @@ class TestServiceBaseInheritance:
 
         assert not failures, "Échecs d'héritage de service :\n" + "\n".join(failures)
 
-    def test_all_services_initialize_super(self):
+    def test_tous_les_services_initialisent_la_classe_parente(self):
         """Vérifie que toutes les instances de service ont les attributs db et client initialisés."""
 
         # Services ne nécessitant pas d'injection de dépendances
@@ -215,7 +215,7 @@ class TestServiceBaseInheritance:
 
         assert not failures, "Échecs d'initialisation de service :\n" + "\n".join(failures)
 
-    def test_crud_classes_inherit_basecrud(self):
+    def test_toutes_les_classes_crud_heritent_de_basecrud(self):
         """Vérifie que toutes les classes CRUD héritent de BaseCRUD et appellent super().__init__()."""
 
         crud_classes = [

@@ -283,13 +283,13 @@ def setup_multi_org_images(mongo_access, doc_tracker):
 
 
 @pytest.mark.images
-class TestImageAccessControl:
+class TestControleDAccesALaSuppressionDImages:
     """
     Tests complets du contrôle d'accès aux images via check_resource_access() sur DELETE.
     Vérifie le comportement SuperAdmin/Admin/Formateur/Formé sur DELETE /images/delete-image/{image_id}.
     """
 
-    def test_owner_deletes_own_image_200(
+    def test_le_proprietaire_supprime_son_image_200(
         self, client, login_tokens, setup_multi_org_images, mongo_access, doc_tracker
     ):
         """
@@ -327,7 +327,7 @@ class TestImageAccessControl:
 
         print(f"[OK] Le propriétaire (Admin_A) supprime sa propre image {image_a1_id} → 200")
 
-    def test_admin_deletes_image_from_same_org_200(
+    def test_l_admin_supprime_l_image_de_son_organisme_200(
         self, client, login_tokens, setup_multi_org_images, mongo_access, doc_tracker
     ):
         """
@@ -365,7 +365,7 @@ class TestImageAccessControl:
 
         print("[OK] L'Admin (Admin_A) supprime l'image d'un utilisateur du même organisme (Formateur_A) → 200")
 
-    def test_admin_deletes_image_from_different_org_403(
+    def test_l_admin_ne_supprime_pas_l_image_d_un_autre_organisme_403(
         self, client, login_tokens, setup_multi_org_images, mongo_access, doc_tracker
     ):
         """
@@ -403,7 +403,7 @@ class TestImageAccessControl:
 
         print("[OK] L'Admin (Admin_A) tente de supprimer l'image d'un utilisateur d'un autre organisme → 403")
 
-    def test_formateur_deletes_other_user_image_403(
+    def test_le_formateur_ne_supprime_pas_l_image_d_un_autre_utilisateur_403(
         self, client, login_tokens, setup_multi_org_images, mongo_access, doc_tracker
     ):
         """
@@ -441,7 +441,7 @@ class TestImageAccessControl:
 
         print("[OK] Le Formateur (Formateur_A) tente de supprimer l'image d'un autre utilisateur → 403")
 
-    def test_superadmin_deletes_any_image_200(
+    def test_le_superadmin_supprime_n_importe_quelle_image_200(
         self, client, login_tokens, setup_multi_org_images, mongo_access, doc_tracker
     ):
         """
