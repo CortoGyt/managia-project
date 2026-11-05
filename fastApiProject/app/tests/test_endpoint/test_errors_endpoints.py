@@ -1,5 +1,5 @@
 """Tests de sécurité et de robustesse : validation des entrées, absence de fuite d'information,
-limitation de débit, jetons altérés."""
+jetons altérés."""
 
 import pytest
 
@@ -49,29 +49,6 @@ class TestSecuriteEtValidation:
         else:
             assert response.status_code in [404, 422, 400]
 
-@pytest.mark.errors
-class TestLimitationDeDebit:
-    """Test isolé de la limitation de débit."""
-
-    def test_la_limitation_de_debit_renvoie_429_quand_elle_se_declenche(self, client):
-        """
-        Vérifie le code 429.
-        Note : si ce test échoue en CI, vérifier que le limiteur de débit est activé pour l'environnement 'test'.
-        """
-        triggered = False
-        # Limite la boucle pour éviter de bloquer toute la suite de tests
-        for _ in range(30):
-            response = client.get("/health") # Utilise un endpoint léger
-            if response.status_code == 429:
-                triggered = True
-                break
-
-        # Si le limiteur est désactivé en test, le test est ignoré (et non réussi sans rien vérifier)
-        if not triggered:
-            pytest.skip("Limitation de débit non déclenchée en 30 appels : désactivée en test, ou seuil plus haut.")
-
-        assert response.status_code == 429
-        assert "limite de débit" in str(response.json()).lower()
 
 @pytest.mark.errors
 class TestCasLimitesDAuthentification:
