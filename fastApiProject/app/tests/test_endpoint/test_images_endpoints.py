@@ -93,8 +93,8 @@ class TestParcoursDesImages:
                     break
             assert has_path_field
 
-    def test_suppression_d_une_image_avec_un_identifiant_inconnu(self, client, login_tokens):
-        """Test de la logique de suppression d'image."""
+    def test_suppression_d_une_image_inexistante_renvoie_404(self, client, login_tokens):
+        """Supprimer une image qui n'existe pas renvoie 404."""
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
 
         # Utilise une chaîne d'ObjectId MongoDB syntaxiquement valide
@@ -102,8 +102,8 @@ class TestParcoursDesImages:
 
         response = client.delete(f"/images/delete-image/{fake_id}", headers=headers)
 
-        # 404 est acceptable si l'enregistrement n'existe pas ; 401/403 signalerait un échec d'authentification
-        assert response.status_code in [200, 204, 404]
+        # L'image n'existe pas : 404 (200 ou 204 seraient anormaux ; 401/403 signaleraient un échec d'authentification)
+        assert response.status_code == 404
 
     def test_galerie_d_images_refusee_sans_connexion(self, client):
         """Vérifie que les invités ne peuvent pas accéder à la galerie d'images."""
