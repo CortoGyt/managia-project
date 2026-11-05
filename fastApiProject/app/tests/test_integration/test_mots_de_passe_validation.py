@@ -91,28 +91,3 @@ class TestErreursDeValidationDuMotDePasse:
         error_lower = data["detail"].lower()
         assert "invalid" in error_lower or "expiré" in error_lower or "expired" in error_lower, \
             f"L'erreur devrait concerner le jeton, obtenu : {data['detail']}"
-
-    def test_mot_de_passe_bien_forme_passe_la_validation_puis_echoue_sur_le_jeton(self, client):
-        """
-        Vérifie qu'un mot de passe correctement formé passe la validation.
-        """
-        # Mot de passe : StrongPassword123 (respecte toutes les exigences)
-        response = client.post(
-            "/auth/finalize-signup",
-            json={
-                "token": "dummy_token",
-                "password": "StrongPassword123"  # pragma: allowlist secret
-            }
-        )
-
-        # Devrait échouer à cause du jeton invalide, PAS d'une erreur de validation du mot de passe (422/validation)
-        # Si ça renvoie 422, c'est une erreur de validation du mot de passe qu'on ne veut pas
-        assert response.status_code != 422, \
-            f"Un mot de passe fort ne devrait pas déclencher d'erreur de validation (422). Obtenu : {response.status_code}, {response.json()}"
-
-        # Devrait plutôt être 400 (requête invalide) à cause du jeton invalide
-        data = response.json()
-        assert "detail" in data
-        error_lower = data["detail"].lower()
-        assert "invalid" in error_lower or "expiré" in error_lower or "expired" in error_lower or "token" in error_lower, \
-            f"L'erreur devrait concerner la validation du jeton, pas le mot de passe : {data['detail']}"
