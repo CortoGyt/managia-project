@@ -35,7 +35,7 @@ class TestIndicateurPeutGererDuFormateur:
         # Le formateur n'est PAS membre du groupe : il ne le voit que via sa session.
         groupe = db_group_factory(organism_id=org["_id"], membres=[str(formé["_id"])])
         db_session_factory(
-            organism_id=org["_id"],
+            organization_id=str(org["_id"]),
             formateur_id=str(formateur["_id"]),
             group_id=str(groupe["_id"]),
         )

@@ -942,14 +942,13 @@ def db_group_factory(mongo_access, doc_tracker):
 @pytest.fixture
 def db_session_factory(mongo_access, doc_tracker):
     """Factory pour créer des sessions de test dans MongoDB, nettoyées automatiquement après le test."""
-    def _create_session(name=None, organism_id=None, **kwargs):
-        name = name or f"test-session-{ObjectId()}"
-        organism_id = organism_id or ID_ORG_TEST
+    def _create_session(session_name=None, organization_id=None, **kwargs):
+        session_name = session_name or f"test-session-{ObjectId()}"
+        organization_id = organization_id or str(ID_ORG_TEST)
 
         session_data = {
-            "name": name,
-            "organism_id": organism_id,
-            "is_active": True,
+            "session_name": session_name,
+            "organization_id": organization_id,
             "created_at": datetime.now(timezone.utc),
             **kwargs
         }
