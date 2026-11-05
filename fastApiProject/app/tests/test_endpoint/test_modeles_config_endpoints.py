@@ -6,7 +6,7 @@ Couverture :
 - POST /admin/models-config/toggle
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from app.api.dependencies import get_current_user
@@ -15,7 +15,7 @@ from app.api.dependencies import get_current_user
 from app.api.endpoints.admin import get_admin_service, router
 from app.core.exceptions import AppException, ValidationException
 from app.models.users_model import UserDisplay
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 
@@ -140,18 +140,29 @@ class TestLectureDeLaConfigurationDesModeles:
         finally:
             client.app.dependency_overrides.clear()
 
-    @patch('app.api.endpoints.admin.require_roles')
-    def test_acces_refuse_a_un_non_superadmin_a_la_lecture(self, mock_require_roles, client):
-        """Test d'accès non autorisé (utilisateur non SuperAdmin)"""
-        # Simule une erreur 403
-        def raise_403(*args, **kwargs):
-            raise HTTPException(status_code=403, detail="Accès refusé")
+    def test_acces_refuse_a_un_non_superadmin_a_la_lecture(self, client):
+        """Un Formateur reçoit 403 sur GET /admin/models-config et le service n'est pas appelé."""
+        formateur = UserDisplay(
+            _id="formateur_id",
+            email="formateur@test.com",
+            prenom="For",
+            nom="Mateur",
+            matricule="TEST-FORMATEUR-001",
+            roles=["Formateur"],
+            is_active=True,
+            is_configured=True
+        )
+        mock_service = MagicMock()
 
-        mock_require_roles.return_value = raise_403
+        client.app.dependency_overrides[get_current_user] = lambda: formateur
+        client.app.dependency_overrides[get_admin_service] = lambda: mock_service
 
-        # Depends ne se teste pas facilement de manière isolée : on vérifie donc
-        # que la route existe et que le décorateur approprié figure dans le code
-        assert router is not None
+        try:
+            response = client.get("/admin/models-config")
+            assert response.status_code == 403
+            mock_service.get_models_config.assert_not_called()
+        finally:
+            client.app.dependency_overrides.clear()
 
 
 class TestActivationDesModeles:
