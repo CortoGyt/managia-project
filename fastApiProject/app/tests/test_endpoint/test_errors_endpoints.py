@@ -66,11 +66,12 @@ class TestLimitationDeDebit:
                 triggered = True
                 break
 
-        # On ne fait pas forcément un 'assert True' ici, car certains exécuteurs de tests
-        # désactivent le middleware, mais il est utile de consigner si cela fonctionne.
-        if triggered:
-            assert response.status_code == 429
-            assert "limite de débit" in str(response.json()).lower()
+        # Si le limiteur est désactivé en test, le test est ignoré (et non réussi sans rien vérifier)
+        if not triggered:
+            pytest.skip("Limitation de débit non déclenchée en 30 appels : désactivée en test, ou seuil plus haut.")
+
+        assert response.status_code == 429
+        assert "limite de débit" in str(response.json()).lower()
 
 @pytest.mark.errors
 class TestCasLimitesDAuthentification:
