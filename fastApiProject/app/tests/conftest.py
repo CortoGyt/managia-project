@@ -402,10 +402,10 @@ def setup_test_users(mongo_access_session, wipe_test_database):
 
         # 2. Création des utilisateurs de test
         test_users = [
-            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"], "organization_id": None, "matricule": "TEST-SA-001"},
-            {"email": "test.admin@test.com", "roles": ["Admin"], "organization_id": ID_ORG_TEST, "matricule": "TEST-AD-001"},
-            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST, "matricule": "TEST-FO-001"},
-            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST, "organization_id": ID_ORG_TEST, "matricule": "TEST-FM-001"},
+            {"email": "test.superadmin@test.com", "roles": ["SuperAdmin"], "organism_id": None, "matricule": "TEST-SA-001"},
+            {"email": "test.admin@test.com", "roles": ["Admin"], "organism_id": ID_ORG_TEST, "matricule": "TEST-AD-001"},
+            {"email": "test.formateur@test.com", "roles": ["Formateur"], "group_id": ID_GROUPE_TEST, "organism_id": ID_ORG_TEST, "matricule": "TEST-FO-001"},
+            {"email": "test.forme@test.com", "roles": ["Formé"], "group_id": ID_GROUPE_TEST, "organism_id": ID_ORG_TEST, "matricule": "TEST-FM-001"},
         ]
 
         created_users = {}
@@ -419,7 +419,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
                 "prenom": user["roles"][0],  # Utiliser le rôle comme prénom pour une identification facile
                 "roles": user["roles"],
                 # Stocker organism_id en tant qu'ObjectId (None pour SuperAdmin, ID_ORG_TEST pour les autres)
-                "organism_id": user.get("organization_id"),
+                "organism_id": user.get("organism_id"),
                 "matricule": user.get("matricule"),  # Distinction par rôle à partir de test_users
                 "created_at": datetime.now(timezone.utc)
             }
@@ -902,7 +902,6 @@ def db_user_factory(mongo_access, doc_tracker):
             "is_active": True,
             "is_configured": True,
             "roles": roles,
-            "organization_id": ID_ORG_TEST,
             "matricule": matricule,
             "created_at": datetime.now(timezone.utc),
             **kwargs
