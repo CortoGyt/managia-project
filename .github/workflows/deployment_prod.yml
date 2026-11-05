@@ -24,6 +24,23 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
 
+      - name: Enregistrer la clé du serveur
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_HOST_KEY: ${{ secrets.EC2_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          case "$EC2_HOST_KEY" in
+            ssh-ed25519\ *) ;;
+            *)
+              echo "DÉPLOIEMENT ANNULÉ : le secret EC2_HOST_KEY est absent ou invalide (attendu : 'ssh-ed25519 AAAA...', la clé publique du serveur)."
+              exit 1
+              ;;
+          esac
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s %s\n' "$EC2_HOST" "$EC2_HOST_KEY" >> ~/.ssh/known_hosts
+
       - name: Build env file and deploy
         env:
           EDEN_API_KEY_PROD: ${{ secrets.EDEN_API_KEY }}
@@ -33,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
+          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
             cd ~/managia-project
             # Espace disque, contrôlé AVANT toute modification du serveur : on retire les images orphelines, puis on s'arrête
@@ -64,7 +81,7 @@ jobs:
             printf 'SECRET_KEY=%s\n' "$SECRET_KEY_PROD"
             printf 'SUPERADMIN_EMAIL=%s\n' "$SUPERADMIN_EMAIL_PROD"
             printf 'SUPERADMIN_PASSWORD=%s\n' "$SUPERADMIN_PASSWORD_PROD"
-          } | ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} \
+          } | ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.EC2_HOST }} \
             "cd ~/managia-project && \
              cp fastApiProject/.env fastApiProject/.env.bak && \
              sed -i '/^EDEN_API_KEY=/d;/^SECRET_KEY=/d;/^SUPERADMIN_EMAIL=/d;/^SUPERADMIN_PASSWORD=/d;/^APP_ENV=/d;/^NODE_ENV=/d;/^HTTPS_ENABLED=/d;/^ALLOWED_ORIGINS=/d' fastApiProject/.env && \
@@ -72,7 +89,7 @@ jobs:
              cat >> fastApiProject/.env && \
              chmod 600 fastApiProject/.env fastApiProject/.env.bak"
 
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
+          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.EC2_HOST }} << 'DEPLOY'
             set -e
             cd ~/managia-project
             grep -q '^EDEN_API_KEY=' fastApiProject/.env
@@ -84,7 +101,7 @@ jobs:
 
       - name: Verify deployment and services
         run: |
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} << 'VERIFY'
+          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.EC2_HOST }} << 'VERIFY'
             set -e
             cd ~/managia-project
             sleep 10
