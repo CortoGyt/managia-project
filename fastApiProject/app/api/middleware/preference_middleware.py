@@ -9,7 +9,7 @@ from app.crud.preferences_crud import preferences_crud
 from app.crud.users_crud import UserCRUD
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from jose import JWTError, jwt
+import jwt
 from starlette.middleware.base import BaseHTTPMiddleware
 
 logger = get_logger(__name__)
@@ -153,7 +153,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             if email:
                 logger.debug(f"  - Email depuis le JWT : {email}")
                 return email
-        except JWTError as e:
+        except jwt.PyJWTError as e:
             logger.warning(f"Échec du décodage du JWT : {str(e)[:50]}")
         except Exception as e:  # noqa: BLE001
             # INTENTIONNEL : dégradation gracieuse, repli sur None en cas d'échec d'analyse du JWT

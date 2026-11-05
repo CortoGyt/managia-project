@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.security import empreinte_mot_de_passe
 from app.services.auth_service import AuthService
 from fastapi import HTTPException
-from jose import jwt
+import jwt
 
 EMAIL = "nouveau@exemple.fr"
 MOT_DE_PASSE = "Solide2Passe!"

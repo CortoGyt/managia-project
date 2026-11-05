@@ -3,7 +3,7 @@ import hashlib
 import bcrypt
 from app.core.config import settings
 from fastapi import HTTPException
-from jose import JWTError, jwt
+import jwt
 from starlette import status
 
 credentials = HTTPException(
@@ -78,5 +78,5 @@ def verify_sessions_token(token: str) -> dict:
         if username is None or "session_name" not in payload:
             raise credentials_exception
         return payload
-    except JWTError:
+    except jwt.PyJWTError:
         raise credentials_exception

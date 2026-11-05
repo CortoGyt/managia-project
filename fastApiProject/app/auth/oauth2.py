@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from app.core.config import settings
 from app.core.security import empreinte_mot_de_passe
 from app.crud.users_crud import UserCRUD
-from jose import jwt
+import jwt
 
 user_crud = UserCRUD()
 

@@ -15,7 +15,7 @@ utilisateur aux endpoints de génération (texte, image, vidéo).
 
 from app.core.config import settings
 from fastapi import Request
-from jose import JWTError, jwt
+import jwt
 from slowapi.util import get_remote_address
 
 # Constantes de limitation de débit
@@ -46,7 +46,7 @@ def cle_utilisateur_ou_ip(request: Request) -> str:
             payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[settings.ALGORITHM])
             if payload.get("sub") and "session_name" not in payload:
                 return f"utilisateur:{payload['sub']}"
-        except JWTError:
+        except jwt.PyJWTError:
             pass
     return get_remote_address(request)
 

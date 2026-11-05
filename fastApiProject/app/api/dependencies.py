@@ -12,7 +12,7 @@ from app.services.budget_service import BudgetService, micro_euros_vers_euros
 from app.services.model_rights_resolver import resolve_model_rights
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+import jwt
 from pydantic import ValidationError
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)
@@ -126,7 +126,7 @@ async def get_current_user(
             logger.warning("Jeton d'activation ou de réinitialisation refusé comme jeton de connexion")
             raise credentials_exception
         token_data = TokenData(email=username)
-    except JWTError as e:
+    except jwt.PyJWTError as e:
         logger.warning(f"Jeton JWT invalide : {str(e)[:50]}")  # Tronqué pour la journalisation
         raise credentials_exception
 
