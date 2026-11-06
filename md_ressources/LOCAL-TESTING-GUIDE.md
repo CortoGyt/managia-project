@@ -1,6 +1,6 @@
-# Local Development & Testing Guide
+# Guide de développement et de test en local
 
-## Overview
+## Présentation
 
 Ce guide explique comment lancer et tester AI Education Suite en local.
 

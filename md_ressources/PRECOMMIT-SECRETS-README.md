@@ -12,6 +12,7 @@ Configuration du projet (AI-Education-Suite)
 **Frontend:** React/Next.js (Node.js, ESLint/TypeScript)
 **CI:** GitHub Actions (`.github/workflows/ci.yml` et autres)
 **Analyse des secrets:** `detect-secrets` v1.5.0 avec `.secrets.baseline`
+**Lint Python:** `ruff` v0.16.6 (hook `ruff-check` de `.pre-commit-config.yaml`, version épinglée : même résultat en local et en CI)
 **Environnements:**
   - Dev : venv `.mangiavenv`
   - Dépendances dev : `fastApiProject/requirements-dev.txt`
@@ -49,6 +50,7 @@ Configuration du projet (AI-Education-Suite)
    - Si detect-secrets signale des fichiers : examiner chacun d'eux (voir la Phase 2 ci-dessous).
    - Si trailing-whitespace/end-of-file-fixer échoue : les corrections sont appliquées automatiquement à la prochaine exécution.
    - Si check-yaml échoue : corriger la syntaxe YAML des fichiers signalés.
+   - Si ruff signale des alertes : corriger le code ; `python3 -m ruff check fastApiProject --fix` applique les corrections sûres (imports triés, `noqa` inutiles).
 
 ### Phase 2 : Gérer la baseline (approuver uniquement les faux positifs)
 Lorsque detect-secrets signale une chaîne de caractères :
@@ -104,6 +106,7 @@ Dépannage
 
 | Problème | Solution |
 |---------|----------|
+| ruff passe en local mais échoue en CI sur `EXE001` ou `EXE002` | Sous WSL, ruff ne contrôle pas les droits d'exécution des fichiers. Un fichier sans `#!` ne doit pas être exécutable (`git update-index --chmod=-x <fichier>`) ; un script avec `#!` doit l'être (`--chmod=+x`). |
 | Le hook local passe, la CI échoue | Incompatibilité de version Python (3.10 vs 3.11). Utiliser 3.11 dans le venv ou mettre la CI à jour vers 3.10. |
 | detect-secrets signale `error: reading baseline` | Supprimer `.secrets.baseline`, le régénérer avec `detect-secrets scan > .secrets.baseline`, puis refaire la baseline. |
 | Hook trop lent en CI | Ajouter un cache pour pip/pre-commit, ou exécuter uniquement sur les PR (pas à chaque commit). |
