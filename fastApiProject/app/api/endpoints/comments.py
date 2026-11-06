@@ -11,7 +11,7 @@ async def create_commentaire(
         titre: str = Form(...),
         rating: int = Form(...),
         contenu: str = Form(...),
-        current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
+        current_user=Security(require_roles("Admin", "Formateur", "Formé"))):
 
     # 1. Déclenche manuellement la validation Pydantic pour les données du formulaire
     # C'est ce qui lèvera l'erreur 422 pour une note à 0 ou 6

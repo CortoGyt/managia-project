@@ -51,6 +51,16 @@ class TestCreationDeCommentaires:
         )
         assert response.status_code == 401
 
+    def test_superadmin_ne_peut_pas_ecrire_de_commentaire(self, client, login_tokens):
+        """Le SuperAdmin n'a pas d'organisme : il lit et modère, l'écriture lui est refusée (403)."""
+        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        response = client.post(
+            "/comments/",
+            data={"titre": "Essai SuperAdmin", "rating": 5, "contenu": "Ne doit pas être créé"},
+            headers=headers
+        )
+        assert response.status_code == 403
+
 
 @pytest.mark.comments
 class TestLectureDeCommentaires:
@@ -114,10 +124,11 @@ class TestLectureDeCommentaires:
         comments = get_res.json()
         assert isinstance(comments, list)
 
-        # Vérifie que tous les commentaires renvoyés appartiennent à l'organisme de l'Admin
+        # Le commentaire créé est visible, et rien d'un autre organisme n'est renvoyé
+        organisme_admin = create_res.json()["organism_id"]
+        assert admin_comment_id in [c.get("id") or c.get("_id") for c in comments]
         for comment in comments:
-            assert "organism_id" in comment, "Tous les commentaires devraient inclure organism_id"
-            # Vérifie l'absence de fuite entre organismes (nécessiterait une fixture pour comparer l'organism_id)
+            assert comment["organism_id"] == organisme_admin
 
     def test_formateur_ne_lit_que_les_commentaires_de_son_organisme(self, client, login_tokens, doc_tracker):
         """Vérifie qu'un Formateur ne voit que les commentaires de son organisme."""
@@ -140,9 +151,11 @@ class TestLectureDeCommentaires:
         comments = get_res.json()
         assert isinstance(comments, list)
 
-        # Vérifie que tous les commentaires renvoyés appartiennent à l'organisme du Formateur
+        # Le commentaire créé est visible, et rien d'un autre organisme n'est renvoyé
+        organisme_formateur = create_res.json()["organism_id"]
+        assert formateur_comment_id in [c.get("id") or c.get("_id") for c in comments]
         for comment in comments:
-            assert "organism_id" in comment, "Tous les commentaires devraient inclure organism_id"
+            assert comment["organism_id"] == organisme_formateur
 
 
 @pytest.mark.comments

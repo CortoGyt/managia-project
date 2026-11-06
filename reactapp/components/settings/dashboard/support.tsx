@@ -20,7 +20,9 @@ const Support = () => {
     <div>
       <h1 className="text-2xl font-bold mb-4">Commentaires</h1>
       <div className="text-sm text-muted-foreground mb-4">
-        <NoticeUserForm onSuccess={handleCommentSubmitted} />
+        {!currentUser.roles?.includes("SuperAdmin") && (
+          <NoticeUserForm onSuccess={handleCommentSubmitted} />
+        )}
       </div>
       <div className="mt-4 p-2">
         <FetchComments refreshTrigger={refreshTrigger} />
