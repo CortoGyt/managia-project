@@ -4,7 +4,6 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-
 from app.core.exceptions import ExternalServiceException
 from app.services.prompt_service import PromptService
 

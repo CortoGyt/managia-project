@@ -627,7 +627,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
             self._upsert_group(groupe, org_id, group_user_ids, group_col, summary, session)
 
-        except Exception as e:
+        except Exception:
             # VOLONTAIRE : capture large pour le traitement d'un groupe par ligne
             # Un groupe en erreur ne doit pas interrompre tout le lot d'import
             logger.exception("Erreur inattendue lors du traitement du groupe '%s'", groupe)
@@ -730,7 +730,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 ))
                 return None
 
-        except Exception as e:
+        except Exception:
             # VOLONTAIRE : capture large pour la création d'un formé par ligne
             # Un formé en erreur ne doit pas interrompre tout le lot d'import
             logger.exception("Erreur lors de la création/récupération du formé %s pour le groupe %s", eleve_email, groupe)

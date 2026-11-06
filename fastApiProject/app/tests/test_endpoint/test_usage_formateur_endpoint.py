@@ -10,7 +10,6 @@ from app.models.consommation_model import (
     StatutCout,
     TypeConsommation,
 )
-
 from app.tests.conftest import ID_ORG_TEST
 
 ORG = str(ID_ORG_TEST)

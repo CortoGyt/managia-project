@@ -1,13 +1,12 @@
 """Tests d'intégration pour les méthodes du service d'assignation d'administrateur aux organismes."""
 
 import pytest
-from bson import ObjectId
-
 from app.core.security import hash_password
 from app.crud.users_crud import UserCRUD
 from app.models.admin_assignment_model import AdminAssignmentCreate
 from app.models.users_model import UserCreate
 from app.services.organisme_service import organisme_service
+from bson import ObjectId
 
 
 @pytest.mark.integration

@@ -1,6 +1,5 @@
-from fastapi import status
-
 from app.core.exceptions import AppException
+from fastapi import status
 
 MESSAGE_CONFIGURATION_INVALIDE = "Ce modèle est indisponible : configuration invalide"
 

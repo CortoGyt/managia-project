@@ -2,10 +2,10 @@
 
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from app.core.config import settings
 from app.core.rate_limit import cle_utilisateur_ou_ip
-import jwt
 from starlette.requests import Request
 
 IP = "203.0.113.7"

@@ -5,12 +5,11 @@ Vérifie que les champs prenom et nom sont correctement renvoyés et affichés.
 
 import uuid
 
-from bson import ObjectId
-
 from app.core.security import hash_password
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate
 from app.services.organisme_service import organisme_service
+from bson import ObjectId
 
 
 class TestAffichageDesNomsDAdmins:

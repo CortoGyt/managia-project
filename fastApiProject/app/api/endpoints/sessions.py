@@ -285,7 +285,7 @@ async def get_available_models(
         # Regroupe et renvoie
         return group_models_by_type(enriched_models)
 
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Erreur lors de la résolution des modèles disponibles")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

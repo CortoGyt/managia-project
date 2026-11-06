@@ -6,7 +6,6 @@ Teste la mise en cache Redis des modèles autorisés.
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from app.core.cache import cache
 
 

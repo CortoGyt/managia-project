@@ -1,7 +1,6 @@
 """Tests d'intégration pour l'assignation d'administrateur lors de la création d'un organisme."""
 
 import pytest
-
 from app.core.security import hash_password
 from app.crud.users_crud import UserCRUD
 from app.models.admin_assignment_model import AdminAssignmentCreate

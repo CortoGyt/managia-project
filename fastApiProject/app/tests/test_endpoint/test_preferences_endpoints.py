@@ -6,7 +6,6 @@ Teste les endpoints GET et PUT pour la gestion des préférences.
 from datetime import datetime, timezone
 
 import pytest
-
 from app.core.cache import cache
 
 

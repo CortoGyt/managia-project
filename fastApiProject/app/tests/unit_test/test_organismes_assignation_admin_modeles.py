@@ -1,13 +1,12 @@
 """Tests unitaires pour la validation du modèle d'assignation d'administrateur."""
 
 import pytest
-from bson import ObjectId
-
 from app.models.admin_assignment_model import (
     AdminAssignmentCreate,
     AdminAssignmentLink,
     AdminAssignmentNone,
 )
+from bson import ObjectId
 
 
 class TestModelesDAssignationDAdmin:

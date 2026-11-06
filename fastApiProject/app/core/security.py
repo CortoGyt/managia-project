@@ -1,9 +1,9 @@
 import hashlib
 
 import bcrypt
+import jwt
 from app.core.config import settings
 from fastapi import HTTPException
-import jwt
 from starlette import status
 
 credentials = HTTPException(

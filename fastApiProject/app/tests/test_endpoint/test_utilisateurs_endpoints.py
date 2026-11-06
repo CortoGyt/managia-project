@@ -4,7 +4,6 @@ suppression, validation de l'email, SuperAdmin sans organisme."""
 from datetime import datetime
 
 import pytest
-
 from app.tests.conftest import ID_ORG_TEST
 
 

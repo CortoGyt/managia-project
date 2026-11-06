@@ -9,13 +9,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from bson import ObjectId
-from fastapi import HTTPException
-
 from app.models.session_model import SessionCreate
 from app.models.session_template_model import CloneSessionTemplateRequest
 from app.services.session_service import SessionService
 from app.services.session_template_service import SessionTemplateService
+from bson import ObjectId
+from fastapi import HTTPException
 
 ORG_A = str(ObjectId())
 ORG_B = str(ObjectId())

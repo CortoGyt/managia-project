@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+import jwt
 from app.connector.connectorBDD import MongoAccess
 from app.core.config import settings
 from app.core.exceptions import ResourceNotFoundException
@@ -12,7 +13,6 @@ from app.services.budget_service import BudgetService, micro_euros_vers_euros
 from app.services.model_rights_resolver import resolve_model_rights
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
-import jwt
 from pydantic import ValidationError
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)

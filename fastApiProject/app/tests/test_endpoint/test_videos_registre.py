@@ -10,9 +10,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from app.api.endpoints.video import video_service
-from bson import ObjectId
-
 from app.tests.conftest import ID_ORG_TEST
+from bson import ObjectId
 
 ORG = str(ID_ORG_TEST)
 EMAIL_ADMIN = "test.admin@test.com"

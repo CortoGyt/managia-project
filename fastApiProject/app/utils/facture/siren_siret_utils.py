@@ -5,15 +5,13 @@ def _luhn_valide(chiffres: str) -> bool:
     """Vérifie la clé de Luhn : on double un chiffre sur deux en partant de la droite
     (le dernier chiffre n'est pas doublé)."""
     somme = 0
-    position_depuis_droite = 0
-    for caractere in reversed(chiffres):
+    for position_depuis_droite, caractere in enumerate(reversed(chiffres)):
         chiffre = int(caractere)
         if position_depuis_droite % 2 == 1:
             chiffre *= 2
             if chiffre > 9:
                 chiffre -= 9
         somme += chiffre
-        position_depuis_droite += 1
     return somme % 10 == 0
 
 

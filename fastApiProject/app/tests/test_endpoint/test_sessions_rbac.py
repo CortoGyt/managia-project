@@ -4,9 +4,8 @@ SuperAdmin, l'Admin et le Formateur."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from bson import ObjectId
-
 from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
+from bson import ObjectId
 
 
 @pytest.mark.sessions
@@ -75,7 +74,6 @@ class TestRespectDesDroitsSurLesSessions:
         # Utilise un faux ID d'organisme qui n'est pas celui de l'admin
         fake_other_org_id = str(ObjectId())
 
-        superadmin_headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
         formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
 
@@ -118,7 +116,6 @@ class TestRespectDesDroitsSurLesSessions:
         # Utilise un faux ID d'organisme qui n'est pas celui de l'admin
         fake_other_org_id = str(ObjectId())
 
-        superadmin_headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
         formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
         formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
 

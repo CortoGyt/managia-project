@@ -17,10 +17,9 @@ Schéma : reprend la structure de test_videos_controle_acces.py avec une
 from datetime import datetime, timezone
 
 import pytest
-from bson import ObjectId
-
 from app.core.security import hash_password
 from app.tests.conftest import ID_ORG_TEST
+from bson import ObjectId
 
 
 @pytest.fixture

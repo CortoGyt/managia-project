@@ -285,7 +285,7 @@ def _initialize_mongodb_replica_set(mongo_client):
 
         logger.warning("[WARNING] Le replica set peut ne pas être entièrement prêt, mais on continue quand même")
         return True
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.error(f"[FAIL] Échec de l'initialisation du replica set : {type(e).__name__}: {e}")
         logger.error("  Les transactions NE fonctionneront PAS dans les tests !")
         if os.getenv("REQUIRE_TRANSACTIONS") == "1":

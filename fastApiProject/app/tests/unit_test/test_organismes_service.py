@@ -5,7 +5,6 @@ Tests unitaires pour la couche de logique métier d'OrganismeService.
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from app.models.organismes_model import OrganismeUpdate
 from app.services.organisme_service import (
     OrganismeService,

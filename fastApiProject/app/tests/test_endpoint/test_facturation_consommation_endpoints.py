@@ -10,9 +10,8 @@ from app.models.consommation_model import (
     StatutCout,
     TypeConsommation,
 )
-from bson import ObjectId
-
 from app.tests.conftest import ID_ORG_TEST
+from bson import ObjectId
 
 ORG = str(ID_ORG_TEST)
 EMAIL = "test.facturation.conso@test.com"

@@ -83,7 +83,7 @@ class ConsommationService(ServiceBase):
             ligne = LigneConsommation(**document).model_dump()
             enregistree, _ = self.crud.ajouter(ligne)
             return enregistree
-        except Exception as e:  # INTENTIONNEL : le registre ne doit jamais faire échouer la requête déjà payée
+        except Exception as e:  # INTENTIONNEL : le registre ne doit jamais faire échouer la requête déjà payée  # noqa: BLE001
             logger.critical(
                 f"[CONSOMMATION] Ligne non écrite, à rejouer à la main : {document} "
                 f"({type(e).__name__} : {e})"

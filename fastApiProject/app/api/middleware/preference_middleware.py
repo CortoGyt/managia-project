@@ -1,6 +1,7 @@
 import re
 from typing import ClassVar
 
+import jwt
 from app.api.dependencies import get_user_roles_from_email
 from app.core.config import settings
 from app.core.logger import get_logger
@@ -9,7 +10,6 @@ from app.crud.preferences_crud import preferences_crud
 from app.crud.users_crud import UserCRUD
 from fastapi import Request
 from fastapi.responses import JSONResponse
-import jwt
 from starlette.middleware.base import BaseHTTPMiddleware
 
 logger = get_logger(__name__)

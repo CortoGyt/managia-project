@@ -6,7 +6,6 @@ import httpx
 from app.core.exceptions import ExternalServiceException
 from app.core.logger import get_logger
 
-
 logger = get_logger(__name__)
 
 

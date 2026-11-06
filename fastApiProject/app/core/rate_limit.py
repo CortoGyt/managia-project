@@ -13,9 +13,9 @@ Par défaut la clé de limitation est l'adresse IP ; cle_utilisateur_ou_ip donne
 utilisateur aux endpoints de génération (texte, image, vidéo).
 """
 
+import jwt
 from app.core.config import settings
 from fastapi import Request
-import jwt
 from slowapi.util import get_remote_address
 
 # Constantes de limitation de débit

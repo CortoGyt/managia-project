@@ -157,13 +157,16 @@ class InfosLegalesOrganisme(BaseModel):
 
     @model_validator(mode="after")
     def verifier_coherence(self):
-        if self.siren and self.siret:
-            if not self.siret.startswith(self.siren):
-                raise ValueError("Le SIRET doit commencer par le SIREN")
+        if self.siren and self.siret and not self.siret.startswith(self.siren):
+            raise ValueError("Le SIRET doit commencer par le SIREN")
 
-        if self.siren and self.tva_intracom:
-            # Un numéro de TVA français est : FR + clé à 2 caractères + SIREN
-            if self.tva_intracom.startswith("FR") and len(self.tva_intracom) == 13:
-                if self.tva_intracom[4:] != self.siren:
-                    raise ValueError("Le numéro de TVA français doit se terminer par le SIREN")
+        # Un numéro de TVA français est : FR + clé à 2 caractères + SIREN
+        if (
+            self.siren
+            and self.tva_intracom
+            and self.tva_intracom.startswith("FR")
+            and len(self.tva_intracom) == 13
+            and self.tva_intracom[4:] != self.siren
+        ):
+            raise ValueError("Le numéro de TVA français doit se terminer par le SIREN")
         return self

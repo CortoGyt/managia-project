@@ -6,9 +6,8 @@ Les fixtures communes (en-têtes par rôle, usines d'utilisateurs, de groupes et
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from bson import ObjectId
-
 from app.core.security import hash_password
+from bson import ObjectId
 
 # Redéfinir les constantes pour l'indépendance des tests d'intégration
 ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')

@@ -6,9 +6,8 @@ Teste le flux complet : création d'une session avec des modèles -> récupérat
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from bson import ObjectId
-
 from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
+from bson import ObjectId
 
 
 def _convert_to_objectid(doc_id):

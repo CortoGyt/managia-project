@@ -58,11 +58,7 @@ CHAMPS_SNAPSHOT_EMETTEUR_SEULEMENT = (
 
 
 def _est_vide(valeur) -> bool:
-    if valeur is None:
-        return True
-    if isinstance(valeur, str) and valeur.strip() == "":
-        return True
-    return False
+    return valeur is None or (isinstance(valeur, str) and valeur.strip() == "")
 
 
 def _lire_date(texte) -> date | None:

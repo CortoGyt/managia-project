@@ -598,7 +598,7 @@ class FactureService(ServiceBase):
         try:
             facture = self.crud.get_facture(facture_oid)
             self._archiver_pdf(facture_oid, facture)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception(
                 f"PDF de la facture {facture_oid} non archivé à l'émission, "
                 "il sera généré au premier téléchargement"

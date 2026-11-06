@@ -1,5 +1,10 @@
 [tool.ruff.lint]
-ignore = ["N999"]
+ignore = [
+    "N999",
+    # TRY004 : dans un validateur Pydantic, ValueError produit l'erreur de validation (422) ;
+    # TypeError donnerait une erreur 500.
+    "TRY004",
+]
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["DTZ001", "DTZ005", "DTZ011"]
 [tool.ruff.lint.flake8-bugbear]

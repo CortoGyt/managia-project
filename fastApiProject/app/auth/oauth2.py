@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta, timezone
 
+import jwt
 from app.core.config import settings
 from app.core.security import empreinte_mot_de_passe
 from app.crud.users_crud import UserCRUD
-import jwt
 
 user_crud = UserCRUD()
 

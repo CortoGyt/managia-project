@@ -6,7 +6,6 @@ Teste les opérations en base de données sur les documents de préférence.
 from datetime import datetime, timezone
 
 import pytest
-
 from app.crud.preferences_crud import preferences_crud
 
 

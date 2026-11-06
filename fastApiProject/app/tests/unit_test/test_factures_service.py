@@ -478,10 +478,8 @@ def test_filtre_par_statut(decor):
 def test_pagination_et_tri_du_plus_recent_au_plus_ancien(decor):
     preparer_trois_factures(decor)
     maintenant = datetime.now(timezone.utc)
-    decalage = 0
-    for document in decor.crud.docs.values():
+    for decalage, document in enumerate(decor.crud.docs.values()):
         document["created_at"] = maintenant + timedelta(minutes=decalage)
-        decalage += 1
 
     toutes = decor.service.list_factures(decor.super_admin)
     dates = []
