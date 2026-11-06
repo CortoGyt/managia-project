@@ -19,7 +19,7 @@ import jwt
 from slowapi.util import get_remote_address
 
 # Constantes de limitation de débit
-RATE_LIMIT_AUTH = "20/minute"  # Limite stricte pour les endpoints d'authentification (protection contre le brute force)
+RATE_LIMIT_AUTH = "60/minute"  # Limite par IP pour la connexion et l'activation : assez large pour une classe derrière une seule adresse
 RATE_LIMIT_DATA_OPS = "30/minute"  # Limite modérée pour les opérations intensives sur les données
 RATE_LIMIT_STANDARD = "100/minute"  # Limite standard pour la plupart des endpoints
 

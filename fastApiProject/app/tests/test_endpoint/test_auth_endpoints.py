@@ -105,18 +105,18 @@ class TestConnexionEtDeconnexion:
         if os.getenv("CI") == "true" and os.getenv("SKIP_SLOW_TESTS") == "true":
             pytest.skip("Test de limitation de débit ignoré en CI")
 
-        rate_limited = False
-        for _ in range(25):
+        statuts = []
+        for _ in range(62):
             # Adresse inconnue : sinon le compte de test serait bloqué par le délai après échecs
             response = client.post(
                 "/auth/token",
                 data={"username": "inconnu.limitation@test.com", "password": "wrong"}  # pragma: allowlist secret
             )
-            if response.status_code == 429:
-                rate_limited = True
-                break
+            statuts.append(response.status_code)
 
-        assert rate_limited
+        # 60 essais par minute et par adresse sont acceptés, le 61e est refusé
+        assert 429 not in statuts[:60]
+        assert statuts[60] == 429
 
     def test_connexion_insensible_a_la_casse_de_l_email(self, client, superadmin_credentials):
         """Test que la connexion par email est insensible à la casse."""
