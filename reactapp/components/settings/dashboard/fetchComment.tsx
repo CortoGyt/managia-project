@@ -11,6 +11,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
+import { useUser } from '@/components/user/UserContext';
 
 interface FetchCommentsProps {
   refreshTrigger?: number; // À incrémenter pour déclencher un rechargement
@@ -25,6 +26,10 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   const [filter, setFilter] = useState<{ rating?: number; user_email?: string }>({});
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const authFetch = useAuthFetch();
+  const { user: currentUser } = useUser();
+  const estSuperAdmin = currentUser?.roles?.includes("SuperAdmin") ?? false;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Le filtrage et le tri se font dans le navigateur : inutile de recharger les commentaires à chaque
   // changement de filtre
@@ -73,6 +78,34 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
 
   const handleSortOrderChange = () => {
     setSortOrder((prevOrder) => (prevOrder === 'asc' ? 'desc' : 'asc'));
+  };
+
+  // Suppression réservée au SuperAdmin (la route du back le refuse aux autres rôles)
+  const handleDelete = async (comment: CommentModelDisplay) => {
+    const id = comment._id;
+    if (!id) {
+      return;
+    }
+    if (!window.confirm(`Êtes-vous sûr de vouloir supprimer le commentaire « ${comment.titre} » ? Cette action est définitive.`)) {
+      return;
+    }
+    setDeletingId(id);
+    setActionError(null);
+    try {
+      const result = await authFetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/${id}`,
+        { method: 'DELETE' }
+      );
+      if (result.success) {
+        setComments((previous) => previous.filter((item) => item._id !== id));
+      } else {
+        setActionError(result.error || 'Échec de la suppression du commentaire');
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Échec de la suppression du commentaire');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const sortedComments = [...comments].sort((a, b) => {
@@ -125,6 +158,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
           Trier par note ({sortOrder === 'asc' ? 'croissante' : 'décroissante'})
         </button>
       </div>
+      {actionError && <p className="mb-2 text-red-600">{actionError}</p>}
       <Table>
         <TableHeader>
           <TableRow>
@@ -132,6 +166,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
             <TableHead>Note</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Commentaire</TableHead>
+            {estSuperAdmin && <TableHead>Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -141,6 +176,17 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
               <TableCell>{comment.rating}/5</TableCell>
               <TableCell>{comment.user_email}</TableCell>
               <TableCell>{comment.contenu}</TableCell>
+              {estSuperAdmin && (
+                <TableCell>
+                  <button
+                    onClick={() => handleDelete(comment)}
+                    disabled={deletingId === comment._id}
+                    className="border p-2 rounded text-red-600 disabled:opacity-50"
+                  >
+                    {deletingId === comment._id ? 'Suppression…' : 'Supprimer'}
+                  </button>
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
