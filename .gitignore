@@ -59,9 +59,6 @@ fastApiProject/.env.bak
 
 zajout/
 
-semer_consommation_facturation.py
-semer_comparaisons_fuite.py
-
 reactapp/next-env.d.ts
 
 # Fichiers d environnement : jamais suivis, sauf le modele et celui des tests
