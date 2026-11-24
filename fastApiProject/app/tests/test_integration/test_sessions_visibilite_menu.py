@@ -45,8 +45,8 @@ class TestVisibiliteDuMenuSelonLEtatDAllocation:
     def test_modeles_disponibles_selon_l_etat_d_allocation(
         self,
         client,
-        login_tokens,
-        session_qa_visibility_data,
+        tokens_de_connexion,
+        donnees_visibilite_qa_session,
         role_key: str,
         expected_visible_by_state: dict[str, list[str]],
     ):
@@ -60,9 +60,9 @@ class TestVisibiliteDuMenuSelonLEtatDAllocation:
         - Pour l'état expiré : vérification explicite que la session est exclue par le contrôle temporel
         """
         # Récupère le jeton et les modèles pour ce rôle
-        token = login_tokens[role_key]
+        token = tokens_de_connexion[role_key]
         headers = {"Authorization": f"Bearer {token}"}
-        query_timestamps = session_qa_visibility_data["query_timestamps"]
+        query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
         # Teste chaque état d'allocation
         for state_name, expected_types in expected_visible_by_state.items():
@@ -114,11 +114,11 @@ class TestVisibiliteDuMenuSelonLEtatDAllocation:
 
 
 @pytest.mark.sessions
-def test_zero_modele_renvoie_un_dictionnaire_vide(client, login_tokens, session_qa_visibility_data):
+def test_zero_modele_renvoie_un_dictionnaire_vide(client, tokens_de_connexion, donnees_visibilite_qa_session):
     """Vérifie que l'état d'allocation zéro renvoie un dictionnaire totalement vide au bon horodatage."""
-    token = login_tokens["admin"]
+    token = tokens_de_connexion["admin"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     response = client.get(
         "/sessions/available-models",
@@ -132,11 +132,11 @@ def test_zero_modele_renvoie_un_dictionnaire_vide(client, login_tokens, session_
 
 
 @pytest.mark.sessions
-def test_allocation_partielle_texte_uniquement(client, login_tokens, session_qa_visibility_data):
+def test_allocation_partielle_texte_uniquement(client, tokens_de_connexion, donnees_visibilite_qa_session):
     """Vérifie que l'allocation partielle (text uniquement) ne renvoie que le type text au bon horodatage."""
-    token = login_tokens["formateur"]
+    token = tokens_de_connexion["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     response = client.get(
         "/sessions/available-models",
@@ -155,11 +155,11 @@ def test_allocation_partielle_texte_uniquement(client, login_tokens, session_qa_
 
 
 @pytest.mark.sessions
-def test_allocation_complete_tous_les_types(client, login_tokens, session_qa_visibility_data):
+def test_allocation_complete_tous_les_types(client, tokens_de_connexion, donnees_visibilite_qa_session):
     """Vérifie que l'allocation complète renvoie les types text + image + video au bon horodatage."""
-    token = login_tokens["admin"]
+    token = tokens_de_connexion["admin"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     response = client.get(
         "/sessions/available-models",
@@ -178,7 +178,7 @@ def test_allocation_complete_tous_les_types(client, login_tokens, session_qa_vis
 
 
 @pytest.mark.sessions
-def test_session_expiree_exclue(client, login_tokens, session_qa_visibility_data):
+def test_session_expiree_exclue(client, tokens_de_connexion, donnees_visibilite_qa_session):
     """
     EXPLICITE : une session expirée est totalement exclue de la sortie du résolveur.
 
@@ -186,9 +186,9 @@ def test_session_expiree_exclue(client, login_tokens, session_qa_visibility_data
     sont exclues par un contrôle d'intervalle basé sur le temps (start <= ts < end).
     L'horodatage de la requête est APRÈS la fin de la session, confirmant l'exclusion basée sur le temps.
     """
-    token = login_tokens["formateur"]
+    token = tokens_de_connexion["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     # Interroge à l'horodatage de l'état "expired" (après end_time de la session)
     response = client.get(
@@ -207,12 +207,12 @@ def test_session_expiree_exclue(client, login_tokens, session_qa_visibility_data
 
 @pytest.mark.sessions
 def test_zero_modele_en_isolation(
-    client, login_tokens, session_qa_visibility_data
+    client, tokens_de_connexion, donnees_visibilite_qa_session
 ):
     """Test autonome : l'état d'allocation zéro renvoie un dictionnaire vide lorsqu'isolé à son horodatage."""
-    token = login_tokens["admin"]
+    token = tokens_de_connexion["admin"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     # Interroge à l'horodatage isolé de l'état zéro
     response = client.get(
@@ -229,12 +229,12 @@ def test_zero_modele_en_isolation(
 
 @pytest.mark.sessions
 def test_allocation_partielle_texte_uniquement_en_isolation(
-    client, login_tokens, session_qa_visibility_data
+    client, tokens_de_connexion, donnees_visibilite_qa_session
 ):
     """Test autonome : l'allocation partielle (text uniquement) exclut image/video lorsqu'isolée."""
-    token = login_tokens["formateur"]
+    token = tokens_de_connexion["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     # Interroge à l'horodatage isolé de l'état partiel
     response = client.get(
@@ -254,12 +254,12 @@ def test_allocation_partielle_texte_uniquement_en_isolation(
 
 @pytest.mark.sessions
 def test_allocation_complete_en_isolation(
-    client, login_tokens, session_qa_visibility_data
+    client, tokens_de_connexion, donnees_visibilite_qa_session
 ):
     """Test autonome : l'allocation complète inclut les trois types lorsqu'isolée."""
-    token = login_tokens["admin"]
+    token = tokens_de_connexion["admin"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     # Interroge à l'horodatage isolé de l'état complet
     response = client.get(
@@ -281,7 +281,7 @@ def test_allocation_complete_en_isolation(
 
 @pytest.mark.sessions
 def test_exclusion_d_une_session_expiree_selon_l_heure_et_non_le_statut(
-    client, login_tokens, session_qa_visibility_data
+    client, tokens_de_connexion, donnees_visibilite_qa_session
 ):
     """
     CRITIQUE : l'exclusion d'une session expirée est purement basée sur le temps
@@ -290,9 +290,9 @@ def test_exclusion_d_une_session_expiree_selon_l_heure_et_non_le_statut(
     Ce test documente explicitement que les sessions en dehors de l'intervalle
     temporel [start_time, end_time) sont exclues, quel que soit leur champ status.
     """
-    token = login_tokens["formateur"]
+    token = tokens_de_connexion["formateur"]
     headers = {"Authorization": f"Bearer {token}"}
-    query_timestamps = session_qa_visibility_data["query_timestamps"]
+    query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
 
     # Interroge à l'horodatage de l'état expiré (après end_time de la session)
     response = client.get(

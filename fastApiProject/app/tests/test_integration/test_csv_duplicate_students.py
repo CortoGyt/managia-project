@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from app.tests.conftest import ID_ORG_TEST, suivre_utilisateurs_par_email
 
 
-def test_eleves_en_doublon_lors_d_une_reimportation(authenticated_client, mongo_access, doc_tracker):
+def test_eleves_en_doublon_lors_d_une_reimportation(client_authentifie, mongo_access, suivi_documents):
     """
     Teste que la réimportation du même CSV avec des élèves en doublon
     signale des erreurs pour les élèves déjà existants.
@@ -42,7 +42,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     # ========== ÉTAPE 1 : PREMIER IMPORT - Doit réussir ==========
     print("\n=== ÉTAPE 1 : Premier import CSV (doit réussir) ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp1 = authenticated_client.post("/users/import/process", files=files)
+    resp1 = client_authentifie.post("/users/import/process", files=files)
     assert resp1.status_code == 200, f"Premier import échoué : {resp1.text}"
     data1 = resp1.json()
     print(f"Réponse du premier import : success={data1.get('success')}, preview_count={len(data1.get('preview', []))}")
@@ -63,12 +63,12 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
             "created_at": datetime.now(timezone.utc),
         }
         result = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-        doc_tracker.suivre_document("utilisateurs", result.inserted_id)
+        suivi_documents.suivre_document("utilisateurs", result.inserted_id)
         print(f"Formateur créé : {formateur_email}")
 
         # Nouvelle tentative d'import
         files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-        resp1 = authenticated_client.post("/users/import/process", files=files)
+        resp1 = client_authentifie.post("/users/import/process", files=files)
         assert resp1.status_code == 200, f"Premier import échoué après création du formateur : {resp1.text}"
         data1 = resp1.json()
         print(f"Après création du formateur : success={data1.get('success')}, preview_count={len(data1.get('preview', []))}")
@@ -81,7 +81,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     # Confirmation du premier import
     print("Confirmation du premier import...")
     preview_data = data1.get("preview", [])
-    confirm_resp1 = authenticated_client.post("/users/import/confirm", json=preview_data)
+    confirm_resp1 = client_authentifie.post("/users/import/confirm", json=preview_data)
     assert confirm_resp1.status_code == 200, f"Première confirmation échouée : {confirm_resp1.text}"
     confirm_data1 = confirm_resp1.json()
     print(f"Réponse de la première confirmation : users_created={confirm_data1.get('users')}, errors={len(confirm_data1.get('errors', []))}")
@@ -89,13 +89,13 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     assert confirm_data1.get("users", 0) >= 2, f"Au moins 2 utilisateurs créés attendus, obtenu {confirm_data1.get('users')}"
 
     # Suivi du groupe créé pendant l'import (cloisonné par nom + organism_id pour éviter les orphelins)
-    # Utilise ID_ORG_TEST, l'organisme de authenticated_client
+    # Utilise ID_ORG_TEST, l'organisme de client_authentifie
     group_docs = list(mongo_access.groupe_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
     assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s)"
-    doc_tracker.suivre_document("groupe", group_docs[0]["_id"])
+    suivi_documents.suivre_document("groupe", group_docs[0]["_id"])
 
     # Suivi de tous les utilisateurs créés pour le nettoyage (inclut le formateur + les élèves)
-    suivre_utilisateurs_par_email(mongo_access, doc_tracker, [formateur_email, alice_email, bob_email])
+    suivre_utilisateurs_par_email(mongo_access, suivi_documents, [formateur_email, alice_email, bob_email])
 
     # Vérifie que les élèves existent en base
     alice_in_db = mongo_access.utilisateurs_collection.find_one({"email": alice_email})
@@ -107,7 +107,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     # ========== ÉTAPE 2 : SECOND IMPORT - Même CSV, doit détecter les doublons ==========
     print("\n=== ÉTAPE 2 : Réimport du même CSV (doit détecter les doublons) ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp2 = authenticated_client.post("/users/import/process", files=files)
+    resp2 = client_authentifie.post("/users/import/process", files=files)
     assert resp2.status_code == 200, f"Second import échoué : {resp2.text}"
     data2 = resp2.json()
     print(f"Réponse du second import : success={data2.get('success')}")
@@ -120,7 +120,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
         # Tente de confirmer et vérifie si les doublons sont détectés à l'étape de confirmation
         print("Confirmation du second import (doit gérer les doublons)...")
         preview_data2 = data2.get("preview", [])
-        confirm_resp2 = authenticated_client.post("/users/import/confirm", json=preview_data2)
+        confirm_resp2 = client_authentifie.post("/users/import/confirm", json=preview_data2)
         assert confirm_resp2.status_code in [200, 400], f"Statut inattendu pour la seconde confirmation : {confirm_resp2.status_code}"
         confirm_data2 = confirm_resp2.json()
         print(f"Réponse de la seconde confirmation : {confirm_data2}")
@@ -155,7 +155,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     print("\n[SUCCÈS] Test de gestion des doublons terminé avec succès")
 
 
-def test_emails_d_eleves_en_doublon_dans_un_meme_import(authenticated_client, mongo_access, doc_tracker):
+def test_emails_d_eleves_en_doublon_dans_un_meme_import(client_authentifie, mongo_access, suivi_documents):
     """
     Teste qu'un CSV unique contenant des emails d'élèves en doublon est détecté et géré.
 
@@ -192,11 +192,11 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
         "created_at": datetime.now(timezone.utc),
     }
     result = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
+    suivi_documents.suivre_document("utilisateurs", result.inserted_id)
 
     print("\n=== Test des emails en doublon au sein d'un même CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp = authenticated_client.post("/users/import/process", files=files)
+    resp = client_authentifie.post("/users/import/process", files=files)
     assert resp.status_code == 200, f"Import avec doublons internes échoué : {resp.text}"
     data = resp.json()
 

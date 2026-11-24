@@ -7,14 +7,14 @@ import pytest
 class TestCreationDeCommentaires:
     """Tests de l'endpoint de création de commentaire avec des données de formulaire."""
 
-    def test_formateur_cree_un_commentaire(self, client, login_tokens, sample_comment_data, doc_tracker):
+    def test_formateur_cree_un_commentaire(self, client, tokens_de_connexion, donnees_commentaire_exemple, suivi_documents):
         """Test de création réussie d'un commentaire en tant que Formateur avec des clés françaises."""
-        token = login_tokens["formateur"]
+        token = tokens_de_connexion["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.post(
             "/comments/",
-            data=sample_comment_data,
+            data=donnees_commentaire_exemple,
             headers=headers
         )
 
@@ -23,11 +23,11 @@ class TestCreationDeCommentaires:
 
         # Suivi pour le nettoyage dans la collection commentaire
         comment_id = data.get("_id") or data.get("id")
-        doc_tracker.suivre_document("commentaire", comment_id)
+        suivi_documents.suivre_document("commentaire", comment_id)
 
-    def test_creation_refusee_si_la_note_est_hors_de_1_a_5(self, client, login_tokens):
+    def test_creation_refusee_si_la_note_est_hors_de_1_a_5(self, client, tokens_de_connexion):
         """Vérifie que les notes hors de l'intervalle 1-5 sont rejetées avec un code 422."""
-        token = login_tokens["formateur"]
+        token = tokens_de_connexion["formateur"]
         headers = {"Authorization": f"Bearer {token}"}
 
         for invalid_rating in [0, 6]:
@@ -51,9 +51,9 @@ class TestCreationDeCommentaires:
         )
         assert response.status_code == 401
 
-    def test_superadmin_ne_peut_pas_ecrire_de_commentaire(self, client, login_tokens):
+    def test_superadmin_ne_peut_pas_ecrire_de_commentaire(self, client, tokens_de_connexion):
         """Le SuperAdmin n'a pas d'organisme : il lit et modère, l'écriture lui est refusée (403)."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
         response = client.post(
             "/comments/",
             data={"titre": "Essai SuperAdmin", "rating": 5, "contenu": "Ne doit pas être créé"},
@@ -66,9 +66,9 @@ class TestCreationDeCommentaires:
 class TestLectureDeCommentaires:
     """Tests de lecture des commentaires avec contrôle d'accès par rôle et cloisonnement."""
 
-    def test_superadmin_lit_tous_les_commentaires(self, client, login_tokens):
+    def test_superadmin_lit_tous_les_commentaires(self, client, tokens_de_connexion):
         """Vérifie que le SuperAdmin peut récupérer la liste complète des commentaires."""
-        token = login_tokens["superadmin"]
+        token = tokens_de_connexion["superadmin"]
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/comments/", headers=headers)
@@ -76,9 +76,9 @@ class TestLectureDeCommentaires:
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
-    def test_forme_ne_lit_que_ses_propres_commentaires(self, client, login_tokens, doc_tracker):
+    def test_forme_ne_lit_que_ses_propres_commentaires(self, client, tokens_de_connexion, suivi_documents):
         """Vérifie qu'un Formé (élève) ne voit que ses propres commentaires (cloisonnés par email)."""
-        formé_token = login_tokens["student"]  # 'student' correspond à 'formé' dans le conftest
+        formé_token = tokens_de_connexion["student"]  # 'student' correspond à 'formé' dans le conftest
         headers = {"Authorization": f"Bearer {formé_token}"}
 
         # 1. Création d'un commentaire en tant que Formé
@@ -89,7 +89,7 @@ class TestLectureDeCommentaires:
         )
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.suivre_document("commentaire", comment_id)
+        suivi_documents.suivre_document("commentaire", comment_id)
 
         # 2. Le Formé récupère ses propres commentaires
         get_res = client.get("/comments/", headers=headers)
@@ -103,9 +103,9 @@ class TestLectureDeCommentaires:
             my_comment_ids.append(c.get("id") or c.get("_id"))
         assert comment_id in my_comment_ids, "Le Formé devrait voir son propre commentaire"
 
-    def test_admin_ne_lit_que_les_commentaires_de_son_organisme(self, client, login_tokens, doc_tracker):
+    def test_admin_ne_lit_que_les_commentaires_de_son_organisme(self, client, tokens_de_connexion, suivi_documents):
         """Vérifie qu'un Admin ne voit que les commentaires de son organisme."""
-        admin_token = login_tokens["admin"]
+        admin_token = tokens_de_connexion["admin"]
         headers = {"Authorization": f"Bearer {admin_token}"}
 
         # 1. Création d'un commentaire en tant qu'Admin
@@ -116,7 +116,7 @@ class TestLectureDeCommentaires:
         )
         assert create_res.status_code == 201
         admin_comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.suivre_document("commentaire", admin_comment_id)
+        suivi_documents.suivre_document("commentaire", admin_comment_id)
 
         # 2. L'Admin récupère les commentaires
         get_res = client.get("/comments/", headers=headers)
@@ -130,9 +130,9 @@ class TestLectureDeCommentaires:
         for comment in comments:
             assert comment["organism_id"] == organisme_admin
 
-    def test_formateur_ne_lit_que_les_commentaires_de_son_organisme(self, client, login_tokens, doc_tracker):
+    def test_formateur_ne_lit_que_les_commentaires_de_son_organisme(self, client, tokens_de_connexion, suivi_documents):
         """Vérifie qu'un Formateur ne voit que les commentaires de son organisme."""
-        formateur_token = login_tokens["formateur"]
+        formateur_token = tokens_de_connexion["formateur"]
         headers = {"Authorization": f"Bearer {formateur_token}"}
 
         # 1. Création d'un commentaire en tant que Formateur
@@ -143,7 +143,7 @@ class TestLectureDeCommentaires:
         )
         assert create_res.status_code == 201
         formateur_comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.suivre_document("commentaire", formateur_comment_id)
+        suivi_documents.suivre_document("commentaire", formateur_comment_id)
 
         # 2. Le Formateur récupère les commentaires
         get_res = client.get("/comments/", headers=headers)
@@ -162,10 +162,10 @@ class TestLectureDeCommentaires:
 class TestSuppressionDeCommentaires:
     """Tests du cycle de suppression et du nettoyage."""
 
-    def test_formateur_cree_puis_superadmin_supprime_un_commentaire(self, client, login_tokens, doc_tracker):
+    def test_formateur_cree_puis_superadmin_supprime_un_commentaire(self, client, tokens_de_connexion, suivi_documents):
         """Garantit qu'un Formateur peut créer un commentaire et qu'un SuperAdmin peut le supprimer."""
-        admin_token = login_tokens["superadmin"]
-        trainer_token = login_tokens["formateur"]
+        admin_token = tokens_de_connexion["superadmin"]
+        trainer_token = tokens_de_connexion["formateur"]
 
         # 1. Création d'un commentaire
         create_res = client.post(
@@ -176,7 +176,7 @@ class TestSuppressionDeCommentaires:
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
         # Suivi pour le nettoyage dans la collection commentaire (au cas où la suppression échouerait)
-        doc_tracker.suivre_document("commentaire", comment_id)
+        suivi_documents.suivre_document("commentaire", comment_id)
 
         # 2. Suppression du commentaire
         del_res = client.delete(

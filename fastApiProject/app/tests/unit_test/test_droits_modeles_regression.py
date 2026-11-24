@@ -21,7 +21,7 @@ Deux zones de lacunes :
   confirmant que le contrôle de budget bloque la requête même quand l'utilisateur
   a les droits sur le modèle (pas de court-circuit).
 
-Tous les tests utilisent : mongo_access, doc_tracker, des emails uniques par test
+Tous les tests utilisent : mongo_access, suivi_documents, des emails uniques par test
 (uuid4), un EdenAI simulé, et une vérification explicite du minutage des sessions.
 """
 
@@ -88,7 +88,7 @@ def organisme_au_plafond(mongo_access):
 class TestUnionDesDroitsDeBoutEnBout:
     """Prouve que le comportement d'union de resoudre_droits_modeles fonctionne via de vrais endpoints HTTP."""
 
-    def test_union_de_sessions_chevauchantes_du_meme_groupe(self, client, mongo_access, doc_tracker):
+    def test_union_de_sessions_chevauchantes_du_meme_groupe(self, client, mongo_access, suivi_documents):
         """
         Formé dans 1 groupe avec 2 sessions qui se chevauchent, accordant des modèles différents.
         - Session 1 : accorde ["gpt-4o-mini"]
@@ -100,7 +100,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         now = datetime.now(timezone.utc)
 
         # 1. Création de l'utilisateur Formé
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -112,9 +112,9 @@ class TestUnionDesDroitsDeBoutEnBout:
             "matricule": f"REG-UNION-SAME-{uuid4().hex[:6]}",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe
         group_doc = {
@@ -125,7 +125,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         # 3. Création de 2 sessions qui se chevauchent dans le même groupe, avec des model_allocation différents
         session_1_doc = {
@@ -140,7 +140,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
-        doc_tracker.suivre_document("sessions", session_1_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_1_result.inserted_id)
 
         session_2_doc = {
             "name": "Session 2 - Image Models",
@@ -154,7 +154,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
-        doc_tracker.suivre_document("sessions", session_2_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_2_result.inserted_id)
 
         # 4. Connexion
         login_resp = client.post(
@@ -201,7 +201,7 @@ class TestUnionDesDroitsDeBoutEnBout:
                 f"Un modèle absent des deux allocations devrait être bloqué, obtenu {resp_denied.status_code} : {resp_denied.json()}"
             assert "Vous n'avez pas accès" in resp_denied.json()["detail"]
 
-    def test_union_entre_plusieurs_groupes(self, client, mongo_access, doc_tracker):
+    def test_union_entre_plusieurs_groupes(self, client, mongo_access, suivi_documents):
         """
         Le Formé est membre de 2 groupes différents, chacun avec une session active
         accordant un modèle différent. Prouve que l'union inter-groupes fonctionne
@@ -212,7 +212,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         now = datetime.now(timezone.utc)
 
         # 1. Création de l'utilisateur Formé
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -224,9 +224,9 @@ class TestUnionDesDroitsDeBoutEnBout:
             "matricule": f"REG-UNION-MULTI-{uuid4().hex[:6]}",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # 2. Création de 2 groupes (l'utilisateur membre des deux)
         group_1_doc = {
@@ -237,7 +237,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_1_result = mongo_access.groupe_collection.insert_one(group_1_doc)
         group_1_id = group_1_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_1_id)
+        suivi_documents.suivre_document("groupe", group_1_id)
 
         group_2_doc = {
             "name": "Test Group Multi 2",
@@ -247,7 +247,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_2_result = mongo_access.groupe_collection.insert_one(group_2_doc)
         group_2_id = group_2_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_2_id)
+        suivi_documents.suivre_document("groupe", group_2_id)
 
         # 3. Création de 2 sessions (une par groupe) avec des model_allocation différents
         session_1_doc = {
@@ -262,7 +262,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
-        doc_tracker.suivre_document("sessions", session_1_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_1_result.inserted_id)
 
         session_2_doc = {
             "name": "Session Group 2 - Image",
@@ -276,7 +276,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
-        doc_tracker.suivre_document("sessions", session_2_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_2_result.inserted_id)
 
         # 4. Connexion
         login_resp = client.post(
@@ -320,7 +320,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             )
             assert resp_denied.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_sessions_sans_chevauchement_ne_s_additionnent_pas(self, client, mongo_access, doc_tracker):
+    def test_sessions_sans_chevauchement_ne_s_additionnent_pas(self, client, mongo_access, suivi_documents):
         """
         Formé dans 1 groupe avec 2 sessions :
         - Session 1 : actuellement active, accorde ["gpt-4o-mini"]
@@ -336,7 +336,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         now = datetime.now(timezone.utc)
 
         # 1. Création de l'utilisateur Formé
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -348,9 +348,9 @@ class TestUnionDesDroitsDeBoutEnBout:
             "matricule": f"REG-NONOVERLAP-{uuid4().hex[:6]}",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe
         group_doc = {
@@ -361,7 +361,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         # 3. Création de 2 sessions avec des fenêtres temporelles différentes
         # Session 1 : actuellement active
@@ -377,7 +377,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
-        doc_tracker.suivre_document("sessions", session_1_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_1_result.inserted_id)
 
         # Session 2 : déjà expirée (terminée dans le passé)
         session_2_doc = {
@@ -392,7 +392,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
-        doc_tracker.suivre_document("sessions", session_2_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_2_result.inserted_id)
 
         # 4. Connexion
         login_resp = client.post(
@@ -434,7 +434,7 @@ class TestPrioriteDuBudgetSurLesDroits:
     """Verrouille le comportement et la précédence de l'interaction budget × droits."""
 
     def test_budget_depasse_et_droits_absents_renvoie_l_erreur_de_budget_pas_celle_de_droits(
-        self, client, mongo_access, doc_tracker, organisme_au_plafond
+        self, client, mongo_access, suivi_documents, organisme_au_plafond
     ):
         """
         Utilisateur dont l'organisme a atteint son plafond de budget ET dépourvu de droits sur le modèle.
@@ -450,7 +450,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         now = datetime.now(timezone.utc)
 
         # 1. Création de l'utilisateur Formé
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -462,9 +462,9 @@ class TestPrioriteDuBudgetSurLesDroits:
             "matricule": f"REG-BUDGET-FIRST-{uuid4().hex[:6]}",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe avec cet utilisateur comme membre
         group_doc = {
@@ -475,7 +475,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         # 3. Création d'une session n'accordant QUE le modèle A (pas le modèle B)
         session_doc = {
@@ -490,7 +490,7 @@ class TestPrioriteDuBudgetSurLesDroits:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.suivre_document("sessions", session_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_result.inserted_id)
 
         # 4. Le budget de l'organisme est atteint (fixture organisme_au_plafond : 11 USD pour un plafond de 10 EUR)
 
@@ -520,7 +520,7 @@ class TestPrioriteDuBudgetSurLesDroits:
             f"Message d'erreur de budget attendu, obtenu : {detail}"
 
     def test_budget_depasse_avec_droits_renvoie_l_erreur_de_budget(
-        self, client, mongo_access, doc_tracker, organisme_au_plafond
+        self, client, mongo_access, suivi_documents, organisme_au_plafond
     ):
         """
         Utilisateur dont l'organisme a atteint son plafond de budget mais AYANT les droits sur le modèle.
@@ -533,7 +533,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         now = datetime.now(timezone.utc)
 
         # 1. Création de l'utilisateur Formé
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -545,9 +545,9 @@ class TestPrioriteDuBudgetSurLesDroits:
             "matricule": f"REG-BUDGET-SECOND-{uuid4().hex[:6]}",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe
         group_doc = {
@@ -558,7 +558,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         # 3. Création d'une session accordant le modèle A
         session_doc = {
@@ -573,7 +573,7 @@ class TestPrioriteDuBudgetSurLesDroits:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.suivre_document("sessions", session_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_result.inserted_id)
 
         # 4. Le budget de l'organisme est atteint (fixture organisme_au_plafond : 11 USD pour un plafond de 10 EUR)
 

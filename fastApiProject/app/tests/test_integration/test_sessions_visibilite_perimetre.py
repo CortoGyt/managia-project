@@ -24,7 +24,7 @@ from bson import ObjectId
 
 
 @pytest.fixture
-def setup_multi_org_sessions(mongo_access, doc_tracker):
+def preparer_sessions_multi_organismes(mongo_access, suivi_documents):
     """
     Crée des données de test multi-organismes et multi-formateurs pour vérifier la visibilité.
 
@@ -78,8 +78,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "created_at": datetime.now(timezone.utc)
             }
         ])
-        doc_tracker.suivre_document("organismes", org_b_id)
-        doc_tracker.suivre_document("organismes", org_c_id)
+        suivi_documents.suivre_document("organismes", org_b_id)
+        suivi_documents.suivre_document("organismes", org_c_id)
         created_docs["orgs"].extend([org_b_id, org_c_id])
 
         # 2. Création des utilisateurs de test pour chaque organisme
@@ -103,7 +103,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("utilisateurs", formateur_2_id)
+        suivi_documents.suivre_document("utilisateurs", formateur_2_id)
         created_docs["users"].append({"email": formateur_2_email, "id": formateur_2_id})
 
         # Formateur pour org_b
@@ -121,7 +121,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-002",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("utilisateurs", formateur_3_id)
+        suivi_documents.suivre_document("utilisateurs", formateur_3_id)
         created_docs["users"].append({"email": formateur_3_email, "id": formateur_3_id})
 
         # Admin pour org_b
@@ -139,7 +139,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-003",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("utilisateurs", admin_b_id)
+        suivi_documents.suivre_document("utilisateurs", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
         # Utilisateur Formé pour group_a
@@ -157,7 +157,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-004",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("utilisateurs", forme_a_id)
+        suivi_documents.suivre_document("utilisateurs", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
         # Utilisateur Formé pour group_b
@@ -175,7 +175,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-005",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("utilisateurs", forme_b_id)
+        suivi_documents.suivre_document("utilisateurs", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
         # 3. Création des groupes avec leurs membres
@@ -201,7 +201,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "membres": [str(forme_b_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("groupe", group_b_id)
+        suivi_documents.suivre_document("groupe", group_b_id)
         created_docs["groups"].append(group_b_id)
 
         # Création de group_c (test inter-organismes)
@@ -212,7 +212,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "membres": [str(forme_a_id)],  # forme_a traverse jusqu'à group_c
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("groupe", group_c_id)
+        suivi_documents.suivre_document("groupe", group_c_id)
         created_docs["groups"].append(group_c_id)
 
         # 4. Création des sessions
@@ -280,7 +280,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
 
         mongo.sessions_collection.insert_many(sessions)
         for session in sessions:
-            doc_tracker.suivre_document("sessions", session["_id"])
+            suivi_documents.suivre_document("sessions", session["_id"])
         session_ids = []
         for s in sessions:
             session_ids.append(s["_id"])
@@ -315,9 +315,9 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
 
     except Exception as e:
         # Si quelque chose échoue pendant la préparation, on journalise mais on ne fait
-        # pas échouer la fixture. Le nettoyage de doc_tracker fonctionnera quand même pour
+        # pas échouer la fixture. Le nettoyage de suivi_documents fonctionnera quand même pour
         # supprimer les documents partiellement créés.
-        print(f"Erreur dans setup_multi_org_sessions : {e}", file=sys.stderr)
+        print(f"Erreur dans preparer_sessions_multi_organismes : {e}", file=sys.stderr)
         raise
 
 
@@ -328,12 +328,12 @@ class TestVisibiliteDesSessionsParPerimetre:
     """
 
     def test_superadmin_voit_les_sessions_de_tous_les_organismes(
-        self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : le SuperAdmin peut voir les 4 sessions (A1, A2, B1, C1), tous organismes confondus.
         """
-        superadmin_token = login_tokens["superadmin"]
+        superadmin_token = tokens_de_connexion["superadmin"]
         headers = {"Authorization": f"Bearer {superadmin_token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -343,7 +343,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.suivre_document("sessions", session["_id"])
+                suivi_documents.suivre_document("sessions", session["_id"])
 
         # Devrait avoir au moins nos 4 sessions de test (peut en avoir d'autres provenant d'autres tests)
         session_names = set()
@@ -359,12 +359,12 @@ class TestVisibiliteDesSessionsParPerimetre:
             f"Le SuperAdmin devrait voir toutes les sessions. Obtenu : {session_names}"
 
     def test_admin_ne_voit_que_les_sessions_de_son_organisme(
-        self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : l'Admin d'org_a ne voit que A1, A2 (pas B1 ni C1).
         """
-        admin_a_token = login_tokens["admin"]  # test.admin@test.com → org_a
+        admin_a_token = tokens_de_connexion["admin"]  # test.admin@test.com → org_a
         headers = {"Authorization": f"Bearer {admin_a_token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -374,7 +374,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.suivre_document("sessions", session["_id"])
+                suivi_documents.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -389,7 +389,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         assert "Session C1 (formateur_1, org_c)" not in session_names
 
     def test_formateur_ne_voit_que_les_sessions_qui_lui_sont_assignees(
-        self, client, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : le Formateur ne voit que les sessions où formateur_id == son user_id.
@@ -412,7 +412,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.suivre_document("sessions", session["_id"])
+                suivi_documents.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -427,7 +427,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         assert "Session B1 (formateur_3, org_b)" not in session_names
 
     def test_forme_ne_voit_que_les_sessions_de_ses_groupes(
-        self, client, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : le Formé ne voit que les sessions des groupes dont il est membre.
@@ -448,7 +448,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.suivre_document("sessions", session["_id"])
+                suivi_documents.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -462,13 +462,13 @@ class TestVisibiliteDesSessionsParPerimetre:
         assert "Session B1 (formateur_3, org_b)" not in session_names
 
     def test_lecture_directe_hors_perimetre_renvoie_404(
-        self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : la récupération directe d'une session hors périmètre renvoie 404 (pas 403).
         - L'Admin d'org_a tente de récupérer la session B1 (org_b) → 404
         """
-        admin_a_token = login_tokens["admin"]
+        admin_a_token = tokens_de_connexion["admin"]
         headers = {"Authorization": f"Bearer {admin_a_token}"}
 
         # Récupère l'ID de la session B1
@@ -477,7 +477,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         })
         assert b1_session is not None
         b1_id = str(b1_session["_id"])
-        doc_tracker.suivre_document("sessions", b1_id)  # Suivi pour le nettoyage
+        suivi_documents.suivre_document("sessions", b1_id)  # Suivi pour le nettoyage
 
         # Tente de récupérer B1 en tant qu'admin_a
         response = client.get(f"/sessions/get/{b1_id}", headers=headers)
@@ -487,7 +487,7 @@ class TestVisibiliteDesSessionsParPerimetre:
             f"Attendu 404 pour une session hors périmètre, obtenu {response.status_code} : {response.text}"
 
     def test_champs_historiques_facultatifs_dans_l_affichage_d_une_session(
-        self, client, login_tokens, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION DE NON-RÉGRESSION : SessionDisplay tolère toujours formateur_id et
@@ -498,7 +498,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         - end_time est présent
         - aucune erreur de sérialisation
         """
-        superadmin_token = login_tokens["superadmin"]
+        superadmin_token = tokens_de_connexion["superadmin"]
         headers = {"Authorization": f"Bearer {superadmin_token}"}
 
         # Récupère l'ID de la session A1
@@ -507,7 +507,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         })
         assert a1_session is not None
         a1_id = str(a1_session["_id"])
-        doc_tracker.suivre_document("sessions", a1_id)  # Suivi pour le nettoyage
+        suivi_documents.suivre_document("sessions", a1_id)  # Suivi pour le nettoyage
 
         # Récupération de A1
         response = client.get(f"/sessions/get/{a1_id}", headers=headers)
@@ -519,7 +519,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         assert session_data["session_name"] == "Session A1 (formateur_1, org_a)"
 
     def test_admin_d_un_organisme_ne_voit_pas_les_sessions_d_un_autre(
-        self, client, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : Admin_b (org_b) ne peut pas voir les sessions d'org_a.
@@ -536,7 +536,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.suivre_document("sessions", session["_id"])
+                suivi_documents.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -551,7 +551,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         assert "Session C1 (formateur_1, org_c)" not in session_names
 
     def test_formateur_ne_voit_pas_les_sessions_d_un_autre_formateur(
-        self, client, setup_multi_org_sessions, mongo_access, doc_tracker
+        self, client, preparer_sessions_multi_organismes, mongo_access, suivi_documents
     ):
         """
         VÉRIFICATION : Formateur_2 ne peut voir que A2 (sa session), pas A1 (formateur_1).
@@ -568,7 +568,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.suivre_document("sessions", session["_id"])
+                suivi_documents.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:

@@ -22,7 +22,7 @@ class TestServiceDesOrganismes:
         return OrganismeService()
 
     @pytest.fixture
-    def valid_org_dict(self):
+    def dict_organisme_valide(self):
         """Données d'organisme valides."""
         return {
             "nom": "Test Org",
@@ -35,35 +35,35 @@ class TestServiceDesOrganismes:
     # --- TESTS DU SERVICE DE CRÉATION ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_la_creation_appelle_la_couche_crud(self, mock_crud_class, service, valid_org_dict):
+    def test_la_creation_appelle_la_couche_crud(self, mock_crud_class, service, dict_organisme_valide):
         """Vérifie que creer_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.creer_organisme.return_value = {"_id": "123", **valid_org_dict}
+        mock_crud_instance.creer_organisme.return_value = {"_id": "123", **dict_organisme_valide}
 
         service.crud = mock_crud_instance
-        result = service.creer_organisme(valid_org_dict)
+        result = service.creer_organisme(dict_organisme_valide)
 
         assert mock_crud_instance.creer_organisme.called
         assert result["_id"] == "123"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_la_creation_renvoie_l_organisme_cree(self, mock_crud_class, service, valid_org_dict):
+    def test_la_creation_renvoie_l_organisme_cree(self, mock_crud_class, service, dict_organisme_valide):
         """Vérifie que la création de l'organisme renvoie l'organisme créé."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        expected_result = {"_id": "org-123", **valid_org_dict}
+        expected_result = {"_id": "org-123", **dict_organisme_valide}
         mock_crud_instance.creer_organisme.return_value = expected_result
 
         service.crud = mock_crud_instance
-        result = service.creer_organisme(valid_org_dict)
+        result = service.creer_organisme(dict_organisme_valide)
 
         # Le service devrait renvoyer l'organisme créé
         assert result == expected_result
-        mock_crud_instance.creer_organisme.assert_called_once_with(valid_org_dict)
+        mock_crud_instance.creer_organisme.assert_called_once_with(dict_organisme_valide)
 
     @patch('app.services.organisme_service.OrganismeCRUD')
-    def test_la_creation_propage_les_exceptions_du_crud(self, mock_crud_class, service, valid_org_dict):
+    def test_la_creation_propage_les_exceptions_du_crud(self, mock_crud_class, service, dict_organisme_valide):
         """Vérifie que le service propage les exceptions du CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
@@ -71,7 +71,7 @@ class TestServiceDesOrganismes:
 
         service.crud = mock_crud_instance
         with pytest.raises(RuntimeError):
-            service.creer_organisme(valid_org_dict)
+            service.creer_organisme(dict_organisme_valide)
 
     # --- TESTS DU SERVICE DE LECTURE ---
 

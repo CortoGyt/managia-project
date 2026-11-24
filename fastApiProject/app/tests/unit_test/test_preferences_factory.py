@@ -13,7 +13,7 @@ from app.core.security import hacher_mot_de_passe
 class TestFabriqueDesPreferences:
     """Suite de tests pour la validation des modèles par la factory avec les préférences."""
 
-    def test_la_fabrique_refuse_un_modele_non_autorise(self, client, test_org_id, mongo_access, doc_tracker):
+    def test_la_fabrique_refuse_un_modele_non_autorise(self, client, id_organisme_de_test, mongo_access, suivi_documents):
         """Teste que factory.create() échoue pour les modèles absents d'allowed_models."""
         # Création de l'organisme de test en base
         org = {
@@ -28,7 +28,7 @@ class TestFabriqueDesPreferences:
         result = mongo_access.organismes_collection.insert_one(org)
         test_org_id_str = str(result.inserted_id)
         test_org_id_obj = result.inserted_id
-        doc_tracker.suivre_document("organismes", test_org_id_obj)
+        suivi_documents.suivre_document("organismes", test_org_id_obj)
 
         # Configuration de l'organisme avec seul mistral-small autorisé (stocke organism_id en ObjectId)
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id_obj})
@@ -39,7 +39,7 @@ class TestFabriqueDesPreferences:
             "updated_at": datetime.now(timezone.utc),
         }
         pref_result = mongo_access.preference_collection.insert_one(pref_doc)
-        doc_tracker.suivre_document("preference", pref_result.inserted_id)
+        suivi_documents.suivre_document("preference", pref_result.inserted_id)
 
         # Création d'un utilisateur de test DÉDIÉ (ne pas modifier le test.formateur@test.com partagé)
         unique_email = f"prefs.factory.test.{uuid4().hex[:8]}@test.com"
@@ -57,7 +57,7 @@ class TestFabriqueDesPreferences:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(test_user)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # Connexion et récupération du jeton
         response = client.post(
@@ -79,7 +79,7 @@ class TestFabriqueDesPreferences:
         # Devrait échouer avec 403 Forbidden
         assert response.status_code == 403, f"Attendu 403 mais obtenu {response.status_code}. Réponse : {response.json()}"
 
-    def test_la_fabrique_accepte_un_modele_autorise(self, mongo_access, test_org_id, doc_tracker):
+    def test_la_fabrique_accepte_un_modele_autorise(self, mongo_access, id_organisme_de_test, suivi_documents):
         """Teste que factory.create() réussit pour les modèles autorisés."""
         # Création de l'organisme de test en base
         org = {
@@ -93,7 +93,7 @@ class TestFabriqueDesPreferences:
         }
         result = mongo_access.organismes_collection.insert_one(org)
         test_org_id_obj = result.inserted_id
-        doc_tracker.suivre_document("organismes", test_org_id_obj)
+        suivi_documents.suivre_document("organismes", test_org_id_obj)
 
         # Configuration de l'organisme avec mistral-small autorisé (stocke organism_id en ObjectId)
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id_obj})
@@ -103,7 +103,7 @@ class TestFabriqueDesPreferences:
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
-        doc_tracker.suivre_document("preference", pref_result.inserted_id)
+        suivi_documents.suivre_document("preference", pref_result.inserted_id)
 
         # Vérifie que la préférence a bien été créée
         pref = mongo_access.preference_collection.find_one({"organism_id": test_org_id_obj})

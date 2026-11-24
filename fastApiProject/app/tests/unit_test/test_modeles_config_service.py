@@ -20,7 +20,7 @@ def service():
 
 
 @pytest.fixture
-def mock_models():
+def faux_modeles():
     """Modèles simulés issus de la base de données."""
     return [
         {
@@ -50,10 +50,10 @@ class TestLectureDeTousLesModeles:
     """Tests de obtenir_tous_les_modeles()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
-    def test_lecture_reussie_de_tous_les_modeles(self, mock_crud_class, service, mock_models):
+    def test_lecture_reussie_de_tous_les_modeles(self, mock_crud_class, service, faux_modeles):
         """Test de récupération réussie de tous les modèles."""
         mock_crud = MagicMock()
-        mock_crud.lister_tous_les_modeles.return_value = mock_models
+        mock_crud.lister_tous_les_modeles.return_value = faux_modeles
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 

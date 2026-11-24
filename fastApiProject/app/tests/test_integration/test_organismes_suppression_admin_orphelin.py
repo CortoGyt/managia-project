@@ -10,10 +10,10 @@ La protection du dernier administrateur d'un organisme existant doit en revanche
 
 class TestSuppressionDUnAdminOrphelin:
     def test_le_superadmin_supprime_un_admin_dont_l_organisme_a_disparu(
-        self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
+        self, client, mongo_access, fabrique_utilisateur_en_base, db_organisme_factory, headers_superadmin
     ):
         org = db_organisme_factory(org_code="ORPHAN1")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
         mongo_access.organismes_collection.update_one(
             {"_id": org["_id"]}, {"$set": {"admin_ids": [str(admin["_id"])]}}
         )
@@ -30,10 +30,10 @@ class TestSuppressionDUnAdminOrphelin:
         assert mongo_access.utilisateurs_collection.find_one({"_id": admin["_id"]}) is None
 
     def test_le_dernier_admin_d_un_organisme_existant_reste_protege(
-        self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
+        self, client, mongo_access, fabrique_utilisateur_en_base, db_organisme_factory, headers_superadmin
     ):
         org = db_organisme_factory(org_code="ORPHAN2")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
         mongo_access.organismes_collection.update_one(
             {"_id": org["_id"]}, {"$set": {"admin_ids": [str(admin["_id"])]}}
         )

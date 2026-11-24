@@ -22,7 +22,7 @@ class TestEndpointDesFormateurs:
     """GET /users/management/formaturs - Filtrage par rôle Formateur"""
 
     def test_formateurs_les_deux_homonymes_apparaissent_separement(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que les deux utilisateurs au nom identique apparaissent dans la
@@ -33,10 +33,10 @@ class TestEndpointDesFormateurs:
         - Chacun a un _id et un email distincts
         - La réponse est correctement formatée
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
         # Utilise le jeton SuperAdmin pour accéder à tous les formateurs, tous organismes confondus
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         response = client.get("/users/management/formaturs", headers=headers)
 
@@ -68,7 +68,7 @@ class TestEndpointDesFormateurs:
         print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
     def test_formateurs_chaque_matricule_est_attribue_au_bon_utilisateur(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que chaque utilisateur a le bon matricule (ni échangé, ni fusionné, ni manquant).
@@ -78,9 +78,9 @@ class TestEndpointDesFormateurs:
         - L'utilisateur 2 a le matricule="TEST-FO-DUP-002"
         - Les deux matricules sont présents (ni nuls, ni manquants)
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         response = client.get("/users/management/formaturs", headers=headers)
         assert response.status_code == 200
@@ -117,7 +117,7 @@ class TestEndpointDesFormateurs:
         print(f"   Utilisateur 2 ({user2_resp['email']}) : matricule={user2_resp['matricule']}")
 
     def test_formateurs_le_scenario_de_nom_en_doublon_est_present(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Confirme que le scénario de nom en doublon est bien présent dans les données :
@@ -127,9 +127,9 @@ class TestEndpointDesFormateurs:
         - La fixture a correctement créé le scénario de nom identique
         - L'endpoint renvoie ces champs de nom intacts
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         response = client.get("/users/management/formaturs", headers=headers)
         assert response.status_code == 200
@@ -169,7 +169,7 @@ class TestEndpointDesUtilisateursAccessibles:
     """GET /users/management/accessible - Utilisateurs accessibles pour l'organisme/le groupe de l'utilisateur courant"""
 
     def test_accessibles_les_deux_homonymes_apparaissent_separement(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que les deux utilisateurs au nom identique apparaissent dans
@@ -180,10 +180,10 @@ class TestEndpointDesUtilisateursAccessibles:
         - Chacun a un _id et un email distincts
         - La réponse inclut les champs enrichis (organism_name, group_names)
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
         # Utilise le jeton Admin (peut accéder aux utilisateurs de son propre organisme)
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         response = client.get("/users/management/accessible", headers=headers)
 
@@ -221,7 +221,7 @@ class TestEndpointDesUtilisateursAccessibles:
         print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
     def test_accessibles_chaque_matricule_est_attribue_au_bon_utilisateur(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que chaque utilisateur de /accessible a le bon matricule (ni échangé, ni fusionné).
@@ -231,9 +231,9 @@ class TestEndpointDesUtilisateursAccessibles:
         - L'utilisateur 2 a le bon matricule de la fixture
         - Aucun n'est nul/manquant/échangé
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         response = client.get("/users/management/accessible", headers=headers)
         assert response.status_code == 200
@@ -269,7 +269,7 @@ class TestEndpointDesUtilisateursAccessibles:
         print(f"   Utilisateur 2 ({user2_resp['email']}) : matricule={user2_resp['matricule']}")
 
     def test_accessibles_le_back_renvoie_les_deux_homonymes_pour_la_recherche_du_front(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Confirme que le backend renvoie les deux utilisateurs distinctement, validant
@@ -283,9 +283,9 @@ class TestEndpointDesUtilisateursAccessibles:
         Si le backend fusionne/perd un utilisateur, aucune recherche côté client ne peut
         le récupérer.
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         response = client.get("/users/management/accessible", headers=headers)
         assert response.status_code == 200
@@ -317,7 +317,7 @@ class TestIntegriteDesMatricules:
     """Test explicite d'absence de collision de données - vérifie qu'aucune donnée n'est jamais perdue/fusionnée"""
 
     def test_les_homonymes_ont_des_identifiants_distincts(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que malgré un nom+prénom identiques, chaque utilisateur a un _id distinct.
@@ -325,9 +325,9 @@ class TestIntegriteDesMatricules:
         Cela valide que les ObjectId MongoDB sont correctement préservés et renvoyés,
         c'est-à-dire qu'aucune fusion ou déduplication accidentelle par nom n'a lieu côté serveur.
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         response = client.get("/users/management/accessible", headers=headers)
         assert response.status_code == 200
@@ -366,7 +366,7 @@ class TestIntegriteDesMatricules:
         print(f"   ID utilisateur 2 : {user2_resp['id']}")
 
     def test_aucun_homonyme_n_a_un_matricule_nul_ou_absent(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que le matricule n'est jamais nul/manquant pour l'un ou l'autre utilisateur.
@@ -377,14 +377,14 @@ class TestIntegriteDesMatricules:
 
         Ce test vérifie que les deux sont présents et non nuls.
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
         # Teste les deux endpoints
         for endpoint_name, endpoint_path, role_key in [
             ("formaturs", "/users/management/formaturs", "superadmin"),
             ("accessible", "/users/management/accessible", "admin"),
         ]:
-            headers = {"Authorization": f"Bearer {login_tokens[role_key]}"}
+            headers = {"Authorization": f"Bearer {tokens_de_connexion[role_key]}"}
 
             response = client.get(endpoint_path, headers=headers)
             assert response.status_code == 200, f"{endpoint_name} a renvoyé {response.status_code}"
@@ -417,7 +417,7 @@ class TestIntegriteDesMatricules:
             print(f"   Matricule utilisateur 2 : {user2_resp['matricule']}")
 
     def test_les_matricules_ne_sont_pas_echanges_entre_homonymes(
-        self, client, login_tokens, matricule_disambiguation_users
+        self, client, tokens_de_connexion, utilisateurs_homonymes_matricule
     ):
         """
         Vérifie que les matricules ne sont pas échangés entre utilisateurs (un bug subtil mais sérieux).
@@ -426,9 +426,9 @@ class TestIntegriteDesMatricules:
         - Chaque utilisateur a SON PROPRE matricule, pas celui de l'autre
         - Plus précisément : l'association email → matricule est préservée
         """
-        user1_doc, user2_doc = matricule_disambiguation_users
+        user1_doc, user2_doc = utilisateurs_homonymes_matricule
 
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         response = client.get("/users/management/accessible", headers=headers)
         assert response.status_code == 200

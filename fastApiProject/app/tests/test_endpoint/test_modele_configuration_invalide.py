@@ -24,15 +24,15 @@ class DepotSimule:
         return None
 
 
-def _appeler(authenticated_client):
-    return authenticated_client.post(URL, data={"user_prompt": "Bonjour"}, headers={"Origin": ORIGINE})
+def _appeler(client_authentifie):
+    return client_authentifie.post(URL, data={"user_prompt": "Bonjour"}, headers={"Origin": ORIGINE})
 
 
-def test_configuration_incomplete_renvoie_un_503_json_avec_les_en_tetes_cors(authenticated_client, monkeypatch):
+def test_configuration_incomplete_renvoie_un_503_json_avec_les_en_tetes_cors(client_authentifie, monkeypatch):
     config = {"model_id": "gpt-4o-mini", "type": "text", "provider": "openai", "model_path": "gpt-4o-mini"}
     monkeypatch.setattr(module_prompts.factory, "config_repo", DepotSimule(config))
 
-    reponse = _appeler(authenticated_client)
+    reponse = _appeler(client_authentifie)
 
     assert reponse.status_code == 503
     assert reponse.json()["error"] == "ModelConfigurationError"
@@ -40,10 +40,10 @@ def test_configuration_incomplete_renvoie_un_503_json_avec_les_en_tetes_cors(aut
     assert reponse.headers.get("access-control-allow-origin") == ORIGINE
 
 
-def test_modele_introuvable_renvoie_un_404_json_avec_les_en_tetes_cors(authenticated_client, monkeypatch):
+def test_modele_introuvable_renvoie_un_404_json_avec_les_en_tetes_cors(client_authentifie, monkeypatch):
     monkeypatch.setattr(module_prompts.factory, "config_repo", DepotSimule(None))
 
-    reponse = _appeler(authenticated_client)
+    reponse = _appeler(client_authentifie)
 
     assert reponse.status_code == 404
     assert reponse.json()["error"] == "ModelNotFoundError"

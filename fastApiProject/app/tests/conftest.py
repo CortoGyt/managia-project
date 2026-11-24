@@ -189,18 +189,18 @@ class DocumentTracker:
 
         self.tracked_docs.clear()
 
-def suivre_utilisateurs_par_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker, emails: list) -> None:
+def suivre_utilisateurs_par_email(mongo_access: MongoAccess, suivi_documents: DocumentTracker, emails: list) -> None:
     """
     Fonction d'aide pour suivre les utilisateurs par e-mail pour le nettoyage.
     Utilisez ceci après que les points de terminaison de l'API ont créé des utilisateurs (par exemple, importation CSV, gestion des utilisateurs).
 
     Exemple :
-        suivre_utilisateurs_par_email(mongo_access, doc_tracker, ["alice@test.com", "bob@test.com"])
+        suivre_utilisateurs_par_email(mongo_access, suivi_documents, ["alice@test.com", "bob@test.com"])
     """
     for email in emails:
         user_doc = mongo_access.utilisateurs_collection.find_one({"email": email})
         if user_doc and user_doc.get("_id"):
-            doc_tracker.suivre_document("utilisateurs", user_doc["_id"])
+            suivi_documents.suivre_document("utilisateurs", user_doc["_id"])
 
 # ============================================================================
 # FIXTURES À PORTÉE DE SESSION (Exécutées UNE SEULE FOIS par session de test)
@@ -297,7 +297,7 @@ def _initialiser_replica_set_mongodb(mongo_client):
         return False
 
 @pytest.fixture(scope="session")
-def wipe_test_database(mongo_access_session):
+def vider_base_de_test(mongo_access_session):
     """
     Session-scoped fixture qui efface la base de données de test au début de chaque session de test.
 
@@ -350,7 +350,7 @@ def wipe_test_database(mongo_access_session):
         raise
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_users(mongo_access_session, wipe_test_database):
+def preparer_utilisateurs_de_test(mongo_access_session, vider_base_de_test):
     """Créer les 4 utilisateurs de test une seule fois au début de la session."""
     mongo = mongo_access_session
 
@@ -450,10 +450,10 @@ def setup_test_users(mongo_access_session, wipe_test_database):
         yield {}
 
 @pytest.fixture(scope="session")
-def setup_test_models(wipe_test_database, mongo_access_session):
+def preparer_modeles_de_test(vider_base_de_test, mongo_access_session):
     """Seed les modèles de test dans modeles_config_collection une fois au début de la session.
 
-    Dépend de wipe_test_database pour s'assurer que la base de données est d'abord effacée, puis insère les modèles complets.
+    Dépend de vider_base_de_test pour s'assurer que la base de données est d'abord effacée, puis insère les modèles complets.
     """
     try:
         mongo = mongo_access_session
@@ -533,8 +533,8 @@ def setup_test_models(wipe_test_database, mongo_access_session):
 
         # Vérifier que les modèles ont été insérés
         inserted_count = mongo.modeles_config_collection.count_documents({"model_id": {"$in": model_ids}})
-        print(f"[OK] setup_test_models a inséré {inserted_count} modèles dans la DB", file=sys.stderr)
-        logger.info(f"setup_test_models : {inserted_count} modèles insérés")
+        print(f"[OK] preparer_modeles_de_test a inséré {inserted_count} modèles dans la DB", file=sys.stderr)
+        logger.info(f"preparer_modeles_de_test : {inserted_count} modèles insérés")
 
         yield test_models
 
@@ -553,27 +553,27 @@ def setup_test_models(wipe_test_database, mongo_access_session):
             else:
                 mongo.modeles_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
-        print(f"[ÉCHEC] setup_test_models A ÉCHOUÉ : {e}", file=sys.stderr)
+        print(f"[ÉCHEC] preparer_modeles_de_test A ÉCHOUÉ : {e}", file=sys.stderr)
         traceback.print_exc()
-        logger.error(f"setup_test_models a échoué : {e}")
+        logger.error(f"preparer_modeles_de_test a échoué : {e}")
         raise
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_test_models):
+def preparer_preferences_organisme_de_test(mongo_access_session, preparer_utilisateurs_de_test, preparer_modeles_de_test):
     """Création des préférences par défaut pour l'organisation de test avec tous les modèles autorisés.
 
-    Dépend de setup_test_models pour s'assurer que les documents de modèles complets (avec le champ type)
+    Dépend de preparer_modeles_de_test pour s'assurer que les documents de modèles complets (avec le champ type)
     sont insérés avant l'exécution de cette fixture.
     """
     mongo = mongo_access_session
 
     print("\n" + "="*80, file=sys.stderr)
-    print("[FIXTURE] DÉMARRAGE DE setup_test_org_preferences", file=sys.stderr)
+    print("[FIXTURE] DÉMARRAGE DE preparer_preferences_organisme_de_test", file=sys.stderr)
     print("="*80, file=sys.stderr)
 
     try:
-        # Récupérer tous les modèles actifs (setup_test_models les a déjà insérés)
-        # REMARQUE : setup_test_models est maintenant une dépendance, donc les modèles complets avec le champ 'type' existent
+        # Récupérer tous les modèles actifs (preparer_modeles_de_test les a déjà insérés)
+        # REMARQUE : preparer_modeles_de_test est maintenant une dépendance, donc les modèles complets avec le champ 'type' existent
         active_models = list(mongo.modeles_config_collection.find({"is_active": True}))
         allowed_model_ids = []
         for model in active_models:
@@ -584,9 +584,9 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
 
         # Si la requête échoue ou ne renvoie rien, c'est une erreur - nous ne devrions PAS avoir de modèles incomplets
         if not allowed_model_ids:
-            print("[ÉCHEC] ERREUR : Aucun modèle actif dans la DB après setup_test_models ! Les modèles n'ont pas été insérés.", file=sys.stderr)
-            logger.error("Aucun modèle actif trouvé dans la DB après l'exécution de la dépendance setup_test_models")
-            raise RuntimeError("setup_test_models n'a pas réussi à insérer les modèles")
+            print("[ÉCHEC] ERREUR : Aucun modèle actif dans la DB après preparer_modeles_de_test ! Les modèles n'ont pas été insérés.", file=sys.stderr)
+            logger.error("Aucun modèle actif trouvé dans la DB après l'exécution de la dépendance preparer_modeles_de_test")
+            raise RuntimeError("preparer_modeles_de_test n'a pas réussi à insérer les modèles")
     except Exception as e:
         print(f"[ÉCHEC] Échec de la requête des modèles : {e}", file=sys.stderr)
         logger.error(f"Échec de la requête des modèles : {e}")
@@ -614,7 +614,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
         # Assurez-vous d'avoir des modèles même si la création échoue
         logger.warning(f"Utilisation directe des modèles de secours : {allowed_model_ids}")
 
-    print("[OK] FIXTURE : setup_test_org_preferences TERMINÉE", file=sys.stderr)
+    print("[OK] FIXTURE : preparer_preferences_organisme_de_test TERMINÉE", file=sys.stderr)
     print("="*80 + "\n", file=sys.stderr)
 
     # Toujours yield, même si la configuration des préférences a échoué
@@ -649,7 +649,7 @@ def client():
 
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_edenai_mock_env():
+def preparer_env_edenai_factice():
     """définir une fausse clé API EdenAI pour empêcher les appels HTTP réels à edenai.com."""
     original_key = os.environ.get("EDENAI_API_KEY")
     os.environ["EDENAI_API_KEY"] = "test-key-fake-not-real-prevents-real-calls"  # pragma: allowlist secret
@@ -662,15 +662,15 @@ def setup_edenai_mock_env():
 
 
 @pytest.fixture(scope="session")
-def login_tokens(setup_test_users):
+def tokens_de_connexion(preparer_utilisateurs_de_test):
     """Logs dans tous les utilisateurs de test une fois. Utilise un client jetable pour éviter de polluer le client partagé avec des cookies d'authentification."""
     tokens = {}
-    if not setup_test_users:
+    if not preparer_utilisateurs_de_test:
         return tokens
 
     from main import app
     with TestClient(app) as login_client:
-        for role_key, user in setup_test_users.items():
+        for role_key, user in preparer_utilisateurs_de_test.items():
             key = "student" if role_key == "formé" else role_key
             try:
                 response = login_client.post(
@@ -686,10 +686,10 @@ def login_tokens(setup_test_users):
 
         # assurer que le token formateur est présent (nécessaire pour les tests test_preferences_endpoints.py)
         # BOUGÉ À L'INTÉRIEUR du bloc `with` pour corriger le bug de portée
-        if "formateur" not in tokens and setup_test_users.get("formateur"):
+        if "formateur" not in tokens and preparer_utilisateurs_de_test.get("formateur"):
             logger.warning("Token formateur manquant - nouvelle tentative de connexion pour formateur")
             try:
-                user = setup_test_users["formateur"]
+                user = preparer_utilisateurs_de_test["formateur"]
                 response = login_client.post(
                     "/auth/token",
                     data={"username": user["email"], "password": "testtest"}
@@ -713,13 +713,13 @@ def mongo_access():
     return MongoAccess()
 
 @pytest.fixture(scope="function")
-def doc_tracker():
+def suivi_documents():
     return DocumentTracker()
 
 @pytest.fixture(autouse=True)
-def cleanup_after_test(mongo_access, doc_tracker):
+def nettoyer_apres_test(mongo_access, suivi_documents):
     yield
-    doc_tracker.nettoyer_documents_suivis(mongo_access)
+    suivi_documents.nettoyer_documents_suivis(mongo_access)
 
 # ============================================================================
 # FIXTURES UTILITAIRES
@@ -732,7 +732,7 @@ def org_id_str():
 
 
 @pytest.fixture
-def valid_but_missing_objectid():
+def objectid_valide_mais_absent():
     """Retourne un ObjectId valide qui n'existe pas dans la base de données."""
     return str(ObjectId())
 
@@ -742,7 +742,7 @@ def valid_but_missing_objectid():
 # ============================================================================
 
 @pytest.fixture
-def csv_valid():
+def csv_valide():
     """Contenu CSV valide pour l'importation d'utilisateurs avec les noms de colonnes corrects."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
 Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
@@ -751,7 +751,7 @@ Python102,SMITH,Marie,marie.smith@test.com,GARCIA,Carlos,carlos.garcia@test.com"
 
 
 @pytest.fixture
-def csv_duplicates():
+def csv_doublons():
     """CSV avec des emails d'élèves en double (devrait échouer la validation)."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
 Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
@@ -768,7 +768,7 @@ BadOrg,SMITH,Marie,marie.smith@test.com,BERNARD,Bob,bob.bernard@test.com"""
 
 
 @pytest.fixture
-def csv_missing_password_field():
+def csv_sans_champ_mot_de_passe():
     """CSV avec des colonnes requises manquantes (simule un téléchargement avec un format incorrect)."""
     return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM
 Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN
@@ -780,14 +780,14 @@ Python101,SMITH,Marie,marie.smith@test.com,BERNARD"""
 # ============================================================================
 
 @pytest.fixture
-def test_org_id():
+def id_organisme_de_test():
     """Génère un ID d'organisation de test sous forme d'ObjectId."""
     return ObjectId()
 
 
 @pytest.fixture
-def headers_superadmin(login_tokens):
-    return {"Authorization": f"Bearer {login_tokens.get('superadmin')}"}
+def headers_superadmin(tokens_de_connexion):
+    return {"Authorization": f"Bearer {tokens_de_connexion.get('superadmin')}"}
 
 
 # ============================================================================
@@ -799,7 +799,7 @@ def headers_superadmin(login_tokens):
 # ============================================================================
 
 @pytest.fixture
-def superadmin_credentials():
+def identifiants_superadmin():
     """Fournit les identifiants par défaut du superadmin."""
     return {
         "email": "test.superadmin@test.com",
@@ -817,9 +817,9 @@ def formateur_credentials():
 
 
 @pytest.fixture
-def superadmin_headers(login_tokens):
+def entetes_superadmin(tokens_de_connexion):
     """Fournit les en-têtes d'authentification pour l'utilisateur superadmin avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("superadmin")
+    token = tokens_de_connexion.get("superadmin")
     if token:
         return {
             "Authorization": f"Bearer {token}",
@@ -829,9 +829,9 @@ def superadmin_headers(login_tokens):
 
 
 @pytest.fixture
-def admin_headers(login_tokens):
+def entetes_admin(tokens_de_connexion):
     """Fournit les en-têtes d'authentification pour l'utilisateur admin avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("admin")
+    token = tokens_de_connexion.get("admin")
     if token:
         return {
             "Authorization": f"Bearer {token}",
@@ -841,9 +841,9 @@ def admin_headers(login_tokens):
 
 
 @pytest.fixture
-def formateur_headers(login_tokens):
+def formateur_headers(tokens_de_connexion):
     """Fournit les en-têtes d'authentification pour l'utilisateur formateur avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("formateur")
+    token = tokens_de_connexion.get("formateur")
     if token:
         return {
             "Authorization": f"Bearer {token}",
@@ -853,9 +853,9 @@ def formateur_headers(login_tokens):
 
 
 @pytest.fixture
-def student_headers(login_tokens):
+def entetes_forme(tokens_de_connexion):
     """Fournit les en-têtes d'authentification pour l'utilisateur student avec le contexte de l'organisation (Option C)."""
-    token = login_tokens.get("student")
+    token = tokens_de_connexion.get("student")
     if token:
         return {
             "Authorization": f"Bearer {token}",
@@ -869,25 +869,25 @@ def student_headers(login_tokens):
 # ============================================================================
 
 @pytest.fixture
-def authenticated_client(client, admin_headers):
+def client_authentifie(client, entetes_admin):
     """Retourne le client de test avec les en-têtes d'authentification admin pré-appliqués."""
-    client.headers.update(admin_headers)
+    client.headers.update(entetes_admin)
     return client
 
 
 @pytest.fixture
-def authenticated_superadmin_client(client, superadmin_headers):
+def client_superadmin_authentifie(client, entetes_superadmin):
     """Retourne le client de test avec les en-têtes d'authentification superadmin pré-appliqués."""
-    client.headers.update(superadmin_headers)
+    client.headers.update(entetes_superadmin)
     return client
 
 
 # ============================================================================
-# FIXTURES DE FACTORY (Nettoyage automatique via doc_tracker)
+# FIXTURES DE FACTORY (Nettoyage automatique via suivi_documents)
 # ============================================================================
 
 @pytest.fixture
-def db_user_factory(mongo_access, doc_tracker):
+def fabrique_utilisateur_en_base(mongo_access, suivi_documents):
     """Factory pour créer des utilisateurs de test dans MongoDB, nettoyés automatiquement après le test."""
     def _creer_utilisateur_de_test(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
@@ -908,7 +908,7 @@ def db_user_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.utilisateurs_collection.insert_one(user_data)
-        doc_tracker.suivre_document("utilisateurs", result.inserted_id)  # Enable auto-nettoyer_documents_suivis!
+        suivi_documents.suivre_document("utilisateurs", result.inserted_id)  # Enable auto-nettoyer_documents_suivis!
 
         # Renvoie le document inséré avec ObjectId tel quel (le client sérialise si nécessaire)
         return mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
@@ -917,7 +917,7 @@ def db_user_factory(mongo_access, doc_tracker):
 
 
 @pytest.fixture
-def db_group_factory(mongo_access, doc_tracker):
+def fabrique_groupe_en_base(mongo_access, suivi_documents):
     """Factory pour créer des groupes de test dans MongoDB, nettoyés automatiquement après le test."""
     def _creer_groupe_de_test(name=None, organism_id=None, **kwargs):
         name = name or f"test-group-{ObjectId()}"
@@ -931,7 +931,7 @@ def db_group_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.groupe_collection.insert_one(group_data)
-        doc_tracker.suivre_document("groupe", result.inserted_id)  # Nettoyage automatique activé
+        suivi_documents.suivre_document("groupe", result.inserted_id)  # Nettoyage automatique activé
 
         # Renvoie le document inséré avec ObjectId tel quel
         return mongo_access.groupe_collection.find_one({"_id": result.inserted_id})
@@ -940,7 +940,7 @@ def db_group_factory(mongo_access, doc_tracker):
 
 
 @pytest.fixture
-def db_session_factory(mongo_access, doc_tracker):
+def fabrique_session_en_base(mongo_access, suivi_documents):
     """Factory pour créer des sessions de test dans MongoDB, nettoyées automatiquement après le test."""
     def _creer_session_de_test(session_name=None, organization_id=None, **kwargs):
         session_name = session_name or f"test-session-{ObjectId()}"
@@ -954,7 +954,7 @@ def db_session_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.sessions_collection.insert_one(session_data)
-        doc_tracker.suivre_document("sessions", result.inserted_id)  # Nettoyage automatique activé ! (utiliser 'sessions' et non 'session')
+        suivi_documents.suivre_document("sessions", result.inserted_id)  # Nettoyage automatique activé ! (utiliser 'sessions' et non 'session')
 
         # Renvoie le document inséré avec ObjectId tel quel
         return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})

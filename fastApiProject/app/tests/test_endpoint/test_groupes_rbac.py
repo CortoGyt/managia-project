@@ -28,7 +28,7 @@ class TestDroitsSurLesGroupes:
     """Tests RBAC pour les endpoints de lecture de groupes."""
 
     @pytest.fixture
-    def setup_multi_org_groups(self, mongo_access, doc_tracker):
+    def preparer_groupes_multi_organismes(self, mongo_access, suivi_documents):
         """
         Crée des données de test multi-organismes pour les tests RBAC sur les groupes.
 
@@ -93,8 +93,8 @@ class TestDroitsSurLesGroupes:
                     "created_at": datetime.now(timezone.utc)
                 }
             ])
-            doc_tracker.suivre_document("organismes", org_b_id)
-            doc_tracker.suivre_document("organismes", org_c_id)
+            suivi_documents.suivre_document("organismes", org_b_id)
+            suivi_documents.suivre_document("organismes", org_c_id)
             created_docs["orgs"].extend([org_b_id, org_c_id])
 
             # 2. Création des utilisateurs de test
@@ -113,7 +113,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-001",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("utilisateurs", admin_a_id)
+            suivi_documents.suivre_document("utilisateurs", admin_a_id)
             created_docs["users"].append(("admin_a", admin_a_id))
 
             # Admin pour ORG_B
@@ -131,7 +131,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-002",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("utilisateurs", admin_b_id)
+            suivi_documents.suivre_document("utilisateurs", admin_b_id)
             created_docs["users"].append(("admin_b", admin_b_id))
 
             # Formé pour ORG_A
@@ -149,7 +149,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-003",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("utilisateurs", forme_a_1_id)
+            suivi_documents.suivre_document("utilisateurs", forme_a_1_id)
             created_docs["users"].append(("forme_a_1", forme_a_1_id))
 
             forme_a_2_id = ObjectId()
@@ -166,7 +166,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-004",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("utilisateurs", forme_a_2_id)
+            suivi_documents.suivre_document("utilisateurs", forme_a_2_id)
             created_docs["users"].append(("forme_a_2", forme_a_2_id))
 
             # Formé pour ORG_B
@@ -184,7 +184,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-005",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("utilisateurs", forme_b_1_id)
+            suivi_documents.suivre_document("utilisateurs", forme_b_1_id)
             created_docs["users"].append(("forme_b_1", forme_b_1_id))
 
             # Formé pour ORG_C (membre d'aucun groupe)
@@ -202,7 +202,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-006",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("utilisateurs", forme_c_1_id)
+            suivi_documents.suivre_document("utilisateurs", forme_c_1_id)
             created_docs["users"].append(("forme_c_1", forme_c_1_id))
 
             # 3. Création des groupes avec membres
@@ -215,7 +215,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [str(forme_a_1_id), str(forme_a_2_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("groupe", group_a_1_id)
+            suivi_documents.suivre_document("groupe", group_a_1_id)
             created_docs["groups"].append(("group_a_1", group_a_1_id))
 
             # ORG_A - group_a_2 (membres : forme_a_1 uniquement)
@@ -227,7 +227,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [str(forme_a_1_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("groupe", group_a_2_id)
+            suivi_documents.suivre_document("groupe", group_a_2_id)
             created_docs["groups"].append(("group_a_2", group_a_2_id))
 
             # ORG_B - group_b_1 (membres : forme_b_1)
@@ -239,7 +239,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [str(forme_b_1_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("groupe", group_b_1_id)
+            suivi_documents.suivre_document("groupe", group_b_1_id)
             created_docs["groups"].append(("group_b_1", group_b_1_id))
 
             # ORG_C - group_c_1 (aucun membre)
@@ -251,7 +251,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.suivre_document("groupe", group_c_1_id)
+            suivi_documents.suivre_document("groupe", group_c_1_id)
             created_docs["groups"].append(("group_c_1", group_c_1_id))
 
             yield {
@@ -277,12 +277,12 @@ class TestDroitsSurLesGroupes:
     # SCÉNARIOS DE TEST (7 au total)
     # ========================================================================
 
-    def test_superadmin_voit_tous_les_groupes(self, client, login_tokens):
+    def test_superadmin_voit_tous_les_groupes(self, client, tokens_de_connexion):
         """
         SCÉNARIO 1 : le SuperAdmin appelle GET /groups/all
         → reçoit les groupes de TOUS les organismes (aucun filtrage)
         """
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
         response = client.get("/groups/all", headers=headers)
 
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
@@ -295,7 +295,7 @@ class TestDroitsSurLesGroupes:
         # Vérifie qu'on obtient au moins le groupe de test pré-créé
         assert len(group_names) > 0, "Le SuperAdmin devrait voir au moins quelques groupes"
 
-    def test_admin_ne_voit_que_les_groupes_de_son_organisme(self, client, mongo_access, setup_multi_org_groups, doc_tracker):
+    def test_admin_ne_voit_que_les_groupes_de_son_organisme(self, client, mongo_access, preparer_groupes_multi_organismes, suivi_documents):
         """
         SCÉNARIO 2 : l'Admin appelle GET /groups/all sans paramètre organism_id
         → reçoit uniquement les groupes de son PROPRE organism_id
@@ -318,15 +318,15 @@ class TestDroitsSurLesGroupes:
         # Devrait inclure les groupes de son propre organisme (group-a-1-rbac-test, group-a-2-rbac-test)
         # et NE PAS inclure les groupes d'autres organismes (group-b-1-rbac-test, etc.)
 
-    def test_admin_demandant_un_autre_organisme_garde_le_sien(self, client, mongo_access, setup_multi_org_groups):
+    def test_admin_demandant_un_autre_organisme_garde_le_sien(self, client, mongo_access, preparer_groupes_multi_organismes):
         """
         SCÉNARIO 3 : l'Admin appelle GET /groups/all?organism_id={different_org_id}
         → l'org_id demandé est silencieusement écrasé, seuls les groupes de son PROPRE organisme sont renvoyés
         Confirme le comportement de surcharge silencieuse pour un Admin tentant un accès inter-organismes
         """
         admin_a_email = "test.groups.admin.a@test.org"
-        org_a_id = setup_multi_org_groups["org_a"]
-        org_b_id = setup_multi_org_groups["org_b"]
+        org_a_id = preparer_groupes_multi_organismes["org_a"]
+        org_b_id = preparer_groupes_multi_organismes["org_b"]
 
         response = client.post(
             "/auth/token",
@@ -360,12 +360,12 @@ class TestDroitsSurLesGroupes:
                 f"mais a reçu des groupes de l'organisme {returned_org_id} (org_b : {org_b_id!s})"
             )
 
-    def test_forme_lit_un_groupe_dont_il_est_membre(self, client, mongo_access, setup_multi_org_groups):
+    def test_forme_lit_un_groupe_dont_il_est_membre(self, client, mongo_access, preparer_groupes_multi_organismes):
         """
         SCÉNARIO 4 : le Formé appelle GET /groups/{group_id} pour un groupe dont il EST membre
         → 200, groupe renvoyé
         """
-        group_a_1_id = setup_multi_org_groups["group_a_1"]
+        group_a_1_id = preparer_groupes_multi_organismes["group_a_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
 
         response = client.post(
@@ -382,12 +382,12 @@ class TestDroitsSurLesGroupes:
         group = response.json()
         assert group["name"] == "group-a-1-rbac-test"
 
-    def test_forme_refuse_pour_un_groupe_dont_il_n_est_pas_membre(self, client, mongo_access, setup_multi_org_groups):
+    def test_forme_refuse_pour_un_groupe_dont_il_n_est_pas_membre(self, client, mongo_access, preparer_groupes_multi_organismes):
         """
         SCÉNARIO 5 : le Formé appelle GET /groups/{group_id} pour un groupe dont il N'EST PAS membre
         → 404 (pas 403 : confirmer le code de statut exact)
         """
-        group_b_1_id = setup_multi_org_groups["group_b_1"]
+        group_b_1_id = preparer_groupes_multi_organismes["group_b_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
 
         response = client.post(
@@ -405,12 +405,12 @@ class TestDroitsSurLesGroupes:
             f"obtenu {response.status_code} : {response.json()}"
         )
 
-    def test_admin_refuse_pour_un_groupe_d_un_autre_organisme(self, client, mongo_access, setup_multi_org_groups):
+    def test_admin_refuse_pour_un_groupe_d_un_autre_organisme(self, client, mongo_access, preparer_groupes_multi_organismes):
         """
         SCÉNARIO 6 : l'Admin appelle GET /groups/{group_id} pour un groupe d'un organisme DIFFÉRENT
         → 404
         """
-        group_b_1_id = setup_multi_org_groups["group_b_1"]
+        group_b_1_id = preparer_groupes_multi_organismes["group_b_1"]
         admin_a_email = "test.groups.admin.a@test.org"
 
         response = client.post(
@@ -428,12 +428,12 @@ class TestDroitsSurLesGroupes:
             f"Attendu 404, obtenu {response.status_code} : {response.json()}"
         )
 
-    def test_forme_refuse_sur_les_endpoints_des_membres(self, client, mongo_access, setup_multi_org_groups):
+    def test_forme_refuse_sur_les_endpoints_des_membres(self, client, mongo_access, preparer_groupes_multi_organismes):
         """
         SCÉNARIO 7 : le Formé appelle GET /groups/{group_id}/members et
         GET /groups/{group_id}/members/details → 403 (route réservée à l'encadrement)
         """
-        group_b_1_id = setup_multi_org_groups["group_b_1"]
+        group_b_1_id = preparer_groupes_multi_organismes["group_b_1"]
         forme_a_1_email = "test.groups.forme.a1@test.org"
 
         response = client.post(

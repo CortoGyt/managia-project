@@ -41,9 +41,9 @@ class TestContratsDesGroupes:
     - que le repli de transaction fonctionne (les opérations se terminent sans erreur)
     """
 
-    def test_la_creation_d_un_groupe_renvoie_un_id_en_chaine(self, authenticated_client, org_id_str, doc_tracker):
+    def test_la_creation_d_un_groupe_renvoie_un_id_en_chaine(self, client_authentifie, org_id_str, suivi_documents):
         """POST /groups devrait renvoyer un groupe avec _id sous forme de chaîne."""
-        response = authenticated_client.post(
+        response = client_authentifie.post(
             "/groups/create",
             json={
                 "name": "Test Group Contrats",
@@ -54,46 +54,46 @@ class TestContratsDesGroupes:
         data = response.json()
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
-        doc_tracker.suivre_document("groupe", data["_id"])
+        suivi_documents.suivre_document("groupe", data["_id"])
 
-    def test_la_lecture_d_un_groupe_renvoie_un_id_en_chaine(self, authenticated_client, db_group_factory, org_id_str):
+    def test_la_lecture_d_un_groupe_renvoie_un_id_en_chaine(self, client_authentifie, fabrique_groupe_en_base, org_id_str):
         """GET /groups/{group_id} devrait renvoyer un groupe avec un _id en chaîne."""
-        created_group = db_group_factory(name="Test Group 2", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group 2", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
 
-        response = authenticated_client.get(f"/groups/{group_id_str}")
+        response = client_authentifie.get(f"/groups/{group_id_str}")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert data["_id"] == group_id_str
 
-    def test_un_identifiant_de_groupe_mal_forme_renvoie_400_et_non_500(self, authenticated_client):
+    def test_un_identifiant_de_groupe_mal_forme_renvoie_400_et_non_500(self, client_authentifie):
         """GET /groups/invalid-objectid devrait renvoyer 400, pas 500."""
-        response = authenticated_client.get("/groups/not-a-valid-objectid")
+        response = client_authentifie.get("/groups/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
-    def test_un_groupe_absent_renvoie_404_et_non_500(self, authenticated_client, valid_but_missing_objectid):
+    def test_un_groupe_absent_renvoie_404_et_non_500(self, client_authentifie, objectid_valide_mais_absent):
         """GET /groups/{valid_but_missing_id} devrait renvoyer 404, pas 500."""
-        response = authenticated_client.get(f"/groups/{valid_but_missing_objectid}")
+        response = client_authentifie.get(f"/groups/{objectid_valide_mais_absent}")
         assert response.status_code == 404, f"Attendu 404, obtenu {response.status_code} : {response.text}"
 
-    def test_ajouter_un_membre_avec_un_identifiant_invalide_renvoie_400(self, authenticated_client, db_group_factory, org_id_str):
+    def test_ajouter_un_membre_avec_un_identifiant_invalide_renvoie_400(self, client_authentifie, fabrique_groupe_en_base, org_id_str):
         """POST /groups/{gid}/members avec un user_id invalide devrait renvoyer 400."""
-        created_group = db_group_factory(name="Test Group 3", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group 3", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
 
-        response = authenticated_client.post(
+        response = client_authentifie.post(
             f"/groups/{group_id_str}/members/not-a-valid-objectid"
         )
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
-    def test_renommer_un_groupe_reussit(self, authenticated_client, db_group_factory, org_id_str):
+    def test_renommer_un_groupe_reussit(self, client_authentifie, fabrique_groupe_en_base, org_id_str):
         """PUT /groups/{gid} avec un nom valide devrait réussir (organism_id immuable)."""
-        created_group = db_group_factory(name="Test Group 4", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group 4", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
 
         # Vérifie que les mises à jour valides fonctionnent (changement de nom)
-        response = authenticated_client.put(
+        response = client_authentifie.put(
             f"/groups/{group_id_str}",
             json={"name": "Updated Group Name"}
         )
@@ -102,13 +102,13 @@ class TestContratsDesGroupes:
         assert data["name"] == "Updated Group Name"
         assert isinstance(data["_id"], str)
 
-    def test_modifier_l_organisme_d_un_groupe_est_refuse(self, authenticated_client, db_group_factory, org_id_str):
+    def test_modifier_l_organisme_d_un_groupe_est_refuse(self, client_authentifie, fabrique_groupe_en_base, org_id_str):
         """PUT /groups/{gid} avec organism_id dans le corps devrait être rejeté (extra='forbid')."""
-        created_group = db_group_factory(name="Test Group 5", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group 5", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
 
         # Vérifie que la tentative de modification d'organism_id est rejetée via extra='forbid'
-        response = authenticated_client.put(
+        response = client_authentifie.put(
             f"/groups/{group_id_str}",
             json={"name": "Updated Name", "organism_id": "different-org-id"}
         )
@@ -130,20 +130,20 @@ class TestContratsDesSessions:
     Vérifie que la sérialisation et la gestion des erreurs fonctionnent de bout en bout.
     """
 
-    def test_la_creation_d_une_session_renvoie_des_ids_en_chaine(self, authenticated_client, db_group_factory, org_id_str, mongo_access, doc_tracker):
+    def test_la_creation_d_une_session_renvoie_des_ids_en_chaine(self, client_authentifie, fabrique_groupe_en_base, org_id_str, mongo_access, suivi_documents):
         """POST /sessions/creer_session devrait renvoyer une session avec _id sous forme de chaîne."""
         # Crée d'abord un groupe de test
-        created_group = db_group_factory(name="Test Group for Session", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group for Session", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
 
         # Récupère un formateur_id valide
-        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
 
-        response = authenticated_client.post(
+        response = client_authentifie.post(
             "/sessions/create_session",
             json={
                 "session_name": "Test Session Contrats",
@@ -159,19 +159,19 @@ class TestContratsDesSessions:
         data = response.json()
         session_id = data.get("_id") or data.get("id")
         if session_id:
-            doc_tracker.suivre_document("sessions", session_id)
+            suivi_documents.suivre_document("sessions", session_id)
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
 
-    def test_la_lecture_d_une_session_renvoie_des_ids_en_chaine(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
+    def test_la_lecture_d_une_session_renvoie_des_ids_en_chaine(self, client_authentifie, fabrique_session_en_base, fabrique_groupe_en_base, org_id_str, mongo_access, suivi_documents):
         """GET /sessions/get/{session_id} devrait renvoyer tous les ID sous forme de chaînes."""
 
         # Crée d'abord un groupe de test
-        created_group = db_group_factory(name="Test Group 2", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group 2", organism_id=org_id_str)
 
         # Récupère un formateur_id valide
-        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
@@ -187,29 +187,29 @@ class TestContratsDesSessions:
             "group_id": str(created_group["_id"]),
             "status": "En cours"
         }
-        created_session = db_session_factory(**session_data)
+        created_session = fabrique_session_en_base(**session_data)
         session_id_str = str(created_session["_id"])
-        doc_tracker.suivre_document("sessions", session_id_str)
+        suivi_documents.suivre_document("sessions", session_id_str)
 
-        response = authenticated_client.get(f"/sessions/get/{session_id_str}")
+        response = client_authentifie.get(f"/sessions/get/{session_id_str}")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
 
-    def test_un_identifiant_de_session_mal_forme_renvoie_400_et_non_500(self, authenticated_client):
+    def test_un_identifiant_de_session_mal_forme_renvoie_400_et_non_500(self, client_authentifie):
         """GET /sessions/get/invalid-objectid devrait renvoyer 400, pas 500."""
-        response = authenticated_client.get("/sessions/get/not-a-valid-objectid")
+        response = client_authentifie.get("/sessions/get/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
-    def test_la_mise_a_jour_valide_d_une_session_reussit(self, authenticated_client, db_session_factory, db_group_factory, org_id_str, mongo_access, doc_tracker):
+    def test_la_mise_a_jour_valide_d_une_session_reussit(self, client_authentifie, fabrique_session_en_base, fabrique_groupe_en_base, org_id_str, mongo_access, suivi_documents):
         """PUT /sessions/update/{sid} avec des données valides devrait réussir."""
 
         # Crée d'abord un groupe de test
-        created_group = db_group_factory(name="Test Group 3", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group 3", organism_id=org_id_str)
 
         # Récupère un formateur_id valide
-        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
@@ -225,12 +225,12 @@ class TestContratsDesSessions:
             "group_id": str(created_group["_id"]),
             "status": "En cours"
         }
-        created_session = db_session_factory(**session_data)
+        created_session = fabrique_session_en_base(**session_data)
         session_id_str = str(created_session["_id"])
-        doc_tracker.suivre_document("sessions", session_id_str)
+        suivi_documents.suivre_document("sessions", session_id_str)
 
         # Vérifie que les mises à jour valides fonctionnent (changement de statut)
-        response = authenticated_client.put(
+        response = client_authentifie.put(
             f"/sessions/update/{session_id_str}",
             json={"status": "Terminé"}
         )
@@ -278,9 +278,9 @@ class TestContratsDeLAuthentification:
         )
         assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
 
-    def test_la_deconnexion_efface_le_cookie_d_authentification(self, authenticated_client):
+    def test_la_deconnexion_efface_le_cookie_d_authentification(self, client_authentifie):
         """POST /auth/se_deconnecter devrait effacer le cookie d'authentification."""
-        response = authenticated_client.post("/auth/logout")
+        response = client_authentifie.post("/auth/logout")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         assert data["status"] == "success"
@@ -304,38 +304,38 @@ class TestContratsDeLImportCsv:
     validation renvoient 400, pas 500.
     """
 
-    def test_l_apercu_d_un_csv_valide_repond_200(self, authenticated_client, csv_valid, org_id_str):
+    def test_l_apercu_d_un_csv_valide_repond_200(self, client_authentifie, csv_valide, org_id_str):
         """POST /users/import/process avec un CSV valide devrait se traiter avec succès."""
         # Crée un objet BytesIO à partir du contenu CSV
-        csv_bytes = csv_valid.encode()
+        csv_bytes = csv_valide.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
 
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
-    def test_l_apercu_d_un_csv_avec_emails_en_doublon_repond_200_ou_400(self, authenticated_client, csv_duplicates):
+    def test_l_apercu_d_un_csv_avec_emails_en_doublon_repond_200_ou_400(self, client_authentifie, csv_doublons):
         """POST /users/import/process avec des emails en doublon devrait être rejeté ou signalé."""
-        csv_bytes = csv_duplicates.encode()
+        csv_bytes = csv_doublons.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
 
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
         # Devrait soit rejeter (400), soit signaler les doublons pour décision de l'utilisateur
         assert response.status_code in [200, 400], f"Attendu 200 ou 400, obtenu {response.status_code} : {response.text}"
 
-    def test_l_apercu_d_un_csv_a_organisme_invalide_repond_200(self, authenticated_client, csv_bad_organisme):
+    def test_l_apercu_d_un_csv_a_organisme_invalide_repond_200(self, client_authentifie, csv_bad_organisme):
         """POST /users/import/process avec un format CSV valide renvoie 200 (la validation a lieu au stade de la confirmation)."""
         csv_bytes = csv_bad_organisme.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
 
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
-    def test_un_csv_sans_colonne_mot_de_passe_est_refuse(self, authenticated_client, csv_missing_password_field):
+    def test_un_csv_sans_colonne_mot_de_passe_est_refuse(self, client_authentifie, csv_sans_champ_mot_de_passe):
         """POST /users/import/process avec un champ mot de passe manquant devrait renvoyer 400."""
-        csv_bytes = csv_missing_password_field.encode()
+        csv_bytes = csv_sans_champ_mot_de_passe.encode()
         files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
 
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
 
@@ -351,22 +351,22 @@ class TestContratsDuMiddlewareDePreferences:
     Vérifie que cela ne provoque ni erreurs 500 ni fuites d'ObjectId.
     """
 
-    def test_la_route_protegee_repond_normalement_derriere_le_middleware(self, authenticated_client):
+    def test_la_route_protegee_repond_normalement_derriere_le_middleware(self, client_authentifie):
         """GET /auth/protected-route ne devrait pas divulguer d'ObjectId (le middleware s'exécute)."""
-        response = authenticated_client.get("/auth/protected-route")
+        response = client_authentifie.get("/auth/protected-route")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         # Le message devrait être présent (le middleware ne devrait pas corrompre la réponse)
         assert "message" in data
 
-    def test_un_groupe_lu_derriere_le_middleware_a_un_id_en_chaine(self, authenticated_client, db_group_factory, org_id_str):
+    def test_un_groupe_lu_derriere_le_middleware_a_un_id_en_chaine(self, client_authentifie, fabrique_groupe_en_base, org_id_str):
         """Le middleware devrait gérer les endpoints correctement même pendant le chargement des préférences."""
         # Crée un groupe et vérifie que le middleware ne casse pas l'endpoint
-        created_group = db_group_factory(name="Test Group Middleware", organism_id=org_id_str)
+        created_group = fabrique_groupe_en_base(name="Test Group Middleware", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])
 
         # Récupère le groupe - le middleware devrait le traiter correctement
-        response = authenticated_client.get(f"/groups/{group_id_str}")
+        response = client_authentifie.get(f"/groups/{group_id_str}")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
         # Vérifie que _id est une chaîne (pas un ObjectId)
@@ -386,9 +386,9 @@ class TestContratsDesOrganismes:
     Nécessite la permission SuperAdmin.
     """
 
-    def test_la_creation_d_un_organisme_renvoie_un_id_en_chaine(self, authenticated_superadmin_client, mongo_access, doc_tracker):
+    def test_la_creation_d_un_organisme_renvoie_un_id_en_chaine(self, client_superadmin_authentifie, mongo_access, suivi_documents):
         """POST /organismes devrait renvoyer un organisme avec _id sous forme de chaîne."""
-        response = authenticated_superadmin_client.post(
+        response = client_superadmin_authentifie.post(
             "/organismes",
             json={
                 "nom": "Test Organisme",
@@ -406,15 +406,15 @@ class TestContratsDesOrganismes:
 
         # Suivi de l'organisme créé et de sa préférence
         org_id = data["_id"]
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
 
         # Suivi de la préférence si elle a été créée automatiquement
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
-    def test_un_identifiant_d_organisme_mal_forme_renvoie_400_et_non_500(self, authenticated_superadmin_client):
+    def test_un_identifiant_d_organisme_mal_forme_renvoie_400_et_non_500(self, client_superadmin_authentifie):
         """GET /organismes/invalid-objectid devrait renvoyer 400, pas 500."""
-        response = authenticated_superadmin_client.get("/organismes/not-a-valid-objectid")
+        response = client_superadmin_authentifie.get("/organismes/not-a-valid-objectid")
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"

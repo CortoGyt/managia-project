@@ -8,9 +8,9 @@ désactivation restait accepté jusqu'à son expiration (24 h).
 
 
 class TestCompteDesactive:
-    def test_jeton_refuse_apres_desactivation_puis_accepte_apres_reactivation(self, client, db_user_factory, mongo_access):
+    def test_jeton_refuse_apres_desactivation_puis_accepte_apres_reactivation(self, client, fabrique_utilisateur_en_base, mongo_access):
         """Même jeton : 200 compte actif, 401 compte désactivé, 200 compte réactivé."""
-        utilisateur = db_user_factory(password="MotDePasseTest123!")  # pragma: allowlist secret
+        utilisateur = fabrique_utilisateur_en_base(password="MotDePasseTest123!")  # pragma: allowlist secret
 
         # 1. Connexion par le vrai endpoint : le client garde le cookie access_token
         connexion = client.post(

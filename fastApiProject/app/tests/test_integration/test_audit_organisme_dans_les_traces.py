@@ -47,11 +47,11 @@ def _ligne(journal, action: str, cible: str | None = None) -> str:
 
 class TestOrganismeDansLesTraces:
     def test_la_modification_d_un_utilisateur_indique_son_organisme(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         org = db_organisme_factory(org_code="AUDORG1")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
-        cible = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
+        cible = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         reponse = client.put(
             f"/users/management/update/{cible['email']}",
@@ -66,11 +66,11 @@ class TestOrganismeDansLesTraces:
         assert "fields_changed=is_active" in ligne
 
     def test_la_desactivation_d_un_utilisateur_indique_son_organisme(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         org = db_organisme_factory(org_code="AUDORG2")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
-        cible = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
+        cible = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         reponse = client.post(
             f"/users/management/set_inactive/{cible['email']}",
@@ -83,11 +83,11 @@ class TestOrganismeDansLesTraces:
         assert "field_changed=is_active" in ligne
 
     def test_la_suppression_d_un_utilisateur_indique_son_organisme(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         org = db_organisme_factory(org_code="AUDORG3")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
-        cible = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
+        cible = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         reponse = client.delete(
             f"/users/management/delete/{cible['email']}",
@@ -101,12 +101,12 @@ class TestOrganismeDansLesTraces:
         assert "Résultat : SUCCESS" in ligne
 
     def test_la_reinitialisation_du_mot_de_passe_indique_l_organisme(
-        self, client, monkeypatch, db_user_factory, db_organisme_factory, journal_audit
+        self, client, monkeypatch, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
         org = db_organisme_factory(org_code="AUDORG4")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
-        cible = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
+        cible = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         reponse = client.post(
             f"/users/management/send-password-reset/{cible['email']}",
@@ -118,10 +118,10 @@ class TestOrganismeDansLesTraces:
         assert f"Organisme : {org['_id']}" in ligne
 
     def test_un_echec_sur_un_compte_inconnu_est_trace_sans_organisme(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         org = db_organisme_factory(org_code="AUDORG5")
-        admin = db_user_factory(roles=["Admin"], organism_id=org["_id"])
+        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
         inconnu = "personne.inconnue.audit@test.com"
 
         reponse = client.delete(
@@ -135,10 +135,10 @@ class TestOrganismeDansLesTraces:
         assert "Organisme :" not in ligne
 
     def test_la_connexion_et_la_deconnexion_indiquent_l_organisme(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         org = db_organisme_factory(org_code="AUDORG6")
-        utilisateur = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        utilisateur = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         connexion = client.post(
             "/auth/token",

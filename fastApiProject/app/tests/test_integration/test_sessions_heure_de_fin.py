@@ -19,10 +19,10 @@ from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 
 
 @pytest.fixture
-def formateur_id(setup_test_users):
+def formateur_id(preparer_utilisateurs_de_test):
     """Récupère l'ID MongoDB de l'utilisateur formateur de test."""
-    if setup_test_users and "formateur" in setup_test_users:
-        return str(setup_test_users["formateur"]["_id"])
+    if preparer_utilisateurs_de_test and "formateur" in preparer_utilisateurs_de_test:
+        return str(preparer_utilisateurs_de_test["formateur"]["_id"])
     pytest.fail("Utilisateur formateur de test introuvable")
 
 
@@ -31,14 +31,14 @@ class TestValidationDeLHeureDeFin:
     """Tests du champ obligatoire end_time et de sa validation."""
 
     def test_creation_reussie_si_la_fin_est_apres_le_debut(
-        self, client, login_tokens, formateur_id, doc_tracker
+        self, client, tokens_de_connexion, formateur_id, suivi_documents
     ):
         """
         SUCCÈS : créer une session avec end_time > start_time devrait réussir avec un 201.
 
         C'est le chemin nominal : une session de 2 heures, de 9h00 à 11h00.
         """
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         start = datetime(2025, 1, 20, 9, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 1, 20, 11, 0, 0, tzinfo=timezone.utc)
@@ -65,10 +65,10 @@ class TestValidationDeLHeureDeFin:
 
         # Suivi pour le nettoyage
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.suivre_document("sessions", session_id)
+        suivi_documents.suivre_document("sessions", session_id)
 
     def test_creation_refusee_si_la_fin_egale_le_debut(
-        self, client, login_tokens, formateur_id, doc_tracker
+        self, client, tokens_de_connexion, formateur_id, suivi_documents
     ):
         """
         ÉCHEC : créer une session où end_time == start_time devrait renvoyer 422.
@@ -76,7 +76,7 @@ class TestValidationDeLHeureDeFin:
         Cela viole la règle : end_time doit être STRICTEMENT > start_time.
         Renvoie un 422 Unprocessable Entity (couche model_validator de Pydantic).
         """
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         same_time = datetime(2025, 1, 21, 10, 0, 0, tzinfo=timezone.utc)
 
@@ -107,10 +107,10 @@ class TestValidationDeLHeureDeFin:
         # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             session_id = data.get("id") or data.get("_id")
-            doc_tracker.suivre_document("sessions", session_id)
+            suivi_documents.suivre_document("sessions", session_id)
 
     def test_creation_refusee_si_la_fin_est_avant_le_debut(
-        self, client, login_tokens, formateur_id, doc_tracker
+        self, client, tokens_de_connexion, formateur_id, suivi_documents
     ):
         """
         ÉCHEC : créer une session où end_time < start_time devrait renvoyer 422.
@@ -118,7 +118,7 @@ class TestValidationDeLHeureDeFin:
         C'est clairement invalide : une session qui se termine avant de commencer.
         Renvoie un 422 Unprocessable Entity (couche model_validator de Pydantic).
         """
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         start = datetime(2025, 1, 22, 14, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 1, 22, 12, 0, 0, tzinfo=timezone.utc)  # 2 heures AVANT le début
@@ -150,17 +150,17 @@ class TestValidationDeLHeureDeFin:
         # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             session_id = data.get("id") or data.get("_id")
-            doc_tracker.suivre_document("sessions", session_id)
+            suivi_documents.suivre_document("sessions", session_id)
 
     def test_creation_refusee_sans_heure_de_fin(
-        self, client, login_tokens, formateur_id, doc_tracker
+        self, client, tokens_de_connexion, formateur_id, suivi_documents
     ):
         """
         ÉCHEC : créer une session sans end_time devrait renvoyer 400 (ou 422 pour une erreur de validation).
 
         end_time est désormais OBLIGATOIRE - il n'a plus de valeur par défaut à +2h.
         """
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         start = datetime(2025, 1, 23, 9, 0, 0, tzinfo=timezone.utc)
 
@@ -184,17 +184,17 @@ class TestValidationDeLHeureDeFin:
         if response.status_code == 201:
             data = response.json()
             session_id = data.get("id") or data.get("_id")
-            doc_tracker.suivre_document("sessions", session_id)
+            suivi_documents.suivre_document("sessions", session_id)
 
     def test_creation_reussie_pour_une_session_de_plusieurs_jours(
-        self, client, login_tokens, formateur_id, doc_tracker
+        self, client, tokens_de_connexion, formateur_id, suivi_documents
     ):
         """
         SUCCÈS : créer une session de plusieurs jours (ex. 3 jours) devrait fonctionner.
 
         Vérifie que la validation ne limite pas arbitrairement la durée.
         """
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         start = datetime(2025, 2, 1, 9, 0, 0, tzinfo=timezone.utc)
         end = datetime(2025, 2, 4, 17, 0, 0, tzinfo=timezone.utc)  # 3,5 jours plus tard
@@ -219,17 +219,17 @@ class TestValidationDeLHeureDeFin:
         assert data["session_name"] == "Multi-Day Workshop"
 
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.suivre_document("sessions", session_id)
+        suivi_documents.suivre_document("sessions", session_id)
 
     def test_creation_reussie_pour_une_duree_minimale_d_une_seconde(
-        self, client, login_tokens, formateur_id, doc_tracker
+        self, client, tokens_de_connexion, formateur_id, suivi_documents
     ):
         """
         SUCCÈS : créer une session d'une durée minimale (1 seconde après start_time) devrait fonctionner.
 
         Tant que end_time > start_time, c'est valide. Aucune durée minimale imposée.
         """
-        headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
 
         start = datetime(2025, 2, 5, 10, 30, 45, tzinfo=timezone.utc)
         end = datetime(2025, 2, 5, 10, 30, 46, tzinfo=timezone.utc)  # 1 seconde plus tard
@@ -254,4 +254,4 @@ class TestValidationDeLHeureDeFin:
         assert data["session_name"] == "1-Second Session"
 
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.suivre_document("sessions", session_id)
+        suivi_documents.suivre_document("sessions", session_id)

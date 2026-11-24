@@ -8,9 +8,9 @@ import pytest
 class TestSecuriteEtValidation:
     """Tests de la bonne gestion des erreurs et de la prévention des fuites d'informations."""
 
-    def test_inscription_refusee_pour_un_email_mal_forme_ou_un_mot_de_passe_faible(self, client, login_tokens):
+    def test_inscription_refusee_pour_un_email_mal_forme_ou_un_mot_de_passe_faible(self, client, tokens_de_connexion):
         """Vérifie le code 422 pour les emails mal formés et les mots de passe faibles."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Cas de test 1 : email invalide
         res = client.post("/users/register", headers=headers, json={
@@ -35,9 +35,9 @@ class TestSecuriteEtValidation:
         detail = str(response.json().get("detail", "")).lower()
         assert "ghost@example.com" not in detail
 
-    def test_une_requete_mal_formee_ne_divulgue_pas_de_trace_de_la_base(self, client, login_tokens):
+    def test_une_requete_mal_formee_ne_divulgue_pas_de_trace_de_la_base(self, client, tokens_de_connexion):
         """Test que des requêtes mal formées ne divulguent pas de traces de pile de la base de données."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Passer un non-UUID là où un UUID est attendu déclenche souvent des erreurs de la couche base de données
         response = client.get("/users/invalid-uuid-format", headers=headers)

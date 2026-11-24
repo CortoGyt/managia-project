@@ -15,7 +15,7 @@ from bson import ObjectId
 PREFIXE_LIEN = "/sign-up?session_token="
 
 
-def _preparer_organisme_et_formateur(mongo_access, doc_tracker, org_code, formateur_email):
+def _preparer_organisme_et_formateur(mongo_access, suivi_documents, org_code, formateur_email):
     org = {
         "nom": f"Org {org_code}",
         "adresse": "1 Rue Test",
@@ -26,7 +26,7 @@ def _preparer_organisme_et_formateur(mongo_access, doc_tracker, org_code, format
         "created_at": datetime.now(timezone.utc),
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
-    doc_tracker.suivre_document("organismes", res_org.inserted_id)
+    suivi_documents.suivre_document("organismes", res_org.inserted_id)
 
     formateur = {
         "email": formateur_email,
@@ -39,7 +39,7 @@ def _preparer_organisme_et_formateur(mongo_access, doc_tracker, org_code, format
         "created_at": datetime.now(timezone.utc),
     }
     res_user = mongo_access.utilisateurs_collection.insert_one(formateur)
-    doc_tracker.suivre_document("utilisateurs", res_user.inserted_id)
+    suivi_documents.suivre_document("utilisateurs", res_user.inserted_id)
     return res_org.inserted_id
 
 
@@ -62,26 +62,26 @@ def _importer(client, headers, groupe, formateur_email, eleves):
     return confirmation.json()
 
 
-def _suivre_formes(mongo_access, doc_tracker, emails):
+def _suivre_formes(mongo_access, suivi_documents, emails):
     for email in emails:
         doc = mongo_access.utilisateurs_collection.find_one({"email": email})
         if doc:
-            doc_tracker.suivre_document("utilisateurs", doc["_id"])
+            suivi_documents.suivre_document("utilisateurs", doc["_id"])
     groupes = mongo_access.group_db.find({})
     for groupe in groupes:
         if str(groupe.get("name", "")).startswith("ACTCSV"):
-            doc_tracker.suivre_document("groupe", groupe["_id"])
+            suivi_documents.suivre_document("groupe", groupe["_id"])
 
 
 class TestLiensDActivationDeLImportCsv:
     def test_import_renvoie_un_lien_par_eleve_cree_si_mail_desactive(
-        self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
+        self, client, monkeypatch, mongo_access, headers_superadmin, suivi_documents
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
         formateur_email = "formateur.actcsv1@example.com"
         emails = ["eleve1.actcsv1@example.com", "eleve2.actcsv1@example.com"]
         mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, *emails]}})
-        _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV1", formateur_email)
+        _preparer_organisme_et_formateur(mongo_access, suivi_documents, "ACTCSV1", formateur_email)
 
         resultat = _importer(
             client,
@@ -90,7 +90,7 @@ class TestLiensDActivationDeLImportCsv:
             formateur_email,
             [("DUPONT", "Jean", emails[0]), ("MOREAU", "Sophie", emails[1])],
         )
-        _suivre_formes(mongo_access, doc_tracker, emails)
+        _suivre_formes(mongo_access, suivi_documents, emails)
 
         assert resultat["users"] == 2
         assert resultat["emails_sent"] == 0
@@ -104,14 +104,14 @@ class TestLiensDActivationDeLImportCsv:
         assert sorted(emails_renvoyes) == sorted(emails)
 
     def test_import_sans_lien_pour_un_eleve_existant(
-        self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
+        self, client, monkeypatch, mongo_access, headers_superadmin, suivi_documents
     ):
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
         formateur_email = "formateur.actcsv2@example.com"
         existant = "existant.actcsv2@example.com"
         nouveau = "nouveau.actcsv2@example.com"
         mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, existant, nouveau]}})
-        org_id = _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV2", formateur_email)
+        org_id = _preparer_organisme_et_formateur(mongo_access, suivi_documents, "ACTCSV2", formateur_email)
 
         res_existant = mongo_access.utilisateurs_collection.insert_one({
             "email": existant,
@@ -123,7 +123,7 @@ class TestLiensDActivationDeLImportCsv:
             "matricule": "ACTCSV2-E-001",
             "created_at": datetime.now(timezone.utc),
         })
-        doc_tracker.suivre_document("utilisateurs", res_existant.inserted_id)
+        suivi_documents.suivre_document("utilisateurs", res_existant.inserted_id)
 
         resultat = _importer(
             client,
@@ -132,7 +132,7 @@ class TestLiensDActivationDeLImportCsv:
             formateur_email,
             [("EXISTANT", "Deja", existant), ("NOUVEAU", "Tout", nouveau)],
         )
-        _suivre_formes(mongo_access, doc_tracker, [nouveau])
+        _suivre_formes(mongo_access, suivi_documents, [nouveau])
 
         assert resultat["users"] == 1
         emails_renvoyes = []
@@ -141,7 +141,7 @@ class TestLiensDActivationDeLImportCsv:
         assert emails_renvoyes == [nouveau]
 
     def test_import_sans_lien_si_mail_active(
-        self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
+        self, client, monkeypatch, mongo_access, headers_superadmin, suivi_documents
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
         # Évite toute écriture disque ou appel réseau : seul le contrat de réponse est testé.
@@ -149,7 +149,7 @@ class TestLiensDActivationDeLImportCsv:
         formateur_email = "formateur.actcsv3@example.com"
         eleve = "eleve.actcsv3@example.com"
         mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
-        _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV3", formateur_email)
+        _preparer_organisme_et_formateur(mongo_access, suivi_documents, "ACTCSV3", formateur_email)
 
         resultat = _importer(
             client,
@@ -158,14 +158,14 @@ class TestLiensDActivationDeLImportCsv:
             formateur_email,
             [("DUPONT", "Jean", eleve)],
         )
-        _suivre_formes(mongo_access, doc_tracker, [eleve])
+        _suivre_formes(mongo_access, suivi_documents, [eleve])
 
         assert resultat["users"] == 1
         assert resultat["activation_links"] == []
         assert resultat["emails_sent"] == 1
 
     def test_import_ne_compte_pas_le_mail_si_l_envoi_echoue(
-        self, client, monkeypatch, mongo_access, headers_superadmin, doc_tracker
+        self, client, monkeypatch, mongo_access, headers_superadmin, suivi_documents
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
 
@@ -176,7 +176,7 @@ class TestLiensDActivationDeLImportCsv:
         formateur_email = "formateur.actcsv4@example.com"
         eleve = "eleve.actcsv4@example.com"
         mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
-        _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV4", formateur_email)
+        _preparer_organisme_et_formateur(mongo_access, suivi_documents, "ACTCSV4", formateur_email)
 
         resultat = _importer(
             client,
@@ -185,7 +185,7 @@ class TestLiensDActivationDeLImportCsv:
             formateur_email,
             [("DUPONT", "Jean", eleve)],
         )
-        _suivre_formes(mongo_access, doc_tracker, [eleve])
+        _suivre_formes(mongo_access, suivi_documents, [eleve])
 
         # L'échec d'envoi ne bloque pas l'import et n'est pas compté comme un mail envoyé
         assert resultat["users"] == 1

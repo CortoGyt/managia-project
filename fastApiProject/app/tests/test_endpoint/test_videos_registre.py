@@ -77,7 +77,7 @@ def fournisseur(monkeypatch):
     return Fournisseur(monkeypatch)
 
 
-def generer(client, headers, doc_tracker):
+def generer(client, headers, suivi_documents):
     reponse = client.post(
         "/videos/generate-video/",
         json={"prompt": "Un chat qui danse", "model_id": MODELE},
@@ -85,7 +85,7 @@ def generer(client, headers, doc_tracker):
     )
     assert reponse.status_code in [200, 201], reponse.text
     video_id = reponse.json().get("id") or reponse.json().get("_id")
-    doc_tracker.suivre_document("video", video_id)
+    suivi_documents.suivre_document("video", video_id)
     return video_id
 
 
@@ -95,9 +95,9 @@ def ligne_du_registre(mongo_access, cle):
 
 class TestReglementParLaTacheDeFond:
     def test_video_terminee_ecrit_une_ligne_finalisee_au_cout_reel(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
-        video_id = generer(client, admin_headers, doc_tracker)
+        video_id = generer(client, entetes_admin, suivi_documents)
 
         ligne = ligne_du_registre(mongo_access, fournisseur.cle)
         assert ligne is not None
@@ -112,10 +112,10 @@ class TestReglementParLaTacheDeFond:
         assert ligne["finalisee_at"] is not None
 
     def test_video_en_echec_libere_la_reservation(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
         fournisseur.attente = (None, 0.0)
-        generer(client, admin_headers, doc_tracker)
+        generer(client, entetes_admin, suivi_documents)
 
         ligne = ligne_du_registre(mongo_access, fournisseur.cle)
         assert ligne["statut"] == "liberee"
@@ -123,10 +123,10 @@ class TestReglementParLaTacheDeFond:
         assert ligne["cost_usd_micros"] is None
 
     def test_cout_reel_absent_est_signale_manquant(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
         fournisseur.attente = ("https://example.com/demo.mp4", 0.0)
-        generer(client, admin_headers, doc_tracker)
+        generer(client, entetes_admin, suivi_documents)
 
         ligne = ligne_du_registre(mongo_access, fournisseur.cle)
         assert ligne["statut"] == "finalisee"
@@ -134,10 +134,10 @@ class TestReglementParLaTacheDeFond:
         assert ligne["cost_usd_micros"] is None
 
     def test_delai_depasse_laisse_la_reservation_ouverte_avec_l_estimation_par_defaut(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
         fournisseur.attente = TimeoutError("30 minutes")
-        generer(client, admin_headers, doc_tracker)
+        generer(client, entetes_admin, suivi_documents)
 
         ligne = ligne_du_registre(mongo_access, fournisseur.cle)
         assert ligne["statut"] == "reservee"
@@ -145,11 +145,11 @@ class TestReglementParLaTacheDeFond:
         assert ligne["reserved_usd_micros"] == 1_000_000
 
     def test_le_cout_annonce_a_la_soumission_sert_d_estimation(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
         fournisseur.cout_annonce = 0.48
         fournisseur.attente = TimeoutError("30 minutes")
-        generer(client, admin_headers, doc_tracker)
+        generer(client, entetes_admin, suivi_documents)
 
         assert (
             ligne_du_registre(mongo_access, fournisseur.cle)["reserved_usd_micros"]
@@ -157,12 +157,12 @@ class TestReglementParLaTacheDeFond:
         )
 
     def test_la_ligne_survit_a_la_suppression_de_la_video(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
-        video_id = generer(client, admin_headers, doc_tracker)
+        video_id = generer(client, entetes_admin, suivi_documents)
 
         suppression = client.delete(
-            f"/videos/delete-video/{video_id}", headers=admin_headers
+            f"/videos/delete-video/{video_id}", headers=entetes_admin
         )
 
         assert suppression.status_code == 200, suppression.text
@@ -174,7 +174,7 @@ class TestReglementParLaTacheDeFond:
 
 class TestLaReservationCompteDansLePlafond:
     def test_une_video_en_cours_bloque_les_appels_suivants_quand_le_plafond_est_atteint(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur
     ):
         # Plafond de l'organisme : 0,50 EUR, taux 1:1. La vidéo réserve 1 USD, donc le plafond est franchi.
         mongo_access.reglages_collection.delete_many({"_id": {"$in": IDS_REGLAGES}})
@@ -185,12 +185,12 @@ class TestLaReservationCompteDansLePlafond:
             {"_id": f"organisme:{ID_ORG_TEST}", "plafond_organisme_centimes": 50}
         )
         fournisseur.attente = TimeoutError("30 minutes")
-        generer(client, admin_headers, doc_tracker)
+        generer(client, entetes_admin, suivi_documents)
 
         suite = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_video_registre",
             data={"user_prompt": "Bonjour"},
-            headers=admin_headers,
+            headers=entetes_admin,
         )
 
         assert suite.status_code == 402, suite.text
@@ -199,10 +199,10 @@ class TestLaReservationCompteDansLePlafond:
 class TestRattrapage:
     @pytest.mark.asyncio
     async def test_une_reservation_orpheline_est_reglee_avec_l_etat_reel_chez_le_fournisseur(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur, monkeypatch
     ):
         fournisseur.attente = TimeoutError("30 minutes")
-        video_id = generer(client, admin_headers, doc_tracker)
+        video_id = generer(client, entetes_admin, suivi_documents)
         mongo_access.consommation_collection.update_one(
             {"request_id": fournisseur.cle},
             {"$set": {"created_at": datetime.now(timezone.utc) - timedelta(hours=2)}},
@@ -228,10 +228,10 @@ class TestRattrapage:
 
     @pytest.mark.asyncio
     async def test_une_reservation_recente_n_est_pas_touchee(
-        self, client, admin_headers, mongo_access, doc_tracker, fournisseur, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, fournisseur, monkeypatch
     ):
         fournisseur.attente = TimeoutError("30 minutes")
-        generer(client, admin_headers, doc_tracker)
+        generer(client, entetes_admin, suivi_documents)
 
         async def etat_chez_le_fournisseur(self, public_id, provider):
             return "termine", "https://example.com/rattrape.mp4", 0.30

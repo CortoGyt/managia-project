@@ -18,7 +18,7 @@ from bson import ObjectId
 class TestFiltrageParGroupeDeLaConsommation:
     """Tests d'intégration du filtrage par membres de groupe dans obtenir_options_hierarchie."""
 
-    def test_les_options_de_hierarchie_de_l_admin_renseignent_les_groupes(self, mongo_access_session, doc_tracker):
+    def test_les_options_de_hierarchie_de_l_admin_renseignent_les_groupes(self, mongo_access_session, suivi_documents):
         """
         L'Admin appelle obtenir_options_hierarchie : les utilisateurs renvoyés devraient
         avoir group_ids renseigné via l'ID utilisateur (pas l'email).
@@ -38,7 +38,7 @@ class TestFiltrageParGroupeDeLaConsommation:
 
         org = {"_id": org_id, "nom": "Test Org", "org_code": "TESTORG"}
         mongo_access_session.organismes_collection.insert_one(org)
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
 
         # Création de l'utilisateur admin
         admin = {
@@ -51,7 +51,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "matricule": "TEST-XX-001"
         }
         mongo_access_session.utilisateurs_collection.insert_one(admin)
-        doc_tracker.suivre_document("utilisateurs", admin_id)
+        suivi_documents.suivre_document("utilisateurs", admin_id)
 
         # Création des utilisateurs réguliers du même organisme
         user1 = {
@@ -73,8 +73,8 @@ class TestFiltrageParGroupeDeLaConsommation:
             "matricule": "TEST-XX-003"
         }
         mongo_access_session.utilisateurs_collection.insert_many([user1, user2])
-        doc_tracker.suivre_document("utilisateurs", user1_id)
-        doc_tracker.suivre_document("utilisateurs", user2_id)
+        suivi_documents.suivre_document("utilisateurs", user1_id)
+        suivi_documents.suivre_document("utilisateurs", user2_id)
 
         # Création du groupe avec ces utilisateurs comme membres (stockés par ID, pas par email)
         group = {
@@ -84,7 +84,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "membres": [str(user1_id), str(user2_id)]  # CRITIQUE : stockés en ID
         }
         mongo_access_session.groupe_collection.insert_one(group)
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         # L'Admin appelle obtenir_options_hierarchie
         result = crud.obtenir_options_hierarchie(
@@ -133,7 +133,7 @@ class TestFiltrageParGroupeDeLaConsommation:
         assert str(group_id) in user2_entry["group_ids"], \
             f"le groupe {group_id} n'est pas dans les group_ids de user2"
 
-    def test_les_options_de_hierarchie_du_superadmin_renseignent_les_groupes(self, mongo_access_session, doc_tracker):
+    def test_les_options_de_hierarchie_du_superadmin_renseignent_les_groupes(self, mongo_access_session, suivi_documents):
         """
         Le SuperAdmin appelle obtenir_options_hierarchie : même validation que pour l'Admin,
         sur tous les organismes/groupes confondus.
@@ -146,7 +146,7 @@ class TestFiltrageParGroupeDeLaConsommation:
 
         org = {"_id": org_id, "nom": "Org", "org_code": "TESTORG"}
         mongo_access_session.organismes_collection.insert_one(org)
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
 
         user = {
             "_id": user_id,
@@ -158,7 +158,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "matricule": "TEST-XX-001"
         }
         mongo_access_session.utilisateurs_collection.insert_one(user)
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         group = {
             "_id": group_id,
@@ -167,7 +167,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "membres": [str(user_id)]
         }
         mongo_access_session.groupe_collection.insert_one(group)
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         result = crud.obtenir_options_hierarchie(
             current_user_email="superadmin@site.com",

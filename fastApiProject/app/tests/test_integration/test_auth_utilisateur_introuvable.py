@@ -22,8 +22,8 @@ def _connecter(client, utilisateur):
 
 
 class TestUtilisateurIntrouvable:
-    def test_jeton_d_un_compte_supprime_repond_401(self, client, db_user_factory, mongo_access):
-        utilisateur = db_user_factory(password="MotDePasseTest123!")  # pragma: allowlist secret
+    def test_jeton_d_un_compte_supprime_repond_401(self, client, fabrique_utilisateur_en_base, mongo_access):
+        utilisateur = fabrique_utilisateur_en_base(password="MotDePasseTest123!")  # pragma: allowlist secret
         _connecter(client, utilisateur)
 
         mongo_access.utilisateurs_collection.delete_one({"_id": utilisateur["_id"]})
@@ -31,8 +31,8 @@ class TestUtilisateurIntrouvable:
         reponse = client.get("/auth/protected-route")
         assert reponse.status_code == 401, reponse.text
 
-    def test_jeton_d_un_compte_dont_l_email_a_change_repond_401(self, client, db_user_factory, mongo_access):
-        utilisateur = db_user_factory(password="MotDePasseTest123!")  # pragma: allowlist secret
+    def test_jeton_d_un_compte_dont_l_email_a_change_repond_401(self, client, fabrique_utilisateur_en_base, mongo_access):
+        utilisateur = fabrique_utilisateur_en_base(password="MotDePasseTest123!")  # pragma: allowlist secret
         _connecter(client, utilisateur)
 
         nouvel_email = f"renomme.{uuid4().hex[:8]}@test.com"

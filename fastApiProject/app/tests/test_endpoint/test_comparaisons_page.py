@@ -23,21 +23,21 @@ def _comparaison(email, comparison_id):
 def test_la_liste_par_page_ne_contient_que_mes_comparaisons(
     client,
     mongo_access,
-    doc_tracker,
-    setup_test_users,
+    suivi_documents,
+    preparer_utilisateurs_de_test,
     formateur_headers,
-    student_headers,
+    entetes_forme,
 ):
-    email_formateur = setup_test_users["formateur"]["email"]
-    email_eleve = setup_test_users["formé"]["email"]
+    email_formateur = preparer_utilisateurs_de_test["formateur"]["email"]
+    email_eleve = preparer_utilisateurs_de_test["formé"]["email"]
     collection = mongo_access.prompt_collection
     for email, cid in ((email_formateur, "iso-formateur"), (email_eleve, "iso-eleve")):
-        doc_tracker.suivre_document(
+        suivi_documents.suivre_document(
             "prompt", collection.insert_one(_comparaison(email, cid)).inserted_id
         )
 
     reponse = client.get(
-        f"/prompts/list_comparisons_page?page={PAGE}", headers=student_headers
+        f"/prompts/list_comparisons_page?page={PAGE}", headers=entetes_forme
     )
     assert reponse.status_code == 200
     assert [c["comparison_id"] for c in reponse.json()] == ["iso-eleve"]

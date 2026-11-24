@@ -10,7 +10,7 @@ class TestParcoursDesImages:
     """Tests de génération, récupération et nettoyage des images."""
 
     @pytest.fixture(autouse=True)
-    def mock_image_service(self, monkeypatch):
+    def faux_service_image(self, monkeypatch):
         """Simule appeler_modele_via_fabrique pour renvoyer une réponse d'image déjà traitée."""
         async def faux_appel(*args, **kwargs):
             return {
@@ -24,9 +24,9 @@ class TestParcoursDesImages:
             faux_appel
         )
 
-    def test_un_forme_genere_une_image(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_un_forme_genere_une_image(self, client, tokens_de_connexion, mongo_access, suivi_documents):
         """Test de génération/envoi d'une image via l'endpoint."""
-        headers = {"Authorization": f"Bearer {login_tokens['student']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['student']}"}
 
         # Préparation : récupère l'ID et l'organisme de l'utilisateur élève depuis la base pour créer la session
         student_user = mongo_access.utilisateurs_collection.find_one({"email": "test.forme@test.com"})
@@ -41,7 +41,7 @@ class TestParcoursDesImages:
             "membres": [str(student_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("groupe", group.inserted_id)
+        suivi_documents.suivre_document("groupe", group.inserted_id)
 
         # Création d'une session avec dall-e-3 dans model_allocation
         now = datetime.now(timezone.utc)
@@ -56,7 +56,7 @@ class TestParcoursDesImages:
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.suivre_document("sessions", session.inserted_id)
+        suivi_documents.suivre_document("sessions", session.inserted_id)
 
         # Utilise l'endpoint réel de génération d'image avec une charge utile JSON valide
         payload = {
@@ -71,11 +71,11 @@ class TestParcoursDesImages:
         # Extraction de l'ID pour le suivi du nettoyage
         image_id = data.get("id") or data.get("_id")
         assert image_id is not None
-        doc_tracker.suivre_document("image", image_id)
+        suivi_documents.suivre_document("image", image_id)
 
-    def test_un_utilisateur_lit_la_liste_de_ses_images(self, client, login_tokens):
+    def test_un_utilisateur_lit_la_liste_de_ses_images(self, client, tokens_de_connexion):
         """Vérifie que l'utilisateur peut récupérer la liste de ses images générées."""
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         response = client.get("/images/user-images/", headers=headers)
 
@@ -93,9 +93,9 @@ class TestParcoursDesImages:
                     break
             assert has_path_field
 
-    def test_suppression_d_une_image_inexistante_renvoie_404(self, client, login_tokens):
+    def test_suppression_d_une_image_inexistante_renvoie_404(self, client, tokens_de_connexion):
         """Supprimer une image qui n'existe pas renvoie 404."""
-        headers = {"Authorization": f"Bearer {login_tokens['student']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['student']}"}
 
         # Utilise une chaîne d'ObjectId MongoDB syntaxiquement valide
         fake_id = "507f1f77bcf86cd799439011"

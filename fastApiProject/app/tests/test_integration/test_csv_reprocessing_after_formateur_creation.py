@@ -27,7 +27,7 @@ ID_ORG_TEST = ObjectId('69c2ab6efc63cb82d941e919')
 ORG_ID_STRING = str(ID_ORG_TEST)  # "69c2ab6efc63cb82d941e919"
 
 
-def test_revalidation_apres_creation_d_un_formateur(authenticated_client, mongo_access, doc_tracker):
+def test_revalidation_apres_creation_d_un_formateur(client_authentifie, mongo_access, suivi_documents):
     """
     Retraitement CSV côté backend : succès partiel
 
@@ -60,7 +60,7 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
 
     print("\n=== TEST : envoi initial du CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp1 = authenticated_client.post("/users/import/process", files=files)
+    resp1 = client_authentifie.post("/users/import/process", files=files)
 
     assert resp1.status_code == 200
     data1 = resp1.json()
@@ -90,7 +90,7 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
         "is_active": True,
         "organism_id": ORG_ID_STRING
     }
-    resp_create = authenticated_client.post(
+    resp_create = client_authentifie.post(
         "/users/management/create",
         json=create_formateur_data
     )
@@ -100,12 +100,12 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
     # Suivi du formateur créé pour le nettoyage
     formateur_doc = mongo_access.utilisateurs_collection.find_one({"email": formateur1_email})
     if formateur_doc:
-        doc_tracker.suivre_document('utilisateurs', formateur_doc['_id'])
+        suivi_documents.suivre_document('utilisateurs', formateur_doc['_id'])
 
     # === REVALIDATION DU CSV ===
     print("\n=== TEST : revalidation du CSV après création du formateur ===")
     files2 = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp2 = authenticated_client.post("/users/import/process", files=files2)
+    resp2 = client_authentifie.post("/users/import/process", files=files2)
 
     assert resp2.status_code == 200
     data2 = resp2.json()
@@ -139,7 +139,7 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
     print("  Succès partiel vérifié - l'état de chargement afficherait le tableau mis à jour")
 
 
-def test_revalidation_complete_reussie(authenticated_client, mongo_access, doc_tracker):
+def test_revalidation_complete_reussie(client_authentifie, mongo_access, suivi_documents):
     """
     Retraitement CSV côté backend : succès complet
 
@@ -175,19 +175,19 @@ ISEN-Revalidation-Complete,CLARK,Charlie,charlie.revalidation.complete@test.com,
         "is_active": True,
         "organism_id": ORG_ID_STRING
     }
-    resp_create = authenticated_client.post("/users/management/create", json=create_data)
+    resp_create = client_authentifie.post("/users/management/create", json=create_data)
     assert resp_create.status_code == 201
     print(f"[OK] Formateur pré-créé : {formateur_email}")
 
     # Suivi du formateur créé pour le nettoyage
     formateur_doc = mongo_access.utilisateurs_collection.find_one({"email": formateur_email})
     if formateur_doc:
-        doc_tracker.suivre_document('utilisateurs', formateur_doc['_id'])
+        suivi_documents.suivre_document('utilisateurs', formateur_doc['_id'])
 
     # Envoi du CSV - devrait passer directement à l'aperçu (aucun formateur manquant)
     print("\n=== TEST DE SUCCÈS COMPLET : envoi du CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
-    resp = authenticated_client.post("/users/import/process", files=files)
+    resp = client_authentifie.post("/users/import/process", files=files)
 
     assert resp.status_code == 200, f"Échec de l'envoi : {resp.status_code} - {resp.text}"
     data = resp.json()

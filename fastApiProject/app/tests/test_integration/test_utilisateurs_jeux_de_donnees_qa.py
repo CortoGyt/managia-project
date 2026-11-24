@@ -8,8 +8,8 @@ matricules différents. Teste la visibilité dans :
 
 Utilisation :
   @pytest.mark.matricule
-  def test_duplicate_name_matricule_search(client, matricule_disambiguation_users):
-      user1, user2 = matricule_disambiguation_users
+  def test_duplicate_name_matricule_search(client, utilisateurs_homonymes_matricule):
+      user1, user2 = utilisateurs_homonymes_matricule
       # Les deux s'affichent comme "Jean Dupont" mais avec des matricules différents dans le menu déroulant/la recherche
 """
 
@@ -19,9 +19,9 @@ import pytest
 # TEST DE FUMÉE
 
 @pytest.mark.matricule
-def test_fixture_de_desambiguisation_des_matricules_renvoie_la_structure_attendue(matricule_disambiguation_users):
+def test_fixture_de_desambiguisation_des_matricules_renvoie_la_structure_attendue(utilisateurs_homonymes_matricule):
     """
-    Test de fumée : vérifie que la fixture matricule_disambiguation_users renvoie la structure attendue.
+    Test de fumée : vérifie que la fixture utilisateurs_homonymes_matricule renvoie la structure attendue.
 
     Valide :
     - Renvoie un tuple de longueur 2
@@ -30,10 +30,10 @@ def test_fixture_de_desambiguisation_des_matricules_renvoie_la_structure_attendu
     - Les matricules sont différents
     """
     # Validation de la structure du tuple
-    assert isinstance(matricule_disambiguation_users, tuple), "La fixture devrait renvoyer un tuple"
-    assert len(matricule_disambiguation_users) == 2, f"2 utilisateurs attendus, {len(matricule_disambiguation_users)} obtenus"
+    assert isinstance(utilisateurs_homonymes_matricule, tuple), "La fixture devrait renvoyer un tuple"
+    assert len(utilisateurs_homonymes_matricule) == 2, f"2 utilisateurs attendus, {len(utilisateurs_homonymes_matricule)} obtenus"
 
-    user1, user2 = matricule_disambiguation_users
+    user1, user2 = utilisateurs_homonymes_matricule
 
     # Validation de la structure de user1
     assert isinstance(user1, dict), "user1 devrait être un dictionnaire"
@@ -65,4 +65,4 @@ def test_fixture_de_desambiguisation_des_matricules_renvoie_la_structure_attendu
     # Validation de la différence d'emails (créés avec des emails différents)
     assert user1["email"] != user2["email"], "Les emails devraient être différents"
 
-    print("\n[OK] TEST DE FUMÉE RÉUSSI : structure de la fixture matricule_disambiguation_users valide")
+    print("\n[OK] TEST DE FUMÉE RÉUSSI : structure de la fixture utilisateurs_homonymes_matricule valide")

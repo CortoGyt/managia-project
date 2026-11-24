@@ -3,7 +3,7 @@
 Ces tests valident ce qu'aucun test avec faux CRUD ne peut prouver : l'atomicité de la
 transaction, l'absence de doublon et de trou dans les numéros sous charge, et l'index unique.
 
-Chaque test crée ses propres organismes et factures et les supprime à la fin (doc_tracker).
+Chaque test crée ses propres organismes et factures et les supprime à la fin (suivi_documents).
 Le compteur de l'année est partagé : les tests raisonnent sur sa variation, jamais sur sa
 valeur absolue.
 """
@@ -33,7 +33,7 @@ def _sauter_si_transactions_indisponibles():
         pytest.skip("Transactions indisponibles (replica set non prêt)")
 
 
-def _creer_organisme(mongo_access, doc_tracker, emetteur):
+def _creer_organisme(mongo_access, suivi_documents, emetteur):
     suffixe = uuid.uuid4().hex[:6].upper()
     document = {
         "nom": f"Integration {'emetteur' if emetteur else 'client'} {suffixe}",
@@ -53,18 +53,18 @@ def _creer_organisme(mongo_access, doc_tracker, emetteur):
             "tva_intracom": "FR00443061841",
         })
     resultat = mongo_access.organismes_collection.insert_one(document)
-    doc_tracker.suivre_document("organismes", resultat.inserted_id)
+    suivi_documents.suivre_document("organismes", resultat.inserted_id)
     return str(resultat.inserted_id)
 
 
 @pytest.fixture
-def decor(mongo_access, doc_tracker):
+def decor(mongo_access, suivi_documents):
     _sauter_si_transactions_indisponibles()
 
     service = FactureService()
     compteur = CounterCRUD()
-    emetteur_id = _creer_organisme(mongo_access, doc_tracker, True)
-    client_id = _creer_organisme(mongo_access, doc_tracker, False)
+    emetteur_id = _creer_organisme(mongo_access, suivi_documents, True)
+    client_id = _creer_organisme(mongo_access, suivi_documents, False)
     super_admin = SimpleNamespace(
         email="integration.superadmin@test.local", roles=["SuperAdmin"], organism_id=None
     )
@@ -89,7 +89,7 @@ def decor(mongo_access, doc_tracker):
             ),
             super_admin,
         )
-        doc_tracker.suivre_document("facture", ObjectId(brouillon["_id"]))
+        suivi_documents.suivre_document("facture", ObjectId(brouillon["_id"]))
         factures_creees.append(brouillon["_id"])
         return brouillon["_id"]
 
@@ -246,7 +246,7 @@ class TestEmissionIntegration:
 @pytest.mark.integration
 class TestIndexUniqueSurLeNumero:
 
-    def test_deux_factures_ne_peuvent_pas_avoir_le_meme_numero(self, mongo_access, doc_tracker):
+    def test_deux_factures_ne_peuvent_pas_avoir_le_meme_numero(self, mongo_access, suivi_documents):
         # Les index sont créés par creer_index() au démarrage d'une session de tests complète :
         # lancé seul, ce fichier ne passerait pas par là. On les (re)crée, l'opération est idempotente.
         mongo_access.creer_index()
@@ -254,20 +254,20 @@ class TestIndexUniqueSurLeNumero:
         numero = f"F-2999-{uuid.uuid4().int % 9000 + 1000}"
         try:
             premier = collection.insert_one({"numero": numero, "statut": "emise"})
-            doc_tracker.suivre_document("facture", premier.inserted_id)
+            suivi_documents.suivre_document("facture", premier.inserted_id)
 
             with pytest.raises(DuplicateKeyError):
                 collection.insert_one({"numero": numero, "statut": "emise"})
         finally:
             collection.delete_many({"numero": numero})
 
-    def test_plusieurs_brouillons_sans_numero_peuvent_coexister(self, mongo_access, doc_tracker):
+    def test_plusieurs_brouillons_sans_numero_peuvent_coexister(self, mongo_access, suivi_documents):
         mongo_access.creer_index()
         collection = mongo_access.facture_collection
         premier = collection.insert_one({"numero": None, "statut": "brouillon", "marqueur": "test-index"})
         deuxieme = collection.insert_one({"numero": None, "statut": "brouillon", "marqueur": "test-index"})
-        doc_tracker.suivre_document("facture", premier.inserted_id)
-        doc_tracker.suivre_document("facture", deuxieme.inserted_id)
+        suivi_documents.suivre_document("facture", premier.inserted_id)
+        suivi_documents.suivre_document("facture", deuxieme.inserted_id)
 
         assert collection.count_documents({"marqueur": "test-index"}) == 2
 

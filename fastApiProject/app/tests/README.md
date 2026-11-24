@@ -17,7 +17,7 @@ Dans le conteneur : `docker compose -f docker-compose.local.yml exec fastapi pyt
 
 ## Attention : la suite efface la base de test
 
-Au début de chaque session, `conftest.py` supprime entièrement la base MongoDB visée (fixture `wipe_test_database`). Garde-fou : elle refuse de le faire si le nom de la base (variable `MONGO_DB`) ne se termine pas par `_test`. Ne jamais contourner ce contrôle. Les tests d'émission de factures ont besoin d'un replica set (transactions) ; `REQUIRE_TRANSACTIONS=1` fait échouer la suite si le replica set n'est pas prêt.
+Au début de chaque session, `conftest.py` supprime entièrement la base MongoDB visée (fixture `vider_base_de_test`). Garde-fou : elle refuse de le faire si le nom de la base (variable `MONGO_DB`) ne se termine pas par `_test`. Ne jamais contourner ce contrôle. Les tests d'émission de factures ont besoin d'un replica set (transactions) ; `REQUIRE_TRANSACTIONS=1` fait échouer la suite si le replica set n'est pas prêt.
 
 ## Les trois couches (dossiers)
 
@@ -57,8 +57,8 @@ MongoDB doit tourner dans tous les cas, même pour `unit_test/` : des fixtures d
 
 ## Fixtures partagées (`conftest.py`)
 
-- `app/tests/conftest.py` : base de test, `client`, `login_tokens`, `mongo_access`, `doc_tracker` (nettoie ce que le test a créé), fichiers CSV types.
-- `test_endpoint/conftest.py` : en-têtes par rôle (`superadmin_headers`, `admin_headers`, `formateur_headers`, `student_headers`), fabriques `db_user_factory`, `db_group_factory`, `db_session_factory`.
+- `app/tests/conftest.py` : base de test, `client`, `tokens_de_connexion`, `mongo_access`, `suivi_documents` (nettoie ce que le test a créé), fichiers CSV types.
+- `test_endpoint/conftest.py` : en-têtes par rôle (`entetes_superadmin`, `entetes_admin`, `formateur_headers`, `entetes_forme`), fabriques `fabrique_utilisateur_en_base`, `fabrique_groupe_en_base`, `fabrique_session_en_base`.
 - `test_integration/conftest.py` : mêmes en-têtes, plus `db_organisme_factory` et le faux EdenAI (`mock_edenai`).
 
 L'envoi d'e-mails et les appels au fournisseur d'IA sont toujours simulés : aucun test n'envoie de vrai courrier ni ne consomme de crédits.

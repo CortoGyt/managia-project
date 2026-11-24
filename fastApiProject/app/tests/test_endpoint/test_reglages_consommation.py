@@ -68,19 +68,19 @@ def semer(
 
 
 def regler(
-    client, superadmin_headers, taux=1_000_000, marge_bp=0, plafond_organisme=None
+    client, entetes_superadmin, taux=1_000_000, marge_bp=0, plafond_organisme=None
 ):
     reponse = client.put(
         "/reglages",
         json={"taux_usd_eur_micros": taux, "marge_bp": marge_bp},
-        headers=superadmin_headers,
+        headers=entetes_superadmin,
     )
     assert reponse.status_code == 200, reponse.text
     if plafond_organisme is not None:
         reponse = client.put(
             f"/reglages/organismes/{ORG}",
             json={"plafond_organisme_centimes": plafond_organisme},
-            headers=superadmin_headers,
+            headers=entetes_superadmin,
         )
         assert reponse.status_code == 200, reponse.text
 
@@ -91,13 +91,13 @@ def lire(client, headers, org_id=ORG):
 
 class TestConsommationOrganisme:
     def test_somme_les_lignes_finalisees_et_les_reservations(
-        self, client, superadmin_headers, mongo_access
+        self, client, entetes_superadmin, mongo_access
     ):
-        regler(client, superadmin_headers)
+        regler(client, entetes_superadmin)
         semer(mongo_access, 2 * USD)
         semer(mongo_access, 1 * USD, statut="reservee")
 
-        reponse = lire(client, superadmin_headers)
+        reponse = lire(client, entetes_superadmin)
 
         assert reponse.status_code == 200, reponse.text
         corps = reponse.json()
@@ -108,35 +108,35 @@ class TestConsommationOrganisme:
         assert corps["depasse"] is False
 
     def test_la_marge_et_le_taux_s_appliquent(
-        self, client, superadmin_headers, mongo_access
+        self, client, entetes_superadmin, mongo_access
     ):
-        regler(client, superadmin_headers, taux=500_000, marge_bp=2_000)
+        regler(client, entetes_superadmin, taux=500_000, marge_bp=2_000)
         semer(mongo_access, 10 * USD)
 
-        corps = lire(client, superadmin_headers).json()
+        corps = lire(client, entetes_superadmin).json()
 
         assert corps["consomme_centimes"] == 600  # 10 x 0,50 x 1,20 = 6 EUR
 
-    def test_signale_le_plafond_atteint(self, client, superadmin_headers, mongo_access):
-        regler(client, superadmin_headers, plafond_organisme=300)
+    def test_signale_le_plafond_atteint(self, client, entetes_superadmin, mongo_access):
+        regler(client, entetes_superadmin, plafond_organisme=300)
         semer(mongo_access, 3 * USD)
 
-        corps = lire(client, superadmin_headers).json()
+        corps = lire(client, entetes_superadmin).json()
 
         assert corps["depasse"] is True
         assert corps["plafond_centimes"] == 300
 
-    def test_les_surcharges_sont_renvoyees(self, client, superadmin_headers):
-        regler(client, superadmin_headers, plafond_organisme=750)
+    def test_les_surcharges_sont_renvoyees(self, client, entetes_superadmin):
+        regler(client, entetes_superadmin, plafond_organisme=750)
 
-        corps = lire(client, superadmin_headers).json()
+        corps = lire(client, entetes_superadmin).json()
 
         assert corps["surcharges"] == {"plafond_organisme_centimes": 750}
 
     def test_un_autre_organisme_et_le_mois_precedent_ne_comptent_pas(
-        self, client, superadmin_headers, mongo_access
+        self, client, entetes_superadmin, mongo_access
     ):
-        regler(client, superadmin_headers)
+        regler(client, entetes_superadmin)
         semer(mongo_access, 5 * USD, organism_id=AUTRE_ORG)
         semer(
             mongo_access,
@@ -144,31 +144,31 @@ class TestConsommationOrganisme:
             finalisee_at=datetime.now(timezone.utc) - timedelta(days=45),
         )
 
-        corps = lire(client, superadmin_headers).json()
+        corps = lire(client, entetes_superadmin).json()
 
         assert corps["consomme_centimes"] == 0
 
-    def test_admin_lit_son_organisme(self, client, admin_headers, mongo_access):
+    def test_admin_lit_son_organisme(self, client, entetes_admin, mongo_access):
         semer(mongo_access, 1 * USD)
 
-        reponse = lire(client, admin_headers)
+        reponse = lire(client, entetes_admin)
 
         assert reponse.status_code == 200, reponse.text
         assert reponse.json()["engage_centimes"] > 0
 
-    def test_admin_ne_lit_pas_un_autre_organisme(self, client, admin_headers):
+    def test_admin_ne_lit_pas_un_autre_organisme(self, client, entetes_admin):
         assert (
-            lire(client, admin_headers, org_id="000000000000000000000000").status_code
+            lire(client, entetes_admin, org_id="000000000000000000000000").status_code
             == 403
         )
 
     def test_formateur_n_a_pas_acces(self, client, formateur_headers):
         assert lire(client, formateur_headers).status_code == 403
 
-    def test_organisme_inconnu_pour_le_superadmin(self, client, superadmin_headers):
+    def test_organisme_inconnu_pour_le_superadmin(self, client, entetes_superadmin):
         assert (
             lire(
-                client, superadmin_headers, org_id="000000000000000000000000"
+                client, entetes_superadmin, org_id="000000000000000000000000"
             ).status_code
             == 404
         )
@@ -176,12 +176,12 @@ class TestConsommationOrganisme:
 
 class TestApercuDesOrganismes:
     def test_liste_l_organisme_de_test_avec_sa_consommation(
-        self, client, superadmin_headers, mongo_access
+        self, client, entetes_superadmin, mongo_access
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 2 * USD)
 
-        reponse = client.get("/reglages/consommation", headers=superadmin_headers)
+        reponse = client.get("/reglages/consommation", headers=entetes_superadmin)
 
         assert reponse.status_code == 200, reponse.text
         lignes = [ligne for ligne in reponse.json() if ligne["organism_id"] == ORG]
@@ -192,9 +192,9 @@ class TestApercuDesOrganismes:
         assert ligne["plafond_centimes"] == 1_000
         assert ligne["surcharges"] == {"plafond_organisme_centimes": 1_000}
 
-    def test_reserve_au_superadmin(self, client, admin_headers, formateur_headers):
+    def test_reserve_au_superadmin(self, client, entetes_admin, formateur_headers):
         assert (
-            client.get("/reglages/consommation", headers=admin_headers).status_code
+            client.get("/reglages/consommation", headers=entetes_admin).status_code
             == 403
         )
         assert (

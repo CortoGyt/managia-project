@@ -10,7 +10,7 @@ class TestComparaisonsDePrompts:
     # --- FIXTURES DE SIMULATION ---
 
     @pytest.fixture(autouse=True)
-    def mock_ai_responses(self, monkeypatch):
+    def fausses_reponses_ia(self, monkeypatch):
         """Intercepte les appels IA pour éviter les requêtes API externes et les coûts.
 
         Simule envoyer_edenai_avec_reessai au niveau du module afin d'intercepter tous les
@@ -53,10 +53,10 @@ class TestComparaisonsDePrompts:
     # --- FIXTURES UTILITAIRES ---
 
     @pytest.fixture
-    def comparison_id(self, client, superadmin_headers, doc_tracker, mock_ai_responses):
+    def comparison_id(self, client, entetes_superadmin, suivi_documents, fausses_reponses_ia):
         """Crée une comparaison et la suit pour le nettoyage.
 
-        La fixture mock_ai_responses garantit que les appels EdenAI sont simulés
+        La fixture fausses_reponses_ia garantit que les appels EdenAI sont simulés
         avant l'exécution de cette fixture, ce qui évite les vrais appels API
         pendant la préparation.
         """
@@ -67,17 +67,17 @@ class TestComparaisonsDePrompts:
         }
         form_data = {"user_prompt": "Requête de test pour le nettoyage"}
 
-        response = client.post("/prompts/compare", params=params, data=form_data, headers=superadmin_headers)
+        response = client.post("/prompts/compare", params=params, data=form_data, headers=entetes_superadmin)
         res_json = response.json()
 
         if "id" in res_json:
-            doc_tracker.suivre_document("prompt", res_json["id"])
+            suivi_documents.suivre_document("prompt", res_json["id"])
 
         return res_json.get("comparison_id")
 
     # --- CAS DE TEST ---
 
-    def test_creation_d_une_comparaison_renvoie_201(self, client, superadmin_headers, doc_tracker, mock_ai_responses):
+    def test_creation_d_une_comparaison_renvoie_201(self, client, entetes_superadmin, suivi_documents, fausses_reponses_ia):
         """Vérifie que la création d'une comparaison renvoie 201 et les données simulées attendues."""
         params = {
             "model_id_1": "gpt-4o-mini",
@@ -86,7 +86,7 @@ class TestComparaisonsDePrompts:
         }
         data = {"user_prompt": "Combien font 2+2 ?"}
 
-        response = client.post("/prompts/compare", params=params, data=data, headers=superadmin_headers)
+        response = client.post("/prompts/compare", params=params, data=data, headers=entetes_superadmin)
 
         assert response.status_code == 201
         res = response.json()
@@ -100,18 +100,18 @@ class TestComparaisonsDePrompts:
                 break
         assert found_mock_text
 
-        doc_tracker.suivre_document("prompt", res["id"])
+        suivi_documents.suivre_document("prompt", res["id"])
 
-    def test_lecture_d_une_comparaison_inexistante_renvoie_404(self, client, superadmin_headers):
+    def test_lecture_d_une_comparaison_inexistante_renvoie_404(self, client, entetes_superadmin):
         """Vérifie le code 404 pour un UUID inexistant."""
         fake_id = "00000000-0000-0000-0000-000000000000"
 
-        response = client.get(f"/prompts/comparisons/{fake_id}", headers=superadmin_headers)
+        response = client.get(f"/prompts/comparisons/{fake_id}", headers=entetes_superadmin)
         assert response.status_code == 404
 
-    def test_la_liste_contient_la_comparaison_creee(self, client, superadmin_headers, comparison_id, mock_ai_responses):
+    def test_la_liste_contient_la_comparaison_creee(self, client, entetes_superadmin, comparison_id, fausses_reponses_ia):
         """Vérifie que la liste contient la comparaison que nous venons de créer."""
-        response = client.get("/prompts/list_comparisons_user", headers=superadmin_headers)
+        response = client.get("/prompts/list_comparisons_user", headers=entetes_superadmin)
 
         assert response.status_code == 200
         comparisons = response.json()
@@ -123,9 +123,9 @@ class TestComparaisonsDePrompts:
                 break
         assert found
 
-    def test_les_champs_obligatoires_d_une_comparaison_sont_presents(self, client, superadmin_headers, comparison_id, mock_ai_responses):
+    def test_les_champs_obligatoires_d_une_comparaison_sont_presents(self, client, entetes_superadmin, comparison_id, fausses_reponses_ia):
         """Vérifie la présence des champs obligatoires dans le schéma."""
-        response = client.get(f"/prompts/comparisons/{comparison_id}", headers=superadmin_headers)
+        response = client.get(f"/prompts/comparisons/{comparison_id}", headers=entetes_superadmin)
         res = response.json()
 
         expected = ["comparison_id", "user_prompt", "responses", "total_cost"]

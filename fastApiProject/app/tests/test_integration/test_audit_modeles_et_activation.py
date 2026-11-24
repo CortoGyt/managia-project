@@ -68,14 +68,14 @@ def _jeton(email, nom="invite"):
 
 class TestAuditDesPreferencesDeModeles:
     def test_la_modification_des_modeles_autorises_est_tracee(
-        self, client, superadmin_headers, organisme_audit, journal_audit
+        self, client, entetes_superadmin, organisme_audit, journal_audit
     ):
         identifiant = str(organisme_audit["_id"])
 
         reponse = client.put(
             f"/organismes/{identifiant}/preferences",
             json={"allowed_models": ["mistral-small"]},
-            headers=superadmin_headers,
+            headers=entetes_superadmin,
         )
         assert reponse.status_code == 200, reponse.text
 
@@ -87,14 +87,14 @@ class TestAuditDesPreferencesDeModeles:
         assert "Préférences mises à jour" not in journal_audit.text
 
     def test_un_modele_invalide_est_trace_comme_echec(
-        self, client, superadmin_headers, organisme_audit, journal_audit
+        self, client, entetes_superadmin, organisme_audit, journal_audit
     ):
         identifiant = str(organisme_audit["_id"])
 
         reponse = client.put(
             f"/organismes/{identifiant}/preferences",
             json={"allowed_models": ["modele-inexistant"]},
-            headers=superadmin_headers,
+            headers=entetes_superadmin,
         )
         assert reponse.status_code == 400, reponse.text
 
@@ -105,7 +105,7 @@ class TestAuditDesPreferencesDeModeles:
 
 class TestAuditDeLaCreationDeModele:
     def test_la_creation_d_un_modele_est_tracee_sans_endpoint_ni_options(
-        self, client, superadmin_headers, modele_nettoye, journal_audit
+        self, client, entetes_superadmin, modele_nettoye, journal_audit
     ):
         reponse = client.post(
             "/models/",
@@ -119,7 +119,7 @@ class TestAuditDeLaCreationDeModele:
                 "is_active": False,
                 "options": {"cle_interne": "valeur-secrete"},
             },
-            headers=superadmin_headers,
+            headers=entetes_superadmin,
         )
         assert reponse.status_code == 201, reponse.text
 
@@ -133,10 +133,10 @@ class TestAuditDeLaCreationDeModele:
 
 class TestAuditDeLActivationDeCompte:
     def test_l_activation_d_un_compte_est_tracee(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         organisme = db_organisme_factory(org_code="MODAUD2")
-        utilisateur = db_user_factory(
+        utilisateur = fabrique_utilisateur_en_base(
             organism_id=organisme["_id"],
             hashed_password="PENDING",  # pragma: allowlist secret
             is_active=False,
@@ -157,10 +157,10 @@ class TestAuditDeLActivationDeCompte:
         assert jeton not in journal_audit.text
 
     def test_la_reinitialisation_du_mot_de_passe_est_tracee(
-        self, client, db_user_factory, db_organisme_factory, journal_audit
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
     ):
         organisme = db_organisme_factory(org_code="MODAUD3")
-        utilisateur = db_user_factory(organism_id=organisme["_id"])
+        utilisateur = fabrique_utilisateur_en_base(organism_id=organisme["_id"])
         jeton = _jeton(utilisateur["email"], nom="password_reset")
 
         reponse = client.post("/auth/finalize-signup", json={"token": jeton, "password": MOT_DE_PASSE})

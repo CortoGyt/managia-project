@@ -13,13 +13,13 @@ from bson import ObjectId
 class TestGestionDesSessions:
     """Tests du cycle de vie des sessions : planification, listing et modification."""
 
-    def test_superadmin_cree_une_session(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_superadmin_cree_une_session(self, client, tokens_de_connexion, suivi_documents, mongo_access):
         """Vérifie qu'une session peut être créée par le SuperAdmin."""
         # Utilise le SuperAdmin pour créer la session (le Formateur doit utiliser l'endpoint de clonage de modèle)
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
         # Récupère l'ID du formateur depuis la base de données
-        formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
@@ -42,19 +42,19 @@ class TestGestionDesSessions:
         session_id = data.get("id") or data.get("_id")
 
         assert session_id is not None
-        doc_tracker.suivre_document("sessions", session_id)
+        suivi_documents.suivre_document("sessions", session_id)
         assert data["session_name"] == "AI Workshop 2026"
 
-    def test_cycle_lecture_modification_suppression_par_le_formateur(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_cycle_lecture_modification_suppression_par_le_formateur(self, client, tokens_de_connexion, suivi_documents, mongo_access):
         """Test d'intégration pour la lecture, la mise à jour et la suppression d'une session précise."""
         # Utilise le SuperAdmin pour créer (le Formateur doit utiliser l'endpoint de clonage de modèle)
-        create_headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        create_headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
         # Utilise le Formateur pour lire/mettre à jour/supprimer sa session assignée
-        formateur_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        formateur_headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         # Récupère l'ID du formateur depuis la base de données
-        formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
@@ -72,7 +72,7 @@ class TestGestionDesSessions:
 
         assert setup_res.status_code in [200, 201]
         session_id = setup_res.json().get("id") or setup_res.json().get("_id")
-        doc_tracker.suivre_document("sessions", session_id)
+        suivi_documents.suivre_document("sessions", session_id)
 
         # 2. LECTURE (le Formateur peut lire sa session assignée)
         get_res = client.get(f"/sessions/get/{session_id}", headers=formateur_headers)
@@ -89,23 +89,23 @@ class TestGestionDesSessions:
         del_res = client.delete(f"/sessions/delete/{session_id}", headers=formateur_headers)
         assert del_res.status_code in [200, 204]
 
-    def test_creation_refusee_sans_authentification_ou_avec_une_date_invalide(self, client, login_tokens):
+    def test_creation_refusee_sans_authentification_ou_avec_une_date_invalide(self, client, tokens_de_connexion):
         """Vérifie les erreurs de validation pour des dates invalides ou une authentification manquante."""
         # Pas d'authentification
         res_no_auth = client.post("/sessions/create_session", data={"session_name": "Ghost"})
         assert res_no_auth.status_code in [401, 403]
 
         # Date invalide
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
         res_bad_date = client.post("/sessions/create_session", data={
             "session_name": "Bad Date",
             "start_time": "yesterday-at-noon"
         }, headers=headers)
         assert res_bad_date.status_code in [400, 422]
 
-    def test_liste_des_sessions_renvoie_une_liste(self, client, login_tokens):
+    def test_liste_des_sessions_renvoie_une_liste(self, client, tokens_de_connexion):
         """Vérifie que l'endpoint de liste fonctionne et renvoie une collection."""
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
         response = client.get("/sessions/all_session/", headers=headers)
 
         assert response.status_code == 200
@@ -116,9 +116,9 @@ class TestGestionDesSessions:
 class TestEndpointModelesDisponibles:
     """Tests de l'endpoint GET /sessions/available-models."""
 
-    def test_modeles_disponibles_renvoyes_groupes_par_type(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_modeles_disponibles_renvoyes_groupes_par_type(self, client, tokens_de_connexion, suivi_documents, mongo_access):
         """Vérifie que /available-models renvoie une réponse correctement groupée pour un utilisateur authentifié avec des droits résolus."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Récupère l'ID de l'utilisateur
         user_doc = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
@@ -159,10 +159,10 @@ class TestEndpointModelesDisponibles:
         create_res = client.post("/sessions/create_session", json=create_payload, headers=headers)
         assert create_res.status_code in [200, 201]
         session_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.suivre_document("sessions", session_id)
+        suivi_documents.suivre_document("sessions", session_id)
 
         # Interroge les modèles disponibles à un instant compris dans la session (avec le jeton du current_user)
-        formateur_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        formateur_headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
         query_timestamp = (start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%S")
         response = client.get(
             f"/sessions/available-models?timestamp={query_timestamp}",
@@ -193,9 +193,9 @@ class TestEndpointModelesDisponibles:
         assert "display_name" in data["image"][0]
         assert "display_name" in data["video"][0]
 
-    def test_modeles_disponibles_dictionnaire_vide_sans_droits(self, client, login_tokens):
+    def test_modeles_disponibles_dictionnaire_vide_sans_droits(self, client, tokens_de_connexion):
         """Vérifie que /available-models renvoie 200 avec un dictionnaire vide quand l'utilisateur n'a aucun droit résolu."""
-        formateur_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        formateur_headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         # Interroge à un instant où aucune session ne chevauche (futur lointain)
         future_timestamp = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -214,7 +214,7 @@ class TestEndpointModelesDisponibles:
 
         assert response.status_code == 401
 
-    def test_modeles_disponibles_ignorent_l_identifiant_d_un_autre_utilisateur(self, client, login_tokens, doc_tracker, mongo_access):
+    def test_modeles_disponibles_ignorent_l_identifiant_d_un_autre_utilisateur(self, client, tokens_de_connexion, suivi_documents, mongo_access):
         """Vérifie que /available-models ne peut pas être manipulé via le paramètre user_id pour accéder à des sessions non autorisées.
 
         Prouve que l'endpoint ignore user_id en :
@@ -224,7 +224,7 @@ class TestEndpointModelesDisponibles:
         4. Tentant de passer l'ID de user2 en paramètre de requête
         5. Vérifiant que la réponse contient les modèles de user1, pas ceux de user2 (prouvant que le paramètre ne peut pas contourner l'autorisation)
         """
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Utilisateur 1 : formateur (dans le groupe)
         user1_doc = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
@@ -258,7 +258,7 @@ class TestEndpointModelesDisponibles:
         create_res1 = client.post("/sessions/create_session", json=session1_payload, headers=headers)
         assert create_res1.status_code in [200, 201]
         session1_id = create_res1.json().get("id") or create_res1.json().get("_id")
-        doc_tracker.suivre_document("sessions", session1_id)
+        suivi_documents.suivre_document("sessions", session1_id)
 
         # Utilisateur 2 : création d'un second utilisateur qui n'est PAS dans le groupe (non autorisé)
         user2_id_obj = ObjectId()
@@ -275,7 +275,7 @@ class TestEndpointModelesDisponibles:
         }
         result = mongo_access.users_db.insert_one(user2_doc)
         user2_id = str(result.inserted_id)
-        doc_tracker.suivre_document("utilisateurs", user2_id)
+        suivi_documents.suivre_document("utilisateurs", user2_id)
 
         # IMPORTANT : ne PAS ajouter user2 au groupe (afin qu'il soit non autorisé)
 
@@ -287,7 +287,7 @@ class TestEndpointModelesDisponibles:
             "membres": [user2_id],
             "nom": "User2 Only Group"
         })
-        doc_tracker.suivre_document("groupe", str(separate_group_id))
+        suivi_documents.suivre_document("groupe", str(separate_group_id))
 
         # Création d'une session pour user2 dans SON groupe avec des modèles DIFFÉRENTS
         # Récupère les vrais IDs de modèles pour user2 (image + vidéo, pas de text)
@@ -311,7 +311,7 @@ class TestEndpointModelesDisponibles:
         create_res2 = client.post("/sessions/create_session", json=session2_payload, headers=headers)
         assert create_res2.status_code in [200, 201]
         session2_id = create_res2.json().get("id") or create_res2.json().get("_id")
-        doc_tracker.suivre_document("sessions", session2_id)
+        suivi_documents.suivre_document("sessions", session2_id)
 
         # Depuis que le formateur d'une session reçoit ses modèles, la session de user2 doit avoir un autre formateur
         mongo_access.sessions_collection.update_one(
@@ -320,7 +320,7 @@ class TestEndpointModelesDisponibles:
         )
 
         # Test : authentification en tant que user1, tentative de passer l'ID de user2 en paramètre de requête
-        user1_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        user1_headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
         query_timestamp = (start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%S")
 
         # Requête avec l'ID de user2 en paramètre (l'endpoint devrait l'ignorer)

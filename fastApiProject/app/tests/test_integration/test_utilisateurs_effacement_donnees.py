@@ -13,20 +13,20 @@ COLLECTIONS_EFFACEES = (
 )
 
 
-def _donnees_de(mongo_access, doc_tracker, utilisateur):
+def _donnees_de(mongo_access, suivi_documents, utilisateur):
     """Crée une ligne de chaque collection rattachée à l'utilisateur, et une session où il est formateur."""
     email = utilisateur["email"]
     for nom_collection, nom_suivi in COLLECTIONS_EFFACEES:
         resultat = getattr(mongo_access, nom_collection).insert_one({"user_email": email, "contenu": "à effacer"})
-        doc_tracker.suivre_document(nom_suivi, resultat.inserted_id)
+        suivi_documents.suivre_document(nom_suivi, resultat.inserted_id)
 
     ligne = mongo_access.consommation_collection.insert_one({"user_email": email, "cout_micros": 1234})
-    doc_tracker.suivre_document("consommation", ligne.inserted_id)
+    suivi_documents.suivre_document("consommation", ligne.inserted_id)
 
     session = mongo_access.sessions_collection.insert_one(
         {"formateur_id": str(utilisateur["_id"]), "formateur_name": f"Nom de {email}"}
     )
-    doc_tracker.suivre_document("sessions", session.inserted_id)
+    suivi_documents.suivre_document("sessions", session.inserted_id)
     return {"consommation": ligne.inserted_id, "session": session.inserted_id}
 
 
@@ -37,10 +37,10 @@ def _supprimer_utilisateur_via_api(client, headers_superadmin, utilisateur):
 
 class TestEffacementDonneesUtilisateurSupprime:
     def test_les_donnees_personnelles_de_l_utilisateur_supprime_disparaissent(
-        self, client, mongo_access, doc_tracker, db_user_factory, headers_superadmin
+        self, client, mongo_access, suivi_documents, fabrique_utilisateur_en_base, headers_superadmin
     ):
-        supprime = db_user_factory()
-        _donnees_de(mongo_access, doc_tracker, supprime)
+        supprime = fabrique_utilisateur_en_base()
+        _donnees_de(mongo_access, suivi_documents, supprime)
 
         _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
@@ -50,10 +50,10 @@ class TestEffacementDonneesUtilisateurSupprime:
             assert restes == 0, f"Des données restent dans {nom_collection} après la suppression"
 
     def test_le_registre_de_consommation_est_conserve_mais_pseudonymise(
-        self, client, mongo_access, doc_tracker, db_user_factory, headers_superadmin
+        self, client, mongo_access, suivi_documents, fabrique_utilisateur_en_base, headers_superadmin
     ):
-        supprime = db_user_factory()
-        identifiants = _donnees_de(mongo_access, doc_tracker, supprime)
+        supprime = fabrique_utilisateur_en_base()
+        identifiants = _donnees_de(mongo_access, suivi_documents, supprime)
 
         _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
@@ -64,10 +64,10 @@ class TestEffacementDonneesUtilisateurSupprime:
         assert mongo_access.consommation_collection.count_documents({"user_email": supprime["email"]}) == 0
 
     def test_le_nom_du_formateur_supprime_est_neutralise_dans_ses_sessions(
-        self, client, mongo_access, doc_tracker, db_user_factory, headers_superadmin
+        self, client, mongo_access, suivi_documents, fabrique_utilisateur_en_base, headers_superadmin
     ):
-        supprime = db_user_factory(roles=["Formateur"])
-        identifiants = _donnees_de(mongo_access, doc_tracker, supprime)
+        supprime = fabrique_utilisateur_en_base(roles=["Formateur"])
+        identifiants = _donnees_de(mongo_access, suivi_documents, supprime)
 
         _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
@@ -76,11 +76,11 @@ class TestEffacementDonneesUtilisateurSupprime:
         assert session["formateur_name"] == "Formateur supprimé"
 
     def test_l_utilisateur_supprime_est_retire_des_membres_de_ses_groupes(
-        self, client, mongo_access, db_user_factory, db_group_factory, headers_superadmin, org_id_str
+        self, client, mongo_access, fabrique_utilisateur_en_base, fabrique_groupe_en_base, headers_superadmin, org_id_str
     ):
-        supprime = db_user_factory()
-        conserve = db_user_factory()
-        groupe = db_group_factory(
+        supprime = fabrique_utilisateur_en_base()
+        conserve = fabrique_utilisateur_en_base()
+        groupe = fabrique_groupe_en_base(
             organism_id=org_id_str, membres=[str(supprime["_id"]), str(conserve["_id"])]
         )
 
@@ -90,12 +90,12 @@ class TestEffacementDonneesUtilisateurSupprime:
         assert groupe_apres["membres"] == [str(conserve["_id"])]
 
     def test_les_donnees_des_autres_utilisateurs_ne_sont_pas_touchees(
-        self, client, mongo_access, doc_tracker, db_user_factory, headers_superadmin
+        self, client, mongo_access, suivi_documents, fabrique_utilisateur_en_base, headers_superadmin
     ):
-        supprime = db_user_factory()
-        temoin = db_user_factory(roles=["Formateur"])
-        _donnees_de(mongo_access, doc_tracker, supprime)
-        identifiants_temoin = _donnees_de(mongo_access, doc_tracker, temoin)
+        supprime = fabrique_utilisateur_en_base()
+        temoin = fabrique_utilisateur_en_base(roles=["Formateur"])
+        _donnees_de(mongo_access, suivi_documents, supprime)
+        identifiants_temoin = _donnees_de(mongo_access, suivi_documents, temoin)
 
         _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 

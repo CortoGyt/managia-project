@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def ensure_test_doc(mongo_access, doc_tracker):
+def assurer_document_de_test(mongo_access, suivi_documents):
     """Garantit qu'au moins une entrée de documentation existe pour les tests, avec tous les champs requis."""
     doc_data = {
         "titre": "Test Doc",  # champ historique pour la recherche dans les tests
@@ -24,15 +24,15 @@ def ensure_test_doc(mongo_access, doc_tracker):
     )
     # Suivi pour le nettoyage s'il s'agit d'une nouvelle insertion
     if result.upserted_id:
-        doc_tracker.suivre_document("documentation", result.upserted_id)
+        suivi_documents.suivre_document("documentation", result.upserted_id)
 
 @pytest.mark.documentation
 class TestLectureDeLaDocumentation:
     """Tests de récupération de la documentation avec solution de repli pour les bases vides."""
 
-    def test_lecture_de_toute_la_documentation(self, client, login_tokens):
+    def test_lecture_de_toute_la_documentation(self, client, tokens_de_connexion):
         """Test de récupération de toute la documentation."""
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         response = client.get("/documentation/all_docs/", headers=headers)
 
@@ -47,9 +47,9 @@ class TestLectureDeLaDocumentation:
                 break
         assert found_test_doc
 
-    def test_lecture_de_la_documentation_par_categorie(self, client, login_tokens):
+    def test_lecture_de_la_documentation_par_categorie(self, client, tokens_de_connexion):
         """Test de récupération de la documentation par catégorie."""
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         # Test d'une catégorie existante
         response = client.get("/documentation/docs/?categorie=general", headers=headers)
@@ -59,9 +59,9 @@ class TestLectureDeLaDocumentation:
         for d in docs:
             assert d.get("categorie") == "general"
 
-    def test_categorie_inexistante_renvoie_une_liste_vide(self, client, login_tokens):
+    def test_categorie_inexistante_renvoie_une_liste_vide(self, client, tokens_de_connexion):
         """Test de récupération de la documentation avec une catégorie inexistante : renvoie une liste vide."""
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         response = client.get("/documentation/docs/?categorie=void-category", headers=headers)
 
@@ -77,9 +77,9 @@ class TestLectureDeLaDocumentation:
 class TestChampsDeLaDocumentation:
     """Tests de la structure des métadonnées propres à un document."""
 
-    def test_les_objets_de_documentation_ont_les_champs_obligatoires(self, client, login_tokens):
+    def test_les_objets_de_documentation_ont_les_champs_obligatoires(self, client, tokens_de_connexion):
         """Vérifie le schéma des objets de documentation renvoyés."""
-        headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
         response = client.get("/documentation/all_docs/", headers=headers)
         docs = response.json()

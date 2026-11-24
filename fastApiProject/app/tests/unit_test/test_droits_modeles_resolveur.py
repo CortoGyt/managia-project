@@ -214,23 +214,23 @@ class TestResolutionDesDroitsSurLesModeles:
     """Teste la résolution des droits avec une base simulée"""
 
     @pytest.fixture
-    def mock_db_client(self):
+    def faux_client_base(self):
         """Crée un client MongoDB simulé prenant en charge __getitem__"""
         return MagicMock()
 
     @pytest.fixture
-    def mock_groups_col(self):
+    def faux_collection_groupes(self):
         """Crée une collection groups simulée"""
         col = Mock()
         return col
 
     @pytest.fixture
-    def mock_sessions_col(self):
+    def faux_collection_sessions(self):
         """Crée une collection sessions simulée"""
         col = Mock()
         return col
 
-    def test_aucune_session_chevauchante_donne_un_ensemble_vide(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_aucune_session_chevauchante_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Un utilisateur sans session chevauchante résout vers un ensemble vide"""
         user_id = "user1"
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
@@ -246,13 +246,13 @@ class TestResolutionDesDroitsSurLesModeles:
             }
         ]
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_utilisateur_hors_du_groupe_donne_un_ensemble_vide(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_utilisateur_hors_du_groupe_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Utilisateur dans une session chevauchante mais pas dans le groupe => résout vers un ensemble vide"""
         user_id = "user1"
         group_id = ObjectId()
@@ -274,14 +274,14 @@ class TestResolutionDesDroitsSurLesModeles:
             "membres": ["user2", "user3"]  # user1 absent
         }
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.return_value = group_doc
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.return_value = group_doc
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_une_session_chevauchante_donne_son_allocation(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_une_session_chevauchante_donne_son_allocation(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Utilisateur dans une session chevauchante avec une allocation de modèles"""
         user_id = "user1"
         group_id = ObjectId()
@@ -302,14 +302,14 @@ class TestResolutionDesDroitsSurLesModeles:
             "membres": ["user1", "user2"]
         }
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.return_value = group_doc
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.return_value = group_doc
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == {"model1", "model2"}
 
-    def test_sessions_chevauchantes_donnent_l_union_des_allocations(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_sessions_chevauchantes_donnent_l_union_des_allocations(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Plusieurs sessions chevauchantes : union cumulative de model_allocation"""
         user_id = "user1"
         group_id_1 = ObjectId()
@@ -345,15 +345,15 @@ class TestResolutionDesDroitsSurLesModeles:
                 return group_doc_2
             return None
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.side_effect = faux_trouver_un
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.side_effect = faux_trouver_un
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         # Union : {model1, model2} ∪ {model2, model3} = {model1, model2, model3}
         assert result == {"model1", "model2", "model3"}
 
-    def test_allocation_vide_donne_un_ensemble_vide(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_allocation_vide_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Session chevauchante mais avec une liste model_allocation vide"""
         user_id = "user1"
         group_id = ObjectId()
@@ -371,14 +371,14 @@ class TestResolutionDesDroitsSurLesModeles:
 
         group_doc = {"_id": group_id, "membres": ["user1"]}
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.return_value = group_doc
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.return_value = group_doc
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_utilisateur_dans_plusieurs_groupes_recoit_l_union(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_utilisateur_dans_plusieurs_groupes_recoit_l_union(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Utilisateur membre de plusieurs groupes avec des sessions chevauchantes"""
         user_id = "user1"
         group_id_1 = ObjectId()
@@ -413,14 +413,14 @@ class TestResolutionDesDroitsSurLesModeles:
                 return group_doc_2
             return None
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.side_effect = faux_trouver_un
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.side_effect = faux_trouver_un
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == {"model_a", "model_b"}
 
-    def test_session_d_un_groupe_inexistant_ignoree(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_session_d_un_groupe_inexistant_ignoree(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Une session référençant un groupe inexistant => cette session est ignorée"""
         user_id = "user1"
         group_id = ObjectId()
@@ -437,14 +437,14 @@ class TestResolutionDesDroitsSurLesModeles:
         ]
 
         # Le groupe n'existe pas
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.return_value = None
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.return_value = None
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_allocation_a_none_donne_un_ensemble_vide(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_allocation_a_none_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Session avec model_allocation=None (programmation défensive)"""
         user_id = "user1"
         group_id = ObjectId()
@@ -462,22 +462,22 @@ class TestResolutionDesDroitsSurLesModeles:
 
         group_doc = {"_id": group_id, "membres": ["user1"]}
 
-        mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.return_value = group_doc
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = all_sessions
+        faux_collection_groupes.find_one.return_value = group_doc
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_aucune_session_en_base(self, mock_db_client, mock_sessions_col, mock_groups_col):
+    def test_aucune_session_en_base(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Collection sessions vide"""
         user_id = "user1"
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
 
-        mock_sessions_col.find.return_value = []
-        mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
+        faux_collection_sessions.find.return_value = []
+        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
 
-        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
 

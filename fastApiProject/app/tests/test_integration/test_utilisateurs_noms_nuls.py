@@ -9,7 +9,7 @@ from app.models.users_model import UserDisplay
 from bson import ObjectId
 
 
-def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mongo_access, headers_superadmin, doc_tracker):
+def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mongo_access, headers_superadmin, suivi_documents):
     """
     Test : un utilisateur historique avec prenom: null et nom: null ne casse pas l'API.
 
@@ -34,7 +34,7 @@ def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mong
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
-    doc_tracker.suivre_document('organismes', res_org.inserted_id)
+    suivi_documents.suivre_document('organismes', res_org.inserted_id)
     print(f"[OK] Organisme de test créé : {org_id}")
 
     # Création d'un document utilisateur historique avec prenom et nom nuls (simule des données antérieures à la fonctionnalité)
@@ -56,7 +56,7 @@ def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mong
     # Insertion directe dans MongoDB (en contournant l'API pour simuler des données historiques)
     result = mongo_access.utilisateurs_collection.insert_one(legacy_user_doc)
     legacy_user_id = result.inserted_id
-    doc_tracker.suivre_document('utilisateurs', legacy_user_id)
+    suivi_documents.suivre_document('utilisateurs', legacy_user_id)
     print(f"[OK] Document utilisateur historique créé avec prenom et nom nuls : {legacy_user_id}")
 
     # Test 1 : vérifie que le document a bien été inséré (aucune erreur de validation)

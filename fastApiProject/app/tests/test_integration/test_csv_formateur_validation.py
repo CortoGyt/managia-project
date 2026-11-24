@@ -25,7 +25,7 @@ class TestValidationDesFormateursDansLApercu:
     """
 
     def test_traitement_avec_tous_les_formateurs_existants_renvoie_l_apercu(
-        self, authenticated_client, mongo_access, doc_tracker
+        self, client_authentifie, mongo_access, suivi_documents
     ):
         """
         POST /csv/process avec tous les formateurs existants doit renvoyer
@@ -43,7 +43,7 @@ class TestValidationDesFormateursDansLApercu:
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         # Création des formateurs en base
         formateur1_email = "jean.dupont@example.com"
@@ -72,8 +72,8 @@ class TestValidationDesFormateursDansLApercu:
 
         res1 = mongo_access.utilisateurs_collection.insert_one(formateur1)
         res2 = mongo_access.utilisateurs_collection.insert_one(formateur2)
-        doc_tracker.suivre_document('utilisateurs', res1.inserted_id)
-        doc_tracker.suivre_document('utilisateurs', res2.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', res1.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', res2.inserted_id)
 
         # Création d'un CSV avec des formateurs existants
         csv_content = (
@@ -84,7 +84,7 @@ class TestValidationDesFormateursDansLApercu:
 
         # POST vers l'endpoint /process
         files = {"file": ("test_valid.csv", csv_content, "text/csv")}
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
 
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
@@ -99,7 +99,7 @@ class TestValidationDesFormateursDansLApercu:
         assert resp_json.get("formateurs_validation") is None, "Ne devrait pas avoir de rapport de validation quand tous les formateurs existent"
 
     def test_traitement_avec_formateurs_manquants_renvoie_un_rapport_de_validation(
-        self, authenticated_client, mongo_access, doc_tracker
+        self, client_authentifie, mongo_access, suivi_documents
     ):
         """
         POST /csv/process avec des formateurs manquants doit renvoyer
@@ -120,7 +120,7 @@ class TestValidationDesFormateursDansLApercu:
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         # Création d'UN SEUL formateur
         existing_formateur_email = "existing@example.com"
@@ -135,7 +135,7 @@ class TestValidationDesFormateursDansLApercu:
             "created_at": datetime.now(timezone.utc),
         }
         res = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-        doc_tracker.suivre_document('utilisateurs', res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', res.inserted_id)
 
         # Création d'un CSV avec un MÉLANGE de formateurs existants et manquants
         missing_formateur1 = "missing.formateur1@example.com"
@@ -151,7 +151,7 @@ class TestValidationDesFormateursDansLApercu:
 
         # POST vers l'endpoint /process
         files = {"file": ("test_missing.csv", csv_content, "text/csv")}
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
 
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
@@ -199,7 +199,7 @@ class TestValidationDesFormateursDansLApercu:
         assert missing2_entry["affected_groups"][0]["eleve_count"] == 1
 
     def test_formateurs_manquants_empechent_la_perte_silencieuse_d_eleves(
-        self, authenticated_client, mongo_access, doc_tracker
+        self, client_authentifie, mongo_access, suivi_documents
     ):
         """
         Vérifie qu'avec la validation des formateurs manquants, les élèves ne sont
@@ -221,7 +221,7 @@ class TestValidationDesFormateursDansLApercu:
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         # CSV avec des formateurs totalement absents
         missing_formateur = "completely.missing@example.com"
@@ -234,7 +234,7 @@ class TestValidationDesFormateursDansLApercu:
 
         # Traitement du CSV - doit être rejeté au stade de l'aperçu
         files = {"file": ("test_reject.csv", csv_content, "text/csv")}
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
 
         assert response.status_code == 200
         resp_json = response.json()
@@ -256,7 +256,7 @@ class TestValidationDesFormateursDansLApercu:
         # pas se produire dans le flux normal.
 
     def test_rapport_agrege_les_groupes_de_chaque_formateur(
-        self, authenticated_client, mongo_access, doc_tracker
+        self, client_authentifie, mongo_access, suivi_documents
     ):
         """
         Vérifie que le rapport de validation agrège correctement les groupes et
@@ -274,7 +274,7 @@ class TestValidationDesFormateursDansLApercu:
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         # CSV : un formateur manquant enseignant dans 3 groupes
         missing_formateur = "multi.group@example.com"
@@ -287,7 +287,7 @@ class TestValidationDesFormateursDansLApercu:
         )
 
         files = {"file": ("test_multi.csv", csv_content, "text/csv")}
-        response = authenticated_client.post("/users/import/process", files=files)
+        response = client_authentifie.post("/users/import/process", files=files)
 
         assert response.status_code == 200
         resp_json = response.json()
@@ -315,7 +315,7 @@ class TestParcoursDeRevalidationDesFormateurs:
     """
 
     def test_ajout_d_un_formateur_puis_revalidation_reussit(
-        self, authenticated_client, mongo_access, doc_tracker
+        self, client_authentifie, mongo_access, suivi_documents
     ):
         """
         Flux d'intégration :
@@ -337,7 +337,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         missing_formateur_email = "eventually.added@example.com"
         eleve_email = "student@example.com"
@@ -357,7 +357,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         # ÉTAPE 1 : Envoi du CSV, la validation échoue
         print("\n=== ÉTAPE 1 : Envoi du CSV avec un formateur manquant ===")
         files = {"file": ("test_revalidate.csv", csv_content, "text/csv")}
-        response1 = authenticated_client.post("/users/import/process", files=files)
+        response1 = client_authentifie.post("/users/import/process", files=files)
         assert response1.status_code == 200
         resp1_json = response1.json()
 
@@ -383,7 +383,7 @@ class TestParcoursDeRevalidationDesFormateurs:
             "created_at": datetime.now(timezone.utc),
         }
         res_formateur = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-        doc_tracker.suivre_document('utilisateurs', res_formateur.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', res_formateur.inserted_id)
 
         # Vérifie que le formateur a bien été créé
         formateur_check = mongo_access.utilisateurs_collection.find_one({"email": missing_formateur_email})
@@ -393,7 +393,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         # ÉTAPE 3 : L'utilisateur réenvoie/revalide le même CSV
         print("\n=== ÉTAPE 3 : Revalidation du CSV (le formateur existe maintenant) ===")
         files = {"file": ("test_revalidate.csv", csv_content, "text/csv")}
-        response2 = authenticated_client.post("/users/import/process", files=files)
+        response2 = client_authentifie.post("/users/import/process", files=files)
         assert response2.status_code == 200
         resp2_json = response2.json()
 
@@ -409,7 +409,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         # ÉTAPE 4 : L'utilisateur confirme l'import
         print("\n=== ÉTAPE 4 : Confirmation de l'import ===")
         preview = resp2_json.get("preview")
-        response3 = authenticated_client.post("/users/import/confirm", json=preview)
+        response3 = client_authentifie.post("/users/import/confirm", json=preview)
         assert response3.status_code == 200
         resp3_json = response3.json()
 
@@ -426,19 +426,19 @@ class TestParcoursDeRevalidationDesFormateurs:
         for g in group_docs:
             group_ids.append(g['_id'])
         assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s) : {group_ids}"
-        doc_tracker.suivre_document("groupe", group_docs[0]["_id"])
+        suivi_documents.suivre_document("groupe", group_docs[0]["_id"])
 
         # Suivi de l'élève créé via l'API pour le nettoyage
-        suivre_utilisateurs_par_email(mongo_access, doc_tracker, [eleve_email])
+        suivre_utilisateurs_par_email(mongo_access, suivi_documents, [eleve_email])
 
         # Vérifie que l'élève a bien été créé en base
         eleve_check = mongo_access.utilisateurs_collection.find_one({"email": eleve_email})
         assert eleve_check is not None, "L'élève devrait être créé en base"
-        doc_tracker.suivre_document('utilisateurs', eleve_check.get('_id'))
+        suivi_documents.suivre_document('utilisateurs', eleve_check.get('_id'))
         print(f" Élève créé : {eleve_email}")
 
     def test_un_formateur_manquant_puis_ajoute_puis_revalidation(
-        self, authenticated_client, mongo_access, doc_tracker
+        self, client_authentifie, mongo_access, suivi_documents
     ):
         """
         Teste le flux de revalidation avec UN SEUL groupe (contrainte 1 CSV = 1 groupe).
@@ -460,7 +460,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         }
         org_res = mongo_access.organismes_collection.insert_one(org)
         org_id = org_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         missing_prof = "eventually.added.prof2@example.com"
         student1_email = "revalidate.student1@example.com"
@@ -481,7 +481,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         # ÉTAPE 1 : Validation initiale - formateur manquant
         print("\n=== ÉTAPE 1 : Validation initiale (formateur manquant) ===")
         files = {"file": ("test_single_group.csv", csv_content, "text/csv")}
-        response1 = authenticated_client.post("/users/import/process", files=files)
+        response1 = client_authentifie.post("/users/import/process", files=files)
         assert response1.status_code == 200
         resp1_json = response1.json()
 
@@ -504,13 +504,13 @@ class TestParcoursDeRevalidationDesFormateurs:
             "created_at": datetime.now(timezone.utc),
         }
         res1 = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-        doc_tracker.suivre_document('utilisateurs', res1.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', res1.inserted_id)
         print(f" Créé {missing_prof}")
 
         # ÉTAPE 3 : Revalidation - devrait réussir maintenant
         print("\n=== ÉTAPE 3 : Revalidation (formateur ajouté) ===")
         files = {"file": ("test_single_group.csv", csv_content, "text/csv")}
-        response2 = authenticated_client.post("/users/import/process", files=files)
+        response2 = client_authentifie.post("/users/import/process", files=files)
         assert response2.status_code == 200
         resp2_json = response2.json()
 
@@ -523,7 +523,7 @@ class TestParcoursDeRevalidationDesFormateurs:
 
         # ÉTAPE 4 : Confirmation de l'import
         print("\n=== ÉTAPE 4 : Confirmation de l'import ===")
-        response3 = authenticated_client.post("/users/import/confirm", json=preview)
+        response3 = client_authentifie.post("/users/import/confirm", json=preview)
         assert response3.status_code == 200
         resp3_json = response3.json()
 
@@ -537,10 +537,10 @@ class TestParcoursDeRevalidationDesFormateurs:
         for g in group_docs:
             group_ids.append(g['_id'])
         assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s) : {group_ids}"
-        doc_tracker.suivre_document("groupe", group_docs[0]["_id"])
+        suivi_documents.suivre_document("groupe", group_docs[0]["_id"])
 
         # Suivi des élèves créés pour le nettoyage
-        suivre_utilisateurs_par_email(mongo_access, doc_tracker, [student1_email, student2_email, student3_email])
+        suivre_utilisateurs_par_email(mongo_access, suivi_documents, [student1_email, student2_email, student3_email])
 
 
 class TestCollisionDeGroupesEntreOrganismes:
@@ -563,7 +563,7 @@ class TestCollisionDeGroupesEntreOrganismes:
     """
 
     def test_meme_nom_de_groupe_dans_deux_organismes_sans_collision(
-        self, mongo_access, doc_tracker
+        self, mongo_access, suivi_documents
     ):
         """
         TEST DE NON-RÉGRESSION : deux organismes importent des groupes portant le même nom.
@@ -589,7 +589,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         }
         org_a_res = mongo_access.organismes_collection.insert_one(org_a)
         org_a_id = org_a_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_a_id)
+        suivi_documents.suivre_document('organismes', org_a_id)
 
         # Création du formateur pour l'Organisme A
         formateur_a_email = "prof.a@crossorgtest.example"
@@ -602,7 +602,7 @@ class TestCollisionDeGroupesEntreOrganismes:
             "created_at": datetime.now(timezone.utc)
         }
         formateur_a_res = mongo_access.utilisateurs_collection.insert_one(formateur_a)
-        doc_tracker.suivre_document('utilisateurs', formateur_a_res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', formateur_a_res.inserted_id)
 
         # Élèves de l'Organisme A
         student_a1_email = "studentA1@crossorgtest.example"
@@ -612,8 +612,8 @@ class TestCollisionDeGroupesEntreOrganismes:
         student_a2 = {"email": student_a2_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
         student_a1_res = mongo_access.utilisateurs_collection.insert_one(student_a1)
         student_a2_res = mongo_access.utilisateurs_collection.insert_one(student_a2)
-        doc_tracker.suivre_document('utilisateurs', student_a1_res.inserted_id)
-        doc_tracker.suivre_document('utilisateurs', student_a2_res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', student_a1_res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', student_a2_res.inserted_id)
 
         # ===== PRÉPARATION DE L'ORGANISME B =====
         org_b = {
@@ -627,7 +627,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         }
         org_b_res = mongo_access.organismes_collection.insert_one(org_b)
         org_b_id = org_b_res.inserted_id
-        doc_tracker.suivre_document('organismes', org_b_id)
+        suivi_documents.suivre_document('organismes', org_b_id)
 
         # Création du formateur pour l'Organisme B
         formateur_b_email = "prof.b@crossorgtest.example"
@@ -640,7 +640,7 @@ class TestCollisionDeGroupesEntreOrganismes:
             "created_at": datetime.now(timezone.utc)
         }
         formateur_b_res = mongo_access.utilisateurs_collection.insert_one(formateur_b)
-        doc_tracker.suivre_document('utilisateurs', formateur_b_res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', formateur_b_res.inserted_id)
 
         # Élèves de l'Organisme B
         student_b1_email = "studentB1@crossorgtest.example"
@@ -650,8 +650,8 @@ class TestCollisionDeGroupesEntreOrganismes:
         student_b2 = {"email": student_b2_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
         student_b1_res = mongo_access.utilisateurs_collection.insert_one(student_b1)
         student_b2_res = mongo_access.utilisateurs_collection.insert_one(student_b2)
-        doc_tracker.suivre_document('utilisateurs', student_b1_res.inserted_id)
-        doc_tracker.suivre_document('utilisateurs', student_b2_res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', student_b1_res.inserted_id)
+        suivi_documents.suivre_document('utilisateurs', student_b2_res.inserted_id)
 
         # ===== IMPORT CSV DE L'ORGANISME A =====
         print("\n=== ORGANISME A : import CSV avec 'ClassA' ===")
@@ -683,7 +683,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         }))
         assert len(group_a_docs) == 1, f"Organisme A : 1 groupe 'ClassA' attendu, {len(group_a_docs)} trouvé(s)"
         group_a = group_a_docs[0]
-        doc_tracker.suivre_document("groupe", group_a["_id"])
+        suivi_documents.suivre_document("groupe", group_a["_id"])
         group_a_member_count = len(group_a.get("membres", []))
         print(f" [OK] Groupe 'ClassA' créé avec {group_a_member_count} membres")
 
@@ -716,7 +716,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         }))
         assert len(group_b_docs) == 1, f"Organisme B : 1 groupe 'ClassA' attendu, {len(group_b_docs)} trouvé(s)"
         group_b = group_b_docs[0]
-        doc_tracker.suivre_document("groupe", group_b["_id"])
+        suivi_documents.suivre_document("groupe", group_b["_id"])
         group_b_member_count = len(group_b.get("membres", []))
         print(f" [OK] Groupe 'ClassA' créé avec {group_b_member_count} membres")
 
@@ -773,7 +773,7 @@ class TestGroupeCreeAlaMainReimporteParCsv:
     doublon et pas d'erreur renvoyée par l'index unique (organisme, name).
     """
 
-    def test_groupe_manuel_mis_a_jour_par_csv(self, mongo_access, doc_tracker):
+    def test_groupe_manuel_mis_a_jour_par_csv(self, mongo_access, suivi_documents):
         org = {
             "nom": "Organisme groupe manuel",
             "adresse": "3 Rue C",
@@ -784,7 +784,7 @@ class TestGroupeCreeAlaMainReimporteParCsv:
             "created_at": datetime.now(timezone.utc)
         }
         org_id = mongo_access.organismes_collection.insert_one(org).inserted_id
-        doc_tracker.suivre_document('organismes', org_id)
+        suivi_documents.suivre_document('organismes', org_id)
 
         formateur_email = "prof.manuel@groupemanuel.example"
         eleve_email = "eleve.manuel@groupemanuel.example"
@@ -799,8 +799,8 @@ class TestGroupeCreeAlaMainReimporteParCsv:
         eleve = {"email": eleve_email, "organism_id": str(org_id), "roles": ["Eleve"]}
         formateur_id = mongo_access.utilisateurs_collection.insert_one(formateur).inserted_id
         eleve_id = mongo_access.utilisateurs_collection.insert_one(eleve).inserted_id
-        doc_tracker.suivre_document('utilisateurs', formateur_id)
-        doc_tracker.suivre_document('utilisateurs', eleve_id)
+        suivi_documents.suivre_document('utilisateurs', formateur_id)
+        suivi_documents.suivre_document('utilisateurs', eleve_id)
 
         groupe_manuel = {
             "name": "Groupe Manuel",
@@ -809,7 +809,7 @@ class TestGroupeCreeAlaMainReimporteParCsv:
             "created_at": datetime.now(timezone.utc)
         }
         groupe_id = mongo_access.group_db.insert_one(groupe_manuel).inserted_id
-        doc_tracker.suivre_document('groupe', groupe_id)
+        suivi_documents.suivre_document('groupe', groupe_id)
 
         contenu_csv = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"

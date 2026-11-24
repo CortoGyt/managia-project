@@ -65,10 +65,10 @@ def fournisseur(monkeypatch):
     return faux
 
 
-def regler(client, superadmin_headers, taux=1_000_000, marge_bp=0, plafond_organisme=None, plafond_utilisateur=None):
+def regler(client, entetes_superadmin, taux=1_000_000, marge_bp=0, plafond_organisme=None, plafond_utilisateur=None):
     """Fixe le taux et la marge globaux, et les plafonds de l'organisme de test."""
     reponse = client.put(
-        "/reglages", json={"taux_usd_eur_micros": taux, "marge_bp": marge_bp}, headers=superadmin_headers
+        "/reglages", json={"taux_usd_eur_micros": taux, "marge_bp": marge_bp}, headers=entetes_superadmin
     )
     assert reponse.status_code == 200, reponse.text
     surcharges = {}
@@ -77,7 +77,7 @@ def regler(client, superadmin_headers, taux=1_000_000, marge_bp=0, plafond_organ
     if plafond_utilisateur is not None:
         surcharges["plafond_utilisateur_centimes"] = plafond_utilisateur
     if surcharges:
-        reponse = client.put(f"/reglages/organismes/{ORG}", json=surcharges, headers=superadmin_headers)
+        reponse = client.put(f"/reglages/organismes/{ORG}", json=surcharges, headers=entetes_superadmin)
         assert reponse.status_code == 200, reponse.text
 
 
@@ -108,22 +108,22 @@ def semer(mongo_access, micros_usd, organism_id=ORG, user_email=EMAIL_ADMIN, sta
     mongo_access.consommation_collection.insert_one(LigneConsommation(**champs).model_dump())
 
 
-def demander(client, headers, doc_tracker):
+def demander(client, headers, suivi_documents):
     reponse = client.post(URL_PROMPT, data={"user_prompt": "Bonjour"}, headers=headers)
     if reponse.status_code == 201:
-        doc_tracker.suivre_document("prompt", reponse.json().get("id") or reponse.json().get("_id"))
+        suivi_documents.suivre_document("prompt", reponse.json().get("id") or reponse.json().get("_id"))
     return reponse
 
 
 class TestPlafondOrganisme:
 
     def test_organisme_au_plafond_est_bloque_sans_appeler_le_fournisseur(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)  # 10 EUR
+        regler(client, entetes_superadmin, plafond_organisme=1_000)  # 10 EUR
         semer(mongo_access, 10 * USD)
 
-        reponse = demander(client, admin_headers, doc_tracker)
+        reponse = demander(client, entetes_admin, suivi_documents)
 
         assert reponse.status_code == 402, reponse.text
         assert "Budget mensuel dépassé" in reponse.json()["detail"]
@@ -131,9 +131,9 @@ class TestPlafondOrganisme:
         assert fournisseur.appels == 0
 
     def test_le_plafond_bloque_aussi_un_autre_utilisateur_de_l_organisme(
-        self, client, formateur_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, formateur_headers, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 10 * USD, user_email="quelquun.d.autre@test.com")
 
         reponse = client.post(URL_PROMPT, data={"user_prompt": "Bonjour"}, headers=formateur_headers)
@@ -142,111 +142,111 @@ class TestPlafondOrganisme:
         assert fournisseur.appels == 0
 
     def test_une_reservation_ouverte_compte_dans_le_plafond(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 10 * USD, statut="reservee")
 
-        assert demander(client, admin_headers, doc_tracker).status_code == 402
+        assert demander(client, entetes_admin, suivi_documents).status_code == 402
 
     def test_la_consommation_d_un_autre_organisme_ne_compte_pas(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 1000 * USD, organism_id=AUTRE_ORG, user_email="autre@autre.com")
 
-        assert demander(client, admin_headers, doc_tracker).status_code == 201
+        assert demander(client, entetes_admin, suivi_documents).status_code == 201
 
     def test_la_consommation_du_mois_precedent_ne_compte_pas(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 10 * USD, finalisee_at=datetime.now(timezone.utc) - timedelta(days=40))
 
-        assert demander(client, admin_headers, doc_tracker).status_code == 201
+        assert demander(client, entetes_admin, suivi_documents).status_code == 201
 
     def test_la_marge_majore_le_prix(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, marge_bp=2_500, plafond_organisme=1_000)  # +25 %
+        regler(client, entetes_superadmin, marge_bp=2_500, plafond_organisme=1_000)  # +25 %
         semer(mongo_access, 8 * USD)  # 8 USD x 1,25 = 10 EUR
 
-        assert demander(client, admin_headers, doc_tracker).status_code == 402
+        assert demander(client, entetes_admin, suivi_documents).status_code == 402
 
     def test_le_taux_de_change_s_applique(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, taux=500_000, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, taux=500_000, plafond_organisme=1_000)
         semer(mongo_access, 15 * USD)  # 15 USD x 0,50 = 7,50 EUR, sous le plafond
 
-        reponse = demander(client, admin_headers, doc_tracker)
+        reponse = demander(client, entetes_admin, suivi_documents)
 
         assert reponse.status_code == 201, reponse.text
         assert "X-Budget-Warning" not in reponse.headers
 
     def test_la_ligne_ecrite_par_un_appel_compte_pour_le_suivant(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 9_999_800)  # 9,9998 EUR : l'appel suivant (0,0005 USD) franchit le plafond
 
-        premier = demander(client, admin_headers, doc_tracker)
-        second = demander(client, admin_headers, doc_tracker)
+        premier = demander(client, entetes_admin, suivi_documents)
+        second = demander(client, entetes_admin, suivi_documents)
 
         assert premier.status_code == 201, premier.text
         assert second.status_code == 402, second.text
         assert fournisseur.appels == 1
 
     def test_plafond_organisme_a_zero_bloque_tout(
-        self, client, admin_headers, superadmin_headers, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=0)
+        regler(client, entetes_superadmin, plafond_organisme=0)
 
-        assert demander(client, admin_headers, doc_tracker).status_code == 402
+        assert demander(client, entetes_admin, suivi_documents).status_code == 402
         assert fournisseur.appels == 0
 
     def test_superadmin_sans_organisme_n_est_pas_bloque_par_un_plafond_organisme(
-        self, client, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000)
         semer(mongo_access, 1000 * USD)
 
-        assert demander(client, superadmin_headers, doc_tracker).status_code == 201
+        assert demander(client, entetes_superadmin, suivi_documents).status_code == 201
 
 
 class TestAvertissements:
 
     def test_avertissement_a_95_pour_cent_du_plafond_de_l_organisme(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000, plafond_utilisateur=100_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000, plafond_utilisateur=100_000)
         semer(mongo_access, 9_600_000, user_email="quelquun.d.autre@test.com")  # 9,60 EUR sur 10
 
-        reponse = demander(client, admin_headers, doc_tracker)
+        reponse = demander(client, entetes_admin, suivi_documents)
 
         assert reponse.status_code == 201, reponse.text
         assert reponse.headers.get("X-Budget-Warning") == "true"
         assert float(reponse.headers["X-Budget-Remaining"]) == pytest.approx(0.4, abs=0.001)
 
     def test_aucun_en_tete_sous_le_seuil(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=1_000, plafond_utilisateur=1_000)
+        regler(client, entetes_superadmin, plafond_organisme=1_000, plafond_utilisateur=1_000)
         semer(mongo_access, 1 * USD)
 
-        reponse = demander(client, admin_headers, doc_tracker)
+        reponse = demander(client, entetes_admin, suivi_documents)
 
         assert reponse.status_code == 201, reponse.text
         assert "X-Budget-Warning" not in reponse.headers
         assert "X-Budget-Remaining" not in reponse.headers
 
     def test_plafond_utilisateur_depasse_avertit_sans_bloquer(
-        self, client, admin_headers, superadmin_headers, mongo_access, doc_tracker, fournisseur
+        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
-        regler(client, superadmin_headers, plafond_organisme=100_000, plafond_utilisateur=100)  # utilisateur : 1 EUR
+        regler(client, entetes_superadmin, plafond_organisme=100_000, plafond_utilisateur=100)  # utilisateur : 1 EUR
         semer(mongo_access, 5 * USD)
 
-        reponse = demander(client, admin_headers, doc_tracker)
+        reponse = demander(client, entetes_admin, suivi_documents)
 
         assert reponse.status_code == 201, reponse.text
         assert reponse.headers.get("X-Budget-Warning") == "true"

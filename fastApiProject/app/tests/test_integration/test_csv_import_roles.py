@@ -31,15 +31,15 @@ def _apercu(client):
 
 class TestApercuImportCsvRoles:
     @pytest.mark.parametrize("role", ["Formé", "Formateur"])
-    def test_un_role_non_autorise_recoit_403(self, client, db_user_factory, role):
-        utilisateur = db_user_factory(roles=[role], password="MotDePasseTest123!")  # pragma: allowlist secret
+    def test_un_role_non_autorise_recoit_403(self, client, fabrique_utilisateur_en_base, role):
+        utilisateur = fabrique_utilisateur_en_base(roles=[role], password="MotDePasseTest123!")  # pragma: allowlist secret
         _connecter(client, utilisateur)
 
         reponse = _apercu(client)
         assert reponse.status_code == 403, reponse.text
 
-    def test_un_admin_obtient_l_apercu(self, authenticated_client):
-        reponse = _apercu(authenticated_client)
+    def test_un_admin_obtient_l_apercu(self, client_authentifie):
+        reponse = _apercu(client_authentifie)
         assert reponse.status_code == 200, reponse.text
 
     def test_sans_connexion_repond_401(self, client):

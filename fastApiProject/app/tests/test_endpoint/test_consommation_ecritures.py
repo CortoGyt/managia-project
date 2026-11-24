@@ -27,28 +27,28 @@ def eden_texte(monkeypatch):
     monkeypatch.setattr("app.connector.eden_client.envoyer_edenai_avec_reessai", faux_post)
 
 
-def suivre(doc_tracker, mongo_access, **filtre):
+def suivre(suivi_documents, mongo_access, **filtre):
     """Enregistre les lignes du registre correspondant au filtre pour le nettoyage."""
     lignes = list(mongo_access.consommation_collection.find(filtre))
     for ligne in lignes:
-        doc_tracker.suivre_document("consommation", ligne["_id"])
+        suivi_documents.suivre_document("consommation", ligne["_id"])
     return lignes
 
 
 class TestEcrituresTexte:
 
     def test_un_prompt_ecrit_une_ligne_imputee_a_l_organisme(
-        self, client, admin_headers, mongo_access, doc_tracker, eden_texte
+        self, client, entetes_admin, mongo_access, suivi_documents, eden_texte
     ):
         reponse = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
-            data={"user_prompt": "Bonjour"}, headers=admin_headers,
+            data={"user_prompt": "Bonjour"}, headers=entetes_admin,
         )
         assert reponse.status_code == 201, reponse.text
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.suivre_document("prompt", prompt_id)
+        suivi_documents.suivre_document("prompt", prompt_id)
 
-        lignes = suivre(doc_tracker, mongo_access, ref_id=prompt_id)
+        lignes = suivre(suivi_documents, mongo_access, ref_id=prompt_id)
         assert len(lignes) == 1
         ligne = lignes[0]
         assert ligne["organism_id"] == str(ID_ORG_TEST)
@@ -62,16 +62,16 @@ class TestEcrituresTexte:
         assert ligne["tokens_in"] > 0
 
     def test_supprimer_le_prompt_ne_supprime_pas_la_ligne(
-        self, client, admin_headers, mongo_access, doc_tracker, eden_texte
+        self, client, entetes_admin, mongo_access, suivi_documents, eden_texte
     ):
         reponse = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
-            data={"user_prompt": "À supprimer"}, headers=admin_headers,
+            data={"user_prompt": "À supprimer"}, headers=entetes_admin,
         )
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        suivre(doc_tracker, mongo_access, ref_id=prompt_id)
+        suivre(suivi_documents, mongo_access, ref_id=prompt_id)
 
-        suppression = client.delete(f"/prompts/delete/{prompt_id}", headers=admin_headers)
+        suppression = client.delete(f"/prompts/delete/{prompt_id}", headers=entetes_admin)
         assert suppression.status_code == 200, suppression.text
 
         lignes = list(mongo_access.consommation_collection.find({"ref_id": prompt_id}))
@@ -79,22 +79,22 @@ class TestEcrituresTexte:
         assert lignes[0]["cost_usd_micros"] == COUT_SIMULE_MICROS
 
     def test_superadmin_sans_organisme_ecrit_une_ligne_sans_organisme(
-        self, client, superadmin_headers, mongo_access, doc_tracker, eden_texte
+        self, client, entetes_superadmin, mongo_access, suivi_documents, eden_texte
     ):
         reponse = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
-            data={"user_prompt": "Bonjour"}, headers=superadmin_headers,
+            data={"user_prompt": "Bonjour"}, headers=entetes_superadmin,
         )
         assert reponse.status_code == 201, reponse.text
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.suivre_document("prompt", prompt_id)
+        suivi_documents.suivre_document("prompt", prompt_id)
 
-        lignes = suivre(doc_tracker, mongo_access, ref_id=prompt_id)
+        lignes = suivre(suivi_documents, mongo_access, ref_id=prompt_id)
         assert len(lignes) == 1
         assert lignes[0]["organism_id"] is None
 
     def test_cout_absent_de_la_reponse_est_signale_manquant(
-        self, client, admin_headers, mongo_access, doc_tracker, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, monkeypatch
     ):
         async def appel_sans_cout(self, model_instance, prompt):
             return {"generated_response": "Réponse", "cost": 0.0, "cost_found": False}
@@ -103,18 +103,18 @@ class TestEcrituresTexte:
 
         reponse = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
-            data={"user_prompt": "Sans coût"}, headers=admin_headers,
+            data={"user_prompt": "Sans coût"}, headers=entetes_admin,
         )
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.suivre_document("prompt", prompt_id)
+        suivi_documents.suivre_document("prompt", prompt_id)
 
-        lignes = suivre(doc_tracker, mongo_access, ref_id=prompt_id)
+        lignes = suivre(suivi_documents, mongo_access, ref_id=prompt_id)
         assert len(lignes) == 1
         assert lignes[0]["cout_statut"] == "manquant"
         assert lignes[0]["cost_usd_micros"] is None
 
     def test_erreur_du_fournisseur_sans_cout_n_ecrit_rien(
-        self, client, admin_headers, mongo_access, doc_tracker, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, monkeypatch
     ):
         async def appel_en_erreur(self, model_instance, prompt):
             return {"generated_response": "", "cost": 0.0, "cost_found": False, "error": "panne"}
@@ -124,11 +124,11 @@ class TestEcrituresTexte:
 
         reponse = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
-            data={"user_prompt": "En erreur"}, headers=admin_headers,
+            data={"user_prompt": "En erreur"}, headers=entetes_admin,
         )
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
         if prompt_id:
-            doc_tracker.suivre_document("prompt", prompt_id)
+            suivi_documents.suivre_document("prompt", prompt_id)
 
         apres = mongo_access.consommation_collection.count_documents({"user_email": "test.admin@test.com"})
         assert apres == avant
@@ -137,18 +137,18 @@ class TestEcrituresTexte:
 class TestEcrituresComparaison:
 
     def test_une_comparaison_ecrit_deux_lignes_reliees(
-        self, client, admin_headers, mongo_access, doc_tracker, eden_texte
+        self, client, entetes_admin, mongo_access, suivi_documents, eden_texte
     ):
         reponse = client.post(
             "/prompts/compare",
             params={"model_id_1": "gpt-4o-mini", "model_id_2": "mistral-small", "page": "test_registre"},
-            data={"user_prompt": "Comparer"}, headers=admin_headers,
+            data={"user_prompt": "Comparer"}, headers=entetes_admin,
         )
         assert reponse.status_code == 201, reponse.text
         comparaison = reponse.json()
-        doc_tracker.suivre_document("prompt", comparaison["id"])
+        suivi_documents.suivre_document("prompt", comparaison["id"])
 
-        lignes = suivre(doc_tracker, mongo_access, comparison_id=comparaison["comparison_id"])
+        lignes = suivre(suivi_documents, mongo_access, comparison_id=comparaison["comparison_id"])
         assert len(lignes) == 2
         modeles = sorted(ligne["modelused"] for ligne in lignes)
         assert modeles == ["gpt-4o-mini", "mistral-small"]
@@ -161,7 +161,7 @@ class TestEcrituresComparaison:
         assert cles == [f"{comparaison['comparison_id']}:1", f"{comparaison['comparison_id']}:2"]
 
     def test_si_un_modele_echoue_l_autre_est_quand_meme_inscrit(
-        self, client, admin_headers, mongo_access, doc_tracker, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, monkeypatch
     ):
         async def appel_partiel(self, model_instance, prompt):
             if model_instance.model == "mistral-small":
@@ -179,7 +179,7 @@ class TestEcrituresComparaison:
         reponse = client.post(
             "/prompts/compare",
             params={"model_id_1": "gpt-4o-mini", "model_id_2": "mistral-small", "page": "test_registre"},
-            data={"user_prompt": "Comparer avec panne"}, headers=admin_headers,
+            data={"user_prompt": "Comparer avec panne"}, headers=entetes_admin,
         )
 
         assert reponse.status_code == 502
@@ -190,7 +190,7 @@ class TestEcrituresComparaison:
 class TestEcrituresImage:
 
     def test_une_image_ecrit_une_ligne(
-        self, client, admin_headers, mongo_access, doc_tracker, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, monkeypatch
     ):
         async def appel_image(self, model_instance, prompt):
             return {"image_url": "https://example.com/image.png", "cost": 0.02, "cost_found": True}
@@ -199,13 +199,13 @@ class TestEcrituresImage:
 
         reponse = client.post(
             "/images/generate-image/",
-            json={"prompt": "Un paysage", "model_id": "dall-e-3"}, headers=admin_headers,
+            json={"prompt": "Un paysage", "model_id": "dall-e-3"}, headers=entetes_admin,
         )
         assert reponse.status_code in [200, 201], reponse.text
         image_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.suivre_document("image", image_id)
+        suivi_documents.suivre_document("image", image_id)
 
-        lignes = suivre(doc_tracker, mongo_access, ref_id=image_id)
+        lignes = suivre(suivi_documents, mongo_access, ref_id=image_id)
         assert len(lignes) == 1
         assert lignes[0]["type"] == "image"
         assert lignes[0]["organism_id"] == str(ID_ORG_TEST)
@@ -213,7 +213,7 @@ class TestEcrituresImage:
         assert lignes[0]["ref_collection"] == "image_db"
 
     def test_une_image_sans_url_renvoie_503_et_ecrit_le_cout(
-        self, client, admin_headers, mongo_access, doc_tracker, monkeypatch
+        self, client, entetes_admin, mongo_access, suivi_documents, monkeypatch
     ):
         async def appel_sans_url(self, model_instance, prompt):
             return {"image_url": None, "cost": 0.02, "cost_found": True}
@@ -225,12 +225,12 @@ class TestEcrituresImage:
 
         reponse = client.post(
             "/images/generate-image/",
-            json={"prompt": "Un paysage", "model_id": "dall-e-3"}, headers=admin_headers,
+            json={"prompt": "Un paysage", "model_id": "dall-e-3"}, headers=entetes_admin,
         )
 
         nouvelles = [ligne for ligne in collection.find(filtre) if ligne["_id"] not in avant]
         for ligne in nouvelles:
-            doc_tracker.suivre_document("consommation", ligne["_id"])
+            suivi_documents.suivre_document("consommation", ligne["_id"])
         assert reponse.status_code == 503, reponse.text
         assert len(nouvelles) == 1
         assert nouvelles[0]["cost_usd_micros"] == 20_000

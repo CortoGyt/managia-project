@@ -29,12 +29,12 @@ def _formateur_headers(email: str) -> dict:
 
 class TestPerimetreDeGestionDuFormateur:
     def test_formateur_accede_a_un_utilisateur_de_son_groupe(
-        self, client, db_user_factory, db_organisme_factory, db_group_factory
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, fabrique_groupe_en_base
     ):
         org = db_organisme_factory(org_code="FMTSCOPE1")
-        formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
-        formé = db_user_factory(roles=["Formé"], organism_id=org["_id"])
-        db_group_factory(
+        formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=org["_id"])
+        formé = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
+        fabrique_groupe_en_base(
             organism_id=org["_id"],
             membres=[str(formateur["_id"]), str(formé["_id"])],
         )
@@ -51,15 +51,15 @@ class TestPerimetreDeGestionDuFormateur:
         assert update_resp.status_code in (200, 204), update_resp.text
 
     def test_formateur_n_accede_pas_a_un_utilisateur_d_un_autre_groupe_du_meme_organisme(
-        self, client, db_user_factory, db_organisme_factory, db_group_factory
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, fabrique_groupe_en_base
     ):
         org = db_organisme_factory(org_code="FMTSCOPE2")
-        formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
-        other_group_formé = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=org["_id"])
+        other_group_formé = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         # Le formateur a bien un groupe, mais la cible n'y est PAS (groupe différent).
-        db_group_factory(organism_id=org["_id"], membres=[str(formateur["_id"])])
-        db_group_factory(organism_id=org["_id"], membres=[str(other_group_formé["_id"])])
+        fabrique_groupe_en_base(organism_id=org["_id"], membres=[str(formateur["_id"])])
+        fabrique_groupe_en_base(organism_id=org["_id"], membres=[str(other_group_formé["_id"])])
 
         headers = _formateur_headers(formateur["email"])
 
@@ -82,11 +82,11 @@ class TestPerimetreDeGestionDuFormateur:
         assert delete_resp.status_code == 403, delete_resp.text
 
     def test_formateur_ne_peut_pas_creer_d_utilisateur_dans_un_autre_organisme(
-        self, client, db_user_factory, db_organisme_factory, doc_tracker
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, suivi_documents
     ):
         own_org = db_organisme_factory(org_code="FMTSCOPE3A")
         other_org = db_organisme_factory(org_code="FMTSCOPE3B")
-        formateur = db_user_factory(roles=["Formateur"], organism_id=own_org["_id"])
+        formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=own_org["_id"])
         headers = _formateur_headers(formateur["email"])
 
         response = client.post(
@@ -106,13 +106,13 @@ class TestPerimetreDeGestionDuFormateur:
             # Filet de sécurité : si jamais la création passait, la nettoyer quand même.
             created_id = response.json().get("id") or response.json().get("_id")
             if created_id:
-                doc_tracker.suivre_document("utilisateurs", created_id)
+                suivi_documents.suivre_document("utilisateurs", created_id)
 
     def test_formateur_peut_creer_un_utilisateur_dans_son_organisme(
-        self, client, db_user_factory, db_organisme_factory, doc_tracker
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, suivi_documents
     ):
         org = db_organisme_factory(org_code="FMTSCOPE4")
-        formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
+        formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=org["_id"])
         headers = _formateur_headers(formateur["email"])
         new_email = f"same_org_{org['_id']}@test.com"
 
@@ -131,4 +131,4 @@ class TestPerimetreDeGestionDuFormateur:
         assert response.status_code in (200, 201), response.text
         created_id = response.json().get("id") or response.json().get("_id")
         if created_id:
-            doc_tracker.suivre_document("utilisateurs", created_id)
+            suivi_documents.suivre_document("utilisateurs", created_id)

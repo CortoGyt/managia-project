@@ -17,7 +17,7 @@ class TestStructureDesErreursDImportCsv:
     """
 
     def test_email_invalide_renvoie_des_erreurs_structurees(
-        self, authenticated_client, doc_tracker
+        self, client_authentifie, suivi_documents
     ):
         """
         POST /csv/confirm avec un email invalide doit renvoyer un CSVImportResponse
@@ -49,7 +49,7 @@ class TestStructureDesErreursDImportCsv:
             }
         ]
 
-        response = authenticated_client.post("/users/import/confirm", json=data)
+        response = client_authentifie.post("/users/import/confirm", json=data)
 
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
@@ -87,7 +87,7 @@ class TestStructureDesErreursDImportCsv:
         print(f"[OK] L'erreur a un 'row_context' : {error['row_context']}")
 
     def test_groupe_manquant_renvoie_422(
-        self, authenticated_client, doc_tracker
+        self, client_authentifie, suivi_documents
     ):
         """
         POST /csv/confirm avec un Groupe vide est désormais rejeté à la frontière
@@ -117,7 +117,7 @@ class TestStructureDesErreursDImportCsv:
             }
         ]
 
-        response = authenticated_client.post("/users/import/confirm", json=data)
+        response = client_authentifie.post("/users/import/confirm", json=data)
 
         assert response.status_code == 422, (
             f"Attendu 422 (Pydantic rejette un Groupe vide à la frontière de l'API), "
@@ -155,7 +155,7 @@ class TestStructureDesErreursDImportCsv:
         )
 
     def test_la_reponse_contient_tous_les_champs_attendus(
-        self, authenticated_client, doc_tracker
+        self, client_authentifie, suivi_documents
     ):
         """
         Vérifie que CSVImportResponse contient tous les champs attendus :
@@ -168,7 +168,7 @@ class TestStructureDesErreursDImportCsv:
         # Données vides pour obtenir une réponse minimale
         data = []
 
-        response = authenticated_client.post("/users/import/confirm", json=data)
+        response = client_authentifie.post("/users/import/confirm", json=data)
 
         # Des données vides peuvent renvoyer 400, c'est acceptable : on veut seulement vérifier la structure quand la réponse revient
         if response.status_code == 200:

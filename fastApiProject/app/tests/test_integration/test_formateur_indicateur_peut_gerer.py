@@ -26,15 +26,15 @@ def _formateur_headers(email: str) -> dict:
 
 class TestIndicateurPeutGererDuFormateur:
     def test_can_manage_false_pour_un_eleve_vu_seulement_via_session(
-        self, client, db_user_factory, db_organisme_factory, db_group_factory, db_session_factory
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, fabrique_groupe_en_base, fabrique_session_en_base
     ):
         org = db_organisme_factory(org_code="FMTCANMANAGE1")
-        formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
-        formé = db_user_factory(roles=["Formé"], organism_id=org["_id"])
+        formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=org["_id"])
+        formé = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
 
         # Le formateur n'est PAS membre du groupe : il ne le voit que via sa session.
-        groupe = db_group_factory(organism_id=org["_id"], membres=[str(formé["_id"])])
-        db_session_factory(
+        groupe = fabrique_groupe_en_base(organism_id=org["_id"], membres=[str(formé["_id"])])
+        fabrique_session_en_base(
             organization_id=str(org["_id"]),
             formateur_id=str(formateur["_id"]),
             group_id=str(groupe["_id"]),
@@ -59,12 +59,12 @@ class TestIndicateurPeutGererDuFormateur:
         assert update_resp.status_code == 403, update_resp.text
 
     def test_can_manage_true_pour_un_eleve_du_meme_groupe(
-        self, client, db_user_factory, db_organisme_factory, db_group_factory
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory, fabrique_groupe_en_base
     ):
         org = db_organisme_factory(org_code="FMTCANMANAGE2")
-        formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
-        formé = db_user_factory(roles=["Formé"], organism_id=org["_id"])
-        db_group_factory(
+        formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=org["_id"])
+        formé = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
+        fabrique_groupe_en_base(
             organism_id=org["_id"],
             membres=[str(formateur["_id"]), str(formé["_id"])],
         )

@@ -16,9 +16,9 @@ from app.core.security import verifier_mot_de_passe
 
 
 class TestActivationEtReinitialisationParFinalisation:
-    def test_la_finalisation_active_un_compte_en_attente(self, client, db_user_factory):
+    def test_la_finalisation_active_un_compte_en_attente(self, client, fabrique_utilisateur_en_base):
         """Un compte encore PENDING doit être activé (is_configured/is_active=True) par finalize-signup."""
-        user = db_user_factory(
+        user = fabrique_utilisateur_en_base(
             hashed_password="PENDING",  # pragma: allowlist secret
             is_active=False,
             is_configured=False,
@@ -37,13 +37,13 @@ class TestActivationEtReinitialisationParFinalisation:
         assert response.status_code == 200, response.text
         assert response.json()["message"] == "Compte configuré avec succès."
 
-    def test_la_finalisation_reinitialise_le_mot_de_passe_d_un_compte_deja_actif(self, client, db_user_factory):
+    def test_la_finalisation_reinitialise_le_mot_de_passe_d_un_compte_deja_actif(self, client, fabrique_utilisateur_en_base):
         """
         Régression : un compte déjà configuré doit pouvoir changer son mot de passe
         via le même lien (ex: envoyé par 'Envoyer une réinitialisation de mot de passe'),
         sans se faire bloquer par l'erreur 'Ce compte a déjà été configuré'.
         """
-        user = db_user_factory(password="OldPassword123")  # pragma: allowlist secret
+        user = fabrique_utilisateur_en_base(password="OldPassword123")  # pragma: allowlist secret
         assert user["is_active"] is True
         assert user["is_configured"] is True
 
@@ -75,13 +75,13 @@ class TestActivationEtReinitialisationParFinalisation:
         )
         assert new_login.status_code == 200, new_login.text
 
-    def test_la_reinitialisation_ne_reactive_pas_un_compte_desactive(self, client, db_user_factory, mongo_access):
+    def test_la_reinitialisation_ne_reactive_pas_un_compte_desactive(self, client, fabrique_utilisateur_en_base, mongo_access):
         """
         Un compte désactivé par un admin (is_active=False) qui réinitialise son mot de
         passe via ce même lien ne doit PAS redevenir actif automatiquement : seul le
         hash du mot de passe doit changer.
         """
-        user = db_user_factory(password="OldPassword123", is_active=False)  # pragma: allowlist secret
+        user = fabrique_utilisateur_en_base(password="OldPassword123", is_active=False)  # pragma: allowlist secret
 
         token = creer_token_session(
             email=user["email"],

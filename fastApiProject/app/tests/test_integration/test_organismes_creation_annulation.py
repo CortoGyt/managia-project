@@ -19,7 +19,7 @@ class TestAnnulationCreationOrganisme:
     """Vérifie qu'un échec après la création de l'organisme ne laisse rien derrière lui."""
 
     @pytest.fixture
-    def admin_existant(self, doc_tracker):
+    def admin_existant(self, suivi_documents):
         """Crée un administrateur existant à lier au nouvel organisme."""
         cree = UserCRUD().creer_utilisateur(
             UserCreate(
@@ -33,7 +33,7 @@ class TestAnnulationCreationOrganisme:
             )
         )
         admin_id = str(cree["_id"])
-        doc_tracker.suivre_document("utilisateurs", admin_id)
+        suivi_documents.suivre_document("utilisateurs", admin_id)
         return admin_id
 
     @pytest.mark.asyncio

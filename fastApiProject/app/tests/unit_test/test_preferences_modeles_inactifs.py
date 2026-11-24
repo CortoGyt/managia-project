@@ -31,8 +31,8 @@ def _desactiver(mongo_access, model_id):
 class TestPreferencesModelesDesactives:
     """Un modèle désactivé ne peut pas être ajouté aux préférences, mais un modèle déjà autorisé reste accepté."""
 
-    def test_ajout_d_un_modele_desactive_refuse(self, mongo_access, test_org_id, modeles):
-        org_id = str(test_org_id)
+    def test_ajout_d_un_modele_desactive_refuse(self, mongo_access, id_organisme_de_test, modeles):
+        org_id = str(id_organisme_de_test)
         mongo_access.preference_collection.delete_one({"organism_id": org_id})
         _desactiver(mongo_access, modeles[1])
 
@@ -41,8 +41,8 @@ class TestPreferencesModelesDesactives:
 
         assert mongo_access.preference_collection.find_one({"organism_id": org_id}) is None
 
-    def test_modele_deja_autorise_puis_desactive_reste_accepte(self, mongo_access, test_org_id, modeles):
-        org_id = str(test_org_id)
+    def test_modele_deja_autorise_puis_desactive_reste_accepte(self, mongo_access, id_organisme_de_test, modeles):
+        org_id = str(id_organisme_de_test)
         mongo_access.preference_collection.delete_one({"organism_id": org_id})
         try:
             asyncio.run(service.mettre_a_jour_preferences_organisme(org_id, modeles))

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from bson import ObjectId
 
 
-def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, headers_superadmin, doc_tracker):
+def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, headers_superadmin, suivi_documents):
     """
     Test d'intégration pour le flux d'import CSV où un formateur manquant est
     créé, puis l'import est relancé pour créer avec succès les élèves et le groupe.
@@ -23,7 +23,7 @@ def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, head
     res = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res.inserted_id)
     # Suivi de l'organisme inséré pour le nettoyage
-    doc_tracker.suivre_document('organismes', res.inserted_id)
+    suivi_documents.suivre_document('organismes', res.inserted_id)
 
     # Garantit que les utilisateurs de test ne sont pas présents
     formateur_email = "missing.formateur@example.com"
@@ -60,7 +60,7 @@ def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, head
         "created_at": datetime.now(timezone.utc),
     }
     res_user = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-    doc_tracker.suivre_document('utilisateurs', res_user.inserted_id)
+    suivi_documents.suivre_document('utilisateurs', res_user.inserted_id)
     created_db = mongo_access.utilisateurs_collection.find_one({"_id": res_user.inserted_id})
     assert created_db is not None
 
@@ -99,9 +99,9 @@ def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, head
     eleve_db = mongo_access.utilisateurs_collection.find_one({"email": eleve_email})
     assert eleve_db is not None
     assert str(eleve_db.get("organism_id")) == org_id
-    doc_tracker.suivre_document('utilisateurs', eleve_db.get('_id'))
+    suivi_documents.suivre_document('utilisateurs', eleve_db.get('_id'))
 
     # Vérifie que le groupe a été créé/mis à jour
     group = mongo_access.group_db.find_one({"name": "TEST-G1"})
     assert group is not None
-    doc_tracker.suivre_document('groupe', group.get('_id'))
+    suivi_documents.suivre_document('groupe', group.get('_id'))

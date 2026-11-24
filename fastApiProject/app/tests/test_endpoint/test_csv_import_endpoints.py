@@ -16,9 +16,9 @@ class TestEndpointsImportCsv:
         "Test Org,Group A,DUPONT,Jean,jean@test.com,MARTIN,Marie,marie@test.com"
     ).encode()
 
-    def test_envoi_et_apercu_reussis_pour_un_superadmin(self, client, login_tokens):
+    def test_envoi_et_apercu_reussis_pour_un_superadmin(self, client, tokens_de_connexion):
         """Test du flux standard d'envoi de fichier pour un SuperAdmin."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
         files = {"file": ("data.csv", BytesIO(self.VALID_CSV), "text/csv")}
 
         response = client.post("/users/import/process", files=files, headers=headers)
@@ -27,9 +27,9 @@ class TestEndpointsImportCsv:
         data = response.json()
         assert "preview" in data or "count" in data or "rows" in data
 
-    def test_envoi_refuse_avec_400_pour_un_fichier_invalide(self, client, login_tokens):
+    def test_envoi_refuse_avec_400_pour_un_fichier_invalide(self, client, tokens_de_connexion):
         """Test de différents cas d'échec lors de l'envoi de fichiers CSV."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # 1. Colonnes manquantes
         bad_csv = b"Organisme,Groupe\nTest,A"
@@ -42,9 +42,9 @@ class TestEndpointsImportCsv:
         res = client.post("/users/import/process", files=files, headers=headers)
         assert res.status_code == 400
 
-    def test_les_espaces_et_la_casse_sont_normalises(self, client, login_tokens, mongo_access, doc_tracker):
+    def test_les_espaces_et_la_casse_sont_normalises(self, client, tokens_de_connexion, mongo_access, suivi_documents):
         """Vérifie que l'API nettoie les données désordonnées (espaces et casse)."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Création d'un formateur pour satisfaire la validation
         formateur_email = "jean@test.com"
@@ -56,7 +56,7 @@ class TestEndpointsImportCsv:
             "roles": ["Formateur"],
             "is_active": True,
         })
-        doc_tracker.suivre_document("utilisateurs", result.inserted_id)
+        suivi_documents.suivre_document("utilisateurs", result.inserted_id)
 
         messy_csv = (
             "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
@@ -82,9 +82,9 @@ class TestEndpointsImportCsv:
         assert response.status_code == 401
 
     @pytest.mark.performance
-    def test_envoi_trop_volumineux_refuse_par_413_ou_400(self, client, login_tokens):
+    def test_envoi_trop_volumineux_refuse_par_413_ou_400(self, client, tokens_de_connexion):
         """Vérifie la gestion de la limite de taille sans faire planter l'exécuteur de tests."""
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Création d'un fichier de 11 Mo (en supposant une limite de 10 Mo)
         # Bien plus rapide qu'une boucle de 200 000 lignes

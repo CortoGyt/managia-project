@@ -25,17 +25,17 @@ class TestAllocationDeModelesDesSessions:
     """Teste le champ model_allocation lors de la création et de la récupération d'une session."""
 
     def test_creation_avec_allocation_de_modeles_puis_lecture(
-        self, client, login_tokens, doc_tracker, mongo_access
+        self, client, tokens_de_connexion, suivi_documents, mongo_access
     ):
         """
         Test : création d'une session avec model_allocation, puis récupération.
         Attendu : session_allocation devrait contenir les IDs des modèles sélectionnés.
         """
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Récupère l'ID du formateur depuis la base de données
-        formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         # Récupère les modèles disponibles (véritables modèles de la base de données)
         available_models = list(mongo_access.modeles_config_collection.find({}).limit(2))
@@ -78,7 +78,7 @@ class TestAllocationDeModelesDesSessions:
         print(f"[OK] model_allocation dans la réponse de création : {created_session.get('model_allocation')}")
 
         # Suivi pour le nettoyage : conversion de l'ID chaîne en ObjectId
-        doc_tracker.suivre_document("sessions", _convertir_en_objectid(session_id))
+        suivi_documents.suivre_document("sessions", _convertir_en_objectid(session_id))
 
         # RÉCUPÉRATION : récupère la session
         fetch_response = client.get(f"/sessions/get/{session_id}", headers=headers)
@@ -104,17 +104,17 @@ class TestAllocationDeModelesDesSessions:
         print("[SUCCÈS] SUCCÈS : les valeurs correspondent exactement")
 
     def test_creation_sans_allocation_donne_une_liste_vide(
-        self, client, login_tokens, doc_tracker, mongo_access
+        self, client, tokens_de_connexion, suivi_documents, mongo_access
     ):
         """
         Test : création d'une session SANS le champ model_allocation.
         Attendu : model_allocation devrait valoir par défaut [] (liste vide).
         """
-        headers = {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Récupère l'ID du formateur depuis la base de données
-        formateur_user = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         start = datetime.now(timezone.utc)
         end = start + timedelta(hours=2)
@@ -142,7 +142,7 @@ class TestAllocationDeModelesDesSessions:
         print(f"[OK] model_allocation dans la réponse de création : {created_session.get('model_allocation')}")
 
         # Suivi pour le nettoyage : conversion de l'ID chaîne en ObjectId
-        doc_tracker.suivre_document("sessions", _convertir_en_objectid(session_id))
+        suivi_documents.suivre_document("sessions", _convertir_en_objectid(session_id))
 
         # RÉCUPÉRATION : récupère la session
         fetch_response = client.get(f"/sessions/get/{session_id}", headers=headers)

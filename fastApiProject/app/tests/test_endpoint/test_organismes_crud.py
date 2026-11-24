@@ -13,7 +13,7 @@ class TestCrudDesOrganismes:
     """Tests du cycle de vie CRUD complet pour les Organismes."""
 
     @pytest.fixture
-    def valid_org_data(self):
+    def donnees_organisme_valides(self):
         """Données d'organisme valides pour les tests."""
         return {
             "nom": "Test Organisation",
@@ -25,84 +25,84 @@ class TestCrudDesOrganismes:
         }
 
     @pytest.fixture
-    def superadmin_headers(self, login_tokens):
+    def entetes_superadmin(self, tokens_de_connexion):
         """En-têtes avec autorisation superadmin."""
-        return {"Authorization": f"Bearer {login_tokens['superadmin']}"}
+        return {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
     @pytest.fixture
-    def formateur_headers(self, login_tokens):
+    def formateur_headers(self, tokens_de_connexion):
         """En-têtes avec autorisation formateur."""
-        return {"Authorization": f"Bearer {login_tokens['formateur']}"}
+        return {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
 
     # --- TESTS DE CRÉATION ---
 
-    def test_le_superadmin_cree_un_organisme(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
+    def test_le_superadmin_cree_un_organisme(self, client, donnees_organisme_valides, entetes_superadmin, suivi_documents, mongo_access):
         """Vérifie que le superadmin peut créer un nouvel organisme."""
-        response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
 
         assert response.status_code in [200, 201]
         data = response.json()
-        assert data.get("nom") == valid_org_data["nom"]
-        assert data.get("adresse") == valid_org_data["adresse"]
-        assert data.get("ville") == valid_org_data["ville"]
-        assert data.get("code_postal") == valid_org_data["code_postal"]
-        assert data.get("contact") == valid_org_data["contact"]
+        assert data.get("nom") == donnees_organisme_valides["nom"]
+        assert data.get("adresse") == donnees_organisme_valides["adresse"]
+        assert data.get("ville") == donnees_organisme_valides["ville"]
+        assert data.get("code_postal") == donnees_organisme_valides["code_postal"]
+        assert data.get("contact") == donnees_organisme_valides["contact"]
         assert "_id" in data or "id" in data
 
         # Suivi pour le nettoyage
         org_id = data.get("_id") or data.get("id")
         if org_id:
-            doc_tracker.suivre_document("organismes", org_id)
+            suivi_documents.suivre_document("organismes", org_id)
             # Suivi de la préférence créée automatiquement pour cet organisme
             org_id_obj = vers_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
-                doc_tracker.suivre_document("preference", pref["_id"])
+                suivi_documents.suivre_document("preference", pref["_id"])
 
-    def test_la_creation_sans_champ_obligatoire_est_refusee(self, client, valid_org_data, superadmin_headers):
+    def test_la_creation_sans_champ_obligatoire_est_refusee(self, client, donnees_organisme_valides, entetes_superadmin):
         """Vérifie que la validation échoue quand des champs obligatoires sont manquants."""
-        invalid_data = valid_org_data.copy()
+        invalid_data = donnees_organisme_valides.copy()
         del invalid_data["nom"]
 
-        response = client.post("/organismes/", json=invalid_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=invalid_data, headers=entetes_superadmin)
         assert response.status_code in [422, 400]
 
-    def test_la_creation_avec_un_email_de_contact_invalide_est_refusee(self, client, valid_org_data, superadmin_headers):
+    def test_la_creation_avec_un_email_de_contact_invalide_est_refusee(self, client, donnees_organisme_valides, entetes_superadmin):
         """Vérifie que la validation échoue pour un email de contact invalide."""
-        invalid_data = valid_org_data.copy()
+        invalid_data = donnees_organisme_valides.copy()
         invalid_data["contact"] = "not-an-email"
 
-        response = client.post("/organismes/", json=invalid_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=invalid_data, headers=entetes_superadmin)
         assert response.status_code in [422, 400]
 
-    def test_un_formateur_ne_peut_pas_creer_d_organisme(self, client, valid_org_data, formateur_headers):
+    def test_un_formateur_ne_peut_pas_creer_d_organisme(self, client, donnees_organisme_valides, formateur_headers):
         """Vérifie que les formateurs ne peuvent pas créer d'organismes."""
-        response = client.post("/organismes/", json=valid_org_data, headers=formateur_headers)
+        response = client.post("/organismes/", json=donnees_organisme_valides, headers=formateur_headers)
         assert response.status_code in [403, 401]
 
-    def test_un_visiteur_non_authentifie_ne_peut_pas_creer_d_organisme(self, client, valid_org_data):
+    def test_un_visiteur_non_authentifie_ne_peut_pas_creer_d_organisme(self, client, donnees_organisme_valides):
         """Vérifie que les utilisateurs non authentifiés ne peuvent pas créer d'organismes."""
-        response = client.post("/organismes/", json=valid_org_data)
+        response = client.post("/organismes/", json=donnees_organisme_valides)
         assert response.status_code in [403, 401]
 
-    def test_la_creation_d_un_organisme_cree_ses_preferences_par_defaut(self, client, valid_org_data, superadmin_headers, doc_tracker, mongo_access):
+    def test_la_creation_d_un_organisme_cree_ses_preferences_par_defaut(self, client, donnees_organisme_valides, entetes_superadmin, suivi_documents, mongo_access):
         """Vérifie que des préférences par défaut sont créées pour le nouvel organisme."""
-        response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         assert response.status_code in [200, 201]
 
         org_id = response.json().get("_id") or response.json().get("id")
         if org_id:
-            doc_tracker.suivre_document("organismes", org_id)
+            suivi_documents.suivre_document("organismes", org_id)
             # Suivi de la préférence créée automatiquement pour cet organisme
             org_id_obj = vers_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
-                doc_tracker.suivre_document("preference", pref["_id"])
+                suivi_documents.suivre_document("preference", pref["_id"])
 
             # Vérifie l'existence des préférences
             pref_response = client.get(
                 f"/preferences/{org_id}",
-                headers=superadmin_headers
+                headers=entetes_superadmin
             )
             # Doit soit trouver des préférences, soit renvoyer un résultat vide (les deux sont valides)
             assert pref_response.status_code in [200, 404]
@@ -110,7 +110,7 @@ class TestCrudDesOrganismes:
     def test_un_mot_de_passe_d_admin_invalide_ne_cree_pas_l_organisme(
         self,
         client,
-        superadmin_headers,
+        entetes_superadmin,
         mongo_access,
     ):
         """Vérifie que l'organisme n'est pas créé si le mot de passe de l'admin create_new est invalide."""
@@ -135,7 +135,7 @@ class TestCrudDesOrganismes:
         pref_before = mongo_access.preference_collection.count_documents({})
         print(f"\n[DIAGNOSTIC] Nombre de préférences AVANT POST /organismes/ : {pref_before}")
 
-        response = client.post("/organismes/", json=payload, headers=superadmin_headers)
+        response = client.post("/organismes/", json=payload, headers=entetes_superadmin)
 
         # DIAGNOSTIC : capture le nombre de préférences après le POST
         pref_after = mongo_access.preference_collection.count_documents({})
@@ -149,30 +149,30 @@ class TestCrudDesOrganismes:
 
     # --- TESTS DE LECTURE / LISTE ---
 
-    def test_le_superadmin_liste_les_organismes(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_le_superadmin_liste_les_organismes(self, client, entetes_superadmin, donnees_organisme_valides, suivi_documents, mongo_access):
         """Vérifie que le superadmin peut lister tous les organismes."""
         # Crée d'abord un organisme
-        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         if create_response.status_code in [200, 201]:
             org_id = create_response.json().get("_id") or create_response.json().get("id")
             if org_id:
-                doc_tracker.suivre_document("organismes", org_id)
+                suivi_documents.suivre_document("organismes", org_id)
                 # Suivi de la préférence créée automatiquement pour cet organisme
                 org_id_obj = vers_object_id(org_id)
                 pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
                 if pref:
-                    doc_tracker.suivre_document("preference", pref["_id"])
+                    suivi_documents.suivre_document("preference", pref["_id"])
 
         # Liste tous les organismes
-        response = client.get("/organismes/", headers=superadmin_headers)
+        response = client.get("/organismes/", headers=entetes_superadmin)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
         assert len(data) >= 1
 
-    def test_la_liste_est_vide_sans_organisme(self, client, superadmin_headers):
+    def test_la_liste_est_vide_sans_organisme(self, client, entetes_superadmin):
         """Vérifie que la liste renvoie un tableau vide en l'absence d'organismes."""
-        response = client.get("/organismes/", headers=superadmin_headers)
+        response = client.get("/organismes/", headers=entetes_superadmin)
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
@@ -182,82 +182,82 @@ class TestCrudDesOrganismes:
         response = client.get("/organismes/", headers=formateur_headers)
         assert response.status_code in [403, 401]
 
-    def test_le_superadmin_lit_un_organisme_par_son_identifiant(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_le_superadmin_lit_un_organisme_par_son_identifiant(self, client, entetes_superadmin, donnees_organisme_valides, suivi_documents, mongo_access):
         """Vérifie que le superadmin peut récupérer un organisme précis par son ID."""
         # Création de l'organisme
-        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Récupération de l'organisme
-        response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        response = client.get(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert response.status_code == 200
         data = response.json()
-        assert data.get("nom") == valid_org_data["nom"]
-        assert data.get("contact") == valid_org_data["contact"]
+        assert data.get("nom") == donnees_organisme_valides["nom"]
+        assert data.get("contact") == donnees_organisme_valides["contact"]
 
-    def test_lire_un_organisme_inexistant_renvoie_404(self, client, superadmin_headers):
+    def test_lire_un_organisme_inexistant_renvoie_404(self, client, entetes_superadmin):
         """Vérifie le code 404 lors de la récupération d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
-        response = client.get(f"/organismes/{fake_id}", headers=superadmin_headers)
+        response = client.get(f"/organismes/{fake_id}", headers=entetes_superadmin)
         assert response.status_code == 404
 
     # --- TESTS DE MISE À JOUR ---
 
-    def test_la_mise_a_jour_partielle_d_un_organisme(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_partielle_d_un_organisme(self, client, entetes_superadmin, donnees_organisme_valides, suivi_documents, mongo_access):
         """Vérifie la mise à jour partielle d'un organisme."""
         # Création de l'organisme
-        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Mise à jour de certains champs seulement
         update_data = {
             "nom": "Updated Org Name",
             "ville": "Lyon"
         }
-        response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        response = client.put(f"/organismes/{org_id}", json=update_data, headers=entetes_superadmin)
         assert response.status_code in [200, 201]
 
         updated_org = response.json()
         assert updated_org.get("nom") == "Updated Org Name"
         assert updated_org.get("ville") == "Lyon"
         # Les autres champs doivent rester inchangés
-        assert updated_org.get("adresse") == valid_org_data["adresse"]
+        assert updated_org.get("adresse") == donnees_organisme_valides["adresse"]
 
-    def test_la_mise_a_jour_complete_d_un_organisme(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_complete_d_un_organisme(self, client, entetes_superadmin, donnees_organisme_valides, suivi_documents, mongo_access):
         """Vérifie la mise à jour complète d'un organisme."""
         # Création de l'organisme
-        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Mise à jour de tous les champs
         update_data = {
@@ -267,48 +267,48 @@ class TestCrudDesOrganismes:
             "code_postal": "13000",
             "contact": "newcontact@org.com"
         }
-        response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        response = client.put(f"/organismes/{org_id}", json=update_data, headers=entetes_superadmin)
         assert response.status_code in [200, 201]
 
         updated_org = response.json()
         for key, value in update_data.items():
             assert updated_org.get(key) == value
 
-    def test_la_mise_a_jour_avec_un_email_invalide_est_refusee(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_avec_un_email_invalide_est_refusee(self, client, entetes_superadmin, donnees_organisme_valides, suivi_documents, mongo_access):
         """Vérifie que la validation échoue pour un email invalide lors d'une mise à jour."""
         # Création de l'organisme
-        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Tentative de mise à jour avec un email invalide
         response = client.put(
             f"/organismes/{org_id}",
             json={"contact": "invalid-email"},
-            headers=superadmin_headers
+            headers=entetes_superadmin
         )
         assert response.status_code in [422, 400]
 
-    def test_modifier_un_organisme_inexistant_renvoie_404(self, client, superadmin_headers):
+    def test_modifier_un_organisme_inexistant_renvoie_404(self, client, entetes_superadmin):
         """Vérifie le code 404 lors de la mise à jour d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
         response = client.put(
             f"/organismes/{fake_id}",
             json={"nom": "New Name"},
-            headers=superadmin_headers
+            headers=entetes_superadmin
         )
         assert response.status_code == 404
 
-    def test_un_formateur_ne_peut_pas_modifier_un_organisme(self, client, formateur_headers, valid_org_data, doc_tracker):
+    def test_un_formateur_ne_peut_pas_modifier_un_organisme(self, client, formateur_headers, donnees_organisme_valides, suivi_documents):
         """Vérifie que les formateurs ne peuvent pas mettre à jour les organismes."""
         # Créé d'abord en tant que superadmin
         fake_id = "000000000000000000000000"
@@ -322,34 +322,34 @@ class TestCrudDesOrganismes:
 
     # --- TESTS DE SUPPRESSION ---
 
-    def test_le_superadmin_supprime_un_organisme(self, client, superadmin_headers, valid_org_data, doc_tracker, mongo_access):
+    def test_le_superadmin_supprime_un_organisme(self, client, entetes_superadmin, donnees_organisme_valides, suivi_documents, mongo_access):
         """Vérifie que le superadmin peut supprimer un organisme."""
         # Création de l'organisme
-        create_response = client.post("/organismes/", json=valid_org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=donnees_organisme_valides, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Suppression de l'organisme
-        response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)
+        response = client.delete(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert response.status_code in [200, 204]
 
         # Vérifie qu'il a bien disparu
-        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        get_response = client.get(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert get_response.status_code == 404
 
-    def test_supprimer_un_organisme_inexistant_renvoie_404(self, client, superadmin_headers):
+    def test_supprimer_un_organisme_inexistant_renvoie_404(self, client, entetes_superadmin):
         """Vérifie le code 404 lors de la suppression d'un organisme inexistant."""
         fake_id = "000000000000000000000000"
-        response = client.delete(f"/organismes/{fake_id}", headers=superadmin_headers)
+        response = client.delete(f"/organismes/{fake_id}", headers=entetes_superadmin)
         assert response.status_code == 404
 
     def test_un_formateur_ne_peut_pas_supprimer_un_organisme(self, client, formateur_headers):
@@ -360,19 +360,19 @@ class TestCrudDesOrganismes:
 
     # --- TESTS DE GESTION DES ERREURS ---
 
-    def test_un_identifiant_d_organisme_mal_forme_est_refuse(self, client, superadmin_headers):
+    def test_un_identifiant_d_organisme_mal_forme_est_refuse(self, client, entetes_superadmin):
         """Vérifie la bonne gestion d'erreur pour un format d'ID invalide."""
-        response = client.get("/organismes/invalid-id-format", headers=superadmin_headers)
+        response = client.get("/organismes/invalid-id-format", headers=entetes_superadmin)
         assert response.status_code in [404, 400]
 
-    def test_un_corps_json_vide_est_refuse(self, client, superadmin_headers):
+    def test_un_corps_json_vide_est_refuse(self, client, entetes_superadmin):
         """Vérifie la bonne gestion d'erreur pour un corps JSON vide."""
-        response = client.post("/organismes/", json={}, headers=superadmin_headers)
+        response = client.post("/organismes/", json={}, headers=entetes_superadmin)
         assert response.status_code in [422, 400]
 
     # --- TESTS INFOS LEGALES ---
 
-    def test_la_creation_normalise_les_champs_legaux_valides(self, client, superadmin_headers, doc_tracker, mongo_access):
+    def test_la_creation_normalise_les_champs_legaux_valides(self, client, entetes_superadmin, suivi_documents, mongo_access):
         """Création avec champs légaux valides, normalisation (espaces ôtés)."""
         org_data = {
             "nom": f"Org_Legal_1_{id(self)}",
@@ -389,19 +389,19 @@ class TestCrudDesOrganismes:
             "pays": "FR"
         }
 
-        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert response.status_code in [200, 201]
 
         data = response.json()
         org_id = data.get("_id") or data.get("id")
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Vérif lecture : champs légaux présents et normalisés
-        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        get_response = client.get(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert get_response.status_code == 200
         get_data = get_response.json()
         assert get_data.get("siren") == "443061841"  # Espaces supprimés
@@ -411,7 +411,7 @@ class TestCrudDesOrganismes:
         assert get_data.get("bic") == "AGRIFRPP"
         assert get_data.get("pays") == "FR"
 
-    def test_sans_champs_legaux_le_pays_par_defaut_est_la_france(self, client, superadmin_headers, doc_tracker, mongo_access):
+    def test_sans_champs_legaux_le_pays_par_defaut_est_la_france(self, client, entetes_superadmin, suivi_documents, mongo_access):
         """Création sans champs légaux, pays défaut FR."""
         org_data = {
             "nom": f"Org_NoLegal_{id(self)}",
@@ -422,19 +422,19 @@ class TestCrudDesOrganismes:
             "org_code": f"NOLEGAL{id(self)%1000}"
         }
 
-        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert response.status_code in [200, 201]
 
         data = response.json()
         org_id = data.get("_id") or data.get("id")
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # Vérif lecture : pays = FR, autres légaux absent/None
-        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        get_response = client.get(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert get_response.status_code == 200
         get_data = get_response.json()
         assert get_data.get("pays") == "FR"
@@ -442,7 +442,7 @@ class TestCrudDesOrganismes:
         assert get_data.get("siren") is None or get_data.get("siren") == ""
         assert get_data.get("iban") is None or get_data.get("iban") == ""
 
-    def test_la_creation_avec_un_siren_invalide_est_refusee(self, client, superadmin_headers):
+    def test_la_creation_avec_un_siren_invalide_est_refusee(self, client, entetes_superadmin):
         """Création avec SIREN invalide, 422."""
         org_data = {
             "nom": f"Org_BadSIREN_{id(self)}",
@@ -454,10 +454,10 @@ class TestCrudDesOrganismes:
             "siren": "123456789"  # Invalide
         }
 
-        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert response.status_code == 422
 
-    def test_la_creation_avec_un_iban_invalide_est_refusee(self, client, superadmin_headers):
+    def test_la_creation_avec_un_iban_invalide_est_refusee(self, client, entetes_superadmin):
         """Création avec IBAN invalide, 422."""
         org_data = {
             "nom": f"Org_BadIBAN_{id(self)}",
@@ -469,10 +469,10 @@ class TestCrudDesOrganismes:
             "iban": "FR7630006000011234567890188"  # Invalide (checksum)
         }
 
-        response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert response.status_code == 422
 
-    def test_modifier_la_ville_conserve_les_champs_legaux(self, client, superadmin_headers, doc_tracker, mongo_access):
+    def test_modifier_la_ville_conserve_les_champs_legaux(self, client, entetes_superadmin, suivi_documents, mongo_access):
         """PUT modifier ville seul, champs légaux (siren, bic, pays) inchangés."""
         # Création avec siren, bic, pays="BE"
         org_data = {
@@ -487,23 +487,23 @@ class TestCrudDesOrganismes:
             "pays": "BE"
         }
 
-        create_response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # PUT : modifier ville seulement
         update_data = {"ville": "Anvers"}
-        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=entetes_superadmin)
         assert update_response.status_code == 200
 
         # Vérif lecture : ville changée, siren, bic, pays inchangés
-        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        get_response = client.get(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert get_response.status_code == 200
         get_data = get_response.json()
         assert get_data.get("ville") == "Anvers"
@@ -511,7 +511,7 @@ class TestCrudDesOrganismes:
         assert get_data.get("bic") == "AGRIFRPP"
         assert get_data.get("pays") == "BE"
 
-    def test_la_mise_a_jour_ajoute_les_champs_legaux_a_un_organisme_existant(self, client, superadmin_headers, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_ajoute_les_champs_legaux_a_un_organisme_existant(self, client, entetes_superadmin, suivi_documents, mongo_access):
         """PUT ajouter champs légaux (siren, iban, pays) sur organisme existant."""
         # Création sans champs légaux
         org_data = {
@@ -523,15 +523,15 @@ class TestCrudDesOrganismes:
             "org_code": f"ADDLEGAL{id(self)%1000}"
         }
 
-        create_response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # PUT : ajouter siren, iban, pays
         update_data = {
@@ -539,18 +539,18 @@ class TestCrudDesOrganismes:
             "iban": "FR7630006000011234567890189",
             "pays": "FR"
         }
-        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=entetes_superadmin)
         assert update_response.status_code == 200
 
         # Vérif lecture : champs légaux présents
-        get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
+        get_response = client.get(f"/organismes/{org_id}", headers=entetes_superadmin)
         assert get_response.status_code == 200
         get_data = get_response.json()
         assert get_data.get("siren") == "443061841"
         assert get_data.get("iban") == "FR7630006000011234567890189"
         assert get_data.get("pays") == "FR"
 
-    def test_la_mise_a_jour_avec_un_siren_invalide_est_refusee(self, client, superadmin_headers, doc_tracker, mongo_access):
+    def test_la_mise_a_jour_avec_un_siren_invalide_est_refusee(self, client, entetes_superadmin, suivi_documents, mongo_access):
         """PUT avec SIREN invalide, 422."""
         # Création basique
         org_data = {
@@ -562,17 +562,17 @@ class TestCrudDesOrganismes:
             "org_code": f"INVSIREN{id(self)%1000}"
         }
 
-        create_response = client.post("/organismes/", json=org_data, headers=superadmin_headers)
+        create_response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        doc_tracker.suivre_document("organismes", org_id)
+        suivi_documents.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.suivre_document("preference", pref["_id"])
+            suivi_documents.suivre_document("preference", pref["_id"])
 
         # PUT : SIREN invalide
         update_data = {"siren": "123456789"}
-        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=superadmin_headers)
+        update_response = client.put(f"/organismes/{org_id}", json=update_data, headers=entetes_superadmin)
         assert update_response.status_code == 422

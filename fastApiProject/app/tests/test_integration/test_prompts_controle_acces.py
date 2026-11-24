@@ -23,7 +23,7 @@ from bson import ObjectId
 
 
 @pytest.fixture
-def setup_multi_org_prompts(mongo_access, doc_tracker):
+def preparer_prompts_multi_organismes(mongo_access, suivi_documents):
     """
     Crée des données de test multi-organismes pour vérifier le contrôle d'accès aux requêtes.
 
@@ -68,7 +68,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "org_code": "TESTORG_B",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("organismes", org_b_id)
+    suivi_documents.suivre_document("organismes", org_b_id)
     created_docs["orgs"].append(org_b_id)
 
     # 2. Création des utilisateurs pour ORG_A
@@ -87,7 +87,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "matricule": "PROMPT-ADMIN-A-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("utilisateurs", admin_a_id)
+    suivi_documents.suivre_document("utilisateurs", admin_a_id)
     created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
 
     formateur_a_id = ObjectId()
@@ -105,7 +105,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "matricule": "PROMPT-FORM-A-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("utilisateurs", formateur_a_id)
+    suivi_documents.suivre_document("utilisateurs", formateur_a_id)
     created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
 
     forme_a_id = ObjectId()
@@ -123,7 +123,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "matricule": "PROMPT-STUD-A-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("utilisateurs", forme_a_id)
+    suivi_documents.suivre_document("utilisateurs", forme_a_id)
     created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
     # 3. Création des utilisateurs pour ORG_B
@@ -142,7 +142,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "matricule": "PROMPT-ADMIN-B-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("utilisateurs", admin_b_id)
+    suivi_documents.suivre_document("utilisateurs", admin_b_id)
     created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
     formateur_b_id = ObjectId()
@@ -160,7 +160,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "matricule": "PROMPT-FORM-B-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("utilisateurs", formateur_b_id)
+    suivi_documents.suivre_document("utilisateurs", formateur_b_id)
     created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
 
     forme_b_id = ObjectId()
@@ -178,7 +178,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
         "matricule": "PROMPT-STUD-B-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.suivre_document("utilisateurs", forme_b_id)
+    suivi_documents.suivre_document("utilisateurs", forme_b_id)
     created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
     # 4. Création des requêtes pour ORG_A (3 requêtes de 3 utilisateurs différents)
@@ -234,9 +234,9 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
     }
 
     mongo.prompt_collection.insert_many([prompt_a1, prompt_a2, prompt_a3])
-    doc_tracker.suivre_document("prompt", prompt_a1["_id"])
-    doc_tracker.suivre_document("prompt", prompt_a2["_id"])
-    doc_tracker.suivre_document("prompt", prompt_a3["_id"])
+    suivi_documents.suivre_document("prompt", prompt_a1["_id"])
+    suivi_documents.suivre_document("prompt", prompt_a2["_id"])
+    suivi_documents.suivre_document("prompt", prompt_a3["_id"])
     created_docs["prompts"].extend([prompt_a1, prompt_a2, prompt_a3])
 
     # 5. Création des requêtes pour ORG_B (2 requêtes de 2 utilisateurs différents)
@@ -275,8 +275,8 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
     }
 
     mongo.prompt_collection.insert_many([prompt_b1, prompt_b2])
-    doc_tracker.suivre_document("prompt", prompt_b1["_id"])
-    doc_tracker.suivre_document("prompt", prompt_b2["_id"])
+    suivi_documents.suivre_document("prompt", prompt_b1["_id"])
+    suivi_documents.suivre_document("prompt", prompt_b2["_id"])
     created_docs["prompts"].extend([prompt_b1, prompt_b2])
 
     yield {
@@ -311,7 +311,7 @@ class TestControleDAccesAuxPrompts:
     """
 
     def test_le_proprietaire_accede_a_son_prompt_200(
-        self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_prompts_multi_organismes, mongo_access, suivi_documents
     ):
         """
         SCÉNARIO 1 : le propriétaire accède à sa propre requête → 200 OK.
@@ -319,8 +319,8 @@ class TestControleDAccesAuxPrompts:
         Attendu : Admin_A appelle GET /prompts/get/{prompt_a1_id} (sa propre requête)
                   Doit renvoyer 200 et la requête
         """
-        admin_a_email = setup_multi_org_prompts["users"]["admin_a"]["email"]
-        prompt_a1_id = setup_multi_org_prompts["prompts"]["a1"]["id"]
+        admin_a_email = preparer_prompts_multi_organismes["users"]["admin_a"]["email"]
+        prompt_a1_id = preparer_prompts_multi_organismes["prompts"]["a1"]["id"]
 
         # Connexion en tant qu'admin_a
         response = client.post(
@@ -342,7 +342,7 @@ class TestControleDAccesAuxPrompts:
         print(f"[OK] Le propriétaire (Admin_A) accède à sa propre requête {prompt_a1_id} → 200")
 
     def test_l_admin_accede_au_prompt_de_son_organisme_200(
-        self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_prompts_multi_organismes, mongo_access, suivi_documents
     ):
         """
         SCÉNARIO 2 : l'Admin accède à la requête d'un utilisateur du MÊME organisme → 200 OK.
@@ -350,9 +350,9 @@ class TestControleDAccesAuxPrompts:
         Attendu : Admin_A appelle GET /prompts/get/{prompt_a2_id} (appartenant à Formateur_A, même organisme)
                   Doit renvoyer 200 et la requête
         """
-        admin_a_email = setup_multi_org_prompts["users"]["admin_a"]["email"]
-        formateur_a_email = setup_multi_org_prompts["users"]["formateur_a"]["email"]
-        prompt_a2_id = setup_multi_org_prompts["prompts"]["a2"]["id"]
+        admin_a_email = preparer_prompts_multi_organismes["users"]["admin_a"]["email"]
+        formateur_a_email = preparer_prompts_multi_organismes["users"]["formateur_a"]["email"]
+        prompt_a2_id = preparer_prompts_multi_organismes["prompts"]["a2"]["id"]
 
         # Connexion en tant qu'admin_a
         response = client.post(
@@ -378,7 +378,7 @@ class TestControleDAccesAuxPrompts:
         print("[OK] L'Admin (Admin_A) accède à la requête d'un utilisateur du même organisme (Formateur_A) → 200")
 
     def test_l_admin_n_accede_pas_au_prompt_d_un_autre_organisme_403(
-        self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_prompts_multi_organismes, mongo_access, suivi_documents
     ):
         """
         SCÉNARIO 3 : l'Admin accède à la requête d'un utilisateur d'un organisme DIFFÉRENT → 403 Forbidden.
@@ -386,8 +386,8 @@ class TestControleDAccesAuxPrompts:
         Attendu : Admin_A appelle GET /prompts/get/{prompt_b1_id} (appartenant à Admin_B, organisme différent)
                   Doit renvoyer 403 Forbidden
         """
-        admin_a_email = setup_multi_org_prompts["users"]["admin_a"]["email"]
-        prompt_b1_id = setup_multi_org_prompts["prompts"]["b1"]["id"]
+        admin_a_email = preparer_prompts_multi_organismes["users"]["admin_a"]["email"]
+        prompt_b1_id = preparer_prompts_multi_organismes["prompts"]["b1"]["id"]
 
         # Connexion en tant qu'admin_a
         response = client.post(
@@ -412,7 +412,7 @@ class TestControleDAccesAuxPrompts:
         print("[OK] L'Admin (Admin_A) tente d'accéder à la requête d'un utilisateur d'un autre organisme → 403")
 
     def test_le_formateur_n_accede_pas_au_prompt_d_un_autre_utilisateur_403(
-        self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_prompts_multi_organismes, mongo_access, suivi_documents
     ):
         """
         SCÉNARIO 4 : le Formateur/Formé (ni propriétaire, ni Admin) accède à la requête d'un autre utilisateur → 403 Forbidden.
@@ -420,8 +420,8 @@ class TestControleDAccesAuxPrompts:
         Attendu : Formateur_A appelle GET /prompts/get/{prompt_a1_id} (appartenant à Admin_A, même organisme mais pas propriétaire)
                   Doit renvoyer 403 Forbidden
         """
-        formateur_a_email = setup_multi_org_prompts["users"]["formateur_a"]["email"]
-        prompt_a1_id = setup_multi_org_prompts["prompts"]["a1"]["id"]
+        formateur_a_email = preparer_prompts_multi_organismes["users"]["formateur_a"]["email"]
+        prompt_a1_id = preparer_prompts_multi_organismes["prompts"]["a1"]["id"]
 
         # Connexion en tant que formateur_a
         response = client.post(
@@ -446,7 +446,7 @@ class TestControleDAccesAuxPrompts:
         print("[OK] Le Formateur (Formateur_A) tente d'accéder à la requête d'un autre utilisateur → 403")
 
     def test_le_superadmin_accede_a_n_importe_quel_prompt_200(
-        self, client, login_tokens, setup_multi_org_prompts, mongo_access, doc_tracker
+        self, client, tokens_de_connexion, preparer_prompts_multi_organismes, mongo_access, suivi_documents
     ):
         """
         BONUS : le SuperAdmin contourne le contrôle d'accès et accède à n'importe quelle requête → 200 OK.
@@ -454,12 +454,12 @@ class TestControleDAccesAuxPrompts:
         Attendu : le SuperAdmin appelle GET /prompts/get/{prompt_b1_id} (d'un organisme différent)
                   Doit renvoyer 200 et la requête (contrôle d'accès contourné)
         """
-        superadmin_token = login_tokens.get("superadmin")
-        assert superadmin_token, "Jeton superadmin introuvable dans login_tokens"
+        superadmin_token = tokens_de_connexion.get("superadmin")
+        assert superadmin_token, "Jeton superadmin introuvable dans tokens_de_connexion"
         headers = {"Authorization": f"Bearer {superadmin_token}"}
 
         # Le SuperAdmin accède à prompt_b1 (d'org_b)
-        prompt_b1_id = setup_multi_org_prompts["prompts"]["b1"]["id"]
+        prompt_b1_id = preparer_prompts_multi_organismes["prompts"]["b1"]["id"]
         response = client.get(f"/prompts/get/{prompt_b1_id}", headers=headers)
         assert response.status_code == 200, (
             f"Le SuperAdmin devrait pouvoir accéder à n'importe quelle requête, obtenu {response.status_code} : {response.text}"

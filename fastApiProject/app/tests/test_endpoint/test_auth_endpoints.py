@@ -10,13 +10,13 @@ from app.core.security import hacher_mot_de_passe
 class TestConnexionEtDeconnexion:
     """Tests des endpoints /login, alignés sur le conftest localisé."""
 
-    def test_connexion_reussie_avec_des_identifiants_valides(self, client, superadmin_credentials):
+    def test_connexion_reussie_avec_des_identifiants_valides(self, client, identifiants_superadmin):
         """Test de connexion réussie avec des identifiants valides (issus de la fixture localisée)."""
         response = client.post(
             "/auth/token",
             data={
-                "username": superadmin_credentials["email"],
-                "password": superadmin_credentials["password"]
+                "username": identifiants_superadmin["email"],
+                "password": identifiants_superadmin["password"]
             }
         )
         assert response.status_code == 200
@@ -24,12 +24,12 @@ class TestConnexionEtDeconnexion:
         assert "access_token" in data
         assert data["token_type"].lower() == "bearer"
 
-    def test_connexion_refusee_avec_un_mauvais_mot_de_passe(self, client, superadmin_credentials):
+    def test_connexion_refusee_avec_un_mauvais_mot_de_passe(self, client, identifiants_superadmin):
         """Test d'échec de connexion avec un mot de passe incorrect."""
         response = client.post(
             "/auth/token",
             data={
-                "username": superadmin_credentials["email"],
+                "username": identifiants_superadmin["email"],
                 "password": "WrongPassword123!"
             }
         )
@@ -46,7 +46,7 @@ class TestConnexionEtDeconnexion:
         )
         assert response.status_code == 401
 
-    def test_connexion_refusee_pour_un_compte_non_configure(self, client, mongo_access, doc_tracker):
+    def test_connexion_refusee_pour_un_compte_non_configure(self, client, mongo_access, suivi_documents):
         """
         Test d'échec de connexion pour un compte utilisateur non configuré.
         CORRECTIF : utilise hacher_mot_de_passe() pour éviter la ValueError 'Invalid Salt'.
@@ -66,39 +66,39 @@ class TestConnexionEtDeconnexion:
         # Insère/remplace l'utilisateur et le suit pour le nettoyage
         mongo_access.utilisateurs_collection.replace_one({"email": email}, user_data, upsert=True)
         db_user = mongo_access.utilisateurs_collection.find_one({"email": email})
-        doc_tracker.suivre_document("utilisateurs", db_user["_id"])
+        suivi_documents.suivre_document("utilisateurs", db_user["_id"])
         response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 
-    def test_deconnexion_efface_le_cookie(self, client, login_tokens):
+    def test_deconnexion_efface_le_cookie(self, client, tokens_de_connexion):
         """Test que l'endpoint de déconnexion efface l'authentification."""
-        token = login_tokens.get("superadmin")
+        token = tokens_de_connexion.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
         response = client.post("/auth/logout", headers=headers)
 
         assert response.status_code == 200
         assert "réussie" in response.json()["message"].lower()
 
-    def test_logout_en_get_est_refuse(self, client, login_tokens):
+    def test_logout_en_get_est_refuse(self, client, tokens_de_connexion):
         """La déconnexion modifie l'état : un GET (lien ou image d'un autre site) ne doit pas la déclencher."""
-        token = login_tokens.get("superadmin")
+        token = tokens_de_connexion.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
         response = client.get("/auth/logout", headers=headers)
 
         assert response.status_code == 405
 
-    def test_route_protegee_accessible_avec_un_jeton_valide(self, client, login_tokens):
+    def test_route_protegee_accessible_avec_un_jeton_valide(self, client, tokens_de_connexion):
         """Test d'accès avec un jeton valide issu de la fixture de session."""
-        token = login_tokens.get("superadmin")
+        token = tokens_de_connexion.get("superadmin")
         headers = {"Authorization": f"Bearer {token}"}
         response = client.get("/auth/protected-route", headers=headers)
         assert response.status_code == 200
 
     @pytest.mark.performance
-    def test_connexions_repetees_limitees_par_un_code_429(self, client, enable_rate_limit_for_test):
+    def test_connexions_repetees_limitees_par_un_code_429(self, client, activer_limitation_debit_pour_test):
         """Vérifie que la limitation de débit déclenche un code 429.
 
-        Nécessite la fixture enable_rate_limit_for_test pour surcharger le réglage
+        Nécessite la fixture activer_limitation_debit_pour_test pour surcharger le réglage
         global DISABLE_RATE_LIMIT=1 et activer la limitation de débit pour ce test précis.
         """
         if os.getenv("CI") == "true" and os.getenv("SKIP_SLOW_TESTS") == "true":
@@ -117,14 +117,14 @@ class TestConnexionEtDeconnexion:
         assert 429 not in statuts[:60]
         assert statuts[60] == 429
 
-    def test_connexion_insensible_a_la_casse_de_l_email(self, client, superadmin_credentials):
+    def test_connexion_insensible_a_la_casse_de_l_email(self, client, identifiants_superadmin):
         """Test que la connexion par email est insensible à la casse."""
-        upper_email = superadmin_credentials["email"].upper()
+        upper_email = identifiants_superadmin["email"].upper()
         response = client.post(
             "/auth/token",
             data={
                 "username": upper_email,
-                "password": superadmin_credentials["password"]
+                "password": identifiants_superadmin["password"]
             }
         )
         assert response.status_code == 200

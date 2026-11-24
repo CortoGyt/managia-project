@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def superadmin_dependency():
+def dependance_superadmin():
     """Surcharge de obtenir_utilisateur_courant pour retourner un SuperAdmin"""
     return UserDisplay(
         _id="test_id",
@@ -43,7 +43,7 @@ def client():
 
 
 @pytest.fixture
-def superadmin_user():
+def utilisateur_superadmin():
     """Utilisateur SuperAdmin simulé"""
     return UserDisplay(
         _id="test_id",
@@ -58,7 +58,7 @@ def superadmin_user():
 
 
 @pytest.fixture
-def admin_user():
+def utilisateur_admin():
     """Utilisateur Admin simulé"""
     return UserDisplay(
         _id="test_id",
@@ -75,10 +75,10 @@ def admin_user():
 class TestLectureDeLaConfigurationDesModeles:
     """Tests de GET /admin/models-config"""
 
-    def test_lecture_de_tous_les_modeles_reussie(self, client, superadmin_dependency):
+    def test_lecture_de_tous_les_modeles_reussie(self, client, dependance_superadmin):
         """Test de récupération réussie de tous les modèles"""
         # Retour simulé du service
-        mock_models = [
+        faux_modeles = [
             {
                 "model_id": "gpt-4o-mini",
                 "display_name": "GPT-4o Mini",
@@ -99,10 +99,10 @@ class TestLectureDeLaConfigurationDesModeles:
             }
         ]
         mock_service = MagicMock()
-        mock_service.obtenir_config_modeles.return_value = mock_models
+        mock_service.obtenir_config_modeles.return_value = faux_modeles
 
         # Surcharge de obtenir_utilisateur_courant pour retourner le superadmin
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: superadmin_dependency
+        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
         client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
 
         try:
@@ -120,7 +120,7 @@ class TestLectureDeLaConfigurationDesModeles:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_erreur_du_service_a_la_lecture_geree(self, client, superadmin_dependency):
+    def test_erreur_du_service_a_la_lecture_geree(self, client, dependance_superadmin):
         """Test de la gestion d'erreur lorsque le service échoue."""
         # Simule une AppException levée par le service
         mock_service = MagicMock()
@@ -130,7 +130,7 @@ class TestLectureDeLaConfigurationDesModeles:
         )
 
         # Surcharge des dépendances
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: superadmin_dependency
+        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
         client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
 
         try:
@@ -168,7 +168,7 @@ class TestLectureDeLaConfigurationDesModeles:
 class TestActivationDesModeles:
     """Tests de POST /admin/models-config/toggle"""
 
-    def test_activation_ou_desactivation_d_un_modele_reussie(self, client, superadmin_dependency):
+    def test_activation_ou_desactivation_d_un_modele_reussie(self, client, dependance_superadmin):
         """Test d'activation/désactivation réussie d'un modèle"""
         mock_updated = {
             "model_id": "gpt-4o-mini",
@@ -182,7 +182,7 @@ class TestActivationDesModeles:
         mock_service = MagicMock()
         mock_service.basculer_modele.return_value = mock_updated
 
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: superadmin_dependency
+        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
         client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
 
         try:
@@ -199,7 +199,7 @@ class TestActivationDesModeles:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_activation_refusee_si_des_champs_obligatoires_manquent(self, client, superadmin_dependency):
+    def test_activation_refusee_si_des_champs_obligatoires_manquent(self, client, dependance_superadmin):
         """Test avec des champs obligatoires manquants.
 
         Le corps de la requête est validé par le modèle Pydantic
@@ -207,7 +207,7 @@ class TestActivationDesModeles:
         contrôle manuel sur un payload: dict. FastAPI répond donc 422, avec le
         détail standard de Pydantic, plutôt que le 400 "message français" d'avant.
         """
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: superadmin_dependency
+        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
 
         try:
             # Champ is_active manquant
@@ -220,7 +220,7 @@ class TestActivationDesModeles:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_activation_d_un_modele_inexistant(self, client, superadmin_dependency):
+    def test_activation_d_un_modele_inexistant(self, client, dependance_superadmin):
         """Test d'activation/désactivation d'un modèle inexistant"""
         mock_service = MagicMock()
         mock_service.basculer_modele.side_effect = ValidationException(
@@ -228,7 +228,7 @@ class TestActivationDesModeles:
             log_details="Modèle absent de la base de données"
         )
 
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: superadmin_dependency
+        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
         client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
 
         try:
@@ -243,7 +243,7 @@ class TestActivationDesModeles:
         finally:
             client.app.dependency_overrides.clear()
 
-    def test_erreur_de_synchronisation_pendant_l_activation(self, client, superadmin_dependency):
+    def test_erreur_de_synchronisation_pendant_l_activation(self, client, dependance_superadmin):
         """Test d'une erreur pendant le processus de synchronisation"""
         mock_service = MagicMock()
         mock_service.basculer_modele.side_effect = AppException(
@@ -251,7 +251,7 @@ class TestActivationDesModeles:
             log_details="Le script de synchronisation a planté"
         )
 
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: superadmin_dependency
+        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
         client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
 
         try:

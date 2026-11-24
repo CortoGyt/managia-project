@@ -164,7 +164,7 @@ class TestValidationDesDroitsSurLesModeles:
 class TestBlocageParLesDroitsSurLEndpointDePrompts:
     """Tests d'intégration prouvant que le contrôle des droits sur les modèles bloque avant les appels API coûteux."""
 
-    def test_creation_de_prompt_bloque_un_modele_non_autorise_avant_l_appel_edenai(self, client, mongo_access, doc_tracker):
+    def test_creation_de_prompt_bloque_un_modele_non_autorise_avant_l_appel_edenai(self, client, mongo_access, suivi_documents):
         """
         Intégration : POST /prompts/creer_prompt/{restricted_model} en tant que Formé
         - L'utilisateur a une session avec accès uniquement au modèle A
@@ -177,7 +177,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         unique_email = f"forme.blocked.{uuid4().hex[:8]}@test.com"
 
         # Préparation : création de l'utilisateur de test (Formé)
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -189,9 +189,9 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "matricule": "TEST-BLOCK-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         # Création du groupe de test avec le Formé comme membre
         group_doc = {
@@ -202,7 +202,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         # Création de la session avec le modèle A uniquement (pas le modèle B)
         now = datetime.now(timezone.utc)
@@ -218,7 +218,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.suivre_document("sessions", session_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via l'endpoint /auth/token
         login_resp = client.post(
@@ -247,7 +247,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             # Vérifie : EdenAI n'a JAMAIS été appelé (le blocage a eu lieu tôt)
             faux_appel.assert_not_called()
 
-    def test_creation_de_prompt_autorise_un_modele_alloue_et_appelle_edenai(self, client, mongo_access, doc_tracker):
+    def test_creation_de_prompt_autorise_un_modele_alloue_et_appelle_edenai(self, client, mongo_access, suivi_documents):
         """
         Intégration : POST /prompts/creer_prompt/{allocated_model} en tant que Formé
         - L'utilisateur a une session avec accès au modèle A
@@ -258,7 +258,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
 
-        forme_user = {
+        utilisateur_forme = {
             "email": "forme.allowed@test.com",
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -270,9 +270,9 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "matricule": "TEST-ALLOW-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Allow",
@@ -282,7 +282,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -297,7 +297,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.suivre_document("sessions", session_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
@@ -324,7 +324,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             # Vérifie : EdenAI A ÉTÉ appelé (aucun blocage n'a eu lieu)
             faux_appel.assert_called()
 
-    def test_superadmin_contourne_le_controle_d_allocation_de_bout_en_bout(self, client, mongo_access, doc_tracker):
+    def test_superadmin_contourne_le_controle_d_allocation_de_bout_en_bout(self, client, mongo_access, suivi_documents):
         """
         Intégration : POST /prompts/creer_prompt/{any_model} en tant que SuperAdmin
         - Le SuperAdmin n'a AUCUNE session
@@ -336,7 +336,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"admin.bypass.{uuid4().hex[:8]}@test.com"
 
-        admin_user = {
+        utilisateur_admin = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["SuperAdmin"],
@@ -348,8 +348,8 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "matricule": "TEST-ADMIN-BYPASS",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(admin_user)
-        doc_tracker.suivre_document("utilisateurs", user_result.inserted_id)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_admin)
+        suivi_documents.suivre_document("utilisateurs", user_result.inserted_id)
 
         # Garantit que l'organisme a des préférences avec des modèles autorisés (requis pour le contrôle au niveau organisme)
         # Même si le SuperAdmin contourne les contrôles au niveau utilisateur, le contrôle au niveau organisme s'applique toujours
@@ -363,7 +363,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             {"$set": pref_doc},
             upsert=True
         )
-        doc_tracker.suivre_document("preference", pref_result.upserted_id) if pref_result.upserted_id else None
+        suivi_documents.suivre_document("preference", pref_result.upserted_id) if pref_result.upserted_id else None
 
         # AUCUNE session créée pour le SuperAdmin (intentionnel : on teste le contournement de l'allocation au niveau utilisateur)
 
@@ -400,13 +400,13 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 class TestDroitsSurLEndpointDeComparaison:
     """Tests d'intégration pour POST /compare avec validation de deux modèles."""
 
-    def test_comparaison_bloquee_si_le_premier_modele_n_est_pas_autorise(self, client, mongo_access, doc_tracker):
+    def test_comparaison_bloquee_si_le_premier_modele_n_est_pas_autorise(self, client, mongo_access, suivi_documents):
         """POST /compare bloque si le Formé n'a pas accès à model_id_1."""
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.compare1.{uuid4().hex[:8]}@test.com"
 
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -418,9 +418,9 @@ class TestDroitsSurLEndpointDeComparaison:
             "matricule": "TEST-CMP1-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Compare1",
@@ -430,7 +430,7 @@ class TestDroitsSurLEndpointDeComparaison:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -445,7 +445,7 @@ class TestDroitsSurLEndpointDeComparaison:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.suivre_document("sessions", session_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
@@ -468,13 +468,13 @@ class TestDroitsSurLEndpointDeComparaison:
             # Devrait bloquer car model_id_1 n'est pas dans l'allocation
             assert response.status_code == status.HTTP_403_FORBIDDEN, f"Attendu 403, obtenu {response.status_code} : {response.json()}"
 
-    def test_comparaison_bloquee_si_le_second_modele_n_est_pas_autorise(self, client, mongo_access, doc_tracker):
+    def test_comparaison_bloquee_si_le_second_modele_n_est_pas_autorise(self, client, mongo_access, suivi_documents):
         """POST /compare bloque si le Formé n'a pas accès à model_id_2."""
 
         org_id = ObjectId('69c2ab6efc63cb82d941e919')
         unique_email = f"forme.compare2.{uuid4().hex[:8]}@test.com"
 
-        forme_user = {
+        utilisateur_forme = {
             "email": unique_email,
             "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
@@ -486,9 +486,9 @@ class TestDroitsSurLEndpointDeComparaison:
             "matricule": "TEST-CMP2-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(utilisateur_forme)
         user_id = user_result.inserted_id
-        doc_tracker.suivre_document("utilisateurs", user_id)
+        suivi_documents.suivre_document("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Compare2",
@@ -498,7 +498,7 @@ class TestDroitsSurLEndpointDeComparaison:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.suivre_document("groupe", group_id)
+        suivi_documents.suivre_document("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -513,7 +513,7 @@ class TestDroitsSurLEndpointDeComparaison:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.suivre_document("sessions", session_result.inserted_id)
+        suivi_documents.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via /auth/token
         login_resp = client.post(

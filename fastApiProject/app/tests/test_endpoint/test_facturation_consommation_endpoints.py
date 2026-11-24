@@ -71,10 +71,10 @@ def semer(mongo_access, micros_usd, finalisee_at):
     )
 
 
-def preparer_reglages(client, superadmin_headers, taux=1_000_000, marge_bp=0):
-    reponse = client.put("/reglages", json={"taux_usd_eur_micros": taux, "marge_bp": marge_bp}, headers=superadmin_headers)
+def preparer_reglages(client, entetes_superadmin, taux=1_000_000, marge_bp=0):
+    reponse = client.put("/reglages", json={"taux_usd_eur_micros": taux, "marge_bp": marge_bp}, headers=entetes_superadmin)
     assert reponse.status_code == 200, reponse.text
-    reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=superadmin_headers)
+    reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=entetes_superadmin)
     assert reponse.status_code == 200, reponse.text
 
 
@@ -83,63 +83,63 @@ def generer(client, headers, periode):
 
 
 class TestReglageEmetteur:
-    def test_non_defini_par_defaut(self, client, superadmin_headers):
-        reponse = client.get("/reglages/facturation", headers=superadmin_headers)
+    def test_non_defini_par_defaut(self, client, entetes_superadmin):
+        reponse = client.get("/reglages/facturation", headers=entetes_superadmin)
         assert reponse.status_code == 200
         assert reponse.json()["emetteur_id"] is None
 
-    def test_definition_et_lecture(self, client, superadmin_headers):
-        reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=superadmin_headers)
+    def test_definition_et_lecture(self, client, entetes_superadmin):
+        reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=entetes_superadmin)
         assert reponse.status_code == 200, reponse.text
         assert reponse.json()["emetteur_id"] == str(ID_EMETTEUR_TEST)
-        assert client.get("/reglages/facturation", headers=superadmin_headers).json()["emetteur_id"] == str(ID_EMETTEUR_TEST)
+        assert client.get("/reglages/facturation", headers=entetes_superadmin).json()["emetteur_id"] == str(ID_EMETTEUR_TEST)
 
-    def test_organisme_introuvable_refuse(self, client, superadmin_headers):
-        reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ObjectId())}, headers=superadmin_headers)
+    def test_organisme_introuvable_refuse(self, client, entetes_superadmin):
+        reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ObjectId())}, headers=entetes_superadmin)
         assert reponse.status_code == 400
 
-    def test_identifiant_invalide_refuse(self, client, superadmin_headers):
-        reponse = client.put("/reglages/facturation", json={"emetteur_id": "pas-un-id"}, headers=superadmin_headers)
+    def test_identifiant_invalide_refuse(self, client, entetes_superadmin):
+        reponse = client.put("/reglages/facturation", json={"emetteur_id": "pas-un-id"}, headers=entetes_superadmin)
         assert reponse.status_code == 422
 
-    def test_un_admin_ne_peut_ni_lire_ni_modifier(self, client, admin_headers):
-        assert client.get("/reglages/facturation", headers=admin_headers).status_code == 403
-        reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=admin_headers)
+    def test_un_admin_ne_peut_ni_lire_ni_modifier(self, client, entetes_admin):
+        assert client.get("/reglages/facturation", headers=entetes_admin).status_code == 403
+        reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=entetes_admin)
         assert reponse.status_code == 403
 
 
 class TestGenerationEndpoint:
-    def test_reserve_au_superadmin(self, client, admin_headers):
+    def test_reserve_au_superadmin(self, client, entetes_admin):
         periode, _ = periode_precedente()
-        assert generer(client, admin_headers, periode).status_code == 403
+        assert generer(client, entetes_admin, periode).status_code == 403
 
     def test_requiert_une_authentification(self, client):
         periode, _ = periode_precedente()
         reponse = client.post("/factures/consommation/generer", json={"periode": periode})
         assert reponse.status_code in (401, 403)
 
-    def test_periode_invalide(self, client, superadmin_headers):
-        assert generer(client, superadmin_headers, "2026-13").status_code == 422
-        assert generer(client, superadmin_headers, "octobre").status_code == 422
+    def test_periode_invalide(self, client, entetes_superadmin):
+        assert generer(client, entetes_superadmin, "2026-13").status_code == 422
+        assert generer(client, entetes_superadmin, "octobre").status_code == 422
 
-    def test_emetteur_non_defini(self, client, superadmin_headers):
+    def test_emetteur_non_defini(self, client, entetes_superadmin):
         periode, _ = periode_precedente()
-        reponse = generer(client, superadmin_headers, periode)
+        reponse = generer(client, entetes_superadmin, periode)
         assert reponse.status_code == 400
         assert "émetteur" in reponse.json()["message"]
 
-    def test_mois_courant_refuse(self, client, superadmin_headers):
-        preparer_reglages(client, superadmin_headers)
+    def test_mois_courant_refuse(self, client, entetes_superadmin):
+        preparer_reglages(client, entetes_superadmin)
         maintenant = datetime.now(timezone.utc)
-        reponse = generer(client, superadmin_headers, f"{maintenant.year}-{maintenant.month:02d}")
+        reponse = generer(client, entetes_superadmin, f"{maintenant.year}-{maintenant.month:02d}")
         assert reponse.status_code == 400
 
-    def test_cree_un_brouillon_au_prix_facture(self, client, superadmin_headers, mongo_access):
+    def test_cree_un_brouillon_au_prix_facture(self, client, entetes_superadmin, mongo_access):
         periode, milieu = periode_precedente()
-        preparer_reglages(client, superadmin_headers, taux=500_000, marge_bp=2_000)
+        preparer_reglages(client, entetes_superadmin, taux=500_000, marge_bp=2_000)
         semer(mongo_access, 10 * USD, milieu)
 
-        reponse = generer(client, superadmin_headers, periode)
+        reponse = generer(client, entetes_superadmin, periode)
 
         assert reponse.status_code == 200, reponse.text
         corps = reponse.json()
@@ -158,34 +158,34 @@ class TestGenerationEndpoint:
         assert facture["consommation"]["marge_bp"] == 2_000
         assert len(facture["lignes"]) == 1
 
-    def test_relancer_ne_cree_pas_de_doublon(self, client, superadmin_headers, mongo_access):
+    def test_relancer_ne_cree_pas_de_doublon(self, client, entetes_superadmin, mongo_access):
         periode, milieu = periode_precedente()
-        preparer_reglages(client, superadmin_headers)
+        preparer_reglages(client, entetes_superadmin)
         semer(mongo_access, 4 * USD, milieu)
 
-        premier = generer(client, superadmin_headers, periode).json()
-        second = generer(client, superadmin_headers, periode).json()
+        premier = generer(client, entetes_superadmin, periode).json()
+        second = generer(client, entetes_superadmin, periode).json()
 
         assert len(premier["crees"]) == 1
         assert second["crees"] == []
         assert len(second["deja_factures"]) == 1
         assert mongo_access.facture_collection.count_documents({"source": "consommation", "client_id": ORG}) == 1
 
-    def test_les_lignes_d_un_autre_mois_ne_comptent_pas(self, client, superadmin_headers, mongo_access):
+    def test_les_lignes_d_un_autre_mois_ne_comptent_pas(self, client, entetes_superadmin, mongo_access):
         periode, milieu = periode_precedente()
-        preparer_reglages(client, superadmin_headers)
+        preparer_reglages(client, entetes_superadmin)
         semer(mongo_access, 4 * USD, milieu)
         semer(mongo_access, 50 * USD, milieu - timedelta(days=40))
 
-        corps = generer(client, superadmin_headers, periode).json()
+        corps = generer(client, entetes_superadmin, periode).json()
 
         assert corps["crees"][0]["total_ht_cents"] == 400
 
-    def test_aucune_consommation_ne_cree_rien(self, client, superadmin_headers, mongo_access):
+    def test_aucune_consommation_ne_cree_rien(self, client, entetes_superadmin, mongo_access):
         periode, _ = periode_precedente()
-        preparer_reglages(client, superadmin_headers)
+        preparer_reglages(client, entetes_superadmin)
 
-        corps = generer(client, superadmin_headers, periode).json()
+        corps = generer(client, entetes_superadmin, periode).json()
 
         for cree in corps["crees"]:
             assert cree["organism_id"] != ORG

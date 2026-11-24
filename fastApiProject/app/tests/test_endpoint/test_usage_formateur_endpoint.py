@@ -55,8 +55,8 @@ def semer(mongo_access, email, micros_usd):
     )
 
 
-def test_le_formateur_voit_ses_propres_appels_mais_pas_ceux_d_un_inconnu(client, login_tokens, mongo_access):
-    token = login_tokens["formateur"]
+def test_le_formateur_voit_ses_propres_appels_mais_pas_ceux_d_un_inconnu(client, tokens_de_connexion, mongo_access):
+    token = tokens_de_connexion["formateur"]
     assert token, "Jeton du formateur non disponible"
     semer(mongo_access, EMAIL_FORMATEUR, 2 * USD)
     semer(mongo_access, EMAIL_ETRANGER, 9 * USD)

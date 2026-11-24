@@ -6,7 +6,7 @@ import json
 
 
 def test_l_endpoint_enrichi_renvoie_les_champs_organisme_et_groupe(
-    authenticated_client, mongo_access, doc_tracker
+    client_authentifie, mongo_access, suivi_documents
 ):
     """
     Vérifie que /management/accessible renvoie tous les utilisateurs avec :
@@ -16,7 +16,7 @@ def test_l_endpoint_enrichi_renvoie_les_champs_organisme_et_groupe(
     Ce test vérifie que la structure de la réponse correspond au modèle enrichi.
     """
     # Appel de l'endpoint enrichi - devrait renvoyer les utilisateurs de test existants
-    response = authenticated_client.get("/users/management/accessible")
+    response = client_authentifie.get("/users/management/accessible")
 
     assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
@@ -51,13 +51,13 @@ def test_l_endpoint_enrichi_renvoie_les_champs_organisme_et_groupe(
 
 
 def test_l_endpoint_enrichi_gere_un_nom_d_organisme_nul(
-    authenticated_client, mongo_access, doc_tracker
+    client_authentifie, mongo_access, suivi_documents
 ):
     """
     Vérifie que les utilisateurs avec un organism_id nul ou un ID d'organisme
     inexistant affichent correctement organism_name à None.
     """
-    response = authenticated_client.get("/users/management/accessible")
+    response = client_authentifie.get("/users/management/accessible")
 
     assert response.status_code == 200
     resp_json = response.json()

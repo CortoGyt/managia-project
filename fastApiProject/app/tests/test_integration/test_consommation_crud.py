@@ -43,10 +43,10 @@ def crud(mongo_access):
 
 
 @pytest.fixture
-def ajouter(crud, doc_tracker):
+def ajouter(crud, suivi_documents):
     def _ajouter(document):
         enregistree, cree = crud.ajouter(document)
-        doc_tracker.suivre_document("consommation", enregistree["_id"])
+        suivi_documents.suivre_document("consommation", enregistree["_id"])
         return enregistree, cree
     return _ajouter
 

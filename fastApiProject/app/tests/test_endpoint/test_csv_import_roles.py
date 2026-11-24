@@ -25,8 +25,8 @@ class TestRolesApercuImportCsv:
 
         assert reponse.status_code == 403, reponse.text
 
-    def test_un_forme_ne_peut_pas_apercevoir_un_import(self, client, student_headers):
-        reponse = envoyer_fichier(client, student_headers)
+    def test_un_forme_ne_peut_pas_apercevoir_un_import(self, client, entetes_forme):
+        reponse = envoyer_fichier(client, entetes_forme)
 
         assert reponse.status_code == 403, reponse.text
 
@@ -35,12 +35,12 @@ class TestRolesApercuImportCsv:
 
         assert reponse.status_code in (401, 403), reponse.text
 
-    def test_un_admin_peut_apercevoir_un_import(self, client, admin_headers):
-        reponse = envoyer_fichier(client, admin_headers)
+    def test_un_admin_peut_apercevoir_un_import(self, client, entetes_admin):
+        reponse = envoyer_fichier(client, entetes_admin)
 
         assert reponse.status_code == 200, reponse.text
 
-    def test_un_superadmin_peut_apercevoir_un_import(self, client, superadmin_headers):
-        reponse = envoyer_fichier(client, superadmin_headers)
+    def test_un_superadmin_peut_apercevoir_un_import(self, client, entetes_superadmin):
+        reponse = envoyer_fichier(client, entetes_superadmin)
 
         assert reponse.status_code == 200, reponse.text

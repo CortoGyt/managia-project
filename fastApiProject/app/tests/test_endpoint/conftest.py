@@ -8,7 +8,7 @@ from app.api.endpoints.login import limiter
 
 
 @pytest.fixture
-def sample_comment_data():
+def donnees_commentaire_exemple():
     """Fournit des données d'exemple pour les tests de commentaires (noms de champs en français conservés conformément au contrat API)."""
     return {
         "titre": "Test Comment",
@@ -23,7 +23,7 @@ def sample_comment_data():
 # ============================================================================
 
 @pytest.fixture
-def enable_rate_limit_for_test():
+def activer_limitation_debit_pour_test():
     """Active la limitation de débit pour les tests spécifiques qui doivent vérifier le comportement de la limitation de débit.
 
     Bascule directement l’attribut limiter.enabled, puisque le Limiter de slowapi
@@ -32,7 +32,7 @@ def enable_rate_limit_for_test():
     instance de limiteur.
 
     Utilisation :
-        def test_rate_limited(self, client, enable_rate_limit_for_test) :
+        def test_rate_limited(self, client, activer_limitation_debit_pour_test) :
             # La limitation de débit sera active pour ce test
             ...
     """

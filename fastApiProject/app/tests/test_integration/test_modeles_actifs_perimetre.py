@@ -22,7 +22,7 @@ from datetime import timedelta
 from app.auth.oauth2 import creer_token_acces
 from app.crud.preferences_crud import preferences_crud
 
-# model_id seedés par la fixture de session setup_test_models (conftest.py)
+# model_id seedés par la fixture de session preparer_modeles_de_test (conftest.py)
 MODELE_TEXTE_AUTORISE = "gpt-4o-mini"
 MODELE_TEXTE_NON_AUTORISE = "mistral-small"
 MODELE_IMAGE_NON_AUTORISE = "dall-e-3"
@@ -35,12 +35,12 @@ def _en_tetes(email: str) -> dict:
 
 class TestPerimetreDesModelesActifs:
     def test_formateur_ne_voit_que_les_modeles_autorises_pour_son_organisme(
-        self, client, db_user_factory, db_organisme_factory
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory
     ):
         org = db_organisme_factory(org_code="MODELSCOPE1")
         preferences_crud.creer_ou_mettre_a_jour_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
         try:
-            formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
+            formateur = fabrique_utilisateur_en_base(roles=["Formateur"], organism_id=org["_id"])
             headers = _en_tetes(formateur["email"])
 
             response = client.get("/models/active", headers=headers)
@@ -64,12 +64,12 @@ class TestPerimetreDesModelesActifs:
             preferences_crud.supprimer_preference(org["_id"])
 
     def test_superadmin_voit_le_catalogue_complet_malgre_la_restriction_de_son_organisme(
-        self, client, db_user_factory, db_organisme_factory
+        self, client, fabrique_utilisateur_en_base, db_organisme_factory
     ):
         org = db_organisme_factory(org_code="MODELSCOPE2")
         preferences_crud.creer_ou_mettre_a_jour_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
         try:
-            superadmin = db_user_factory(roles=["SuperAdmin"], organism_id=org["_id"])
+            superadmin = fabrique_utilisateur_en_base(roles=["SuperAdmin"], organism_id=org["_id"])
             headers = _en_tetes(superadmin["email"])
 
             response = client.get("/models/active", headers=headers)

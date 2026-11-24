@@ -32,10 +32,10 @@ class TestAllerRetourDesObjectId:
     """
 
     @pytest.mark.asyncio
-    async def test_l_id_d_un_utilisateur_est_une_chaine_dans_la_reponse_crud(self, client, db_user_factory):
+    async def test_l_id_d_un_utilisateur_est_une_chaine_dans_la_reponse_crud(self, client, fabrique_utilisateur_en_base):
         """Crée un utilisateur via le service, vérifie que _id est une chaîne dans la réponse CRUD."""
         # Création de l'utilisateur via la factory
-        user_data = db_user_factory()
+        user_data = fabrique_utilisateur_en_base()
 
         # Récupération via UserCRUD (simule la couche service)
         user_crud = UserCRUD()
@@ -46,7 +46,7 @@ class TestAllerRetourDesObjectId:
         assert not isinstance(user["_id"], ObjectId), "User._id ne devrait pas être une instance d'ObjectId"
 
     @pytest.mark.asyncio
-    async def test_l_id_d_un_groupe_est_une_chaine_dans_la_reponse_api(self, authenticated_client, db_group_factory, org_id_str, doc_tracker):
+    async def test_l_id_d_un_groupe_est_une_chaine_dans_la_reponse_api(self, client_authentifie, fabrique_groupe_en_base, org_id_str, suivi_documents):
         """Crée un groupe via le service, vérifie que _id est une chaîne dans la réponse API."""
 
         group_service = GroupService()
@@ -62,7 +62,7 @@ class TestAllerRetourDesObjectId:
         # Suivi du groupe créé avant vérification
         group_id_for_tracking = group_dict.get('_id') or group_dict.get('id')
         if group_id_for_tracking:
-            doc_tracker.suivre_document("groupe", group_id_for_tracking)
+            suivi_documents.suivre_document("groupe", group_id_for_tracking)
 
         # Vérifie que _id est une chaîne
         group_id = group_dict.get('_id') or group_dict.get('id')
@@ -70,7 +70,7 @@ class TestAllerRetourDesObjectId:
         assert not isinstance(group_id, ObjectId), "Group._id ne devrait pas être une instance d'ObjectId"
 
     @pytest.mark.asyncio
-    async def test_les_id_d_une_session_sont_des_chaines_dans_la_reponse_api(self, authenticated_client, db_session_factory, org_id_str, mongo_access, doc_tracker):
+    async def test_les_id_d_une_session_sont_des_chaines_dans_la_reponse_api(self, client_authentifie, fabrique_session_en_base, org_id_str, mongo_access, suivi_documents):
         """Crée une session via le service, vérifie que _id et les IDs associés sont des chaînes."""
 
 
@@ -88,7 +88,7 @@ class TestAllerRetourDesObjectId:
 
         # Suivi du groupe créé
         if group_id:
-            doc_tracker.suivre_document("groupe", group_id)
+            suivi_documents.suivre_document("groupe", group_id)
 
         # Crée maintenant une session avec le modèle SessionCreate approprié
         session_service = SessionService()
@@ -96,8 +96,8 @@ class TestAllerRetourDesObjectId:
         end_time = start_time + timedelta(hours=2)
 
         # Récupère un formateur_id valide depuis la base
-        formateur_user = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
-        formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
+        utilisateur_formateur = mongo_access.users_db.find_one({"roles": "Formateur"}) or mongo_access.users_db.find_one({})
+        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
 
         session_create = SessionCreate(
             session_name="Test Session",
@@ -121,7 +121,7 @@ class TestAllerRetourDesObjectId:
         # Suivi de la session créée
         session_id = session_dict.get('_id') or session_dict.get('id')
         if session_id:
-            doc_tracker.suivre_document("sessions", session_id)
+            suivi_documents.suivre_document("sessions", session_id)
 
         # Vérifie que _id est une chaîne
         session_id = session_dict.get('_id') or session_dict.get('id')
