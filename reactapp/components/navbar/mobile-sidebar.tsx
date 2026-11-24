@@ -2,7 +2,13 @@
 
 import {Button} from "@/components/ui/button";
 import {Menu} from "lucide-react";
-import {Sheet, SheetTrigger, SheetContent} from "@/components/ui/sheet";
+import {
+    Sheet,
+    SheetTrigger,
+    SheetContent,
+    SheetTitle,
+    SheetDescription,
+} from "@/components/ui/sheet";
 import Sidebar from "@/components/navbar/sidebar";
 
 
@@ -15,6 +21,10 @@ const MobileSidebar = () => {
                 </Button>
             </SheetTrigger>
             <SheetContent side="left" className="p-0">
+                <SheetTitle className="sr-only">Menu de navigation</SheetTitle>
+                <SheetDescription className="sr-only">
+                    Navigation principale de l'application
+                </SheetDescription>
                 <Sidebar />
             </SheetContent>
         </Sheet>
