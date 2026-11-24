@@ -9,7 +9,7 @@ Formé : aucun accès
 
 
 from app.api.dependencies import get_current_user, require_roles
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.logger import get_logger
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.services.user_service import UserService
@@ -85,7 +85,7 @@ async def create_managed_user(
 
     try:
         user = user_service.managed_create_user(current_user.email, user_data)
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_CREATE,
             actor_email=current_user.email,
             target=user_data.email,
@@ -102,7 +102,7 @@ async def create_managed_user(
         return JSONResponse(content=content, status_code=status.HTTP_201_CREATED)
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_CREATE,
             actor_email=current_user.email,
             target=user_data.email,
@@ -129,7 +129,7 @@ async def update_managed_user(
         for k, v in user_data.model_dump(exclude_unset=True).items():
             if v is not None:
                 updated_fields.append(k)
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
@@ -141,7 +141,7 @@ async def update_managed_user(
         return JSONResponse(content=serialize_user_response(user))
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
@@ -162,7 +162,7 @@ async def delete_managed_user(
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         result = user_service.managed_delete_user(current_user.email, user_email)
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
             target=user_email,
@@ -173,7 +173,7 @@ async def delete_managed_user(
         return result
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
             target=user_email,
@@ -194,7 +194,7 @@ async def set_managed_user_inactive(
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         result = user_service.managed_set_user_inactive(current_user.email, user_email)
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
@@ -206,7 +206,7 @@ async def set_managed_user_inactive(
         return result
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
@@ -237,7 +237,7 @@ async def send_password_reset_email(
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
         result = user_service.managed_send_password_reset(current_user.email, user_email)
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,
             target=user_email,
@@ -248,7 +248,7 @@ async def send_password_reset_email(
         return result
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,
             target=user_email,

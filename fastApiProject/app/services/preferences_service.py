@@ -6,7 +6,7 @@ Gère la logique métier de gestion des préférences.
 import json
 
 from app.core.cache import cache
-from app.core.config import load_model_config
+from app.core.config import charger_config_modeles
 from app.core.logger import get_logger
 from app.crud.preferences_crud import preferences_crud
 from app.services.base import ServiceBase
@@ -45,7 +45,7 @@ class PreferencesService(ServiceBase):
                 }
 
             # Renvoie les valeurs par défaut si aucun document de préférence n'existe
-            config = load_model_config()
+            config = charger_config_modeles()
             # Aplatit les valeurs par défaut de tous les types
             defaults = config.get("defaults", {})
             default_models = []
@@ -98,7 +98,7 @@ class PreferencesService(ServiceBase):
 
             result = self.crud.create_or_update_preference(org_id, allowed_models)
 
-            self.cache.invalidate(org_id)
+            self.cache.invalider(org_id)
 
             return {
                 "organism_id": result["organism_id"],
@@ -122,7 +122,7 @@ class PreferencesService(ServiceBase):
             dict: Document de préférence créé
         """
         try:
-            config = load_model_config()
+            config = charger_config_modeles()
             # Aplatit les valeurs par défaut de tous les types
             defaults = config.get("defaults", {})
             default_models = []
@@ -133,7 +133,7 @@ class PreferencesService(ServiceBase):
             result = self.crud.create_or_update_preference(org_id, default_models)
 
             # Définit en cache
-            self.cache.set_allowed_models(org_id, default_models)
+            self.cache.definir_modeles_autorises(org_id, default_models)
             logger.info(f"Préférences par défaut créées pour l'organisme {org_id} : {default_models}")
 
             return {
@@ -158,7 +158,7 @@ class PreferencesService(ServiceBase):
         """
         try:
             deleted = self.crud.delete_preference(org_id)
-            self.cache.invalidate(org_id)
+            self.cache.invalider(org_id)
             if deleted:
                 logger.info(f"Préférences supprimées pour l'organisme {org_id}")
             return deleted

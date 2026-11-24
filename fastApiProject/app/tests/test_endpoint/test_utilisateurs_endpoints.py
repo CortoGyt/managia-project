@@ -35,7 +35,7 @@ class TestCycleDeVieDesUtilisateurs:
 
         # Suivi de l'ID pour le nettoyage automatique
         user_id = data.get("id") or data.get("_id")
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
         assert data["email"] == unique_email
 
     def test_eleves_et_formateurs_ne_peuvent_pas_creer_d_utilisateur(self, client, login_tokens):
@@ -75,7 +75,7 @@ class TestCycleDeVieDesUtilisateurs:
         created = create_resp.json()
         created_id = created.get("id") or created.get("_id")
         if created_id:
-            doc_tracker.track("users", created_id)
+            doc_tracker.track("utilisateurs", created_id)
 
         update_payload = {"roles": ["Admin", "Formateur"]}
         response = client.put(f"/users/management/update/{create_email}", json=update_payload, headers=headers)
@@ -110,7 +110,7 @@ class TestCycleDeVieDesUtilisateurs:
         assert create_resp.status_code in [200, 201], f"Attendu 200/201, obtenu {create_resp.status_code} avec le corps : {create_resp.text}"
         data = create_resp.json()
         user_id = data.get("id") or data.get("_id")
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
         # 2. Suppression de l'utilisateur
         response = client.delete(f"/users/management/delete/{unique_email}", headers=headers)
         assert response.status_code in [200, 204]
@@ -147,7 +147,7 @@ class TestCycleDeVieDesUtilisateurs:
 
         user_id = data.get("id") or data.get("_id")
         if user_id:
-            doc_tracker.track("users", user_id)
+            doc_tracker.track("utilisateurs", user_id)
 
     def test_superadmin_cree_un_non_superadmin_sans_organisme(self, client, login_tokens, doc_tracker):
         """Pour un SuperAdmin, l'organisme est facultatif à la création d'un utilisateur non SuperAdmin."""
@@ -165,5 +165,5 @@ class TestCycleDeVieDesUtilisateurs:
         data = response.json()
         user_id = data.get("id") or data.get("_id")
         if user_id:
-            doc_tracker.track("users", user_id)
+            doc_tracker.track("utilisateurs", user_id)
         assert data.get("organism_id") is None

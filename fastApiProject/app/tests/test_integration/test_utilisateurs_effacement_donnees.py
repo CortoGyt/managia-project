@@ -44,7 +44,7 @@ class TestEffacementDonneesUtilisateurSupprime:
 
         _supprimer(client, headers_superadmin, supprime)
 
-        assert mongo_access.users_collection.find_one({"_id": supprime["_id"]}) is None
+        assert mongo_access.utilisateurs_collection.find_one({"_id": supprime["_id"]}) is None
         for nom_collection, _ in COLLECTIONS_EFFACEES:
             restes = getattr(mongo_access, nom_collection).count_documents({"user_email": supprime["email"]})
             assert restes == 0, f"Des données restent dans {nom_collection} après la suppression"
@@ -86,7 +86,7 @@ class TestEffacementDonneesUtilisateurSupprime:
 
         _supprimer(client, headers_superadmin, supprime)
 
-        groupe_apres = mongo_access.group_collection.find_one({"_id": groupe["_id"]})
+        groupe_apres = mongo_access.groupe_collection.find_one({"_id": groupe["_id"]})
         assert groupe_apres["membres"] == [str(conserve["_id"])]
 
     def test_les_donnees_des_autres_utilisateurs_ne_sont_pas_touchees(
@@ -106,4 +106,4 @@ class TestEffacementDonneesUtilisateurSupprime:
         assert ligne["user_email"] == temoin["email"]
         session = mongo_access.sessions_collection.find_one({"_id": identifiants_temoin["session"]})
         assert session["formateur_name"] == f"Nom de {temoin['email']}"
-        assert mongo_access.users_collection.find_one({"_id": temoin["_id"]}) is not None
+        assert mongo_access.utilisateurs_collection.find_one({"_id": temoin["_id"]}) is not None

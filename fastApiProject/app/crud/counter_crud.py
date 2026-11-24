@@ -16,7 +16,7 @@ class CounterCRUD(BaseCRUD):
 
     def __init__(self):
         super().__init__()
-        self.db = self.mongo_access.counters_collection
+        self.db = self.mongo_access.compteurs_collection
 
     def _assurer_compteur(self, cle: str) -> None:
         """Crée le compteur à 0 s'il n'existe pas, HORS transaction.

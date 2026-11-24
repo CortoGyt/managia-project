@@ -153,7 +153,7 @@ def backfill_legacy_users(dry_run=True):
                  Si False, applique réellement les mises à jour.
     """
     mongo = MongoAccess()
-    users_col = mongo.users_collection
+    users_col = mongo.utilisateurs_collection
 
     if dry_run:
         mode_str = "EXÉCUTION SIMULÉE"

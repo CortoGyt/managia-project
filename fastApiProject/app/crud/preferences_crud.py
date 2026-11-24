@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 
 from app.core.cache import cache
-from app.core.config import load_model_config
+from app.core.config import charger_config_modeles
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
 from app.utils.id_utils import to_object_id
@@ -108,7 +108,7 @@ class PreferenceCRUD(BaseCRUD):
             Liste des ID de modèles autorisés. Liste vide si aucune préférence et aucune valeur par défaut disponible.
         """
         # 1. Essaie d'abord le cache
-        cached = cache.get_allowed_models(org_id)
+        cached = cache.obtenir_modeles_autorises(org_id)
         if cached:
             logger.debug(f"Cache HIT pour l'organisme {org_id}")
             return cached
@@ -117,13 +117,13 @@ class PreferenceCRUD(BaseCRUD):
         pref = self.get_preference(org_id)
         if pref:
             models = pref["allowed_models"]
-            cache.set_allowed_models(org_id, models)
+            cache.definir_modeles_autorises(org_id, models)
             logger.debug(f"Cache MISS, chargé depuis la base pour l'organisme {org_id}")
             return models
 
         # 3. Aucun document → utilise les valeurs par défaut
         try:
-            config = load_model_config()
+            config = charger_config_modeles()
             defaults = []
             for model_list in config["defaults"].values():
                 defaults.extend(model_list)
@@ -131,7 +131,7 @@ class PreferenceCRUD(BaseCRUD):
             # Si aucune valeur par défaut dans le fichier, tente de charger tous les modèles actifs depuis la base
             if not defaults:
                 try:
-                    models = self.mongo_access.models_config_collection.find({"is_active": True})
+                    models = self.mongo_access.modeles_config_collection.find({"is_active": True})
                     defaults = []
                     for m in models:
                         if m.get("model_id"):
@@ -140,7 +140,7 @@ class PreferenceCRUD(BaseCRUD):
                 except PyMongoError as db_e:
                     logger.warning(f"Impossible de charger les modèles depuis la base : {type(db_e).__name__}: {db_e}")
 
-            cache.set_allowed_models(org_id, defaults)
+            cache.definir_modeles_autorises(org_id, defaults)
             logger.info(f"Aucune préférence pour l'organisme {org_id}, utilisation des valeurs par défaut : {defaults}")
             return defaults
         except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:

@@ -3,7 +3,7 @@
 import os
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 
 
 @pytest.mark.auth
@@ -49,7 +49,7 @@ class TestConnexionEtDeconnexion:
     def test_connexion_refusee_pour_un_compte_non_configure(self, client, mongo_access, doc_tracker):
         """
         Test d'échec de connexion pour un compte utilisateur non configuré.
-        CORRECTIF : utilise hash_password() pour éviter la ValueError 'Invalid Salt'.
+        CORRECTIF : utilise hacher_mot_de_passe() pour éviter la ValueError 'Invalid Salt'.
         Garantit que l'utilisateur de test est suivi pour le nettoyage.
         """
         email = "unconfigured@test.com"
@@ -58,15 +58,15 @@ class TestConnexionEtDeconnexion:
             "nom": "Test",
             "prenom": "Unconfigured",
             "matricule": "TEST-UNCFG-001",
-            "hashed_password": hash_password("any_password"),
+            "hashed_password": hacher_mot_de_passe("any_password"),
             "is_active": True,
             "is_configured": False,
             "roles": ["Admin"]
         }
         # Insère/remplace l'utilisateur et le suit pour le nettoyage
-        mongo_access.users_collection.replace_one({"email": email}, user_data, upsert=True)
-        db_user = mongo_access.users_collection.find_one({"email": email})
-        doc_tracker.track("users", db_user["_id"])
+        mongo_access.utilisateurs_collection.replace_one({"email": email}, user_data, upsert=True)
+        db_user = mongo_access.utilisateurs_collection.find_one({"email": email})
+        doc_tracker.track("utilisateurs", db_user["_id"])
         response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 

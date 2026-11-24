@@ -4,7 +4,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 from bson import ObjectId
 
@@ -136,13 +136,13 @@ class TestEndpointModelesDisponibles:
         end = start + timedelta(hours=2)
 
         # Récupère les vrais IDs de modèles depuis la base (la préparation de test exige que ces modèles existent)
-        text_model = mongo_access.models_config_collection.find_one({"model_id": "gpt-4o-mini"})
+        text_model = mongo_access.modeles_config_collection.find_one({"model_id": "gpt-4o-mini"})
         assert text_model is not None, "La fixture de test nécessite que gpt-4o-mini existe dans models_config"
 
-        image_model = mongo_access.models_config_collection.find_one({"model_id": "dall-e-3"})
+        image_model = mongo_access.modeles_config_collection.find_one({"model_id": "dall-e-3"})
         assert image_model is not None, "La fixture de test nécessite que dall-e-3 existe dans models_config"
 
-        video_model = mongo_access.models_config_collection.find_one({"model_id": "amazon-nova-reel-1-0"})
+        video_model = mongo_access.modeles_config_collection.find_one({"model_id": "amazon-nova-reel-1-0"})
         assert video_model is not None, "La fixture de test nécessite que amazon-nova-reel-1-0 existe dans models_config"
 
         create_payload = {
@@ -241,7 +241,7 @@ class TestEndpointModelesDisponibles:
         end = start + timedelta(hours=2)
 
         # Récupère les vrais IDs de modèles depuis la base (la préparation de test exige qu'au moins un modèle text existe)
-        text_model = mongo_access.models_config_collection.find_one({"model_id": "gpt-4o-mini"})
+        text_model = mongo_access.modeles_config_collection.find_one({"model_id": "gpt-4o-mini"})
         assert text_model is not None, "La fixture de test nécessite que gpt-4o-mini existe dans models_config"
 
         session1_payload = {
@@ -266,7 +266,7 @@ class TestEndpointModelesDisponibles:
         user2_doc = {
             "_id": user2_id_obj,
             "email": user2_email,
-            "password": hash_password("test_password_123"),
+            "password": hacher_mot_de_passe("test_password_123"),
             "prenom": "User",
             "nom": "Two",
             "role": "etudiant",
@@ -275,7 +275,7 @@ class TestEndpointModelesDisponibles:
         }
         result = mongo_access.users_db.insert_one(user2_doc)
         user2_id = str(result.inserted_id)
-        doc_tracker.track("users", user2_id)
+        doc_tracker.track("utilisateurs", user2_id)
 
         # IMPORTANT : ne PAS ajouter user2 au groupe (afin qu'il soit non autorisé)
 
@@ -287,14 +287,14 @@ class TestEndpointModelesDisponibles:
             "membres": [user2_id],
             "nom": "User2 Only Group"
         })
-        doc_tracker.track("group", str(separate_group_id))
+        doc_tracker.track("groupe", str(separate_group_id))
 
         # Création d'une session pour user2 dans SON groupe avec des modèles DIFFÉRENTS
         # Récupère les vrais IDs de modèles pour user2 (image + vidéo, pas de text)
-        image_model = mongo_access.models_config_collection.find_one({"model_id": "dall-e-3"})
+        image_model = mongo_access.modeles_config_collection.find_one({"model_id": "dall-e-3"})
         assert image_model is not None, "La fixture de test nécessite que dall-e-3 existe dans models_config"
 
-        video_model = mongo_access.models_config_collection.find_one({"model_id": "amazon-nova-reel-1-0"})
+        video_model = mongo_access.modeles_config_collection.find_one({"model_id": "amazon-nova-reel-1-0"})
         assert video_model is not None, "La fixture de test nécessite que amazon-nova-reel-1-0 existe dans models_config"
 
         session2_payload = {

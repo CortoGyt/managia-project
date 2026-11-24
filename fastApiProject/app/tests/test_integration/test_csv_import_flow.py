@@ -28,7 +28,7 @@ def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, head
     # Garantit que les utilisateurs de test ne sont pas présents
     formateur_email = "missing.formateur@example.com"
     eleve_email = "jean.eleve@example.com"
-    mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, eleve_email]}})
+    mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, eleve_email]}})
 
     # Construction du contenu CSV avec un groupe, un formateur (manquant) et un élève
     csv_content = (
@@ -59,9 +59,9 @@ def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, head
         "matricule": "TEST-XX-001",
         "created_at": datetime.now(timezone.utc),
     }
-    res_user = mongo_access.users_collection.insert_one(formateur_doc)
-    doc_tracker.track('users', res_user.inserted_id)
-    created_db = mongo_access.users_collection.find_one({"_id": res_user.inserted_id})
+    res_user = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
+    doc_tracker.track('utilisateurs', res_user.inserted_id)
+    created_db = mongo_access.utilisateurs_collection.find_one({"_id": res_user.inserted_id})
     assert created_db is not None
 
     # Renvoi du CSV pour aperçu maintenant que le formateur existe
@@ -96,12 +96,12 @@ def test_import_avec_creation_d_un_formateur_manquant(client, mongo_access, head
     assert not found_non_mail_error, f"Erreurs inattendues non liées au mail : {non_mail_errors}"
 
     # Vérifie que l'élève existe en base et appartient à l'organisme
-    eleve_db = mongo_access.users_collection.find_one({"email": eleve_email})
+    eleve_db = mongo_access.utilisateurs_collection.find_one({"email": eleve_email})
     assert eleve_db is not None
     assert str(eleve_db.get("organism_id")) == org_id
-    doc_tracker.track('users', eleve_db.get('_id'))
+    doc_tracker.track('utilisateurs', eleve_db.get('_id'))
 
     # Vérifie que le groupe a été créé/mis à jour
     group = mongo_access.group_db.find_one({"name": "TEST-G1"})
     assert group is not None
-    doc_tracker.track('group', group.get('_id'))
+    doc_tracker.track('groupe', group.get('_id'))

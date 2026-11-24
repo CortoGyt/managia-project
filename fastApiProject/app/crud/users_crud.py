@@ -1,6 +1,6 @@
 import datetime
 
-from app.core.error_handler import log_database_error
+from app.core.error_handler import journaliser_erreur_base_de_donnees
 from app.core.exceptions import (
     AuthenticationException,
     DatabaseException,
@@ -8,7 +8,7 @@ from app.core.exceptions import (
     ResourceNotFoundException,
 )
 from app.core.logger import get_logger
-from app.core.security import verify_password
+from app.core.security import verifier_mot_de_passe
 from app.crud.base_crud import BaseCRUD
 from app.models.users_model import DEFAULT_ROLE, UserCreate, UserInDB, UserUpdate
 from app.utils.counter_utils import generate_matricule
@@ -29,14 +29,14 @@ DELAI_MAXIMUM_SECONDES = 900
 class UserCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
-        self.db = self.mongo_access.users_collection
+        self.db = self.mongo_access.utilisateurs_collection
 
     def create_user(self, user_data: UserCreate):
         """Crée un utilisateur avec un email normalisé en minuscules et des ID au format ObjectId."""
         normalized_email = user_data.email.lower()
 
         if self.db.find_one({"email": normalized_email}):
-            log_database_error("insert", "users_db", error="duplicate_email")
+            journaliser_erreur_base_de_donnees("insert", "users_db", error="duplicate_email")
             raise DuplicateResourceException(
                 "Email",
                 log_details=f"Attempted to create user with existing email: {normalized_email}"
@@ -71,7 +71,7 @@ class UserCRUD(BaseCRUD):
             organisme_doc = organisme_col.find_one({"_id": organism_id})
 
             if not organisme_doc:
-                log_database_error("lookup", "organismes_db", error="organisme_not_found")
+                journaliser_erreur_base_de_donnees("lookup", "organismes_db", error="organisme_not_found")
                 raise ResourceNotFoundException(
                     "Organisme",
                     log_details=f"Organisme introuvable pour l'ID : {organism_id}"
@@ -79,7 +79,7 @@ class UserCRUD(BaseCRUD):
 
             org_code = organisme_doc.get("org_code")
             if not org_code:
-                log_database_error("lookup", "organismes_db", error="org_code_missing")
+                journaliser_erreur_base_de_donnees("lookup", "organismes_db", error="org_code_missing")
                 raise ValueError(f"L'organisme {organism_id} n'a pas de org_code")
 
         # Génère le matricule (utilise un compteur atomique pour le numéro de séquence)
@@ -95,13 +95,13 @@ class UserCRUD(BaseCRUD):
             return user_data_dict
         except DuplicateKeyError as e:
             # Capture un matricule en doublon (violation de l'index unique sur le champ matricule)
-            log_database_error("insert", "users_db", error="duplicate_matricule")
+            journaliser_erreur_base_de_donnees("insert", "users_db", error="duplicate_matricule")
             raise DuplicateResourceException(
                 "Matricule",
                 log_details=f"Matricule {matricule} en doublon lors de la création de l'utilisateur pour l'email {normalized_email} : {e!s}"
             )
         except PyMongoError as e:
-            log_database_error("insert", "users_db", error=str(type(e).__name__))
+            journaliser_erreur_base_de_donnees("insert", "users_db", error=str(type(e).__name__))
             raise DatabaseException(
                 "Échec de la création de l'utilisateur",
                 log_details=f"Erreur lors de la création de l'utilisateur : {e!s}"
@@ -133,7 +133,7 @@ class UserCRUD(BaseCRUD):
                     log_details=f"Connexion refusée (délai après échecs) pour l'utilisateur : {normalized_email}"
                 )
 
-        if not verify_password(password, user['hashed_password']):
+        if not verifier_mot_de_passe(password, user['hashed_password']):
             logger.warning(f"Échec de connexion : mot de passe invalide pour {normalized_email}")
             echecs = self.db.find_one_and_update(
                 {"_id": user["_id"]},

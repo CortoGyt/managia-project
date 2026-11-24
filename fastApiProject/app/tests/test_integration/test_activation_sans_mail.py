@@ -20,7 +20,7 @@ from app.services.mailer import DryRunMailer
 PREFIXE_LIEN = "/sign-up?session_token="
 
 
-def _headers(email: str) -> dict:
+def _en_tetes(email: str) -> dict:
     token = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {token}"}
 
@@ -43,13 +43,13 @@ class TestLienDActivationSansMail:
                 "roles": ["Formé"],
                 "organism_id": str(org["_id"]),
             },
-            headers=_headers(admin["email"]),
+            headers=_en_tetes(admin["email"]),
         )
 
         assert response.status_code in (200, 201), response.text
         created_id = response.json().get("id") or response.json().get("_id")
         if created_id:
-            doc_tracker.track("users", created_id)
+            doc_tracker.track("utilisateurs", created_id)
         assert response.json()["activation_path"].startswith(PREFIXE_LIEN)
 
     def test_creation_d_utilisateur_sans_lien_d_activation_si_mail_active(
@@ -69,13 +69,13 @@ class TestLienDActivationSansMail:
                 "roles": ["Formé"],
                 "organism_id": str(org["_id"]),
             },
-            headers=_headers(admin["email"]),
+            headers=_en_tetes(admin["email"]),
         )
 
         assert response.status_code in (200, 201), response.text
         created_id = response.json().get("id") or response.json().get("_id")
         if created_id:
-            doc_tracker.track("users", created_id)
+            doc_tracker.track("utilisateurs", created_id)
         assert "activation_path" not in response.json()
 
     def test_reinitialisation_renvoie_le_lien_d_activation_si_mail_desactive(
@@ -88,7 +88,7 @@ class TestLienDActivationSansMail:
 
         response = client.post(
             f"/users/management/send-password-reset/{cible['email']}",
-            headers=_headers(admin["email"]),
+            headers=_en_tetes(admin["email"]),
         )
 
         assert response.status_code == 200, response.text
@@ -108,7 +108,7 @@ class TestLienDActivationSansMail:
 
         response = client.post(
             f"/users/management/send-password-reset/{cible['email']}",
-            headers=_headers(admin["email"]),
+            headers=_en_tetes(admin["email"]),
         )
 
         assert response.status_code == 200, response.text
@@ -137,12 +137,12 @@ class TestLienDActivationSansMail:
                     "nom": "Admin",
                 },
             },
-            headers=_headers(superadmin["email"]),
+            headers=_en_tetes(superadmin["email"]),
         )
 
         assert response.status_code == 201, response.text
         data = response.json()
         doc_tracker.track("organismes", data["_id"])
         for admin_id in data.get("admin_ids", []):
-            doc_tracker.track("users", admin_id)
+            doc_tracker.track("utilisateurs", admin_id)
         assert data["activation_path"].startswith(PREFIXE_LIEN)

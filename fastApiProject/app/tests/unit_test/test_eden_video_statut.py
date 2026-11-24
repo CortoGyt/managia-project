@@ -88,18 +88,18 @@ class TestAttente:
             {"status": "processing"},
             {"status": "finished", "results": {"amazon": {"video_resource_url": "https://v/1.mp4", "cost": 0.4}}},
         ])
-        assert await client.wait_for_video("pub-1", "amazon") == ("https://v/1.mp4", 0.4)
+        assert await client.attendre_video("pub-1", "amazon") == ("https://v/1.mp4", 0.4)
 
     @pytest.mark.asyncio
     async def test_renvoie_none_en_cas_d_echec(self, client, monkeypatch):
         installer_http(monkeypatch, [{"status": "failed"}])
-        assert await client.wait_for_video("pub-1", "amazon") == (None, 0.0)
+        assert await client.attendre_video("pub-1", "amazon") == (None, 0.0)
 
     @pytest.mark.asyncio
     async def test_leve_timeout_au_bout_de_90_interrogations(self, client, monkeypatch):
         suivi = installer_http(monkeypatch, [{"status": "processing"}])
         with pytest.raises(TimeoutError):
-            await client.wait_for_video("pub-1", "amazon")
+            await client.attendre_video("pub-1", "amazon")
         assert suivi["appels"] == 90
 
 
@@ -110,20 +110,20 @@ class TestControlePonctuel:
         suivi = installer_http(monkeypatch, [
             {"status": "finished", "results": {"amazon": {"video_resource_url": "https://v/1.mp4", "cost": 0.4}}}
         ])
-        assert await client.check_video_status("pub-1", "amazon") == ("termine", "https://v/1.mp4", 0.4)
+        assert await client.verifier_statut_video("pub-1", "amazon") == ("termine", "https://v/1.mp4", 0.4)
         assert suivi["appels"] == 1
 
     @pytest.mark.asyncio
     async def test_fournisseur_injoignable_donne_inconnu(self, client, monkeypatch):
         installer_http(monkeypatch, [httpx.ConnectError("réseau coupé")])
-        assert await client.check_video_status("pub-1", "amazon") == ("inconnu", None, 0.0)
+        assert await client.verifier_statut_video("pub-1", "amazon") == ("inconnu", None, 0.0)
 
     @pytest.mark.asyncio
     async def test_reponse_illisible_donne_inconnu(self, client, monkeypatch):
         installer_http(monkeypatch, [ValueError("pas du JSON")])
-        assert await client.check_video_status("pub-1", "amazon") == ("inconnu", None, 0.0)
+        assert await client.verifier_statut_video("pub-1", "amazon") == ("inconnu", None, 0.0)
 
     @pytest.mark.asyncio
     async def test_reponse_qui_n_est_pas_un_objet_donne_inconnu(self, client, monkeypatch):
         installer_http(monkeypatch, [["pas", "un", "objet"]])
-        assert await client.check_video_status("pub-1", "amazon") == ("inconnu", None, 0.0)
+        assert await client.verifier_statut_video("pub-1", "amazon") == ("inconnu", None, 0.0)

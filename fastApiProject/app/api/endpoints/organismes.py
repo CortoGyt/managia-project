@@ -1,6 +1,6 @@
 
 from app.api.dependencies import get_current_superadmin
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.logger import get_logger
 from app.models.admin_assignment_model import (
     AdminAssignmentCreate,
@@ -44,7 +44,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
     try:
         result = await organisme_service.creer_organisme_complet(org_create)
     except ValueError as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_CREATE,
             actor_email=user.email,
             target=org_create.nom,
@@ -67,7 +67,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         if activation_extra:
             result = {**result, **activation_extra}
 
-    audit_msg = build_audit_log(
+    audit_msg = construire_trace_audit(
         action=AuditAction.ORGANISME_CREATE,
         actor_email=user.email,
         target=org_create.nom,
@@ -173,7 +173,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     for k, v in update_data.model_dump(exclude_unset=True).items():
         if v is not None:
             updated_fields.append(k)
-    audit_msg = build_audit_log(
+    audit_msg = construire_trace_audit(
         action=AuditAction.ORGANISME_UPDATE,
         actor_email=user.email,
         target=org_id,
@@ -217,7 +217,7 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
     # Journal d'audit pour la suppression réussie
-    audit_msg = build_audit_log(
+    audit_msg = construire_trace_audit(
         action=AuditAction.ORGANISME_DELETE,
         actor_email=user.email,
         target=org_id,
@@ -282,7 +282,7 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
         result = organisme_service.add_admin_to_org(org_id, admin_user_id)
 
         # Journal d'audit pour l'ajout de l'administrateur
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_ADMIN_ADD,
             actor_email=user.email,
             org_id=org_id,
@@ -292,7 +292,7 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
         logger.info(audit_msg)
         return result
     except ValueError as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_ADMIN_ADD,
             actor_email=user.email,
             org_id=org_id,
@@ -330,7 +330,7 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
         result = organisme_service.remove_admin_from_org(org_id, admin_user_id)
 
         # Journal d'audit pour le retrait de l'administrateur
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_ADMIN_REMOVE,
             actor_email=user.email,
             org_id=org_id,
@@ -340,7 +340,7 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
         logger.info(audit_msg)
         return result
     except ValueError as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_ADMIN_REMOVE,
             actor_email=user.email,
             org_id=org_id,
@@ -378,7 +378,7 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
         result = organisme_service.transfer_primary_admin(org_id, admin_user_id)
 
         # Journal d'audit pour le transfert de l'administrateur principal
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_ADMIN_PRIMARY_TRANSFER,
             actor_email=user.email,
             org_id=org_id,
@@ -388,7 +388,7 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
         logger.info(audit_msg)
         return result
     except ValueError as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ORGANISME_ADMIN_PRIMARY_TRANSFER,
             actor_email=user.email,
             org_id=org_id,

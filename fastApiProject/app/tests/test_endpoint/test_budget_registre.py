@@ -61,7 +61,7 @@ class FournisseurSimule:
 @pytest.fixture
 def fournisseur(monkeypatch):
     faux = FournisseurSimule()
-    monkeypatch.setattr("app.connector.eden_client.edenai_post_with_retry", faux.post)
+    monkeypatch.setattr("app.connector.eden_client.envoyer_edenai_avec_reessai", faux.post)
     return faux
 
 

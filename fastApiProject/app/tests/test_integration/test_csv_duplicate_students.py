@@ -32,12 +32,12 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     bob_email = "bob@example.com"
 
     # Nettoie les utilisateurs et groupes existants issus de tests précédents
-    mongo_access.users_collection.delete_many(
+    mongo_access.utilisateurs_collection.delete_many(
         {"email": {"$in": [formateur_email, alice_email, bob_email]}}
     )
     # Supprime tous les TestGroups (une suppression ciblée suffira à l'avenir, mais
     # une suppression large nettoie aussi les groupes orphelins avec d'autres org_id d'exécutions précédentes)
-    mongo_access.group_collection.delete_many({"name": "TestGroup"})
+    mongo_access.groupe_collection.delete_many({"name": "TestGroup"})
 
     # ========== ÉTAPE 1 : PREMIER IMPORT - Doit réussir ==========
     print("\n=== ÉTAPE 1 : Premier import CSV (doit réussir) ===")
@@ -62,8 +62,8 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc),
         }
-        result = mongo_access.users_collection.insert_one(formateur_doc)
-        doc_tracker.track("users", result.inserted_id)
+        result = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
+        doc_tracker.track("utilisateurs", result.inserted_id)
         print(f"Formateur créé : {formateur_email}")
 
         # Nouvelle tentative d'import
@@ -90,16 +90,16 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
 
     # Suivi du groupe créé pendant l'import (cloisonné par nom + organism_id pour éviter les orphelins)
     # Utilise ID_ORG_TEST, l'organisme de authenticated_client
-    group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
+    group_docs = list(mongo_access.groupe_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
     assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s)"
-    doc_tracker.track("group", group_docs[0]["_id"])
+    doc_tracker.track("groupe", group_docs[0]["_id"])
 
     # Suivi de tous les utilisateurs créés pour le nettoyage (inclut le formateur + les élèves)
     track_users_by_email(mongo_access, doc_tracker, [formateur_email, alice_email, bob_email])
 
     # Vérifie que les élèves existent en base
-    alice_in_db = mongo_access.users_collection.find_one({"email": alice_email})
-    bob_in_db = mongo_access.users_collection.find_one({"email": bob_email})
+    alice_in_db = mongo_access.utilisateurs_collection.find_one({"email": alice_email})
+    bob_in_db = mongo_access.utilisateurs_collection.find_one({"email": bob_email})
     assert alice_in_db is not None, "Alice devrait exister en base après le premier import"
     assert bob_in_db is not None, "Bob devrait exister en base après le premier import"
     print(f"[OK] Les deux élèves créés en base : Alice={alice_in_db['_id']}, Bob={bob_in_db['_id']}")
@@ -171,12 +171,12 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
     dup_email = "alice.dup@example.com"
 
     # Nettoyage
-    mongo_access.users_collection.delete_many(
+    mongo_access.utilisateurs_collection.delete_many(
         {"email": {"$in": [formateur_email, dup_email]}}
     )
     # Supprime tous les TestGroups (une suppression ciblée suffira à l'avenir, mais
     # une suppression large nettoie aussi les groupes orphelins avec d'autres org_id d'exécutions précédentes)
-    mongo_access.group_collection.delete_many({"name": "TestGroup"})
+    mongo_access.groupe_collection.delete_many({"name": "TestGroup"})
 
     # Création du formateur
     formateur_doc = {
@@ -191,8 +191,8 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
         "matricule": "TEST-XX-001",
         "created_at": datetime.now(timezone.utc),
     }
-    result = mongo_access.users_collection.insert_one(formateur_doc)
-    doc_tracker.track("users", result.inserted_id)
+    result = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
+    doc_tracker.track("utilisateurs", result.inserted_id)
 
     print("\n=== Test des emails en doublon au sein d'un même CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}

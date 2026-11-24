@@ -7,7 +7,7 @@ import re
 from app.core.constants import EMAIL_REGEX, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 
 
-def validate_email(email: str) -> bool:
+def valider_email(email: str) -> bool:
     """
     Valide une adresse email selon une regex.
 
@@ -24,7 +24,7 @@ def validate_email(email: str) -> bool:
     return bool(re.match(EMAIL_REGEX, email_stripped))
 
 
-def validate_password(password: str) -> tuple[bool, str | None]:
+def valider_mot_de_passe(password: str) -> tuple[bool, str | None]:
     """
     Valide un mot de passe selon les critères de sécurité.
 

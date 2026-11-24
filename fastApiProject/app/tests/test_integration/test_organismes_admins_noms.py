@@ -5,7 +5,7 @@ Vérifie que les champs prenom et nom sont correctement renvoyés et affichés.
 
 import uuid
 
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate
 from app.services.organisme_service import organisme_service
@@ -27,14 +27,14 @@ class TestAffichageDesNomsDAdmins:
             email=unique_email,
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),
+            hashed_password=hacher_mot_de_passe("TestTest123"),
             is_active=True,
             nom="TestNom",
             prenom="TestPrenom",
         )
         created_admin = users_crud.create_user(admin_user)
         admin_id = str(created_admin["_id"])
-        doc_tracker.track("users", ObjectId(admin_id))
+        doc_tracker.track("utilisateurs", ObjectId(admin_id))
 
         # Création de l'organisme de test
         unique_org_name = f"Test Org for Admin Names {uuid.uuid4().hex[:8]}"
@@ -84,14 +84,14 @@ class TestAffichageDesNomsDAdmins:
             email=unique_email,
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),
+            hashed_password=hacher_mot_de_passe("TestTest123"),
             is_active=True,
             prenom="Jean",
             nom="Dupont"
         )
         created_admin = users_crud.create_user(admin_user)
         admin_id = str(created_admin["_id"])
-        doc_tracker.track("users", ObjectId(admin_id))
+        doc_tracker.track("utilisateurs", ObjectId(admin_id))
 
         # Création de l'organisme de test
         unique_org_name = f"Test Org for Admin With Names {uuid.uuid4().hex[:8]}"

@@ -90,7 +90,7 @@ class AuditResult(str, Enum):
     PARTIAL = "PARTIAL"  # Pour les opérations partiellement réussies (ex. : CSV avec quelques erreurs)
 
 
-def build_audit_log(
+def construire_trace_audit(
     action: AuditAction,
     actor_email: str,
     target: str | None = None,
@@ -115,7 +115,7 @@ def build_audit_log(
         str: Message de journal d'audit formaté, prêt à être journalisé
 
     Example:
-        log_msg = build_audit_log(
+        log_msg = construire_trace_audit(
             action=AuditAction.USER_CREATE,
             actor_email="admin@org.com",
             target="newuser@org.com",
@@ -174,7 +174,7 @@ def tracer_audit(
         erreur: exception à l'origine d'un échec ; son absence signifie un succès
     """
     echec = erreur is not None
-    message = build_audit_log(
+    message = construire_trace_audit(
         action=action,
         actor_email=acteur_email,
         target=cible,

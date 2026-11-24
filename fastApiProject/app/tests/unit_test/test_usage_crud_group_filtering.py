@@ -50,8 +50,8 @@ class TestFiltrageParGroupeDeLaConsommation:
             "organism_id": org_id,
             "matricule": "TEST-XX-001"
         }
-        mongo_access_session.users_collection.insert_one(admin)
-        doc_tracker.track("users", admin_id)
+        mongo_access_session.utilisateurs_collection.insert_one(admin)
+        doc_tracker.track("utilisateurs", admin_id)
 
         # Création des utilisateurs réguliers du même organisme
         user1 = {
@@ -72,9 +72,9 @@ class TestFiltrageParGroupeDeLaConsommation:
             "organism_id": org_id,
             "matricule": "TEST-XX-003"
         }
-        mongo_access_session.users_collection.insert_many([user1, user2])
-        doc_tracker.track("users", user1_id)
-        doc_tracker.track("users", user2_id)
+        mongo_access_session.utilisateurs_collection.insert_many([user1, user2])
+        doc_tracker.track("utilisateurs", user1_id)
+        doc_tracker.track("utilisateurs", user2_id)
 
         # Création du groupe avec ces utilisateurs comme membres (stockés par ID, pas par email)
         group = {
@@ -83,8 +83,8 @@ class TestFiltrageParGroupeDeLaConsommation:
             "organism_id": org_id,
             "membres": [str(user1_id), str(user2_id)]  # CRITIQUE : stockés en ID
         }
-        mongo_access_session.group_collection.insert_one(group)
-        doc_tracker.track("group", group_id)
+        mongo_access_session.groupe_collection.insert_one(group)
+        doc_tracker.track("groupe", group_id)
 
         # L'Admin appelle get_hierarchy_options
         result = crud.get_hierarchy_options(
@@ -157,8 +157,8 @@ class TestFiltrageParGroupeDeLaConsommation:
             "organism_id": org_id,
             "matricule": "TEST-XX-001"
         }
-        mongo_access_session.users_collection.insert_one(user)
-        doc_tracker.track("users", user_id)
+        mongo_access_session.utilisateurs_collection.insert_one(user)
+        doc_tracker.track("utilisateurs", user_id)
 
         group = {
             "_id": group_id,
@@ -166,8 +166,8 @@ class TestFiltrageParGroupeDeLaConsommation:
             "organism_id": org_id,
             "membres": [str(user_id)]
         }
-        mongo_access_session.group_collection.insert_one(group)
-        doc_tracker.track("group", group_id)
+        mongo_access_session.groupe_collection.insert_one(group)
+        doc_tracker.track("groupe", group_id)
 
         result = crud.get_hierarchy_options(
             current_user_email="superadmin@site.com",

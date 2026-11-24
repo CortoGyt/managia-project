@@ -54,13 +54,13 @@ def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mong
     }
 
     # Insertion directe dans MongoDB (en contournant l'API pour simuler des données historiques)
-    result = mongo_access.users_collection.insert_one(legacy_user_doc)
+    result = mongo_access.utilisateurs_collection.insert_one(legacy_user_doc)
     legacy_user_id = result.inserted_id
-    doc_tracker.track('users', legacy_user_id)
+    doc_tracker.track('utilisateurs', legacy_user_id)
     print(f"[OK] Document utilisateur historique créé avec prenom et nom nuls : {legacy_user_id}")
 
     # Test 1 : vérifie que le document a bien été inséré (aucune erreur de validation)
-    db_user = mongo_access.users_collection.find_one({"_id": legacy_user_id})
+    db_user = mongo_access.utilisateurs_collection.find_one({"_id": legacy_user_id})
     assert db_user is not None, "L'utilisateur historique devrait exister en base"
     assert db_user["prenom"] is None, "Le document devrait avoir prenom: null"
     assert db_user["nom"] is None, "Le document devrait avoir nom: null"

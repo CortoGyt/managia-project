@@ -23,13 +23,13 @@ class TestCompteDesactive:
         assert reponse.status_code == 200, reponse.text
 
         # 2. Désactivation directe en base : le même jeton doit être refusé
-        mongo_access.users_collection.update_one({"_id": utilisateur["_id"]}, {"$set": {"is_active": False}})
+        mongo_access.utilisateurs_collection.update_one({"_id": utilisateur["_id"]}, {"$set": {"is_active": False}})
 
         reponse = client.get("/auth/protected-route")
         assert reponse.status_code == 401, reponse.text
 
         # 3. Réactivation : l'état en base décide, le même jeton est de nouveau accepté
-        mongo_access.users_collection.update_one({"_id": utilisateur["_id"]}, {"$set": {"is_active": True}})
+        mongo_access.utilisateurs_collection.update_one({"_id": utilisateur["_id"]}, {"$set": {"is_active": True}})
 
         reponse = client.get("/auth/protected-route")
         assert reponse.status_code == 200, reponse.text

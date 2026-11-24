@@ -20,7 +20,7 @@ class FauxClientEden:
     def __init__(self, reponses):
         self.reponses = list(reponses)
 
-    async def call_factory_model(self, instance, prompt):
+    async def appeler_modele_via_fabrique(self, instance, prompt):
         return self.reponses.pop(0)
 
 

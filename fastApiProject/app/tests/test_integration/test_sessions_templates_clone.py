@@ -83,7 +83,7 @@ def superadmin_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("users", result.inserted_id)
+    doc_tracker.track("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -103,7 +103,7 @@ def admin_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("users", result.inserted_id)
+    doc_tracker.track("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -123,7 +123,7 @@ def formateur_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("users", result.inserted_id)
+    doc_tracker.track("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -143,7 +143,7 @@ def formateur_other_org(other_org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("users", result.inserted_id)
+    doc_tracker.track("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -163,7 +163,7 @@ def forme_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("users", result.inserted_id)
+    doc_tracker.track("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -208,7 +208,7 @@ def group_with_formateur(group_service, org_id, formateur_user, admin_user, doc_
         organism_id=org_id,
     )
     group = group_service.create_group(group_data)
-    doc_tracker.track("group", group.id)
+    doc_tracker.track("groupe", group.id)
     group_service.add_member(str(group.id), str(formateur_user.id), admin_user)
     return group
 

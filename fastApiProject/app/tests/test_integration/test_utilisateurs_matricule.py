@@ -35,7 +35,7 @@ def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_acce
 
     # Création d'un nouvel utilisateur via l'endpoint de gestion
     test_email = "matricule.test.user@example.com"
-    mongo_access.users_collection.delete_many({"email": test_email})
+    mongo_access.utilisateurs_collection.delete_many({"email": test_email})
 
     user_data = {
         "email": test_email,
@@ -63,9 +63,9 @@ def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_acce
     print(f"[OK] La réponse API inclut le matricule : {returned_matricule}")
 
     # Interroge directement la base pour vérifier la persistance du matricule
-    user_from_db = mongo_access.users_collection.find_one({"email": test_email})
+    user_from_db = mongo_access.utilisateurs_collection.find_one({"email": test_email})
     assert user_from_db is not None, "Utilisateur introuvable en base"
-    doc_tracker.track('users', user_from_db['_id'])
+    doc_tracker.track('utilisateurs', user_from_db['_id'])
 
     assert "matricule" in user_from_db, "Le document en base ne contient pas le champ matricule"
     db_matricule = user_from_db["matricule"]
@@ -104,7 +104,7 @@ def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, hea
 
     # Création du premier utilisateur via l'API (génère un matricule unique)
     test_email_1 = "duplicate.test.user1@example.com"
-    mongo_access.users_collection.delete_many({"email": test_email_1})
+    mongo_access.utilisateurs_collection.delete_many({"email": test_email_1})
 
     user_data_1 = {
         "email": test_email_1,
@@ -124,9 +124,9 @@ def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, hea
     first_user_matricule = response_1.json()["matricule"]
 
     # Suivi du premier utilisateur pour le nettoyage
-    first_user_db = mongo_access.users_collection.find_one({"email": test_email_1})
+    first_user_db = mongo_access.utilisateurs_collection.find_one({"email": test_email_1})
     assert first_user_db is not None, "Le premier utilisateur devrait exister en base après création"
-    doc_tracker.track('users', first_user_db['_id'])
+    doc_tracker.track('utilisateurs', first_user_db['_id'])
     print(f"[OK] Premier utilisateur créé avec le matricule : {first_user_matricule}")
 
     # Tente désormais d'insérer directement un document avec la MÊME valeur de matricule
@@ -146,9 +146,9 @@ def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, hea
     # Tentative d'insertion directe qui devrait déclencher une E11000
     print(f"[OK] Tentative d'insertion d'un matricule en doublon : {first_user_matricule}")
     try:
-        result = mongo_access.users_collection.insert_one(duplicate_user)
+        result = mongo_access.utilisateurs_collection.insert_one(duplicate_user)
         # Si on arrive ici, l'insertion a réussi (ne devrait pas se produire)
-        doc_tracker.track('users', result.inserted_id)
+        doc_tracker.track('utilisateurs', result.inserted_id)
         raise AssertionError("Le matricule en doublon a été inséré sans erreur - l'index ne fonctionne pas !")
     except DuplicateKeyError as e:
         # C'est l'erreur attendue
@@ -210,9 +210,9 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
     }
 
     # Insertion directe dans MongoDB (en contournant l'API pour simuler des données historiques)
-    result = mongo_access.users_collection.insert_one(legacy_user_doc)
+    result = mongo_access.utilisateurs_collection.insert_one(legacy_user_doc)
     legacy_user_id = result.inserted_id
-    doc_tracker.track('users', legacy_user_id)
+    doc_tracker.track('utilisateurs', legacy_user_id)
     print(f"[OK] Document utilisateur historique créé sans champ matricule : {legacy_user_id}")
 
     # Test 1 : l'index creux n'entre pas en collision avec un matricule manquant
@@ -220,7 +220,7 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
     print("[OK] Document inséré avec succès - l'index creux autorise l'absence du champ matricule")
 
     # Test 2 : interroge la base pour confirmer qu'aucun champ matricule n'existe
-    db_user = mongo_access.users_collection.find_one({"_id": legacy_user_id})
+    db_user = mongo_access.utilisateurs_collection.find_one({"_id": legacy_user_id})
     assert db_user is not None, "L'utilisateur historique devrait exister en base"
     assert "matricule" not in db_user, "Le document ne devrait PAS avoir de clé matricule du tout"
     print("[OK] La base confirme : aucun champ matricule dans le document historique")
@@ -335,12 +335,12 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
         password="SecurePass123!"  # pragma: allowlist secret
     )
     result1 = user_crud.create_user(user1_data)
-    doc_tracker.track('users', result1["_id"])
+    doc_tracker.track('utilisateurs', result1["_id"])
     assert result1["matricule"] == fixed_matricule, f"Matricule {fixed_matricule} attendu, obtenu {result1['matricule']}"
     print(f"[OK] Premier utilisateur créé avec le matricule : {fixed_matricule}")
 
     # Vérifie que le document est bien en base
-    db_doc1 = mongo_access.users_collection.find_one({"email": "duptest.user1@example.com"})
+    db_doc1 = mongo_access.utilisateurs_collection.find_one({"email": "duptest.user1@example.com"})
     assert db_doc1 is not None, "Le premier utilisateur devrait exister en base"
     assert db_doc1["matricule"] == fixed_matricule, "Le document en base devrait avoir le matricule"
     print(f"[OK] Vérifié : le premier utilisateur est persisté en base avec le matricule : {db_doc1['matricule']}")
@@ -382,7 +382,7 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
     print("[OK] Les détails de log côté serveur incluent le matricule et l'email pour la traçabilité")
 
     # Vérifie la conversion en HTTPException (ce que l'API renverrait au client)
-    http_exc = exception_caught.to_http_exception()
+    http_exc = exception_caught.vers_exception_http()
     assert http_exc.status_code == status.HTTP_409_CONFLICT, \
         f"HTTPException devrait avoir le statut 409, obtenu {http_exc.status_code}"
     assert http_exc.detail == "Matricule already exists", \
@@ -390,7 +390,7 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
     print("[OK] Conversion HTTPException correcte (status=409, detail='Matricule already exists')")
 
     # Vérifie que le second utilisateur n'a PAS été créé en base
-    db_doc2 = mongo_access.users_collection.find_one({"email": "duptest.user2@example.com"})
+    db_doc2 = mongo_access.utilisateurs_collection.find_one({"email": "duptest.user2@example.com"})
     assert db_doc2 is None, "Le second utilisateur ne devrait PAS exister en base (création échouée)"
     print("[OK] Vérifié : le second utilisateur n'a PAS été persisté (création correctement rejetée)")
 

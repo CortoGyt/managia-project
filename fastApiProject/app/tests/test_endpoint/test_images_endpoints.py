@@ -11,7 +11,7 @@ class TestParcoursDesImages:
 
     @pytest.fixture(autouse=True)
     def mock_image_service(self, monkeypatch):
-        """Simule call_factory_model pour renvoyer une réponse d'image déjà traitée."""
+        """Simule appeler_modele_via_fabrique pour renvoyer une réponse d'image déjà traitée."""
         async def mock_call(*args, **kwargs):
             return {
                 "image_url": "https://example.com/mock_image.png",
@@ -20,7 +20,7 @@ class TestParcoursDesImages:
 
         # On patche la méthode factory car EdenAIClient l'utilise pour tous les appels IA
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model",
+            "app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique",
             mock_call
         )
 
@@ -29,19 +29,19 @@ class TestParcoursDesImages:
         headers = {"Authorization": f"Bearer {login_tokens['student']}"}
 
         # Préparation : récupère l'ID et l'organisme de l'utilisateur élève depuis la base pour créer la session
-        student_user = mongo_access.users_collection.find_one({"email": "test.forme@test.com"})
+        student_user = mongo_access.utilisateurs_collection.find_one({"email": "test.forme@test.com"})
         assert student_user is not None, "Utilisateur de test test.forme@test.com introuvable"
         student_id = student_user["_id"]
         student_org_id = student_user["organism_id"]
 
         # Création d'un groupe de test avec l'élève comme membre
-        group = mongo_access.group_collection.insert_one({
+        group = mongo_access.groupe_collection.insert_one({
             "name": "Test Group Images",
             "organism_id": student_org_id,
             "membres": [str(student_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("group", group.inserted_id)
+        doc_tracker.track("groupe", group.inserted_id)
 
         # Création d'une session avec dall-e-3 dans model_allocation
         now = datetime.now(timezone.utc)

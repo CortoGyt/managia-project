@@ -26,11 +26,11 @@ class TestParcoursDesVideos:
             return DummyModel()
 
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model",
+            "app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique",
             mock_call
         )
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.wait_for_video",
+            "app.connector.eden_client.EdenAIClient.attendre_video",
             mock_wait
         )
         monkeypatch.setattr(
@@ -43,19 +43,19 @@ class TestParcoursDesVideos:
         headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
 
         # Préparation : récupère l'ID et l'organisme de l'utilisateur formateur depuis la base pour créer la session
-        formateur_user = mongo_access.users_collection.find_one({"email": "test.formateur@test.com"})
+        formateur_user = mongo_access.utilisateurs_collection.find_one({"email": "test.formateur@test.com"})
         assert formateur_user is not None, "Utilisateur de test test.formateur@test.com introuvable"
         formateur_id = formateur_user["_id"]
         formateur_org_id = formateur_user["organism_id"]
 
         # Création d'un groupe de test avec le formateur comme membre
-        group = mongo_access.group_collection.insert_one({
+        group = mongo_access.groupe_collection.insert_one({
             "name": "Test Group Videos",
             "organism_id": formateur_org_id,
             "membres": [str(formateur_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("group", group.inserted_id)
+        doc_tracker.track("groupe", group.inserted_id)
 
         # Création d'une session avec amazon-nova-reel-1-0 dans model_allocation
         now = datetime.now(timezone.utc)

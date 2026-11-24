@@ -54,7 +54,7 @@ class TestContratsDesGroupes:
         data = response.json()
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
-        doc_tracker.track("group", data["_id"])
+        doc_tracker.track("groupe", data["_id"])
 
     def test_la_lecture_d_un_groupe_renvoie_un_id_en_chaine(self, authenticated_client, db_group_factory, org_id_str):
         """GET /groups/{group_id} devrait renvoyer un groupe avec un _id en chaîne."""

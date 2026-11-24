@@ -245,7 +245,7 @@ class SessionService(ServiceBase):
         except ValidationException as ve:
             # Convertit ValidationException en HTTPException
             logger.warning(f"Erreur de validation lors de la création de la session : {ve.log_details}")
-            raise ve.to_http_exception()
+            raise ve.vers_exception_http()
         except PyMongoError as tx_error:
             # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
@@ -254,7 +254,7 @@ class SessionService(ServiceBase):
                     return _create_session_logic(None)
                 except ValidationException as ve:
                     logger.warning(f"Erreur de validation lors de la création de la session : {ve.log_details}")
-                    raise ve.to_http_exception()
+                    raise ve.vers_exception_http()
                 except HTTPException:
                     raise
                 except PyMongoError:

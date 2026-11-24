@@ -30,7 +30,7 @@ class ImageService(ServiceBase):
 
     async def create_image(self, model_instance, prompt: str, user_email: str, organism_id: str | None = None):
         # 1. Appelle EdenAI
-        result = await self.eden_client.call_factory_model(model_instance, prompt)
+        result = await self.eden_client.appeler_modele_via_fabrique(model_instance, prompt)
         image_url = result.get("image_url")
 
         # Le coût est inscrit au registre dès la réponse du fournisseur, même si aucune image n'a été renvoyée

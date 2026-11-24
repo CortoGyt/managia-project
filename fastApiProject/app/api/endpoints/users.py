@@ -1,6 +1,6 @@
 
 from app.api.dependencies import get_current_user, require_roles
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.logger import get_logger
 from app.models.users_model import UserCreate, UserDisplay
 from app.services.user_service import UserService
@@ -67,7 +67,7 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
         user = user_service.create_user(user_data)
     except Exception as e:
         # VOLONTAIRE : capture large pour laisser une trace de la tentative avant la relance (raise nu)
-        logger.warning(build_audit_log(
+        logger.warning(construire_trace_audit(
             action=AuditAction.USER_CREATE,
             actor_email=current_user.email,
             target=user_data.email,
@@ -76,7 +76,7 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
             error_reason=str(e),
         ))
         raise
-    logger.info(build_audit_log(
+    logger.info(construire_trace_audit(
         action=AuditAction.USER_CREATE,
         actor_email=current_user.email,
         target=user_data.email,

@@ -20,7 +20,7 @@ class PreferenceCache:
         )
         self.ttl = 600  # 10 minutes
 
-    def get_allowed_models(self, org_id: str) -> list[str] | None:
+    def obtenir_modeles_autorises(self, org_id: str) -> list[str] | None:
         """Récupère depuis le cache. Renvoie None en cas d'échec ou d'erreur."""
         try:
             cached = self.redis_client.get(f"prefs:{org_id}")
@@ -32,7 +32,7 @@ class PreferenceCache:
             logger.error(f"Cache corrompu pour l'organisme {org_id}")
         return None
 
-    def set_allowed_models(self, org_id: str, models: list[str]) -> None:
+    def definir_modeles_autorises(self, org_id: str, models: list[str]) -> None:
         """Enregistre dans le cache avec un TTL. Échoue proprement si Redis est indisponible."""
         try:
             self.redis_client.set(
@@ -44,7 +44,7 @@ class PreferenceCache:
             logger.warning(f"Impossible de mettre en cache les préférences pour l'organisme {org_id}. Poursuite sans cache.")
             # Poursuit quand même, la base sera interrogée la prochaine fois
 
-    def invalidate(self, org_id: str) -> None:
+    def invalider(self, org_id: str) -> None:
         """Invalidation manuelle (pour vider le cache lors des mises à jour de préférences)."""
         try:
             self.redis_client.delete(f"prefs:{org_id}")

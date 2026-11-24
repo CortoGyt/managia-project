@@ -5,7 +5,7 @@ import os
 ROLES_FILEPATH = os.path.join(os.path.dirname(__file__), 'auth_roles.json')
 
 
-def load_roles(filepath: str) -> list:
+def charger_roles(filepath: str) -> list:
     """
     Charge les rôles à partir d'un fichier JSON.
 
@@ -20,7 +20,7 @@ def load_roles(filepath: str) -> list:
         return data.get("roles", [])
 
 
-def get_default_role(filepath: str) -> str:
+def obtenir_role_par_defaut(filepath: str) -> str:
     """
     Récupère le rôle par défaut à partir d'un fichier JSON.
 
@@ -30,7 +30,7 @@ def get_default_role(filepath: str) -> str:
     Returns:
         str: Le rôle par défaut.
     """
-    roles = load_roles(filepath)
+    roles = charger_roles(filepath)
     default_role = "Formé"
     if default_role not in roles:
         raise ValueError(f"Le rôle par défaut '{default_role}' n'est pas défini dans les rôles disponibles.")

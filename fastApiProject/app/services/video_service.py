@@ -56,7 +56,7 @@ class VideoService(ServiceBase):
 		return (now - created_at) <= timedelta(hours=1)
 
 	async def create_pending_video(self, model_instance, prompt: str, user_email: str, organism_id: str | None = None) -> dict[str, Any]:
-		eden_res = await self.edenai_client.call_factory_model(model_instance, prompt)
+		eden_res = await self.edenai_client.appeler_modele_via_fabrique(model_instance, prompt)
 		public_id = eden_res.get("public_id")
 		if not public_id:
 			raise ExternalServiceException("EdenAI", log_details="aucun public_id reçu à la soumission de la vidéo")
@@ -95,7 +95,7 @@ class VideoService(ServiceBase):
 		logger.info(f"!!! tâche en arrière-plan démarrée pour public_id {public_id} !!!")
 		try:
 			target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
-			final_url, final_cost = await self.edenai_client.wait_for_video(public_id, provider)
+			final_url, final_cost = await self.edenai_client.attendre_video(public_id, provider)
 			if final_url:
 				self.crud.update_video_status(target_id, final_url, final_cost, "COMPLETED")
 				logger.info(f"Base de données mise à jour : vidéo prête pour {public_id}")
@@ -156,7 +156,7 @@ class VideoService(ServiceBase):
 
 			# get_video_by_id renvoie l'identifiant sous forme de chaîne ; la mise à jour attend un ObjectId
 			video_id = ObjectId(video["_id"])
-			etat, url, cout = await self.edenai_client.check_video_status(public_id, provider)
+			etat, url, cout = await self.edenai_client.verifier_statut_video(public_id, provider)
 			if etat == "termine":
 				self.crud.update_video_status(video_id, url, cout, "COMPLETED")
 				self._regler_reservation(video_id, public_id, cout, succes=True, organism_id=ligne.get("organism_id"))

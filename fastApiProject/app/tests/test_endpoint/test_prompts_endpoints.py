@@ -44,7 +44,7 @@ class TestEndpointsDesPrompts:
         }
 
         # 1. CRÉATION
-        with patch("app.connector.eden_client.EdenAIClient.call_factory_model", return_value=mock_eden_res):
+        with patch("app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", return_value=mock_eden_res):
             create_resp = client.post(
                 f"/prompts/create_prompt/{model_id}?page=test",
                 data={"user_prompt": "Hello AI"},

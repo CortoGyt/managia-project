@@ -27,7 +27,7 @@ class TestAuditDesGroupes:
     def test_la_creation_d_un_groupe_est_tracee(self, authenticated_client, org_id_str, doc_tracker, journal_audit):
         reponse = authenticated_client.post("/groups/create", json={"name": "Groupe audit création", "organism_id": org_id_str})
         assert reponse.status_code == 201, reponse.text
-        doc_tracker.track("group", reponse.json()["_id"])
+        doc_tracker.track("groupe", reponse.json()["_id"])
 
         assert "[AUDIT] GROUP_CREATE" in journal_audit.text
         assert "Cible : Groupe audit création" in journal_audit.text

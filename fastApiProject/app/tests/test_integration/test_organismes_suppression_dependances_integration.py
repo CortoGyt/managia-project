@@ -18,7 +18,7 @@ class TestSuppressionOrganismeDependances:
         assert "1 utilisateur(s)" in refus.json()["detail"]
         assert mongo_access.organismes_collection.find_one({"_id": org["_id"]}) is not None
 
-        mongo_access.users_collection.delete_one({"_id": forme["_id"]})
+        mongo_access.utilisateurs_collection.delete_one({"_id": forme["_id"]})
 
         succes = client.delete(f"/organismes/{org['_id']}", headers=headers_superadmin)
         assert succes.status_code == 200, succes.text

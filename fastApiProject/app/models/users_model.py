@@ -4,11 +4,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_va
 
 logger = get_logger(__name__)
 
-from app.core.utils import ROLES_FILEPATH, get_default_role, load_roles
-from app.core.validators import validate_password
+from app.core.utils import ROLES_FILEPATH, charger_roles, obtenir_role_par_defaut
+from app.core.validators import valider_mot_de_passe
 
-ROLES = load_roles(ROLES_FILEPATH)
-DEFAULT_ROLE = get_default_role(ROLES_FILEPATH)
+ROLES = charger_roles(ROLES_FILEPATH)
+DEFAULT_ROLE = obtenir_role_par_defaut(ROLES_FILEPATH)
 
 
 class UserBase(BaseModel):
@@ -96,7 +96,7 @@ class UserCreate(UserBase):
         """Valide que le mot de passe respecte les exigences de sécurité"""
         if value is None:
             return value
-        is_valid, error_message = validate_password(value)
+        is_valid, error_message = valider_mot_de_passe(value)
         if not is_valid:
             raise ValueError(error_message)
         return value

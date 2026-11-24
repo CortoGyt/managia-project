@@ -29,8 +29,8 @@ def adresse(nom):
 def donnees_propres(mongo_access):
     def nettoyer():
         mongo_access.consommation_collection.delete_many({"user_email": {"$regex": f"{DOMAINE}$"}})
-        mongo_access.users_collection.delete_many({"email": {"$regex": f"{DOMAINE}$"}})
-        mongo_access.group_collection.delete_many({"name": {"$regex": f"^{PREFIXE_GROUPE}"}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$regex": f"{DOMAINE}$"}})
+        mongo_access.groupe_collection.delete_many({"name": {"$regex": f"^{PREFIXE_GROUPE}"}})
 
     nettoyer()
     yield
@@ -58,13 +58,13 @@ def creer_utilisateur(mongo_access, nom, roles, organisme=ORG):
     document = {"_id": identifiant, "email": adresse(nom), "roles": roles}
     if organisme is not None:
         document["organism_id"] = organisme
-    mongo_access.users_collection.insert_one(document)
+    mongo_access.utilisateurs_collection.insert_one(document)
     return identifiant
 
 
 def creer_groupe(mongo_access, nom, membres, organisme=ORG):
     identifiant = ObjectId()
-    mongo_access.group_collection.insert_one(
+    mongo_access.groupe_collection.insert_one(
         {
             "_id": identifiant,
             "name": f"{PREFIXE_GROUPE}{nom}",
@@ -133,7 +133,7 @@ class TestPerimetre:
         assert adresse("eleve3") not in emails_vus(usage)
 
     def test_union_de_plusieurs_groupes(self, mongo_access, crud, decor):
-        creer_groupe(mongo_access, "c", [decor["formateur"], mongo_access.users_collection.find_one({"email": adresse("eleve3")})["_id"]])
+        creer_groupe(mongo_access, "c", [decor["formateur"], mongo_access.utilisateurs_collection.find_one({"email": adresse("eleve3")})["_id"]])
 
         usage = vue_formateur(crud)
 
@@ -141,7 +141,7 @@ class TestPerimetre:
 
     def test_ecarte_un_admin_membre_du_groupe(self, mongo_access, crud, decor):
         admin = creer_utilisateur(mongo_access, "admin", ["Admin"])
-        mongo_access.group_collection.update_one({"_id": decor["groupe_a"]}, {"$push": {"membres": str(admin)}})
+        mongo_access.groupe_collection.update_one({"_id": decor["groupe_a"]}, {"$push": {"membres": str(admin)}})
         semer(mongo_access, "admin")
 
         usage = vue_formateur(crud)
@@ -150,7 +150,7 @@ class TestPerimetre:
 
     def test_ecarte_un_membre_d_un_autre_organisme(self, mongo_access, crud, decor):
         etranger = creer_utilisateur(mongo_access, "etranger", ["Formé"], organisme=AUTRE_ORG)
-        mongo_access.group_collection.update_one({"_id": decor["groupe_a"]}, {"$push": {"membres": str(etranger)}})
+        mongo_access.groupe_collection.update_one({"_id": decor["groupe_a"]}, {"$push": {"membres": str(etranger)}})
         semer(mongo_access, "etranger")
 
         usage = vue_formateur(crud)

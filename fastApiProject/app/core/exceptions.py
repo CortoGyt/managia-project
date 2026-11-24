@@ -33,7 +33,7 @@ class AppException(Exception):
         self.log_details = log_details or message
         super().__init__(self.log_details)
 
-    def to_http_exception(self) -> HTTPException:
+    def vers_exception_http(self) -> HTTPException:
         """Convertit en HTTPException FastAPI avec un detail nettoyé."""
         return HTTPException(
             status_code=self.status_code,

@@ -6,8 +6,8 @@ from app.crud.base_crud import BaseCRUD
 class ModelCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
-        self.db = self.mongo_access.get_db_access()
-        self.collection = self.mongo_access.models_config_collection
+        self.db = self.mongo_access.obtenir_acces_bdd()
+        self.collection = self.mongo_access.modeles_config_collection
 
     def create_model_config(self, config_data: dict):
         config_data["created_at"] = datetime.now(timezone.utc).isoformat()

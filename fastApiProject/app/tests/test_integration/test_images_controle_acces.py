@@ -19,7 +19,7 @@ import sys
 from datetime import datetime, timezone
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.tests.conftest import ID_ORG_TEST
 from bson import ObjectId
 
@@ -77,10 +77,10 @@ def setup_multi_org_images(mongo_access, doc_tracker):
         # 2. Création des utilisateurs pour ORG_A
         admin_a_id = ObjectId()
         admin_a_email = "test.admin.a.image@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": admin_a_id,
             "email": admin_a_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -90,15 +90,15 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-ADMIN-A-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", admin_a_id)
+        doc_tracker.track("utilisateurs", admin_a_id)
         created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
 
         formateur_a_id = ObjectId()
         formateur_a_email = "test.formateur.a.image@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": formateur_a_id,
             "email": formateur_a_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -108,15 +108,15 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-FORM-A-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", formateur_a_id)
+        doc_tracker.track("utilisateurs", formateur_a_id)
         created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
 
         forme_a_id = ObjectId()
         forme_a_email = "test.forme.a.image@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": forme_a_id,
             "email": forme_a_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -126,16 +126,16 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-STUD-A-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", forme_a_id)
+        doc_tracker.track("utilisateurs", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
         # 3. Création des utilisateurs pour ORG_B
         admin_b_id = ObjectId()
         admin_b_email = "test.admin.b.image@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": admin_b_id,
             "email": admin_b_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -145,15 +145,15 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-ADMIN-B-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", admin_b_id)
+        doc_tracker.track("utilisateurs", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
         formateur_b_id = ObjectId()
         formateur_b_email = "test.formateur.b.image@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": formateur_b_id,
             "email": formateur_b_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -163,15 +163,15 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-FORM-B-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", formateur_b_id)
+        doc_tracker.track("utilisateurs", formateur_b_id)
         created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
 
         forme_b_id = ObjectId()
         forme_b_email = "test.forme.b.image@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": forme_b_id,
             "email": forme_b_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -181,7 +181,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-STUD-B-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", forme_b_id)
+        doc_tracker.track("utilisateurs", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
         # 4. Création des images pour ORG_A (3 images de 3 utilisateurs différents)

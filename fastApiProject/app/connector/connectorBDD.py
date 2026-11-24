@@ -6,7 +6,7 @@ from urllib.parse import quote_plus
 
 from app.core.config import settings
 from app.core.logger import get_logger
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from pymongo import MongoClient
 from pymongo.collation import Collation
 from pymongo.collection import Collection
@@ -131,7 +131,7 @@ class MongoAccess:
 
     # --- Propriétés : standardisées en '_collection' ---
     @property
-    def users_collection(self) -> Collection: return self.db["users_db"]
+    def utilisateurs_collection(self) -> Collection: return self.db["users_db"]
     @property
     def sessions_collection(self) -> Collection: return self.db["sessions_db"]
     @property
@@ -145,7 +145,7 @@ class MongoAccess:
     @property
     def organismes_collection(self) -> Collection: return self.db["organismes_db"]
     @property
-    def models_config_collection(self) -> Collection: return self.db["models_config_db"]
+    def modeles_config_collection(self) -> Collection: return self.db["models_config_db"]
     @property
     def reglages_collection(self) -> Collection: return self.db["reglages_db"]
     @property
@@ -157,11 +157,11 @@ class MongoAccess:
     @property
     def consommation_collection(self) -> Collection: return self.db["consommation_db"]
     @property
-    def group_collection(self) -> Collection: return self.db["group_db"]
+    def groupe_collection(self) -> Collection: return self.db["group_db"]
     @property
     def session_templates_collection(self) -> Collection: return self.db["session_templates_db"]
     @property
-    def counters_collection(self) -> Collection: return self.db["counters_db"]
+    def compteurs_collection(self) -> Collection: return self.db["counters_db"]
 
     # --- Pont de compatibilité (legacy) ---
     def __getattr__(self, name):
@@ -170,11 +170,11 @@ class MongoAccess:
             return self.db[name]
         raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 
-    def get_db_access(self):
+    def obtenir_acces_bdd(self):
         """Méthode héritée pour la compatibilité avec ModelCRUD."""
         return self.db
 
-    def initialize_db(self):
+    def initialiser_bdd(self):
         """Initialisation systématique : collection -> amorçage -> index.
 
         Réessaie en cas de NotPrimaryError pour gérer les délais d'élection du replica set.
@@ -199,7 +199,7 @@ class MongoAccess:
                 # Capture ciblée : les erreurs de timing du replica set sont des sous-classes de PyMongoError
                 if isinstance(e, NotPrimaryError) and attempt < max_retries:
                     logger.debug(
-                        f"NotPrimaryError pendant initialize_db (tentative {attempt}/{max_retries}). "
+                        f"NotPrimaryError pendant initialiser_bdd (tentative {attempt}/{max_retries}). "
                         f"Nouvelle tentative dans {retry_delay}s..."
                     )
                     time.sleep(retry_delay)
@@ -215,20 +215,20 @@ class MongoAccess:
         for col_name in required:
             if col_name not in existing:
                 if col_name == "users_db":
-                    self.create_superadmin()
+                    self.creer_superadmin()
                 elif col_name in seed_map:
-                    self._load_seed(col_name, seed_map[col_name])
+                    self._charger_donnees_initiales(col_name, seed_map[col_name])
                 else:
                     self.db.create_collection(col_name)
 
         # Si les collections amorcées existent mais sont vides, les ré-amorce.
         for col_name, seed_file in seed_map.items():
             if col_name in self.db.list_collection_names() and self.db[col_name].count_documents({}) == 0:
-                self._load_seed(col_name, seed_file)
+                self._charger_donnees_initiales(col_name, seed_file)
 
-        self.create_indexes()
+        self.creer_index()
 
-    def _load_seed(self, col_name, filename):
+    def _charger_donnees_initiales(self, col_name, filename):
         path = os.path.join(os.path.dirname(__file__), filename)
         if os.path.exists(path):
             try:
@@ -246,22 +246,22 @@ class MongoAccess:
             except (PyMongoError, ValueError, TypeError, KeyError) as e:
                 logger.error(f"Erreur d'amorçage pour {col_name} : {e}")
 
-    def create_superadmin(self):
+    def creer_superadmin(self):
         email, pwd = settings.SUPERADMIN_EMAIL, settings.SUPERADMIN_PASSWORD
-        if email and pwd and not self.users_collection.find_one({"email": email}):
-            self.users_collection.insert_one({
+        if email and pwd and not self.utilisateurs_collection.find_one({"email": email}):
+            self.utilisateurs_collection.insert_one({
                 "email": email,
-                "hashed_password": hash_password(pwd),
+                "hashed_password": hacher_mot_de_passe(pwd),
                 "roles": ["SuperAdmin"],
                 "is_active": True,
                 "is_configured": True
             })
             logger.info(f"Superadmin {email} créé.")
 
-    def create_indexes(self):
+    def creer_index(self):
         indexes = [
-            (self.users_collection, "email", {"unique": True, "sparse": True}),
-            (self.users_collection, "matricule", {"unique": True, "sparse": True}),
+            (self.utilisateurs_collection, "email", {"unique": True, "sparse": True}),
+            (self.utilisateurs_collection, "matricule", {"unique": True, "sparse": True}),
             (self.prompt_collection, [("user_email", 1), ("created_at", -1)], {}),
             (self.organismes_collection, "org_code", {"unique": True, "name": "unique_org_code"}),
             (self.preference_collection, [("organism_id", 1)], {"unique": True}),
@@ -275,13 +275,13 @@ class MongoAccess:
             (self.video_collection, [("user_email", 1), ("created_at", -1)], {}),
             (self.sessions_collection, [("start_time", 1), ("end_time", 1)], {}),
             # Même règle que GroupService._verifier_nom_disponible : un nom par organisme, sans tenir compte de la casse
-            (self.group_collection, [("organism_id", 1), ("name", 1)], {"unique": True, "collation": Collation(locale="fr", strength=2)}),
+            (self.groupe_collection, [("organism_id", 1), ("name", 1)], {"unique": True, "collation": Collation(locale="fr", strength=2)}),
             # Filtres de chaque liste et du résolveur de droits (visibilité des groupes, des sessions, des utilisateurs)
-            (self.group_collection, [("membres", 1)], {}),
+            (self.groupe_collection, [("membres", 1)], {}),
             (self.sessions_collection, [("formateur_id", 1)], {}),
             (self.sessions_collection, [("organization_id", 1)], {}),
             (self.sessions_collection, [("group_id", 1)], {}),
-            (self.users_collection, [("organism_id", 1)], {}),
+            (self.utilisateurs_collection, [("organism_id", 1)], {}),
         ]
         echecs = 0
         for collection, cles, options in indexes:

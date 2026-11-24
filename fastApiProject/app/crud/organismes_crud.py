@@ -115,10 +115,10 @@ class OrganismeCRUD(BaseCRUD):
         except InvalidId:
             pass
 
-        utilisateurs = self.mongo_access.users_collection.count_documents(
+        utilisateurs = self.mongo_access.utilisateurs_collection.count_documents(
             {"organism_id": {"$in": identifiants}, "roles": {"$ne": "Admin"}}
         )
-        groupes = self.mongo_access.group_collection.count_documents({"organism_id": {"$in": identifiants}})
+        groupes = self.mongo_access.groupe_collection.count_documents({"organism_id": {"$in": identifiants}})
         sessions = self.mongo_access.sessions_collection.count_documents({"organization_id": {"$in": identifiants}})
         return {"utilisateurs": utilisateurs, "groupes": groupes, "sessions": sessions}
 

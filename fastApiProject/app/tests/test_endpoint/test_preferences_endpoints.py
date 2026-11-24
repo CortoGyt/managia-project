@@ -76,7 +76,7 @@ class TestEndpointsDesPreferences:
         assert data["allowed_models"] == new_models
 
         # Vérifie que le cache a bien été invalidé
-        cache_result = cache.get_allowed_models(test_org_id)
+        cache_result = cache.obtenir_modeles_autorises(test_org_id)
         assert cache_result is None
 
         # Nettoyage

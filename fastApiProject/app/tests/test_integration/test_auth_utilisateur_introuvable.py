@@ -26,7 +26,7 @@ class TestUtilisateurIntrouvable:
         utilisateur = db_user_factory(password="MotDePasseTest123!")  # pragma: allowlist secret
         _connecter(client, utilisateur)
 
-        mongo_access.users_collection.delete_one({"_id": utilisateur["_id"]})
+        mongo_access.utilisateurs_collection.delete_one({"_id": utilisateur["_id"]})
 
         reponse = client.get("/auth/protected-route")
         assert reponse.status_code == 401, reponse.text
@@ -36,7 +36,7 @@ class TestUtilisateurIntrouvable:
         _connecter(client, utilisateur)
 
         nouvel_email = f"renomme.{uuid4().hex[:8]}@test.com"
-        mongo_access.users_collection.update_one({"_id": utilisateur["_id"]}, {"$set": {"email": nouvel_email}})
+        mongo_access.utilisateurs_collection.update_one({"_id": utilisateur["_id"]}, {"$set": {"email": nouvel_email}})
 
         reponse = client.get("/auth/protected-route")
         assert reponse.status_code == 401, reponse.text

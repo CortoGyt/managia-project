@@ -38,7 +38,7 @@ class TestAllocationDeModelesDesSessions:
         formateur_id = str(formateur_user["_id"]) if formateur_user else "test-formateur-id"
 
         # Récupère les modèles disponibles (véritables modèles de la base de données)
-        available_models = list(mongo_access.models_config_collection.find({}).limit(2))
+        available_models = list(mongo_access.modeles_config_collection.find({}).limit(2))
 
         assert available_models, "Aucun modèle disponible en base pour ce test"
 

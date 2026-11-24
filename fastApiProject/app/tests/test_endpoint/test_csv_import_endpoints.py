@@ -48,15 +48,15 @@ class TestEndpointsImportCsv:
 
         # Création d'un formateur pour satisfaire la validation
         formateur_email = "jean@test.com"
-        mongo_access.users_collection.delete_one({"email": formateur_email})
-        result = mongo_access.users_collection.insert_one({
+        mongo_access.utilisateurs_collection.delete_one({"email": formateur_email})
+        result = mongo_access.utilisateurs_collection.insert_one({
             "email": formateur_email,
             "nom": "DUPONT",
             "prenom": "Jean",
             "roles": ["Formateur"],
             "is_active": True,
         })
-        doc_tracker.track("users", result.inserted_id)
+        doc_tracker.track("utilisateurs", result.inserted_id)
 
         messy_csv = (
             "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"

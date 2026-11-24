@@ -1,7 +1,7 @@
 """Tests d'intégration pour l'assignation d'administrateur lors de la création d'un organisme."""
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.admin_assignment_model import AdminAssignmentCreate
 from app.models.users_model import UserCreate
@@ -20,14 +20,14 @@ class TestIntegrationDeLAssignationDAdmin:
             email="integration.admin@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created = users_crud.create_user(admin_user)
         admin_id = str(created["_id"])
-        doc_tracker.track("users", admin_id)
+        doc_tracker.track("utilisateurs", admin_id)
         return admin_id
 
     def test_creer_un_organisme_en_liant_un_admin_existant(self, admin_user, doc_tracker):
@@ -75,7 +75,7 @@ class TestIntegrationDeLAssignationDAdmin:
 
         result = organisme_service._create_and_link_new_admin(org_id, admin_data)
         new_admin_id = result["admin_ids"][0]
-        doc_tracker.track("users", new_admin_id)
+        doc_tracker.track("utilisateurs", new_admin_id)
 
         assert len(result["admin_ids"]) == 1
         assert result["primary_admin_id"] == new_admin_id

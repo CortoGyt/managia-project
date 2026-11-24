@@ -97,7 +97,7 @@ class RotationParDate(logging.handlers.TimedRotatingFileHandler):
 _gestionnaire_fichier: RotationParDate | None = None
 
 
-def _get_gestionnaire_fichier() -> RotationParDate:
+def _obtenir_gestionnaire_fichier() -> RotationParDate:
     global _gestionnaire_fichier
     if _gestionnaire_fichier is None:
         os.makedirs(LOGS_DIR, exist_ok=True)
@@ -142,7 +142,7 @@ def get_logger(name: str) -> logging.Logger:
     # Gestionnaire de fichier (format JSON)
     logger.addHandler(console_handler)
     try:
-        logger.addHandler(_get_gestionnaire_fichier())
+        logger.addHandler(_obtenir_gestionnaire_fichier())
     except OSError as e:
         logger.warning("File logging disabled (%s), stdout only", e)
 

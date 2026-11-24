@@ -3,7 +3,7 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.organismes_model import OrganismeCreate
 from app.models.users_model import UserCreate
@@ -26,14 +26,14 @@ class TestAnnulationCreationOrganisme:
                 email="test.annulation.creation@test.com",
                 password="TestTest123",  # pragma: allowlist secret
                 roles=["Admin"],
-                hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+                hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
                 is_active=True,
                 nom="Test",
                 prenom="Annulation",
             )
         )
         admin_id = str(cree["_id"])
-        doc_tracker.track("users", admin_id)
+        doc_tracker.track("utilisateurs", admin_id)
         return admin_id
 
     @pytest.mark.asyncio

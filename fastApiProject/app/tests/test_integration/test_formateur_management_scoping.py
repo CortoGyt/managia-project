@@ -106,7 +106,7 @@ class TestPerimetreDeGestionDuFormateur:
             # Filet de sécurité : si jamais la création passait, la nettoyer quand même.
             created_id = response.json().get("id") or response.json().get("_id")
             if created_id:
-                doc_tracker.track("users", created_id)
+                doc_tracker.track("utilisateurs", created_id)
 
     def test_formateur_peut_creer_un_utilisateur_dans_son_organisme(
         self, client, db_user_factory, db_organisme_factory, doc_tracker
@@ -131,4 +131,4 @@ class TestPerimetreDeGestionDuFormateur:
         assert response.status_code in (200, 201), response.text
         created_id = response.json().get("id") or response.json().get("_id")
         if created_id:
-            doc_tracker.track("users", created_id)
+            doc_tracker.track("utilisateurs", created_id)

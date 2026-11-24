@@ -38,8 +38,8 @@ def _preparer_organisme_et_formateur(mongo_access, doc_tracker, org_code, format
         "matricule": f"{org_code}-F-001",
         "created_at": datetime.now(timezone.utc),
     }
-    res_user = mongo_access.users_collection.insert_one(formateur)
-    doc_tracker.track("users", res_user.inserted_id)
+    res_user = mongo_access.utilisateurs_collection.insert_one(formateur)
+    doc_tracker.track("utilisateurs", res_user.inserted_id)
     return res_org.inserted_id
 
 
@@ -64,13 +64,13 @@ def _importer(client, headers, groupe, formateur_email, eleves):
 
 def _suivre_formes(mongo_access, doc_tracker, emails):
     for email in emails:
-        doc = mongo_access.users_collection.find_one({"email": email})
+        doc = mongo_access.utilisateurs_collection.find_one({"email": email})
         if doc:
-            doc_tracker.track("users", doc["_id"])
+            doc_tracker.track("utilisateurs", doc["_id"])
     groupes = mongo_access.group_db.find({})
     for groupe in groupes:
         if str(groupe.get("name", "")).startswith("ACTCSV"):
-            doc_tracker.track("group", groupe["_id"])
+            doc_tracker.track("groupe", groupe["_id"])
 
 
 class TestLiensDActivationDeLImportCsv:
@@ -80,7 +80,7 @@ class TestLiensDActivationDeLImportCsv:
         monkeypatch.delenv("MAIL_ENABLED", raising=False)
         formateur_email = "formateur.actcsv1@example.com"
         emails = ["eleve1.actcsv1@example.com", "eleve2.actcsv1@example.com"]
-        mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, *emails]}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, *emails]}})
         _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV1", formateur_email)
 
         resultat = _importer(
@@ -110,10 +110,10 @@ class TestLiensDActivationDeLImportCsv:
         formateur_email = "formateur.actcsv2@example.com"
         existant = "existant.actcsv2@example.com"
         nouveau = "nouveau.actcsv2@example.com"
-        mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, existant, nouveau]}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, existant, nouveau]}})
         org_id = _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV2", formateur_email)
 
-        res_existant = mongo_access.users_collection.insert_one({
+        res_existant = mongo_access.utilisateurs_collection.insert_one({
             "email": existant,
             "nom": "EXISTANT",
             "prenom": "Deja",
@@ -123,7 +123,7 @@ class TestLiensDActivationDeLImportCsv:
             "matricule": "ACTCSV2-E-001",
             "created_at": datetime.now(timezone.utc),
         })
-        doc_tracker.track("users", res_existant.inserted_id)
+        doc_tracker.track("utilisateurs", res_existant.inserted_id)
 
         resultat = _importer(
             client,
@@ -148,7 +148,7 @@ class TestLiensDActivationDeLImportCsv:
         monkeypatch.setattr(DryRunMailer, "send_email", lambda self, **kwargs: {})
         formateur_email = "formateur.actcsv3@example.com"
         eleve = "eleve.actcsv3@example.com"
-        mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
         _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV3", formateur_email)
 
         resultat = _importer(
@@ -175,7 +175,7 @@ class TestLiensDActivationDeLImportCsv:
         monkeypatch.setattr(DryRunMailer, "send_email", echec)
         formateur_email = "formateur.actcsv4@example.com"
         eleve = "eleve.actcsv4@example.com"
-        mongo_access.users_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [formateur_email, eleve]}})
         _preparer_organisme_et_formateur(mongo_access, doc_tracker, "ACTCSV4", formateur_email)
 
         resultat = _importer(

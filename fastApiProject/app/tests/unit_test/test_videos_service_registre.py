@@ -34,15 +34,15 @@ class FournisseurFactice:
         self.attente = ("https://example.com/v.mp4", 0.42)
         self.suivi = ("en_cours", None, 0.0)
 
-    async def call_factory_model(self, modele, prompt):
+    async def appeler_modele_via_fabrique(self, modele, prompt):
         return self.soumission
 
-    async def wait_for_video(self, public_id, provider):
+    async def attendre_video(self, public_id, provider):
         if isinstance(self.attente, Exception):
             raise self.attente
         return self.attente
 
-    async def check_video_status(self, public_id, provider):
+    async def verifier_statut_video(self, public_id, provider):
         return self.suivi
 
 

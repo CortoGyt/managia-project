@@ -151,7 +151,7 @@ class TestEmissionIntegration:
 
         On travaille sur une année fictive (2998) dont le compteur n'existe pas, et on le
         supprime avant et après : aucun compteur réel n'est touché."""
-        compteurs = decor.mongo_access.counters_collection
+        compteurs = decor.mongo_access.compteurs_collection
         cles = ["facture-2998", "facture-2999"]
         monkeypatch.setattr(
             "app.services.facture_service.now_paris",
@@ -247,9 +247,9 @@ class TestEmissionIntegration:
 class TestIndexUniqueSurLeNumero:
 
     def test_deux_factures_ne_peuvent_pas_avoir_le_meme_numero(self, mongo_access, doc_tracker):
-        # Les index sont créés par create_indexes() au démarrage d'une session de tests complète :
+        # Les index sont créés par creer_index() au démarrage d'une session de tests complète :
         # lancé seul, ce fichier ne passerait pas par là. On les (re)crée, l'opération est idempotente.
-        mongo_access.create_indexes()
+        mongo_access.creer_index()
         collection = mongo_access.facture_collection
         numero = f"F-2999-{uuid.uuid4().int % 9000 + 1000}"
         try:
@@ -262,7 +262,7 @@ class TestIndexUniqueSurLeNumero:
             collection.delete_many({"numero": numero})
 
     def test_plusieurs_brouillons_sans_numero_peuvent_coexister(self, mongo_access, doc_tracker):
-        mongo_access.create_indexes()
+        mongo_access.creer_index()
         collection = mongo_access.facture_collection
         premier = collection.insert_one({"numero": None, "statut": "brouillon", "marqueur": "test-index"})
         deuxieme = collection.insert_one({"numero": None, "statut": "brouillon", "marqueur": "test-index"})

@@ -1,13 +1,13 @@
 from app.core.audit import AuditAction, tracer_audit
-from app.core.error_handler import log_security_event
+from app.core.error_handler import journaliser_evenement_securite
 from app.core.exceptions import AuthenticationException, AuthorizationException
 from app.core.logger import get_logger
 from app.core.security import (
     empreinte_mot_de_passe,
-    hash_password,
-    verify_sessions_token,
+    hacher_mot_de_passe,
+    verifier_token_session,
 )
-from app.core.validators import validate_password
+from app.core.validators import valider_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserInDB
 from app.services.base import ServiceBase
@@ -35,7 +35,7 @@ class AuthService(ServiceBase):
         user = self.crud.authenticate_user(username, password)
 
         if not user:
-            log_security_event("failed_login", username, reason="invalid_credentials")
+            journaliser_evenement_securite("failed_login", username, reason="invalid_credentials")
             raise AuthenticationException(
                 message="Email ou mot de passe invalide",
                 log_details=f"Échec de connexion pour l'utilisateur : {username}"
@@ -46,14 +46,14 @@ class AuthService(ServiceBase):
         is_active = user.is_active if hasattr(user, "is_active") else user.get("is_active", True)
 
         if not is_configured:
-            log_security_event("login_blocked", user_email, reason="account_not_configured")
+            journaliser_evenement_securite("login_blocked", user_email, reason="account_not_configured")
             raise AuthenticationException(
                 message="La configuration de votre compte n'est pas terminée. Veuillez vérifier votre email.",
                 log_details=f"Connexion bloquée pour un compte non configuré : {user_email}"
             )
 
         if not is_active:
-            log_security_event("login_blocked", user_email, reason="account_disabled")
+            journaliser_evenement_securite("login_blocked", user_email, reason="account_disabled")
             raise AuthorizationException(
                 message="Votre compte a été désactivé.",
                 log_details=f"Connexion bloquée pour un compte désactivé : {user_email}"
@@ -82,7 +82,7 @@ class AuthService(ServiceBase):
         """
         # Valide D'ABORD que le mot de passe respecte les exigences de sécurité (avant la validation du jeton)
         # Ainsi, l'utilisateur reçoit immédiatement le retour d'erreur sur le mot de passe
-        is_valid, error_message = validate_password(password)
+        is_valid, error_message = valider_mot_de_passe(password)
         if not is_valid:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -90,7 +90,7 @@ class AuthService(ServiceBase):
             )
 
         try:
-            token_data = verify_sessions_token(token)
+            token_data = verifier_token_session(token)
             email = token_data["sub"]
         except (ValueError, KeyError, HTTPException):
             raise HTTPException(
@@ -112,7 +112,7 @@ class AuthService(ServiceBase):
 
         is_first_activation = user.get("hashed_password") == "PENDING"  # pragma: allowlist secret
 
-        update_fields = {"hashed_password": hash_password(password)}
+        update_fields = {"hashed_password": hacher_mot_de_passe(password)}
         if is_first_activation:
             update_fields["is_configured"] = True
             update_fields["is_active"] = True

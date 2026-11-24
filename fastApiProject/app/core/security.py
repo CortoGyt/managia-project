@@ -13,7 +13,7 @@ credentials = HTTPException(
     )
 
 
-def hash_password(password):
+def hacher_mot_de_passe(password):
     """
     Hash le mot de passe avec bcrypt.
 
@@ -26,7 +26,7 @@ def hash_password(password):
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
-def verify_password(password, hashed_password):
+def verifier_mot_de_passe(password, hashed_password):
     """
     Vérifie si le mot de passe correspond au mot de passe hashé.
 
@@ -55,7 +55,7 @@ def empreinte_mot_de_passe(hashed_password: str) -> str:
     return hashlib.sha256(hashed_password.encode("utf-8")).hexdigest()[:16]
 
 
-def verify_sessions_token(token: str) -> dict:
+def verifier_token_session(token: str) -> dict:
     """
     Vérifie le token de session (lien d'activation ou de réinitialisation) et retourne son contenu.
 

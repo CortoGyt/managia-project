@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import pytest
 from app.api.dependencies import validate_model_rights
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.models.users_model import UserDisplay
 from bson import ObjectId
 from fastapi import HTTPException, status
@@ -179,7 +179,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         # Préparation : création de l'utilisateur de test (Formé)
         forme_user = {
             "email": unique_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
             "organism_id": org_id,
             "prenom": "Test",
@@ -189,9 +189,9 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "matricule": "TEST-BLOCK-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.users_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
 
         # Création du groupe de test avec le Formé comme membre
         group_doc = {
@@ -200,9 +200,9 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "membres": [str(user_id)],
             "created_at": datetime.now(timezone.utc)
         }
-        group_result = mongo_access.group_collection.insert_one(group_doc)
+        group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("group", group_id)
+        doc_tracker.track("groupe", group_id)
 
         # Création de la session avec le modèle A uniquement (pas le modèle B)
         now = datetime.now(timezone.utc)
@@ -229,7 +229,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         token = login_resp.json()["access_token"]
 
         # Simule le client EdenAI pour vérifier s'il est appelé
-        with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # Demande le modèle B (hors allocation de session)
@@ -260,7 +260,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 
         forme_user = {
             "email": "forme.allowed@test.com",
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
             "organism_id": org_id,
             "prenom": "Test",
@@ -270,9 +270,9 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "matricule": "TEST-ALLOW-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.users_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Allow",
@@ -280,9 +280,9 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "membres": [str(user_id)],
             "created_at": datetime.now(timezone.utc)
         }
-        group_result = mongo_access.group_collection.insert_one(group_doc)
+        group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("group", group_id)
+        doc_tracker.track("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -307,7 +307,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # Demande le modèle A (qui EST dans l'allocation)
@@ -338,7 +338,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 
         admin_user = {
             "email": unique_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["SuperAdmin"],
             "organism_id": org_id,
             "prenom": "Super",
@@ -348,8 +348,8 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "matricule": "TEST-ADMIN-BYPASS",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.users_collection.insert_one(admin_user)
-        doc_tracker.track("users", user_result.inserted_id)
+        user_result = mongo_access.utilisateurs_collection.insert_one(admin_user)
+        doc_tracker.track("utilisateurs", user_result.inserted_id)
 
         # Garantit que l'organisme a des préférences avec des modèles autorisés (requis pour le contrôle au niveau organisme)
         # Même si le SuperAdmin contourne les contrôles au niveau utilisateur, le contrôle au niveau organisme s'applique toujours
@@ -375,7 +375,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # Le SuperAdmin demande un modèle (n'importe lequel de la liste autorisée de l'organisme)
@@ -408,7 +408,7 @@ class TestDroitsSurLEndpointDeComparaison:
 
         forme_user = {
             "email": unique_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
             "organism_id": org_id,
             "prenom": "Test",
@@ -418,9 +418,9 @@ class TestDroitsSurLEndpointDeComparaison:
             "matricule": "TEST-CMP1-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.users_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Compare1",
@@ -428,9 +428,9 @@ class TestDroitsSurLEndpointDeComparaison:
             "membres": [str(user_id)],
             "created_at": datetime.now(timezone.utc)
         }
-        group_result = mongo_access.group_collection.insert_one(group_doc)
+        group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("group", group_id)
+        doc_tracker.track("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -455,7 +455,7 @@ class TestDroitsSurLEndpointDeComparaison:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             response = client.post(
@@ -476,7 +476,7 @@ class TestDroitsSurLEndpointDeComparaison:
 
         forme_user = {
             "email": unique_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "roles": ["Formé"],
             "organism_id": org_id,
             "prenom": "Test",
@@ -486,9 +486,9 @@ class TestDroitsSurLEndpointDeComparaison:
             "matricule": "TEST-CMP2-001",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.users_collection.insert_one(forme_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Compare2",
@@ -496,9 +496,9 @@ class TestDroitsSurLEndpointDeComparaison:
             "membres": [str(user_id)],
             "created_at": datetime.now(timezone.utc)
         }
-        group_result = mongo_access.group_collection.insert_one(group_doc)
+        group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("group", group_id)
+        doc_tracker.track("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -523,7 +523,7 @@ class TestDroitsSurLEndpointDeComparaison:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.call_factory_model') as mock_call:
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
             mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             response = client.post(

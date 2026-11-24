@@ -34,7 +34,10 @@ from app.api.endpoints.video import video_service
 from app.api.middleware import PreferenceMiddleware
 from app.connector.connectorBDD import MongoAccess
 from app.core.config import settings
-from app.core.error_handler import app_exception_handler, validation_exception_handler
+from app.core.error_handler import (
+    gestionnaire_exception_application,
+    gestionnaire_exception_validation,
+)
 from app.core.exceptions import AppException
 from app.core.logger import get_logger, request_id_var
 from app.crud.model_crud import ModelCRUD
@@ -93,8 +96,8 @@ app.add_exception_handler(RateLimitExceeded, lambda request, exc: JSONResponse(
 ))
 
 # --- Gestionnaires d'exceptions globaux pour une gestion d'erreurs cohérente ---
-app.add_exception_handler(AppException, app_exception_handler)
-app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(AppException, gestionnaire_exception_application)
+app.add_exception_handler(RequestValidationError, gestionnaire_exception_validation)
 
 # --- Middleware d'identifiant de requête ---
 @app.middleware("http")
@@ -108,7 +111,7 @@ async def request_id_middleware(request: Request, call_next):
 
 # Initialisation de MongoDB
 mongo_access = MongoAccess()
-mongo_access.initialize_db()
+mongo_access.initialiser_bdd()
 
 # --- Configuration CORS (support des cookies HttpOnly) ---
 # ✓ allow_credentials=True est REQUIS pour que les cookies HttpOnly fonctionnent entre origines

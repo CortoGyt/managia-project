@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 
-from app.core.validators import validate_password
+from app.core.validators import valider_mot_de_passe
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
@@ -33,7 +33,7 @@ class AdminAssignmentCreate(BaseModel):
         """Valide que le mot de passe respecte les exigences de sécurité."""
         if not self.password:
             return
-        is_valid, error_message = validate_password(self.password)
+        is_valid, error_message = valider_mot_de_passe(self.password)
         if not is_valid:
             raise ValueError(error_message)
 

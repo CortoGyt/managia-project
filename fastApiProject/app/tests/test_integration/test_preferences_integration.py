@@ -48,8 +48,8 @@ class TestIntegrationDesPreferences:
             # 1. Définition de la préférence initiale
             mock_redis.setex = MagicMock()
             mock_redis.get = MagicMock(return_value=b'["mistral"]')
-            cache.set_allowed_models(test_org_id, ["mistral"])
-            assert cache.get_allowed_models(test_org_id) == ["mistral"]
+            cache.definir_modeles_autorises(test_org_id, ["mistral"])
+            assert cache.obtenir_modeles_autorises(test_org_id) == ["mistral"]
 
             # 2. Mise à jour de la préférence via l'API (invalide le cache)
             mock_redis.delete = MagicMock()
@@ -62,7 +62,7 @@ class TestIntegrationDesPreferences:
 
             # 3. Vérifie que le cache a bien été invalidé (le mock renvoie None)
             mock_redis.get = MagicMock(return_value=None)
-            assert cache.get_allowed_models(test_org_id) is None
+            assert cache.obtenir_modeles_autorises(test_org_id) is None
 
         # Nettoyage
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})

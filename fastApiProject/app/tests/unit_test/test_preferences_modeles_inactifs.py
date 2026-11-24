@@ -18,13 +18,13 @@ def modeles(mongo_access):
     """Deux modèles actifs dans la base de test, supprimés après le test."""
     suffixe = uuid.uuid4().hex[:8]
     ids = [f"modele-a-{suffixe}", f"modele-b-{suffixe}"]
-    mongo_access.models_config_collection.insert_many([{"model_id": i, "is_active": True} for i in ids])
+    mongo_access.modeles_config_collection.insert_many([{"model_id": i, "is_active": True} for i in ids])
     yield ids
-    mongo_access.models_config_collection.delete_many({"model_id": {"$in": ids}})
+    mongo_access.modeles_config_collection.delete_many({"model_id": {"$in": ids}})
 
 
 def _desactiver(mongo_access, model_id):
-    mongo_access.models_config_collection.update_one({"model_id": model_id}, {"$set": {"is_active": False}})
+    mongo_access.modeles_config_collection.update_one({"model_id": model_id}, {"$set": {"is_active": False}})
 
 
 @pytest.mark.preferences

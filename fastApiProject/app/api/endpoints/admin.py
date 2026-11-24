@@ -8,7 +8,7 @@ Comprend :
 
 
 from app.api.dependencies import require_roles
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.exceptions import AppException, ValidationException
 from app.core.logger import get_logger
 from app.models.model_model import ModelToggleRequest
@@ -88,7 +88,7 @@ async def toggle_model(
         )
 
         # Journal d'audit pour la bascule de modèle
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ADMIN_MODEL_TOGGLE,
             actor_email=current_user.email,
             target=model_id,
@@ -99,7 +99,7 @@ async def toggle_model(
         return result
 
     except ValidationException as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ADMIN_MODEL_TOGGLE,
             actor_email=current_user.email,
             target=model_id,
@@ -114,7 +114,7 @@ async def toggle_model(
             detail=e.message
         )
     except AppException as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.ADMIN_MODEL_TOGGLE,
             actor_email=current_user.email,
             target=model_id,

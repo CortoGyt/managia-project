@@ -24,7 +24,7 @@ def eden_texte(monkeypatch):
     async def faux_post(*args, **kwargs):
         return reponse
 
-    monkeypatch.setattr("app.connector.eden_client.edenai_post_with_retry", faux_post)
+    monkeypatch.setattr("app.connector.eden_client.envoyer_edenai_avec_reessai", faux_post)
 
 
 def suivre(doc_tracker, mongo_access, **filtre):
@@ -99,7 +99,7 @@ class TestEcrituresTexte:
         async def appel_sans_cout(self, model_instance, prompt):
             return {"generated_response": "Réponse", "cost": 0.0, "cost_found": False}
 
-        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_sans_cout)
+        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", appel_sans_cout)
 
         reponse = client.post(
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
@@ -119,7 +119,7 @@ class TestEcrituresTexte:
         async def appel_en_erreur(self, model_instance, prompt):
             return {"generated_response": "", "cost": 0.0, "cost_found": False, "error": "panne"}
 
-        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_en_erreur)
+        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", appel_en_erreur)
         avant = mongo_access.consommation_collection.count_documents({"user_email": "test.admin@test.com"})
 
         reponse = client.post(
@@ -168,7 +168,7 @@ class TestEcrituresComparaison:
                 raise HTTPException(status_code=502, detail="Panne simulée du fournisseur")
             return {"generated_response": "Réponse", "cost": 0.0005, "cost_found": True}
 
-        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_partiel)
+        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", appel_partiel)
         collection = mongo_access.consommation_collection
         filtre_gpt = {"type": "comparison", "modelused": "gpt-4o-mini"}
         filtre_mistral = {"type": "comparison", "modelused": "mistral-small"}
@@ -195,7 +195,7 @@ class TestEcrituresImage:
         async def appel_image(self, model_instance, prompt):
             return {"image_url": "https://example.com/image.png", "cost": 0.02, "cost_found": True}
 
-        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_image)
+        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", appel_image)
 
         reponse = client.post(
             "/images/generate-image/",
@@ -218,7 +218,7 @@ class TestEcrituresImage:
         async def appel_sans_url(self, model_instance, prompt):
             return {"image_url": None, "cost": 0.02, "cost_found": True}
 
-        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.call_factory_model", appel_sans_url)
+        monkeypatch.setattr("app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", appel_sans_url)
         collection = mongo_access.consommation_collection
         filtre = {"user_email": "test.admin@test.com"}
         avant = {ligne["_id"] for ligne in collection.find(filtre)}

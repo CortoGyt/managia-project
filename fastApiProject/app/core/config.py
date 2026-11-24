@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings
 logger = get_logger(__name__)
 
 
-def _load_layered_env() -> None:
+def _charger_env_par_couches() -> None:
     """Charge les fichiers d'environnement en couches sans écraser les variables d'environnement réelles du processus.
 
     Priorité (de la plus haute à la plus basse) :
@@ -42,7 +42,7 @@ def _load_layered_env() -> None:
             os.environ[key] = str(value)
 
 
-_load_layered_env()
+_charger_env_par_couches()
 
 
 class Settings(BaseSettings):
@@ -98,7 +98,7 @@ if not settings.MONGO_DB_USERNAME or not settings.MONGO_DB_PASSWORD or not setti
     raise RuntimeError("MONGO_USERNAME, MONGO_PASSWORD et MONGO_DB doivent être définis dans les variables d'environnement.")
 
 
-def load_model_config() -> dict:
+def charger_config_modeles() -> dict:
     """Charge la configuration des modèles depuis models_config.json (avec repli sur l'ancien format).
 
     Renvoie des valeurs par défaut sensées si le fichier est introuvable (pour les tests/CI où les

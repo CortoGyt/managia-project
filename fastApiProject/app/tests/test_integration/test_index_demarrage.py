@@ -1,5 +1,5 @@
 """
-Test : MongoAccess.create_indexes crée à lui seul les index uniques qui étaient
+Test : MongoAccess.creer_index crée à lui seul les index uniques qui étaient
 aussi créés, en double, par les deux scripts d'index appelés dans lifespan au démarrage.
 
 - organismes_db.org_code : index unique « unique_org_code » ;
@@ -9,7 +9,7 @@ aussi créés, en double, par les deux scripts d'index appelés dans lifespan au
 
 class TestIndexUniquesDuDemarrage:
     def test_index_unique_sur_org_code(self, mongo_access):
-        mongo_access.create_indexes()
+        mongo_access.creer_index()
 
         index = mongo_access.organismes_collection.index_information()
 
@@ -18,7 +18,7 @@ class TestIndexUniquesDuDemarrage:
         assert index["unique_org_code"]["unique"] is True
 
     def test_index_unique_sur_organism_id_des_preferences(self, mongo_access):
-        mongo_access.create_indexes()
+        mongo_access.creer_index()
 
         index = mongo_access.preference_collection.index_information()
 

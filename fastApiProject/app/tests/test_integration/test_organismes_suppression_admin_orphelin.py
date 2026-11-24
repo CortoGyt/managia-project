@@ -27,7 +27,7 @@ class TestSuppressionDUnAdminOrphelin:
         )
 
         assert response.status_code == 200, response.text
-        assert mongo_access.users_collection.find_one({"_id": admin["_id"]}) is None
+        assert mongo_access.utilisateurs_collection.find_one({"_id": admin["_id"]}) is None
 
     def test_le_dernier_admin_d_un_organisme_existant_reste_protege(
         self, client, mongo_access, db_user_factory, db_organisme_factory, headers_superadmin
@@ -44,4 +44,4 @@ class TestSuppressionDUnAdminOrphelin:
         )
 
         assert response.status_code == 409, response.text
-        assert mongo_access.users_collection.find_one({"_id": admin["_id"]}) is not None
+        assert mongo_access.utilisateurs_collection.find_one({"_id": admin["_id"]}) is not None

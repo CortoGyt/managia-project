@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 
 
 @pytest.mark.preferences
@@ -45,7 +45,7 @@ class TestFabriqueDesPreferences:
         unique_email = f"prefs.factory.test.{uuid4().hex[:8]}@test.com"
         test_user = {
             "email": unique_email,
-            "hashed_password": hash_password("testtest"),
+            "hashed_password": hacher_mot_de_passe("testtest"),
             "is_active": True,
             "is_configured": True,
             "nom": "Test",
@@ -55,9 +55,9 @@ class TestFabriqueDesPreferences:
             "matricule": f"PREFS-FAC-{uuid4().hex[:6].upper()}",
             "created_at": datetime.now(timezone.utc)
         }
-        user_result = mongo_access.users_collection.insert_one(test_user)
+        user_result = mongo_access.utilisateurs_collection.insert_one(test_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("users", user_id)
+        doc_tracker.track("utilisateurs", user_id)
 
         # Connexion et récupération du jeton
         response = client.post(

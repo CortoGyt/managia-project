@@ -28,7 +28,7 @@ MODELE_TEXTE_NON_AUTORISE = "mistral-small"
 MODELE_IMAGE_NON_AUTORISE = "dall-e-3"
 
 
-def _headers(email: str) -> dict:
+def _en_tetes(email: str) -> dict:
     token = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {token}"}
 
@@ -41,7 +41,7 @@ class TestPerimetreDesModelesActifs:
         preferences_crud.create_or_update_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
         try:
             formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
-            headers = _headers(formateur["email"])
+            headers = _en_tetes(formateur["email"])
 
             response = client.get("/models/active", headers=headers)
             assert response.status_code == 200, response.text
@@ -70,7 +70,7 @@ class TestPerimetreDesModelesActifs:
         preferences_crud.create_or_update_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
         try:
             superadmin = db_user_factory(roles=["SuperAdmin"], organism_id=org["_id"])
-            headers = _headers(superadmin["email"])
+            headers = _en_tetes(superadmin["email"])
 
             response = client.get("/models/active", headers=headers)
             assert response.status_code == 200, response.text

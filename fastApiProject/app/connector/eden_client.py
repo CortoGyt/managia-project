@@ -9,7 +9,7 @@ from app.core.logger import get_logger
 logger = get_logger(__name__)
 
 
-async def edenai_post_with_retry(url, headers, payload, max_retries=5, backoff=2):
+async def envoyer_edenai_avec_reessai(url, headers, payload, max_retries=5, backoff=2):
     """POST vers EdenAI avec nouvelles tentatives.
 
     Réessaie uniquement les erreurs temporaires (réseau, 429, 5xx). Une erreur 4xx
@@ -51,13 +51,13 @@ class EdenAIClient:
             raise ValueError("La clé API EdenAI est requise.")
 
     @property
-    def _headers(self):
+    def _en_tetes(self):
         return {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
         }
 
-    def _recursive_find_cost(self, data: Any) -> float:
+    def _chercher_cout_recursivement(self, data: Any) -> float:
         """Recherche récursivement dans le JSON la première valeur 'cost' > 0."""
         if isinstance(data, dict):
             if "cost" in data and data["cost"] is not None:
@@ -67,15 +67,15 @@ class EdenAIClient:
                 except (ValueError, TypeError):
                     pass
             for v in data.values():
-                res = self._recursive_find_cost(v)
+                res = self._chercher_cout_recursivement(v)
                 if res > 0: return res
         elif isinstance(data, list):
             for item in data:
-                res = self._recursive_find_cost(item)
+                res = self._chercher_cout_recursivement(item)
                 if res > 0: return res
         return 0.0
 
-    def _cost_present(self, data: Any) -> bool:
+    def _cout_present(self, data: Any) -> bool:
         """Indique si la réponse du fournisseur contient une valeur « cost » numérique (même égale à 0).
 
         Sert à distinguer un coût de 0 renvoyé par le fournisseur d'un coût absent de la réponse.
@@ -88,41 +88,41 @@ class EdenAIClient:
                 except (ValueError, TypeError):
                     pass
             for v in data.values():
-                if self._cost_present(v):
+                if self._cout_present(v):
                     return True
         elif isinstance(data, list):
             for item in data:
-                if self._cost_present(item):
+                if self._cout_present(item):
                     return True
         return False
 
-    def _extract_video_url(self, data: dict, provider: str) -> str | None:
+    def _extraire_url_video(self, data: dict, provider: str) -> str | None:
         """Recherche récursivement toute clé contenant une URL de vidéo."""
-        def find_vid(d):
+        def trouver_video(d):
             if isinstance(d, dict):
                 for k in ["video_resource_url", "video_url", "resource_url"]:
                     if d.get(k): return d[k]
                 for v in d.values():
-                    res = find_vid(v)
+                    res = trouver_video(v)
                     if res: return res
             elif isinstance(d, list):
                 for i in d:
-                    res = find_vid(i)
+                    res = trouver_video(i)
                     if res: return res
             return None
 
-        return find_vid(data)
+        return trouver_video(data)
 
     # --- CŒUR DU CLIENT ---
 
-    async def call_factory_model(self, ai_model_instance, prompt: str) -> dict[str, Any]:
+    async def appeler_modele_via_fabrique(self, ai_model_instance, prompt: str) -> dict[str, Any]:
         payload = ai_model_instance.build_payload(prompt)
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
 
         logger.debug(f"Envoi de la requête à : {url} (fournisseur : {provider})")
 
-        response = await edenai_post_with_retry(url, self._headers, payload)
+        response = await envoyer_edenai_avec_reessai(url, self._en_tetes, payload)
         try:
             data = response.json()
         except ValueError as e:
@@ -133,8 +133,8 @@ class EdenAIClient:
         class_name = ai_model_instance.__class__.__name__.lower()
         logger.debug(f"Réponse EdenAI reçue. Classe : {class_name}, Fournisseur : {provider}")
 
-        extracted_cost = self._recursive_find_cost(data)
-        cost_found = self._cost_present(data)
+        extracted_cost = self._chercher_cout_recursivement(data)
+        cost_found = self._cout_present(data)
 
         # --- LOGIQUE TEXTE ---
         if "text" in class_name:
@@ -159,15 +159,15 @@ class EdenAIClient:
 
         # --- LOGIQUE IMAGE ---
         if "image" in class_name:
-            def find_items(d):
+            def trouver_elements(d):
                 if isinstance(d, dict):
                     if "items" in d: return d["items"]
                     for v in d.values():
-                        res = find_items(v)
+                        res = trouver_elements(v)
                         if res: return res
                 return []
 
-            items = find_items(data)
+            items = trouver_elements(data)
             img_url = None
             if items and len(items) > 0:
                 img_url = items[0].get("image_resource_url") or items[0].get("image_url") or items[0].get("url")
@@ -176,21 +176,21 @@ class EdenAIClient:
                 img_url = data.get("image_resource_url") or data.get("image_url")
 
             if not img_url:
-                def find_image_url(d):
+                def trouver_url_image(d):
                     if isinstance(d, dict):
                         for k in ["image_resource_url", "image_url", "url"]:
                             if d.get(k):
                                 return d[k]
                         for v in d.values():
-                            res = find_image_url(v)
+                            res = trouver_url_image(v)
                             if res: return res
                     elif isinstance(d, list):
                         for item in d:
-                            res = find_image_url(item)
+                            res = trouver_url_image(item)
                             if res: return res
                     return None
 
-                img_url = find_image_url(data)
+                img_url = trouver_url_image(data)
 
             logger.debug(f"Résultat de la génération d'image : image_url={img_url}, cost={extracted_cost}")
             return {"image_url": img_url, "cost": extracted_cost, "cost_found": cost_found}
@@ -215,15 +215,15 @@ class EdenAIClient:
                     if provider_result.get("error"):
                         error_msg = provider_result.get("error", "Erreur inconnue")
                         logger.error(f"Erreur dans les résultats EdenAI : {error_msg}")
-                        return "echec", None, self._recursive_find_cost(status_data)
+                        return "echec", None, self._chercher_cout_recursivement(status_data)
                     if provider_result.get("final_status") == "failed":
                         error_msg = provider_result.get("error", "Échec de la génération")
                         logger.error(f"Le fournisseur a renvoyé un statut d'échec : {error_msg}")
-                        return "echec", None, self._recursive_find_cost(status_data)
+                        return "echec", None, self._chercher_cout_recursivement(status_data)
 
         if status == "finished":
-            video_url = self._extract_video_url(status_data, provider)
-            final_cost = self._recursive_find_cost(status_data)
+            video_url = self._extraire_url_video(status_data, provider)
+            final_cost = self._chercher_cout_recursivement(status_data)
 
             if video_url == "FAILED_INTERNAL":
                 return "echec", None, final_cost
@@ -236,11 +236,11 @@ class EdenAIClient:
             return "en_cours", None, 0.0
 
         if status == "failed":
-            return "echec", None, self._recursive_find_cost(status_data)
+            return "echec", None, self._chercher_cout_recursivement(status_data)
 
         return "en_cours", None, 0.0
 
-    async def wait_for_video(self, public_id: str, provider: str) -> tuple[str | None, float]:
+    async def attendre_video(self, public_id: str, provider: str) -> tuple[str | None, float]:
         """Interroge EdenAI jusqu'à ce que la génération de vidéo soit terminée. Renvoie (url, cost).
 
         L'URL vaut None si la génération a échoué. Si la vidéo n'est pas terminée au bout de 30 minutes,
@@ -253,7 +253,7 @@ class EdenAIClient:
             for i in range(90): # Maximum 30 minutes (90 * 20s)
                 await asyncio.sleep(20)
                 try:
-                    res = await client.get(url, headers=self._headers)
+                    res = await client.get(url, headers=self._en_tetes)
                     status_data = res.json()
                 except (httpx.HTTPError, ValueError) as e:
                     logger.warning(f"Interrogation {i+1} de la vidéo {public_id} impossible : {type(e).__name__} - {e}")
@@ -268,13 +268,13 @@ class EdenAIClient:
 
         raise TimeoutError(f"La vidéo {public_id} n'est pas terminée après 30 minutes")
 
-    async def check_video_status(self, public_id: str, provider: str) -> tuple[str, str | None, float]:
+    async def verifier_statut_video(self, public_id: str, provider: str) -> tuple[str, str | None, float]:
         """Interroge EdenAI une seule fois. Renvoie (état, url, coût) avec l'état « termine », « echec »,
         « en_cours » ou « inconnu » (EdenAI injoignable ou réponse illisible). Sert à la tâche de rattrapage."""
         url = f"https://api.edenai.run/v2/video/generation_async/{public_id}"
         try:
             async with httpx.AsyncClient(timeout=30) as client:
-                res = await client.get(url, headers=self._headers)
+                res = await client.get(url, headers=self._en_tetes)
                 status_data = res.json()
         except (httpx.HTTPError, ValueError) as e:
             logger.warning(f"Suivi de la vidéo {public_id} impossible : {type(e).__name__} - {e}")

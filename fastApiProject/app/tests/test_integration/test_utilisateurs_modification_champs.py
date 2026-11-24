@@ -28,7 +28,7 @@ class TestChampsDeModificationDUnUtilisateur:
         )
         assert reponse.status_code == 422, reponse.text
 
-        enregistre = mongo_access.users_collection.find_one({"email": cible["email"]})
+        enregistre = mongo_access.utilisateurs_collection.find_one({"email": cible["email"]})
         assert enregistre["is_configured"] is False
 
     def test_is_active_reste_modifiable(self, client, db_user_factory, db_organisme_factory, mongo_access):
@@ -43,5 +43,5 @@ class TestChampsDeModificationDUnUtilisateur:
         )
         assert reponse.status_code == 200, reponse.text
 
-        enregistre = mongo_access.users_collection.find_one({"email": cible["email"]})
+        enregistre = mongo_access.utilisateurs_collection.find_one({"email": cible["email"]})
         assert enregistre["is_active"] is False

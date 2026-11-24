@@ -12,7 +12,7 @@ réinitialisation de mot de passe ne fonctionnait pour un compte actif.
 from datetime import timedelta
 
 from app.auth.oauth2 import create_session_token
-from app.core.security import verify_password
+from app.core.security import verifier_mot_de_passe
 
 
 class TestActivationEtReinitialisationParFinalisation:
@@ -96,6 +96,6 @@ class TestActivationEtReinitialisationParFinalisation:
 
         assert response.status_code == 200, response.text
 
-        refreshed = mongo_access.users_collection.find_one({"email": user["email"]})
+        refreshed = mongo_access.utilisateurs_collection.find_one({"email": user["email"]})
         assert refreshed["is_active"] is False
-        assert verify_password("BrandNewPass456", refreshed["hashed_password"])  # pragma: allowlist secret
+        assert verifier_mot_de_passe("BrandNewPass456", refreshed["hashed_password"])  # pragma: allowlist secret

@@ -58,7 +58,7 @@ class ErrorResponse:
         return response
 
 
-async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+async def gestionnaire_exception_application(request: Request, exc: AppException) -> JSONResponse:
     """
     Gestionnaire d'exceptions global pour AppException et ses sous-classes.
 
@@ -87,7 +87,7 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
     )
 
 
-async def validation_exception_handler(
+async def gestionnaire_exception_validation(
     request: Request,
     exc: RequestValidationError
 ) -> JSONResponse:
@@ -137,7 +137,7 @@ async def validation_exception_handler(
     )
 
 
-def log_security_event(event_type: str, user_identifier: str, **details):
+def journaliser_evenement_securite(event_type: str, user_identifier: str, **details):
     """
     Journalise les événements liés à la sécurité sans exposer d'informations sensibles.
 
@@ -154,7 +154,7 @@ def log_security_event(event_type: str, user_identifier: str, **details):
     )
 
 
-def log_database_error(operation: str, collection: str, **context):
+def journaliser_erreur_base_de_donnees(operation: str, collection: str, **context):
     """
     Journalise les erreurs de base de données avec du contexte pour le débogage.
 
@@ -173,7 +173,7 @@ def log_database_error(operation: str, collection: str, **context):
     )
 
 
-def log_file_operation(operation: str, filename: str | None = None, size: int | None = None, **context):
+def journaliser_operation_fichier(operation: str, filename: str | None = None, size: int | None = None, **context):
     """
     Journalise les opérations sur fichier en toute sécurité.
 

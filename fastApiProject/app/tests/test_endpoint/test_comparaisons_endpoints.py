@@ -13,13 +13,13 @@ class TestComparaisonsDePrompts:
     def mock_ai_responses(self, monkeypatch):
         """Intercepte les appels IA pour éviter les requêtes API externes et les coûts.
 
-        Simule edenai_post_with_retry au niveau du module afin d'intercepter tous les
+        Simule envoyer_edenai_avec_reessai au niveau du module afin d'intercepter tous les
         appels HTTP vers EdenAI avant qu'ils n'aient lieu, ce qui évite les vraies
         requêtes API et la consommation de crédits.
         """
 
-        # Simule la fonction edenai_post_with_retry au niveau du module
-        # Cela intercepte l'appel HTTP réel effectué dans call_factory_model
+        # Simule la fonction envoyer_edenai_avec_reessai au niveau du module
+        # Cela intercepte l'appel HTTP réel effectué dans appeler_modele_via_fabrique
         mock_response = type('MockResponse', (), {
             'status_code': 200,
             'json': lambda self: {
@@ -46,7 +46,7 @@ class TestComparaisonsDePrompts:
             return mock_response
 
         monkeypatch.setattr(
-            "app.connector.eden_client.edenai_post_with_retry",
+            "app.connector.eden_client.envoyer_edenai_avec_reessai",
             mock_edenai_post
         )
 

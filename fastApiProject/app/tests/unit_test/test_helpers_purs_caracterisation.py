@@ -2,7 +2,7 @@
 Tests de caractérisation : comportement de cinq helpers purs, avant et après la suppression
 de leurs compréhensions (préférence de style : boucles for explicites).
 
-- build_audit_log (core/audit.py) : mise en forme des détails ;
+- construire_trace_audit (core/audit.py) : mise en forme des détails ;
 - BaseCRUD._serialize (crud/base_crud.py) : admin_ids ObjectId -> str ;
 - ServiceBase._serialize_doc (services/base/service_base.py) : tableaux d'ID ObjectId -> str ;
 - UsageCRUD._bornes_du_mois (crud/usage_crud.py) : bornes d'un mois 'AAAA-MM' ;
@@ -12,7 +12,7 @@ de leurs compréhensions (préférence de style : boucles for explicites).
 from datetime import datetime, timezone
 
 import pytest
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.crud.base_crud import BaseCRUD
 from app.crud.reglages_crud import ReglagesCRUD
 from app.crud.usage_crud import UsageCRUD
@@ -22,7 +22,7 @@ from bson import ObjectId
 
 class TestJournalAudit:
     def test_les_details_sont_mis_en_forme_dans_l_ordre(self):
-        message = build_audit_log(
+        message = construire_trace_audit(
             action=AuditAction.USER_CREATE,
             actor_email="admin@org.com",
             target="nouveau@org.com",
@@ -36,7 +36,7 @@ class TestJournalAudit:
         )
 
     def test_sans_details_la_partie_details_est_absente(self):
-        message = build_audit_log(action=AuditAction.USER_CREATE, actor_email="admin@org.com")
+        message = construire_trace_audit(action=AuditAction.USER_CREATE, actor_email="admin@org.com")
 
         assert "Détails" not in message
 

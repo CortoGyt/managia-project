@@ -57,10 +57,10 @@ class Fournisseur:
             return ModeleFactice()
 
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.call_factory_model", soumettre
+            "app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique", soumettre
         )
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.wait_for_video", attendre
+            "app.connector.eden_client.EdenAIClient.attendre_video", attendre
         )
         monkeypatch.setattr(
             "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
@@ -212,7 +212,7 @@ class TestRattrapage:
             return "termine", "https://example.com/rattrape.mp4", 0.30
 
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.check_video_status",
+            "app.connector.eden_client.EdenAIClient.verifier_statut_video",
             etat_chez_le_fournisseur,
         )
 
@@ -237,7 +237,7 @@ class TestRattrapage:
             return "termine", "https://example.com/rattrape.mp4", 0.30
 
         monkeypatch.setattr(
-            "app.connector.eden_client.EdenAIClient.check_video_status",
+            "app.connector.eden_client.EdenAIClient.verifier_statut_video",
             etat_chez_le_fournisseur,
         )
 

@@ -70,10 +70,10 @@ class TestValidationDesFormateursDansLApercu:
             "created_at": datetime.now(timezone.utc),
         }
 
-        res1 = mongo_access.users_collection.insert_one(formateur1)
-        res2 = mongo_access.users_collection.insert_one(formateur2)
-        doc_tracker.track('users', res1.inserted_id)
-        doc_tracker.track('users', res2.inserted_id)
+        res1 = mongo_access.utilisateurs_collection.insert_one(formateur1)
+        res2 = mongo_access.utilisateurs_collection.insert_one(formateur2)
+        doc_tracker.track('utilisateurs', res1.inserted_id)
+        doc_tracker.track('utilisateurs', res2.inserted_id)
 
         # Création d'un CSV avec des formateurs existants
         csv_content = (
@@ -134,8 +134,8 @@ class TestValidationDesFormateursDansLApercu:
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc),
         }
-        res = mongo_access.users_collection.insert_one(formateur_doc)
-        doc_tracker.track('users', res.inserted_id)
+        res = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
+        doc_tracker.track('utilisateurs', res.inserted_id)
 
         # Création d'un CSV avec un MÉLANGE de formateurs existants et manquants
         missing_formateur1 = "missing.formateur1@example.com"
@@ -343,10 +343,10 @@ class TestParcoursDeRevalidationDesFormateurs:
         eleve_email = "student@example.com"
 
         # Garantit que le formateur et l'élève n'existent pas depuis des exécutions précédentes
-        mongo_access.users_collection.delete_many({"email": {"$in": [missing_formateur_email, eleve_email]}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [missing_formateur_email, eleve_email]}})
 
         # Garantit que le groupe n'existe pas depuis des exécutions précédentes (tout organisme, pour intercepter des données périmées)
-        mongo_access.group_collection.delete_many({"name": "TestGroup"})
+        mongo_access.groupe_collection.delete_many({"name": "TestGroup"})
 
         # CSV avec un formateur manquant
         csv_content = (
@@ -382,11 +382,11 @@ class TestParcoursDeRevalidationDesFormateurs:
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc),
         }
-        res_formateur = mongo_access.users_collection.insert_one(formateur_doc)
-        doc_tracker.track('users', res_formateur.inserted_id)
+        res_formateur = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
+        doc_tracker.track('utilisateurs', res_formateur.inserted_id)
 
         # Vérifie que le formateur a bien été créé
-        formateur_check = mongo_access.users_collection.find_one({"email": missing_formateur_email})
+        formateur_check = mongo_access.utilisateurs_collection.find_one({"email": missing_formateur_email})
         assert formateur_check is not None, "Le formateur devrait être en base"
         print(f" Formateur créé : {missing_formateur_email}")
 
@@ -421,20 +421,20 @@ class TestParcoursDeRevalidationDesFormateurs:
         assert resp3_json.get("users", 0) >= 1, "Devrait avoir créé au moins un utilisateur (l'élève)"
 
         # Suivi du groupe créé pendant l'import (cloisonné par nom + organism_id)
-        group_docs = list(mongo_access.group_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
+        group_docs = list(mongo_access.groupe_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
         group_ids = []
         for g in group_docs:
             group_ids.append(g['_id'])
         assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s) : {group_ids}"
-        doc_tracker.track("group", group_docs[0]["_id"])
+        doc_tracker.track("groupe", group_docs[0]["_id"])
 
         # Suivi de l'élève créé via l'API pour le nettoyage
         track_users_by_email(mongo_access, doc_tracker, [eleve_email])
 
         # Vérifie que l'élève a bien été créé en base
-        eleve_check = mongo_access.users_collection.find_one({"email": eleve_email})
+        eleve_check = mongo_access.utilisateurs_collection.find_one({"email": eleve_email})
         assert eleve_check is not None, "L'élève devrait être créé en base"
-        doc_tracker.track('users', eleve_check.get('_id'))
+        doc_tracker.track('utilisateurs', eleve_check.get('_id'))
         print(f" Élève créé : {eleve_email}")
 
     def test_un_formateur_manquant_puis_ajoute_puis_revalidation(
@@ -468,7 +468,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         student3_email = "revalidate.student3@example.com"
 
         # Garantit qu'ils n'existent pas depuis des exécutions précédentes
-        mongo_access.users_collection.delete_many({"email": {"$in": [missing_prof, student1_email, student2_email, student3_email]}})
+        mongo_access.utilisateurs_collection.delete_many({"email": {"$in": [missing_prof, student1_email, student2_email, student3_email]}})
 
         # CSV avec UN groupe et UN formateur manquant (contrainte 1 CSV = 1 groupe)
         csv_content = (
@@ -503,8 +503,8 @@ class TestParcoursDeRevalidationDesFormateurs:
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc),
         }
-        res1 = mongo_access.users_collection.insert_one(formateur_doc)
-        doc_tracker.track('users', res1.inserted_id)
+        res1 = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
+        doc_tracker.track('utilisateurs', res1.inserted_id)
         print(f" Créé {missing_prof}")
 
         # ÉTAPE 3 : Revalidation - devrait réussir maintenant
@@ -537,7 +537,7 @@ class TestParcoursDeRevalidationDesFormateurs:
         for g in group_docs:
             group_ids.append(g['_id'])
         assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s) : {group_ids}"
-        doc_tracker.track("group", group_docs[0]["_id"])
+        doc_tracker.track("groupe", group_docs[0]["_id"])
 
         # Suivi des élèves créés pour le nettoyage
         track_users_by_email(mongo_access, doc_tracker, [student1_email, student2_email, student3_email])
@@ -601,8 +601,8 @@ class TestCollisionDeGroupesEntreOrganismes:
             "roles": ["Formateur"],
             "created_at": datetime.now(timezone.utc)
         }
-        formateur_a_res = mongo_access.users_collection.insert_one(formateur_a)
-        doc_tracker.track('users', formateur_a_res.inserted_id)
+        formateur_a_res = mongo_access.utilisateurs_collection.insert_one(formateur_a)
+        doc_tracker.track('utilisateurs', formateur_a_res.inserted_id)
 
         # Élèves de l'Organisme A
         student_a1_email = "studentA1@crossorgtest.example"
@@ -610,10 +610,10 @@ class TestCollisionDeGroupesEntreOrganismes:
 
         student_a1 = {"email": student_a1_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
         student_a2 = {"email": student_a2_email, "organism_id": str(org_a_id), "roles": ["Eleve"]}
-        student_a1_res = mongo_access.users_collection.insert_one(student_a1)
-        student_a2_res = mongo_access.users_collection.insert_one(student_a2)
-        doc_tracker.track('users', student_a1_res.inserted_id)
-        doc_tracker.track('users', student_a2_res.inserted_id)
+        student_a1_res = mongo_access.utilisateurs_collection.insert_one(student_a1)
+        student_a2_res = mongo_access.utilisateurs_collection.insert_one(student_a2)
+        doc_tracker.track('utilisateurs', student_a1_res.inserted_id)
+        doc_tracker.track('utilisateurs', student_a2_res.inserted_id)
 
         # ===== PRÉPARATION DE L'ORGANISME B =====
         org_b = {
@@ -639,8 +639,8 @@ class TestCollisionDeGroupesEntreOrganismes:
             "roles": ["Formateur"],
             "created_at": datetime.now(timezone.utc)
         }
-        formateur_b_res = mongo_access.users_collection.insert_one(formateur_b)
-        doc_tracker.track('users', formateur_b_res.inserted_id)
+        formateur_b_res = mongo_access.utilisateurs_collection.insert_one(formateur_b)
+        doc_tracker.track('utilisateurs', formateur_b_res.inserted_id)
 
         # Élèves de l'Organisme B
         student_b1_email = "studentB1@crossorgtest.example"
@@ -648,10 +648,10 @@ class TestCollisionDeGroupesEntreOrganismes:
 
         student_b1 = {"email": student_b1_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
         student_b2 = {"email": student_b2_email, "organism_id": str(org_b_id), "roles": ["Eleve"]}
-        student_b1_res = mongo_access.users_collection.insert_one(student_b1)
-        student_b2_res = mongo_access.users_collection.insert_one(student_b2)
-        doc_tracker.track('users', student_b1_res.inserted_id)
-        doc_tracker.track('users', student_b2_res.inserted_id)
+        student_b1_res = mongo_access.utilisateurs_collection.insert_one(student_b1)
+        student_b2_res = mongo_access.utilisateurs_collection.insert_one(student_b2)
+        doc_tracker.track('utilisateurs', student_b1_res.inserted_id)
+        doc_tracker.track('utilisateurs', student_b2_res.inserted_id)
 
         # ===== IMPORT CSV DE L'ORGANISME A =====
         print("\n=== ORGANISME A : import CSV avec 'ClassA' ===")
@@ -683,7 +683,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         }))
         assert len(group_a_docs) == 1, f"Organisme A : 1 groupe 'ClassA' attendu, {len(group_a_docs)} trouvé(s)"
         group_a = group_a_docs[0]
-        doc_tracker.track("group", group_a["_id"])
+        doc_tracker.track("groupe", group_a["_id"])
         group_a_member_count = len(group_a.get("membres", []))
         print(f" [OK] Groupe 'ClassA' créé avec {group_a_member_count} membres")
 
@@ -716,7 +716,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         }))
         assert len(group_b_docs) == 1, f"Organisme B : 1 groupe 'ClassA' attendu, {len(group_b_docs)} trouvé(s)"
         group_b = group_b_docs[0]
-        doc_tracker.track("group", group_b["_id"])
+        doc_tracker.track("groupe", group_b["_id"])
         group_b_member_count = len(group_b.get("membres", []))
         print(f" [OK] Groupe 'ClassA' créé avec {group_b_member_count} membres")
 
@@ -797,10 +797,10 @@ class TestGroupeCreeAlaMainReimporteParCsv:
             "created_at": datetime.now(timezone.utc)
         }
         eleve = {"email": eleve_email, "organism_id": str(org_id), "roles": ["Eleve"]}
-        formateur_id = mongo_access.users_collection.insert_one(formateur).inserted_id
-        eleve_id = mongo_access.users_collection.insert_one(eleve).inserted_id
-        doc_tracker.track('users', formateur_id)
-        doc_tracker.track('users', eleve_id)
+        formateur_id = mongo_access.utilisateurs_collection.insert_one(formateur).inserted_id
+        eleve_id = mongo_access.utilisateurs_collection.insert_one(eleve).inserted_id
+        doc_tracker.track('utilisateurs', formateur_id)
+        doc_tracker.track('utilisateurs', eleve_id)
 
         groupe_manuel = {
             "name": "Groupe Manuel",
@@ -809,7 +809,7 @@ class TestGroupeCreeAlaMainReimporteParCsv:
             "created_at": datetime.now(timezone.utc)
         }
         groupe_id = mongo_access.group_db.insert_one(groupe_manuel).inserted_id
-        doc_tracker.track('group', groupe_id)
+        doc_tracker.track('groupe', groupe_id)
 
         contenu_csv = (
             "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"

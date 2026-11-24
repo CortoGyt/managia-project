@@ -22,8 +22,8 @@ class TestCacheDesPreferences:
             mock_redis.setex = MagicMock()
             mock_redis.get = MagicMock(return_value=b'["mistral-small", "gpt-4o-mini", "dall-e-3"]')
 
-            cache.set_allowed_models(test_org_id, models)
-            result = cache.get_allowed_models(test_org_id)
+            cache.definir_modeles_autorises(test_org_id, models)
+            result = cache.obtenir_modeles_autorises(test_org_id)
 
             assert result == models
 
@@ -31,8 +31,8 @@ class TestCacheDesPreferences:
         """Test qu'une absence en cache renvoie None."""
         with patch.object(cache, 'redis_client') as mock_redis:
             mock_redis.get = MagicMock(return_value=None)
-            cache.invalidate(test_org_id)
-            result = cache.get_allowed_models(test_org_id)
+            cache.invalider(test_org_id)
+            result = cache.obtenir_modeles_autorises(test_org_id)
 
             assert result is None
 
@@ -45,15 +45,15 @@ class TestCacheDesPreferences:
             mock_redis.get = MagicMock(return_value=b'["mistral-small", "gpt-4o-mini"]')
             mock_redis.delete = MagicMock()
 
-            cache.set_allowed_models(test_org_id, models)
+            cache.definir_modeles_autorises(test_org_id, models)
 
             # Vérifie que c'est bien en cache
-            assert cache.get_allowed_models(test_org_id) == models
+            assert cache.obtenir_modeles_autorises(test_org_id) == models
 
             # Invalidation
             mock_redis.get = MagicMock(return_value=None)
-            cache.invalidate(test_org_id)
-            assert cache.get_allowed_models(test_org_id) is None
+            cache.invalider(test_org_id)
+            assert cache.obtenir_modeles_autorises(test_org_id) is None
 
     def test_cache_avec_une_liste_de_modeles_vide(self, test_org_id):
         """Test du cache avec une liste de modèles vide."""
@@ -62,7 +62,7 @@ class TestCacheDesPreferences:
         with patch.object(cache, 'redis_client') as mock_redis:
             mock_redis.setex = MagicMock()
             mock_redis.get = MagicMock(return_value=b'[]')
-            cache.set_allowed_models(test_org_id, models)
-            result = cache.get_allowed_models(test_org_id)
+            cache.definir_modeles_autorises(test_org_id, models)
+            result = cache.obtenir_modeles_autorises(test_org_id)
 
             assert result == []

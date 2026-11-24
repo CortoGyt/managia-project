@@ -10,7 +10,7 @@ from app.core.constants import (
     MAX_FILE_SIZE_BYTES,
     MAX_FILE_SIZE_MB,
 )
-from app.core.error_handler import log_file_operation
+from app.core.error_handler import journaliser_operation_fichier
 from app.core.exceptions import (
     DatabaseException,
     DuplicateResourceException,
@@ -18,7 +18,7 @@ from app.core.exceptions import (
     ValidationException,
 )
 from app.core.logger import get_logger
-from app.core.validators import validate_email
+from app.core.validators import valider_email
 from app.crud.users_crud import UserCRUD
 from app.models.csv_models import (
     AffectedGroup,
@@ -116,7 +116,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         du formateur et l'écriture du groupe passent par la transaction.
         """
         if not data:
-            log_file_operation("import", error="empty_data")
+            journaliser_operation_fichier("import", error="empty_data")
             raise ValidationException(
                 "Import data cannot be empty",
                 log_details="Empty data provided for import",
@@ -254,7 +254,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
     def _validate_file_format(self, filename: str) -> None:
         if not filename or not filename.endswith(".csv"):
-            log_file_operation("upload", filename, error="invalid_format")
+            journaliser_operation_fichier("upload", filename, error="invalid_format")
             raise InvalidFileException(
                 "File must be in CSV format",
                 log_details=f"Invalid file format: {filename}",
@@ -262,7 +262,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
     def _validate_file_size(self, filename: str, content: bytes) -> None:
         if len(content) > MAX_FILE_SIZE_BYTES:
-            log_file_operation("upload", filename, size=len(content), error="file_too_large")
+            journaliser_operation_fichier("upload", filename, size=len(content), error="file_too_large")
             raise InvalidFileException(f"Fichier trop volumineux (maximum {MAX_FILE_SIZE_MB} Mo)")
 
 
@@ -322,7 +322,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         # Si tous les encodages ont échoué
         if df is None:
-            log_file_operation("parse", filename, error="encoding_error")
+            journaliser_operation_fichier("parse", filename, error="encoding_error")
             raise InvalidFileException(
                 "Could not parse CSV file - unsupported encoding. Please use UTF-8 or cp1252 (Windows Latin-1)",
                 log_details=f"CSV parsing failed for {filename} with all attempted encodings",
@@ -330,7 +330,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         # Gère le cas d'un CSV vide
         if df.empty:
-            log_file_operation("parse", filename, error="empty_file")
+            journaliser_operation_fichier("parse", filename, error="empty_file")
             raise InvalidFileException(
                 "CSV file is empty",
                 log_details=f"CSV is empty: {filename}",
@@ -345,7 +345,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             if c not in df.columns:
                 missing.append(c)
         if missing:
-            log_file_operation("validate", filename, error="missing_columns")
+            journaliser_operation_fichier("validate", filename, error="missing_columns")
             raise ValidationException(
                 f"Required columns missing: {', '.join(missing)}",
                 log_details=f"Missing columns in CSV: {missing}",
@@ -582,7 +582,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 return
 
             formateur_email = formateur_row.get("Formateur_mail", "").strip().lower()
-            if not validate_email(formateur_email):
+            if not valider_email(formateur_email):
                 summary["errors"].append(CSVError(
                     field="Formateur_mail",
                     error_message="Format d'email invalide",
@@ -654,7 +654,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             ))
             return None
 
-        if not validate_email(eleve_email):
+        if not valider_email(eleve_email):
             summary["errors"].append(CSVError(
                 field="Eleve_Mail",
                 error_message="Format d'email invalide",

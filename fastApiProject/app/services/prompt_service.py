@@ -67,7 +67,7 @@ class PromptService(ServiceBase):
         tokens_in = self._validate_prompt_length(user_prompt)
 
         logger.info(f"[PromptService.create_prompt] Modèle : {model_instance.model}, Page : {page}")
-        eden_res = await self.eden_client.call_factory_model(model_instance, user_prompt)
+        eden_res = await self.eden_client.appeler_modele_via_fabrique(model_instance, user_prompt)
 
         generated_response = eden_res.get("generated_response", "")
         tokens_out = self._count_tokens(generated_response)
@@ -131,8 +131,8 @@ class PromptService(ServiceBase):
 
         # return_exceptions : si un des deux appels échoue, l'autre a pourtant été facturé et doit être inscrit
         resultats = await asyncio.gather(
-            self.eden_client.call_factory_model(model_instance_1, user_prompt),
-            self.eden_client.call_factory_model(model_instance_2, user_prompt),
+            self.eden_client.appeler_modele_via_fabrique(model_instance_1, user_prompt),
+            self.eden_client.appeler_modele_via_fabrique(model_instance_2, user_prompt),
             return_exceptions=True
         )
 

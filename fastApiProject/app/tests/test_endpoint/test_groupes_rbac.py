@@ -18,7 +18,7 @@ Endpoints concernés :
 from datetime import datetime, timezone
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.tests.conftest import ID_ORG_TEST
 from bson import ObjectId
 
@@ -65,7 +65,7 @@ class TestDroitsSurLesGroupes:
                 "test.groups.forme.b1@test.org",
                 "test.groups.forme.c1@test.org",
             ]
-            mongo.users_collection.delete_many({"email": {"$in": stale_emails}})
+            mongo.utilisateurs_collection.delete_many({"email": {"$in": stale_emails}})
 
             # 1. Création des organismes ORG_B et ORG_C
             org_b_id = ObjectId()
@@ -100,10 +100,10 @@ class TestDroitsSurLesGroupes:
             # 2. Création des utilisateurs de test
             # Admin pour ORG_A
             admin_a_id = ObjectId()
-            mongo.users_collection.insert_one({
+            mongo.utilisateurs_collection.insert_one({
                 "_id": admin_a_id,
                 "email": "test.groups.admin.a@test.org",
-                "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
+                "hashed_password": hacher_mot_de_passe("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -113,15 +113,15 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-001",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("users", admin_a_id)
+            doc_tracker.track("utilisateurs", admin_a_id)
             created_docs["users"].append(("admin_a", admin_a_id))
 
             # Admin pour ORG_B
             admin_b_id = ObjectId()
-            mongo.users_collection.insert_one({
+            mongo.utilisateurs_collection.insert_one({
                 "_id": admin_b_id,
                 "email": "test.groups.admin.b@test.org",
-                "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
+                "hashed_password": hacher_mot_de_passe("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -131,15 +131,15 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-002",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("users", admin_b_id)
+            doc_tracker.track("utilisateurs", admin_b_id)
             created_docs["users"].append(("admin_b", admin_b_id))
 
             # Formé pour ORG_A
             forme_a_1_id = ObjectId()
-            mongo.users_collection.insert_one({
+            mongo.utilisateurs_collection.insert_one({
                 "_id": forme_a_1_id,
                 "email": "test.groups.forme.a1@test.org",
-                "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
+                "hashed_password": hacher_mot_de_passe("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -149,14 +149,14 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-003",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("users", forme_a_1_id)
+            doc_tracker.track("utilisateurs", forme_a_1_id)
             created_docs["users"].append(("forme_a_1", forme_a_1_id))
 
             forme_a_2_id = ObjectId()
-            mongo.users_collection.insert_one({
+            mongo.utilisateurs_collection.insert_one({
                 "_id": forme_a_2_id,
                 "email": "test.groups.forme.a2@test.org",
-                "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
+                "hashed_password": hacher_mot_de_passe("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -166,15 +166,15 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-004",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("users", forme_a_2_id)
+            doc_tracker.track("utilisateurs", forme_a_2_id)
             created_docs["users"].append(("forme_a_2", forme_a_2_id))
 
             # Formé pour ORG_B
             forme_b_1_id = ObjectId()
-            mongo.users_collection.insert_one({
+            mongo.utilisateurs_collection.insert_one({
                 "_id": forme_b_1_id,
                 "email": "test.groups.forme.b1@test.org",
-                "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
+                "hashed_password": hacher_mot_de_passe("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -184,15 +184,15 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-005",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("users", forme_b_1_id)
+            doc_tracker.track("utilisateurs", forme_b_1_id)
             created_docs["users"].append(("forme_b_1", forme_b_1_id))
 
             # Formé pour ORG_C (membre d'aucun groupe)
             forme_c_1_id = ObjectId()
-            mongo.users_collection.insert_one({
+            mongo.utilisateurs_collection.insert_one({
                 "_id": forme_c_1_id,
                 "email": "test.groups.forme.c1@test.org",
-                "hashed_password": hash_password("testtest123"),  # pragma: allowlist secret
+                "hashed_password": hacher_mot_de_passe("testtest123"),  # pragma: allowlist secret
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -202,56 +202,56 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-006",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("users", forme_c_1_id)
+            doc_tracker.track("utilisateurs", forme_c_1_id)
             created_docs["users"].append(("forme_c_1", forme_c_1_id))
 
             # 3. Création des groupes avec membres
             # ORG_A - group_a_1 (membres : forme_a_1, forme_a_2)
             group_a_1_id = ObjectId()
-            mongo.group_collection.insert_one({
+            mongo.groupe_collection.insert_one({
                 "_id": group_a_1_id,
                 "name": "group-a-1-rbac-test",
                 "organism_id": ID_ORG_TEST,
                 "membres": [str(forme_a_1_id), str(forme_a_2_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("group", group_a_1_id)
+            doc_tracker.track("groupe", group_a_1_id)
             created_docs["groups"].append(("group_a_1", group_a_1_id))
 
             # ORG_A - group_a_2 (membres : forme_a_1 uniquement)
             group_a_2_id = ObjectId()
-            mongo.group_collection.insert_one({
+            mongo.groupe_collection.insert_one({
                 "_id": group_a_2_id,
                 "name": "group-a-2-rbac-test",
                 "organism_id": ID_ORG_TEST,
                 "membres": [str(forme_a_1_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("group", group_a_2_id)
+            doc_tracker.track("groupe", group_a_2_id)
             created_docs["groups"].append(("group_a_2", group_a_2_id))
 
             # ORG_B - group_b_1 (membres : forme_b_1)
             group_b_1_id = ObjectId()
-            mongo.group_collection.insert_one({
+            mongo.groupe_collection.insert_one({
                 "_id": group_b_1_id,
                 "name": "group-b-1-rbac-test",
                 "organism_id": org_b_id,
                 "membres": [str(forme_b_1_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("group", group_b_1_id)
+            doc_tracker.track("groupe", group_b_1_id)
             created_docs["groups"].append(("group_b_1", group_b_1_id))
 
             # ORG_C - group_c_1 (aucun membre)
             group_c_1_id = ObjectId()
-            mongo.group_collection.insert_one({
+            mongo.groupe_collection.insert_one({
                 "_id": group_c_1_id,
                 "name": "group-c-1-rbac-test",
                 "organism_id": org_c_id,
                 "membres": [],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("group", group_c_1_id)
+            doc_tracker.track("groupe", group_c_1_id)
             created_docs["groups"].append(("group_c_1", group_c_1_id))
 
             yield {

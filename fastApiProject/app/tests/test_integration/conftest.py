@@ -6,7 +6,7 @@ Les fixtures communes (en-têtes par rôle, usines d'utilisateurs, de groupes et
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from bson import ObjectId
 
 # Redéfinir les constantes pour l'indépendance des tests d'intégration
@@ -76,7 +76,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
         "video": [],
     }
 
-    all_models = list(mongo_access.models_config_collection.find({"is_active": True}))
+    all_models = list(mongo_access.modeles_config_collection.find({"is_active": True}))
 
     for model in all_models:
         model_type = model.get("type")
@@ -109,8 +109,8 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             },
         ]
         for model in test_models:
-            result = mongo_access.models_config_collection.insert_one(model)
-            doc_tracker.track("models_config", result.inserted_id)
+            result = mongo_access.modeles_config_collection.insert_one(model)
+            doc_tracker.track("modeles_config", result.inserted_id)
             models_by_type[model["type"]].append(str(result.inserted_id))
 
     # ========================================================================
@@ -118,13 +118,13 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
     # ========================================================================
 
     # Récupérer l'utilisateur admin de test ou le créer s'il n'existe pas
-    admin_user = mongo_access.users_collection.find_one({"email": "test.admin@test.com"})
+    admin_user = mongo_access.utilisateurs_collection.find_one({"email": "test.admin@test.com"})
     if not admin_user:
         admin_data = {
             "email": "qa-admin-visibility@test.com",
             "nom": "QA",
             "prenom": "Admin",
-            "hashed_password": hash_password("TestPassword123!"),  # pragma: allowlist secret
+            "hashed_password": hacher_mot_de_passe("TestPassword123!"),  # pragma: allowlist secret
             "is_active": True,
             "is_configured": True,
             "roles": ["Admin"],
@@ -132,18 +132,18 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "matricule": "QA-ADMIN-001",
             "created_at": datetime.now(timezone.utc)
         }
-        result = mongo_access.users_collection.insert_one(admin_data)
-        doc_tracker.track("users", result.inserted_id)
-        admin_user = mongo_access.users_collection.find_one({"_id": result.inserted_id})
+        result = mongo_access.utilisateurs_collection.insert_one(admin_data)
+        doc_tracker.track("utilisateurs", result.inserted_id)
+        admin_user = mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
 
     # Récupérer l'utilisateur formateur de test ou le créer s'il n'existe pas
-    formateur_user = mongo_access.users_collection.find_one({"email": "test.formateur@test.com"})
+    formateur_user = mongo_access.utilisateurs_collection.find_one({"email": "test.formateur@test.com"})
     if not formateur_user:
         formateur_data = {
             "email": "qa-formateur-visibility@test.com",
             "nom": "QA",
             "prenom": "Formateur",
-            "hashed_password": hash_password("TestPassword123!"),  # pragma: allowlist secret
+            "hashed_password": hacher_mot_de_passe("TestPassword123!"),  # pragma: allowlist secret
             "is_active": True,
             "is_configured": True,
             "roles": ["Formateur"],
@@ -152,15 +152,15 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "matricule": "QA-FORM-001",
             "created_at": datetime.now(timezone.utc)
         }
-        result = mongo_access.users_collection.insert_one(formateur_data)
-        doc_tracker.track("users", result.inserted_id)
-        formateur_user = mongo_access.users_collection.find_one({"_id": result.inserted_id})
+        result = mongo_access.utilisateurs_collection.insert_one(formateur_data)
+        doc_tracker.track("utilisateurs", result.inserted_id)
+        formateur_user = mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
 
     admin_id = str(admin_user["_id"])
     formateur_id = str(formateur_user["_id"])
 
     # Ajouter les deux utilisateurs à la liste des membres du groupe pour l'accès aux sessions
-    mongo_access.group_collection.update_one(
+    mongo_access.groupe_collection.update_one(
         {"_id": ID_GROUPE_TEST},
         {
             "$setOnInsert": {
@@ -310,15 +310,15 @@ def matricule_disambiguation_users(mongo_access, doc_tracker):
         "roles": ["Formateur"],
         "organism_id": ObjectId(ID_ORG_TEST),
         "group_id": ObjectId(ID_GROUPE_TEST),
-        "hashed_password": hash_password("TestPassword123!"),  # pragma: allowlist secret
+        "hashed_password": hacher_mot_de_passe("TestPassword123!"),  # pragma: allowlist secret
         "is_active": True,
         "is_configured": True,
         "created_at": datetime.now(timezone.utc)
     }
 
-    result1 = mongo_access.users_collection.insert_one(user1_data)
-    doc_tracker.track("users", result1.inserted_id)
-    user1_doc = mongo_access.users_collection.find_one({"_id": result1.inserted_id})
+    result1 = mongo_access.utilisateurs_collection.insert_one(user1_data)
+    doc_tracker.track("utilisateurs", result1.inserted_id)
+    user1_doc = mongo_access.utilisateurs_collection.find_one({"_id": result1.inserted_id})
 
     # ========================================================================
     # ÉTAPE 2 : Créer l'utilisateur 2 (nom identique, matricule différent)
@@ -332,15 +332,15 @@ def matricule_disambiguation_users(mongo_access, doc_tracker):
         "roles": ["Formateur"],
         "organism_id": ObjectId(ID_ORG_TEST),
         "group_id": ObjectId(ID_GROUPE_TEST),
-        "hashed_password": hash_password("TestPassword123!"),  # pragma: allowlist secret
+        "hashed_password": hacher_mot_de_passe("TestPassword123!"),  # pragma: allowlist secret
         "is_active": True,
         "is_configured": True,
         "created_at": datetime.now(timezone.utc)
     }
 
-    result2 = mongo_access.users_collection.insert_one(user2_data)
-    doc_tracker.track("users", result2.inserted_id)
-    user2_doc = mongo_access.users_collection.find_one({"_id": result2.inserted_id})
+    result2 = mongo_access.utilisateurs_collection.insert_one(user2_data)
+    doc_tracker.track("utilisateurs", result2.inserted_id)
+    user2_doc = mongo_access.utilisateurs_collection.find_one({"_id": result2.inserted_id})
 
     # ========================================================================
     # ÉTAPE 3 : Retourner les deux documents

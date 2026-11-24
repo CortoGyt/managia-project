@@ -1,7 +1,7 @@
 """Tests d'intégration pour les méthodes du service d'assignation d'administrateur aux organismes."""
 
 import pytest
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 from app.crud.users_crud import UserCRUD
 from app.models.admin_assignment_model import AdminAssignmentCreate
 from app.models.users_model import UserCreate
@@ -22,14 +22,14 @@ class TestServiceDAssignationDAdmin:
             email="test.admin.for.org@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created_admin = users_crud.create_user(admin_user)
         admin_id = str(created_admin["_id"])
-        doc_tracker.track("users", admin_id)
+        doc_tracker.track("utilisateurs", admin_id)
 
         org_data = {
             "nom": "Test Admin Org",
@@ -76,14 +76,14 @@ class TestServiceDAssignationDAdmin:
             email="test.forme.user@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Formé"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="User",
         )
         created_user = users_crud.create_user(user)
         non_admin_id = str(created_user["_id"])
-        doc_tracker.track("users", non_admin_id)
+        doc_tracker.track("utilisateurs", non_admin_id)
 
         with pytest.raises(ValueError, match="n'a pas le rôle Admin ou SuperAdmin"):
             organisme_service._link_existing_admin(org_id, non_admin_id)
@@ -106,7 +106,7 @@ class TestServiceDAssignationDAdmin:
         assert result["primary_admin_id"] in result["admin_ids"]
 
         new_admin_id = result["admin_ids"][0]
-        doc_tracker.track("users", new_admin_id)
+        doc_tracker.track("utilisateurs", new_admin_id)
 
     def test_lier_plusieurs_admins_au_meme_organisme(self, setup_data, doc_tracker):
         """Test de liaison de plusieurs admins au même organisme."""
@@ -118,14 +118,14 @@ class TestServiceDAssignationDAdmin:
             email="second.admin@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("users", second_admin_id)
+        doc_tracker.track("utilisateurs", second_admin_id)
 
         organisme_service._link_existing_admin(org_id, first_admin_id)
         result = organisme_service._link_existing_admin(org_id, second_admin_id)
@@ -155,14 +155,14 @@ class TestServiceDAssignationDAdmin:
             email="second.admin2@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("users", second_admin_id)
+        doc_tracker.track("utilisateurs", second_admin_id)
 
         organisme_service._link_existing_admin(org_id, first_admin_id)
         organisme_service._link_existing_admin(org_id, second_admin_id)
@@ -193,14 +193,14 @@ class TestServiceDAssignationDAdmin:
             email="second.admin3@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("users", second_admin_id)
+        doc_tracker.track("utilisateurs", second_admin_id)
 
         organisme_service._link_existing_admin(org_id, first_admin_id)
         organisme_service._link_existing_admin(org_id, second_admin_id)
@@ -230,14 +230,14 @@ class TestServiceDAssignationDAdmin:
             email="second.admin4@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created_second = users_crud.create_user(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("users", second_admin_id)
+        doc_tracker.track("utilisateurs", second_admin_id)
 
         organisme_service._link_existing_admin(org_id, first_admin_id)
         organisme_service._link_existing_admin(org_id, second_admin_id)
@@ -260,25 +260,25 @@ class TestServiceDAssignationDAdmin:
             email="eligible.admin@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Admin"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="Admin",
         )
         created_admin = users_crud.create_user(admin_user)
-        doc_tracker.track("users", str(created_admin["_id"]))
+        doc_tracker.track("utilisateurs", str(created_admin["_id"]))
 
         forme_user = UserCreate(
             email="ineligible.forme@test.com",
             password="TestTest123",  # pragma: allowlist secret
             roles=["Formé"],
-            hashed_password=hash_password("TestTest123"),  # pragma: allowlist secret
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
             is_active=True,
             nom="Test",
             prenom="User",
         )
         created_forme = users_crud.create_user(forme_user)
-        doc_tracker.track("users", str(created_forme["_id"]))
+        doc_tracker.track("utilisateurs", str(created_forme["_id"]))
 
         eligible = organisme_service.list_eligible_admins()
 

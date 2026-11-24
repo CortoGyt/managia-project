@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from app.api.dependencies import get_current_user
 from app.auth.oauth2 import create_access_token
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.config import settings
 from app.core.exceptions import AuthenticationException
 from app.core.logger import get_logger
@@ -40,7 +40,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     try:
         user = auth_service.authenticate(form_data.username, form_data.password)
     except AuthenticationException as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.USER_LOGIN_FAILED,
             actor_email=form_data.username,
             details={"ip": ip_address},
@@ -71,7 +71,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
         samesite=settings.COOKIE_SAMESITE,
     )
 
-    audit_msg = build_audit_log(
+    audit_msg = construire_trace_audit(
         action=AuditAction.USER_LOGIN,
         actor_email=user_email,
         org_id=getattr(user, "organism_id", None),
@@ -94,7 +94,7 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
     Returns:
         dict: Message de confirmation
     """
-    audit_msg = build_audit_log(
+    audit_msg = construire_trace_audit(
         action=AuditAction.USER_LOGOUT,
         actor_email=user.email,
         org_id=user.organism_id,

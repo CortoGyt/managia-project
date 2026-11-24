@@ -1,7 +1,7 @@
 import os
 
 from app.api.dependencies import require_roles
-from app.core.audit import AuditAction, AuditResult, build_audit_log
+from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.constants import MAX_FILE_SIZE_BYTES
 from app.core.exceptions import InvalidFileException, ValidationException
 from app.core.logger import get_logger
@@ -48,7 +48,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
         if not result.get("success"):
             validation_report = result.get("formateurs_validation")
             if validation_report:
-                audit_msg = build_audit_log(
+                audit_msg = construire_trace_audit(
                     action=AuditAction.CSV_IMPORT_PROCESS,
                     actor_email=current_user.email,
                     details={
@@ -61,7 +61,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
                 )
                 logger.info(audit_msg)
         else:
-            audit_msg = build_audit_log(
+            audit_msg = construire_trace_audit(
                 action=AuditAction.CSV_IMPORT_PROCESS,
                 actor_email=current_user.email,
                 details={"rows_parsed": result.get("count")},
@@ -90,7 +90,7 @@ async def confirm_csv_import(request: Request, data: list[CSVRowData] = Body(...
         groups_created = result["groups"] if isinstance(result, dict) else result.groups
         emails_sent = result["emails_sent"] if isinstance(result, dict) else result.emails_sent
 
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.CSV_IMPORT_CONFIRM,
             actor_email=current_user.email,
             details={
@@ -104,7 +104,7 @@ async def confirm_csv_import(request: Request, data: list[CSVRowData] = Body(...
         logger.info(audit_msg)
         return result
     except ValidationException as e:
-        audit_msg = build_audit_log(
+        audit_msg = construire_trace_audit(
             action=AuditAction.CSV_IMPORT_CONFIRM,
             actor_email=current_user.email,
             result=AuditResult.FAILURE,

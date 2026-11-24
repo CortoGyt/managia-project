@@ -7,7 +7,7 @@ Optimisé pour la vitesse et une authentification fiable dans les environnements
 # CRITIQUE : Définir APP_ENV=test AVANT tout import
 # ============================================================================
 # Cela doit s'exécuter AVANT l'importation de config.py, afin que le niveau de module de config.py
-# _load_layered_env() charge correctement .env.test au lieu de .env de base
+# _charger_env_par_couches() charge correctement .env.test au lieu de .env de base
 import logging
 import os
 import socket
@@ -53,7 +53,7 @@ if FASTAPI_PROJECT not in sys.path:
 # Utiliser des imports absolus pour la compatibilité
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
-from app.core.security import hash_password
+from app.core.security import hacher_mot_de_passe
 
 logger = get_logger(__name__)
 
@@ -72,19 +72,19 @@ ID_GROUPE_TEST = ObjectId('69c2ab6efc63cb82d941e920')
 class DocumentTracker:
     # Valide les noms de collections MongoAccess (sans suffixe _collection ou _db)
     VALID_COLLECTIONS: ClassVar[set[str]] = {
-        "users",
+        "utilisateurs",
         "sessions",
         "prompt",
         "video",
         "image",
         "documentation",
         "organismes",
-        "models_config",
+        "modeles_config",
         "preference",
         "commentaire",
         "facture",
         "consommation",
-        "group",
+        "groupe",
         "session_templates",
     }
 
@@ -104,7 +104,7 @@ class DocumentTracker:
                 f"[ERREUR] NOM DE COLLECTION INVALIDE DANS LE SUIVI : '{collection_name}'\n"
                 f"   Collections valides : {sorted(self.VALID_COLLECTIONS)}\n"
                 f"   Il s'agit probablement d'un bug : les noms de collections doivent correspondre aux propriétés de MongoAccess sans le suffixe '_db'.\n"
-                f"   Exemples : track('users', id) PAS track('users_db', id)\n"
+                f"   Exemples : track('utilisateurs', id) PAS track('utilisateurs_db', id)\n"
                 f"             track('organismes', id) PAS track('organismes_db', id)"
             )
             raise ValueError(invalid_msg)
@@ -198,9 +198,9 @@ def track_users_by_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker
         track_users_by_email(mongo_access, doc_tracker, ["alice@test.com", "bob@test.com"])
     """
     for email in emails:
-        user_doc = mongo_access.users_collection.find_one({"email": email})
+        user_doc = mongo_access.utilisateurs_collection.find_one({"email": email})
         if user_doc and user_doc.get("_id"):
-            doc_tracker.track("users", user_doc["_id"])
+            doc_tracker.track("utilisateurs", user_doc["_id"])
 
 # ============================================================================
 # FIXTURES À PORTÉE DE SESSION (Exécutées UNE SEULE FOIS par session de test)
@@ -389,7 +389,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
         print(f"[OK] SETUP : organisme de test créé : {ID_ORG_TEST}", file=sys.stderr)
 
         # On conserve une référence de groupe déterministe disponible pour les utilisateurs de test.
-        mongo.group_collection.update_one(
+        mongo.groupe_collection.update_one(
             {"_id": ID_GROUPE_TEST},
             {"$setOnInsert": {
                 "_id": ID_GROUPE_TEST,
@@ -412,7 +412,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
         for user in test_users:
             user_data = {
                 "email": user["email"],
-                "hashed_password": hash_password("testtest"),
+                "hashed_password": hacher_mot_de_passe("testtest"),
                 "is_active": True,
                 "is_configured": True,
                 "nom": "Test",
@@ -426,12 +426,12 @@ def setup_test_users(mongo_access_session, wipe_test_database):
             if "group_id" in user:
                 user_data["group_id"] = user["group_id"]
 
-            mongo.users_collection.replace_one(
+            mongo.utilisateurs_collection.replace_one(
                 {"email": user["email"]},
                 user_data,
                 upsert=True,
             )
-            db_user = mongo.users_collection.find_one({"email": user["email"]})
+            db_user = mongo.utilisateurs_collection.find_one({"email": user["email"]})
             created_users[user["roles"][0].lower()] = db_user
 
         yield created_users
@@ -440,8 +440,8 @@ def setup_test_users(mongo_access_session, wipe_test_database):
         try:
             mongo.organismes_collection.delete_one({"_id": ID_ORG_TEST})
             for email in test_emails:
-                mongo.users_collection.delete_one({"email": email})
-            mongo.group_collection.delete_one({"_id": ID_GROUPE_TEST})
+                mongo.utilisateurs_collection.delete_one({"email": email})
+            mongo.groupe_collection.delete_one({"_id": ID_GROUPE_TEST})
         except Exception as e:  # noqa: BLE001
             logger.error(f"Échec du nettoyage des fixtures de test (utilisateurs/org/groupe) : {e}")
     except Exception as e:  # noqa: BLE001
@@ -451,7 +451,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
 
 @pytest.fixture(scope="session")
 def setup_test_models(wipe_test_database, mongo_access_session):
-    """Seed les modèles de test dans models_config_collection une fois au début de la session.
+    """Seed les modèles de test dans modeles_config_collection une fois au début de la session.
 
     Dépend de wipe_test_database pour s'assurer que la base de données est d'abord effacée, puis insère les modèles complets.
     """
@@ -521,18 +521,18 @@ def setup_test_models(wipe_test_database, mongo_access_session):
         for model in test_models:
             model_ids.append(model["model_id"])
         original_models_by_id = {}
-        for existing_model in mongo.models_config_collection.find({"model_id": {"$in": model_ids}}):
+        for existing_model in mongo.modeles_config_collection.find({"model_id": {"$in": model_ids}}):
             original_models_by_id[existing_model["model_id"]] = existing_model
 
         for model in test_models:
-            mongo.models_config_collection.update_one(
+            mongo.modeles_config_collection.update_one(
                 {"model_id": model["model_id"]},
                 {"$set": model},
                 upsert=True
             )
 
         # Vérifier que les modèles ont été insérés
-        inserted_count = mongo.models_config_collection.count_documents({"model_id": {"$in": model_ids}})
+        inserted_count = mongo.modeles_config_collection.count_documents({"model_id": {"$in": model_ids}})
         print(f"[OK] setup_test_models a inséré {inserted_count} modèles dans la DB", file=sys.stderr)
         logger.info(f"setup_test_models : {inserted_count} modèles insérés")
 
@@ -545,13 +545,13 @@ def setup_test_models(wipe_test_database, mongo_access_session):
             if original_model:
                 restore_doc = dict(original_model)
                 restore_doc.pop("_id", None)
-                mongo.models_config_collection.update_one(
+                mongo.modeles_config_collection.update_one(
                     {"model_id": model_id},
                     {"$set": restore_doc},
                     upsert=True,
                 )
             else:
-                mongo.models_config_collection.delete_one({"model_id": model_id})
+                mongo.modeles_config_collection.delete_one({"model_id": model_id})
     except Exception as e:
         print(f"[ÉCHEC] setup_test_models A ÉCHOUÉ : {e}", file=sys.stderr)
         traceback.print_exc()
@@ -574,7 +574,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
     try:
         # Récupérer tous les modèles actifs (setup_test_models les a déjà insérés)
         # REMARQUE : setup_test_models est maintenant une dépendance, donc les modèles complets avec le champ 'type' existent
-        active_models = list(mongo.models_config_collection.find({"is_active": True}))
+        active_models = list(mongo.modeles_config_collection.find({"is_active": True}))
         allowed_model_ids = []
         for model in active_models:
             if model.get("model_id"):
@@ -628,7 +628,7 @@ def setup_test_org_preferences(mongo_access_session, setup_test_users, setup_tes
 
     try:
         for model_id in allowed_model_ids:
-            mongo.models_config_collection.delete_one({"model_id": model_id})
+            mongo.modeles_config_collection.delete_one({"model_id": model_id})
     except Exception as e:  # noqa: BLE001
         logger.error(f"Échec du nettoyage des models_config : {e}")
 
@@ -898,7 +898,7 @@ def db_user_factory(mongo_access, doc_tracker):
             "email": email,
             "nom": "Test",
             "prenom": "User",
-            "hashed_password": hash_password(password),
+            "hashed_password": hacher_mot_de_passe(password),
             "is_active": True,
             "is_configured": True,
             "roles": roles,
@@ -907,11 +907,11 @@ def db_user_factory(mongo_access, doc_tracker):
             **kwargs
         }
 
-        result = mongo_access.users_collection.insert_one(user_data)
-        doc_tracker.track("users", result.inserted_id)  # Enable auto-cleanup!
+        result = mongo_access.utilisateurs_collection.insert_one(user_data)
+        doc_tracker.track("utilisateurs", result.inserted_id)  # Enable auto-cleanup!
 
         # Renvoie le document inséré avec ObjectId tel quel (le client sérialise si nécessaire)
-        return mongo_access.users_collection.find_one({"_id": result.inserted_id})
+        return mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
 
     return _create_user
 
@@ -930,11 +930,11 @@ def db_group_factory(mongo_access, doc_tracker):
             **kwargs
         }
 
-        result = mongo_access.group_collection.insert_one(group_data)
-        doc_tracker.track("group", result.inserted_id)  # Nettoyage automatique activé
+        result = mongo_access.groupe_collection.insert_one(group_data)
+        doc_tracker.track("groupe", result.inserted_id)  # Nettoyage automatique activé
 
         # Renvoie le document inséré avec ObjectId tel quel
-        return mongo_access.group_collection.find_one({"_id": result.inserted_id})
+        return mongo_access.groupe_collection.find_one({"_id": result.inserted_id})
 
     return _create_group
 

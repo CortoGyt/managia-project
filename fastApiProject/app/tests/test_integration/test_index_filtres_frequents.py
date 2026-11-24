@@ -1,5 +1,5 @@
 """
-Test : MongoAccess.create_indexes crée un index simple sur chaque champ filtré à chaque liste et à chaque calcul
+Test : MongoAccess.creer_index crée un index simple sur chaque champ filtré à chaque liste et à chaque calcul
 de droits (visibilité des groupes, des sessions et des utilisateurs), et peut être rappelé sans effet de bord.
 
 - group_db.membres (tableau, donc index multi-clé) ;
@@ -12,11 +12,11 @@ de droits (visibilité des groupes, des sessions et des utilisateurs), et peut �
 import pytest
 
 INDEX_ATTENDUS = (
-    ("group_collection", [("membres", 1)]),
+    ("groupe_collection", [("membres", 1)]),
     ("sessions_collection", [("formateur_id", 1)]),
     ("sessions_collection", [("organization_id", 1)]),
     ("sessions_collection", [("group_id", 1)]),
-    ("users_collection", [("organism_id", 1)]),
+    ("utilisateurs_collection", [("organism_id", 1)]),
 )
 
 
@@ -29,7 +29,7 @@ def _cles_des_index(collection):
 
 @pytest.mark.parametrize("nom_collection, cles", INDEX_ATTENDUS)
 def test_index_present_apres_create_indexes(mongo_access, nom_collection, cles):
-    mongo_access.create_indexes()
+    mongo_access.creer_index()
 
     collection = getattr(mongo_access, nom_collection)
 
@@ -37,12 +37,12 @@ def test_index_present_apres_create_indexes(mongo_access, nom_collection, cles):
 
 
 def test_create_indexes_rappele_ne_cree_pas_de_doublon(mongo_access):
-    mongo_access.create_indexes()
+    mongo_access.creer_index()
     avant = {}
     for nom_collection, _ in INDEX_ATTENDUS:
         avant[nom_collection] = len(getattr(mongo_access, nom_collection).index_information())
 
-    mongo_access.create_indexes()
+    mongo_access.creer_index()
 
     for nom_collection, _ in INDEX_ATTENDUS:
         assert len(getattr(mongo_access, nom_collection).index_information()) == avant[nom_collection]

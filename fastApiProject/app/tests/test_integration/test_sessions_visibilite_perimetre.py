@@ -85,13 +85,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         # 2. Création des utilisateurs de test pour chaque organisme
         # Formateur pour org_a (existe déjà en tant que test.formateur@test.com)
         formateur_1_email = "test.formateur@test.com"
-        formateur_1_doc = mongo.users_collection.find_one({"email": formateur_1_email})
+        formateur_1_doc = mongo.utilisateurs_collection.find_one({"email": formateur_1_email})
         formateur_1_id = str(formateur_1_doc["_id"])
 
         # Formateur pour org_b (nouveau)
         formateur_2_id = ObjectId()
         formateur_2_email = "test.formateur2@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": formateur_2_id,
             "email": formateur_2_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
@@ -103,13 +103,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", formateur_2_id)
+        doc_tracker.track("utilisateurs", formateur_2_id)
         created_docs["users"].append({"email": formateur_2_email, "id": formateur_2_id})
 
         # Formateur pour org_b
         formateur_3_id = ObjectId()
         formateur_3_email = "test.formateur3@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": formateur_3_id,
             "email": formateur_3_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
@@ -121,13 +121,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-002",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", formateur_3_id)
+        doc_tracker.track("utilisateurs", formateur_3_id)
         created_docs["users"].append({"email": formateur_3_email, "id": formateur_3_id})
 
         # Admin pour org_b
         admin_b_id = ObjectId()
         admin_b_email = "test.admin.b@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": admin_b_id,
             "email": admin_b_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
@@ -139,13 +139,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-003",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", admin_b_id)
+        doc_tracker.track("utilisateurs", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
         # Utilisateur Formé pour group_a
         forme_a_id = ObjectId()
         forme_a_email = "test.forme.a@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": forme_a_id,
             "email": forme_a_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
@@ -157,13 +157,13 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-004",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", forme_a_id)
+        doc_tracker.track("utilisateurs", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
         # Utilisateur Formé pour group_b
         forme_b_id = ObjectId()
         forme_b_email = "test.forme.b@test.org"
-        mongo.users_collection.insert_one({
+        mongo.utilisateurs_collection.insert_one({
             "_id": forme_b_id,
             "email": forme_b_email,
             "hashed_password": "hashed",  # pragma: allowlist secret (fixture de test)
@@ -175,7 +175,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-005",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("users", forme_b_id)
+        doc_tracker.track("utilisateurs", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
         # 3. Création des groupes avec leurs membres
@@ -184,7 +184,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         group_c_id = ObjectId()
 
         # group_a existe déjà, mise à jour avec les membres
-        mongo.group_collection.update_one(
+        mongo.groupe_collection.update_one(
             {"_id": group_a_id},
             {"$set": {
                 "membres": [str(forme_a_id)],  # forme_a est membre
@@ -194,25 +194,25 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
         )
 
         # Création de group_b avec forme_b comme membre
-        mongo.group_collection.insert_one({
+        mongo.groupe_collection.insert_one({
             "_id": group_b_id,
             "name": "test-group-b",
             "organization_id": org_b_id,
             "membres": [str(forme_b_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("group", group_b_id)
+        doc_tracker.track("groupe", group_b_id)
         created_docs["groups"].append(group_b_id)
 
         # Création de group_c (test inter-organismes)
-        mongo.group_collection.insert_one({
+        mongo.groupe_collection.insert_one({
             "_id": group_c_id,
             "name": "test-group-c",
             "organization_id": org_c_id,
             "membres": [str(forme_a_id)],  # forme_a traverse jusqu'à group_c
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("group", group_c_id)
+        doc_tracker.track("groupe", group_c_id)
         created_docs["groups"].append(group_c_id)
 
         # 4. Création des sessions

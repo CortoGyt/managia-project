@@ -54,7 +54,7 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
     formateur2_email = "bob.revalidation@test.com"
 
     # Nettoyage
-    mongo_access.users_collection.delete_many(
+    mongo_access.utilisateurs_collection.delete_many(
         {"email": {"$in": [formateur1_email, formateur2_email, "jean.dupont@test.com", "marie.bernard@test.com", "paul.thomas@test.com"]}}
     )
 
@@ -98,9 +98,9 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
     print(f"[OK] Formateur créé : {formateur1_email}")
 
     # Suivi du formateur créé pour le nettoyage
-    formateur_doc = mongo_access.users_collection.find_one({"email": formateur1_email})
+    formateur_doc = mongo_access.utilisateurs_collection.find_one({"email": formateur1_email})
     if formateur_doc:
-        doc_tracker.track('users', formateur_doc['_id'])
+        doc_tracker.track('utilisateurs', formateur_doc['_id'])
 
     # === REVALIDATION DU CSV ===
     print("\n=== TEST : revalidation du CSV après création du formateur ===")
@@ -161,7 +161,7 @@ ISEN-Revalidation-Complete,CLARK,Charlie,charlie.revalidation.complete@test.com,
     formateur_email = "charlie.revalidation.complete@test.com"
 
     # Nettoyage
-    mongo_access.users_collection.delete_many(
+    mongo_access.utilisateurs_collection.delete_many(
         {"email": {"$in": [formateur_email, "frank.smith@test.com"]}}
     )
 
@@ -180,9 +180,9 @@ ISEN-Revalidation-Complete,CLARK,Charlie,charlie.revalidation.complete@test.com,
     print(f"[OK] Formateur pré-créé : {formateur_email}")
 
     # Suivi du formateur créé pour le nettoyage
-    formateur_doc = mongo_access.users_collection.find_one({"email": formateur_email})
+    formateur_doc = mongo_access.utilisateurs_collection.find_one({"email": formateur_email})
     if formateur_doc:
-        doc_tracker.track('users', formateur_doc['_id'])
+        doc_tracker.track('utilisateurs', formateur_doc['_id'])
 
     # Envoi du CSV - devrait passer directement à l'aperçu (aucun formateur manquant)
     print("\n=== TEST DE SUCCÈS COMPLET : envoi du CSV ===")
