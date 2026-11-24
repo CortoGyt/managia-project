@@ -20,31 +20,31 @@ class ReglagesService(ServiceBase):
         super().__init__()
         self.crud = ReglagesCRUD()
 
-    def get_globaux(self) -> ReglagesGlobaux:
+    def obtenir_globaux(self) -> ReglagesGlobaux:
         """Réglages globaux : valeurs enregistrées, complétées par les valeurs par défaut du code."""
-        document = self.crud.get_globaux() or {}
+        document = self.crud.obtenir_globaux() or {}
         valeurs = {}
         for champ in ReglagesGlobaux.model_fields:
             if champ in document:
                 valeurs[champ] = document[champ]
         return ReglagesGlobaux(**valeurs)
 
-    def update_globaux(self, modification: ReglagesGlobauxUpdate, par: str) -> ReglagesGlobaux:
+    def mettre_a_jour_globaux(self, modification: ReglagesGlobauxUpdate, par: str) -> ReglagesGlobaux:
         a_definir = modification.model_dump(exclude_none=True)
         if a_definir:
             self.crud.modifier(ID_DOCUMENT_GLOBAL, a_definir, [], par)
-        return self.get_globaux()
+        return self.obtenir_globaux()
 
-    def get_surcharges(self, organism_id: str) -> dict:
+    def obtenir_surcharges(self, organism_id: str) -> dict:
         """Surcharges enregistrées pour l'organisme (seulement les champs définis)."""
-        document = self.crud.get_organisme(organism_id) or {}
+        document = self.crud.obtenir_organisme(organism_id) or {}
         surcharges = {}
         for champ in CHAMPS_SURCHARGEABLES:
             if document.get(champ) is not None:
                 surcharges[champ] = document[champ]
         return surcharges
 
-    def update_surcharges(self, organism_id: str, modification: ReglagesOrganismeUpdate, par: str) -> dict:
+    def mettre_a_jour_surcharges(self, organism_id: str, modification: ReglagesOrganismeUpdate, par: str) -> dict:
         if not self.crud.organisme_existe(organism_id):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisme introuvable")
         envoyes = modification.model_dump(exclude_unset=True)
@@ -57,11 +57,11 @@ class ReglagesService(ServiceBase):
                 a_definir[champ] = valeur
         if a_definir or a_retirer:
             self.crud.modifier(id_document_organisme(organism_id), a_definir, a_retirer, par)
-        return self.get_surcharges(organism_id)
+        return self.obtenir_surcharges(organism_id)
 
-    def get_effectifs(self, organism_id: str | None) -> ReglagesEffectifs:
+    def obtenir_effectifs(self, organism_id: str | None) -> ReglagesEffectifs:
         """Valeurs appliquées : surcharge de l'organisme sinon valeur globale. Sans organisme, valeurs globales."""
-        valeurs = self.get_globaux().model_dump()
+        valeurs = self.obtenir_globaux().model_dump()
         if organism_id:
-            valeurs.update(self.get_surcharges(organism_id))
+            valeurs.update(self.obtenir_surcharges(organism_id))
         return ReglagesEffectifs(**valeurs)

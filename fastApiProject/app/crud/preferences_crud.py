@@ -16,7 +16,7 @@ class PreferenceCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.preference_collection
 
-    def get_preference(self, org_id: str) -> dict | None:
+    def obtenir_preference(self, org_id: str) -> dict | None:
         """Récupère le document de préférence de l'organisme. Renvoie None si introuvable.
 
         Args:
@@ -29,7 +29,7 @@ class PreferenceCRUD(BaseCRUD):
             # Convertit org_id en ObjectId pour des requêtes cohérentes en base (option C)
             org_id_obj = to_object_id(org_id)
             pref = self.db.find_one({"organism_id": org_id_obj})
-            return self._serialize(pref)
+            return self._serialiser(pref)
         except ValueError as e:
             logger.error(f"Format de org_id invalide {org_id} : {e}")
             return None
@@ -37,7 +37,7 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Erreur lors de la récupération de la préférence pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return None
 
-    def create_or_update_preference(self, org_id: str, allowed_models: list[str]) -> dict | None:
+    def creer_ou_mettre_a_jour_preference(self, org_id: str, allowed_models: list[str]) -> dict | None:
         """Upsert du document de préférence.
 
         Args:
@@ -66,7 +66,7 @@ class PreferenceCRUD(BaseCRUD):
                 upsert=True,
                 return_document=True
             )
-            return self._serialize(pref)
+            return self._serialiser(pref)
         except ValueError as e:
             logger.error(f"Format de org_id invalide {org_id} : {e}")
             return None
@@ -74,7 +74,7 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Erreur lors de la création/mise à jour de la préférence pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return None
 
-    def delete_preference(self, org_id: str) -> bool:
+    def supprimer_preference(self, org_id: str) -> bool:
         """Supprime le document de préférence d'un organisme.
 
         Args:
@@ -95,7 +95,7 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Erreur lors de la suppression de la préférence pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return False
 
-    def get_allowed_models_for_org_sync(self, org_id: str) -> list[str]:
+    def obtenir_modeles_autorises_organisme_sync(self, org_id: str) -> list[str]:
         """Récupère les modèles autorisés de façon synchrone (cache → base → valeurs par défaut).
 
         Utilisé par les contextes synchrones (ex. : session_service.py).
@@ -114,7 +114,7 @@ class PreferenceCRUD(BaseCRUD):
             return cached
 
         # 2. Cache manqué → interroge la base (synchrone)
-        pref = self.get_preference(org_id)
+        pref = self.obtenir_preference(org_id)
         if pref:
             models = pref["allowed_models"]
             cache.definir_modeles_autorises(org_id, models)
@@ -147,13 +147,13 @@ class PreferenceCRUD(BaseCRUD):
             logger.error(f"Erreur lors du chargement des valeurs par défaut pour l'organisme {org_id} : {type(e).__name__}: {e}")
             return []
 
-    async def get_allowed_models_for_org(self, org_id: str) -> list[str]:
+    async def obtenir_modeles_autorises_organisme(self, org_id: str) -> list[str]:
         """Récupère les modèles autorisés de façon asynchrone (cache → base → valeurs par défaut).
 
-        Enveloppe asynchrone autour de get_allowed_models_for_org_sync.
+        Enveloppe asynchrone autour de obtenir_modeles_autorises_organisme_sync.
         Utilisé par les contextes asynchrones (ex. : middleware).
         """
-        return self.get_allowed_models_for_org_sync(org_id)
+        return self.obtenir_modeles_autorises_organisme_sync(org_id)
 
 
 # Instance singleton

@@ -73,7 +73,7 @@ async def generate_image_endpoint(
     # 1. La Factory crée l'instance du modèle
     model_instance = await factory.create(body.model_id)
     # 2. Service gère la génération et la persistance
-    result = await image_service.create_image(
+    result = await image_service.creer_image(
         model_instance=model_instance,
         prompt=body.prompt,
         user_email=current_user.email,
@@ -97,7 +97,7 @@ async def get_user_images(current_user = Security(get_current_user)):
     Returns:
         List[ImageResponse]: Une liste d'objets représentant chaque image (URL, date, paramètres).
     """
-    images = await image_service.get_images_by_user(current_user.email)
+    images = await image_service.obtenir_images_par_utilisateur(current_user.email)
     cleaned_images = []
     for img in images:
         # Transformation cruciale : Mongo _id -> string id
@@ -122,7 +122,7 @@ async def delete_image(image_id: str, current_user = Security(get_current_user))
     Returns:
         dict: Un message confirmant le succès de l'opération ou le nombre de documents supprimés.
     """
-    result = await image_service.delete_image_by_id(image_id, current_user)
+    result = await image_service.supprimer_image_par_id(image_id, current_user)
     if result.get("message") == "Image non trouvée":
         raise HTTPException(status_code=404, detail="Image non trouvée")
     return result

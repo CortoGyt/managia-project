@@ -14,21 +14,21 @@ AUTRE_ID = str(ObjectId())
 
 
 class SuiteAtteinte(Exception):
-    """Levée par get_template : prouve que le contrôle du formateur a été passé."""
+    """Levée par obtenir_template : prouve que le contrôle du formateur a été passé."""
 
 
 def _service():
     svc = SessionTemplateService.__new__(SessionTemplateService)
 
-    def get_template(*_args, **_kwargs):
+    def obtenir_template(*_args, **_kwargs):
         raise SuiteAtteinte
 
-    svc.get_template = get_template
+    svc.obtenir_template = obtenir_template
     # groupe toujours visible : ce fichier ne teste que le choix du formateur
     svc.session_service = SimpleNamespace(
         groups_col=SimpleNamespace(find_one=lambda *_a, **_k: {"_id": 1}),
         sessions_col=SimpleNamespace(find=lambda *_a, **_k: iter(())),
-        _parse_id=lambda raw, _label: ObjectId(raw),
+        _analyser_id=lambda raw, _label: ObjectId(raw),
     )
     return svc
 
@@ -47,16 +47,16 @@ def _utilisateur(roles):
 
 def test_formateur_ne_peut_pas_cloner_pour_un_autre_formateur():
     with pytest.raises(HTTPException) as exc:
-        _service().clone_template_into_session("t", _requete(AUTRE_ID), _utilisateur(["Formateur"]))
+        _service().cloner_template_dans_session("t", _requete(AUTRE_ID), _utilisateur(["Formateur"]))
     assert exc.value.status_code == 403
 
 
 def test_formateur_clone_pour_lui_meme():
     with pytest.raises(SuiteAtteinte):
-        _service().clone_template_into_session("t", _requete(FORMATEUR_ID), _utilisateur(["Formateur"]))
+        _service().cloner_template_dans_session("t", _requete(FORMATEUR_ID), _utilisateur(["Formateur"]))
 
 
 @pytest.mark.parametrize("roles", [["Admin"], ["SuperAdmin"], ["Admin", "Formateur"]])
 def test_admin_choisit_n_importe_quel_formateur(roles):
     with pytest.raises(SuiteAtteinte):
-        _service().clone_template_into_session("t", _requete(AUTRE_ID), _utilisateur(roles))
+        _service().cloner_template_dans_session("t", _requete(AUTRE_ID), _utilisateur(roles))

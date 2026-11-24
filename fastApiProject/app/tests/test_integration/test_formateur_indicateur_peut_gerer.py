@@ -5,7 +5,7 @@ AVANT CE FIX : un Formateur animant une session liée à un groupe dont il n'est
 membre direct voyait les élèves de ce groupe dans /users/management/accessible
 (règle large de filtre_groupes_du_formateur : membre OU session), mais toute action
 d'écriture sur ces élèves (modifier, désactiver, supprimer, réinitialiser le mot de
-passe) échouait en 403 via _check_management_permission/_shares_group_with (règle
+passe) échouait en 403 via _verifier_permission_gestion/_partage_un_groupe_avec (règle
 stricte : membre direct des deux côtés). Le front n'avait aucun moyen de distinguer
 les deux cas et affichait des boutons qui échouaient systématiquement.
 

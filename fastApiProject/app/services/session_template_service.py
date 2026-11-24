@@ -31,7 +31,7 @@ class SessionTemplateService:
         self.crud = SessionTemplateCRUD()
         self.session_service = SessionService()
 
-    def _get_visible_templates_query(self, current_user, requested_org_id: str | None = None) -> dict:
+    def _obtenir_requete_templates_visibles(self, current_user, requested_org_id: str | None = None) -> dict:
         """
         Construire la requête MongoDB pour les modèles visibles en fonction du rôle de l'utilisateur.
 
@@ -57,7 +57,7 @@ class SessionTemplateService:
         current_org = current_user.organism_id
 
         logger.info(
-            f"[_get_visible_templates_query] user: {current_user.email}, roles: {roles}, "
+            f"[_obtenir_requete_templates_visibles] user: {current_user.email}, roles: {roles}, "
             f"current_org: {current_org}, requested_org: {requested_org_id}"
         )
 
@@ -81,7 +81,7 @@ class SessionTemplateService:
 
         return query
 
-    def create_template(
+    def creer_template(
         self, template_data: SessionTemplateCreate, current_user
     ) -> SessionTemplateDisplay:
         """
@@ -124,7 +124,7 @@ class SessionTemplateService:
         )
 
         # Vérifie l'absence de doublon de nom dans l'organisme (les templates null sont uniques globalement)
-        existing = self.crud.get_all_templates(
+        existing = self.crud.obtenir_tous_les_templates(
             {
                 "name": template_data.name,
                 "organization_id": template_data.organization_id,
@@ -141,12 +141,12 @@ class SessionTemplateService:
             )
 
         # Crée le template
-        template_doc = self.crud.create_template(template_data)
+        template_doc = self.crud.creer_template(template_data)
         logger.info(f"Template créé: {template_doc.get('_id')}")
 
         return SessionTemplateDisplay(**template_doc)
 
-    def get_all_templates(
+    def obtenir_tous_les_templates(
         self, current_user, org_id: str | None = None
     ) -> list[SessionTemplateDisplay]:
         """
@@ -166,15 +166,15 @@ class SessionTemplateService:
         Raises:
             HTTPException 403 si non autorisé
         """
-        query = self._get_visible_templates_query(current_user, org_id)
+        query = self._obtenir_requete_templates_visibles(current_user, org_id)
 
         logger.info(
-            f"[get_all_templates] user: {current_user.email}, "
+            f"[obtenir_tous_les_templates] user: {current_user.email}, "
             f"query: {query}"
         )
 
         # Récupère
-        templates = self.crud.get_all_templates(query)
+        templates = self.crud.obtenir_tous_les_templates(query)
         logger.info(f"  → {len(templates)} template(s) renvoyé(s)")
 
         result = []
@@ -182,7 +182,7 @@ class SessionTemplateService:
             result.append(SessionTemplateDisplay(**t))
         return result
 
-    def get_template(self, template_id: str, current_user) -> SessionTemplateDisplay:
+    def obtenir_template(self, template_id: str, current_user) -> SessionTemplateDisplay:
         """
         Récupérer un template unique avec contrôle d'accès.
 
@@ -201,7 +201,7 @@ class SessionTemplateService:
             HTTPException 403 si l'utilisateur ne peut pas accéder à ce template
             HTTPException 404 si le template n'est pas trouvé
         """
-        template = self.crud.get_template(template_id)
+        template = self.crud.obtenir_template(template_id)
         if not template:
             raise HTTPException(status_code=404, detail="Template non trouvé")
 
@@ -222,7 +222,7 @@ class SessionTemplateService:
 
         return SessionTemplateDisplay(**template)
 
-    def update_template(
+    def mettre_a_jour_template(
         self, template_id: str, template_data: SessionTemplateUpdate, current_user
     ) -> SessionTemplateDisplay:
         """
@@ -251,7 +251,7 @@ class SessionTemplateService:
             HTTPException 404 si le template n'est pas trouvé
         """
         # Récupère le template
-        template = self.crud.get_template(template_id)
+        template = self.crud.obtenir_template(template_id)
         if not template:
             raise HTTPException(status_code=404, detail="Template non trouvé")
 
@@ -277,14 +277,14 @@ class SessionTemplateService:
         logger.info(f"Mise à jour du template : {template_id}")
 
         # Met à jour
-        updated = self.crud.update_template(template_id, template_data)
+        updated = self.crud.mettre_a_jour_template(template_id, template_data)
         if not updated:
             raise HTTPException(status_code=404, detail="Template non trouvé après mise à jour")
 
         logger.info(f"Template mis à jour : {template_id}")
         return SessionTemplateDisplay(**updated)
 
-    def delete_template(self, template_id: str, current_user) -> dict:
+    def supprimer_template(self, template_id: str, current_user) -> dict:
         """
         Supprimer un template.
 
@@ -305,7 +305,7 @@ class SessionTemplateService:
             HTTPException 404 si le template n'est pas trouvé
         """
         # Récupère le template
-        template = self.crud.get_template(template_id)
+        template = self.crud.obtenir_template(template_id)
         if not template:
             raise HTTPException(status_code=404, detail="Template non trouvé")
 
@@ -330,14 +330,14 @@ class SessionTemplateService:
 
         logger.info(f"Suppression du template : {template_id}")
 
-        success = self.crud.delete_template(template_id)
+        success = self.crud.supprimer_template(template_id)
         if not success:
             raise HTTPException(status_code=404, detail="Template non trouvé")
 
         logger.info(f"Template supprimé: {template_id}")
         return {"message": f"Template {template_id} supprimé"}
 
-    def clone_template_into_session(
+    def cloner_template_dans_session(
         self, template_id: str, clone_request: CloneSessionTemplateRequest, current_user
     ) -> SessionDisplay:
         """
@@ -348,13 +348,13 @@ class SessionTemplateService:
         2. Valider que le template existe et est visible par l'utilisateur
         3. Déduire end_time si non fourni (start_time + template.default_duration)
         4. Construire le payload SessionCreate en combinant les champs du template et de la requête
-        5. Appeler session_service.create_session() (réutilise toutes ses validations)
+        5. Appeler session_service.creer_session() (réutilise toutes ses validations)
         6. Stocker source_template_id pour la traçabilité
 
         CONTRÔLE D'ACCÈS:
         - L'utilisateur ne peut cloner que les templates qu'il peut voir (globaux ou privés de son organisation)
 
-        VALIDATION (déléguée à create_session):
+        VALIDATION (déléguée à creer_session):
         - formateur_id doit exister et avoir le rôle Formateur
         - group_id doit exister
         - session_name + formateur_id + group_id doit être unique
@@ -371,10 +371,10 @@ class SessionTemplateService:
         Raises:
             HTTPException 404 si le template n'est pas trouvé ou non visible
             HTTPException 403 si non autorisé à cloner
-            HTTPException 400 si la requête de clonage est invalide (d'après la validation de create_session)
+            HTTPException 400 si la requête de clonage est invalide (d'après la validation de creer_session)
         """
         logger.info(
-            f"[clone_template_into_session] template_id: {template_id}, "
+            f"[cloner_template_dans_session] template_id: {template_id}, "
             f"user: {current_user.email}, group: {clone_request.group_id}, "
             f"formateur: {clone_request.formateur_id}, start_time: {clone_request.start_time}"
         )
@@ -384,7 +384,7 @@ class SessionTemplateService:
         user_roles = set(current_user.roles or [])
         if not user_roles.intersection(allowed_roles):
             logger.warning(
-                f"[clone_template_into_session] Accès refusé pour l'utilisateur {current_user.email} avec les rôles {user_roles}. "
+                f"[cloner_template_dans_session] Accès refusé pour l'utilisateur {current_user.email} avec les rôles {user_roles}. "
                 f"Seuls {allowed_roles} peuvent cloner les templates."
             )
             raise HTTPException(
@@ -405,7 +405,7 @@ class SessionTemplateService:
             groupe = sessions.groups_col.find_one(
                 {
                     "$and": [
-                        {"_id": sessions._parse_id(clone_request.group_id, "group_id")},
+                        {"_id": sessions._analyser_id(clone_request.group_id, "group_id")},
                         filtre_groupes_du_formateur(sessions.sessions_col, str(current_user.id)),
                     ]
                 },
@@ -415,7 +415,7 @@ class SessionTemplateService:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Groupe introuvable")
 
         # Étape 1 : récupérer le template avec vérification de visibilité
-        template = self.get_template(template_id, current_user)
+        template = self.obtenir_template(template_id, current_user)
         logger.info(f"Template récupéré avec succès : {template_id}")
 
         # Étape 2 : déduire end_time si non fourni
@@ -436,13 +436,13 @@ class SessionTemplateService:
         description = clone_request.description if clone_request.description is not None else template.description
 
         # Étape 4bis : déterminer l'organisme de la session
-        # - Admin / Formateur : leur propre organisme (create_session vérifie ensuite que le groupe
+        # - Admin / Formateur : leur propre organisme (creer_session vérifie ensuite que le groupe
         #   et le formateur en font partie)
         # - SuperAdmin : n'a pas forcément d'organisme (ou celui d'un organisme de test) ; la session
         #   appartient à l'organisme du groupe choisi
         if "SuperAdmin" in user_roles:
             group_doc = self.session_service.groups_col.find_one(
-                {"_id": self.session_service._parse_id(clone_request.group_id, "group_id")}
+                {"_id": self.session_service._analyser_id(clone_request.group_id, "group_id")}
             )
             if not group_doc:
                 raise HTTPException(status_code=404, detail=f"Groupe '{clone_request.group_id}' introuvable")
@@ -483,8 +483,8 @@ class SessionTemplateService:
             f"start={session_create.start_time}, end={session_create.end_time}"
         )
 
-        # Étape 6 : appeler create_session (réutilise toutes les validations)
-        session = self.session_service.create_session(session_create)
+        # Étape 6 : appeler creer_session (réutilise toutes les validations)
+        session = self.session_service.creer_session(session_create)
         logger.info(f"Session créée à partir du clonage du template: {session.id}")
 
         return session

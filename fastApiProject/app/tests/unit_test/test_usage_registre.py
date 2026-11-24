@@ -48,7 +48,7 @@ def registre_propre(mongo_access):
 @pytest.fixture
 def crud(monkeypatch):
     usage = UsageCRUD()
-    monkeypatch.setattr(usage.reglages, "get_effectifs", lambda organism_id: reglages())
+    monkeypatch.setattr(usage.reglages, "obtenir_effectifs", lambda organism_id: reglages())
     return usage
 
 
@@ -142,11 +142,11 @@ class TestMontantsEtLibelles:
 class TestConversionEnEuros:
     def test_taux_et_marge_s_appliquent(self, mongo_access, crud, monkeypatch):
         monkeypatch.setattr(
-            crud.reglages, "get_effectifs", lambda organism_id: reglages(900_000, 2_000)
+            crud.reglages, "obtenir_effectifs", lambda organism_id: reglages(900_000, 2_000)
         )
         semer(mongo_access, 10 * USD)
 
-        usage = crud._reponse(crud._get_combined_usage([f"eleve{DOMAINE}"]))
+        usage = crud._reponse(crud._obtenir_usage_combine([f"eleve{DOMAINE}"]))
 
         assert usage["total_cost"] == 10.8  # 10 x 0,90 x 1,20
 
@@ -159,13 +159,13 @@ class TestConversionEnEuros:
         }
         monkeypatch.setattr(
             crud.reglages,
-            "get_effectifs",
+            "obtenir_effectifs",
             lambda organism_id: par_organisme[organism_id],
         )
         semer(mongo_access, 2 * USD, user="a", organism_id=ORG_A)
         semer(mongo_access, 2 * USD, user="b", organism_id=ORG_B)
 
-        items = crud._get_combined_usage([f"a{DOMAINE}", f"b{DOMAINE}"])
+        items = crud._obtenir_usage_combine([f"a{DOMAINE}", f"b{DOMAINE}"])
 
         couts = {item["user_email"]: item["cost"] for item in items}
         assert couts == {f"a{DOMAINE}": 2.0, f"b{DOMAINE}": 3.0}
@@ -173,7 +173,7 @@ class TestConversionEnEuros:
     def test_comparaison_compte_comme_du_texte(self, mongo_access, crud):
         semer(mongo_access, 1 * USD, type_ligne=TypeConsommation.COMPARISON)
 
-        item = crud._get_combined_usage([f"eleve{DOMAINE}"])[0]
+        item = crud._obtenir_usage_combine([f"eleve{DOMAINE}"])[0]
 
         assert item["type"] == "text"
         assert item["source"] == "comparison"
@@ -199,8 +199,8 @@ class TestConversionEnEuros:
             user="en-echec",
         )
 
-        en_cours = crud._get_combined_usage([f"en-cours{DOMAINE}"])[0]
-        en_echec = crud._get_combined_usage([f"en-echec{DOMAINE}"])[0]
+        en_cours = crud._obtenir_usage_combine([f"en-cours{DOMAINE}"])[0]
+        en_echec = crud._obtenir_usage_combine([f"en-echec{DOMAINE}"])[0]
 
         assert en_cours["cost"] == 1.0
         assert en_cours["statut"] == "reservee"
@@ -210,7 +210,7 @@ class TestConversionEnEuros:
     def test_tokens_et_modele(self, mongo_access, crud):
         semer(mongo_access, modele="mistral-small", tokens_in=120, tokens_out=30)
 
-        item = crud._get_combined_usage([f"eleve{DOMAINE}"])[0]
+        item = crud._obtenir_usage_combine([f"eleve{DOMAINE}"])[0]
 
         assert (
             item["modelused"],
@@ -233,12 +233,12 @@ class TestPeriodes:
         )
         email = f"eleve{DOMAINE}"
 
-        tout = crud._get_combined_usage([email])
-        depuis_mars = crud._get_combined_usage(
+        tout = crud._obtenir_usage_combine([email])
+        depuis_mars = crud._obtenir_usage_combine(
             [email], period_start=datetime(2026, 3, 1)
         )
-        avant_aout = crud._get_combined_usage([email], period_end=datetime(2026, 8, 1))
-        mars = crud._get_combined_usage(
+        avant_aout = crud._obtenir_usage_combine([email], period_end=datetime(2026, 8, 1))
+        mars = crud._obtenir_usage_combine(
             [email], datetime(2026, 3, 1), datetime(2026, 4, 1)
         )
 
@@ -253,7 +253,7 @@ class TestPeriodes:
         )
 
         assert (
-            crud._get_combined_usage(
+            crud._obtenir_usage_combine(
                 [f"eleve{DOMAINE}"], datetime(2026, 3, 1), datetime(2026, 4, 1)
             )
             == []
@@ -267,7 +267,7 @@ class TestPeriodes:
             created_at=datetime.now(timezone.utc) - timedelta(days=70),
         )
 
-        usage = asyncio.run(crud.get_current_month_usage(f"eleve{DOMAINE}"))
+        usage = asyncio.run(crud.obtenir_usage_du_mois_courant(f"eleve{DOMAINE}"))
 
         assert usage["total_requests"] == 1
         assert usage["total_cost"] == 1.0
@@ -280,7 +280,7 @@ class TestPeriodes:
             mongo_access, 2 * USD, created_at=datetime(2026, 6, 1, tzinfo=timezone.utc)
         )
 
-        items = crud._get_combined_usage([f"eleve{DOMAINE}"])
+        items = crud._obtenir_usage_combine([f"eleve{DOMAINE}"])
 
         assert [item["cost"] for item in items] == [2.0, 1.0]
 
@@ -290,12 +290,12 @@ class TestPerimetres:
         """Régression : une liste vide devenait un filtre vide et renvoyait toute la consommation."""
         semer(mongo_access, 5 * USD)
 
-        assert crud._get_combined_usage([]) == []
+        assert crud._obtenir_usage_combine([]) == []
 
     def test_formateur_sans_groupe_ne_voit_rien(self, mongo_access, crud):
         semer(mongo_access, 5 * USD)
 
-        usage = crud.get_usage_by_filter(
+        usage = crud.obtenir_usage_par_filtre(
             f"formateur{DOMAINE}", ["Formateur"], ORG_A
         )
 
@@ -305,7 +305,7 @@ class TestPerimetres:
     def test_formateur_filtre_organisation_ne_voit_rien(self, mongo_access, crud):
         semer(mongo_access, 5 * USD)
 
-        usage = crud.get_usage_by_filter(
+        usage = crud.obtenir_usage_par_filtre(
             f"formateur{DOMAINE}",
             ["Formateur"],
             ORG_A,
@@ -319,7 +319,7 @@ class TestPerimetres:
         semer(mongo_access, 1 * USD, user="a", organism_id=ORG_A)
         semer(mongo_access, 2 * USD, user="b", organism_id=ORG_B)
 
-        usage = crud.get_usage_by_filter(f"super{DOMAINE}", ["SuperAdmin"])
+        usage = crud.obtenir_usage_par_filtre(f"super{DOMAINE}", ["SuperAdmin"])
 
         emails = {item["user_email"] for item in usage["details"]}
         assert {f"a{DOMAINE}", f"b{DOMAINE}"} <= emails
@@ -333,7 +333,7 @@ class TestPerimetres:
         )
         semer(mongo_access, 2 * USD, user="autre", organism_id=ORG_B)
 
-        usage = crud.get_usage_by_filter(f"admin{DOMAINE}", ["Admin"], ORG_A)
+        usage = crud.obtenir_usage_par_filtre(f"admin{DOMAINE}", ["Admin"], ORG_A)
 
         emails = {item["user_email"] for item in usage["details"]}
         assert f"ancien-utilisateur-supprime{DOMAINE}" in emails
@@ -342,7 +342,7 @@ class TestPerimetres:
     def test_admin_sans_organisme_ne_voit_rien(self, mongo_access, crud):
         semer(mongo_access, 1 * USD)
 
-        usage = crud.get_usage_by_filter(f"admin{DOMAINE}", ["Admin"], None)
+        usage = crud.obtenir_usage_par_filtre(f"admin{DOMAINE}", ["Admin"], None)
 
         assert usage["total_requests"] == 0
 
@@ -350,7 +350,7 @@ class TestPerimetres:
         semer(mongo_access, 1 * USD, user="moi")
         semer(mongo_access, 2 * USD, user="autre")
 
-        usage = crud.get_usage_by_filter(f"moi{DOMAINE}", ["Formé"], ORG_A)
+        usage = crud.obtenir_usage_par_filtre(f"moi{DOMAINE}", ["Formé"], ORG_A)
 
         assert [item["user_email"] for item in usage["details"]] == [f"moi{DOMAINE}"]
         assert usage["access_level"] == "personal"
@@ -359,7 +359,7 @@ class TestPerimetres:
         semer(mongo_access, 1 * USD, user="a", organism_id=ORG_A)
         semer(mongo_access, 2 * USD, user="b", organism_id=ORG_B)
 
-        usage = crud.get_usage_by_filter(
+        usage = crud.obtenir_usage_par_filtre(
             f"admin{DOMAINE}",
             ["Admin"],
             ORG_A,
@@ -372,7 +372,7 @@ class TestPerimetres:
     def test_admin_ne_lit_pas_un_autre_organisme(self, mongo_access, crud):
         semer(mongo_access, 2 * USD, user="b", organism_id=ORG_B)
 
-        usage = crud.get_usage_by_filter(
+        usage = crud.obtenir_usage_par_filtre(
             f"admin{DOMAINE}",
             ["Admin"],
             ORG_A,
@@ -386,7 +386,7 @@ class TestPerimetres:
         semer(mongo_access, 1 * USD, user="a")
         semer(mongo_access, 2 * USD, user="b")
 
-        usage = crud.get_usage_by_filter(
+        usage = crud.obtenir_usage_par_filtre(
             f"super{DOMAINE}",
             ["SuperAdmin"],
             None,
@@ -400,7 +400,7 @@ class TestPerimetres:
     def test_sans_filtre_le_superadmin_voit_tout(self, mongo_access, crud):
         semer(mongo_access, 1 * USD, user="a")
 
-        usage = crud.get_usage_by_filter(f"super{DOMAINE}", ["SuperAdmin"], None)
+        usage = crud.obtenir_usage_par_filtre(f"super{DOMAINE}", ["SuperAdmin"], None)
 
         assert usage["access_level"] == "all_users"
         assert usage["total_requests"] >= 1

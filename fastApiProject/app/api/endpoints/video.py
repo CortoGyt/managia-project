@@ -71,7 +71,7 @@ async def get_videos(
     if sort and sort.lower() == "asc":
         sort_direction = "asc"
 
-    videos = await video_service.get_all_videos(
+    videos = await video_service.obtenir_toutes_les_videos(
         user_email=user_email,
         sort_by=sort_field,
         sort_direction=sort_direction,
@@ -123,7 +123,7 @@ async def generate_video_endpoint(
     model_instance = await factory.create(body.model_id)
 
     # 2. Création de la vidéo en base (Statut PENDING)
-    video_doc = await video_service.create_pending_video(
+    video_doc = await video_service.creer_video_en_attente(
         model_instance=model_instance,
         prompt=body.prompt,
         user_email=current_user.email,
@@ -131,7 +131,7 @@ async def generate_video_endpoint(
     )
     if background_tasks:
         background_tasks.add_task(
-            video_service.update_video_after_polling,
+            video_service.mettre_a_jour_video_apres_sondage,
             video_doc["_id"],
             video_doc["public_id"],
             model_instance.provider,
@@ -153,7 +153,7 @@ async def get_user_videos(current_user = Security(get_current_user)):
     Returns:
         List[VideoResponse]: Liste des documents vidéo incluant les URLs et les statuts (PENDING, SUCCEEDED, FAILED).
     """
-    videos = await video_service.get_videos_by_user(current_user.email)
+    videos = await video_service.obtenir_videos_par_utilisateur(current_user.email)
     for v in videos:
         v["id"] = v.get("_id")
     return videos
@@ -173,7 +173,7 @@ async def delete_video(video_id: str, current_user = Security(get_current_user))
     Returns:
         dict: Confirmation du succès de la suppression.
     """
-    result = await video_service.delete_video_by_id(video_id, current_user)
+    result = await video_service.supprimer_video_par_id(video_id, current_user)
     if result.get("message") == "Vidéo introuvable":
         raise HTTPException(status_code=404, detail="Vidéo non trouvée")
     return result

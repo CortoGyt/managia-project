@@ -126,12 +126,12 @@ class TestContratsDesSessions:
     """
     Teste les endpoints de sessions après le refactoring complet ServiceBase.
 
-    SessionService utilise _parse_id partout.
+    SessionService utilise _analyser_id partout.
     Vérifie que la sérialisation et la gestion des erreurs fonctionnent de bout en bout.
     """
 
     def test_la_creation_d_une_session_renvoie_des_ids_en_chaine(self, authenticated_client, db_group_factory, org_id_str, mongo_access, doc_tracker):
-        """POST /sessions/create_session devrait renvoyer une session avec _id sous forme de chaîne."""
+        """POST /sessions/creer_session devrait renvoyer une session avec _id sous forme de chaîne."""
         # Crée d'abord un groupe de test
         created_group = db_group_factory(name="Test Group for Session", organism_id=org_id_str)
         group_id_str = str(created_group["_id"])

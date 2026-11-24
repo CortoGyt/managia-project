@@ -73,7 +73,7 @@ class UsageCRUD(BaseCRUD):
         self.registre = ConsommationCRUD()
         self.reglages = ReglagesService()
 
-    def _get_users_by_group(self, group_id: str) -> list[str]:
+    def _obtenir_utilisateurs_par_groupe(self, group_id: str) -> list[str]:
         """Récupère tous les emails des utilisateurs d'un groupe donné."""
         # Les _id de groupes sont des ObjectId en base ; les tests ou anciennes données peuvent en avoir en chaîne
         group = self.db.group_db.find_one({"_id": {"$in": vers_object_ids([str(group_id)]) + [str(group_id)]}})
@@ -97,7 +97,7 @@ class UsageCRUD(BaseCRUD):
     def _groupes_du_formateur(self, email: str) -> list[dict]:
         """Groupes du Formateur (membre ou formateur d'une session), limités à son organisme.
 
-        C'est la même règle que la visibilité des groupes et des utilisateurs (get_accessible_users).
+        C'est la même règle que la visibilité des groupes et des utilisateurs (obtenir_utilisateurs_accessibles).
         Sans compte trouvé ou sans organisme, aucun groupe : un périmètre qu'on ne sait pas borner reste vide.
         """
         utilisateur = self.db.users_db.find_one({"email": email}, {"_id": 1, "organism_id": 1})
@@ -114,7 +114,7 @@ class UsageCRUD(BaseCRUD):
     def _perimetre_formateur(self, email: str) -> dict:
         """Périmètre de consommation d'un Formateur : lui-même et les membres de ses groupes.
 
-        Les Admin et SuperAdmin membres d'un groupe n'en font pas partie (comme dans get_accessible_users),
+        Les Admin et SuperAdmin membres d'un groupe n'en font pas partie (comme dans obtenir_utilisateurs_accessibles),
         et tout utilisateur d'un autre organisme est écarté. Renvoie {"emails": [...], "groupes": [...]}
         avec, pour chaque e-mail, l'ensemble de ses groupes dans "groupes_par_email".
         """
@@ -188,7 +188,7 @@ class UsageCRUD(BaseCRUD):
         fin = datetime(annee + (numero == 12), numero % 12 + 1, 1, tzinfo=timezone.utc)
         return debut, fin
 
-    def _get_combined_usage(
+    def _obtenir_usage_combine(
         self,
         user_emails: list[str],
         period_start: datetime | None = None,
@@ -233,7 +233,7 @@ class UsageCRUD(BaseCRUD):
         for ligne in self.registre.lister(requete):
             organisme = ligne.get("organism_id")
             if organisme not in reglages_par_organisme:
-                reglages_par_organisme[organisme] = self.reglages.get_effectifs(organisme)
+                reglages_par_organisme[organisme] = self.reglages.obtenir_effectifs(organisme)
             items.append(self._ligne_vers_item(ligne, reglages_par_organisme[organisme]))
         return items
 
@@ -249,7 +249,7 @@ class UsageCRUD(BaseCRUD):
             **extra,
         }
 
-    async def get_current_month_usage(self, email: str):
+    async def obtenir_usage_du_mois_courant(self, email: str):
         """
         Récupère la consommation du mois calendaire en cours (du 1er au 1er).
 
@@ -259,7 +259,7 @@ class UsageCRUD(BaseCRUD):
         month_start_date, month_end_date = get_current_calendar_month()
         period_start = datetime.combine(month_start_date, datetime.min.time())
         period_end = datetime.combine(month_end_date, datetime.min.time())
-        return self._reponse(self._get_combined_usage([email], period_start, period_end))
+        return self._reponse(self._obtenir_usage_combine([email], period_start, period_end))
 
     def _filtre_hierarchie(
         self,
@@ -278,7 +278,7 @@ class UsageCRUD(BaseCRUD):
             return {"user_email": {"$in": self._perimetre_formateur(current_user_email)["emails"]}}
         return {"user_email": current_user_email}
 
-    def _get_access_level_description(self, roles: list[str]) -> str:
+    def _obtenir_description_niveau_acces(self, roles: list[str]) -> str:
         """Renvoie une description lisible du niveau d'accès."""
         if "SuperAdmin" in roles:
             return "all_users"
@@ -288,7 +288,7 @@ class UsageCRUD(BaseCRUD):
             return "group"
         return "personal"
 
-    def get_hierarchy_options(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None):
+    def obtenir_options_hierarchie(self, current_user_email: str, current_user_roles: list[str], current_user_organism_id: str | None = None):
         """
         Récupère les options de hiérarchie disponibles pour que l'utilisateur courant filtre les données de consommation.
 
@@ -299,7 +299,7 @@ class UsageCRUD(BaseCRUD):
         - Formé : lui-même uniquement
         """
         options = {
-            "level": self._get_access_level_description(current_user_roles),
+            "level": self._obtenir_description_niveau_acces(current_user_roles),
             "available_filters": []
         }
 
@@ -439,7 +439,7 @@ class UsageCRUD(BaseCRUD):
 
         return options
 
-    def get_usage_by_filter(
+    def obtenir_usage_par_filtre(
         self,
         current_user_email: str,
         current_user_roles: list[str],
@@ -455,14 +455,14 @@ class UsageCRUD(BaseCRUD):
         """
         target_emails = []
         filtre_registre = None  # None : le périmètre est la liste d'e-mails
-        display_level = filter_type or self._get_access_level_description(current_user_roles)
+        display_level = filter_type or self._obtenir_description_niveau_acces(current_user_roles)
 
         # Si aucun filtre n'est précisé, utilise la hiérarchie par défaut
         if not filter_type or not filter_id:
             filtre_registre = self._filtre_hierarchie(
                 current_user_email, current_user_roles, current_user_organism_id
             )
-            display_level = self._get_access_level_description(current_user_roles)
+            display_level = self._obtenir_description_niveau_acces(current_user_roles)
         else:
             # Traite le filtre précis selon son type
             if filter_type == "organization":
@@ -474,19 +474,19 @@ class UsageCRUD(BaseCRUD):
             elif filter_type == "group":
                 # SuperAdmin, Admin (si le groupe est dans son organisme), et Formateur (si le groupe est le sien)
                 if "SuperAdmin" in current_user_roles:
-                    target_emails = self._get_users_by_group(filter_id)
+                    target_emails = self._obtenir_utilisateurs_par_groupe(filter_id)
                 elif "Admin" in current_user_roles and current_user_organism_id:
                     # Vérifie que le groupe est dans l'organisme de l'admin
                     group = self.db["group_db"].find_one({"_id": {"$in": vers_object_ids([str(filter_id)]) + [str(filter_id)]}})
                     if group and str(group.get("organism_id")) == str(current_user_organism_id):
-                        target_emails = self._get_users_by_group(filter_id)
+                        target_emails = self._obtenir_utilisateurs_par_groupe(filter_id)
                 elif "Formateur" in current_user_roles:
                     perimetre = self._perimetre_formateur(current_user_email)
                     identifiants_groupes = []
                     for groupe in perimetre["groupes"]:
                         identifiants_groupes.append(str(groupe["_id"]))
                     if str(filter_id) in identifiants_groupes:
-                        for adresse in self._get_users_by_group(filter_id):
+                        for adresse in self._obtenir_utilisateurs_par_groupe(filter_id):
                             if adresse in perimetre["emails"]:
                                 target_emails.append(adresse)
                 display_level = "group"
@@ -509,7 +509,7 @@ class UsageCRUD(BaseCRUD):
 
         # Récupère la consommation combinée
         debut, fin = self._bornes_du_mois(mois)
-        combined = self._get_combined_usage(target_emails, debut, fin, filtre_registre=filtre_registre)
+        combined = self._obtenir_usage_combine(target_emails, debut, fin, filtre_registre=filtre_registre)
         return self._reponse(
             combined,
             access_level=display_level,

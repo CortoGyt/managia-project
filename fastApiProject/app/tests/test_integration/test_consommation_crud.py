@@ -58,7 +58,7 @@ class TestAjouter:
         enregistree, cree = ajouter(ligne(organism_id))
 
         assert cree is True
-        assert crud.get_par_request_id(enregistree["request_id"])["organism_id"] == organism_id
+        assert crud.obtenir_par_request_id(enregistree["request_id"])["organism_id"] == organism_id
 
     def test_meme_request_id_ne_cree_pas_de_doublon(self, crud, ajouter, mongo_access):
         organism_id = identifiant()

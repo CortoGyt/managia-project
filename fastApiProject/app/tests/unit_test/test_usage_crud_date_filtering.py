@@ -1,5 +1,5 @@
 """
-Tests unitaires du filtrage par date dans usage_crud._get_combined_usage().
+Tests unitaires du filtrage par date dans usage_crud._obtenir_usage_combine().
 
 Les lignes sont lues dans le registre de consommation (consommation_db) ; le filtre
 period_start/period_end porte sur le champ created_at, borne de début incluse et
@@ -59,7 +59,7 @@ def registre(mongo_access):
 
 @pytest.mark.usage
 class TestFiltrageParDateDeLaConsommation:
-    """Tests du filtrage par plage de dates dans _get_combined_usage()."""
+    """Tests du filtrage par plage de dates dans _obtenir_usage_combine()."""
 
     def test_sans_filtre_de_date_renvoie_tout(self, registre):
         crud = UsageCRUD()
@@ -68,7 +68,7 @@ class TestFiltrageParDateDeLaConsommation:
         semer(registre, email, "gpt-3.5", datetime(2026, 3, 10))
         semer(registre, email, "dall-e", datetime(2026, 8, 20), TypeConsommation.IMAGE)
 
-        combined = crud._get_combined_usage([email])
+        combined = crud._obtenir_usage_combine([email])
 
         assert modeles(combined) == ["dall-e", "gpt-3.5", "gpt-4"]
 
@@ -79,7 +79,7 @@ class TestFiltrageParDateDeLaConsommation:
         semer(registre, email, "mars", datetime(2026, 3, 10))
         semer(registre, email, "aout", datetime(2026, 8, 20))
 
-        combined = crud._get_combined_usage([email], period_start=datetime(2026, 3, 1))
+        combined = crud._obtenir_usage_combine([email], period_start=datetime(2026, 3, 1))
 
         assert modeles(combined) == ["aout", "mars"]
 
@@ -90,7 +90,7 @@ class TestFiltrageParDateDeLaConsommation:
         semer(registre, email, "mars", datetime(2026, 3, 10))
         semer(registre, email, "aout", datetime(2026, 8, 20))
 
-        combined = crud._get_combined_usage([email], period_end=datetime(2026, 8, 1))
+        combined = crud._obtenir_usage_combine([email], period_end=datetime(2026, 8, 1))
 
         assert modeles(combined) == ["janvier", "mars"]
 
@@ -102,7 +102,7 @@ class TestFiltrageParDateDeLaConsommation:
         semer(registre, email, "mai", datetime(2026, 5, 20))
         semer(registre, email, "aout", datetime(2026, 8, 20))
 
-        combined = crud._get_combined_usage([email], datetime(2026, 3, 1), datetime(2026, 8, 1))
+        combined = crud._obtenir_usage_combine([email], datetime(2026, 3, 1), datetime(2026, 8, 1))
 
         assert modeles(combined) == ["mai", "mars"]
 
@@ -114,7 +114,7 @@ class TestFiltrageParDateDeLaConsommation:
         semer(registre, email, "dall-e", datetime(2026, 3, 20), TypeConsommation.IMAGE)
         semer(registre, email, "video-gen", datetime(2026, 2, 10), TypeConsommation.VIDEO)
 
-        combined = crud._get_combined_usage([email], datetime(2026, 3, 1), datetime(2026, 4, 1))
+        combined = crud._obtenir_usage_combine([email], datetime(2026, 3, 1), datetime(2026, 4, 1))
 
         types = []
         for item in combined:
@@ -129,7 +129,7 @@ class TestFiltrageParDateDeLaConsommation:
         semer(registre, email, "au-debut", debut)
         semer(registre, email, "a-la-fin", fin)
 
-        combined = crud._get_combined_usage([email], debut, fin)
+        combined = crud._obtenir_usage_combine([email], debut, fin)
 
         assert modeles(combined) == ["au-debut"]
 
@@ -138,7 +138,7 @@ class TestFiltrageParDateDeLaConsommation:
         email = "test_datefilter_empty@example.com"
         semer(registre, email, "gpt-4", datetime(2026, 1, 15))
 
-        combined = crud._get_combined_usage([email], datetime(2026, 8, 1), datetime(2026, 9, 1))
+        combined = crud._obtenir_usage_combine([email], datetime(2026, 8, 1), datetime(2026, 9, 1))
 
         assert combined == []
 

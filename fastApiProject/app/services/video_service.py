@@ -29,7 +29,7 @@ class VideoService(ServiceBase):
 	REFACTORISÉ : étend maintenant ServiceBase pour un accès cohérent à MongoDB.
 
 	Accès CRUD direct :
-	- Utilise self.crud.insert_video(), update_video_status(), etc. pour des opérations simples
+	- Utilise self.crud.inserer_video(), mettre_a_jour_statut_video(), etc. pour des opérations simples
 	- VideoCRUD gère toute la structure/serialization des documents (pas d'accès direct à la base de données)
 	"""
 	def __init__(self, edenai_client: EdenAIClient):
@@ -38,7 +38,7 @@ class VideoService(ServiceBase):
 		self.edenai_client = edenai_client
 		self.consommation = ConsommationService()
 
-	def _count_tokens(self, text: str) -> int:
+	def _compter_tokens(self, text: str) -> int:
 		try:
 			encoding = tiktoken.get_encoding("cl100k_base")
 			return len(encoding.encode(text))
@@ -47,7 +47,7 @@ class VideoService(ServiceBase):
 			return len(text.split())
 
 	@staticmethod
-	def is_video_valid(created_at: datetime) -> bool:
+	def est_video_valide(created_at: datetime) -> bool:
 		now = datetime.now(timezone.utc)
 		if isinstance(created_at, str):
 			created_at = datetime.fromisoformat(created_at)
@@ -55,13 +55,13 @@ class VideoService(ServiceBase):
 			created_at = created_at.replace(tzinfo=timezone.utc)
 		return (now - created_at) <= timedelta(hours=1)
 
-	async def create_pending_video(self, model_instance, prompt: str, user_email: str, organism_id: str | None = None) -> dict[str, Any]:
+	async def creer_video_en_attente(self, model_instance, prompt: str, user_email: str, organism_id: str | None = None) -> dict[str, Any]:
 		eden_res = await self.edenai_client.appeler_modele_via_fabrique(model_instance, prompt)
 		public_id = eden_res.get("public_id")
 		if not public_id:
 			raise ExternalServiceException("EdenAI", log_details="aucun public_id reçu à la soumission de la vidéo")
 		video_id = ObjectId()
-		tokens_in = self._count_tokens(prompt)
+		tokens_in = self._compter_tokens(prompt)
 
 		# La vidéo est soumise : on réserve son coût estimé dans le registre avant toute autre écriture.
 		self.consommation.reserver_video(
@@ -88,20 +88,20 @@ class VideoService(ServiceBase):
 			"type": "video",
 			"created_at": datetime.now(timezone.utc)
 		}
-		self.crud.insert_video(video_data)
+		self.crud.inserer_video(video_data)
 		return video_data
 
-	async def update_video_after_polling(self, db_id: Any, public_id: str, provider: str, organism_id: str | None = None):
+	async def mettre_a_jour_video_apres_sondage(self, db_id: Any, public_id: str, provider: str, organism_id: str | None = None):
 		logger.info(f"!!! tâche en arrière-plan démarrée pour public_id {public_id} !!!")
 		try:
-			target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
+			target_id = self._analyser_id(db_id, "db_id") if isinstance(db_id, str) else db_id
 			final_url, final_cost = await self.edenai_client.attendre_video(public_id, provider)
 			if final_url:
-				self.crud.update_video_status(target_id, final_url, final_cost, "COMPLETED")
+				self.crud.mettre_a_jour_statut_video(target_id, final_url, final_cost, "COMPLETED")
 				logger.info(f"Base de données mise à jour : vidéo prête pour {public_id}")
 				self._regler_reservation(target_id, public_id, final_cost, succes=True, organism_id=organism_id)
 			else:
-				self.crud.update_video_status(target_id, "FAILED", final_cost, "FAILED")
+				self.crud.mettre_a_jour_statut_video(target_id, "FAILED", final_cost, "FAILED")
 				logger.warning(f"Base de données mise à jour : échec de la vidéo pour {public_id}")
 				self._regler_reservation(target_id, public_id, final_cost, succes=False, organism_id=organism_id)
 		except TimeoutError as e:
@@ -111,8 +111,8 @@ class VideoService(ServiceBase):
 		except PyMongoError as e:
 			logger.error(f"Erreur MongoDB dans la tâche en arrière-plan : {type(e).__name__} - {e}")
 			try:
-				target_id = self._parse_id(db_id, "db_id") if isinstance(db_id, str) else db_id
-				self.crud.update_video_error(target_id, str(e))
+				target_id = self._analyser_id(db_id, "db_id") if isinstance(db_id, str) else db_id
+				self.crud.mettre_a_jour_erreur_video(target_id, str(e))
 			except PyMongoError as inner_e:
 				logger.error(f"Impossible de mettre à jour le statut d'erreur dans la base de données : {type(inner_e).__name__} - {inner_e}")
 		except (ValueError, RuntimeError, TypeError, KeyError) as e:
@@ -123,7 +123,7 @@ class VideoService(ServiceBase):
 		if not succes:
 			self.consommation.liberer_video(public_id=public_id, cout_signale_usd=cout_usd)
 			return
-		video = self.crud.get_video_by_id(str(video_id)) or {}
+		video = self.crud.obtenir_video_par_id(str(video_id)) or {}
 		self.consommation.finaliser_video(
 			public_id=public_id,
 			cout_reel_usd=cout_usd,
@@ -147,22 +147,22 @@ class VideoService(ServiceBase):
 		maintenant = datetime.now(timezone.utc)
 		for ligne in self.consommation.reservations_ouvertes_avant(maintenant - age_minimum):
 			public_id = ligne["request_id"].removeprefix("video:")
-			video = self.crud.get_video_by_id(ligne["ref_id"]) if ligne.get("ref_id") else None
+			video = self.crud.obtenir_video_par_id(ligne["ref_id"]) if ligne.get("ref_id") else None
 			provider = (video or {}).get("provider")
 			if not provider:
 				logger.error(f"[RATTRAPAGE] Vidéo {public_id} : fournisseur inconnu, réservation laissée ouverte")
 				bilan["ouvertes"] += 1
 				continue
 
-			# get_video_by_id renvoie l'identifiant sous forme de chaîne ; la mise à jour attend un ObjectId
+			# obtenir_video_par_id renvoie l'identifiant sous forme de chaîne ; la mise à jour attend un ObjectId
 			video_id = ObjectId(video["_id"])
 			etat, url, cout = await self.edenai_client.verifier_statut_video(public_id, provider)
 			if etat == "termine":
-				self.crud.update_video_status(video_id, url, cout, "COMPLETED")
+				self.crud.mettre_a_jour_statut_video(video_id, url, cout, "COMPLETED")
 				self._regler_reservation(video_id, public_id, cout, succes=True, organism_id=ligne.get("organism_id"))
 				bilan["finalisees"] += 1
 			elif etat == "echec":
-				self.crud.update_video_status(video_id, "FAILED", cout, "FAILED")
+				self.crud.mettre_a_jour_statut_video(video_id, "FAILED", cout, "FAILED")
 				self._regler_reservation(video_id, public_id, cout, succes=False)
 				bilan["liberees"] += 1
 			else:
@@ -186,10 +186,10 @@ class VideoService(ServiceBase):
 				logger.error(f"[RATTRAPAGE] Échec d'un passage : {type(e).__name__} - {e}")
 			await asyncio.sleep(intervalle_secondes)
 
-	async def get_videos_by_user(self, user_email: str) -> list[dict[str, Any]]:
-		return await self.crud.get_videos_by_user(user_email)
+	async def obtenir_videos_par_utilisateur(self, user_email: str) -> list[dict[str, Any]]:
+		return await self.crud.obtenir_videos_par_utilisateur(user_email)
 
-	async def get_all_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc", current_user=None) -> list[dict[str, Any]]:
+	async def obtenir_toutes_les_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc", current_user=None) -> list[dict[str, Any]]:
 		"""
 		Récupère les vidéos avec application des droits de propriété et de portée.
 
@@ -218,50 +218,50 @@ class VideoService(ServiceBase):
 
 		# ========== SUPERADMIN: Pas de restrictions ==========
 		if "SuperAdmin" in roles:
-			logger.info(f"[get_all_videos] SuperAdmin {current_user.email} accès, user_email filter: {user_email}")
-			return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
+			logger.info(f"[obtenir_toutes_les_videos] SuperAdmin {current_user.email} accès, user_email filter: {user_email}")
+			return await self.crud.obtenir_toutes_les_videos(user_email, sort_by, sort_direction)
 
 		# ========== ADMIN: Limité à l'organisation ==========
 		if "Admin" in roles:
 			if user_email:
 				# Admin demandant les vidéos d'un utilisateur spécifique : vérifier la même organisation
 				try:
-					target_user = UserCRUD().get_user_by_email(user_email)
+					target_user = UserCRUD().obtenir_utilisateur_par_email(user_email)
 				except ResourceNotFoundException:
 					raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
 				target_org = target_user.get("organism_id")
 				admin_org = current_user.organism_id
 				if str(target_org) != str(admin_org):
-					logger.warning(f"[get_all_videos] Admin {current_user.email} (organisme {admin_org}) a tenté d'accéder aux vidéos de l'utilisateur {user_email} (organisme {target_org})")
+					logger.warning(f"[obtenir_toutes_les_videos] Admin {current_user.email} (organisme {admin_org}) a tenté d'accéder aux vidéos de l'utilisateur {user_email} (organisme {target_org})")
 					raise HTTPException(status_code=403, detail="Non autorisé à voir les vidéos de cet utilisateur")
 
-				logger.info(f"[get_all_videos] Admin {current_user.email} accède aux vidéos de {user_email} (même organisme)")
-				return await self.crud.get_all_videos(user_email, sort_by, sort_direction)
+				logger.info(f"[obtenir_toutes_les_videos] Admin {current_user.email} accède aux vidéos de {user_email} (même organisme)")
+				return await self.crud.obtenir_toutes_les_videos(user_email, sort_by, sort_direction)
 			else:
 				# Admin sans user_email : récupérer toutes les vidéos de sa propre organisation
-				logger.info(f"[get_all_videos] Admin {current_user.email} demande toutes les vidéos de l'organisme, récupération des utilisateurs de l'organisme {current_user.organism_id}")
+				logger.info(f"[obtenir_toutes_les_videos] Admin {current_user.email} demande toutes les vidéos de l'organisme, récupération des utilisateurs de l'organisme {current_user.organism_id}")
 
-				users_in_org = UserCRUD().get_users_by_organism(current_user.organism_id)
+				users_in_org = UserCRUD().obtenir_utilisateurs_par_organisme(current_user.organism_id)
 				user_emails_in_org = []
 				for utilisateur in users_in_org:
 					if utilisateur.get("email"):
 						user_emails_in_org.append(utilisateur.get("email"))
 
 				if not user_emails_in_org:
-					logger.debug(f"[get_all_videos] Admin {current_user.email} : l'organisme {current_user.organism_id} n'a aucun utilisateur")
+					logger.debug(f"[obtenir_toutes_les_videos] Admin {current_user.email} : l'organisme {current_user.organism_id} n'a aucun utilisateur")
 					return []
 
-				logger.info(f"[get_all_videos] Admin {current_user.email}: requête des vidéos pour {len(user_emails_in_org)} utilisateurs dans l'organisation")
-				return await self.crud.get_all_videos_for_emails(user_emails_in_org, sort_by, sort_direction)
+				logger.info(f"[obtenir_toutes_les_videos] Admin {current_user.email}: requête des vidéos pour {len(user_emails_in_org)} utilisateurs dans l'organisation")
+				return await self.crud.obtenir_toutes_les_videos_pour_emails(user_emails_in_org, sort_by, sort_direction)
 
 		# ========== FORMATEUR / FORMÉ: Propriétaire uniquement ==========
-		logger.info(f"[get_all_videos] Formateur/Formé {current_user.email} accès (ignore user_email={user_email})")
-		return await self.crud.get_all_videos(current_user.email, sort_by, sort_direction)
+		logger.info(f"[obtenir_toutes_les_videos] Formateur/Formé {current_user.email} accès (ignore user_email={user_email})")
+		return await self.crud.obtenir_toutes_les_videos(current_user.email, sort_by, sort_direction)
 
-	async def delete_video_by_id(self, video_id: str, current_user) -> dict[str, str]:
-		video = self.crud.get_video_by_id(video_id)
+	async def supprimer_video_par_id(self, video_id: str, current_user) -> dict[str, str]:
+		video = self.crud.obtenir_video_par_id(video_id)
 		if not video:
 			return {"message": "Vidéo introuvable"}
-		self.check_resource_access(video, current_user, "delete")
-		return await self.crud.delete_video_by_id(video_id)
+		self.verifier_acces_ressource(video, current_user, "delete")
+		return await self.crud.supprimer_video_par_id(video_id)

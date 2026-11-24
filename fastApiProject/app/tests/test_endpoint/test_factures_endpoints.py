@@ -86,7 +86,7 @@ def organisme_client(client, superadmin_headers, doc_tracker, mongo_access):
     return organisme_id
 
 
-def creer_brouillon(client, headers, doc_tracker, client_id, **surcharges):
+def creer_brouillon_de_test(client, headers, doc_tracker, client_id, **surcharges):
     corps = {"client_id": client_id, "lignes": [ligne_valide()]}
     corps.update(surcharges)
     reponse = client.post("/factures/", json=corps, headers=headers)
@@ -144,7 +144,7 @@ class TestFacturesBrouillons:
     def test_superadmin_cree_un_brouillon(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
 
@@ -163,7 +163,7 @@ class TestFacturesBrouillons:
     def test_creation_avec_les_champs_optionnels(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client,
             superadmin_headers,
             doc_tracker,
@@ -222,13 +222,13 @@ class TestFacturesBrouillons:
         self, client, admin_headers, superadmin_headers, org_id_str, organisme_client, doc_tracker, mongo_access
     ):
         # org_id_str est l'organisme de l'Admin de test
-        recue = creer_brouillon(
+        recue = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, org_id_str, emetteur_id=organisme_client
         )
-        brouillon = creer_brouillon(
+        brouillon = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, org_id_str, emetteur_id=organisme_client
         )
-        envoyee = creer_brouillon(
+        envoyee = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
         passer_en_statut(mongo_access, recue["_id"], "emise")
@@ -251,7 +251,7 @@ class TestFacturesBrouillons:
     def test_la_liste_contient_les_brouillons_et_filtre_par_statut(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
 
@@ -280,7 +280,7 @@ class TestFacturesBrouillons:
     def test_modification_recalcule_les_totaux(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
 
@@ -308,7 +308,7 @@ class TestFacturesBrouillons:
     def test_modification_invalide_refusee(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
         url = f"/factures/{facture['_id']}"
@@ -323,7 +323,7 @@ class TestFacturesBrouillons:
     def test_suppression_d_un_brouillon(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
         url = f"/factures/{facture['_id']}"
@@ -419,7 +419,7 @@ class TestFacturesEmission:
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
         # L'organisme de test (émetteur) n'a pas de SIREN, de SIRET ni de forme juridique
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client,
             emetteur_id=org_id_str, **CHAMPS_FACTURE_PRETE,
         )
@@ -438,7 +438,7 @@ class TestFacturesEmission:
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client,
             superadmin_headers,
             doc_tracker,
@@ -467,7 +467,7 @@ class TestFacturesEmission:
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id,
             emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
         )
@@ -484,7 +484,7 @@ class TestFacturesEmission:
         emetteur_id, client_id = organismes_complets
         sequences = []
         for _ in range(2):
-            facture = creer_brouillon(
+            facture = creer_brouillon_de_test(
                 client, superadmin_headers, doc_tracker, client_id,
                 emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
             )
@@ -498,7 +498,7 @@ class TestFacturesEmission:
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id,
             emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
         )
@@ -517,7 +517,7 @@ class TestFacturesEmission:
         self, client, admin_headers, formateur_headers, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id,
             emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
         )
@@ -538,7 +538,7 @@ class TestFacturesPdf:
     def test_pdf_d_un_brouillon(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
 
@@ -555,7 +555,7 @@ class TestFacturesPdf:
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id,
             emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
         )
@@ -575,7 +575,7 @@ class TestFacturesPdf:
         organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id,
             emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
         )
@@ -596,7 +596,7 @@ class TestSuppressionOrganismeAvecFactures:
     def test_un_brouillon_empeche_la_suppression_du_client(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        creer_brouillon(client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str)
+        creer_brouillon_de_test(client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str)
 
         reponse = client.delete(f"/organismes/{organisme_client}", headers=superadmin_headers)
 
@@ -607,7 +607,7 @@ class TestSuppressionOrganismeAvecFactures:
     def test_la_suppression_redevient_possible_sans_brouillon(
         self, client, superadmin_headers, org_id_str, organisme_client, doc_tracker
     ):
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, organisme_client, emetteur_id=org_id_str
         )
         assert client.delete(f"/organismes/{organisme_client}", headers=superadmin_headers).status_code == 409
@@ -621,7 +621,7 @@ class TestSuppressionOrganismeAvecFactures:
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        creer_brouillon(
+        creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id, emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE
         )
 
@@ -635,7 +635,7 @@ class TestSuppressionOrganismeAvecFactures:
         self, client, superadmin_headers, organismes_complets, doc_tracker
     ):
         emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon(
+        facture = creer_brouillon_de_test(
             client, superadmin_headers, doc_tracker, client_id, emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE
         )
         url = f"/factures/{facture['_id']}"

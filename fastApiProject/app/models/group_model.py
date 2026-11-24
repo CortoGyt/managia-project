@@ -68,7 +68,7 @@ class GroupDisplay(GroupBase):
         Attache le tzinfo UTC aux datetimes naïfs.
 
         tz_aware=True sur le client Mongo corrige les lectures (GET /groups/all), mais
-        create_group renvoie le dict en mémoire qu'il vient de construire (jamais relu
+        creer_groupe renvoie le dict en mémoire qu'il vient de construire (jamais relu
         depuis Mongo), donc sa valeur datetime.now(timezone.utc) reste naïve là-bas
         confirmé empiriquement : la réponse POST /groups/create n'avait pas de 'Z',
         GET /groups/all juste après l'avait. Même correction que SessionBase.

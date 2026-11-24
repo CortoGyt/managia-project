@@ -44,7 +44,7 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
         UserDisplayEnhanced: Détails de l'utilisateur avec organism_name et group_names.
     """
     logger.info(f"[users/me] Récupération des données enrichies pour : {current_user.email}")
-    enhanced_user = user_service.get_current_user_enhanced(current_user.email)
+    enhanced_user = user_service.obtenir_utilisateur_courant_enrichi(current_user.email)
     logger.info(f"  - Utilisateur enrichi renvoyé : org_name={enhanced_user.organism_name}, groups_count={len(enhanced_user.group_names)}")
 
     user_dict = enhanced_user.model_dump(by_alias=False)
@@ -64,7 +64,7 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
         UserDisplay: Les données de l'utilisateur créé.
     """
     try:
-        user = user_service.create_user(user_data)
+        user = user_service.creer_utilisateur(user_data)
     except Exception as e:
         # VOLONTAIRE : capture large pour laisser une trace de la tentative avant la relance (raise nu)
         logger.warning(construire_trace_audit(
@@ -86,5 +86,5 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
     ))
     content = serialize_user_response(user)
     # Mail désactivé : renvoie le lien d'activation (sinon `activation_path` est absent)
-    content.update(user_service.activation_extra(user_data.email))
+    content.update(user_service.obtenir_extra_activation(user_data.email))
     return JSONResponse(content=content)

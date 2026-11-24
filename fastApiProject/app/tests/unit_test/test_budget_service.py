@@ -41,7 +41,7 @@ class ReglagesFactices:
         )
         self.organismes_demandes = []
 
-    def get_effectifs(self, organism_id):
+    def obtenir_effectifs(self, organism_id):
         self.organismes_demandes.append(organism_id)
         return self.valeurs
 

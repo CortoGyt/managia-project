@@ -21,7 +21,7 @@ class TestAnnulationCreationOrganisme:
     @pytest.fixture
     def admin_existant(self, doc_tracker):
         """Crée un administrateur existant à lier au nouvel organisme."""
-        cree = UserCRUD().create_user(
+        cree = UserCRUD().creer_utilisateur(
             UserCreate(
                 email="test.annulation.creation@test.com",
                 password="TestTest123",  # pragma: allowlist secret
@@ -42,13 +42,13 @@ class TestAnnulationCreationOrganisme:
     ):
         creer_preferences = AsyncMock()
         supprimer_preferences = AsyncMock()
-        monkeypatch.setattr(preferences_service, "create_default_preferences", creer_preferences)
-        monkeypatch.setattr(preferences_service, "delete_org_preferences", supprimer_preferences)
+        monkeypatch.setattr(preferences_service, "creer_preferences_par_defaut", creer_preferences)
+        monkeypatch.setattr(preferences_service, "supprimer_preferences_organisme", supprimer_preferences)
 
         def affectation_en_echec(org_id, admin_user_id):
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-        monkeypatch.setattr(organisme_service, "_link_existing_admin", affectation_en_echec)
+        monkeypatch.setattr(organisme_service, "_lier_admin_existant", affectation_en_echec)
 
         org_create = OrganismeCreate(
             nom="Test Annulation",

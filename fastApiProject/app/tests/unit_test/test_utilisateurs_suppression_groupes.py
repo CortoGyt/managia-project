@@ -34,10 +34,10 @@ class FauxCrud:
         self.resultat = resultat
         self.appels = []
 
-    def get_user(self, user_id):
+    def obtenir_utilisateur(self, user_id):
         return {"email": "utilisateur@exemple.fr"}
 
-    def delete_user(self, user_id):
+    def supprimer_utilisateur(self, user_id):
         self.appels.append(user_id)
         return self.resultat
 
@@ -45,7 +45,7 @@ class FauxCrud:
 def _service(groupes_col, resultat_suppression=True):
     svc = UserService.__new__(UserService)
     svc.crud = FauxCrud(resultat_suppression)
-    svc.get_collection = lambda nom: groupes_col
+    svc.obtenir_collection = lambda nom: groupes_col
     return svc
 
 
@@ -58,7 +58,7 @@ def test_utilisateur_retire_de_tous_ses_groupes():
     ]
     svc = _service(FausseCollectionGroupes(groupes))
 
-    assert svc.delete_user(cible) is True
+    assert svc.supprimer_utilisateur(cible) is True
 
     assert groupes[0]["membres"] == [autre]
     assert groupes[1]["membres"] == []
@@ -70,7 +70,7 @@ def test_groupes_intacts_si_la_suppression_echoue():
     groupes = [{"membres": [cible]}]
     svc = _service(FausseCollectionGroupes(groupes), resultat_suppression=False)
 
-    assert svc.delete_user(cible) is False
+    assert svc.supprimer_utilisateur(cible) is False
 
     assert groupes[0]["membres"] == [cible]
 
@@ -78,4 +78,4 @@ def test_groupes_intacts_si_la_suppression_echoue():
 def test_la_suppression_reussit_meme_si_le_nettoyage_des_groupes_echoue():
     svc = _service(FausseCollectionEnPanne())
 
-    assert svc.delete_user(str(ObjectId())) is True
+    assert svc.supprimer_utilisateur(str(ObjectId())) is True

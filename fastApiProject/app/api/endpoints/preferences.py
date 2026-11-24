@@ -33,7 +33,7 @@ class PreferenceUpdate(BaseModel):
 
 
 @router.get("/{org_id}/preferences", tags=["preferences"])
-async def get_org_preferences(
+async def obtenir_preferences_organisme(
     org_id: str,
     request: Request,
     current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
@@ -52,13 +52,13 @@ async def get_org_preferences(
         dict: ID de l'organisme et liste des modèles autorisés
     """
     ensure_org_access(org_id, current_user)
-    result = await preferences_service.get_org_preferences(org_id)
+    result = await preferences_service.obtenir_preferences_organisme(org_id)
     logger.info(f"Préférences récupérées pour l'organisme {org_id}")
     return result
 
 
 @router.put("/{org_id}/preferences", tags=["preferences"])
-async def update_org_preferences(
+async def mettre_a_jour_preferences_organisme(
     org_id: str,
     body: PreferenceUpdate,
     request: Request,
@@ -84,7 +84,7 @@ async def update_org_preferences(
     modeles = ",".join(body.allowed_models)
     try:
         ensure_org_access(org_id, current_user)
-        result = await preferences_service.update_org_preferences(org_id, body.allowed_models)
+        result = await preferences_service.mettre_a_jour_preferences_organisme(org_id, body.allowed_models)
     except ValueError as e:
         # Erreur de modèles invalides
         _tracer(AuditAction.MODEL_PREFERENCES_UPDATE, current_user, org_id, org_id, {"allowed_models": modeles}, erreur=e)

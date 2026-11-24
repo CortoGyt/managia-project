@@ -1,5 +1,5 @@
 """
-Test de usage_crud.py, filtrage par membres de groupe dans get_hierarchy_options.
+Test de usage_crud.py, filtrage par membres de groupe dans obtenir_options_hierarchie.
 
 Ce test valide le correctif pour : les utilisateurs Admin sélectionnant un groupe
 devraient voir les utilisateurs de ce groupe via le champ group_ids. Auparavant, la
@@ -16,11 +16,11 @@ from bson import ObjectId
 
 @pytest.mark.usage
 class TestFiltrageParGroupeDeLaConsommation:
-    """Tests d'intégration du filtrage par membres de groupe dans get_hierarchy_options."""
+    """Tests d'intégration du filtrage par membres de groupe dans obtenir_options_hierarchie."""
 
     def test_les_options_de_hierarchie_de_l_admin_renseignent_les_groupes(self, mongo_access_session, doc_tracker):
         """
-        L'Admin appelle get_hierarchy_options : les utilisateurs renvoyés devraient
+        L'Admin appelle obtenir_options_hierarchie : les utilisateurs renvoyés devraient
         avoir group_ids renseigné via l'ID utilisateur (pas l'email).
 
         NON-RÉGRESSION : avant le correctif, la recherche de group_ids utilisait
@@ -86,8 +86,8 @@ class TestFiltrageParGroupeDeLaConsommation:
         mongo_access_session.groupe_collection.insert_one(group)
         doc_tracker.track("groupe", group_id)
 
-        # L'Admin appelle get_hierarchy_options
-        result = crud.get_hierarchy_options(
+        # L'Admin appelle obtenir_options_hierarchie
+        result = crud.obtenir_options_hierarchie(
             current_user_email="admin@testorg.com",
             current_user_roles=["Admin"],
             current_user_organism_id=str(org_id)
@@ -135,7 +135,7 @@ class TestFiltrageParGroupeDeLaConsommation:
 
     def test_les_options_de_hierarchie_du_superadmin_renseignent_les_groupes(self, mongo_access_session, doc_tracker):
         """
-        Le SuperAdmin appelle get_hierarchy_options : même validation que pour l'Admin,
+        Le SuperAdmin appelle obtenir_options_hierarchie : même validation que pour l'Admin,
         sur tous les organismes/groupes confondus.
         """
         crud = UsageCRUD()  # Utilise le singleton MongoAccess
@@ -169,7 +169,7 @@ class TestFiltrageParGroupeDeLaConsommation:
         mongo_access_session.groupe_collection.insert_one(group)
         doc_tracker.track("groupe", group_id)
 
-        result = crud.get_hierarchy_options(
+        result = crud.obtenir_options_hierarchie(
             current_user_email="superadmin@site.com",
             current_user_roles=["SuperAdmin"],
             current_user_organism_id=None

@@ -2,7 +2,7 @@
 Test d'intégration : une session clôturée (status « Terminé »)
 ne donne plus de droits sur les modèles, même avant sa date de fin prévue.
 
-Avant le correctif, resolve_model_rights ne lisait que start_time et end_time : une session
+Avant le correctif, resoudre_droits_modeles ne lisait que start_time et end_time : une session
 clôturée à 14 h pour une fin prévue à 18 h gardait ses modèles ouverts jusqu'à 18 h.
 
 Le résolveur est appelé directement sur la vraie base : les tests unitaires simulent find()
@@ -11,7 +11,7 @@ et n'appliquent donc pas la requête.
 
 from datetime import datetime, timedelta, timezone
 
-from app.services.model_rights_resolver import resolve_model_rights
+from app.services.model_rights_resolver import resoudre_droits_modeles
 from app.tests.conftest import ID_ORG_TEST
 
 
@@ -42,7 +42,7 @@ class TestSessionCloturee:
         user_id = str(utilisateur["_id"])
 
         def droits():
-            return resolve_model_rights(
+            return resoudre_droits_modeles(
                 user_id=user_id,
                 timestamp=datetime.now(timezone.utc),
                 db_client=mongo_access.db,
@@ -66,7 +66,7 @@ class TestSessionCloturee:
         """Un document sans champ status (ancienne donnée) continue d'ouvrir ses modèles : seul « Terminé » ferme."""
         utilisateur, _ = _creer_forme_dans_session(db_user_factory, db_group_factory, db_session_factory)
 
-        droits = resolve_model_rights(
+        droits = resoudre_droits_modeles(
             user_id=str(utilisateur["_id"]),
             timestamp=datetime.now(timezone.utc),
             db_client=mongo_access.db,

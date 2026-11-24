@@ -2,8 +2,8 @@
 Tests de caractérisation : comportement de UserService avant et après la suppression de ses
 compréhensions (préférence de style : boucles for explicites).
 
-- _format_user : normalisation des rôles ;
-- get_accessible_users_enhanced : nom d'organisme, noms et identifiants de groupes, can_manage.
+- _formater_utilisateur : normalisation des rôles ;
+- obtenir_utilisateurs_accessibles_enrichis : nom d'organisme, noms et identifiants de groupes, can_manage.
 """
 
 from app.models.users_model import UserDisplay
@@ -25,7 +25,7 @@ class TestNormalisationDesRoles:
             "roles": ["formateur", "ADMIN", "Formé"],
         }
 
-        resultat = _service()._format_user(document)
+        resultat = _service()._formater_utilisateur(document)
 
         assert resultat.roles == ["Formateur", "Admin", "Formé"]
 
@@ -51,7 +51,7 @@ class FauxCrudUtilisateurs:
     def __init__(self, document):
         self.document = document
 
-    def get_user_by_email(self, email):
+    def obtenir_utilisateur_par_email(self, email):
         return self.document
 
 
@@ -75,7 +75,7 @@ class TestUtilisateursEnrichis:
 
         service = _service()
         service.crud = FauxCrudUtilisateurs({"_id": admin, "roles": ["Admin"]})
-        service.get_accessible_users = lambda email: [
+        service.obtenir_utilisateurs_accessibles = lambda email: [
             _utilisateur(u1, org_a),
             _utilisateur(u2, org_a),
             _utilisateur(u3, org_b),
@@ -90,9 +90,9 @@ class TestUtilisateursEnrichis:
                 ]
             ),
         }
-        service.get_collection = collections.__getitem__
+        service.obtenir_collection = collections.__getitem__
 
-        resultat = service.get_accessible_users_enhanced("admin@test.fr")
+        resultat = service.obtenir_utilisateurs_accessibles_enrichis("admin@test.fr")
 
         par_id = {u.id: u for u in resultat}
         assert [u.id for u in resultat] == [str(u1), str(u2), str(u3), str(u4)]

@@ -56,20 +56,20 @@ async def list_prompts_page(
     page: str = Query(...),
     current_user = Security(require_roles(*ALLOWED_ROLES))
 ):
-    prompts = await prompt_service.list_prompts_by_model_and_page(
+    prompts = await prompt_service.lister_prompts_par_modele_et_page(
         current_user.email, model_id, page
     )
     return prompts if prompts is not None else []
 
 @router.get("/list_prompt_user", response_model=list[PromptDisplay])
-async def list_prompts_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
-    return await prompt_service.list_prompts_user(current_user.email)
+async def lister_prompts_utilisateur(current_user = Security(require_roles(*ALLOWED_ROLES))):
+    return await prompt_service.lister_prompts_utilisateur(current_user.email)
 
 # --- 2. ROUTES DE CRÉATION ET D'ACTION ---
 
 @router.post("/compare", response_model=ComparisonDisplay, status_code=201)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def create_comparison(
+async def creer_comparaison(
     request: Request,
     response: Response,
     model_id_1: str = Query(...),
@@ -95,7 +95,7 @@ async def create_comparison(
     model_instance_2 = await factory.create(model_id_2)
 
     # Attente du service (asynchrone)
-    comparison = await prompt_service.create_comparison(
+    comparison = await prompt_service.creer_comparaison(
         model_instance_1=model_instance_1,
         model_instance_2=model_instance_2,
         user_prompt=user_prompt,
@@ -126,7 +126,7 @@ async def create_prompt_endpoint(
     model_instance = await factory.create(model_id)
 
     # Attente du service (asynchrone)
-    new_prompt = await prompt_service.create_prompt(
+    new_prompt = await prompt_service.creer_prompt(
         model_instance=model_instance,
         user_prompt=user_prompt,
         user_email=current_user.email,
@@ -139,36 +139,36 @@ async def create_prompt_endpoint(
 
 @router.get("/get/{id}", response_model=PromptDisplay)
 async def get_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    prompt = await prompt_service.get_prompt_by_id(id, current_user)
+    prompt = await prompt_service.obtenir_prompt_par_id(id, current_user)
     if not prompt:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
     return prompt
 
 @router.put("/update/{id}", response_model=PromptDisplay)
 async def update_prompt(id: str, prompt_update: PromptUpdate, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    updated = await prompt_service.update_prompt_by_id(id, prompt_update, current_user)
+    updated = await prompt_service.mettre_a_jour_prompt_par_id(id, prompt_update, current_user)
     if not updated:
         raise HTTPException(status_code=404, detail="Prompt non trouvé")
     return updated
 
 @router.delete("/delete/{id}")
 async def delete_prompt(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    await prompt_service.delete_prompt_by_id(id, current_user)
+    await prompt_service.supprimer_prompt_par_id(id, current_user)
     return {"message": "Supprimé"}
 
 # --- 4. LISTAGES DE COMPARAISONS ---
 
 @router.get("/list_comparisons_user", response_model=list[ComparisonDisplay])
-async def list_comparisons_user(current_user = Security(require_roles(*ALLOWED_ROLES))):
-    return await prompt_service.list_comparisons_user(current_user.email)
+async def lister_comparaisons_utilisateur(current_user = Security(require_roles(*ALLOWED_ROLES))):
+    return await prompt_service.lister_comparaisons_utilisateur(current_user.email)
 
 @router.get("/list_comparisons_page", response_model=list[ComparisonDisplay])
 async def list_comparisons_page(page: str = Query(...), current_user = Security(require_roles(*ALLOWED_ROLES))):
-    return await prompt_service.list_comparisons_by_page(current_user.email, page)
+    return await prompt_service.lister_comparaisons_par_page(current_user.email, page)
 
 @router.get("/comparisons/{id}", response_model=ComparisonDisplay)
 async def get_comparison(id: str, current_user = Security(require_roles(*ALLOWED_ROLES))):
-    comparison = await prompt_service.get_comparison_by_id(id, current_user)
+    comparison = await prompt_service.obtenir_comparaison_par_id(id, current_user)
     if not comparison:
         raise HTTPException(status_code=404, detail="Comparison non trouvée")
     return comparison

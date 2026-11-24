@@ -55,7 +55,7 @@ class FacturesFactices:
     def assurer_index_consommation(self):
         self.index_cree += 1
 
-    def get_facture_consommation(self, emetteur_id, client_id, periode):
+    def obtenir_facture_consommation(self, emetteur_id, client_id, periode):
         return self.existantes.get((emetteur_id, client_id, periode))
 
 
@@ -67,7 +67,7 @@ class OrganismesFactices:
             ORG_B: {"_id": ORG_B, "nom": "Organisme B"},
         }
 
-    def get_organisme(self, organisme_id):
+    def obtenir_organisme(self, organisme_id):
         return self.documents.get(organisme_id)
 
 
@@ -76,7 +76,7 @@ class ReglagesCrudFactice:
         self.documents = {"facturation": {"emetteur_id": EMETTEUR}}
         self.ecritures = []
 
-    def get_document(self, id_document):
+    def obtenir_document(self, id_document):
         return self.documents.get(id_document)
 
     def modifier(self, id_document, a_definir, a_retirer, par):
@@ -88,7 +88,7 @@ class ReglagesFactices:
     def __init__(self):
         self.par_organisme = {}
 
-    def get_effectifs(self, organism_id):
+    def obtenir_effectifs(self, organism_id):
         valeurs = self.par_organisme.get(organism_id, {})
         return ReglagesEffectifs(
             taux_usd_eur_micros=valeurs.get("taux", 1_000_000),
@@ -103,7 +103,7 @@ class ServiceFacturesFactice:
         self.appels = []
         self.erreurs = {}
 
-    def create_brouillon(self, donnees, current_user, champs_supplementaires=None):
+    def creer_brouillon(self, donnees, current_user, champs_supplementaires=None):
         if donnees.client_id in self.erreurs:
             raise self.erreurs[donnees.client_id]
         self.appels.append((donnees, current_user, champs_supplementaires))
@@ -352,11 +352,11 @@ class TestGenerationDesBrouillons:
 
 class TestEmetteur:
     def test_lecture_avec_nom(self, decor):
-        assert decor.service.get_emetteur() == {"emetteur_id": EMETTEUR, "nom": "Plateforme"}
+        assert decor.service.obtenir_emetteur() == {"emetteur_id": EMETTEUR, "nom": "Plateforme"}
 
     def test_lecture_non_defini(self, decor):
         decor.reglages_crud.documents = {}
-        assert decor.service.get_emetteur() == {"emetteur_id": None, "nom": None}
+        assert decor.service.obtenir_emetteur() == {"emetteur_id": None, "nom": None}
 
     def test_definition(self, decor):
         decor.reglages_crud.documents = {}

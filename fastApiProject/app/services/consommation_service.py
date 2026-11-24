@@ -174,7 +174,7 @@ class ConsommationService(ServiceBase):
         try:
             if self.crud.finaliser(cle, cout_micros, statut_cout):
                 return True
-            if self.crud.get_par_request_id(cle) is not None:
+            if self.crud.obtenir_par_request_id(cle) is not None:
                 logger.info(f"[CONSOMMATION] Vidéo {public_id} déjà réglée, second règlement ignoré")
                 return False
             if not (user_email and modelused):

@@ -1,5 +1,5 @@
 """
-Tests de caractérisation de ReglagesService : get_globaux, get_surcharges et update_surcharges gardent le même
+Tests de caractérisation de ReglagesService : obtenir_globaux, obtenir_surcharges et mettre_a_jour_surcharges gardent le même
 comportement après le remplacement de leurs compréhensions par des boucles for (style du projet).
 """
 
@@ -13,10 +13,10 @@ class FauxCrudReglages:
         self.organisme = organisme
         self.modifications = []
 
-    def get_globaux(self):
+    def obtenir_globaux(self):
         return self.globaux
 
-    def get_organisme(self, organism_id):
+    def obtenir_organisme(self, organism_id):
         return self.organisme
 
     def organisme_existe(self, organism_id):
@@ -36,7 +36,7 @@ class TestReglages:
     def test_les_globaux_ignorent_les_champs_inconnus_et_gardent_les_defauts(self):
         service = _service_reglages(globaux={"_id": "global", "marge_bp": 500, "updated_by": "x", "inconnu": 1})
 
-        resultat = service.get_globaux()
+        resultat = service.obtenir_globaux()
 
         assert resultat.marge_bp == 500
         assert resultat.taux_usd_eur_micros == 900_000
@@ -47,13 +47,13 @@ class TestReglages:
             organisme={"_id": "organisme:o1", "marge_bp": 0, "plafond_utilisateur_centimes": None, "autre": 1}
         )
 
-        assert service.get_surcharges("o1") == {"marge_bp": 0}
+        assert service.obtenir_surcharges("o1") == {"marge_bp": 0}
 
     def test_la_modification_separe_champs_a_definir_et_a_retirer(self):
         service = _service_reglages(organisme={"marge_bp": 500})
         modification = ReglagesOrganismeUpdate(marge_bp=500, plafond_organisme_centimes=None)
 
-        resultat = service.update_surcharges("o1", modification, "admin@test.fr")
+        resultat = service.mettre_a_jour_surcharges("o1", modification, "admin@test.fr")
 
         assert service.crud.modifications == [
             ("organisme:o1", {"marge_bp": 500}, ["plafond_organisme_centimes"], "admin@test.fr")

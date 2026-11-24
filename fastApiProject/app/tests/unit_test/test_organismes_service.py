@@ -36,15 +36,15 @@ class TestServiceDesOrganismes:
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_creation_appelle_la_couche_crud(self, mock_crud_class, service, valid_org_dict):
-        """Vérifie que create_organisme appelle la couche CRUD."""
+        """Vérifie que creer_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.create_organisme.return_value = {"_id": "123", **valid_org_dict}
+        mock_crud_instance.creer_organisme.return_value = {"_id": "123", **valid_org_dict}
 
         service.crud = mock_crud_instance
-        result = service.create_organisme(valid_org_dict)
+        result = service.creer_organisme(valid_org_dict)
 
-        assert mock_crud_instance.create_organisme.called
+        assert mock_crud_instance.creer_organisme.called
         assert result["_id"] == "123"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
@@ -53,50 +53,50 @@ class TestServiceDesOrganismes:
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
         expected_result = {"_id": "org-123", **valid_org_dict}
-        mock_crud_instance.create_organisme.return_value = expected_result
+        mock_crud_instance.creer_organisme.return_value = expected_result
 
         service.crud = mock_crud_instance
-        result = service.create_organisme(valid_org_dict)
+        result = service.creer_organisme(valid_org_dict)
 
         # Le service devrait renvoyer l'organisme créé
         assert result == expected_result
-        mock_crud_instance.create_organisme.assert_called_once_with(valid_org_dict)
+        mock_crud_instance.creer_organisme.assert_called_once_with(valid_org_dict)
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_creation_propage_les_exceptions_du_crud(self, mock_crud_class, service, valid_org_dict):
         """Vérifie que le service propage les exceptions du CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.create_organisme.side_effect = RuntimeError("DB Error")
+        mock_crud_instance.creer_organisme.side_effect = RuntimeError("DB Error")
 
         service.crud = mock_crud_instance
         with pytest.raises(RuntimeError):
-            service.create_organisme(valid_org_dict)
+            service.creer_organisme(valid_org_dict)
 
     # --- TESTS DU SERVICE DE LECTURE ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_lecture_appelle_la_couche_crud(self, mock_crud_class, service):
-        """Vérifie que get_organisme appelle la couche CRUD."""
+        """Vérifie que obtenir_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.get_organisme.return_value = {"_id": "123", "nom": "Test"}
+        mock_crud_instance.obtenir_organisme.return_value = {"_id": "123", "nom": "Test"}
 
         service.crud = mock_crud_instance
-        result = service.get_organisme("123")
+        result = service.obtenir_organisme("123")
 
-        mock_crud_instance.get_organisme.assert_called_with("123")
+        mock_crud_instance.obtenir_organisme.assert_called_with("123")
         assert result["_id"] == "123"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_lecture_d_un_organisme_inexistant_renvoie_none(self, mock_crud_class, service):
-        """Vérifie que get_organisme renvoie None quand l'organisme n'existe pas."""
+        """Vérifie que obtenir_organisme renvoie None quand l'organisme n'existe pas."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.get_organisme.return_value = None
+        mock_crud_instance.obtenir_organisme.return_value = None
 
         service.crud = mock_crud_instance
-        result = service.get_organisme("nonexistent")
+        result = service.obtenir_organisme("nonexistent")
 
         assert result is None
 
@@ -104,29 +104,29 @@ class TestServiceDesOrganismes:
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_liste_appelle_la_couche_crud(self, mock_crud_class, service):
-        """Vérifie que list_organismes appelle la couche CRUD."""
+        """Vérifie que lister_organismes appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.list_organismes.return_value = [
+        mock_crud_instance.lister_organismes.return_value = [
             {"_id": "1", "nom": "Org1"},
             {"_id": "2", "nom": "Org2"}
         ]
 
         service.crud = mock_crud_instance
-        result = service.list_organismes()
+        result = service.lister_organismes()
 
-        mock_crud_instance.list_organismes.assert_called()
+        mock_crud_instance.lister_organismes.assert_called()
         assert len(result) == 2
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_le_service_renvoie_une_liste_vide_sans_organisme(self, mock_crud_class, service):
-        """Vérifie que list_organismes renvoie une liste vide en l'absence d'organismes."""
+        """Vérifie que lister_organismes renvoie une liste vide en l'absence d'organismes."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.list_organismes.return_value = []
+        mock_crud_instance.lister_organismes.return_value = []
 
         service.crud = mock_crud_instance
-        result = service.list_organismes()
+        result = service.lister_organismes()
 
         assert result == []
 
@@ -134,48 +134,48 @@ class TestServiceDesOrganismes:
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_modification_appelle_la_couche_crud(self, mock_crud_class, service):
-        """Vérifie que update_organisme appelle la couche CRUD."""
+        """Vérifie que mettre_a_jour_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.update_organisme.return_value = {"_id": "123", "nom": "Updated"}
+        mock_crud_instance.mettre_a_jour_organisme.return_value = {"_id": "123", "nom": "Updated"}
 
         service.crud = mock_crud_instance
         update_data = OrganismeUpdate(nom="Updated")
-        result = service.update_organisme("123", update_data)
+        result = service.mettre_a_jour_organisme("123", update_data)
 
-        mock_crud_instance.update_organisme.assert_called()
+        mock_crud_instance.mettre_a_jour_organisme.assert_called()
         assert result["nom"] == "Updated"
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_modification_ignore_les_valeurs_none(self, mock_crud_class, service):
-        """Vérifie que update_organisme filtre les valeurs None."""
+        """Vérifie que mettre_a_jour_organisme filtre les valeurs None."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.get_organisme.return_value = {"_id": "123"}
+        mock_crud_instance.obtenir_organisme.return_value = {"_id": "123"}
 
         service.crud = mock_crud_instance
         update_data = OrganismeUpdate(nom=None)  # Uniquement des valeurs None
-        service.update_organisme("123", update_data)
+        service.mettre_a_jour_organisme("123", update_data)
 
         # Devrait renvoyer l'organisme existant sans le mettre à jour
-        mock_crud_instance.get_organisme.assert_called()
+        mock_crud_instance.obtenir_organisme.assert_called()
 
     # --- TESTS DU SERVICE DE SUPPRESSION ---
 
     @patch('app.services.organisme_service.OrganismeCRUD')
     def test_la_suppression_appelle_la_couche_crud(self, mock_crud_class, service):
-        """Vérifie que delete_organisme appelle la couche CRUD."""
+        """Vérifie que supprimer_organisme appelle la couche CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.delete_organisme.return_value = MagicMock(deleted_count=1)
+        mock_crud_instance.supprimer_organisme.return_value = MagicMock(deleted_count=1)
 
         mock_crud_instance.compter_dependances.return_value = {"utilisateurs": 0, "groupes": 0, "sessions": 0}
         service.crud = mock_crud_instance
         service.facture_crud = MagicMock()
         service.facture_crud.compter_par_organisme.return_value = {"brouillons": 0, "emises": 0}
-        result = service.delete_organisme("123")
+        result = service.supprimer_organisme("123")
 
-        mock_crud_instance.delete_organisme.assert_called_with("123")
+        mock_crud_instance.supprimer_organisme.assert_called_with("123")
         assert result.deleted_count == 1
 
     # --- TESTS DE GESTION DES ERREURS ---
@@ -185,11 +185,11 @@ class TestServiceDesOrganismes:
         """Vérifie que le service gère correctement les exceptions du CRUD."""
         mock_crud_instance = MagicMock()
         mock_crud_class.return_value = mock_crud_instance
-        mock_crud_instance.list_organismes.side_effect = RuntimeError("DB Connection Error")
+        mock_crud_instance.lister_organismes.side_effect = RuntimeError("DB Connection Error")
 
         service.crud = mock_crud_instance
         with pytest.raises(RuntimeError):
-            service.list_organismes()
+            service.lister_organismes()
 
     # --- TEST DU SINGLETON ---
 

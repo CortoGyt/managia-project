@@ -31,7 +31,7 @@ from app.models.csv_models import (
 )
 from app.models.users_model import UserCreate
 from app.services.base import ServiceBase
-from app.services.mail_service import build_activation_path, is_mail_enabled
+from app.services.mail_service import construire_chemin_activation, est_mail_active
 from app.services.user_service import UserService
 from pymongo.errors import PyMongoError
 
@@ -39,7 +39,7 @@ logger = get_logger(__name__)
 
 
 class CsvService(ServiceBase):
-    """Service d'import CSV (transaction MongoDB quand le replica set le permet, voir confirm_import).
+    """Service d'import CSV (transaction MongoDB quand le replica set le permet, voir confirmer_import).
 
 REFACTORISÉ : étend désormais ServiceBase pour l'accès MongoDB et utilise UserCRUD
 pour une création d'utilisateur cohérente, avec validation, hachage et déduplication.
@@ -55,7 +55,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         self.user_service = UserService()
 
 
-    def process_preview(self, filename: str, content: bytes, current_user=None) -> dict:
+    def traiter_apercu(self, filename: str, content: bytes, current_user=None) -> dict:
         """
         Valide, analyse et renvoie un aperçu groupé du CSV.
 
@@ -63,18 +63,18 @@ des erreurs est précise afin de diagnostiquer les échecs.
         Si des formateurs sont manquants, renvoie le rapport de validation à la place de l'aperçu.
         Cela évite d'ignorer silencieusement des formés lorsqu'un formateur est introuvable.
         """
-        self._validate_file_format(filename)
-        self._validate_file_size(filename, content)
-        df = self._parse_csv(filename, content)
-        self._validate_columns(filename, df)
-        df = self._clean_dataframe(df)
-        grouped_data = self._group_rows(df)
+        self._verifier_format_fichier(filename)
+        self._verifier_taille_fichier(filename, content)
+        df = self._analyser_csv(filename, content)
+        self._verifier_colonnes(filename, df)
+        df = self._nettoyer_dataframe(df)
+        grouped_data = self._grouper_lignes(df)
         invalid_count = int((df['formateur_email_error'] | df['email_error']).sum())
 
         logger.info(f"CSV traité avec succès : {len(grouped_data)} ligne(s), {invalid_count} email(s) invalide(s)")
 
         # Vérifie que tous les formateurs existent en base
-        validation_result = self._validate_formateurs(grouped_data, current_user)
+        validation_result = self._verifier_formateurs(grouped_data, current_user)
 
         if not validation_result["success"]:
             logger.warning(
@@ -102,7 +102,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         }
 
 
-    def confirm_import(self, data: list[CSVRowData], current_user=None) -> dict:
+    def confirmer_import(self, data: list[CSVRowData], current_user=None) -> dict:
         """
         Enregistre les données CSV prévisualisées dans MongoDB.
 
@@ -112,7 +112,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         Une erreur de ligne ou de groupe ne fait pas échouer le lot : elle est consignée dans
         summary["errors"] et l'import continue, donc la transaction n'annule pas ce qui a réussi.
-        De plus, les formés sont créés par UserCRUD.create_user, hors de la session : seules la recherche
+        De plus, les formés sont créés par UserCRUD.creer_utilisateur, hors de la session : seules la recherche
         du formateur et l'écriture du groupe passent par la transaction.
         """
         if not data:
@@ -124,7 +124,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         # data est une List[CSVRowData] quand l'appel vient de l'endpoint HTTP (déjà
         # validée par Pydantic, voir csv_import.py). Les appelants directs/internes
-        # (ex. : les tests réutilisant la sortie brute de process_preview) peuvent encore passer
+        # (ex. : les tests réutilisant la sortie brute de traiter_apercu) peuvent encore passer
         # de simples dicts, donc on accepte les deux plutôt que de forcer chaque appelant à passer par
         # CSVRowData explicitement.
         normalized_data = []
@@ -135,7 +135,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 normalized_data.append(row)
         data = normalized_data
 
-        logger.info("Début de CSV confirm_import - lignes=%d", len(data))
+        logger.info("Début de CSV confirmer_import - lignes=%d", len(data))
         db = self.db
         users_col = db.users_db
         group_col = db.group_db
@@ -143,7 +143,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         summary = {"users": 0, "groups": 0, "errors": [], "emails_sent": 0, "activation_links": []}
 
         try:
-            groups_dict = self._group_by_groupe(data, summary)
+            groups_dict = self._grouper_par_groupe(data, summary)
             logger.info("Regroupé en %d groupe(s)", len(groups_dict))
 
             # Extrait tous les emails des formés pour vérifier leur existence (opération par lot, pas de N+1)
@@ -187,7 +187,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                                    bool(group_data.get("formateur")),
                                    len(group_data.get("eleves", [])),
                         )
-                        self._process_group(
+                        self._traiter_groupe(
                             groupe, group_data, users_col, group_col,
                             existing_eleves, summary, session, current_user
                         )
@@ -212,7 +212,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                                    bool(group_data.get("formateur")),
                                    len(group_data.get("eleves", [])),
                         )
-                        self._process_group(
+                        self._traiter_groupe(
                             groupe, group_data, users_col, group_col,
                             existing_eleves, summary, None, current_user
                         )
@@ -252,7 +252,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         )
 
 
-    def _validate_file_format(self, filename: str) -> None:
+    def _verifier_format_fichier(self, filename: str) -> None:
         if not filename or not filename.endswith(".csv"):
             journaliser_operation_fichier("upload", filename, error="invalid_format")
             raise InvalidFileException(
@@ -260,13 +260,13 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 log_details=f"Invalid file format: {filename}",
             )
 
-    def _validate_file_size(self, filename: str, content: bytes) -> None:
+    def _verifier_taille_fichier(self, filename: str, content: bytes) -> None:
         if len(content) > MAX_FILE_SIZE_BYTES:
             journaliser_operation_fichier("upload", filename, size=len(content), error="file_too_large")
             raise InvalidFileException(f"Fichier trop volumineux (maximum {MAX_FILE_SIZE_MB} Mo)")
 
 
-    def _parse_csv(self, filename: str, content: bytes) -> pd.DataFrame:
+    def _analyser_csv(self, filename: str, content: bytes) -> pd.DataFrame:
         """
         Analyse le CSV : encodage et séparateur détectés automatiquement.
 
@@ -339,7 +339,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         return df
 
 
-    def _validate_columns(self, filename: str, df: pd.DataFrame) -> None:
+    def _verifier_colonnes(self, filename: str, df: pd.DataFrame) -> None:
         missing = []
         for c in CSV_REQUIRED_COLUMNS:
             if c not in df.columns:
@@ -352,7 +352,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             )
 
 
-    def _clean_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
+    def _nettoyer_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.dropna(how="all")
         df = df.fillna("")
         df = df.apply(lambda x: x.str.strip() if x.dtype == "object" else x)
@@ -370,7 +370,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         df["email_error"] = ~df["Eleve_Mail"].str.match(EMAIL_REGEX)
         return df
 
-    def _group_rows(self, df: pd.DataFrame) -> list:
+    def _grouper_lignes(self, df: pd.DataFrame) -> list:
         grouped_data = []
         seen_groups: set = set()
 
@@ -414,7 +414,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         return grouped_data
 
 
-    def _validate_formateurs(self, grouped_data: list[dict], current_user=None) -> dict:
+    def _verifier_formateurs(self, grouped_data: list[dict], current_user=None) -> dict:
         """
         Vérifie que tous les formateurs du CSV existent dans la collection users_db.
         Vérifie aussi que les formateurs appartiennent au même organisme que current_user
@@ -540,7 +540,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         return {"success": True, "missing_count": 0, "affected_eleves": 0, "report": None}
 
 
-    def _group_by_groupe(self, data: list[dict], summary: dict) -> dict:
+    def _grouper_par_groupe(self, data: list[dict], summary: dict) -> dict:
         groups_dict: dict = {}
         for row in data:
             groupe = row.get("Groupe", "").strip()
@@ -559,7 +559,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 groups_dict[groupe]["eleves"].append(row)
         return groups_dict
 
-    def _process_group(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session, current_user=None) -> None:
+    def _traiter_groupe(self, groupe: str, group_data: dict, users_col, group_col, existing_eleves: dict, summary: dict, session, current_user=None) -> None:
         """
         Traite un groupe : formateur, formés, puis écriture du groupe.
 
@@ -569,7 +569,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         l'écriture du groupe ; les formés sont créés hors transaction.
         """
         try:
-            logger.debug("Début de _process_group : %s", groupe)
+            logger.debug("Début de _traiter_groupe : %s", groupe)
             formateur_row = group_data["formateur"]
             eleves = group_data["eleves"]
 
@@ -621,11 +621,11 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
             for eleve_row in eleves:
                 logger.debug("Traitement de la ligne du formé pour le groupe %s : %s", groupe, eleve_row.get("Eleve_Mail"))
-                eleve_id = self._find_or_create_eleve(eleve_row, groupe, org_id, users_col, existing_eleves, summary, session)
+                eleve_id = self._trouver_ou_creer_eleve(eleve_row, groupe, org_id, users_col, existing_eleves, summary, session)
                 if eleve_id:
                     group_user_ids.append(str(eleve_id))
 
-            self._upsert_group(groupe, org_id, group_user_ids, group_col, summary, session)
+            self._creer_ou_mettre_a_jour_groupe(groupe, org_id, group_user_ids, group_col, summary, session)
 
         except Exception:
             # VOLONTAIRE : capture large pour le traitement d'un groupe par ligne
@@ -638,7 +638,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             ))
 
 
-    def _find_or_create_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, existing_eleves: dict, summary: dict, session):
+    def _trouver_ou_creer_eleve(self, eleve_row: dict, groupe: str, org_id, users_col, existing_eleves: dict, summary: dict, session):
         """
         Trouve ou crée un formé en utilisant le cache existing_eleves (pas de N+1).
 
@@ -681,7 +681,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                     nom=nom,
                     prenom=prenom,
                 )
-                created_user = self.user_crud.create_user(user_create)
+                created_user = self.user_crud.creer_utilisateur(user_create)
                 summary["users"] += 1
 
                 # Met en cache le formé nouvellement créé
@@ -689,18 +689,18 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
                 # Envoi de mail désactivé (MAIL_ENABLED) : personne ne recevrait le lien, on le remet
                 # à l'administrateur qui a confirmé l'import pour qu'il le transmette au formé.
-                if not is_mail_enabled():
+                if not est_mail_active():
                     summary["activation_links"].append(CSVActivationLink(
                         email=eleve_email,
                         nom=nom,
                         prenom=prenom,
-                        activation_path=build_activation_path(eleve_email),
+                        activation_path=construire_chemin_activation(eleve_email),
                     ))
                     return created_user["_id"]
 
                 # Envoi de mail activé : le même mail de mot de passe que pour un utilisateur créé à la main.
                 # Un échec d'envoi est journalisé par UserService et ne bloque pas l'import.
-                if self.user_service.send_password_reset_email(eleve_email):
+                if self.user_service.envoyer_mail_reinitialisation_mot_de_passe(eleve_email):
                     summary["emails_sent"] += 1
 
                 return created_user["_id"]
@@ -741,7 +741,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
             ))
             return None
 
-    def _upsert_group(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
+    def _creer_ou_mettre_a_jour_groupe(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
         """Upsert du groupe, dans la session de la transaction si elle est fournie."""
         try:
             result = group_col.update_one(

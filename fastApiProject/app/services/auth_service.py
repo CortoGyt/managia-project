@@ -25,14 +25,14 @@ class AuthService(ServiceBase):
         super().__init__()
         self.crud = UserCRUD()
 
-    def authenticate(self, username: str, password: str) -> UserInDB:
+    def authentifier(self, username: str, password: str) -> UserInDB:
         """
         Vérifie les identifiants et applique les règles d'état du compte.
 
         Renvoie UserInDB en cas de succès.
         Lève AuthenticationException ou AuthorizationException en cas d'échec.
         """
-        user = self.crud.authenticate_user(username, password)
+        user = self.crud.authentifier_utilisateur(username, password)
 
         if not user:
             journaliser_evenement_securite("failed_login", username, reason="invalid_credentials")
@@ -62,7 +62,7 @@ class AuthService(ServiceBase):
         logger.info(f"Utilisateur {user_email} authentifié avec succès")
         return user
 
-    def finalize_signup(self, token: str, password: str) -> dict:
+    def finaliser_inscription(self, token: str, password: str) -> dict:
         """
         Pose le mot de passe d'un utilisateur à partir d'un lien à token (email).
 
@@ -98,7 +98,7 @@ class AuthService(ServiceBase):
                 detail="Le lien d'activation est invalide ou a expiré.",
             )
 
-        users_col = self.get_collection("users_db")
+        users_col = self.obtenir_collection("users_db")
         user = users_col.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="Utilisateur non trouvé.")

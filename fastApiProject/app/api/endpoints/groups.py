@@ -21,7 +21,7 @@ def _tracer(action, current_user, cible, org_id=None, details=None, erreur=None)
 
 
 @router.post("/create", response_model=GroupDisplay, status_code=201)
-async def create_group(
+async def creer_groupe(
     group_data: GroupCreate,
     current_user=Security(require_roles("SuperAdmin", "Admin"))
 ):
@@ -37,7 +37,7 @@ async def create_group(
     IMMUABLE : organism_id ne peut pas être modifié après la création
     """
     try:
-        groupe = group_service.create_group(group_data, current_user=current_user)
+        groupe = group_service.creer_groupe(group_data, current_user=current_user)
     except Exception as e:
         _tracer(AuditAction.GROUP_CREATE, current_user, group_data.name, group_data.organism_id, erreur=e)
         raise
@@ -56,20 +56,20 @@ async def list_groups(
     Paramètres de requête :
     - organism_id : filtre par organisme (optionnel)
     """
-    return group_service.get_all_groups(organism_id=organism_id, current_user=current_user)
+    return group_service.obtenir_tous_les_groupes(organism_id=organism_id, current_user=current_user)
 
 
 @router.get("/{group_id}", response_model=GroupDisplay)
-async def get_group(
+async def obtenir_groupe(
     group_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """Récupère un groupe par son ID"""
-    return group_service.get_group(group_id, current_user=current_user)
+    return group_service.obtenir_groupe(group_id, current_user=current_user)
 
 
 @router.put("/{group_id}", response_model=GroupDisplay)
-async def update_group(
+async def mettre_a_jour_groupe(
     group_id: str,
     group_update_data: GroupUpdate,
     current_user=Security(require_roles("SuperAdmin", "Admin"))
@@ -82,7 +82,7 @@ async def update_group(
     - membres : List[str] - Liste des ID utilisateur
     """
     try:
-        groupe = group_service.update_group(group_id, group_update_data, current_user=current_user)
+        groupe = group_service.mettre_a_jour_groupe(group_id, group_update_data, current_user=current_user)
     except Exception as e:
         _tracer(AuditAction.GROUP_UPDATE, current_user, group_id, erreur=e)
         raise
@@ -92,13 +92,13 @@ async def update_group(
 
 
 @router.delete("/{group_id}")
-async def delete_group(
+async def supprimer_groupe(
     group_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin"))
 ):
     """Supprime un groupe par son ID"""
     try:
-        resultat = group_service.delete_group(group_id, current_user=current_user)
+        resultat = group_service.supprimer_groupe(group_id, current_user=current_user)
     except Exception as e:
         _tracer(AuditAction.GROUP_DELETE, current_user, group_id, erreur=e)
         raise
@@ -109,7 +109,7 @@ async def delete_group(
 # GESTION DES MEMBRES
 
 @router.post("/{group_id}/members/{user_id}", response_model=GroupDisplay)
-async def add_member(
+async def ajouter_membre(
     group_id: str,
     user_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
@@ -124,7 +124,7 @@ async def add_member(
     - user_id : ID MongoDB de l'utilisateur
     """
     try:
-        groupe = group_service.add_member(group_id, user_id, current_user=current_user)
+        groupe = group_service.ajouter_membre(group_id, user_id, current_user=current_user)
     except Exception as e:
         _tracer(AuditAction.GROUP_MEMBER_ADD, current_user, group_id, details={"user_id": user_id}, erreur=e)
         raise
@@ -133,7 +133,7 @@ async def add_member(
 
 
 @router.delete("/{group_id}/members/{user_id}", response_model=GroupDisplay)
-async def remove_member(
+async def retirer_membre(
     group_id: str,
     user_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
@@ -148,7 +148,7 @@ async def remove_member(
     - user_id : ID MongoDB de l'utilisateur
     """
     try:
-        groupe = group_service.remove_member(group_id, user_id, current_user=current_user)
+        groupe = group_service.retirer_membre(group_id, user_id, current_user=current_user)
     except Exception as e:
         _tracer(AuditAction.GROUP_MEMBER_REMOVE, current_user, group_id, details={"user_id": user_id}, erreur=e)
         raise
@@ -157,7 +157,7 @@ async def remove_member(
 
 
 @router.get("/{group_id}/members", response_model=dict)
-async def get_members(
+async def obtenir_membres(
     group_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
@@ -168,7 +168,7 @@ async def get_members(
     - group_id : str
     - membres : List[str] - ID utilisateur sous forme de chaînes
     """
-    return group_service.get_members(group_id, current_user=current_user)
+    return group_service.obtenir_membres(group_id, current_user=current_user)
 
 
 @router.get("/{group_id}/members/details", response_model=list)
@@ -187,4 +187,4 @@ async def list_members_with_details(
     - name : str - Nom complet (prénom + nom)
     - roles : List[str] - Rôles de l'utilisateur
     """
-    return group_service.list_members(group_id, current_user=current_user)
+    return group_service.lister_membres(group_id, current_user=current_user)

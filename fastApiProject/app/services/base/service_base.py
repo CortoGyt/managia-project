@@ -17,9 +17,9 @@ class ServiceBase:
 
     Fournit :
     - self.db, self.client depuis le singleton MongoAccess
-    - get_collection(name): accès explicite à la collection (évite les erreurs de typage dans __getattr__)
-    - _parse_id(raw_id, label): analyse ObjectId capturant uniquement InvalidId + TypeError
-    - _serialize_doc(doc, extra_id_fields): conversion ObjectId → str pour la réponse API
+    - obtenir_collection(name): accès explicite à la collection (évite les erreurs de typage dans __getattr__)
+    - _analyser_id(raw_id, label): analyse ObjectId capturant uniquement InvalidId + TypeError
+    - _serialiser_document(doc, extra_id_fields): conversion ObjectId → str pour la réponse API
     """
 
     def __init__(self):
@@ -28,7 +28,7 @@ class ServiceBase:
         self.db = self.mongo.db
         self.client = self.mongo.client
 
-    def get_collection(self, col_name: str):
+    def obtenir_collection(self, col_name: str):
         """Obtenir la collection par nom. Accès explicite, évite les erreurs de typage dans __getattr__.
 
         Args:
@@ -39,7 +39,7 @@ class ServiceBase:
         """
         return self.db[col_name]
 
-    def _parse_id(self, raw_id: str, label: str = "ID") -> ObjectId:
+    def _analyser_id(self, raw_id: str, label: str = "ID") -> ObjectId:
         """Convertir str → ObjectId avec gestion d'erreur appropriée.
 
         Capture uniquement InvalidId (hex malformé) et TypeError (pas une chaîne).
@@ -71,7 +71,7 @@ class ServiceBase:
             logger.exception(f"Erreur de type lors de l'analyse {label}")
             raise HTTPException(status_code=500, detail="Erreur interne")
 
-    def check_resource_access(self, resource: dict, current_user, action: str = "access") -> None:
+    def verifier_acces_ressource(self, resource: dict, current_user, action: str = "access") -> None:
         """
         Lever 403 si l'utilisateur actuel ne peut pas effectuer l'action sur cette ressource.
         SuperAdmin: contourner entièrement.
@@ -90,7 +90,7 @@ class ServiceBase:
             return
 
         if "Admin" in roles:
-            owner = UserCRUD().get_user_by_email(owner_email)
+            owner = UserCRUD().obtenir_utilisateur_par_email(owner_email)
             owner_org = owner.get("organism_id") if owner else None
             if owner_org and str(owner_org) == str(current_user.organism_id):
                 return
@@ -98,7 +98,7 @@ class ServiceBase:
 
         raise HTTPException(status_code=403, detail=f"Non autorisé à {action} cette ressource")
 
-    def _serialize_doc(self, doc: dict, extra_id_fields: list | None = None) -> dict:
+    def _serialiser_document(self, doc: dict, extra_id_fields: list | None = None) -> dict:
         """Convertir les ObjectIds en chaînes dans un document. Gère _id + champs ID personnalisés.
 
         Convertit toujours :

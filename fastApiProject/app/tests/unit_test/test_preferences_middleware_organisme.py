@@ -26,7 +26,7 @@ def middleware(monkeypatch):
 
 def _compte(monkeypatch, organisme):
     class FauxCRUD:
-        def get_user_by_email(self, email):
+        def obtenir_utilisateur_par_email(self, email):
             return {"email": email, "organism_id": organisme}
 
     monkeypatch.setattr("app.api.middleware.preference_middleware.UserCRUD", FauxCRUD)

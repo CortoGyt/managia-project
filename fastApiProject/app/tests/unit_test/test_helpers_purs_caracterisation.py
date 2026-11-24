@@ -3,8 +3,8 @@ Tests de caractérisation : comportement de cinq helpers purs, avant et après l
 de leurs compréhensions (préférence de style : boucles for explicites).
 
 - construire_trace_audit (core/audit.py) : mise en forme des détails ;
-- BaseCRUD._serialize (crud/base_crud.py) : admin_ids ObjectId -> str ;
-- ServiceBase._serialize_doc (services/base/service_base.py) : tableaux d'ID ObjectId -> str ;
+- BaseCRUD._serialiser (crud/base_crud.py) : admin_ids ObjectId -> str ;
+- ServiceBase._serialiser_document (services/base/service_base.py) : tableaux d'ID ObjectId -> str ;
 - UsageCRUD._bornes_du_mois (crud/usage_crud.py) : bornes d'un mois 'AAAA-MM' ;
 - ReglagesCRUD.modifier (crud/reglages_crud.py) : construction de l'opération $unset.
 """
@@ -47,7 +47,7 @@ class TestSerialisationDesIdentifiants:
         crud = BaseCRUD.__new__(BaseCRUD)
         document = {"_id": ObjectId(), "admin_ids": [premier, "deja-une-chaine"]}
 
-        resultat = crud._serialize(document)
+        resultat = crud._serialiser(document)
 
         assert resultat["admin_ids"] == [str(premier), "deja-une-chaine"]
         assert isinstance(resultat["_id"], str)
@@ -55,8 +55,8 @@ class TestSerialisationDesIdentifiants:
     def test_base_crud_laisse_une_liste_vide_et_accepte_none(self):
         crud = BaseCRUD.__new__(BaseCRUD)
 
-        assert crud._serialize({"admin_ids": []}) == {"admin_ids": []}
-        assert crud._serialize(None) is None
+        assert crud._serialiser({"admin_ids": []}) == {"admin_ids": []}
+        assert crud._serialiser(None) is None
 
     def test_service_base_convertit_les_tableaux_d_identifiants(self):
         membre = ObjectId()
@@ -64,7 +64,7 @@ class TestSerialisationDesIdentifiants:
         service = ServiceBase.__new__(ServiceBase)
         document = {"membres": [membre, "autre"], "admin_ids": [admin], "nom": "groupe"}
 
-        resultat = service._serialize_doc(document)
+        resultat = service._serialiser_document(document)
 
         assert resultat["membres"] == [str(membre), "autre"]
         assert resultat["admin_ids"] == [str(admin)]

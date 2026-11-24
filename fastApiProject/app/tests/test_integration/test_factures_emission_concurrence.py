@@ -71,8 +71,8 @@ def decor(mongo_access, doc_tracker):
 
     factures_creees = []
 
-    def creer_brouillon(date_echeance="2099-12-31"):
-        brouillon = service.create_brouillon(
+    def creer_brouillon_de_test(date_echeance="2099-12-31"):
+        brouillon = service.creer_brouillon(
             FactureCreate(
                 client_id=client_id,
                 emetteur_id=emetteur_id,
@@ -94,12 +94,12 @@ def decor(mongo_access, doc_tracker):
         return brouillon["_id"]
 
     def valeur_du_compteur():
-        return compteur.get_value(cle_compteur("facture", now_paris().year))
+        return compteur.obtenir_valeur(cle_compteur("facture", now_paris().year))
 
     yield SimpleNamespace(
         service=service,
         super_admin=super_admin,
-        creer_brouillon=creer_brouillon,
+        creer_brouillon_de_test=creer_brouillon_de_test,
         valeur_du_compteur=valeur_du_compteur,
         mongo_access=mongo_access,
         pdf_crud=service.pdf_crud,
@@ -132,7 +132,7 @@ class TestEmissionIntegration:
 
     def test_une_emission_prend_le_numero_suivant(self, decor):
         avant = decor.valeur_du_compteur()
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
 
         emise = decor.service.emettre(identifiant, decor.super_admin)
 
@@ -159,7 +159,7 @@ class TestEmissionIntegration:
         )
         compteurs.delete_many({"_id": {"$in": cles}})
         try:
-            identifiant = decor.creer_brouillon(date_echeance="2999-12-31")
+            identifiant = decor.creer_brouillon_de_test(date_echeance="2999-12-31")
             assert compteurs.find_one({"_id": "facture-2998"}) is None
 
             emise = decor.service.emettre(identifiant, decor.super_admin)
@@ -173,7 +173,7 @@ class TestEmissionIntegration:
         avant = decor.valeur_du_compteur()
         identifiants = []
         for _ in range(8):
-            identifiants.append(decor.creer_brouillon())
+            identifiants.append(decor.creer_brouillon_de_test())
 
         resultats = _emettre_en_parallele(decor.service, identifiants, decor.super_admin)
 
@@ -191,7 +191,7 @@ class TestEmissionIntegration:
 
     def test_six_emissions_simultanees_de_la_meme_facture_n_en_emettent_qu_une(self, decor):
         avant = decor.valeur_du_compteur()
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
 
         resultats = _emettre_en_parallele(decor.service, [identifiant] * 6, decor.super_admin)
 
@@ -214,7 +214,7 @@ class TestEmissionIntegration:
 
     def test_une_panne_apres_la_prise_du_numero_ne_consomme_aucun_numero(self, decor):
         avant = decor.valeur_du_compteur()
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
 
         def panne(*arguments, **options):
             raise RuntimeError("panne simulée après la prise du numéro")
@@ -231,7 +231,7 @@ class TestEmissionIntegration:
 
     def test_une_verification_qui_echoue_ne_consomme_aucun_numero(self, decor):
         avant = decor.valeur_du_compteur()
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
         decor.mongo_access.facture_collection.update_one(
             {"_id": ObjectId(identifiant)}, {"$set": {"conditions_paiement": None}}
         )
@@ -280,9 +280,9 @@ class TestPreparationDesCompteurs:
         cle = f"test-compteur-{uuid.uuid4().hex}"
         try:
             assert compteur.db.find_one({"_id": cle}) is None
-            compteur.ensure_exists(cle)
+            compteur.assurer_existence(cle)
             assert compteur.db.find_one({"_id": cle})["seq"] == 0
-            assert compteur.next_value(cle) == 1
+            assert compteur.obtenir_valeur_suivante(cle) == 1
         finally:
             compteur.db.delete_one({"_id": cle})
 
@@ -290,10 +290,10 @@ class TestPreparationDesCompteurs:
         compteur = CounterCRUD()
         cle = f"test-compteur-{uuid.uuid4().hex}"
         try:
-            compteur.next_value(cle)
-            compteur.next_value(cle)
-            compteur.ensure_exists(cle)
-            assert compteur.get_value(cle) == 2
+            compteur.obtenir_valeur_suivante(cle)
+            compteur.obtenir_valeur_suivante(cle)
+            compteur.assurer_existence(cle)
+            assert compteur.obtenir_valeur(cle) == 2
         finally:
             compteur.db.delete_one({"_id": cle})
 
@@ -308,7 +308,7 @@ class TestArchivagePdfIntegration:
             pytest.skip("WeasyPrint indisponible (bibliothèques système manquantes)")
 
     def test_l_emission_archive_le_pdf_dans_gridfs(self, decor):
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
 
         emise = decor.service.emettre(identifiant, decor.super_admin)
 
@@ -325,11 +325,11 @@ class TestArchivagePdfIntegration:
         assert fichier.content_type == "application/pdf"
 
     def test_les_telechargements_servent_toujours_le_meme_fichier(self, decor):
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
         decor.service.emettre(identifiant, decor.super_admin)
 
-        premier, nom_1 = decor.service.get_pdf(identifiant, decor.super_admin)
-        second, nom_2 = decor.service.get_pdf(identifiant, decor.super_admin)
+        premier, nom_1 = decor.service.obtenir_pdf(identifiant, decor.super_admin)
+        second, nom_2 = decor.service.obtenir_pdf(identifiant, decor.super_admin)
 
         # Un PDF régénéré contiendrait une date de création différente : l'égalité prouve qu'on sert l'archive
         assert premier == second
@@ -337,7 +337,7 @@ class TestArchivagePdfIntegration:
         assert nom_1.startswith("facture-F-")
 
     def test_six_premiers_telechargements_simultanes_n_archivent_qu_un_pdf(self, decor):
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
         decor.service.emettre(identifiant, decor.super_admin)
 
         # On simule une génération ratée à l'émission : plus de PDF archivé
@@ -351,7 +351,7 @@ class TestArchivagePdfIntegration:
         with ThreadPoolExecutor(max_workers=6) as executeur:
             futurs = []
             for _ in range(6):
-                futurs.append(executeur.submit(decor.service.get_pdf, identifiant, decor.super_admin))
+                futurs.append(executeur.submit(decor.service.obtenir_pdf, identifiant, decor.super_admin))
             resultats = []
             for futur in futurs:
                 resultats.append(futur.result()[0])
@@ -365,7 +365,7 @@ class TestArchivagePdfIntegration:
         assert document["pdf_file_id"] == fichiers[0]._id
 
     def test_un_fichier_altere_dans_gridfs_n_est_jamais_servi(self, decor):
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
         decor.service.emettre(identifiant, decor.super_admin)
         document = decor.mongo_access.facture_collection.find_one({"_id": ObjectId(identifiant)})
         file_id = document["pdf_file_id"]
@@ -377,14 +377,14 @@ class TestArchivagePdfIntegration:
         )
 
         with pytest.raises(AppException) as erreur:
-            decor.service.get_pdf(identifiant, decor.super_admin)
+            decor.service.obtenir_pdf(identifiant, decor.super_admin)
 
         assert erreur.value.status_code == 500
 
     def test_le_pdf_d_un_brouillon_n_est_pas_archive(self, decor):
-        identifiant = decor.creer_brouillon()
+        identifiant = decor.creer_brouillon_de_test()
 
-        octets, nom = decor.service.get_pdf(identifiant, decor.super_admin)
+        octets, nom = decor.service.obtenir_pdf(identifiant, decor.super_admin)
 
         assert octets.startswith(b"%PDF")
         assert nom == f"brouillon-{identifiant}.pdf"

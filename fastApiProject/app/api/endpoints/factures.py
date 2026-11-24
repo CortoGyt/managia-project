@@ -59,7 +59,7 @@ def create_facture_brouillon(
     L'écriture est réservée au SuperAdmin : l'Admin est destinataire des factures.
     """
     try:
-        facture = facture_service.create_brouillon(facture_data, current_user)
+        facture = facture_service.creer_brouillon(facture_data, current_user)
     except Exception as e:
         _tracer(AuditAction.FACTURE_CREATE, current_user, None, facture_data.client_id, erreur=e)
         raise
@@ -205,7 +205,7 @@ def marquer_facture_payee(
 
 
 @router.get("/", response_model=list[FactureDisplay])
-def list_factures(
+def lister_factures(
     statut: StatutFacture | None = None,
     emetteur_id: str | None = Query(default=None, pattern=OBJECT_ID_PATTERN),
     skip: int = Query(default=0, ge=0),
@@ -221,13 +221,13 @@ def list_factures(
     - emetteur_id : filtre par organisme émetteur (SuperAdmin uniquement, ignoré pour un Admin)
     - skip, limit : pagination (limit entre 1 et 200, 50 par défaut)
     """
-    return facture_service.list_factures(
+    return facture_service.lister_factures(
         current_user, statut=statut, emetteur_id=emetteur_id, skip=skip, limit=limit
     )
 
 
 @router.get("/{facture_id}", response_model=FactureDisplay)
-def get_facture(
+def obtenir_facture(
     facture_id: str,
     current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
 ):
@@ -236,7 +236,7 @@ def get_facture(
 
     Un Admin ne voit que les documents émis adressés à son organisme (404 sinon).
     """
-    return facture_service.get_facture(facture_id, current_user)
+    return facture_service.obtenir_facture(facture_id, current_user)
 
 
 @router.get("/{facture_id}/pdf")
@@ -252,7 +252,7 @@ def telecharger_facture_pdf(
 
     ERREURS : 404 (introuvable, ou brouillon pour un Admin), 503 (génération de PDF indisponible sur ce serveur).
     """
-    octets, nom_fichier = facture_service.get_pdf(facture_id, current_user)
+    octets, nom_fichier = facture_service.obtenir_pdf(facture_id, current_user)
     return Response(
         content=octets,
         media_type="application/pdf",
@@ -277,7 +277,7 @@ def update_facture_brouillon(
     """
     champs_envoyes = ",".join(facture_update_data.model_dump(exclude_unset=True).keys())
     try:
-        facture = facture_service.update_brouillon(facture_id, facture_update_data, current_user)
+        facture = facture_service.mettre_a_jour_brouillon(facture_id, facture_update_data, current_user)
     except Exception as e:
         _tracer(AuditAction.FACTURE_UPDATE, current_user, facture_id, details={"fields_changed": champs_envoyes}, erreur=e)
         raise
@@ -298,7 +298,7 @@ def delete_facture_brouillon(
 ):
     """Supprime un brouillon (409 si la facture n'est plus un brouillon)."""
     try:
-        facture_service.delete_brouillon(facture_id, current_user)
+        facture_service.supprimer_brouillon(facture_id, current_user)
     except Exception as e:
         _tracer(AuditAction.FACTURE_DELETE, current_user, facture_id, erreur=e)
         raise

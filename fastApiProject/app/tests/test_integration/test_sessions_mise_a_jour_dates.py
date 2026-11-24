@@ -2,7 +2,7 @@
 Test d'intégration : la mise à jour d'une session refuse une fin qui n'est
 pas strictement après le début, que les deux dates soient envoyées ou une seule.
 
-Avant le correctif, SessionUpdate ne contrôlait rien et update_session n'utilisait pas la date restée en base :
+Avant le correctif, SessionUpdate ne contrôlait rien et mettre_a_jour_session n'utilisait pas la date restée en base :
 la réponse SessionDisplay échouait en 500 après l'écriture. Désormais : 400 avant toute écriture.
 
 La session est insérée directement en base (début 10 h, fin 12 h UTC) ; la mise à jour passe par la vraie route.

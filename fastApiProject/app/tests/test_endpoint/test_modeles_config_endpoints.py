@@ -99,7 +99,7 @@ class TestLectureDeLaConfigurationDesModeles:
             }
         ]
         mock_service = MagicMock()
-        mock_service.get_models_config.return_value = mock_models
+        mock_service.obtenir_config_modeles.return_value = mock_models
 
         # Surcharge de get_current_user pour retourner le superadmin
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
@@ -124,7 +124,7 @@ class TestLectureDeLaConfigurationDesModeles:
         """Test de la gestion d'erreur lorsque le service échoue."""
         # Simule une AppException levée par le service
         mock_service = MagicMock()
-        mock_service.get_models_config.side_effect = AppException(
+        mock_service.obtenir_config_modeles.side_effect = AppException(
             message="Erreur de base de données",
             log_details="Échec de la connexion"
         )
@@ -160,7 +160,7 @@ class TestLectureDeLaConfigurationDesModeles:
         try:
             response = client.get("/admin/models-config")
             assert response.status_code == 403
-            mock_service.get_models_config.assert_not_called()
+            mock_service.obtenir_config_modeles.assert_not_called()
         finally:
             client.app.dependency_overrides.clear()
 
@@ -180,7 +180,7 @@ class TestActivationDesModeles:
             "endpoint": "https://api.openai.com"
         }
         mock_service = MagicMock()
-        mock_service.toggle_model.return_value = mock_updated
+        mock_service.basculer_modele.return_value = mock_updated
 
         client.app.dependency_overrides[get_current_user] = lambda: superadmin_dependency
         client.app.dependency_overrides[get_admin_service] = lambda: mock_service
@@ -223,7 +223,7 @@ class TestActivationDesModeles:
     def test_activation_d_un_modele_inexistant(self, client, superadmin_dependency):
         """Test d'activation/désactivation d'un modèle inexistant"""
         mock_service = MagicMock()
-        mock_service.toggle_model.side_effect = ValidationException(
+        mock_service.basculer_modele.side_effect = ValidationException(
             message="Modèle 'invalid-id' introuvable",
             log_details="Modèle absent de la base de données"
         )
@@ -246,7 +246,7 @@ class TestActivationDesModeles:
     def test_erreur_de_synchronisation_pendant_l_activation(self, client, superadmin_dependency):
         """Test d'une erreur pendant le processus de synchronisation"""
         mock_service = MagicMock()
-        mock_service.toggle_model.side_effect = AppException(
+        mock_service.basculer_modele.side_effect = AppException(
             message="Échec du déclenchement de la synchronisation",
             log_details="Le script de synchronisation a planté"
         )

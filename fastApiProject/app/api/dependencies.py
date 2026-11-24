@@ -10,7 +10,7 @@ from app.crud.users_crud import UserCRUD
 from app.models.token import TokenData
 from app.models.users_model import UserDisplay
 from app.services.budget_service import BudgetService, micro_euros_vers_euros
-from app.services.model_rights_resolver import resolve_model_rights
+from app.services.model_rights_resolver import resoudre_droits_modeles
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import ValidationError
@@ -27,7 +27,7 @@ def get_user_roles_from_email(email: str) -> list[str]:
     middleware pour vérifier le statut SuperAdmin. Renvoie une liste vide si introuvable.
     """
     try:
-        user = user_crud.get_user_by_email(email=email)
+        user = user_crud.obtenir_utilisateur_par_email(email=email)
         if user:
             return user.get("roles", [])
     except ResourceNotFoundException:
@@ -130,11 +130,11 @@ async def get_current_user(
         logger.warning(f"Jeton JWT invalide : {str(e)[:50]}")  # Tronqué pour la journalisation
         raise credentials_exception
 
-    # get_user_by_email lève ResourceNotFoundException (404) si le compte n'existe plus : compte supprimé,
+    # obtenir_utilisateur_par_email lève ResourceNotFoundException (404) si le compte n'existe plus : compte supprimé,
     # ou e-mail modifié depuis la connexion. Réponse 401 comme pour les autres jetons refusés,
     # sinon le front ne redirige pas vers /sign-in.
     try:
-        user = user_crud.get_user_by_email(email=token_data.email)
+        user = user_crud.obtenir_utilisateur_par_email(email=token_data.email)
     except ResourceNotFoundException:
         logger.warning(f"Jeton refusé : utilisateur introuvable ({token_data.email})")
         raise credentials_exception
@@ -145,7 +145,7 @@ async def get_current_user(
         raise credentials_exception
 
     # Compte désactivé par un administrateur : refusé même si le jeton est encore valide.
-    # Même règle qu'à la connexion (auth_service.authenticate) : un champ absent vaut actif.
+    # Même règle qu'à la connexion (auth_service.authentifier) : un champ absent vaut actif.
     # 401 et non 403 : le front redirige alors vers /sign-in, qui affiche « compte désactivé ».
     if not user.get("is_active", True):
         logger.warning(f"Jeton refusé : compte désactivé ({token_data.email})")
@@ -311,7 +311,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
         )
 
     # Un modèle désactivé par le SuperAdmin est refusé même s'il figure dans les modèles autorisés
-    model = request.app.state.model_crud.get_model_by_id(model_id)
+    model = request.app.state.model_crud.obtenir_modele_par_id(model_id)
     if not model or not model.get("is_active", False):
         logger.error(f"[ERREUR] [validate_model_allowed] Le modèle '{model_id}' est désactivé ou inconnu")
         raise HTTPException(
@@ -366,7 +366,7 @@ async def validate_model_rights(
 
     try:
         # Résout les droits à l'instant présent
-        model_rights = resolve_model_rights(
+        model_rights = resoudre_droits_modeles(
             user_id=str(current_user.id),
             timestamp=datetime.now(timezone.utc),
             db_client=db_client,

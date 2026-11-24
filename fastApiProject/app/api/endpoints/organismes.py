@@ -21,7 +21,7 @@ logger = get_logger(__name__)
 user_service = UserService()
 
 @router.post("/", response_model=dict, status_code=201)
-async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
+async def creer_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Crée un nouvel organisme avec assignation optionnelle d'admin.
 
@@ -63,9 +63,9 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
         admin_mode = "create_new"
         # Mail d'activation (simulé si MAIL_ENABLED est désactivé) ; dans ce cas le lien est
         # renvoyé au SuperAdmin dans `activation_path` pour qu'il le transmette à l'admin.
-        activation_extra = user_service.send_activation_email(admin_assignment.email)
-        if activation_extra:
-            result = {**result, **activation_extra}
+        obtenir_extra_activation = user_service.envoyer_mail_activation(admin_assignment.email)
+        if obtenir_extra_activation:
+            result = {**result, **obtenir_extra_activation}
 
     audit_msg = construire_trace_audit(
         action=AuditAction.ORGANISME_CREATE,
@@ -80,7 +80,7 @@ async def create_organisme(org_create: OrganismeCreate, user: UserDisplay = Depe
 
 
 @router.get("/", response_model=list[dict])
-async def list_organismes(user=Depends(get_current_superadmin)):
+async def lister_organismes(user=Depends(get_current_superadmin)):
     """
     Récupère la liste exhaustive de tous les organismes enregistrés.
 
@@ -93,11 +93,11 @@ async def list_organismes(user=Depends(get_current_superadmin)):
     Returns:
         List[dict]: Une liste de dictionnaires représentant chaque organisme.
     """
-    return organisme_service.list_organismes()
+    return organisme_service.lister_organismes()
 
 
 @router.get("/admin-candidates", response_model=list[dict])
-async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmin)):
+async def lister_admins_eligibles(user: UserDisplay = Depends(get_current_superadmin)):
     """
     Récupère la liste des utilisateurs éligibles pour être administrateurs (avec le rôle Admin).
 
@@ -110,12 +110,12 @@ async def list_eligible_admins(user: UserDisplay = Depends(get_current_superadmi
     Raises:
         HTTPException: En cas d'erreur
     """
-    admins = organisme_service.list_eligible_admins()
+    admins = organisme_service.lister_admins_eligibles()
     return admins
 
 
 @router.get("/{org_id}", response_model=dict)
-async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
+async def obtenir_organisme(org_id: str, user=Depends(get_current_superadmin)):
     """
     Récupère les informations détaillées d'un organisme spécifique par son ID.
 
@@ -136,14 +136,14 @@ async def get_organisme(org_id: str, user=Depends(get_current_superadmin)):
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    org = organisme_service.get_organisme(org_id)
+    org = organisme_service.obtenir_organisme(org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
     return org
 
 
 @router.put("/{org_id}", response_model=dict)
-async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depends(get_current_superadmin)):
+async def mettre_a_jour_organisme(org_id: str, update_data: OrganismeUpdate, user=Depends(get_current_superadmin)):
     """
     Met à jour partiellement ou totalement les informations d'un organisme.
 
@@ -164,7 +164,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    updated = organisme_service.update_organisme(org_id, update_data)
+    updated = organisme_service.mettre_a_jour_organisme(org_id, update_data)
     if not updated:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
@@ -190,7 +190,7 @@ async def update_organisme(org_id: str, update_data: OrganismeUpdate, user=Depen
     response_model=dict,
     responses={409: {"description": "L'organisme est référencé par des factures (brouillons ou émises)"}},
 )
-async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
+async def supprimer_organisme(org_id: str, user=Depends(get_current_superadmin)):
     """
     Supprime définitivement un organisme de la base de données.
 
@@ -212,7 +212,7 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    result = organisme_service.delete_organisme(org_id)
+    result = organisme_service.supprimer_organisme(org_id)
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
@@ -230,7 +230,7 @@ async def delete_organisme(org_id: str, user=Depends(get_current_superadmin)):
 # Endpoints de gestion des administrateurs
 
 @router.get("/{org_id}/admins", response_model=list[AdminDisplay])
-async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def obtenir_admins_organisme(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Récupère tous les administrateurs liés à un organisme.
 
@@ -250,14 +250,14 @@ async def get_org_admins(org_id: str, user: UserDisplay = Depends(get_current_su
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
     try:
-        admins = organisme_service.get_org_admins(org_id)
+        admins = organisme_service.obtenir_admins_organisme(org_id)
         return admins
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.post("/{org_id}/admins", response_model=dict)
-async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def ajouter_admin_a_organisme(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Ajoute un administrateur existant à un organisme (après création).
 
@@ -279,7 +279,7 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
     try:
-        result = organisme_service.add_admin_to_org(org_id, admin_user_id)
+        result = organisme_service.ajouter_admin_a_organisme(org_id, admin_user_id)
 
         # Journal d'audit pour l'ajout de l'administrateur
         audit_msg = construire_trace_audit(
@@ -305,7 +305,7 @@ async def add_admin_to_org(org_id: str, admin_user_id: str, user: UserDisplay = 
 
 
 @router.delete("/{org_id}/admins/{admin_user_id}", response_model=dict)
-async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def retirer_admin_de_organisme(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Retire un administrateur d'un organisme, avec protection du dernier administrateur.
 
@@ -327,7 +327,7 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
     try:
-        result = organisme_service.remove_admin_from_org(org_id, admin_user_id)
+        result = organisme_service.retirer_admin_de_organisme(org_id, admin_user_id)
 
         # Journal d'audit pour le retrait de l'administrateur
         audit_msg = construire_trace_audit(
@@ -353,7 +353,7 @@ async def remove_admin_from_org(org_id: str, admin_user_id: str, user: UserDispl
 
 
 @router.post("/{org_id}/admins/{admin_user_id}/transfer-primary", response_model=dict)
-async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def transferer_admin_principal(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
     """
     Transfère le rôle d'administrateur principal à un autre administrateur.
 
@@ -375,7 +375,7 @@ async def transfer_primary_admin(org_id: str, admin_user_id: str, user: UserDisp
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
     try:
-        result = organisme_service.transfer_primary_admin(org_id, admin_user_id)
+        result = organisme_service.transferer_admin_principal(org_id, admin_user_id)
 
         # Journal d'audit pour le transfert de l'administrateur principal
         audit_msg = construire_trace_audit(

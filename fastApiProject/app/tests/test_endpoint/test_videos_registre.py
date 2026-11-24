@@ -53,7 +53,7 @@ class Fournisseur:
                 raise self.attente
             return self.attente
 
-        async def creer_modele(factory, model_id):
+        async def creer_modele_de_test(factory, model_id):
             return ModeleFactice()
 
         monkeypatch.setattr(
@@ -64,7 +64,7 @@ class Fournisseur:
         )
         monkeypatch.setattr(
             "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
-            creer_modele,
+            creer_modele_de_test,
         )
 
     @property

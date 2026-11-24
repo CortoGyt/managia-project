@@ -84,7 +84,7 @@ class UserCreate(UserBase):
     """
     Model pour la création d'utilisateur.
     - le mot de passe est optionnel (par défaut "PENDING" pour les importations CSV)
-    - le matricule est optionnel à l'entrée (None), sera généré par le serveur dans UserCRUD.create_user()
+    - le matricule est optionnel à l'entrée (None), sera généré par le serveur dans UserCRUD.creer_utilisateur()
     - L'utilisateur reçoit un lien de réinitialisation pour définir son propre mot de passe
     """
     hashed_password: str = "PENDING"
@@ -151,8 +151,8 @@ class UserDisplayEnhanced(UserDisplay):
     - group_ids : Mêmes groupes, par ID (appartenance directe, `group_db.membres`)
     - can_manage : Vrai si l'utilisateur courant (celui qui a fait la requête) peut gérer cet
       utilisateur (modifier, désactiver, supprimer, réinitialiser son mot de passe) selon la
-      même règle que `UserService._check_management_permission`. Rempli par
-      `get_accessible_users_enhanced` ; vaut toujours `True` ailleurs (ex. `/users/me`, où la
+      même règle que `UserService._verifier_permission_gestion`. Rempli par
+      `obtenir_utilisateurs_accessibles_enrichis` ; vaut toujours `True` ailleurs (ex. `/users/me`, où la
       question ne se pose pas).
     """
     organism_name: str | None = Field(

@@ -20,7 +20,7 @@ from bson.errors import InvalidId
 logger = get_logger(__name__)
 
 
-def sessions_overlapping_pure(
+def sessions_se_chevauchant_pure(
     timestamp: datetime,
     sessions: list[dict]
 ) -> list[dict]:
@@ -66,7 +66,7 @@ def sessions_overlapping_pure(
     return overlapping
 
 
-def resolve_model_rights(
+def resoudre_droits_modeles(
     user_id: str,
     timestamp: datetime,
     db_client,
@@ -129,7 +129,7 @@ def resolve_model_rights(
         raise
 
     # Étape 2 : applique la logique pure de chevauchement
-    overlapping_sessions = sessions_overlapping_pure(timestamp, all_sessions)
+    overlapping_sessions = sessions_se_chevauchant_pure(timestamp, all_sessions)
     logger.debug(f"DEBUG : après le filtre de chevauchement : {len(overlapping_sessions)} session(s)")
 
     if not overlapping_sessions:

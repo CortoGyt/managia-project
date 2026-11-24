@@ -3,7 +3,7 @@ Tests RBAC de contrôle d'accès aux requêtes
 =============================================
 
 Tests de l'application du cloisonnement par propriétaire/organisme sur l'endpoint
-GET /prompts/get/{id} via check_resource_access() :
+GET /prompts/get/{id} via verifier_acces_ressource() :
 - Le SuperAdmin contourne le contrôle d'accès (accède à n'importe quelle requête)
 - Le propriétaire accède à sa propre requête (200)
 - L'Admin accède à la requête d'un utilisateur du même organisme (200)
@@ -12,7 +12,7 @@ GET /prompts/get/{id} via check_resource_access() :
 
 Schéma : reprend la structure de test_videos_controle_acces.py avec une
          configuration multi-organismes, mais teste l'accès individuel à une
-         ressource via check_resource_access() dans ServiceBase.
+         ressource via verifier_acces_ressource() dans ServiceBase.
 """
 from datetime import datetime, timezone
 
@@ -306,7 +306,7 @@ def setup_multi_org_prompts(mongo_access, doc_tracker):
 @pytest.mark.prompts
 class TestControleDAccesAuxPrompts:
     """
-    Tests complets du contrôle d'accès aux requêtes via check_resource_access().
+    Tests complets du contrôle d'accès aux requêtes via verifier_acces_ressource().
     Vérifie le comportement SuperAdmin/Admin/Formateur/Formé sur GET /prompts/get/{id}.
     """
 

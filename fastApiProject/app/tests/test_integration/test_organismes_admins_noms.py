@@ -32,7 +32,7 @@ class TestAffichageDesNomsDAdmins:
             nom="TestNom",
             prenom="TestPrenom",
         )
-        created_admin = users_crud.create_user(admin_user)
+        created_admin = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created_admin["_id"])
         doc_tracker.track("utilisateurs", ObjectId(admin_id))
 
@@ -46,12 +46,12 @@ class TestAffichageDesNomsDAdmins:
             "contact": "test@test.com",
             "org_code": "TESTORG"
         }
-        created_org = organisme_service.create_organisme(org_data)
+        created_org = organisme_service.creer_organisme(org_data)
         org_id = str(created_org["_id"])
         doc_tracker.track("organismes", created_org["_id"])
 
         # Liaison de l'admin à l'organisme
-        organisme_service._link_existing_admin(org_id, admin_id)
+        organisme_service._lier_admin_existant(org_id, admin_id)
 
         # Appel de l'endpoint des admins de l'organisme avec authentification
         response = client.get(f"/organismes/{org_id}/admins", headers=headers_superadmin)
@@ -89,7 +89,7 @@ class TestAffichageDesNomsDAdmins:
             prenom="Jean",
             nom="Dupont"
         )
-        created_admin = users_crud.create_user(admin_user)
+        created_admin = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created_admin["_id"])
         doc_tracker.track("utilisateurs", ObjectId(admin_id))
 
@@ -103,12 +103,12 @@ class TestAffichageDesNomsDAdmins:
             "contact": "test2@test.com",
             "org_code": "TESTORG"
         }
-        created_org = organisme_service.create_organisme(org_data)
+        created_org = organisme_service.creer_organisme(org_data)
         org_id = str(created_org["_id"])
         doc_tracker.track("organismes", created_org["_id"])
 
         # Liaison de l'admin à l'organisme
-        organisme_service._link_existing_admin(org_id, admin_id)
+        organisme_service._lier_admin_existant(org_id, admin_id)
 
         # Appel de l'endpoint des admins de l'organisme avec authentification
         response = client.get(f"/organismes/{org_id}/admins", headers=headers_superadmin)

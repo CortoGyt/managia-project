@@ -9,31 +9,31 @@ class ModelCRUD(BaseCRUD):
         self.db = self.mongo_access.obtenir_acces_bdd()
         self.collection = self.mongo_access.modeles_config_collection
 
-    def create_model_config(self, config_data: dict):
+    def creer_config_modele(self, config_data: dict):
         config_data["created_at"] = datetime.now(timezone.utc).isoformat()
         result = self.collection.insert_one(config_data)
         return str(result.inserted_id)
 
-    def list_models(self):
+    def lister_modeles(self):
         # Récupère tous les modèles actifs
         return list(self.collection.find({"is_active": True}))
 
-    def list_all_models(self):
+    def lister_tous_les_modeles(self):
         """Récupère TOUS les modèles (actifs et inactifs)"""
         return list(self.collection.find({}))
 
-    def get_active_models_by_type(self, model_type: str):
+    def obtenir_modeles_actifs_par_type(self, model_type: str):
         """Récupère les modèles actifs pour un type spécifique (ex: 'text')"""
         return list(self.collection.find({
             "type": model_type,
             "is_active": True
         }))
 
-    def get_model_by_id(self, model_id: str):
+    def obtenir_modele_par_id(self, model_id: str):
         """Récupère un modèle par son model_id"""
         return self.collection.find_one({"model_id": model_id})
 
-    def update_model_active_state(
+    def mettre_a_jour_etat_actif_modele(
         self,
         model_id: str,
         is_active: bool,

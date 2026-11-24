@@ -8,7 +8,7 @@ from app.utils.timezone_utils import PARIS_TZ
 
 
 class PdfService:
-    def generate_conversation_pdf(self, email: str, dialogues: list) -> str:
+    def generer_pdf_conversation(self, email: str, dialogues: list) -> str:
         pdf = FPDF_UTF8(format='letter')
         pdf.add_page()
         pdf.set_font("Arial", size=12)

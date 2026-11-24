@@ -56,13 +56,13 @@ MODELE_2 = SimpleNamespace(model="mistral-small")
 
 def _creer_prompt(service):
     return asyncio.run(
-        service.create_prompt(MODELE_1, "Salut", "a@test.fr", "conversation")
+        service.creer_prompt(MODELE_1, "Salut", "a@test.fr", "conversation")
     )
 
 
 def _creer_comparaison(service):
     return asyncio.run(
-        service.create_comparison(
+        service.creer_comparaison(
             MODELE_1, MODELE_2, "Salut", "a@test.fr", "conversation"
         )
     )

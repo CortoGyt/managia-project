@@ -42,14 +42,14 @@ def serialize_user_response(user):
 @router.get("/management/debug/count")
 async def debug_user_count(current_user: UserDisplay = Security(require_roles("SuperAdmin"))):
     """Endpoint de débogage pour vérifier le nombre d'utilisateurs, réservé au SuperAdmin"""
-    all_users = user_service.get_all_users()
+    all_users = user_service.obtenir_tous_les_utilisateurs()
     return {"total_users": len(all_users), "message": "Consultez les logs pour un exemple de données utilisateur"}
 
 
 @router.get("/management/accessible")
-async def get_accessible_users(current_user: UserDisplay = Security(get_current_user)):
+async def obtenir_utilisateurs_accessibles(current_user: UserDisplay = Security(get_current_user)):
     """Récupère les utilisateurs accessibles à l'utilisateur courant, avec des détails enrichis (organisme et groupes)."""
-    users = user_service.get_accessible_users_enhanced(current_user.email)
+    users = user_service.obtenir_utilisateurs_accessibles_enrichis(current_user.email)
     return JSONResponse(content=serialize_user_response(users))
 
 
@@ -67,7 +67,7 @@ async def get_formaturs(
 
     Returns: liste d'objets UserDisplay avec le rôle Formateur
     """
-    formaturs = user_service.get_formaturs_by_organism(current_user, organism_id)
+    formaturs = user_service.obtenir_formateurs_par_organisme(current_user, organism_id)
     return JSONResponse(content=serialize_user_response(formaturs))
 
 
@@ -84,7 +84,7 @@ async def create_managed_user(
             user_data.organism_id = org_id
 
     try:
-        user = user_service.managed_create_user(current_user.email, user_data)
+        user = user_service.creer_utilisateur_gere(current_user.email, user_data)
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_CREATE,
             actor_email=current_user.email,
@@ -98,7 +98,7 @@ async def create_managed_user(
         if not user_data.password:
             # Un seul token généré pour le mail et pour le lien éventuellement renvoyé à l'admin
             # (si mail désactivé, sinon `activation_path` est absent).
-            content.update(user_service.send_activation_email(user_data.email))
+            content.update(user_service.envoyer_mail_activation(user_data.email))
         return JSONResponse(content=content, status_code=status.HTTP_201_CREATED)
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
@@ -123,7 +123,7 @@ async def update_managed_user(
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
-        user = user_service.managed_update_user(current_user.email, user_email, user_data)
+        user = user_service.mettre_a_jour_utilisateur_gere(current_user.email, user_email, user_data)
         # Capture les champs modifiés
         updated_fields = []
         for k, v in user_data.model_dump(exclude_unset=True).items():
@@ -161,7 +161,7 @@ async def delete_managed_user(
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
-        result = user_service.managed_delete_user(current_user.email, user_email)
+        result = user_service.supprimer_utilisateur_gere(current_user.email, user_email)
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_DELETE,
             actor_email=current_user.email,
@@ -193,7 +193,7 @@ async def set_managed_user_inactive(
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
-        result = user_service.managed_set_user_inactive(current_user.email, user_email)
+        result = user_service.desactiver_utilisateur_gere(current_user.email, user_email)
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
@@ -224,19 +224,19 @@ async def get_managed_user(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
-    user = user_service.managed_get_user(current_user.email, user_email)
+    user = user_service.obtenir_utilisateur_gere(current_user.email, user_email)
     return JSONResponse(content=serialize_user_response(user))
 
 
 @router.post("/management/send-password-reset/{user_email}", response_model=dict)
-async def send_password_reset_email(
+async def envoyer_mail_reinitialisation_mot_de_passe(
     user_email: str,
     current_user: UserDisplay = Security(get_current_user),
 ):
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
     try:
-        result = user_service.managed_send_password_reset(current_user.email, user_email)
+        result = user_service.envoyer_reinitialisation_mot_de_passe_gere(current_user.email, user_email)
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_PASSWORD_RESET,
             actor_email=current_user.email,

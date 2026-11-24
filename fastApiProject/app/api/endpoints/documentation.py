@@ -9,8 +9,8 @@ documentation_service = DocumentationService()
 
 @router.get("/all_docs/", response_model=list[DocDisplay], status_code=200)
 async def read_all_docs(current_user=Security(get_current_user)):
-    return documentation_service.get_all_docs()
+    return documentation_service.obtenir_tous_les_documents()
 
 @router.get("/docs/", response_model=list[DocDisplay], status_code=200)
 async def read_docs_by_categorie(categorie: str, current_user=Security(get_current_user)):
-    return documentation_service.get_doc_by_categorie(categorie)
+    return documentation_service.obtenir_document_par_categorie(categorie)

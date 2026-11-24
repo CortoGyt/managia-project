@@ -19,7 +19,7 @@ def test_la_reinitialisation_du_mot_de_passe_appelle_resend(monkeypatch):
     monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
 
     svc = UserService()
-    svc.send_password_reset_email("resetme@example.com")
+    svc.envoyer_mail_reinitialisation_mot_de_passe("resetme@example.com")
 
     assert called.get("to") == "resetme@example.com"
     assert "sign-up?session_token=" in called.get("html", "")

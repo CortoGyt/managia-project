@@ -28,7 +28,7 @@ async def create_commentaire(
         raise HTTPException(status_code=422, detail="Données de commentaire invalides")
 
     # 2. Transmet le modèle validé au CRUD
-    return crud.add_comment(commentaire_data)
+    return crud.ajouter_commentaire(commentaire_data)
 
 
 @router.get("/", response_model=list[CommentModelDisplay])
@@ -39,14 +39,14 @@ async def read_commentaires(current_user=Security(require_roles("SuperAdmin", "A
     - Admin/Formateur : commentaires de leur organisme
     - Formé : uniquement ses propres commentaires
     """
-    return crud.get_all_comments(current_user)
+    return crud.obtenir_tous_les_commentaires(current_user)
 
 
 @router.get("/{comments_id}", response_model=CommentModelDisplay)
 async def read_commentaire(comments_id: str, current_user=Security(require_roles("SuperAdmin"))):
-    return crud.get_comment_by_id(comments_id)
+    return crud.obtenir_commentaire_par_id(comments_id)
 
 
 @router.delete("/{comments_id}", response_model=CommentModelDisplay)
 async def delete_commentaire(comments_id: str, current_user=Security(require_roles("SuperAdmin"))):
-    return crud.delete_comment(comments_id)
+    return crud.supprimer_commentaire(comments_id)

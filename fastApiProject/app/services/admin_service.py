@@ -25,7 +25,7 @@ class AdminService(ServiceBase):
         """Initialise avec la dépendance vers le service de configuration des modèles."""
         self.models_config_service = ModelsConfigService()
 
-    def get_models_config(self) -> list[dict[str, Any]]:
+    def obtenir_config_modeles(self) -> list[dict[str, Any]]:
         """
         Récupère la configuration de tous les modèles.
 
@@ -36,11 +36,11 @@ class AdminService(ServiceBase):
             AppException: Si l'opération du service échoue
         """
         logger.info("Récupération de la configuration de tous les modèles")
-        models = self.models_config_service.get_all_models()
+        models = self.models_config_service.obtenir_tous_les_modeles()
         logger.debug(f"{len(models)} modèle(s) récupéré(s) depuis la configuration")
         return models
 
-    def toggle_model(
+    def basculer_modele(
         self,
         model_id: str,
         is_active: bool,
@@ -91,7 +91,7 @@ class AdminService(ServiceBase):
         )
 
         # Effectue la bascule via le service
-        result = self.models_config_service.toggle_model(
+        result = self.models_config_service.basculer_modele(
             model_id=model_id,
             is_active=is_active,
             disabled_reason=disabled_reason,

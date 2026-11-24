@@ -25,7 +25,7 @@ class TestIntegrationDeLAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created = users_crud.create_user(admin_user)
+        created = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created["_id"])
         doc_tracker.track("utilisateurs", admin_id)
         return admin_id
@@ -41,11 +41,11 @@ class TestIntegrationDeLAssignationDAdmin:
             "org_code": "TESTORG",
         }
 
-        created_org = organisme_service.create_organisme(org_data)
+        created_org = organisme_service.creer_organisme(org_data)
         org_id = created_org["_id"]
         doc_tracker.track("organismes", org_id)
 
-        result = organisme_service._link_existing_admin(org_id, admin_user)
+        result = organisme_service._lier_admin_existant(org_id, admin_user)
 
         assert result["admin_ids"] == [admin_user]
         assert result["primary_admin_id"] == admin_user
@@ -61,7 +61,7 @@ class TestIntegrationDeLAssignationDAdmin:
             "org_code": "TESTORG",
         }
 
-        created_org = organisme_service.create_organisme(org_data)
+        created_org = organisme_service.creer_organisme(org_data)
         org_id = created_org["_id"]
         doc_tracker.track("organismes", org_id)
 
@@ -73,7 +73,7 @@ class TestIntegrationDeLAssignationDAdmin:
             nom="Martin",
         )
 
-        result = organisme_service._create_and_link_new_admin(org_id, admin_data)
+        result = organisme_service._creer_et_lier_nouvel_admin(org_id, admin_data)
         new_admin_id = result["admin_ids"][0]
         doc_tracker.track("utilisateurs", new_admin_id)
 

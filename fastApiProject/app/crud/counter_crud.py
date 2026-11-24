@@ -33,7 +33,7 @@ class CounterCRUD(BaseCRUD):
                 if tentative == NB_TENTATIVES_MAX - 1:
                     raise
 
-    def ensure_exists(self, cle: str) -> None:
+    def assurer_existence(self, cle: str) -> None:
         """Crée le compteur à 0 s'il n'existe pas, HORS transaction.
 
         À appeler AVANT de démarrer une transaction qui utilisera ce compteur. Une transaction
@@ -42,7 +42,7 @@ class CounterCRUD(BaseCRUD):
         """
         self._assurer_compteur(cle)
 
-    def next_value(self, cle: str, session=None) -> int:
+    def obtenir_valeur_suivante(self, cle: str, session=None) -> int:
         """Incrémente le compteur de façon atomique et renvoie la nouvelle valeur (1, 2, 3...)."""
         self._assurer_compteur(cle)
         document = self.db.find_one_and_update(
@@ -55,14 +55,14 @@ class CounterCRUD(BaseCRUD):
             raise LookupError(f"Compteur introuvable : {cle}")
         return document["seq"]
 
-    def get_value(self, cle: str) -> int:
+    def obtenir_valeur(self, cle: str) -> int:
         """Valeur courante du compteur (0 s'il n'existe pas encore). Lecture seule."""
         document = self.db.find_one({"_id": cle})
         if document is None:
             return 0
         return document["seq"]
 
-    def align_to_minimum(self, cle: str, valeur_minimale: int) -> int:
+    def aligner_sur_minimum(self, cle: str, valeur_minimale: int) -> int:
         """Remonte le compteur à au moins valeur_minimale, sans jamais le diminuer.
 
         Sert à repartir après le plus grand numéro déjà utilisé (données existantes).
@@ -72,4 +72,4 @@ class CounterCRUD(BaseCRUD):
             raise ValueError("La valeur minimale ne peut pas être négative")
         self._assurer_compteur(cle)
         self.db.update_one({"_id": cle}, {"$max": {"seq": valeur_minimale}})
-        return self.get_value(cle)
+        return self.obtenir_valeur(cle)

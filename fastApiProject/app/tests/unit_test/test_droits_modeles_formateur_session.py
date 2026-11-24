@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from app.services.model_rights_resolver import resolve_model_rights
+from app.services.model_rights_resolver import resoudre_droits_modeles
 from bson import ObjectId
 
 MAINTENANT = datetime(2026, 10, 19, 12, 0, tzinfo=timezone.utc)
@@ -36,8 +36,8 @@ def _base():
 
 
 def test_formateur_de_la_session_non_membre_recoit_les_modeles():
-    assert resolve_model_rights(FORMATEUR, MAINTENANT, _base(), user_roles=["Formateur"]) == {"m1", "m2"}
+    assert resoudre_droits_modeles(FORMATEUR, MAINTENANT, _base(), user_roles=["Formateur"]) == {"m1", "m2"}
 
 
 def test_autre_utilisateur_non_membre_ne_recoit_rien():
-    assert resolve_model_rights(AUTRE, MAINTENANT, _base(), user_roles=["Formateur"]) == set()
+    assert resoudre_droits_modeles(AUTRE, MAINTENANT, _base(), user_roles=["Formateur"]) == set()

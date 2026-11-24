@@ -16,7 +16,7 @@ def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_acce
     """
     Test : la création d'un nouvel utilisateur persiste le matricule sur le document.
 
-    Vérifie que lors de la création d'un utilisateur via UserCRUD.create_user(), le
+    Vérifie que lors de la création d'un utilisateur via UserCRUD.creer_utilisateur(), le
     champ matricule est généré et persisté dans le document en base de données.
     """
     # Création de l'organisme de test
@@ -334,7 +334,7 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
         organism_id=org_id,
         password="SecurePass123!"  # pragma: allowlist secret
     )
-    result1 = user_crud.create_user(user1_data)
+    result1 = user_crud.creer_utilisateur(user1_data)
     doc_tracker.track('utilisateurs', result1["_id"])
     assert result1["matricule"] == fixed_matricule, f"Matricule {fixed_matricule} attendu, obtenu {result1['matricule']}"
     print(f"[OK] Premier utilisateur créé avec le matricule : {fixed_matricule}")
@@ -358,7 +358,7 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
     # Capture la DuplicateResourceException et vérifie ses propriétés
     exception_caught = None
     try:
-        user_crud.create_user(user2_data)
+        user_crud.creer_utilisateur(user2_data)
         assert False, "Aurait dû lever une DuplicateResourceException pour un matricule en doublon"
     except DuplicateResourceException as e:
         exception_caught = e

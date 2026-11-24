@@ -74,7 +74,7 @@ class BudgetService(ServiceBase):
     def evaluer(self, user_email: str, organism_id: str | None, maintenant: datetime | None = None) -> EtatBudget:
         """Situation du mois calendaire en cours (UTC) pour l'utilisateur et son organisme."""
         debut, fin = self._bornes_du_mois(maintenant)
-        reglages = self.reglages.get_effectifs(organism_id)
+        reglages = self.reglages.obtenir_effectifs(organism_id)
 
         engage_utilisateur = self.consommation.engage_micros_utilisateur(user_email, debut, fin)
         etat = {
@@ -95,7 +95,7 @@ class BudgetService(ServiceBase):
         - depasse : le plafond est atteint (les requêtes sont refusées) ; en_alerte : 95 % atteints.
         """
         debut, fin = self._bornes_du_mois(maintenant)
-        reglages = self.reglages.get_effectifs(organism_id)
+        reglages = self.reglages.obtenir_effectifs(organism_id)
         totaux = self.consommation.totaux_organisme(organism_id, debut, fin)
         consomme = self._prix(totaux["finalise_micros"], reglages)
         reserve = self._prix(totaux["reserve_micros"], reglages)

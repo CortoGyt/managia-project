@@ -110,7 +110,7 @@ class CloneSessionTemplateRequest(BaseModel):
     - Tous les champs sont obligatoires sauf end_time, session_name, description
     - start_time doit être un datetime valide
     - Si end_time est fourni, il doit être > start_time (validé dans la couche service)
-    - group_id et formateur_id validés par le service create_session
+    - group_id et formateur_id validés par le service creer_session
     """
     group_id: str = Field(..., min_length=1, description="ID du groupe pour la session clonée")
     formateur_id: str = Field(..., min_length=1, description="ID du formateur (doit avoir le rôle Formateur)")

@@ -1,5 +1,5 @@
 """
-Test de la route POST /prompts/create_prompt/{model_id} avec un modèle mal configuré : la réponse est une erreur JSON
+Test de la route POST /prompts/creer_prompt/{model_id} avec un modèle mal configuré : la réponse est une erreur JSON
 lisible (503 pour une configuration incomplète, 404 pour un modèle introuvable) qui porte les en-têtes CORS, au lieu
 d'un 500 brut que le navigateur présente à tort comme un problème de CORS. Le dépôt de configuration de la fabrique
 est simulé, aucun appel à EdenAI n'a lieu.

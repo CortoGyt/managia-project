@@ -25,7 +25,7 @@ class BaseCRUD:
 
     db: Collection  # Les sous-classes définissent ceci sur leur collection spécifique
 
-    def _serialize(self, doc: dict | None) -> dict | None:
+    def _serialiser(self, doc: dict | None) -> dict | None:
         """Convertit les champs ObjectId en str sur place. Sûr avec None."""
         if doc is not None:
             for field in ("_id", "organism_id", "group_id", "primary_admin_id"):
@@ -41,24 +41,24 @@ class BaseCRUD:
                 doc["admin_ids"] = admin_ids
         return doc
 
-    def _serialize_list(self, docs: list) -> list:
+    def _serialiser_liste(self, docs: list) -> list:
         """Sérialise _id pour chaque document d'une liste."""
         for doc in docs:
-            self._serialize(doc)
+            self._serialiser(doc)
         return docs
 
-    def _to_object_id(self, doc_id: str) -> ObjectId:
+    def _vers_object_id(self, doc_id: str) -> ObjectId:
         """Convertit un identifiant en ObjectId, ou lève une 400 s'il est mal formé."""
         try:
             return ObjectId(doc_id)
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
-    def _get_by_id(self, doc_id: str) -> dict | None:
+    def _obtenir_par_id(self, doc_id: str) -> dict | None:
         """Renvoie un document par son _id, ou None."""
-        return self.db.find_one({"_id": self._to_object_id(doc_id)})
+        return self.db.find_one({"_id": self._vers_object_id(doc_id)})
 
-    def _list(self, query: dict | None = None, sort_field: str | None = None, sort_dir: int = -1) -> list:
+    def _lister(self, query: dict | None = None, sort_field: str | None = None, sort_dir: int = -1) -> list:
         """Renvoie tous les documents correspondant à la requête (par défaut : tous)."""
         if query is None:
             query = {}
@@ -67,19 +67,19 @@ class BaseCRUD:
             cursor = cursor.sort(sort_field, sort_dir)
         return list(cursor)
 
-    def _insert(self, document: dict) -> dict:
+    def _inserer(self, document: dict) -> dict:
         """Insère un document et lui attache l'_id généré."""
         result = self.db.insert_one(document)
         document["_id"] = result.inserted_id
         return document
 
-    def _update(self, doc_id: str, fields: dict) -> dict | None:
+    def _mettre_a_jour(self, doc_id: str, fields: dict) -> dict | None:
         """Applique un patch $set à un document. Renvoie le document mis à jour, ou None."""
         if fields:
-            self.db.update_one({"_id": self._to_object_id(doc_id)}, {"$set": fields})
-        return self._get_by_id(doc_id)
+            self.db.update_one({"_id": self._vers_object_id(doc_id)}, {"$set": fields})
+        return self._obtenir_par_id(doc_id)
 
-    def _delete(self, doc_id: str) -> bool:
+    def _supprimer(self, doc_id: str) -> bool:
         """Supprime un document par son _id. Renvoie True si supprimé."""
-        result = self.db.delete_one({"_id": self._to_object_id(doc_id)})
+        result = self.db.delete_one({"_id": self._vers_object_id(doc_id)})
         return result.deleted_count > 0

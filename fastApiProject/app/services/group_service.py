@@ -26,7 +26,7 @@ class GroupService(ServiceBase):
         self.groups_col = self.db.group_db
         self.users_col = self.db.users_db
 
-    def _get_visible_group_query(self, current_user: UserDisplay | None) -> dict:
+    def _obtenir_requete_groupes_visibles(self, current_user: UserDisplay | None) -> dict:
         """
         Construit un filtre de requête MongoDB selon le rôle, pour la visibilité des groupes.
 
@@ -43,7 +43,7 @@ class GroupService(ServiceBase):
             Dict de requête MongoDB (vide = sans restriction, requête précise = filtré)
         """
         if not current_user:
-            logger.warning("[_get_visible_group_query] Aucun current_user fourni, accès refusé")
+            logger.warning("[_obtenir_requete_groupes_visibles] Aucun current_user fourni, accès refusé")
             return {"_id": {"$exists": False}}
 
         roles = current_user.roles or []
@@ -51,7 +51,7 @@ class GroupService(ServiceBase):
         org_id = str(current_user.organism_id) if current_user.organism_id else None
 
         logger.debug(
-            f"[_get_visible_group_query] utilisateur={current_user.email}, rôles={roles}, "
+            f"[_obtenir_requete_groupes_visibles] utilisateur={current_user.email}, rôles={roles}, "
             f"id={user_id}, organisme={org_id}"
         )
 
@@ -80,7 +80,7 @@ class GroupService(ServiceBase):
         logger.warning(f"  → Rôles inconnus : {roles}, accès refusé (résultat vide)")
         return {"_id": {"$exists": False}}
 
-    def _scoped_id_query(self, obj_id: ObjectId, visibility_query: dict) -> dict:
+    def _construire_requete_id_perimetre(self, obj_id: ObjectId, visibility_query: dict) -> dict:
         """
         Combine un _id de document précis avec un filtre de visibilité.
         Certains filtres de visibilité (le cas du Formateur ci-dessus) utilisent "_id" comme
@@ -170,7 +170,7 @@ class GroupService(ServiceBase):
         if self.groups_col.find_one(requete, {"_id": 1}, collation={"locale": "fr", "strength": 2}, session=session):
             raise HTTPException(status_code=409, detail="Un groupe porte déjà ce nom dans cet organisme")
 
-    def create_group(self, group_data: GroupCreate, current_user: UserDisplay | None = None) -> GroupDisplay:
+    def creer_groupe(self, group_data: GroupCreate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Crée un groupe avec prise en charge des transactions (avec repli).
 
@@ -191,7 +191,7 @@ class GroupService(ServiceBase):
         self._verifier_organisme_de_creation(group_data.organism_id, current_user)
         nom = group_data.name.strip()
 
-        def _create_group_logic(session_obj=None):
+        def _executer_creation_groupe(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             # Vérifie que l'organisme existe
             organism = self.db.organismes_db.find_one(
@@ -224,7 +224,7 @@ class GroupService(ServiceBase):
         try:
             # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                return _create_group_logic(session_obj)
+                return _executer_creation_groupe(session_obj)
         except Exception as tx_error:
             # VOLONTAIRE : capture large des exceptions pour le schéma de repli de la transaction
             # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
@@ -232,7 +232,7 @@ class GroupService(ServiceBase):
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 try:
-                    return _create_group_logic(None)
+                    return _executer_creation_groupe(None)
                 except HTTPException:
                     raise
                 except Exception:
@@ -247,7 +247,7 @@ class GroupService(ServiceBase):
                 logger.exception("Erreur lors de la création du groupe")
                 raise HTTPException(status_code=500, detail="Échec de la création du groupe")
 
-    def get_group(self, group_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
+    def obtenir_groupe(self, group_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """Récupère un groupe par son ID, avec vérification de visibilité selon le rôle.
 
 Renvoie 404 si :
@@ -264,13 +264,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         roles = current_user.roles or [] if current_user else []
 
         # Construit la requête de visibilité
-        visibility_query = self._get_visible_group_query(current_user)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
 
         # Combine : ID du groupe + contraintes de visibilité
-        query = self._scoped_id_query(obj_id, visibility_query)
+        query = self._construire_requete_id_perimetre(obj_id, visibility_query)
 
         logger.info(
-            f"[get_group] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
+            f"[obtenir_groupe] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
             f"group_id={group_id}"
         )
 
@@ -282,7 +282,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         logger.info("  → Groupe trouvé et visible")
         return GroupDisplay(**{**group, "_id": str(group["_id"])})
 
-    def get_all_groups(self, organism_id: str | None = None, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
+    def obtenir_tous_les_groupes(self, organism_id: str | None = None, current_user: UserDisplay | None = None) -> list[GroupDisplay]:
         """
         Récupère les groupes, avec filtrage optionnel par organisme et visibilité selon le rôle.
 
@@ -302,11 +302,11 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         current_org = str(current_user.organism_id) if current_user and current_user.organism_id else None
 
         logger.info(
-            f"[get_all_groups] utilisateur={current_user.email if current_user else 'none'}, "
+            f"[obtenir_tous_les_groupes] utilisateur={current_user.email if current_user else 'none'}, "
             f"rôles={roles}, organism_id demandé={organism_id}"
         )
 
-        # SURCHARGE D'ORGANISME POUR L'ADMIN : même schéma que get_formaturs_by_organism
+        # SURCHARGE D'ORGANISME POUR L'ADMIN : même schéma que obtenir_formateurs_par_organisme
         if current_user and "Admin" in roles and "SuperAdmin" not in roles:
             if organism_id and organism_id != current_org:
                 logger.warning(
@@ -316,7 +316,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
             organism_id = current_org
 
         # Construit la requête de visibilité
-        visibility_query = self._get_visible_group_query(current_user)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
 
         # Combine les filtres
         query = {}
@@ -341,13 +341,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         logger.info(f"  → {len(result)} groupe(s) renvoyé(s)")
         return result
 
-    def update_group(self, group_id: str, update_data: GroupUpdate, current_user: UserDisplay | None = None) -> GroupDisplay:
+    def mettre_a_jour_groupe(self, group_id: str, update_data: GroupUpdate, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Met à jour les champs d'un groupe (immuable : organism_id).
 
         Met à jour : name, membres
 
-        Contrôle d'accès : même portée que get_group (SuperAdmin : tout groupe,
+        Contrôle d'accès : même portée que obtenir_groupe (SuperAdmin : tout groupe,
         Admin : son organisme, Formateur : groupes liés à ses sessions). Les groupes
         hors portée renvoient 404, conformément à la convention de non-fuite du domaine des groupes.
 
@@ -368,8 +368,8 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
-        visibility_query = self._get_visible_group_query(current_user)
-        scoped_query = self._scoped_id_query(obj_id, visibility_query)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
+        scoped_query = self._construire_requete_id_perimetre(obj_id, visibility_query)
 
         # Construit le dict de mise à jour avec uniquement les champs fournis
         update_dict = {}
@@ -394,7 +394,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
 
         update_dict["updated_at"] = datetime.now(timezone.utc)
 
-        def _update_group_logic(session_obj=None):
+        def _executer_mise_a_jour_groupe(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             result = self.groups_col.find_one_and_update(
                 scoped_query,
@@ -412,13 +412,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         try:
             # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                return _update_group_logic(session_obj)
+                return _executer_mise_a_jour_groupe(session_obj)
         except Exception as tx_error:
             # VOLONTAIRE : capture large des exceptions pour le schéma de repli de la transaction
             # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
-                return _update_group_logic()
+                return _executer_mise_a_jour_groupe()
             raise
 
     def _verifier_groupe_sans_session(self, group_obj_id: ObjectId) -> None:
@@ -436,11 +436,11 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
                 detail=f"Suppression impossible : ce groupe est utilisé par {nombre} session(s). Supprimez-les d'abord.",
             )
 
-    def delete_group(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
+    def supprimer_groupe(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
         Supprime un groupe par son ID.
 
-        Contrôle d'accès : même portée que get_group. Un groupe hors de la portée de
+        Contrôle d'accès : même portée que obtenir_groupe. Un groupe hors de la portée de
         current_user est signalé comme 404, sans révéler s'il existe.
         Refusé (409) tant que des sessions référencent le groupe.
 
@@ -458,8 +458,8 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Format d'ID de groupe invalide")
 
-        visibility_query = self._get_visible_group_query(current_user)
-        scoped_query = self._scoped_id_query(obj_id, visibility_query)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
+        scoped_query = self._construire_requete_id_perimetre(obj_id, visibility_query)
 
         # Le groupe doit être visible (404 sinon) puis ne plus servir à aucune session (409 sinon)
         if not self.groups_col.find_one(scoped_query, {"_id": 1}):
@@ -476,7 +476,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
 
     # GESTION DES MEMBRES
 
-    def add_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
+    def ajouter_membre(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Ajoute un utilisateur à un groupe.
 
@@ -485,7 +485,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         - user_id doit exister dans users_db
         - Évite les doublons : un utilisateur déjà dans le groupe renvoie une réponse idempotente
 
-        Contrôle d'accès : même portée que get_group (SuperAdmin : tout groupe, Admin :
+        Contrôle d'accès : même portée que obtenir_groupe (SuperAdmin : tout groupe, Admin :
         son organisme, Formateur : groupes liés à ses sessions).
 
         Args:
@@ -505,8 +505,8 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Format d'ID de groupe ou d'utilisateur invalide")
 
-        visibility_query = self._get_visible_group_query(current_user)
-        scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
+        scoped_query = self._construire_requete_id_perimetre(group_obj_id, visibility_query)
 
         # Le groupe doit exister et être dans la portée de current_user
         group = self.groups_col.find_one(scoped_query)
@@ -530,13 +530,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         logger.info(f"Membre ajouté au groupe : {user_id} -> {group_id}")
         return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
-    def remove_member(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
+    def retirer_membre(self, group_id: str, user_id: str, current_user: UserDisplay | None = None) -> GroupDisplay:
         """
         Retire un utilisateur d'un groupe.
 
         Idempotence : si l'utilisateur n'est pas dans le groupe, renvoie l'état actuel du groupe.
 
-        Contrôle d'accès : même portée que get_group.
+        Contrôle d'accès : même portée que obtenir_groupe.
 
         Args:
             group_id: ID MongoDB du groupe
@@ -555,8 +555,8 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         except (InvalidId, TypeError):
             raise HTTPException(status_code=400, detail="Format d'ID de groupe ou d'utilisateur invalide")
 
-        visibility_query = self._get_visible_group_query(current_user)
-        scoped_query = self._scoped_id_query(group_obj_id, visibility_query)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
+        scoped_query = self._construire_requete_id_perimetre(group_obj_id, visibility_query)
 
         result = self.groups_col.find_one_and_update(
             scoped_query,
@@ -569,7 +569,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         logger.info(f"Membre retiré du groupe : {user_id} <- {group_id}")
         return GroupDisplay(**{**result, "_id": str(result["_id"])})
 
-    def get_members(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
+    def obtenir_membres(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
         Récupère tous les membres d'un groupe, avec vérification de visibilité selon le rôle.
 
@@ -594,13 +594,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         roles = current_user.roles or [] if current_user else []
 
         # Construit la requête de visibilité
-        visibility_query = self._get_visible_group_query(current_user)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
 
         # Requête combinée : ID du groupe + visibilité
-        query = self._scoped_id_query(obj_id, visibility_query)
+        query = self._construire_requete_id_perimetre(obj_id, visibility_query)
 
         logger.info(
-            f"[get_members] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
+            f"[obtenir_membres] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
             f"group_id={group_id}"
         )
 
@@ -615,7 +615,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
             "membres": group.get("membres", [])
         }
 
-    def list_members(self, group_id: str, current_user: UserDisplay | None = None) -> list[dict]:
+    def lister_membres(self, group_id: str, current_user: UserDisplay | None = None) -> list[dict]:
         """
         Récupère tous les membres d'un groupe avec les détails des utilisateurs et la vérification de visibilité selon le rôle.
 
@@ -640,13 +640,13 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
         roles = current_user.roles or [] if current_user else []
 
         # Construit la requête de visibilité
-        visibility_query = self._get_visible_group_query(current_user)
+        visibility_query = self._obtenir_requete_groupes_visibles(current_user)
 
         # Requête combinée : ID du groupe + visibilité
-        query = self._scoped_id_query(obj_id, visibility_query)
+        query = self._construire_requete_id_perimetre(obj_id, visibility_query)
 
         logger.info(
-            f"[list_members] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
+            f"[lister_membres] utilisateur={current_user.email if current_user else 'none'}, rôles={roles}, "
             f"group_id={group_id}"
         )
 

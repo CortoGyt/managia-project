@@ -1,7 +1,7 @@
 """
 Tests d'intégration : portée (scoping) du rôle Formateur sur /users/management/*.
 
-AVANT CE FIX : _check_management_permission (et managed_get_user) comparaient un
+AVANT CE FIX : _verifier_permission_gestion (et obtenir_utilisateur_gere) comparaient un
 champ `group_id` qui n'existe plus sur le document utilisateur depuis la refonte
 multi-groupes (l'appartenance passe désormais par group_db.membres[]). Les deux
 côtés de la comparaison valaient donc toujours None, et le contrôle de portée du

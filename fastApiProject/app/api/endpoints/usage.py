@@ -20,7 +20,7 @@ async def get_my_current_month_usage(current_user = Security(get_current_user)):
     Filtre les données de consommation pour n'inclure que les enregistrements créés
     dans le mois calendaire en cours (du 1er au 1er), agrégés sur tous les types de médias.
     """
-    return await usage_crud.get_current_month_usage(current_user.email)
+    return await usage_crud.obtenir_usage_du_mois_courant(current_user.email)
 
 @router.get("/hierarchy", response_model=dict)
 async def get_usage_by_hierarchy(
@@ -42,7 +42,7 @@ async def get_usage_by_hierarchy(
     - group : un groupe précis (SuperAdmin, Admin du même organisme, Formateur du groupe)
     - user : un utilisateur précis (SuperAdmin, Admin de l'organisme, Formateur du groupe, ou soi-même)
     """
-    return usage_crud.get_usage_by_filter(
+    return usage_crud.obtenir_usage_par_filtre(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,
@@ -63,7 +63,7 @@ async def get_hierarchy_filtering_options(current_user = Security(get_current_us
     - Formé : lui-même uniquement
     """
     logger.info(f"[OPTIONS DE CONSOMMATION] Récupération des options de hiérarchie pour l'utilisateur : {current_user.email}, rôles : {current_user.roles}")
-    result = usage_crud.get_hierarchy_options(
+    result = usage_crud.obtenir_options_hierarchie(
         current_user_email=current_user.email,
         current_user_roles=current_user.roles,
         current_user_organism_id=current_user.organism_id,

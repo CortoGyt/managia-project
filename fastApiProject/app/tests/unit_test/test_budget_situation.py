@@ -30,7 +30,7 @@ class ReglagesFactices:
             plafond_utilisateur_centimes=500,
         )
 
-    def get_effectifs(self, organism_id):
+    def obtenir_effectifs(self, organism_id):
         return self.valeurs
 
 

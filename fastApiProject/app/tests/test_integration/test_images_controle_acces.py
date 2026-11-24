@@ -3,7 +3,7 @@ Tests RBAC de contrôle d'accès aux images
 ==========================================
 
 Tests de l'application du cloisonnement par propriétaire/organisme sur l'endpoint
-DELETE /images/delete-image/{image_id} via check_resource_access() :
+DELETE /images/delete-image/{image_id} via verifier_acces_ressource() :
 - Le SuperAdmin contourne le contrôle d'accès (supprime n'importe quelle image)
 - Le propriétaire supprime sa propre image (200)
 - L'Admin supprime une image d'un utilisateur du même organisme (200)
@@ -12,7 +12,7 @@ DELETE /images/delete-image/{image_id} via check_resource_access() :
 
 Schéma : reprend la structure de test_videos_controle_acces.py et
          test_prompts_controle_acces.py avec une configuration multi-organismes,
-         mais teste l'endpoint DELETE via check_resource_access() dans ImageService.
+         mais teste l'endpoint DELETE via verifier_acces_ressource() dans ImageService.
 """
 
 import sys
@@ -284,7 +284,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
 @pytest.mark.images
 class TestControleDAccesALaSuppressionDImages:
     """
-    Tests complets du contrôle d'accès aux images via check_resource_access() sur DELETE.
+    Tests complets du contrôle d'accès aux images via verifier_acces_ressource() sur DELETE.
     Vérifie le comportement SuperAdmin/Admin/Formateur/Formé sur DELETE /images/delete-image/{image_id}.
     """
 

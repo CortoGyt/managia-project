@@ -96,7 +96,7 @@ class TestStructureDesErreursDImportCsv:
 
         Il s'agit d'un changement de comportement délibéré : un vrai CSV traité
         via /process ne peut jamais produire une ligne avec un Groupe vide
-        (_group_rows filtre ces cas avant même qu'ils existent), donc une requête
+        (_grouper_lignes filtre ces cas avant même qu'ils existent), donc une requête
         formée ainsi ne peut provenir que d'une charge utile mal formée ou
         fabriquée à la main contournant entièrement /process : exactement le cas
         qui doit faire échouer tout le lot d'un coup, et non être toléré comme

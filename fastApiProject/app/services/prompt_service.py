@@ -22,7 +22,7 @@ class PromptService(ServiceBase):
 
     REFACTORISÉ : étend ServiceBase pour un accès cohérent à MongoDB.
 
-    Accès direct à la base de données (create_prompt, create_comparison) :
+    Accès direct à la base de données (creer_prompt, creer_comparaison) :
     - Utilise self.crud.db.insert_one() car PromptCRUD n'a pas de méthodes de création
     - Les insertions simples de documents ne nécessitent pas la surcharge de l'abstraction CRUD
     - Les documents sont construits de manière programmatique, pas à partir de modèles utilisateur
@@ -34,7 +34,7 @@ class PromptService(ServiceBase):
         self.eden_client = eden_client
         self._encoding = tiktoken.get_encoding("cl100k_base")
 
-    def _count_tokens(self, text: str) -> int:
+    def _compter_tokens(self, text: str) -> int:
         """Comptage simple des tokens utilisant tiktoken, retour au comptage des mots en cas d'échec."""
         try:
             return len(self._encoding.encode(text))
@@ -42,12 +42,12 @@ class PromptService(ServiceBase):
             logger.warning(f"tiktoken a échoué : {type(e).__name__} - {e}. Retour au comptage des mots.")
             return len(text.split())
 
-    def _validate_prompt_length(self, user_prompt: str) -> int:
+    def _verifier_longueur_prompt(self, user_prompt: str) -> int:
         """
         Rejette les prompts dépassant MAX_PROMPT_TOKENS avant tout appel à une API externe.
         Retourne tokens_in pour que les appelants n'aient pas à compter deux fois.
         """
-        tokens_in = self._count_tokens(user_prompt)
+        tokens_in = self._compter_tokens(user_prompt)
         if tokens_in > MAX_PROMPT_TOKENS:
             raise HTTPException(
                 status_code=413,
@@ -55,7 +55,7 @@ class PromptService(ServiceBase):
             )
         return tokens_in
 
-    async def create_prompt(
+    async def creer_prompt(
         self,
         model_instance,
         user_prompt: str,
@@ -64,13 +64,13 @@ class PromptService(ServiceBase):
         organism_id: str | None = None
     ) -> dict[str, Any]:
         """Cycle complet : EdenAI -> tokens -> registre de consommation -> MongoDB."""
-        tokens_in = self._validate_prompt_length(user_prompt)
+        tokens_in = self._verifier_longueur_prompt(user_prompt)
 
-        logger.info(f"[PromptService.create_prompt] Modèle : {model_instance.model}, Page : {page}")
+        logger.info(f"[PromptService.creer_prompt] Modèle : {model_instance.model}, Page : {page}")
         eden_res = await self.eden_client.appeler_modele_via_fabrique(model_instance, user_prompt)
 
         generated_response = eden_res.get("generated_response", "")
-        tokens_out = self._count_tokens(generated_response)
+        tokens_out = self._compter_tokens(generated_response)
 
         logger.info(f"[OK] [Comptage des tokens] in={tokens_in}, out={tokens_out}, response_len={len(generated_response)}")
 
@@ -116,7 +116,7 @@ class PromptService(ServiceBase):
             logger.error(f"Erreur MongoDB lors de l'enregistrement du prompt pour {user_email} : {type(e).__name__} - {e}")
             raise
 
-    async def create_comparison(
+    async def creer_comparaison(
         self,
         model_instance_1,
         model_instance_2,
@@ -126,7 +126,7 @@ class PromptService(ServiceBase):
         organism_id: str | None = None
     ) -> dict[str, Any]:
         """Appel parallèle aux modèles et stockage."""
-        tokens_in = self._validate_prompt_length(user_prompt)
+        tokens_in = self._verifier_longueur_prompt(user_prompt)
         comparison_id = str(uuid.uuid4())
 
         # return_exceptions : si un des deux appels échoue, l'autre a pourtant été facturé et doit être inscrit
@@ -149,7 +149,7 @@ class PromptService(ServiceBase):
                 modelused=instances[position].model,
                 resultat_fournisseur=resultat,
                 tokens_in=tokens_in,
-                tokens_out=self._count_tokens(resultat.get("generated_response", "")),
+                tokens_out=self._compter_tokens(resultat.get("generated_response", "")),
                 comparison_id=comparison_id,
                 request_id=f"{comparison_id}:{position + 1}",
                 ref_collection="prompt_db",
@@ -170,13 +170,13 @@ class PromptService(ServiceBase):
                 "model_id": model_instance_1.model,
                 "generated_response": eden_res_1.get("generated_response", ""),
                 "cost": eden_res_1.get("cost", 0.0),
-                "tokens_out": self._count_tokens(eden_res_1.get("generated_response", ""))
+                "tokens_out": self._compter_tokens(eden_res_1.get("generated_response", ""))
             },
             {
                 "model_id": model_instance_2.model,
                 "generated_response": eden_res_2.get("generated_response", ""),
                 "cost": eden_res_2.get("cost", 0.0),
-                "tokens_out": self._count_tokens(eden_res_2.get("generated_response", ""))
+                "tokens_out": self._compter_tokens(eden_res_2.get("generated_response", ""))
             }
         ]
 
@@ -201,52 +201,52 @@ class PromptService(ServiceBase):
             logger.error(f"Erreur MongoDB lors de l'enregistrement de la comparaison pour {user_email} : {type(e).__name__} - {e}")
             raise
 
-    async def list_prompts_by_model_and_page(self, email: str, model_id: str, page: str) -> list[dict[str, Any]]:
-        prompts = self.crud.get_prompts_by_user_model_page(email, model_id, page)
-        return self._sort_items(prompts)
+    async def lister_prompts_par_modele_et_page(self, email: str, model_id: str, page: str) -> list[dict[str, Any]]:
+        prompts = self.crud.obtenir_prompts_par_utilisateur_modele_page(email, model_id, page)
+        return self._trier_elements(prompts)
 
-    async def get_prompt_by_id(self, id: str, current_user) -> dict[str, Any] | None:
-        prompt = self.crud.get_prompt_by_id(id)
+    async def obtenir_prompt_par_id(self, id: str, current_user) -> dict[str, Any] | None:
+        prompt = self.crud.obtenir_prompt_par_id(id)
         if not prompt:
             return None
-        self.check_resource_access(prompt, current_user, "access")
+        self.verifier_acces_ressource(prompt, current_user, "access")
         return prompt
 
-    async def list_prompts_user(self, user_email: str) -> list[dict[str, Any]]:
-        prompts = self.crud.get_prompts_by_user(user_email)
-        return self._sort_items(prompts)
+    async def lister_prompts_utilisateur(self, user_email: str) -> list[dict[str, Any]]:
+        prompts = self.crud.obtenir_prompts_par_utilisateur(user_email)
+        return self._trier_elements(prompts)
 
-    async def update_prompt_by_id(self, id: str, update_data: Any, current_user) -> dict[str, Any] | None:
-        prompt = self.crud.get_prompt_by_id(id)
+    async def mettre_a_jour_prompt_par_id(self, id: str, update_data: Any, current_user) -> dict[str, Any] | None:
+        prompt = self.crud.obtenir_prompt_par_id(id)
         if not prompt:
             return None
-        self.check_resource_access(prompt, current_user, "update")
-        return self.crud.update_prompt_by_id(id, update_data)
+        self.verifier_acces_ressource(prompt, current_user, "update")
+        return self.crud.mettre_a_jour_prompt_par_id(id, update_data)
 
-    async def delete_prompt_by_id(self, id: str, current_user):
-        prompt = self.crud.get_prompt_by_id(id)
+    async def supprimer_prompt_par_id(self, id: str, current_user):
+        prompt = self.crud.obtenir_prompt_par_id(id)
         if not prompt:
             return None
-        self.check_resource_access(prompt, current_user, "delete")
-        return self.crud.delete_prompt_by_id(id)
+        self.verifier_acces_ressource(prompt, current_user, "delete")
+        return self.crud.supprimer_prompt_par_id(id)
 
-    async def list_comparisons_user(self, user_email: str) -> list[dict[str, Any]]:
-        comparisons = self.crud.get_comparisons_by_user(user_email)
-        return self._sort_items(comparisons)
+    async def lister_comparaisons_utilisateur(self, user_email: str) -> list[dict[str, Any]]:
+        comparisons = self.crud.obtenir_comparaisons_par_utilisateur(user_email)
+        return self._trier_elements(comparisons)
 
-    async def list_comparisons_by_page(self, user_email: str, page: str) -> list[dict[str, Any]]:
+    async def lister_comparaisons_par_page(self, user_email: str, page: str) -> list[dict[str, Any]]:
         """Comparaisons de l'utilisateur pour une page donnée (jamais celles des autres)."""
-        comparisons = self.crud.get_comparisons_by_page(user_email, page)
-        return self._sort_items(comparisons)
+        comparisons = self.crud.obtenir_comparaisons_par_page(user_email, page)
+        return self._trier_elements(comparisons)
 
-    async def get_comparison_by_id(self, id: str, current_user) -> dict[str, Any] | None:
-        comparison = self.crud.get_comparison_by_id(id)
+    async def obtenir_comparaison_par_id(self, id: str, current_user) -> dict[str, Any] | None:
+        comparison = self.crud.obtenir_comparaison_par_id(id)
         if not comparison:
             return None
-        self.check_resource_access(comparison, current_user, "access")
+        self.verifier_acces_ressource(comparison, current_user, "access")
         return comparison
 
-    def _sort_items(self, items: list[dict]) -> list[dict]:
+    def _trier_elements(self, items: list[dict]) -> list[dict]:
         if not items:
             return []
         try:

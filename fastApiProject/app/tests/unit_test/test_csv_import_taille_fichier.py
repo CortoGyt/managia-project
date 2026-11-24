@@ -31,7 +31,7 @@ def _appeler(fichier, monkeypatch):
             raise InvalidFileException("Fichier trop volumineux", log_details="trop gros")
         return {"success": True, "count": 0}
 
-    monkeypatch.setattr(csv_import.csv_service, "process_preview", faux_apercu)
+    monkeypatch.setattr(csv_import.csv_service, "traiter_apercu", faux_apercu)
     fonction = csv_import.process_csv_for_preview.__wrapped__
     utilisateur = SimpleNamespace(email="admin@test.fr")
     resultat = asyncio.run(fonction(None, fichier, utilisateur))

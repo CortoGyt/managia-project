@@ -39,7 +39,7 @@ class CrudFactice:
         self.lignes[document["request_id"]] = document
         return document, True
 
-    def get_par_request_id(self, request_id):
+    def obtenir_par_request_id(self, request_id):
         return self.lignes.get(request_id)
 
     def finaliser(self, request_id, cost_usd_micros, cout_statut):

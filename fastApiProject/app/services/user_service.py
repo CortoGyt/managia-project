@@ -13,7 +13,7 @@ from app.models.users_model import (
     UserUpdate,
 )
 from app.services.base import ServiceBase
-from app.services.mail_service import build_activation_path, is_mail_enabled
+from app.services.mail_service import construire_chemin_activation, est_mail_active
 from app.services.mailer import DryRunMailer
 from app.services.mailer.ses import SESMailer
 from app.services.organisme_service import OrganismeService
@@ -52,8 +52,8 @@ class UserService(ServiceBase):
         self.crud = UserCRUD()
         self.organisme_service = OrganismeService()
         # Choisit le fournisseur : SES uniquement si MAIL_ENABLED=true ET identifiants AWS présents,
-        # sinon DryRunMailer (simulation). Voir mail_service.is_mail_enabled.
-        if is_mail_enabled() and os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
+        # sinon DryRunMailer (simulation). Voir mail_service.est_mail_active.
+        if est_mail_active() and os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY") and os.getenv("AWS_REGION"):
             try:
                 # Import différé pour éviter boto3 dans les environnements sans envoi de mail
 
@@ -66,13 +66,13 @@ class UserService(ServiceBase):
 
     # --- Private helpers ---
 
-    def _format_user(self, user: dict) -> UserDisplay | None:
+    def _formater_utilisateur(self, user: dict) -> UserDisplay | None:
         """Convertit un document MongoDB brut en UserDisplay (ObjectId → str, normalisation des rôles)."""
         if not user:
             return None
 
         # Sérialise les ObjectId en chaînes (gère _id, organism_id et group_id)
-        user_copy = self._serialize_doc(user, extra_id_fields=["group_id"])
+        user_copy = self._serialiser_document(user, extra_id_fields=["group_id"])
 
         # Ignore les documents incomplets
         if not user_copy.get("email") or not user_copy.get("hashed_password"):
@@ -95,31 +95,31 @@ class UserService(ServiceBase):
             logger.warning(f"Échec de la construction de UserDisplay : {e}")
             return None
 
-    def _format_many(self, users: list) -> list[UserDisplay]:
+    def _formater_plusieurs(self, users: list) -> list[UserDisplay]:
         """Formate une liste de documents MongoDB bruts, en ignorant ceux qui échouent."""
         result = []
         for user in users:
-            formatted = self._format_user(user)
+            formatted = self._formater_utilisateur(user)
             if formatted:
                 result.append(formatted)
         return result
 
-    def _get_user_or_none(self, email: str) -> dict | None:
+    def _obtenir_utilisateur_ou_aucun(self, email: str) -> dict | None:
         """Renvoie le dict utilisateur, ou None si l'utilisateur n'existe pas."""
         try:
-            return self.crud.get_user_by_email(email)
+            return self.crud.obtenir_utilisateur_par_email(email)
         except ResourceNotFoundException:
             return None
 
     def organisme_de_utilisateur(self, email: str) -> str | None:
         """Organisme d'un utilisateur (None s'il n'existe pas ou n'en a pas), pour renseigner les traces d'audit."""
-        cible = self._get_user_or_none(email)
+        cible = self._obtenir_utilisateur_ou_aucun(email)
         organisme = cible.get("organism_id") if cible else None
         return str(organisme) if organisme else None
 
     # --- Role hierarchy ---
 
-    def check_role_hierarchy(self, current_roles: list[str], target_roles: list[str]):
+    def verifier_hierarchie_roles(self, current_roles: list[str], target_roles: list[str]):
         """
         Lève une erreur 403 si le rôle maximal de l'utilisateur courant est inférieur
         à celui de l'utilisateur cible.
@@ -145,13 +145,13 @@ class UserService(ServiceBase):
 
     # --- Read operations ---
 
-    def get_all_users(self) -> list[UserDisplay]:
-        users = self.crud.get_all_users()
-        return self._format_many(users)
+    def obtenir_tous_les_utilisateurs(self) -> list[UserDisplay]:
+        users = self.crud.obtenir_tous_les_utilisateurs()
+        return self._formater_plusieurs(users)
 
-    def get_user_by_email(self, email: str) -> UserDisplay:
-        user = self.crud.get_user_by_email(email)
-        return self._format_user(user)
+    def obtenir_utilisateur_par_email(self, email: str) -> UserDisplay:
+        user = self.crud.obtenir_utilisateur_par_email(email)
+        return self._formater_utilisateur(user)
 
     def _utilisateurs_du_formateur(self, current_user_obj: dict, all_users: list[dict]) -> list[dict]:
         """
@@ -165,8 +165,8 @@ class UserService(ServiceBase):
         organisme = str(organisme) if organisme else None
 
         visibles = {formateur_id}
-        filtre_groupes = filtre_groupes_du_formateur(self.get_collection("sessions_db"), formateur_id)
-        for groupe in self.get_collection("group_db").find(filtre_groupes):
+        filtre_groupes = filtre_groupes_du_formateur(self.obtenir_collection("sessions_db"), formateur_id)
+        for groupe in self.obtenir_collection("group_db").find(filtre_groupes):
             for membre in groupe.get("membres", []):
                 visibles.add(str(membre))
 
@@ -183,7 +183,7 @@ class UserService(ServiceBase):
             filtered.append(u)
         return filtered
 
-    def get_accessible_users(self, current_user_email: str) -> list[UserDisplay]:
+    def obtenir_utilisateurs_accessibles(self, current_user_email: str) -> list[UserDisplay]:
         """
         Renvoie les utilisateurs visibles pour l'utilisateur courant selon son rôle :
         - SuperAdmin  → tous les utilisateurs
@@ -191,17 +191,17 @@ class UserService(ServiceBase):
         - Formateur   → lui-même et les membres de ses groupes (hors SuperAdmin, hors Admin)
         - Formé       → lui-même uniquement
         """
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
         if not current_user_obj:
             raise HTTPException(status_code=404, detail="Utilisateur courant introuvable en base")
 
         roles = current_user_obj.get("roles", [])
-        logger.info(f"[UserService] get_accessible_users pour {current_user_email}, rôles={roles}")
+        logger.info(f"[UserService] obtenir_utilisateurs_accessibles pour {current_user_email}, rôles={roles}")
 
-        all_users = self.crud.get_all_users()
+        all_users = self.crud.obtenir_tous_les_utilisateurs()
 
         if "SuperAdmin" in roles:
-            return self._format_many(all_users)
+            return self._formater_plusieurs(all_users)
 
         if "Admin" in roles:
             org = current_user_obj.get("organism_id")
@@ -213,42 +213,42 @@ class UserService(ServiceBase):
                 not_superadmin = "SuperAdmin" not in u.get("roles", [])
                 if same_org and not_superadmin:
                     filtered.append(u)
-            return self._format_many(filtered)
+            return self._formater_plusieurs(filtered)
 
         if "Formateur" in roles:
-            return self._format_many(self._utilisateurs_du_formateur(current_user_obj, all_users))
+            return self._formater_plusieurs(self._utilisateurs_du_formateur(current_user_obj, all_users))
 
         if "Formé" in roles:
-            return self._format_many([current_user_obj])
+            return self._formater_plusieurs([current_user_obj])
 
         raise HTTPException(status_code=403, detail="Non autorisé à consulter les utilisateurs")
 
-    def get_accessible_users_enhanced(self, current_user_email: str) -> list['UserDisplayEnhanced']:
+    def obtenir_utilisateurs_accessibles_enrichis(self, current_user_email: str) -> list['UserDisplayEnhanced']:
         """
         Renvoie les utilisateurs accessibles avec des détails enrichis : nom de l'organisme, noms et ID
         des groupes, et si l'utilisateur courant peut réellement gérer chacun (`can_manage`).
 
-        `can_manage` applique la même règle que `_check_management_permission` : un Formateur voit
+        `can_manage` applique la même règle que `_verifier_permission_gestion` : un Formateur voit
         (règle large, `filtre_groupes_du_formateur` : membre OU session) plus d'utilisateurs qu'il ne
-        peut en gérer (règle stricte : membre direct d'un groupe commun, `_shares_group_with`). Calculé
+        peut en gérer (règle stricte : membre direct d'un groupe commun, `_partage_un_groupe_avec`). Calculé
         ici pour que le front puisse masquer les actions refusées sans dupliquer la règle.
 
         OPTIMISÉ : utilise une requête groupée pour les organismes (un seul find() au lieu de N find_one())
         """
 
         # Utilisateur courant (pour la règle Formateur de can_manage)
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
         if not current_user_obj:
             raise HTTPException(status_code=404, detail="Utilisateur courant introuvable en base")
         current_roles = current_user_obj.get("roles", [])
         current_id = str(current_user_obj.get("_id", ""))
 
         # Récupère les utilisateurs accessibles de base
-        accessible_users = self.get_accessible_users(current_user_email)
+        accessible_users = self.obtenir_utilisateurs_accessibles(current_user_email)
 
         # Collections pour les recherches
-        organismes_col = self.get_collection("organismes_db")
-        group_col = self.get_collection("group_db")
+        organismes_col = self.obtenir_collection("organismes_db")
+        group_col = self.obtenir_collection("group_db")
 
         # Organismes groupés : récupère TOUS les org_ids uniques en UNE requête (au lieu de N find_one())
         org_ids = set()
@@ -301,21 +301,21 @@ class UserService(ServiceBase):
             )
             enhanced.append(enhanced_user)
 
-        logger.debug(f"get_accessible_users_enhanced : {len(enhanced)} utilisateur(s) renvoyé(s) avec les détails d'organisme et de groupe")
+        logger.debug(f"obtenir_utilisateurs_accessibles_enrichis : {len(enhanced)} utilisateur(s) renvoyé(s) avec les détails d'organisme et de groupe")
         return enhanced
 
-    def get_current_user_enhanced(self, user_email: str) -> UserDisplayEnhanced:
+    def obtenir_utilisateur_courant_enrichi(self, user_email: str) -> UserDisplayEnhanced:
         """
         Récupère un utilisateur unique enrichi avec organism_name et group_names.
         Utilisé par GET /users/me pour fournir un contexte riche sans faire de scan complet.
 
         Optimisation : Requêtes minimales
-        - 1 × find_one() sur users_db (via _get_user_or_none)
+        - 1 × find_one() sur users_db (via _obtenir_utilisateur_ou_aucun)
         - 1 × find_one() sur organismes_db (pour org_name)
         - 1 × find() filtrée sur group_db (seulement les groupes contenant cet utilisateur)
         """
         # Récupère l'utilisateur brut (dict MongoDB sérialisé)
-        raw_user = self._get_user_or_none(user_email)
+        raw_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not raw_user:
             raise ResourceNotFoundException(
                 "User",
@@ -323,7 +323,7 @@ class UserService(ServiceBase):
             )
 
         # Convertit en UserDisplay normalisé (ObjectId → str, rôles normalisés)
-        user_display = self._format_user(raw_user)
+        user_display = self._formater_utilisateur(raw_user)
         if not user_display:
             raise ResourceNotFoundException(
                 "User",
@@ -331,8 +331,8 @@ class UserService(ServiceBase):
             )
 
         # Collections pour enrichissement
-        organismes_col = self.get_collection("organismes_db")
-        group_col = self.get_collection("group_db")
+        organismes_col = self.obtenir_collection("organismes_db")
+        group_col = self.obtenir_collection("group_db")
 
         # Récupère le nom de l'organisation (si définie)
         org_name = None
@@ -351,7 +351,7 @@ class UserService(ServiceBase):
             group_names.append(group_name)
             group_ids.append(str(group.get("_id", "")))
 
-        logger.debug(f"[get_current_user_enhanced] User {user_email}: org_name={org_name}, group_count={len(group_names)}")
+        logger.debug(f"[obtenir_utilisateur_courant_enrichi] User {user_email}: org_name={org_name}, group_count={len(group_names)}")
 
         # Construit l'utilisateur enrichi
         enhanced_user = UserDisplayEnhanced(
@@ -363,7 +363,7 @@ class UserService(ServiceBase):
 
         return enhanced_user
 
-    def get_formaturs_by_organism(self, current_user: 'UserDisplay', organism_id: str | None = None) -> list[UserDisplay]:
+    def obtenir_formateurs_par_organisme(self, current_user: 'UserDisplay', organism_id: str | None = None) -> list[UserDisplay]:
         """
         Récupère tous les utilisateurs ayant le rôle Formateur, filtré éventuellement par organism_id.
 
@@ -378,7 +378,7 @@ class UserService(ServiceBase):
         roles = current_user.roles or []
         current_org = current_user.organism_id
 
-        logger.info(f"[get_formaturs_by_organism] utilisateur courant : {current_user.email}, rôles : {roles}, organisme demandé : {organism_id}")
+        logger.info(f"[obtenir_formateurs_par_organisme] utilisateur courant : {current_user.email}, rôles : {roles}, organisme demandé : {organism_id}")
 
         # Détermine l'organisme sur lequel filtrer
         if "SuperAdmin" in roles:
@@ -395,7 +395,7 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=403, detail="Non autorisé à consulter les formateurs")
 
         # Récupère tous les utilisateurs
-        all_users = self.crud.get_all_users()
+        all_users = self.crud.obtenir_tous_les_utilisateurs()
 
         # Filtre : a le rôle Formateur, correspond à target_org (si précisé)
         filtered = []
@@ -410,7 +410,7 @@ class UserService(ServiceBase):
                 if user_org != target_org:
                     continue
 
-            formatted_user = self._format_user(user)
+            formatted_user = self._formater_utilisateur(user)
             if formatted_user:
                 filtered.append(formatted_user)
 
@@ -419,19 +419,19 @@ class UserService(ServiceBase):
 
     # --- Write operations ---
 
-    def create_user(self, user_data: UserCreate) -> UserDisplay:
-        new_user = self.crud.create_user(user_data)
-        return self._format_user(new_user)
+    def creer_utilisateur(self, user_data: UserCreate) -> UserDisplay:
+        new_user = self.crud.creer_utilisateur(user_data)
+        return self._formater_utilisateur(new_user)
 
-    def update_user(self, email: str, user_data: UserUpdate) -> UserDisplay:
-        updated = self.crud.update_user(email, user_data)
-        return self._format_user(updated)
+    def mettre_a_jour_utilisateur(self, email: str, user_data: UserUpdate) -> UserDisplay:
+        updated = self.crud.mettre_a_jour_utilisateur(email, user_data)
+        return self._formater_utilisateur(updated)
 
-    def delete_user(self, user_id: str) -> bool:
+    def supprimer_utilisateur(self, user_id: str) -> bool:
         # L'e-mail doit être lu avant la suppression : il sert ensuite à retrouver ses données
-        utilisateur = self.crud.get_user(user_id)
+        utilisateur = self.crud.obtenir_utilisateur(user_id)
         email = utilisateur.get("email") if utilisateur else None
-        supprime = self.crud.delete_user(user_id)
+        supprime = self.crud.supprimer_utilisateur(user_id)
         if supprime:
             self._retirer_des_groupes(user_id)
             if email:
@@ -450,12 +450,12 @@ class UserService(ServiceBase):
         """
         try:
             for nom in ("prompt_db", "image_db", "video_db", "commentaire_db"):
-                self.get_collection(nom).delete_many({"user_email": email})
+                self.obtenir_collection(nom).delete_many({"user_email": email})
             self.mongo.consommation_collection.update_many(
                 {"user_email": email},
                 {"$set": {"user_email": f"supprime-{user_id}@anonyme.invalid"}},
             )
-            self.get_collection("sessions_db").update_many(
+            self.obtenir_collection("sessions_db").update_many(
                 {"formateur_id": str(user_id)}, {"$set": {"formateur_name": "Formateur supprimé"}}
             )
         except Exception:
@@ -471,7 +471,7 @@ class UserService(ServiceBase):
         un id orphelin n'a pas d'effet sur les droits (l'utilisateur n'existe plus).
         """
         try:
-            resultat = self.get_collection("group_db").update_many(
+            resultat = self.obtenir_collection("group_db").update_many(
                 {"membres": str(user_id)}, {"$pull": {"membres": str(user_id)}}
             )
             if resultat.modified_count:
@@ -480,27 +480,27 @@ class UserService(ServiceBase):
             # Volontaire : l'utilisateur est déjà supprimé, on ne remonte pas d'erreur
             logger.exception(f"Impossible de retirer l'utilisateur {user_id} des groupes après suppression")
 
-    def set_user_inactive(self, email: str):
-        self.crud.set_user_inactive(email)
+    def desactiver_utilisateur(self, email: str):
+        self.crud.desactiver_utilisateur(email)
 
     # --- Managed operations (with permission checks) ---
 
-    def _shares_group_with(self, user_id_a: str | None, user_id_b: str | None) -> bool:
+    def _partage_un_groupe_avec(self, user_id_a: str | None, user_id_b: str | None) -> bool:
         """
         Vrai si les deux utilisateurs sont membres d'au moins un même groupe.
 
         Depuis la refonte multi-groupes, l'appartenance à un groupe est portée par
         `group_db.membres[]` (liste d'ID utilisateur), et non plus par un champ
         `group_id` direct sur le document utilisateur (ce champ n'existe plus sur
-        UserBase/UserCreate/UserDisplay). Même pattern que `get_accessible_users`.
+        UserBase/UserCreate/UserDisplay). Même pattern que `obtenir_utilisateurs_accessibles`.
         """
         if not user_id_a or not user_id_b:
             return False
-        group_col = self.get_collection("group_db")
+        group_col = self.obtenir_collection("group_db")
         shared = group_col.find_one({"membres": {"$all": [user_id_a, user_id_b]}})
         return shared is not None
 
-    def _check_management_permission(self, current_user_obj: dict, target: dict, action: str = "manage") -> None:
+    def _verifier_permission_gestion(self, current_user_obj: dict, target: dict, action: str = "manage") -> None:
         """
         Lève une erreur 403 si l'utilisateur courant ne peut pas effectuer l'action sur l'utilisateur cible.
         Effectue des comparaisons sûres au niveau des types : normalise les deux côtés en chaînes avant de comparer les ID.
@@ -538,13 +538,13 @@ class UserService(ServiceBase):
             target_id = target.get("_id")
             if target_id is not None:
                 current_id = current_user_obj.get("_id")
-                if not self._shares_group_with(str(current_id) if current_id else None, str(target_id)):
+                if not self._partage_un_groupe_avec(str(current_id) if current_id else None, str(target_id)):
                     raise HTTPException(status_code=403, detail=f"Ne peut {action} que les utilisateurs de votre groupe")
             return
 
         raise HTTPException(status_code=403, detail=f"Non autorisé à {action} des utilisateurs")
 
-    def activation_extra(self, email: str, token: str | None = None) -> dict:
+    def obtenir_extra_activation(self, email: str, token: str | None = None) -> dict:
         """Champ à ajouter à la réponse API destinée à la personne qui gère l'utilisateur.
 
         Quand l'envoi de mail est désactivé (MAIL_ENABLED), personne ne reçoit le lien d'activation :
@@ -554,37 +554,37 @@ class UserService(ServiceBase):
         `token` : réutilise un token déjà généré (ex. celui envoyé par mail dans la même opération)
         plutôt que d'en émettre un second. Si absent, un nouveau token est généré ici.
         """
-        if is_mail_enabled():
+        if est_mail_active():
             return {}
-        return {"activation_path": build_activation_path(email, token=token)}
+        return {"activation_path": construire_chemin_activation(email, token=token)}
 
-    def send_activation_email(self, email: str) -> dict:
-        """Envoie le mail d'activation (simulé si MAIL_ENABLED est désactivé) et renvoie activation_extra.
+    def envoyer_mail_activation(self, email: str) -> dict:
+        """Envoie le mail d'activation (simulé si MAIL_ENABLED est désactivé) et renvoie obtenir_extra_activation.
 
         Un seul token est généré pour cette opération, réutilisé pour le mail et pour le lien
         éventuellement renvoyé à l'appelant (évite deux tokens valides distincts pour la même activation).
         """
-        token = self._build_activation_token(email)
-        self.send_password_reset_email(email, token=token)
-        return self.activation_extra(email, token=token)
+        token = self._construire_token_activation(email)
+        self.envoyer_mail_reinitialisation_mot_de_passe(email, token=token)
+        return self.obtenir_extra_activation(email, token=token)
 
-    def _build_activation_token(self, email: str) -> str:
+    def _construire_token_activation(self, email: str) -> str:
         return create_session_token(
             email=email,
             session_name="password_reset",
             expires_delta=timedelta(days=1),
         )
 
-    def send_password_reset_email(self, email: str, token: str | None = None) -> bool:
+    def envoyer_mail_reinitialisation_mot_de_passe(self, email: str, token: str | None = None) -> bool:
         """Envoie un email de configuration/réinitialisation du mot de passe via le mailer configuré.
 
         Renvoie True si l'envoi a réussi, False sinon. L'échec est journalisé, jamais levé : il ne doit pas bloquer l'action appelante.
 
-        `token` : réutilise un token déjà généré au lieu d'en émettre un nouveau (voir `send_activation_email`).
+        `token` : réutilise un token déjà généré au lieu d'en émettre un nouveau (voir `envoyer_mail_activation`).
         """
 
         try:
-            session_token = token or self._build_activation_token(email)
+            session_token = token or self._construire_token_activation(email)
             frontend = self.frontend_base.rstrip("/")
             reset_link = f"{frontend}/sign-up?session_token={session_token}"
 
@@ -607,8 +607,8 @@ class UserService(ServiceBase):
             logger.error(f"[UserService] Échec de l'envoi de l'email de réinitialisation à {email} : {e}")
             return False
 
-    def managed_create_user(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
+    def creer_utilisateur_gere(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
         if not current_user_obj:
             raise HTTPException(status_code=404, detail="Utilisateur courant introuvable")
 
@@ -638,39 +638,39 @@ class UserService(ServiceBase):
         else:
             # VALIDATION : vérifie que l'organisme existe réellement en base
             org_crud = OrganismeCRUD()
-            org = org_crud.get_organisme(str(organism_id_obj))
+            org = org_crud.obtenir_organisme(str(organism_id_obj))
             if not org:
                 raise HTTPException(
                     status_code=400,
                     detail=f"L'organisme '{organism_id_obj}' n'existe pas. Impossible de créer un utilisateur avec un organisme invalide."
                 )
 
-        self._check_management_permission(
+        self._verifier_permission_gestion(
             current_user_obj,
             # Pas de _id : le nouvel utilisateur n'existe pas encore, donc pas de
             # vérification de groupe possible/pertinente à la création (cf. docstring
-            # de _check_management_permission) ; la portée organisme suffit.
+            # de _verifier_permission_gestion) ; la portée organisme suffit.
             {"organism_id": organism_id_obj, "roles": target_roles},
             "create",
         )
-        self.check_role_hierarchy(current_user_obj.get("roles", []), target_roles)
+        self.verifier_hierarchie_roles(current_user_obj.get("roles", []), target_roles)
 
-        if self._get_user_or_none(user_data.email):
+        if self._obtenir_utilisateur_ou_aucun(user_data.email):
             raise HTTPException(status_code=400, detail="L'utilisateur existe déjà")
 
-        new_user = self.crud.create_user(user_data)
+        new_user = self.crud.creer_utilisateur(user_data)
         # L'envoi du mail d'activation (si pertinent) est laissé à l'appelant via
-        # send_activation_email, pour qu'un seul token soit généré pour le mail ET le
+        # envoyer_mail_activation, pour qu'un seul token soit généré pour le mail ET le
         # lien éventuellement renvoyé à l'admin (cf. endpoint /management/create).
-        return self._format_user(new_user)
+        return self._formater_utilisateur(new_user)
 
-    def managed_update_user(self, current_user_email: str, user_email: str, user_data: UserUpdate) -> UserDisplay:
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self._get_user_or_none(user_email)
+    def mettre_a_jour_utilisateur_gere(self, current_user_email: str, user_email: str, user_data: UserUpdate) -> UserDisplay:
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
+        target_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-        self._check_management_permission(current_user_obj, target_user, "update")
-        self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+        self._verifier_permission_gestion(current_user_obj, target_user, "update")
+        self.verifier_hierarchie_roles(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
 
         # Synchronise admin_ids dans l'organisme si le rôle Admin/SuperAdmin est retiré
         # (organism_id est immuable sur UserUpdate, donc une réaffectation entre organismes
@@ -683,7 +683,7 @@ class UserService(ServiceBase):
         try:
             if was_admin and not will_be_admin:
                 # Retire de l'ancien organisme s'il était admin (lève ValueError si dernier admin)
-                self.organisme_service.remove_admin_from_org(
+                self.organisme_service.retirer_admin_de_organisme(
                     str(target_user.get("organism_id")), str(target_user["_id"])
                 )
                 logger.info(f"Admin {target_user['_id']} retiré de l'organisme lors du changement de rôle")
@@ -692,29 +692,29 @@ class UserService(ServiceBase):
             logger.warning(f"Échec de la synchronisation admin pendant la mise à jour de {user_email} : {e}")
             raise HTTPException(status_code=409, detail=f"Impossible de mettre à jour l'utilisateur : {e!s}")
 
-        return self.update_user(user_email, user_data)
+        return self.mettre_a_jour_utilisateur(user_email, user_data)
 
-    def managed_set_user_inactive(self, current_user_email: str, email: str) -> dict:
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self._get_user_or_none(email)
+    def desactiver_utilisateur_gere(self, current_user_email: str, email: str) -> dict:
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
+        target_user = self._obtenir_utilisateur_ou_aucun(email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
         if email == current_user_email:
             raise HTTPException(status_code=400, detail="Vous ne pouvez pas désactiver votre propre compte")
-        self._check_management_permission(current_user_obj, target_user, "deactivate")
-        self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
-        self.set_user_inactive(email)
+        self._verifier_permission_gestion(current_user_obj, target_user, "deactivate")
+        self.verifier_hierarchie_roles(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+        self.desactiver_utilisateur(email)
         return {"message": "Utilisateur défini comme inactif"}
 
-    def managed_delete_user(self, current_user_email: str, user_email: str) -> dict:
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self._get_user_or_none(user_email)
+    def supprimer_utilisateur_gere(self, current_user_email: str, user_email: str) -> dict:
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
+        target_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
         if user_email == current_user_email:
             raise HTTPException(status_code=400, detail="Vous ne pouvez pas supprimer votre propre compte")
-        self._check_management_permission(current_user_obj, target_user, "delete")
-        self.check_role_hierarchy(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
+        self._verifier_permission_gestion(current_user_obj, target_user, "delete")
+        self.verifier_hierarchie_roles(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
 
         # Synchronise admin_ids dans l'organisme avant la suppression
         was_admin = "Admin" in target_user.get("roles", []) or "SuperAdmin" in target_user.get("roles", [])
@@ -724,27 +724,27 @@ class UserService(ServiceBase):
             # Admin orphelin : son organisme a été supprimé (ou il n'en a pas). Il n'y a plus rien à
             # synchroniser ni de dernier admin à protéger, et sans ce cas la suppression restait
             # bloquée à vie par un 409 « Organisme introuvable ».
-            org = self.organisme_service.get_organisme(str(org_id)) if org_id else None
+            org = self.organisme_service.obtenir_organisme(str(org_id)) if org_id else None
             if org is None:
                 logger.warning(f"Admin {user_id} sans organisme existant ({org_id}) : suppression sans synchronisation")
             else:
                 try:
                     # Lève ValueError si c'est le dernier admin (évite d'orpheliner l'organisme)
-                    self.organisme_service.remove_admin_from_org(str(org_id), user_id)
+                    self.organisme_service.retirer_admin_de_organisme(str(org_id), user_id)
                     logger.info(f"Admin {user_id} retiré de l'organisme {org_id} avant suppression")
                 except ValueError as e:
                     # Protection du dernier admin → renvoie 409 Conflict
                     logger.warning(f"Impossible de supprimer l'utilisateur admin {user_email} : {e}")
                     raise HTTPException(status_code=409, detail=f"Impossible de supprimer l'utilisateur : {e!s}")
 
-        success = self.delete_user(str(target_user.get("_id")))
+        success = self.supprimer_utilisateur(str(target_user.get("_id")))
         if not success:
             raise HTTPException(status_code=400, detail="Échec de la suppression de l'utilisateur")
         return {"success": True, "message": f"Utilisateur {user_email} supprimé avec succès"}
 
-    def managed_get_user(self, current_user_email: str, user_email: str) -> UserDisplay:
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self._get_user_or_none(user_email)
+    def obtenir_utilisateur_gere(self, current_user_email: str, user_email: str) -> UserDisplay:
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
+        target_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
         if "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -756,24 +756,24 @@ class UserService(ServiceBase):
                 # multi-groupes (membership portée par group_db.membres[]) : comparer
                 # un champ absent des deux côtés valait toujours None == None, donc ce
                 # contrôle ne bloquait plus jamais rien. Fix : vérifie l'appartenance
-                # réelle à un groupe commun (même pattern que get_accessible_users).
+                # réelle à un groupe commun (même pattern que obtenir_utilisateurs_accessibles).
                 if target_user.get("organism_id") != current_user_obj.get("organism_id"):
                     raise HTTPException(status_code=403, detail="Accès refusé")
-                if not self._shares_group_with(
+                if not self._partage_un_groupe_avec(
                     str(current_user_obj.get("_id")) if current_user_obj.get("_id") else None,
                     str(target_user.get("_id")) if target_user.get("_id") else None,
                 ):
                     raise HTTPException(status_code=403, detail="Accès refusé")
             elif user_email != current_user_email:
                 raise HTTPException(status_code=403, detail="Accès refusé")
-        return self._format_user(target_user)
+        return self._formater_utilisateur(target_user)
 
-    def managed_send_password_reset(self, current_user_email: str, user_email: str) -> dict:
-        current_user_obj = self.crud.get_user_by_email(current_user_email)
-        target_user = self._get_user_or_none(user_email)
+    def envoyer_reinitialisation_mot_de_passe_gere(self, current_user_email: str, user_email: str) -> dict:
+        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
+        target_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-        self._check_management_permission(current_user_obj, target_user, "envoyer une réinitialisation de mot de passe à")
+        self._verifier_permission_gestion(current_user_obj, target_user, "envoyer une réinitialisation de mot de passe à")
         # Autorise le mailer en simulation si aucun fournisseur n'est configuré ; il conservera
         # l'email sortant et renverra une réponse de diagnostic.
 
@@ -799,7 +799,7 @@ class UserService(ServiceBase):
             self.mailer.send_email(to=user_email, subject="Réinitialiser votre mot de passe", html=html)
         except Exception as e:  # noqa: BLE001
             logger.error(f"[UserService] Erreur lors de la requête d'envoi de mail pour {user_email} : {e}")
-            if is_mail_enabled():
+            if est_mail_active():
                 # Envoi réel activé : action explicite d'un admin, l'échec reste remonté (500),
                 # quel que soit le type d'erreur du fournisseur (ex. ClientError de botocore).
                 raise HTTPException(status_code=500, detail="Échec de l'envoi de l'email")
@@ -807,7 +807,7 @@ class UserService(ServiceBase):
             # du dry-run (ex. droits sur logs/mail_dry_run) ne doit pas empêcher de renvoyer le lien.
             logger.warning(f"[UserService] Dry-run mail impossible pour {user_email}, lien d'activation renvoyé quand même")
 
-        if not is_mail_enabled():
+        if not est_mail_active():
             # Envoi réel désactivé : l'email a seulement été écrit dans logs/mail_dry_run.
             logger.info(f"[UserService] Envoi de mail désactivé (MAIL_ENABLED) : réinitialisation simulée pour {user_email}")
             return {

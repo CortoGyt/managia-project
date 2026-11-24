@@ -23,12 +23,12 @@ class ConsommationCRUD(BaseCRUD):
         la ligne existante est renvoyée avec cree = False.
         """
         try:
-            return self._insert(document), True
+            return self._inserer(document), True
         except DuplicateKeyError:
             existante = self.db.find_one({"request_id": document["request_id"]})
             return existante, False
 
-    def get_par_request_id(self, request_id: str) -> dict | None:
+    def obtenir_par_request_id(self, request_id: str) -> dict | None:
         """Renvoie la ligne portant cette clé d'idempotence, ou None."""
         return self.db.find_one({"request_id": request_id})
 

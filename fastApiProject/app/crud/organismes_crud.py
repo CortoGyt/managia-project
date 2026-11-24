@@ -15,14 +15,14 @@ class OrganismeCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.organismes_collection
 
-    def _convert_id(self, document: dict) -> dict:
+    def _convertir_id(self, document: dict) -> dict:
         """Convertit le _id MongoDB en string pour JSON."""
         if document is None:
             return None
         document["_id"] = str(document["_id"])
         return document
 
-    def create_organisme(self, org_data: dict) -> dict:
+    def creer_organisme(self, org_data: dict) -> dict:
         document = {
             "nom": org_data["nom"],
             "adresse": org_data["adresse"],
@@ -43,36 +43,36 @@ class OrganismeCRUD(BaseCRUD):
         if "pays" not in document:
             document["pays"] = "FR"
 
-        inserted = self._insert(document)
-        return self._convert_id(inserted)
+        inserted = self._inserer(document)
+        return self._convertir_id(inserted)
 
-    def get_organisme(self, org_id: str) -> dict:
-        org = self._get_by_id(org_id)
-        return self._convert_id(org)
+    def obtenir_organisme(self, org_id: str) -> dict:
+        org = self._obtenir_par_id(org_id)
+        return self._convertir_id(org)
 
-    def list_organismes(self) -> list[dict]:
-        organismes = self._list()
+    def lister_organismes(self) -> list[dict]:
+        organismes = self._lister()
         result = []
         for org in organismes:
-            result.append(self._convert_id(org))
+            result.append(self._convertir_id(org))
         return result
 
     def ajouter_admin(self, org_id: str, admin_id: str) -> dict:
         """Ajoute un administrateur sans réécrire la liste ; le désigne principal s'il n'y en a pas encore."""
-        oid = self._to_object_id(org_id)
+        oid = self._vers_object_id(org_id)
         self.db.update_one({"_id": oid}, {"$addToSet": {"admin_ids": admin_id}})
         self.db.update_one(
             {"_id": oid, "primary_admin_id": {"$in": [None, ""]}},
             {"$set": {"primary_admin_id": admin_id}},
         )
-        return self._convert_id(self._get_by_id(org_id))
+        return self._convertir_id(self._obtenir_par_id(org_id))
 
     def retirer_admin(self, org_id: str, admin_id: str) -> dict | None:
         """Retire un administrateur en une écriture, sauf s'il est le dernier ; renvoie None si le retrait est refusé.
 
         Si c'était l'administrateur principal, le premier administrateur restant le devient.
         """
-        oid = self._to_object_id(org_id)
+        oid = self._vers_object_id(org_id)
         apres = self.db.find_one_and_update(
             {"_id": oid, "admin_ids": admin_id, "admin_ids.1": {"$exists": True}},
             {"$pull": {"admin_ids": admin_id}},
@@ -84,22 +84,22 @@ class OrganismeCRUD(BaseCRUD):
             {"_id": oid, "primary_admin_id": admin_id},
             {"$set": {"primary_admin_id": apres["admin_ids"][0]}},
         )
-        return self._convert_id(self._get_by_id(org_id))
+        return self._convertir_id(self._obtenir_par_id(org_id))
 
     def org_code_existe(self, org_code: str, exclure_id: str | None = None) -> bool:
         """Indique si un autre organisme porte déjà cet org_code (comparaison exacte, comme l'index unique)."""
         requete = {"org_code": org_code}
         if exclure_id is not None:
-            requete["_id"] = {"$ne": self._to_object_id(exclure_id)}
+            requete["_id"] = {"$ne": self._vers_object_id(exclure_id)}
         return self.db.find_one(requete, {"_id": 1}) is not None
 
-    def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict:
+    def mettre_a_jour_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict:
         fields = {}
         for key, value in update_data.model_dump().items():
             if value is not None:
                 fields[key] = value
-        updated = self._update(org_id, fields)
-        return self._convert_id(updated)
+        updated = self._mettre_a_jour(org_id, fields)
+        return self._convertir_id(updated)
 
     def compter_dependances(self, org_id: str) -> dict:
         """Compte ce qui est encore rattaché à un organisme : utilisateurs, groupes et sessions.
@@ -122,5 +122,5 @@ class OrganismeCRUD(BaseCRUD):
         sessions = self.mongo_access.sessions_collection.count_documents({"organization_id": {"$in": identifiants}})
         return {"utilisateurs": utilisateurs, "groupes": groupes, "sessions": sessions}
 
-    def delete_organisme(self, org_id: str) -> DeleteResult:
+    def supprimer_organisme(self, org_id: str) -> DeleteResult:
         return self.db.delete_one({"_id": bson.ObjectId(org_id)})

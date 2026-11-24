@@ -17,7 +17,7 @@ class ImageCRUD(BaseCRUD):
         self.db = self.mongo_access.image_collection
 
     @staticmethod
-    def is_image_valid(created_at: datetime) -> bool:
+    def est_image_valide(created_at: datetime) -> bool:
         now = datetime.now(timezone.utc)
         if isinstance(created_at, str):
             created_at = datetime.fromisoformat(created_at)
@@ -25,23 +25,23 @@ class ImageCRUD(BaseCRUD):
             created_at = created_at.replace(tzinfo=timezone.utc)
         return (now - created_at) <= timedelta(hours=1)
 
-    def insert_image_document(self, image_document: dict):
+    def inserer_document_image(self, image_document: dict):
         res = self.db.insert_one(image_document)
         image_document["_id"] = res.inserted_id
         return image_document
 
-    async def get_images_by_user(self, email: str) -> list[dict[str, Any]]:
+    async def obtenir_images_par_utilisateur(self, email: str) -> list[dict[str, Any]]:
         try:
             cursor = self.db.find({"user_email": email}).sort("created_at", -1)
-            return self._serialize_list(list(cursor))
+            return self._serialiser_liste(list(cursor))
         except PyMongoError as e:
             logger.error(f"Erreur lors de la récupération des images de l'utilisateur : {type(e).__name__}: {e}")
             return []
 
-    def get_image_by_id(self, image_id: str) -> dict | None:
-        return self._serialize(self._get_by_id(image_id))
+    def obtenir_image_par_id(self, image_id: str) -> dict | None:
+        return self._serialiser(self._obtenir_par_id(image_id))
 
-    async def delete_image_by_id(self, image_id: str) -> dict:
+    async def supprimer_image_par_id(self, image_id: str) -> dict:
         try:
             result = self.db.delete_one({"_id": ObjectId(image_id)})
             if result.deleted_count == 1:

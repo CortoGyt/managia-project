@@ -27,7 +27,7 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created_admin = users_crud.create_user(admin_user)
+        created_admin = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created_admin["_id"])
         doc_tracker.track("utilisateurs", admin_id)
 
@@ -39,7 +39,7 @@ class TestServiceDAssignationDAdmin:
             "contact": "admin@testorg.com",
             "org_code": "TESTORG",
         }
-        created_org = organisme_service.create_organisme(org_data)
+        created_org = organisme_service.creer_organisme(org_data)
         org_id = created_org["_id"]
         doc_tracker.track("organismes", org_id)
 
@@ -54,7 +54,7 @@ class TestServiceDAssignationDAdmin:
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
 
-        result = organisme_service._link_existing_admin(org_id, admin_id)
+        result = organisme_service._lier_admin_existant(org_id, admin_id)
 
         assert result["admin_ids"] == [admin_id]
         assert result["primary_admin_id"] == admin_id
@@ -65,7 +65,7 @@ class TestServiceDAssignationDAdmin:
         fake_admin_id = str(ObjectId())
 
         with pytest.raises(ValueError, match="Administrateur introuvable"):
-            organisme_service._link_existing_admin(org_id, fake_admin_id)
+            organisme_service._lier_admin_existant(org_id, fake_admin_id)
 
     def test_lier_un_utilisateur_sans_role_admin_echoue(self, setup_data, doc_tracker):
         """Test que la liaison d'un utilisateur sans rôle Admin échoue."""
@@ -81,12 +81,12 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="User",
         )
-        created_user = users_crud.create_user(user)
+        created_user = users_crud.creer_utilisateur(user)
         non_admin_id = str(created_user["_id"])
         doc_tracker.track("utilisateurs", non_admin_id)
 
         with pytest.raises(ValueError, match="n'a pas le rôle Admin ou SuperAdmin"):
-            organisme_service._link_existing_admin(org_id, non_admin_id)
+            organisme_service._lier_admin_existant(org_id, non_admin_id)
 
     def test_creer_un_nouvel_admin_et_le_lier_a_l_organisme(self, setup_data, doc_tracker):
         """Test de création d'un nouvel admin et de sa liaison à l'organisme."""
@@ -100,7 +100,7 @@ class TestServiceDAssignationDAdmin:
             nom="Leblanc",
         )
 
-        result = organisme_service._create_and_link_new_admin(org_id, admin_data)
+        result = organisme_service._creer_et_lier_nouvel_admin(org_id, admin_data)
 
         assert len(result["admin_ids"]) == 1
         assert result["primary_admin_id"] in result["admin_ids"]
@@ -123,12 +123,12 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created_second = users_crud.create_user(second_admin)
+        created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
         doc_tracker.track("utilisateurs", second_admin_id)
 
-        organisme_service._link_existing_admin(org_id, first_admin_id)
-        result = organisme_service._link_existing_admin(org_id, second_admin_id)
+        organisme_service._lier_admin_existant(org_id, first_admin_id)
+        result = organisme_service._lier_admin_existant(org_id, second_admin_id)
 
         assert len(result["admin_ids"]) == 2
         assert first_admin_id in result["admin_ids"]
@@ -140,8 +140,8 @@ class TestServiceDAssignationDAdmin:
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
 
-        organisme_service._link_existing_admin(org_id, admin_id)
-        result = organisme_service._link_existing_admin(org_id, admin_id)
+        organisme_service._lier_admin_existant(org_id, admin_id)
+        result = organisme_service._lier_admin_existant(org_id, admin_id)
 
         assert result["admin_ids"].count(admin_id) == 1
 
@@ -160,14 +160,14 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created_second = users_crud.create_user(second_admin)
+        created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
         doc_tracker.track("utilisateurs", second_admin_id)
 
-        organisme_service._link_existing_admin(org_id, first_admin_id)
-        organisme_service._link_existing_admin(org_id, second_admin_id)
+        organisme_service._lier_admin_existant(org_id, first_admin_id)
+        organisme_service._lier_admin_existant(org_id, second_admin_id)
 
-        result = organisme_service.remove_admin_from_org(org_id, first_admin_id)
+        result = organisme_service.retirer_admin_de_organisme(org_id, first_admin_id)
 
         assert first_admin_id not in result["admin_ids"]
         assert second_admin_id in result["admin_ids"]
@@ -178,10 +178,10 @@ class TestServiceDAssignationDAdmin:
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
 
-        organisme_service._link_existing_admin(org_id, admin_id)
+        organisme_service._lier_admin_existant(org_id, admin_id)
 
         with pytest.raises(ValueError, match="Impossible de retirer le dernier administrateur"):
-            organisme_service.remove_admin_from_org(org_id, admin_id)
+            organisme_service.retirer_admin_de_organisme(org_id, admin_id)
 
     def test_transferer_le_role_d_admin_principal(self, setup_data, doc_tracker):
         """Test de transfert du rôle d'admin principal."""
@@ -198,14 +198,14 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created_second = users_crud.create_user(second_admin)
+        created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
         doc_tracker.track("utilisateurs", second_admin_id)
 
-        organisme_service._link_existing_admin(org_id, first_admin_id)
-        organisme_service._link_existing_admin(org_id, second_admin_id)
+        organisme_service._lier_admin_existant(org_id, first_admin_id)
+        organisme_service._lier_admin_existant(org_id, second_admin_id)
 
-        result = organisme_service.transfer_primary_admin(org_id, second_admin_id)
+        result = organisme_service.transferer_admin_principal(org_id, second_admin_id)
 
         assert result["primary_admin_id"] == second_admin_id
 
@@ -214,11 +214,11 @@ class TestServiceDAssignationDAdmin:
         org_id = setup_data["org_id"]
         admin_id = setup_data["admin_id"]
 
-        organisme_service._link_existing_admin(org_id, admin_id)
+        organisme_service._lier_admin_existant(org_id, admin_id)
 
         fake_admin_id = str(ObjectId())
         with pytest.raises(ValueError, match="n'est pas lié à l'organisme"):
-            organisme_service.transfer_primary_admin(org_id, fake_admin_id)
+            organisme_service.transferer_admin_principal(org_id, fake_admin_id)
 
     def test_lire_les_admins_d_un_organisme(self, setup_data, doc_tracker):
         """Test de récupération de tous les admins d'un organisme."""
@@ -235,14 +235,14 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created_second = users_crud.create_user(second_admin)
+        created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
         doc_tracker.track("utilisateurs", second_admin_id)
 
-        organisme_service._link_existing_admin(org_id, first_admin_id)
-        organisme_service._link_existing_admin(org_id, second_admin_id)
+        organisme_service._lier_admin_existant(org_id, first_admin_id)
+        organisme_service._lier_admin_existant(org_id, second_admin_id)
 
-        admins = organisme_service.get_org_admins(org_id)
+        admins = organisme_service.obtenir_admins_organisme(org_id)
 
         assert len(admins) == 2
         primary_admins = []
@@ -265,7 +265,7 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="Admin",
         )
-        created_admin = users_crud.create_user(admin_user)
+        created_admin = users_crud.creer_utilisateur(admin_user)
         doc_tracker.track("utilisateurs", str(created_admin["_id"]))
 
         forme_user = UserCreate(
@@ -277,10 +277,10 @@ class TestServiceDAssignationDAdmin:
             nom="Test",
             prenom="User",
         )
-        created_forme = users_crud.create_user(forme_user)
+        created_forme = users_crud.creer_utilisateur(forme_user)
         doc_tracker.track("utilisateurs", str(created_forme["_id"]))
 
-        eligible = organisme_service.list_eligible_admins()
+        eligible = organisme_service.lister_admins_eligibles()
 
         assert len(eligible) >= 1
         eligible_emails = []

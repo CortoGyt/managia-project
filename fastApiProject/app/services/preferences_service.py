@@ -23,7 +23,7 @@ class PreferencesService(ServiceBase):
         self.crud = preferences_crud
         self.cache = cache
 
-    async def get_org_preferences(self, org_id: str) -> dict:
+    async def obtenir_preferences_organisme(self, org_id: str) -> dict:
         """
         Récupère la préférence de modèles autorisés de l'organisme.
 
@@ -35,7 +35,7 @@ class PreferencesService(ServiceBase):
                  Renvoie les valeurs par défaut si aucune préférence n'existe
         """
         try:
-            pref = self.crud.get_preference(org_id)
+            pref = self.crud.obtenir_preference(org_id)
             if pref:
                 return {
                     "organism_id": pref["organism_id"],
@@ -61,7 +61,7 @@ class PreferencesService(ServiceBase):
             logger.error(f"Erreur lors de la récupération des préférences pour l'organisme {org_id} : {e}")
             raise
 
-    async def update_org_preferences(self, org_id: str, allowed_models: list[str]) -> dict:
+    async def mettre_a_jour_preferences_organisme(self, org_id: str, allowed_models: list[str]) -> dict:
         """
         Met à jour les modèles autorisés pour un organisme.
 
@@ -78,7 +78,7 @@ class PreferencesService(ServiceBase):
         try:
             all_valid_models = set()
             modeles_inactifs = set()
-            for model in self.get_collection("models_config_db").find({}, {"model_id": 1, "is_active": 1}):
+            for model in self.obtenir_collection("models_config_db").find({}, {"model_id": 1, "is_active": 1}):
                 if not model.get("model_id"):
                     continue
                 all_valid_models.add(model["model_id"])
@@ -90,13 +90,13 @@ class PreferencesService(ServiceBase):
                 raise ValueError(f"Modèles invalides : {invalid_models}")
 
             # Un modèle désactivé ne peut pas être ajouté ; ceux déjà autorisés restent acceptés (sinon l'enregistrement serait bloqué)
-            preference_actuelle = self.crud.get_preference(org_id)
+            preference_actuelle = self.crud.obtenir_preference(org_id)
             deja_autorises = set(preference_actuelle["allowed_models"]) if preference_actuelle else set()
             nouveaux_inactifs = (set(allowed_models) & modeles_inactifs) - deja_autorises
             if nouveaux_inactifs:
                 raise ValueError(f"Modèles désactivés : {nouveaux_inactifs}")
 
-            result = self.crud.create_or_update_preference(org_id, allowed_models)
+            result = self.crud.creer_ou_mettre_a_jour_preference(org_id, allowed_models)
 
             self.cache.invalider(org_id)
 
@@ -110,7 +110,7 @@ class PreferencesService(ServiceBase):
             logger.error(f"Erreur lors de la mise à jour des préférences pour l'organisme {org_id} : {e}")
             raise
 
-    async def create_default_preferences(self, org_id: str) -> dict:
+    async def creer_preferences_par_defaut(self, org_id: str) -> dict:
         """
         Crée le document de préférence par défaut pour un nouvel organisme.
         Définit allowed_models sur tous les modèles disponibles depuis la configuration.
@@ -130,7 +130,7 @@ class PreferencesService(ServiceBase):
                 default_models.extend(model_list)
 
             # Crée en base
-            result = self.crud.create_or_update_preference(org_id, default_models)
+            result = self.crud.creer_ou_mettre_a_jour_preference(org_id, default_models)
 
             # Définit en cache
             self.cache.definir_modeles_autorises(org_id, default_models)
@@ -146,7 +146,7 @@ class PreferencesService(ServiceBase):
             logger.error(f"Erreur lors de la création des préférences par défaut pour l'organisme {org_id} : {e}")
             raise
 
-    async def delete_org_preferences(self, org_id: str) -> bool:
+    async def supprimer_preferences_organisme(self, org_id: str) -> bool:
         """
         Supprime le document de préférence d'un organisme.
 
@@ -157,7 +157,7 @@ class PreferencesService(ServiceBase):
             bool: True si un document a été supprimé, False sinon
         """
         try:
-            deleted = self.crud.delete_preference(org_id)
+            deleted = self.crud.supprimer_preference(org_id)
             self.cache.invalider(org_id)
             if deleted:
                 logger.info(f"Préférences supprimées pour l'organisme {org_id}")

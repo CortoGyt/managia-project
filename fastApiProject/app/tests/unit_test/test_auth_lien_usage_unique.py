@@ -37,7 +37,7 @@ def _lien(hash_au_moment_de_l_envoi):
 
 def _service(collection):
     svc = AuthService.__new__(AuthService)
-    svc.get_collection = lambda nom: collection
+    svc.obtenir_collection = lambda nom: collection
     return svc
 
 
@@ -46,10 +46,10 @@ def test_le_lien_active_le_compte_puis_ne_sert_plus():
     svc = _service(collection)
     lien = _lien("PENDING")  # pragma: allowlist secret
 
-    assert svc.finalize_signup(lien, MOT_DE_PASSE) == {"message": "Compte configuré avec succès."}
+    assert svc.finaliser_inscription(lien, MOT_DE_PASSE) == {"message": "Compte configuré avec succès."}
 
     with pytest.raises(HTTPException) as erreur:
-        svc.finalize_signup(lien, "Autre3Passe!")
+        svc.finaliser_inscription(lien, "Autre3Passe!")
     assert erreur.value.status_code == 400
 
 
@@ -58,7 +58,7 @@ def test_un_lien_envoye_avant_un_changement_de_mot_de_passe_est_refuse():
     lien_ancien = _lien("hash-precedent")
 
     with pytest.raises(HTTPException) as erreur:
-        _service(collection).finalize_signup(lien_ancien, MOT_DE_PASSE)
+        _service(collection).finaliser_inscription(lien_ancien, MOT_DE_PASSE)
 
     assert erreur.value.status_code == 400
     assert collection.utilisateur["hashed_password"] == "hash-actuel"  # pragma: allowlist secret

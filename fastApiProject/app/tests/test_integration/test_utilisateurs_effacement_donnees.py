@@ -30,7 +30,7 @@ def _donnees_de(mongo_access, doc_tracker, utilisateur):
     return {"consommation": ligne.inserted_id, "session": session.inserted_id}
 
 
-def _supprimer(client, headers_superadmin, utilisateur):
+def _supprimer_utilisateur_via_api(client, headers_superadmin, utilisateur):
     reponse = client.delete(f"/users/management/delete/{utilisateur['email']}", headers=headers_superadmin)
     assert reponse.status_code == 200, reponse.text
 
@@ -42,7 +42,7 @@ class TestEffacementDonneesUtilisateurSupprime:
         supprime = db_user_factory()
         _donnees_de(mongo_access, doc_tracker, supprime)
 
-        _supprimer(client, headers_superadmin, supprime)
+        _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
         assert mongo_access.utilisateurs_collection.find_one({"_id": supprime["_id"]}) is None
         for nom_collection, _ in COLLECTIONS_EFFACEES:
@@ -55,7 +55,7 @@ class TestEffacementDonneesUtilisateurSupprime:
         supprime = db_user_factory()
         identifiants = _donnees_de(mongo_access, doc_tracker, supprime)
 
-        _supprimer(client, headers_superadmin, supprime)
+        _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
         ligne = mongo_access.consommation_collection.find_one({"_id": identifiants["consommation"]})
         assert ligne is not None
@@ -69,7 +69,7 @@ class TestEffacementDonneesUtilisateurSupprime:
         supprime = db_user_factory(roles=["Formateur"])
         identifiants = _donnees_de(mongo_access, doc_tracker, supprime)
 
-        _supprimer(client, headers_superadmin, supprime)
+        _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
         session = mongo_access.sessions_collection.find_one({"_id": identifiants["session"]})
         assert session is not None
@@ -84,7 +84,7 @@ class TestEffacementDonneesUtilisateurSupprime:
             organism_id=org_id_str, membres=[str(supprime["_id"]), str(conserve["_id"])]
         )
 
-        _supprimer(client, headers_superadmin, supprime)
+        _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
         groupe_apres = mongo_access.groupe_collection.find_one({"_id": groupe["_id"]})
         assert groupe_apres["membres"] == [str(conserve["_id"])]
@@ -97,7 +97,7 @@ class TestEffacementDonneesUtilisateurSupprime:
         _donnees_de(mongo_access, doc_tracker, supprime)
         identifiants_temoin = _donnees_de(mongo_access, doc_tracker, temoin)
 
-        _supprimer(client, headers_superadmin, supprime)
+        _supprimer_utilisateur_via_api(client, headers_superadmin, supprime)
 
         for nom_collection, _ in COLLECTIONS_EFFACEES:
             restes = getattr(mongo_access, nom_collection).count_documents({"user_email": temoin["email"]})

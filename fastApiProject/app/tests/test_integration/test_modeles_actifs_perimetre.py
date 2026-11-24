@@ -10,7 +10,7 @@ normalement.
 
 Correctif : pour un rôle autre que SuperAdmin/Admin, les deux routes filtrent
 maintenant le résultat sur les model_id listés dans les préférences de l'organisme de
-l'appelant (app.crud.preferences_crud.get_allowed_models_for_org_sync), au lieu de
+l'appelant (app.crud.preferences_crud.obtenir_modeles_autorises_organisme_sync), au lieu de
 renvoyer le catalogue complet ou de refuser l'accès (refuser aurait cassé
 reactapp/src/hooks/fetchModelHistory.tsx, appelé par tous les rôles). Admin/SuperAdmin
 continuent de voir le catalogue complet (nécessaire pour l'allocation de modèles aux
@@ -38,7 +38,7 @@ class TestPerimetreDesModelesActifs:
         self, client, db_user_factory, db_organisme_factory
     ):
         org = db_organisme_factory(org_code="MODELSCOPE1")
-        preferences_crud.create_or_update_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
+        preferences_crud.creer_ou_mettre_a_jour_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
         try:
             formateur = db_user_factory(roles=["Formateur"], organism_id=org["_id"])
             headers = _en_tetes(formateur["email"])
@@ -61,13 +61,13 @@ class TestPerimetreDesModelesActifs:
                 "aucun modèle image n'est autorisé pour cet organisme"
             )
         finally:
-            preferences_crud.delete_preference(org["_id"])
+            preferences_crud.supprimer_preference(org["_id"])
 
     def test_superadmin_voit_le_catalogue_complet_malgre_la_restriction_de_son_organisme(
         self, client, db_user_factory, db_organisme_factory
     ):
         org = db_organisme_factory(org_code="MODELSCOPE2")
-        preferences_crud.create_or_update_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
+        preferences_crud.creer_ou_mettre_a_jour_preference(org["_id"], [MODELE_TEXTE_AUTORISE])
         try:
             superadmin = db_user_factory(roles=["SuperAdmin"], organism_id=org["_id"])
             headers = _en_tetes(superadmin["email"])
@@ -81,4 +81,4 @@ class TestPerimetreDesModelesActifs:
             )
             assert MODELE_IMAGE_NON_AUTORISE in model_ids
         finally:
-            preferences_crud.delete_preference(org["_id"])
+            preferences_crud.supprimer_preference(org["_id"])

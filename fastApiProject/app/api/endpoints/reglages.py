@@ -31,7 +31,7 @@ def _tracer(action, utilisateur, cible=None, org_id=None, details=None, erreur=N
 @router.get("")
 async def lire_reglages_globaux(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
     """Réglages globaux de consommation (taux USD vers EUR, marge, plafonds par défaut)."""
-    return service.get_globaux()
+    return service.obtenir_globaux()
 
 
 @router.put("")
@@ -42,7 +42,7 @@ async def modifier_reglages_globaux(
     """Modifie les réglages globaux. Seuls les champs envoyés changent."""
     valeurs = modification.model_dump(exclude_none=True)
     try:
-        resultat = service.update_globaux(modification, utilisateur.email)
+        resultat = service.mettre_a_jour_globaux(modification, utilisateur.email)
     except Exception as e:
         _tracer(AuditAction.SETTINGS_UPDATE, utilisateur, "globaux", details=valeurs, erreur=e)
         raise
@@ -53,7 +53,7 @@ async def modifier_reglages_globaux(
 @router.get("/facturation")
 async def lire_reglage_facturation(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
     """Organisme qui émet les factures de consommation (emetteur_id nul tant qu'il n'est pas défini)."""
-    return facturation.get_emetteur()
+    return facturation.obtenir_emetteur()
 
 
 @router.put("/facturation")
@@ -79,8 +79,8 @@ async def lire_reglages_organisme(
     """Surcharges de l'organisme et valeurs réellement appliquées. Un Admin ne lit que son organisme."""
     ensure_org_access(org_id, utilisateur)
     return {
-        "surcharges": service.get_surcharges(org_id),
-        "effectifs": service.get_effectifs(org_id),
+        "surcharges": service.obtenir_surcharges(org_id),
+        "effectifs": service.obtenir_effectifs(org_id),
     }
 
 
@@ -93,14 +93,14 @@ async def modifier_reglages_organisme(
     """Modifie les surcharges d'un organisme (champ à null = retour à la valeur globale)."""
     valeurs = modification.model_dump(exclude_unset=True)
     try:
-        service.update_surcharges(org_id, modification, utilisateur.email)
+        service.mettre_a_jour_surcharges(org_id, modification, utilisateur.email)
     except Exception as e:
         _tracer(AuditAction.SETTINGS_ORG_UPDATE, utilisateur, org_id, org_id, valeurs, erreur=e)
         raise
     _tracer(AuditAction.SETTINGS_ORG_UPDATE, utilisateur, org_id, org_id, valeurs)
     return {
-        "surcharges": service.get_surcharges(org_id),
-        "effectifs": service.get_effectifs(org_id),
+        "surcharges": service.obtenir_surcharges(org_id),
+        "effectifs": service.obtenir_effectifs(org_id),
     }
 
 
@@ -108,13 +108,13 @@ async def modifier_reglages_organisme(
 async def apercu_consommation_organismes(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
     """Situation du mois de chaque organisme : consommation, plafond, réglages appliqués et surcharges."""
     apercu = []
-    for organisme in organismes.list_organismes():
+    for organisme in organismes.lister_organismes():
         org_id = str(organisme["_id"])
         apercu.append(
             {
                 "organism_id": org_id,
                 "nom": organisme.get("nom", ""),
-                "surcharges": service.get_surcharges(org_id),
+                "surcharges": service.obtenir_surcharges(org_id),
                 **budget.situation_organisme(org_id),
             }
         )
@@ -130,4 +130,4 @@ async def lire_consommation_organisme(
     ensure_org_access(org_id, utilisateur)
     if not service.crud.organisme_existe(org_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisme introuvable")
-    return {"surcharges": service.get_surcharges(org_id), **budget.situation_organisme(org_id)}
+    return {"surcharges": service.obtenir_surcharges(org_id), **budget.situation_organisme(org_id)}

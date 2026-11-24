@@ -27,22 +27,22 @@ class ModelsConfigService(ServiceBase):
         self.crud = ModelCRUD()
         self.mongo_access = MongoAccess()
 
-    def get_all_models(self) -> list[dict]:
+    def obtenir_tous_les_modeles(self) -> list[dict]:
         """
         Récupère tous les modèles (actifs et inactifs) avec leur état actuel.
         Groupés et formatés pour l’interface utilisateur.
         """
         try:
-            models = self.crud.list_all_models()
+            models = self.crud.lister_tous_les_modeles()
             result = []
             for m in models:
-                result.append(self._format_model(m))
+                result.append(self._formater_modele(m))
             return result
         except PyMongoError as e:
             logger.error(f"Erreur lors de la récupération de tous les modèles : {e!s}")
             raise AppException(
                 message="Échec de la récupération des modèles",
-                log_details=f"Erreur dans get_all_models : {e!s}"
+                log_details=f"Erreur dans obtenir_tous_les_modeles : {e!s}"
             )
         except Exception as e:  # noqa: BLE001
             # INTENTIONNEL : solution de repli pour les erreurs que PyMongoError ne couvre pas (AttributeError,
@@ -50,10 +50,10 @@ class ModelsConfigService(ServiceBase):
             logger.error(f"Erreur inattendue lors de la récupération de tous les modèles : {e!s}")
             raise AppException(
                 message="Échec de la récupération des modèles",
-                log_details=f"Erreur inattendue dans get_all_models : {e!s}"
+                log_details=f"Erreur inattendue dans obtenir_tous_les_modeles : {e!s}"
             )
 
-    def toggle_model(
+    def basculer_modele(
         self,
         model_id: str,
         is_active: bool,
@@ -80,7 +80,7 @@ class ModelsConfigService(ServiceBase):
             AppException : Si la mise à jour en base échoue
         """
         # Vérifie que le modèle existe
-        model = self.crud.get_model_by_id(model_id)
+        model = self.crud.obtenir_modele_par_id(model_id)
         if not model:
             logger.warning(f"Modèle introuvable : {model_id}")
             raise ValidationException(
@@ -90,7 +90,7 @@ class ModelsConfigService(ServiceBase):
 
         # Si désactivation, vérifier les sessions actives utilisant ce modèle
         if not is_active:
-            active_sessions = self._find_sessions_using_model(model_id)
+            active_sessions = self._trouver_sessions_utilisant_modele(model_id)
             if active_sessions:
                 session_ids = []
                 for s in active_sessions[:3]:
@@ -106,7 +106,7 @@ class ModelsConfigService(ServiceBase):
 
         # Met à jour en base
         try:
-            success = self.crud.update_model_active_state(
+            success = self.crud.mettre_a_jour_etat_actif_modele(
                 model_id,
                 is_active,
                 disabled_reason=disabled_reason if not is_active else None,
@@ -126,10 +126,10 @@ class ModelsConfigService(ServiceBase):
             )
 
         # Retourner le modèle mis à jour
-        updated_model = self.crud.get_model_by_id(model_id)
-        return self._format_model(updated_model)
+        updated_model = self.crud.obtenir_modele_par_id(model_id)
+        return self._formater_modele(updated_model)
 
-    def _format_model(self, model: dict) -> dict:
+    def _formater_modele(self, model: dict) -> dict:
         """Formater le document du modèle MongoDB pour la réponse de l'API"""
         return {
             "model_id": model.get("model_id"),
@@ -144,7 +144,7 @@ class ModelsConfigService(ServiceBase):
             "disabled_at": model.get("disabled_at"),
         }
 
-    def _find_sessions_using_model(self, model_id: str) -> list[dict]:
+    def _trouver_sessions_utilisant_modele(self, model_id: str) -> list[dict]:
         """
         Trouver toutes les sessions actives/futures qui ont alloué ce modèle.
 

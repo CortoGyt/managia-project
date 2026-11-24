@@ -98,7 +98,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             try:
                 # 3. Vérifie que l'organisme existe
                 organisms_crud = OrganismeCRUD()
-                org = organisms_crud.get_organisme(org_id)
+                org = organisms_crud.obtenir_organisme(org_id)
                 if not org:
                     logger.error(f"[ERREUR] Organisme introuvable : {org_id}")
                     return JSONResponse(
@@ -107,7 +107,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
                     )
 
                 # 4. Récupère les modèles autorisés (cache → base de données → valeurs par défaut)
-                allowed_models = await preferences_crud.get_allowed_models_for_org(org_id)
+                allowed_models = await preferences_crud.obtenir_modeles_autorises_organisme(org_id)
                 logger.debug(f"[OK] allowed_models chargés pour {org_id} : {allowed_models}")
 
                 # 5. Ajoute au contexte de la requête
@@ -167,7 +167,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         try:
             # Pour le SuperAdmin, interroge la base via le singleton ModelCRUD pour TOUS les modèles actifs (pas limité à la configuration)
             model_crud = request.app.state.model_crud
-            models = model_crud.list_models()
+            models = model_crud.lister_modeles()
             all_models = []
             for m in models:
                 if m.get("model_id"):
@@ -198,7 +198,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             email = self._extract_user_email_from_jwt(request)
             if email:
                 user_crud = UserCRUD()
-                user = user_crud.get_user_by_email(email=email)
+                user = user_crud.obtenir_utilisateur_par_email(email=email)
                 if user and user.get("organism_id"):
                     org_id = str(user.get("organism_id"))
                     logger.debug(f"  - org_id depuis user.organism_id du JWT : {org_id}")

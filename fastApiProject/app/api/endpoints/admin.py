@@ -26,7 +26,7 @@ def get_admin_service() -> AdminService:
 
 
 @router.get("/models-config", response_model=list[dict])
-async def get_models_config(
+async def obtenir_config_modeles(
     current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
     admin_service: AdminService = Depends(get_admin_service)
 ):
@@ -44,7 +44,7 @@ async def get_models_config(
     - is_active : état actuel
     """
     try:
-        models = admin_service.get_models_config()
+        models = admin_service.obtenir_config_modeles()
         return models
     except AppException as e:
         logger.error(f"Erreur lors de la récupération de la configuration des modèles : {e.log_details}")
@@ -56,7 +56,7 @@ async def get_models_config(
 
 
 @router.post("/models-config/toggle", response_model=dict)
-async def toggle_model(
+async def basculer_modele(
     payload: ModelToggleRequest,
     current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
     admin_service: AdminService = Depends(get_admin_service)
@@ -80,7 +80,7 @@ async def toggle_model(
     disabled_reason = payload.disabled_reason
 
     try:
-        result = admin_service.toggle_model(
+        result = admin_service.basculer_modele(
             model_id=model_id,
             is_active=is_active,
             user_email=current_user.email,
@@ -108,7 +108,7 @@ async def toggle_model(
         )
         logger.warning(audit_msg)
 
-        logger.warning(f"Erreur de validation dans toggle_model : {e.log_details}")
+        logger.warning(f"Erreur de validation dans basculer_modele : {e.log_details}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=e.message

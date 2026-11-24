@@ -33,7 +33,7 @@ def _utilisateur(roles, organism_id=ORG_A):
 def _service(groupes, sessions=()):
     svc = UserService.__new__(UserService)
     collections = {"group_db": FausseCollectionGroupes(groupes), "sessions_db": FausseCollectionSessions(sessions)}
-    svc.get_collection = collections.__getitem__
+    svc.obtenir_collection = collections.__getitem__
     return svc
 
 

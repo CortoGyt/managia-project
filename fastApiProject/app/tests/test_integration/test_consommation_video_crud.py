@@ -60,7 +60,7 @@ class TestFinaliser:
 
         assert crud.finaliser(ligne["request_id"], 420_000, StatutCout.FOURNI) is True
 
-        relue = crud.get_par_request_id(ligne["request_id"])
+        relue = crud.obtenir_par_request_id(ligne["request_id"])
         assert relue["statut"] == "finalisee"
         assert relue["cost_usd_micros"] == 420_000
         assert relue["cout_statut"] == "fourni"
@@ -70,12 +70,12 @@ class TestFinaliser:
         ligne = ajouter(reservation(identifiant()))
         assert crud.finaliser(ligne["request_id"], 420_000, StatutCout.FOURNI) is True
         assert crud.finaliser(ligne["request_id"], 999_000, StatutCout.FOURNI) is False
-        assert crud.get_par_request_id(ligne["request_id"])["cost_usd_micros"] == 420_000
+        assert crud.obtenir_par_request_id(ligne["request_id"])["cost_usd_micros"] == 420_000
 
     def test_cout_manquant_enregistre_sans_montant(self, crud, ajouter):
         ligne = ajouter(reservation(identifiant()))
         crud.finaliser(ligne["request_id"], None, StatutCout.MANQUANT)
-        relue = crud.get_par_request_id(ligne["request_id"])
+        relue = crud.obtenir_par_request_id(ligne["request_id"])
         assert relue["cost_usd_micros"] is None
         assert relue["cout_statut"] == "manquant"
 
@@ -104,7 +104,7 @@ class TestLiberer:
 
         assert crud.liberer(ligne["request_id"]) is True
 
-        relue = crud.get_par_request_id(ligne["request_id"])
+        relue = crud.obtenir_par_request_id(ligne["request_id"])
         assert relue["statut"] == "liberee"
         assert relue["liberee_at"] is not None
         totaux = crud.totaux_organisme(org, DEBUT, FIN)
@@ -114,7 +114,7 @@ class TestLiberer:
         ligne = ajouter(reservation(identifiant()))
         crud.finaliser(ligne["request_id"], 420_000, StatutCout.FOURNI)
         assert crud.liberer(ligne["request_id"]) is False
-        assert crud.get_par_request_id(ligne["request_id"])["statut"] == "finalisee"
+        assert crud.obtenir_par_request_id(ligne["request_id"])["statut"] == "finalisee"
 
     def test_une_ligne_liberee_ne_peut_plus_etre_finalisee(self, crud, ajouter):
         ligne = ajouter(reservation(identifiant()))

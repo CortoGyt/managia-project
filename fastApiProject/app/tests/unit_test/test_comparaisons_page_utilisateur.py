@@ -53,7 +53,7 @@ DOCUMENTS = [
 
 
 def test_crud_ne_renvoie_que_les_comparaisons_de_l_utilisateur():
-    resultat = _crud_avec(DOCUMENTS).get_comparisons_by_page(
+    resultat = _crud_avec(DOCUMENTS).obtenir_comparaisons_par_page(
         "alice@test.com", "conversation"
     )
     assert [d["_id"] for d in resultat] == ["1"]
@@ -61,7 +61,7 @@ def test_crud_ne_renvoie_que_les_comparaisons_de_l_utilisateur():
 
 def test_crud_utilisateur_sans_comparaison():
     assert (
-        _crud_avec(DOCUMENTS).get_comparisons_by_page("carol@test.com", "conversation")
+        _crud_avec(DOCUMENTS).obtenir_comparaisons_par_page("carol@test.com", "conversation")
         == []
     )
 
@@ -70,6 +70,6 @@ def test_service_transmet_l_email_de_l_utilisateur():
     service = object.__new__(PromptService)
     service.crud = _crud_avec(DOCUMENTS)
     resultat = asyncio.run(
-        service.list_comparisons_by_page("bob@test.com", "conversation")
+        service.lister_comparaisons_par_page("bob@test.com", "conversation")
     )
     assert [d["_id"] for d in resultat] == ["2"]

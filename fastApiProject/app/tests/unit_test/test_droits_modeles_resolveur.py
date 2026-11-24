@@ -15,8 +15,8 @@ import pytest
 # Import des fonctions du résolveur
 from app.api.endpoints.sessions import group_models_by_type
 from app.services.model_rights_resolver import (
-    resolve_model_rights,
-    sessions_overlapping_pure,
+    resoudre_droits_modeles,
+    sessions_se_chevauchant_pure,
 )
 from bson import ObjectId
 
@@ -44,7 +44,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert overlapping == []
 
     def test_une_session_contenant_l_horodatage_chevauche(self):
@@ -59,7 +59,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert len(overlapping) == 1
         assert overlapping[0]["_id"] == "session1"
 
@@ -75,7 +75,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert len(overlapping) == 1
 
     def test_horodatage_au_debut_de_la_session_est_inclus(self):
@@ -90,7 +90,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert len(overlapping) == 1
 
     def test_horodatage_a_la_fin_de_la_session_est_exclu(self):
@@ -105,7 +105,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert overlapping == []
 
     def test_sessions_adjacentes_seule_la_suivante_chevauche(self):
@@ -125,7 +125,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         # L'horodatage 12:00 :
         # - N'EST PAS dans [10:00, 12:00) (la fin est exclue)
         # - EST dans [12:00, 14:00) (le début est inclus)
@@ -145,7 +145,7 @@ class TestChevauchementDeSessionsFonctionPure:
         ]
 
         # [12:00, 12:00) est un intervalle vide, rien ne peut chevaucher
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert overlapping == []
 
     def test_plusieurs_sessions_chevauchent_le_meme_horodatage(self):
@@ -170,7 +170,7 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert len(overlapping) == 3
         session_ids = set()
         for s in overlapping:
@@ -199,14 +199,14 @@ class TestChevauchementDeSessionsFonctionPure:
             }
         ]
 
-        overlapping = sessions_overlapping_pure(timestamp, sessions)
+        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
         assert len(overlapping) == 1
         assert overlapping[0]["_id"] == "session_complete"
 
     def test_liste_de_sessions_vide_renvoie_un_chevauchement_vide(self):
         """Une liste de sessions vide devrait renvoyer un chevauchement vide"""
         timestamp = datetime(2026, 7, 15, 12, 0, 0)
-        overlapping = sessions_overlapping_pure(timestamp, [])
+        overlapping = sessions_se_chevauchant_pure(timestamp, [])
         assert overlapping == []
 
 
@@ -249,7 +249,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_sessions_col.find.return_value = all_sessions
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == set()
 
     def test_utilisateur_hors_du_groupe_donne_un_ensemble_vide(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -278,7 +278,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.return_value = group_doc
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == set()
 
     def test_une_session_chevauchante_donne_son_allocation(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -306,7 +306,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.return_value = group_doc
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == {"model1", "model2"}
 
     def test_sessions_chevauchantes_donnent_l_union_des_allocations(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -349,7 +349,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.side_effect = mock_find_one
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         # Union : {model1, model2} ∪ {model2, model3} = {model1, model2, model3}
         assert result == {"model1", "model2", "model3"}
 
@@ -375,7 +375,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.return_value = group_doc
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == set()
 
     def test_utilisateur_dans_plusieurs_groupes_recoit_l_union(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -417,7 +417,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.side_effect = mock_find_one
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == {"model_a", "model_b"}
 
     def test_session_d_un_groupe_inexistant_ignoree(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -441,7 +441,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.return_value = None
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == set()
 
     def test_allocation_a_none_donne_un_ensemble_vide(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -466,7 +466,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_groups_col.find_one.return_value = group_doc
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == set()
 
     def test_aucune_session_en_base(self, mock_db_client, mock_sessions_col, mock_groups_col):
@@ -477,7 +477,7 @@ class TestResolutionDesDroitsSurLesModeles:
         mock_sessions_col.find.return_value = []
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
-        result = resolve_model_rights(user_id, timestamp, mock_db_client)
+        result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
         assert result == set()
 
 

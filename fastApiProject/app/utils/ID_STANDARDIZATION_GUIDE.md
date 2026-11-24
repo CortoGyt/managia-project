@@ -41,12 +41,12 @@ user_doc["id"] = ensure_string_id(user_doc.get("_id"))  # ObjectId → string
 Toutes les opérations CRUD suivent ce modèle :
 
 ```python
-def get_preference(self, org_id: str) -> Optional[dict]:
+def obtenir_preference(self, org_id: str) -> Optional[dict]:
     """Accepte un identifiant sous forme de chaîne provenant de l'API"""
     try:
         org_id_obj = to_object_id(org_id)  # Conversion en ObjectId pour la BDD
         pref = self.db.find_one({"organism_id": org_id_obj})
-        return self._serialize(pref)  # Convertit les ObjectId en chaînes
+        return self._serialiser(pref)  # Convertit les ObjectId en chaînes
     except Exception as e:
         logger.error(f"Error: {e}")
         return None
@@ -109,7 +109,7 @@ async def dispatch(self, request: Request, call_next):
     org_id = request.headers.get("X-Organism-ID")  # String provenant du header
 
     # La couche CRUD convertit automatiquement en ObjectId
-    allowed_models = await preferences_crud.get_allowed_models_for_org(org_id)
+    allowed_models = await preferences_crud.obtenir_modeles_autorises_organisme(org_id)
 
     request.state.allowed_models = allowed_models
 
@@ -146,7 +146,7 @@ Performance : l’utilisation du type ObjectId natif de MongoDB est adaptée aux
 ```python
 def list_users(self) -> List[dict]:
     users = list(self.db.find())
-    return [self._serialize(u) for u in users]  # Sérialise les ObjectId
+    return [self._serialiser(u) for u in users]  # Sérialise les ObjectId
 ```
 
 ### Rechercher avec plusieurs identifiants
@@ -157,7 +157,7 @@ def get_users_by_ids(self, user_ids: List[str]) -> List[dict]:
 
     users = list(self.db.find({"_id": {"$in": user_id_objs}}))
 
-    return [self._serialize(u) for u in users]
+    return [self._serialiser(u) for u in users]
 ```
 
 ### Clés de cache : utiliser des chaînes

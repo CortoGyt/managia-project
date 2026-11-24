@@ -33,16 +33,16 @@ class SessionService(ServiceBase):
         - Dans une transaction, si une étape échoue, toute l'opération est annulée
         - Création, modification et suppression : si MongoDB refuse la transaction (pas de replica set),
           l'opération est rejouée sans transaction, donc sans annulation
-        - Clôture (mark_session_complete) : transaction sans repli, le mode Replica Set est requis
+        - Clôture (marquer_session_terminee) : transaction sans repli, le mode Replica Set est requis
           (--replSet rs0 dans docker-compose)
     """
     def __init__(self):
         super().__init__()
-        self.sessions_col = self.get_collection("sessions_db")
-        self.groups_col = self.get_collection("group_db")
-        self.users_col = self.get_collection("users_db")
+        self.sessions_col = self.obtenir_collection("sessions_db")
+        self.groups_col = self.obtenir_collection("group_db")
+        self.users_col = self.obtenir_collection("users_db")
 
-    def create_session(self, session_data: SessionCreate, current_user=None) -> SessionDisplay:
+    def creer_session(self, session_data: SessionCreate, current_user=None) -> SessionDisplay:
         """
         Crée une session avec validation et idempotence.
 
@@ -84,7 +84,7 @@ class SessionService(ServiceBase):
             # Un Formateur ne peut pas créer de session directement
             if "Formateur" in roles and "Admin" not in roles and "SuperAdmin" not in roles:
                 logger.warning(
-                    f"[create_session] Accès refusé : Formateur {current_user.email} ne peut pas créer de session directement. "
+                    f"[creer_session] Accès refusé : Formateur {current_user.email} ne peut pas créer de session directement. "
                     "Doit utiliser POST /session-templates/{template_id}/clone à la place."
                 )
                 raise HTTPException(
@@ -101,13 +101,13 @@ class SessionService(ServiceBase):
 
         # VALIDATION DE L'ALLOCATION DE MODÈLE : vérifie par rapport aux préférences de l'organisme
         if session_data.model_allocation:
-            allowed_models = preferences_crud.get_allowed_models_for_org_sync(session_data.organization_id)
+            allowed_models = preferences_crud.obtenir_modeles_autorises_organisme_sync(session_data.organization_id)
 
             # Valide que tous les modèles demandés figurent dans allowed_models
             invalid_models = set(session_data.model_allocation) - set(allowed_models)
             if invalid_models:
                 logger.warning(
-                    f"[create_session] Modèles invalides pour l'organisme {session_data.organization_id}: {invalid_models}. "
+                    f"[creer_session] Modèles invalides pour l'organisme {session_data.organization_id}: {invalid_models}. "
                     f"Autorisés : {allowed_models}"
                 )
                 raise HTTPException(
@@ -117,7 +117,7 @@ class SessionService(ServiceBase):
 
             logger.info(f"Allocation de modèle IA validée : {session_data.model_allocation}")
 
-        def _create_session_logic(session_obj=None):
+        def _executer_creation_session(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             # Vérifie que end_time > start_time
             if session_data.end_time <= session_data.start_time:
@@ -128,7 +128,7 @@ class SessionService(ServiceBase):
 
             # Vérifie que le formateur existe et a le rôle Formateur
             formateur = self.users_col.find_one(
-                {"_id": self._parse_id(session_data.formateur_id, "formateur_id")},
+                {"_id": self._analyser_id(session_data.formateur_id, "formateur_id")},
                 session=session_obj
             )
             if not formateur:
@@ -163,7 +163,7 @@ class SessionService(ServiceBase):
 
             # Vérifie que le groupe existe
             group = self.groups_col.find_one(
-                {"_id": self._parse_id(session_data.group_id, "group_id")},
+                {"_id": self._analyser_id(session_data.group_id, "group_id")},
                 session=session_obj
             )
             if not group:
@@ -182,7 +182,7 @@ class SessionService(ServiceBase):
 
             if group_org != session_org:
                 logger.warning(
-                    f"[create_session] Groupe {session_data.group_id} (organisme {group_org}) "
+                    f"[creer_session] Groupe {session_data.group_id} (organisme {group_org}) "
                     f"hors de l'organisme de la session ({session_org})"
                 )
                 raise HTTPException(
@@ -191,7 +191,7 @@ class SessionService(ServiceBase):
                 )
             if formateur_org != session_org:
                 logger.warning(
-                    f"[create_session] Formateur {session_data.formateur_id} (organisme {formateur_org}) "
+                    f"[creer_session] Formateur {session_data.formateur_id} (organisme {formateur_org}) "
                     f"hors de l'organisme de la session ({session_org})"
                 )
                 raise HTTPException(
@@ -213,7 +213,7 @@ class SessionService(ServiceBase):
                     f"Session déjà existante (idempotent) : {session_data.session_name} "
                     f"formateur={session_data.formateur_id} groupe={session_data.group_id}"
                 )
-                return SessionDisplay(**self._serialize_doc(existing, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+                return SessionDisplay(**self._serialiser_document(existing, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
             # Crée le document de session
             session_doc = {
@@ -241,7 +241,7 @@ class SessionService(ServiceBase):
         try:
             # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                return _create_session_logic(session_obj)
+                return _executer_creation_session(session_obj)
         except ValidationException as ve:
             # Convertit ValidationException en HTTPException
             logger.warning(f"Erreur de validation lors de la création de la session : {ve.log_details}")
@@ -251,7 +251,7 @@ class SessionService(ServiceBase):
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
                 try:
-                    return _create_session_logic(None)
+                    return _executer_creation_session(None)
                 except ValidationException as ve:
                     logger.warning(f"Erreur de validation lors de la création de la session : {ve.log_details}")
                     raise ve.vers_exception_http()
@@ -267,7 +267,7 @@ class SessionService(ServiceBase):
                 logger.exception("Erreur lors de la création de la session")
             raise HTTPException(status_code=500, detail="Échec de la création de la session")
 
-    def _get_visible_session_query(self, current_user) -> dict:
+    def _obtenir_requete_sessions_visibles(self, current_user) -> dict:
         """
         Construit un filtre de requête MongoDB selon le rôle, pour la visibilité des sessions.
 
@@ -289,7 +289,7 @@ class SessionService(ServiceBase):
         org_id = str(current_user.organism_id) if current_user.organism_id else None
 
         logger.debug(
-            f"[_get_visible_session_query] utilisateur={current_user.email}, rôles={roles}, "
+            f"[_obtenir_requete_sessions_visibles] utilisateur={current_user.email}, rôles={roles}, "
             f"id={user_id}, organisme={org_id}"
         )
 
@@ -328,7 +328,7 @@ class SessionService(ServiceBase):
         logger.warning(f"  → Rôles inconnus : {roles}, accès refusé (résultat vide)")
         return {"_id": {"$exists": False}}
 
-    def get_session(self, current_user, session_id: str) -> SessionDisplay:
+    def obtenir_session(self, current_user, session_id: str) -> SessionDisplay:
         """
         Récupère une session par son ID, avec vérification de visibilité selon le rôle.
 
@@ -346,17 +346,17 @@ class SessionService(ServiceBase):
             SessionDisplay si visible
             Lève HTTPException(404) si introuvable ou non visible
         """
-        obj_id = self._parse_id(session_id, "session_id")
+        obj_id = self._analyser_id(session_id, "session_id")
         roles = current_user.roles or []
 
         # Construit la requête de visibilité
-        visibility_query = self._get_visible_session_query(current_user)
+        visibility_query = self._obtenir_requete_sessions_visibles(current_user)
 
         # Combine avec le filtre session_id
         query = {"_id": obj_id, **visibility_query}
 
         logger.info(
-            f"[get_session] utilisateur={current_user.email}, rôles={roles}, "
+            f"[obtenir_session] utilisateur={current_user.email}, rôles={roles}, "
             f"session_id={session_id}, query={query}"
         )
 
@@ -366,9 +366,9 @@ class SessionService(ServiceBase):
             raise HTTPException(status_code=404, detail="Session introuvable")
 
         logger.info("  → Session trouvée et visible")
-        return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+        return SessionDisplay(**self._serialiser_document(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
-    def get_all_sessions(
+    def obtenir_toutes_les_sessions(
         self, current_user, group_id: str | None = None, status: str | None = None
     ) -> list[SessionDisplay]:
         """
@@ -395,12 +395,12 @@ class SessionService(ServiceBase):
         roles = current_user.roles or []
 
         logger.info(
-            f"[get_all_sessions] utilisateur={current_user.email}, rôles={roles}, "
+            f"[obtenir_toutes_les_sessions] utilisateur={current_user.email}, rôles={roles}, "
             f"group_id={group_id}, status={status}"
         )
 
         # Part de la requête basée sur la visibilité
-        query = self._get_visible_session_query(current_user)
+        query = self._obtenir_requete_sessions_visibles(current_user)
 
         # Applique les filtres optionnels
         if group_id:
@@ -415,10 +415,10 @@ class SessionService(ServiceBase):
 
         result = []
         for s in sessions:
-            result.append(SessionDisplay(**self._serialize_doc(s, extra_id_fields=["group_id", "organization_id", "formateur_id"])))
+            result.append(SessionDisplay(**self._serialiser_document(s, extra_id_fields=["group_id", "organization_id", "formateur_id"])))
         return result
 
-    def update_session(self, session_id: str, update_data: SessionUpdate, current_user=None) -> SessionDisplay:
+    def mettre_a_jour_session(self, session_id: str, update_data: SessionUpdate, current_user=None) -> SessionDisplay:
         """
         Met à jour les champs d'une session (champs immuables : session_name, group_id, formateur_id, formateur_name, organization_id, model_allocation, source_template_id).
 
@@ -444,7 +444,7 @@ class SessionService(ServiceBase):
         """
         logger.info(f"Mise à jour de la session : {session_id}")
 
-        obj_id = self._parse_id(session_id, "session_id")
+        obj_id = self._analyser_id(session_id, "session_id")
 
         # Récupère d'abord la session (pour la vérification de la portée par organisme)
         session = self.sessions_col.find_one({"_id": obj_id})
@@ -460,7 +460,7 @@ class SessionService(ServiceBase):
                     # Un Admin ne peut mettre à jour que les sessions de son propre organisme
                     if session.get("organization_id") != str(current_user.organism_id):
                         logger.warning(
-                            f"[update_session] Accès refusé : Admin {current_user.email} "
+                            f"[mettre_a_jour_session] Accès refusé : Admin {current_user.email} "
                             f"ne peut pas mettre à jour une session de l'organisme {session.get('organization_id')}"
                         )
                         raise HTTPException(
@@ -471,7 +471,7 @@ class SessionService(ServiceBase):
                 elif "Formateur" in roles and session.get("formateur_id") != str(current_user.id):
                     # Un Formateur ne peut mettre à jour que ses propres sessions
                     logger.warning(
-                        f"[update_session] Accès refusé : Formateur {current_user.email} "
+                        f"[mettre_a_jour_session] Accès refusé : Formateur {current_user.email} "
                         f"ne peut pas mettre à jour une session de {session.get('formateur_id')}"
                     )
                     raise HTTPException(
@@ -495,7 +495,7 @@ class SessionService(ServiceBase):
             session = self.sessions_col.find_one({"_id": obj_id})
             if not session:
                 raise HTTPException(status_code=404, detail="Session introuvable")
-            return SessionDisplay(**self._serialize_doc(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+            return SessionDisplay(**self._serialiser_document(session, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         # Contrôle « fin strictement après début » sur les dates effectives (nouvelle valeur, sinon valeur stockée),
         # avant toute écriture : sans cela, la réponse SessionDisplay échoue en 500 après l'écriture.
@@ -510,7 +510,7 @@ class SessionService(ServiceBase):
 
         update_dict["updated_at"] = datetime.now(timezone.utc)
 
-        def _update_session_logic(session_obj=None):
+        def _executer_mise_a_jour_session(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             result = self.sessions_col.find_one_and_update(
                 {"_id": obj_id},
@@ -523,21 +523,21 @@ class SessionService(ServiceBase):
                 raise HTTPException(status_code=404, detail="Session introuvable")
 
             logger.info(f"Session mise à jour : {session_id}")
-            return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+            return SessionDisplay(**self._serialiser_document(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         try:
             # Essaie d'abord avec une transaction
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                return _update_session_logic(session_obj)
+                return _executer_mise_a_jour_session(session_obj)
         except Exception as tx_error:
             # VOLONTAIRE : capture large des exceptions pour le schéma de repli de la transaction
             # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
-                return _update_session_logic()
+                return _executer_mise_a_jour_session()
             raise
 
-    def delete_session(self, session_id: str, current_user=None) -> dict:
+    def supprimer_session(self, session_id: str, current_user=None) -> dict:
         """
         Supprime une session par son ID.
 
@@ -557,7 +557,7 @@ class SessionService(ServiceBase):
         """
         logger.info(f"Suppression de la session : {session_id}")
 
-        obj_id = self._parse_id(session_id, "session_id")
+        obj_id = self._analyser_id(session_id, "session_id")
 
         # Récupère d'abord la session (pour la vérification de la portée par organisme)
         session = self.sessions_col.find_one({"_id": obj_id})
@@ -573,7 +573,7 @@ class SessionService(ServiceBase):
                     # Un Admin ne peut supprimer que les sessions de son propre organisme
                     if session.get("organization_id") != str(current_user.organism_id):
                         logger.warning(
-                            f"[delete_session] Accès refusé : Admin {current_user.email} "
+                            f"[supprimer_session] Accès refusé : Admin {current_user.email} "
                             f"ne peut pas supprimer une session de l'organisme {session.get('organization_id')}"
                         )
                         raise HTTPException(
@@ -584,7 +584,7 @@ class SessionService(ServiceBase):
                 elif "Formateur" in roles and session.get("formateur_id") != str(current_user.id):
                     # Un Formateur ne peut supprimer que ses propres sessions
                     logger.warning(
-                        f"[delete_session] Accès refusé : Formateur {current_user.email} "
+                        f"[supprimer_session] Accès refusé : Formateur {current_user.email} "
                         f"ne peut pas supprimer une session de {session.get('formateur_id')}"
                     )
                     raise HTTPException(
@@ -592,7 +592,7 @@ class SessionService(ServiceBase):
                         detail="Un Formateur ne peut supprimer que ses propres sessions"
                     )
 
-        def _delete_session_logic(session_obj=None):
+        def _executer_suppression_session(session_obj=None):
             """Fonction interne pouvant s'exécuter avec ou sans transaction."""
             result = self.sessions_col.delete_one({"_id": obj_id}, session=session_obj)
 
@@ -604,7 +604,7 @@ class SessionService(ServiceBase):
 
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():
-                return _delete_session_logic(session_obj)
+                return _executer_suppression_session(session_obj)
 
         except HTTPException:
             raise
@@ -612,13 +612,13 @@ class SessionService(ServiceBase):
             # Si la transaction échoue (ex. : pas de replica set), on réessaie sans transaction.
             if "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                 logger.warning(f"Échec de la transaction, nouvelle tentative sans transaction : {tx_error}")
-                return _delete_session_logic()
+                return _executer_suppression_session()
             if isinstance(tx_error, PyMongoError):
                 logger.exception(f"Erreur lors de la suppression de la session {session_id}")
                 raise HTTPException(status_code=500, detail="Échec de la suppression de la session")
             raise
 
-    def mark_session_complete(self, session_id: str, current_user) -> SessionDisplay:
+    def marquer_session_terminee(self, session_id: str, current_user) -> SessionDisplay:
         """
         Marque une session comme terminée (status = "Terminé").
 
@@ -638,12 +638,12 @@ class SessionService(ServiceBase):
         """
         logger.info(f"Clôture de la session : {session_id}")
 
-        obj_id = self._parse_id(session_id, "session_id")
+        obj_id = self._analyser_id(session_id, "session_id")
 
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():
                 result = self.sessions_col.find_one_and_update(
-                    {"_id": obj_id, **self._get_visible_session_query(current_user)},
+                    {"_id": obj_id, **self._obtenir_requete_sessions_visibles(current_user)},
                     {
                         "$set": {
                             "status": "Terminé",
@@ -658,7 +658,7 @@ class SessionService(ServiceBase):
                     raise HTTPException(status_code=404, detail="Session introuvable")
 
                 logger.info(f"Session clôturée : {session_id}")
-                return SessionDisplay(**self._serialize_doc(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
+                return SessionDisplay(**self._serialiser_document(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
 
         except HTTPException:
             raise

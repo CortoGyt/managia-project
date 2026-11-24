@@ -2,8 +2,8 @@
 Tests pour ModelsConfigService.
 
 Couverture :
-- get_all_models()
-- toggle_model()
+- obtenir_tous_les_modeles()
+- basculer_modele()
 """
 
 from unittest.mock import MagicMock, patch
@@ -47,17 +47,17 @@ def mock_models():
 
 
 class TestLectureDeTousLesModeles:
-    """Tests de get_all_models()."""
+    """Tests de obtenir_tous_les_modeles()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_lecture_reussie_de_tous_les_modeles(self, mock_crud_class, service, mock_models):
         """Test de récupération réussie de tous les modèles."""
         mock_crud = MagicMock()
-        mock_crud.list_all_models.return_value = mock_models
+        mock_crud.lister_tous_les_modeles.return_value = mock_models
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 
-        result = service.get_all_models()
+        result = service.obtenir_tous_les_modeles()
 
         assert len(result) == 2
         assert result[0]["model_id"] == "gpt-4o-mini"
@@ -69,11 +69,11 @@ class TestLectureDeTousLesModeles:
     def test_lecture_quand_aucun_modele_n_existe(self, mock_crud_class, service):
         """Test de récupération quand aucun modèle n'existe."""
         mock_crud = MagicMock()
-        mock_crud.list_all_models.return_value = []
+        mock_crud.lister_tous_les_modeles.return_value = []
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 
-        result = service.get_all_models()
+        result = service.obtenir_tous_les_modeles()
 
         assert result == []
 
@@ -81,18 +81,18 @@ class TestLectureDeTousLesModeles:
     def test_erreur_du_crud_a_la_lecture_geree(self, mock_crud_class, service):
         """Test de la gestion d'erreur quand le CRUD échoue."""
         mock_crud = MagicMock()
-        mock_crud.list_all_models.side_effect = Exception("DB connection error")
+        mock_crud.lister_tous_les_modeles.side_effect = Exception("DB connection error")
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 
         with pytest.raises(AppException) as exc_info:
-            service.get_all_models()
+            service.obtenir_tous_les_modeles()
 
         assert "Échec de la récupération des modèles" in exc_info.value.message
 
 
 class TestActivationDUnModele:
-    """Tests de toggle_model()."""
+    """Tests de basculer_modele()."""
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_activation_ou_desactivation_reussie(self, mock_crud_class, service):
@@ -101,28 +101,28 @@ class TestActivationDUnModele:
         updated_model = {**mock_model, "is_active": False}
 
         mock_crud = MagicMock()
-        mock_crud.get_model_by_id.return_value = mock_model
-        mock_crud.update_model_active_state.return_value = True
-        mock_crud.get_model_by_id.side_effect = [mock_model, updated_model]
+        mock_crud.obtenir_modele_par_id.return_value = mock_model
+        mock_crud.mettre_a_jour_etat_actif_modele.return_value = True
+        mock_crud.obtenir_modele_par_id.side_effect = [mock_model, updated_model]
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 
-        result = service.toggle_model("gpt-4o-mini", False)
+        result = service.basculer_modele("gpt-4o-mini", False)
 
         assert result["model_id"] == "gpt-4o-mini"
         assert result["is_active"] is False
-        mock_crud.update_model_active_state.assert_called_once()
+        mock_crud.mettre_a_jour_etat_actif_modele.assert_called_once()
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_activation_d_un_modele_inexistant(self, mock_crud_class, service):
         """Test d'activation/désactivation d'un modèle inexistant."""
         mock_crud = MagicMock()
-        mock_crud.get_model_by_id.return_value = None
+        mock_crud.obtenir_modele_par_id.return_value = None
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 
         with pytest.raises(ValidationException) as exc_info:
-            service.toggle_model("invalid-id", True)
+            service.basculer_modele("invalid-id", True)
 
         assert "introuvable" in exc_info.value.message
 
@@ -132,19 +132,19 @@ class TestActivationDUnModele:
         mock_model = {"model_id": "gpt-4o-mini", "_id": "id1"}
 
         mock_crud = MagicMock()
-        mock_crud.get_model_by_id.return_value = mock_model
-        mock_crud.update_model_active_state.return_value = False
+        mock_crud.obtenir_modele_par_id.return_value = mock_model
+        mock_crud.mettre_a_jour_etat_actif_modele.return_value = False
         mock_crud_class.return_value = mock_crud
         service.crud = mock_crud
 
         with pytest.raises(AppException) as exc_info:
-            service.toggle_model("gpt-4o-mini", False)
+            service.basculer_modele("gpt-4o-mini", False)
 
         assert "échec" in exc_info.value.message.lower()
 
 
 class TestMiseEnFormeDUnModele:
-    """Tests de _format_model()."""
+    """Tests de _formater_modele()."""
 
     def test_mise_en_forme_avec_tous_les_champs(self, service):
         """Test de mise en forme avec tous les champs."""
@@ -158,7 +158,7 @@ class TestMiseEnFormeDUnModele:
             "endpoint": "https://api.openai.com",
         }
 
-        result = service._format_model(raw_model)
+        result = service._formater_modele(raw_model)
 
         assert result["model_id"] == "gpt-4o-mini"
         assert result["display_name"] == "GPT-4o Mini"
@@ -172,7 +172,7 @@ class TestMiseEnFormeDUnModele:
             "is_active": True,
         }
 
-        result = service._format_model(raw_model)
+        result = service._formater_modele(raw_model)
 
         assert result["model_id"] == "gpt-4o-mini"
         assert result["display_name"] == "gpt-4o-mini"

@@ -9,8 +9,8 @@ class DocumentationService(ServiceBase):
         super().__init__()
         self.crud = DocumentationCRUD()
 
-    def get_all_docs(self) -> list[DocDisplay]:
-        return self.crud.get_all_docs()
+    def obtenir_tous_les_documents(self) -> list[DocDisplay]:
+        return self.crud.obtenir_tous_les_documents()
 
-    def get_doc_by_categorie(self, categorie: str) -> list[DocDisplay]:
-        return self.crud.get_doc_by_categorie(categorie)
+    def obtenir_document_par_categorie(self, categorie: str) -> list[DocDisplay]:
+        return self.crud.obtenir_document_par_categorie(categorie)

@@ -14,7 +14,7 @@ template_service = SessionTemplateService()
 
 
 @router.post("/create", response_model=SessionTemplateDisplay, status_code=201)
-async def create_template(
+async def creer_template(
     template_data: SessionTemplateCreate,
     current_user=Security(require_roles("SuperAdmin", "Admin")),
 ):
@@ -43,7 +43,7 @@ async def create_template(
     Returns:
         SessionTemplateDisplay avec l'ID du template créé
     """
-    return template_service.create_template(template_data, current_user)
+    return template_service.creer_template(template_data, current_user)
 
 
 @router.get("/", response_model=list[SessionTemplateDisplay])
@@ -64,11 +64,11 @@ async def list_templates(
     Returns:
         Liste d'objets SessionTemplateDisplay
     """
-    return template_service.get_all_templates(current_user, org_id)
+    return template_service.obtenir_tous_les_templates(current_user, org_id)
 
 
 @router.get("/{template_id}", response_model=SessionTemplateDisplay)
-async def get_template(
+async def obtenir_template(
     template_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
 ):
@@ -89,11 +89,11 @@ async def get_template(
         HTTPException 404: template introuvable
         HTTPException 403: non autorisé à accéder à ce template
     """
-    return template_service.get_template(template_id, current_user)
+    return template_service.obtenir_template(template_id, current_user)
 
 
 @router.put("/{template_id}", response_model=SessionTemplateDisplay)
-async def update_template(
+async def mettre_a_jour_template(
     template_id: str,
     template_data: SessionTemplateUpdate,
     current_user=Security(require_roles("SuperAdmin", "Admin")),
@@ -126,11 +126,11 @@ async def update_template(
         HTTPException 404: template introuvable
         HTTPException 403: non autorisé à mettre à jour ce template
     """
-    return template_service.update_template(template_id, template_data, current_user)
+    return template_service.mettre_a_jour_template(template_id, template_data, current_user)
 
 
 @router.delete("/{template_id}")
-async def delete_template(
+async def supprimer_template(
     template_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin")),
 ):
@@ -151,7 +151,7 @@ async def delete_template(
         HTTPException 404: template introuvable
         HTTPException 403: non autorisé à supprimer ce template
     """
-    return template_service.delete_template(template_id, current_user)
+    return template_service.supprimer_template(template_id, current_user)
 
 
 @router.post("/{template_id}/clone", response_model=SessionDisplay, status_code=201)
@@ -179,7 +179,7 @@ async def clone_template_to_session(
     - session_name : str ; si None, utilise template.name
     - description : str ; si None, utilise template.description
 
-    VALIDATION (déléguée à create_session) :
+    VALIDATION (déléguée à creer_session) :
     - formateur_id doit exister et avoir le rôle Formateur
     - group_id doit exister
     - end_time doit être > start_time
@@ -197,4 +197,4 @@ async def clone_template_to_session(
         HTTPException 403: non autorisé à accéder à ce template
         HTTPException 400: requête de clonage invalide (groupe/formateur invalide, etc.)
     """
-    return template_service.clone_template_into_session(template_id, clone_request, current_user)
+    return template_service.cloner_template_dans_session(template_id, clone_request, current_user)

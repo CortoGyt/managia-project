@@ -17,13 +17,13 @@ class ReglagesCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.reglages_collection
 
-    def get_globaux(self) -> dict | None:
+    def obtenir_globaux(self) -> dict | None:
         return self.db.find_one({"_id": ID_DOCUMENT_GLOBAL})
 
-    def get_document(self, id_document: str) -> dict | None:
+    def obtenir_document(self, id_document: str) -> dict | None:
         return self.db.find_one({"_id": id_document})
 
-    def get_organisme(self, organism_id: str) -> dict | None:
+    def obtenir_organisme(self, organism_id: str) -> dict | None:
         return self.db.find_one({"_id": id_document_organisme(organism_id)})
 
     def modifier(self, id_document: str, a_definir: dict, a_retirer: list[str], par: str) -> dict:

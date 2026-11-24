@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.auth.oauth2 import create_session_token
 
 
-def is_mail_enabled() -> bool:
+def est_mail_active() -> bool:
     """Interrupteur global d'envoi de mail réel (SES).
 
     Désactivé par défaut (MAIL_ENABLED absent ou falsy) : tant qu'aucun domaine d'envoi n'est
@@ -16,7 +16,7 @@ def is_mail_enabled() -> bool:
     return os.getenv("MAIL_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
-def build_activation_path(email: str, session_name: str = "password_reset", token: str | None = None) -> str:
+def construire_chemin_activation(email: str, session_name: str = "password_reset", token: str | None = None) -> str:
     """Chemin relatif du lien d'activation / réinitialisation : `/sign-up?session_token=...`.
 
     Chemin relatif volontairement : le front le préfixe avec sa propre origine (window.location.origin),

@@ -49,7 +49,7 @@ class OrganismeService(ServiceBase):
         if org_code is not None and self.crud.org_code_existe(org_code, exclure_id):
             raise self._erreur_org_code_en_doublon(org_code)
 
-    def create_organisme(self, org_data: dict) -> dict:
+    def creer_organisme(self, org_data: dict) -> dict:
         """
         Crée un nouvel organisme en base, sans préférences ni administrateur (voir creer_organisme_complet).
 
@@ -65,7 +65,7 @@ class OrganismeService(ServiceBase):
         """
         try:
             self._verifier_org_code_disponible(org_data.get("org_code"))
-            return self.crud.create_organisme(org_data)
+            return self.crud.creer_organisme(org_data)
         except HTTPException:
             raise
         except DuplicateKeyError:
@@ -97,13 +97,13 @@ class OrganismeService(ServiceBase):
         if isinstance(admin_assignment, AdminAssignmentCreate):
             admin_assignment.validate_password_strength()
             try:
-                self.users_crud.get_user_by_email(admin_assignment.email)
+                self.users_crud.obtenir_utilisateur_par_email(admin_assignment.email)
                 raise ValueError("Un compte avec cet email d'administrateur existe déjà")
             except ResourceNotFoundException:
                 pass
 
         elif isinstance(admin_assignment, AdminAssignmentLink):
-            candidate_admin = self.users_crud.get_user(admin_assignment.admin_user_id)
+            candidate_admin = self.users_crud.obtenir_utilisateur(admin_assignment.admin_user_id)
             if not candidate_admin:
                 raise ValueError(f"Administrateur introuvable : {admin_assignment.admin_user_id}")
 
@@ -130,24 +130,24 @@ class OrganismeService(ServiceBase):
             if valeur is not None:
                 org_data[champ] = valeur
 
-        result = self.create_organisme(org_data)
+        result = self.creer_organisme(org_data)
         org_id = result.get("_id")
 
         try:
             # Crée les préférences par défaut pour le nouvel organisme
             try:
-                await preferences_service.create_default_preferences(org_id)
+                await preferences_service.creer_preferences_par_defaut(org_id)
                 logger.info(f"Préférences par défaut créées pour l'organisme {org_id}")
             except HTTPException:
                 #journalise mais n'échoue pas la création de l'organisme si les préférences échouent
                 logger.warning(f"Échec de la création des préférences par défaut pour l'organisme {org_id}")
 
             if isinstance(admin_assignment, AdminAssignmentLink):
-                result = self._link_existing_admin(org_id, admin_assignment.admin_user_id)
+                result = self._lier_admin_existant(org_id, admin_assignment.admin_user_id)
                 logger.info(f"Organisme {org_id} créé avec l'administrateur lié {admin_assignment.admin_user_id}")
 
             elif isinstance(admin_assignment, AdminAssignmentCreate):
-                result = self._create_and_link_new_admin(org_id, admin_assignment)
+                result = self._creer_et_lier_nouvel_admin(org_id, admin_assignment)
                 logger.info(f"Organisme {org_id} créé avec le nouvel administrateur {admin_assignment.email}")
 
             return result
@@ -163,18 +163,18 @@ class OrganismeService(ServiceBase):
         sans masquer l'erreur d'origine.
         """
         try:
-            self.delete_organisme(org_id)
+            self.supprimer_organisme(org_id)
             logger.warning(f"Organisme {org_id} annulé après l'échec de sa création")
         except (HTTPException, PyMongoError):
             logger.error(f"Échec de l'annulation pour l'organisme {org_id}")
 
         try:
-            await preferences_service.delete_org_preferences(org_id)
+            await preferences_service.supprimer_preferences_organisme(org_id)
             logger.warning(f"Préférences annulées pour l'organisme {org_id}")
         except PyMongoError:
             logger.error(f"Échec de l'annulation des préférences pour l'organisme {org_id}")
 
-    def get_organisme(self, org_id: str) -> dict | None:
+    def obtenir_organisme(self, org_id: str) -> dict | None:
         """
         Récupère un organisme par son ID.
 
@@ -185,14 +185,14 @@ class OrganismeService(ServiceBase):
             dict: Données de l'organisme, ou None si introuvable
         """
         try:
-            return self.crud.get_organisme(org_id)
+            return self.crud.obtenir_organisme(org_id)
         except HTTPException:
             raise
         except PyMongoError:
             logger.exception(f"Erreur lors de la récupération de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def list_organismes(self) -> list[dict]:
+    def lister_organismes(self) -> list[dict]:
         """
         Liste tous les organismes.
 
@@ -200,14 +200,14 @@ class OrganismeService(ServiceBase):
             List[dict]: Tous les organismes
         """
         try:
-            return self.crud.list_organismes()
+            return self.crud.lister_organismes()
         except HTTPException:
             raise
         except PyMongoError:
             logger.exception("Erreur lors du listage des organismes")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def update_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict | None:
+    def mettre_a_jour_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict | None:
         """
         Met à jour un organisme par son ID.
 
@@ -226,10 +226,10 @@ class OrganismeService(ServiceBase):
                     update_dict[k] = v
 
             if not update_dict:
-                return self.get_organisme(org_id)
+                return self.obtenir_organisme(org_id)
 
             self._verifier_org_code_disponible(update_dict.get("org_code"), exclure_id=org_id)
-            return self.crud.update_organisme(org_id, update_data)
+            return self.crud.mettre_a_jour_organisme(org_id, update_data)
         except HTTPException:
             raise
         except DuplicateKeyError:
@@ -238,7 +238,7 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors de la mise à jour de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def delete_organisme(self, org_id: str) -> dict:
+    def supprimer_organisme(self, org_id: str) -> dict:
         """
         Supprime un organisme par son ID.
 
@@ -289,14 +289,14 @@ class OrganismeService(ServiceBase):
                         "Supprimez-les d'abord."
                     ),
                 )
-            return self.crud.delete_organisme(org_id)
+            return self.crud.supprimer_organisme(org_id)
         except HTTPException:
             raise
         except PyMongoError:
             logger.exception(f"Erreur lors de la suppression de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def _link_existing_admin(self, org_id: str, admin_user_id: str) -> dict:
+    def _lier_admin_existant(self, org_id: str, admin_user_id: str) -> dict:
         """
         Lie un administrateur existant à un organisme.
 
@@ -313,7 +313,7 @@ class OrganismeService(ServiceBase):
         """
         try:
             # Vérifie que l'utilisateur existe et a le rôle Admin
-            user = self.users_crud.get_user(admin_user_id)
+            user = self.users_crud.obtenir_utilisateur(admin_user_id)
             if not user:
                 raise ValueError(f"Administrateur introuvable : {admin_user_id}")
 
@@ -321,7 +321,7 @@ class OrganismeService(ServiceBase):
                 raise ValueError(f"L'utilisateur {admin_user_id} n'a pas le rôle Admin ou SuperAdmin")
 
             # Récupère l'organisme actuel
-            org = self.get_organisme(org_id)
+            org = self.obtenir_organisme(org_id)
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
@@ -338,7 +338,7 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors de la liaison de l'administrateur {admin_user_id} à l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def _create_and_link_new_admin(self, org_id: str, admin_data: AdminAssignmentCreate) -> dict:
+    def _creer_et_lier_nouvel_admin(self, org_id: str, admin_data: AdminAssignmentCreate) -> dict:
         """
         Crée un nouvel administrateur et le lie à un organisme.
 
@@ -366,14 +366,14 @@ class OrganismeService(ServiceBase):
             )
 
             # Crée l'utilisateur
-            created_user = self.users_crud.create_user(user_create)
+            created_user = self.users_crud.creer_utilisateur(user_create)
             new_admin_id = str(created_user.get("_id"))
 
             logger.info(f"Nouvel administrateur créé : {new_admin_id} pour l'email {admin_data.email}")
 
             try:
                 # Lie à l'organisme
-                org = self.get_organisme(org_id)
+                org = self.obtenir_organisme(org_id)
                 if not org:
                     raise ValueError(f"Organisme introuvable : {org_id}")
 
@@ -385,7 +385,7 @@ class OrganismeService(ServiceBase):
                 # La liaison a échoué alors que le compte vient d'être créé : on le retire, sinon il resterait
                 # sans organisme et son e-mail bloquerait une nouvelle tentative
                 try:
-                    self.users_crud.delete_user(new_admin_id)
+                    self.users_crud.supprimer_utilisateur(new_admin_id)
                     logger.warning(f"Compte administrateur {new_admin_id} annulé : liaison à l'organisme {org_id} impossible")
                 except (HTTPException, PyMongoError):
                     logger.error(f"Échec de l'annulation du compte administrateur {new_admin_id}")
@@ -399,7 +399,7 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors de la création et de la liaison de l'administrateur à l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def _validate_last_admin_protection(self, org_id: str, admin_id_to_remove: str) -> bool:
+    def _verifier_protection_dernier_admin(self, org_id: str, admin_id_to_remove: str) -> bool:
         """
         Vérifie si retirer cet administrateur laisserait l'organisme sans aucun administrateur.
 
@@ -414,7 +414,7 @@ class OrganismeService(ServiceBase):
             Exception: Si l'opération en base échoue
         """
         try:
-            org = self.get_organisme(org_id)
+            org = self.obtenir_organisme(org_id)
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
@@ -435,7 +435,7 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors de la vérification de la protection admin pour l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def add_admin_to_org(self, org_id: str, admin_user_id: str) -> dict:
+    def ajouter_admin_a_organisme(self, org_id: str, admin_user_id: str) -> dict:
         """
         Ajoute un administrateur existant à un organisme (après création).
 
@@ -451,7 +451,7 @@ class OrganismeService(ServiceBase):
             Exception: Si l'opération en base échoue
         """
         try:
-            return self._link_existing_admin(org_id, admin_user_id)
+            return self._lier_admin_existant(org_id, admin_user_id)
         except HTTPException:
             raise
         except (ValueError, PyMongoError) as e:
@@ -460,7 +460,7 @@ class OrganismeService(ServiceBase):
             logger.exception("Erreur lors de l'ajout de l'administrateur à l'organisme")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def remove_admin_from_org(self, org_id: str, admin_user_id: str) -> dict:
+    def retirer_admin_de_organisme(self, org_id: str, admin_user_id: str) -> dict:
         """
         Retire un administrateur d'un organisme, avec protection du dernier administrateur.
 
@@ -477,10 +477,10 @@ class OrganismeService(ServiceBase):
         """
         try:
             # Vérifie la protection du dernier administrateur
-            if not self._validate_last_admin_protection(org_id, admin_user_id):
+            if not self._verifier_protection_dernier_admin(org_id, admin_user_id):
                 raise ValueError("Impossible de retirer le dernier administrateur de l'organisme")
 
-            org = self.get_organisme(org_id)
+            org = self.obtenir_organisme(org_id)
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
@@ -506,7 +506,7 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors du retrait de l'administrateur de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def transfer_primary_admin(self, org_id: str, new_primary_admin_id: str) -> dict:
+    def transferer_admin_principal(self, org_id: str, new_primary_admin_id: str) -> dict:
         """
         Transfère le rôle d'administrateur principal à un autre administrateur.
 
@@ -522,7 +522,7 @@ class OrganismeService(ServiceBase):
             Exception: Si l'opération en base échoue
         """
         try:
-            org = self.get_organisme(org_id)
+            org = self.obtenir_organisme(org_id)
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
@@ -532,7 +532,7 @@ class OrganismeService(ServiceBase):
 
             # Met à jour l'administrateur principal
             update_data = OrganismeUpdate(primary_admin_id=new_primary_admin_id)
-            result = self.update_organisme(org_id, update_data)
+            result = self.mettre_a_jour_organisme(org_id, update_data)
             logger.info(f"Administrateur principal transféré à {new_primary_admin_id} pour l'organisme {org_id}")
             return result
 
@@ -544,9 +544,9 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors du transfert de l'administrateur principal pour l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def get_org_admins(self, org_id: str) -> list[dict]:
+    def obtenir_admins_organisme(self, org_id: str) -> list[dict]:
         try:
-            org = self.get_organisme(org_id)
+            org = self.obtenir_organisme(org_id)
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
@@ -555,7 +555,7 @@ class OrganismeService(ServiceBase):
 
             for admin_id in admin_ids:
                 try:
-                    admin = self.users_crud.get_user(admin_id)
+                    admin = self.users_crud.obtenir_utilisateur(admin_id)
                     if admin:
                         admin.pop("hashed_password", None)
                         admin["is_primary"] = admin_id == org.get("primary_admin_id")
@@ -575,9 +575,9 @@ class OrganismeService(ServiceBase):
             logger.exception(f"Erreur lors de la récupération des administrateurs de l'organisme {org_id}")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def list_eligible_admins(self) -> list[dict]:
+    def lister_admins_eligibles(self) -> list[dict]:
         try:
-            all_users = self.users_crud.get_all_users()
+            all_users = self.users_crud.obtenir_tous_les_utilisateurs()
             eligible = []
 
             for user in all_users:

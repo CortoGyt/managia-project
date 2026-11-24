@@ -14,7 +14,7 @@ GROUPE_ID = str(ObjectId())
 
 
 class SuiteAtteinte(Exception):
-    """Levée par get_template : prouve que le contrôle du groupe a été passé."""
+    """Levée par obtenir_template : prouve que le contrôle du groupe a été passé."""
 
 
 class FausseCollection:
@@ -37,13 +37,13 @@ def _service(groupe_visible):
     svc.session_service = SimpleNamespace(
         groups_col=groups_col,
         sessions_col=FausseCollection(docs=[{"group_id": GROUPE_ID}]),
-        _parse_id=lambda raw, _label: ObjectId(raw),
+        _analyser_id=lambda raw, _label: ObjectId(raw),
     )
 
-    def get_template(*_args, **_kwargs):
+    def obtenir_template(*_args, **_kwargs):
         raise SuiteAtteinte
 
-    svc.get_template = get_template
+    svc.obtenir_template = obtenir_template
     return svc, groups_col
 
 
@@ -62,14 +62,14 @@ def _utilisateur(roles):
 def test_formateur_groupe_non_visible_donne_404():
     svc, _ = _service(groupe_visible=False)
     with pytest.raises(HTTPException) as exc:
-        svc.clone_template_into_session("t", _requete(), _utilisateur(["Formateur"]))
+        svc.cloner_template_dans_session("t", _requete(), _utilisateur(["Formateur"]))
     assert exc.value.status_code == 404
 
 
 def test_formateur_groupe_visible_passe_et_filtre_par_membre_ou_session():
     svc, groups_col = _service(groupe_visible=True)
     with pytest.raises(SuiteAtteinte):
-        svc.clone_template_into_session("t", _requete(), _utilisateur(["Formateur"]))
+        svc.cloner_template_dans_session("t", _requete(), _utilisateur(["Formateur"]))
     id_filtre, filtre_formateur = groups_col.requetes[0]["$and"]
     assert id_filtre == {"_id": ObjectId(GROUPE_ID)}
     assert filtre_formateur == {"$or": [{"membres": FORMATEUR_ID}, {"_id": {"$in": [ObjectId(GROUPE_ID)]}}]}
@@ -79,5 +79,5 @@ def test_formateur_groupe_visible_passe_et_filtre_par_membre_ou_session():
 def test_admin_n_est_pas_soumis_au_controle_de_groupe(roles):
     svc, groups_col = _service(groupe_visible=False)
     with pytest.raises(SuiteAtteinte):
-        svc.clone_template_into_session("t", _requete(), _utilisateur(roles))
+        svc.cloner_template_dans_session("t", _requete(), _utilisateur(roles))
     assert groups_col.requetes == []

@@ -67,24 +67,24 @@ class FacturationConsommationService(ServiceBase):
     # Organisme émetteur
     # ------------------------------------------------------------------
 
-    def get_emetteur(self) -> dict:
+    def obtenir_emetteur(self) -> dict:
         """Organisme émetteur des factures de consommation, ou {"emetteur_id": None} s'il n'est pas défini."""
-        document = self.reglages_crud.get_document(ID_DOCUMENT_FACTURATION) or {}
+        document = self.reglages_crud.obtenir_document(ID_DOCUMENT_FACTURATION) or {}
         emetteur_id = document.get("emetteur_id")
         if not emetteur_id:
             return {"emetteur_id": None, "nom": None}
-        organisme = self.organismes.get_organisme(emetteur_id)
+        organisme = self.organismes.obtenir_organisme(emetteur_id)
         nom = None
         if organisme is not None:
             nom = organisme.get("nom")
         return {"emetteur_id": emetteur_id, "nom": nom}
 
     def definir_emetteur(self, emetteur_id: str, par: str) -> dict:
-        organisme = self.organismes.get_organisme(emetteur_id)
+        organisme = self.organismes.obtenir_organisme(emetteur_id)
         if organisme is None:
             raise ValidationException("Organisme émetteur introuvable")
         self.reglages_crud.modifier(ID_DOCUMENT_FACTURATION, {"emetteur_id": emetteur_id}, [], par)
-        return self.get_emetteur()
+        return self.obtenir_emetteur()
 
     # ------------------------------------------------------------------
     # Génération
@@ -110,7 +110,7 @@ class FacturationConsommationService(ServiceBase):
         self, periode: str, current_user: UserDisplay, aujourd_hui: date | None = None
     ) -> dict:
         """Crée un brouillon de facture par organisme ayant consommé sur la période. Renvoie un compte rendu."""
-        emetteur_id = self.get_emetteur()["emetteur_id"]
+        emetteur_id = self.obtenir_emetteur()["emetteur_id"]
         if not emetteur_id:
             raise ValidationException(
                 "Aucun organisme émetteur n'est défini pour les factures de consommation (PUT /reglages/facturation)"
@@ -177,20 +177,20 @@ class FacturationConsommationService(ServiceBase):
                 {"organism_id": organism_id, "raison": "organisme émetteur : il ne se facture pas lui-même"}
             )
             return
-        organisme = self.organismes.get_organisme(organism_id)
+        organisme = self.organismes.obtenir_organisme(organism_id)
         if organisme is None:
             compte_rendu["ignores"].append({"organism_id": organism_id, "raison": "organisme introuvable"})
             return
         nom = organisme.get("nom")
 
-        existante = self.factures.get_facture_consommation(emetteur_id, organism_id, periode)
+        existante = self.factures.obtenir_facture_consommation(emetteur_id, organism_id, periode)
         if existante is not None:
             compte_rendu["deja_factures"].append(
                 {"organism_id": organism_id, "nom": nom, "facture_id": str(existante["_id"]), "statut": existante.get("statut")}
             )
             return
 
-        reglages = self.reglages.get_effectifs(organism_id)
+        reglages = self.reglages.obtenir_effectifs(organism_id)
         calcul = self.calculer_lignes(lignes, reglages.taux_usd_eur_micros, reglages.marge_bp)
         if not calcul["lignes_facture"]:
             compte_rendu["ignores"].append({"organism_id": organism_id, "nom": nom, "raison": "aucun montant facturable"})
@@ -228,7 +228,7 @@ class FacturationConsommationService(ServiceBase):
             },
         }
         try:
-            brouillon = self.service_factures.create_brouillon(donnees, current_user, champs_supplementaires)
+            brouillon = self.service_factures.creer_brouillon(donnees, current_user, champs_supplementaires)
         except DuplicateKeyError:
             compte_rendu["deja_factures"].append({"organism_id": organism_id, "nom": nom, "facture_id": None, "statut": None})
             return

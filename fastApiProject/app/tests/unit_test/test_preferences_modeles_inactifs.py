@@ -37,7 +37,7 @@ class TestPreferencesModelesDesactives:
         _desactiver(mongo_access, modeles[1])
 
         with pytest.raises(ValueError, match="désactivés"):
-            asyncio.run(service.update_org_preferences(org_id, modeles))
+            asyncio.run(service.mettre_a_jour_preferences_organisme(org_id, modeles))
 
         assert mongo_access.preference_collection.find_one({"organism_id": org_id}) is None
 
@@ -45,10 +45,10 @@ class TestPreferencesModelesDesactives:
         org_id = str(test_org_id)
         mongo_access.preference_collection.delete_one({"organism_id": org_id})
         try:
-            asyncio.run(service.update_org_preferences(org_id, modeles))
+            asyncio.run(service.mettre_a_jour_preferences_organisme(org_id, modeles))
 
             _desactiver(mongo_access, modeles[1])
-            resultat = asyncio.run(service.update_org_preferences(org_id, modeles))
+            resultat = asyncio.run(service.mettre_a_jour_preferences_organisme(org_id, modeles))
 
             assert resultat["allowed_models"] == modeles
         finally:

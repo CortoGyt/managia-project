@@ -86,7 +86,7 @@ def organisme_au_plafond(mongo_access):
 # ============================================================================
 
 class TestUnionDesDroitsDeBoutEnBout:
-    """Prouve que le comportement d'union de resolve_model_rights fonctionne via de vrais endpoints HTTP."""
+    """Prouve que le comportement d'union de resoudre_droits_modeles fonctionne via de vrais endpoints HTTP."""
 
     def test_union_de_sessions_chevauchantes_du_meme_groupe(self, client, mongo_access, doc_tracker):
         """

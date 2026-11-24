@@ -103,9 +103,9 @@ class FactureService(ServiceBase):
 
         Avec une session, la lecture se fait dans la transaction en cours.
         """
-        facture_oid = self._parse_id(facture_id, "facture_id")
+        facture_oid = self._analyser_id(facture_id, "facture_id")
         perimetre = self._organisme_du_perimetre(current_user)
-        facture = self.crud.get_facture(facture_oid, session=session)
+        facture = self.crud.obtenir_facture(facture_oid, session=session)
         if facture is None:
             raise AppException("Facture introuvable", status.HTTP_404_NOT_FOUND)
         if perimetre is not None and (
@@ -116,8 +116,8 @@ class FactureService(ServiceBase):
 
     def _charger_organisme(self, organisme_id: str, champ: str, libelle: str) -> dict:
         """Charge un organisme par son id, sinon erreur de validation."""
-        self._parse_id(organisme_id, champ)
-        organisme = self.organisme_crud.get_organisme(organisme_id)
+        self._analyser_id(organisme_id, champ)
+        organisme = self.organisme_crud.obtenir_organisme(organisme_id)
         if organisme is None:
             raise ValidationException(f"{libelle} introuvable")
         return organisme
@@ -184,7 +184,7 @@ class FactureService(ServiceBase):
     # Opérations
     # ------------------------------------------------------------------
 
-    def create_brouillon(
+    def creer_brouillon(
         self, data: FactureCreate, current_user: UserDisplay, champs_supplementaires: dict | None = None
     ) -> dict:
         """Crée un brouillon : pas de numéro, pas de snapshot, totaux calculés.
@@ -239,8 +239,8 @@ class FactureService(ServiceBase):
         if champs_supplementaires:
             document.update(champs_supplementaires)
 
-        cree = self.crud.create_brouillon(document)
-        return self._serialize_doc(cree)
+        cree = self.crud.creer_brouillon(document)
+        return self._serialiser_document(cree)
 
     def creer_avoir(self, facture_id: str, current_user: UserDisplay) -> dict:
         """Crée un brouillon d'avoir à partir d'une facture émise ou payée.
@@ -290,14 +290,14 @@ class FactureService(ServiceBase):
             "payee_at": None,
         }
 
-        cree = self.crud.create_brouillon(document)
-        return self._serialize_doc(cree)
+        cree = self.crud.creer_brouillon(document)
+        return self._serialiser_document(cree)
 
-    def get_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
+    def obtenir_facture(self, facture_id: str, current_user: UserDisplay) -> dict:
         facture = self._charger_facture(facture_id, current_user)
-        return self._serialize_doc(facture)
+        return self._serialiser_document(facture)
 
-    def list_factures(
+    def lister_factures(
         self,
         current_user: UserDisplay,
         statut: StatutFacture | None = None,
@@ -322,13 +322,13 @@ class FactureService(ServiceBase):
         if statut is not None:
             requete["statut"] = statut.value
 
-        factures = self.crud.list_factures(requete, skip=skip, limit=limit)
+        factures = self.crud.lister_factures(requete, skip=skip, limit=limit)
         resultat = []
         for facture in factures:
-            resultat.append(self._serialize_doc(facture))
+            resultat.append(self._serialiser_document(facture))
         return resultat
 
-    def update_brouillon(self, facture_id: str, data: FactureUpdate, current_user: UserDisplay) -> dict:
+    def mettre_a_jour_brouillon(self, facture_id: str, data: FactureUpdate, current_user: UserDisplay) -> dict:
         """Modifie un brouillon. Si les lignes sont fournies, elles remplacent toutes les lignes
         et les totaux sont recalculés."""
         facture = self._charger_facture(facture_id, current_user)
@@ -368,14 +368,14 @@ class FactureService(ServiceBase):
 
         champs["updated_at"] = datetime.now(timezone.utc)
 
-        facture_oid = self._parse_id(facture_id, "facture_id")
-        if not self.crud.update_brouillon(facture_oid, champs):
+        facture_oid = self._analyser_id(facture_id, "facture_id")
+        if not self.crud.mettre_a_jour_brouillon(facture_oid, champs):
             raise AppException(
                 "Cette facture n'est plus un brouillon et ne peut plus être modifiée",
                 status.HTTP_409_CONFLICT,
             )
 
-        return self._serialize_doc(self.crud.get_facture(facture_oid))
+        return self._serialiser_document(self.crud.obtenir_facture(facture_oid))
 
     # ------------------------------------------------------------------
     # Émission
@@ -403,7 +403,7 @@ class FactureService(ServiceBase):
         par ailleurs en même temps, MongoDB détecte le conflit d'écriture et rejoue la
         transaction avec les données à jour (la facture déjà émise est alors refusée en 409).
         """
-        facture_oid = self._parse_id(facture_id, "facture_id")
+        facture_oid = self._analyser_id(facture_id, "facture_id")
 
         # Lu une première fois hors transaction, seulement pour savoir quel compteur préparer
         # (facture ou avoir) ; la facture elle-même est relue DANS la transaction ci-dessous.
@@ -424,7 +424,7 @@ class FactureService(ServiceBase):
             )
 
             annee = date_emission.year
-            sequence = self.counter_crud.next_value(cle_compteur(type_document, annee), session=session)
+            sequence = self.counter_crud.obtenir_valeur_suivante(cle_compteur(type_document, annee), session=session)
             numero = formater_numero(type_document, annee, sequence)
 
             emise_at = datetime.now(timezone.utc)
@@ -460,7 +460,7 @@ class FactureService(ServiceBase):
             raise
 
         self._archiver_apres_emission(facture_oid)
-        return self._serialize_doc(self.crud.get_facture(facture_oid))
+        return self._serialiser_document(self.crud.obtenir_facture(facture_oid))
 
     def marquer_payee(self, facture_id: str, current_user: UserDisplay) -> dict:
         """Marque une facture émise comme payée. Un avoir ne peut pas être marqué payé (ce
@@ -475,7 +475,7 @@ class FactureService(ServiceBase):
                 status.HTTP_409_CONFLICT,
             )
 
-        facture_oid = self._parse_id(facture_id, "facture_id")
+        facture_oid = self._analyser_id(facture_id, "facture_id")
         payee_at = datetime.now(timezone.utc)
         champs = {
             "statut": StatutFacture.PAYEE.value,
@@ -489,7 +489,7 @@ class FactureService(ServiceBase):
                 status.HTTP_409_CONFLICT,
             )
 
-        return self._serialize_doc(self.crud.get_facture(facture_oid))
+        return self._serialiser_document(self.crud.obtenir_facture(facture_oid))
 
     def _preparer_les_compteurs(self, type_document: str) -> None:
         """Crée, hors transaction, les compteurs de l'année en cours et de la suivante,
@@ -501,7 +501,7 @@ class FactureService(ServiceBase):
         """
         annee = now_paris().year
         for annee_a_preparer in (annee, annee + 1):
-            self.counter_crud.ensure_exists(cle_compteur(type_document, annee_a_preparer))
+            self.counter_crud.assurer_existence(cle_compteur(type_document, annee_a_preparer))
 
     @staticmethod
     def _transactions_indisponibles(erreur: Exception) -> AppException:
@@ -586,7 +586,7 @@ class FactureService(ServiceBase):
             return octets
 
         self.pdf_crud.delete(file_id)
-        return self._lire_pdf_archive(self.crud.get_facture(facture_oid))
+        return self._lire_pdf_archive(self.crud.obtenir_facture(facture_oid))
 
     def _archiver_apres_emission(self, facture_oid) -> None:
         """Archive le PDF juste après l'émission.
@@ -596,7 +596,7 @@ class FactureService(ServiceBase):
         téléchargement. D'où le except large, volontaire : on journalise toute l'erreur.
         """
         try:
-            facture = self.crud.get_facture(facture_oid)
+            facture = self.crud.obtenir_facture(facture_oid)
             self._archiver_pdf(facture_oid, facture)
         except Exception:
             logger.exception(
@@ -604,7 +604,7 @@ class FactureService(ServiceBase):
                 "il sera généré au premier téléchargement"
             )
 
-    def get_pdf(self, facture_id: str, current_user: UserDisplay) -> tuple:
+    def obtenir_pdf(self, facture_id: str, current_user: UserDisplay) -> tuple:
         """Renvoie (octets du PDF, nom du fichier).
 
         - Facture émise : le PDF archivé, généré une seule fois (à l'émission, ou ici au premier
@@ -625,12 +625,12 @@ class FactureService(ServiceBase):
             return self._lire_pdf_archive(facture), nom
         return self._archiver_pdf(facture_oid, facture), nom
 
-    def delete_brouillon(self, facture_id: str, current_user: UserDisplay) -> None:
+    def supprimer_brouillon(self, facture_id: str, current_user: UserDisplay) -> None:
         facture = self._charger_facture(facture_id, current_user)
         self._exiger_brouillon(facture, "supprimé")
 
-        facture_oid = self._parse_id(facture_id, "facture_id")
-        if not self.crud.delete_brouillon(facture_oid):
+        facture_oid = self._analyser_id(facture_id, "facture_id")
+        if not self.crud.supprimer_brouillon(facture_oid):
             raise AppException(
                 "Cette facture n'est plus un brouillon et ne peut plus être supprimée",
                 status.HTTP_409_CONFLICT,

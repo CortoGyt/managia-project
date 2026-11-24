@@ -38,7 +38,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     ip_address = request.client.host if request.client else "unknown"
 
     try:
-        user = auth_service.authenticate(form_data.username, form_data.password)
+        user = auth_service.authentifier(form_data.username, form_data.password)
     except AuthenticationException as e:
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_LOGIN_FAILED,

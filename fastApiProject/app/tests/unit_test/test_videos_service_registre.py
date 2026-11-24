@@ -51,10 +51,10 @@ class VideosFactices:
         self.documents = {}
         self.mises_a_jour = []
 
-    def insert_video(self, document):
+    def inserer_video(self, document):
         self.documents[str(document["_id"])] = dict(document)
 
-    def get_video_by_id(self, video_id):
+    def obtenir_video_par_id(self, video_id):
         document = self.documents.get(str(video_id))
         if document is None:
             return None
@@ -62,10 +62,10 @@ class VideosFactices:
         copie["_id"] = str(copie["_id"])
         return copie
 
-    def update_video_status(self, target_id, video_url, cost, status):
+    def mettre_a_jour_statut_video(self, target_id, video_url, cost, status):
         self.mises_a_jour.append((target_id, video_url, cost, status))
 
-    def update_video_error(self, target_id, error):
+    def mettre_a_jour_erreur_video(self, target_id, error):
         self.mises_a_jour.append((target_id, "FAILED", None, "ERROR"))
 
 
@@ -112,7 +112,7 @@ def service(monkeypatch, fournisseur, videos, registre):
     monkeypatch.setattr(module_video, "VideoCRUD", lambda: videos)
     monkeypatch.setattr(module_video, "ConsommationService", lambda: registre)
     service = VideoService(fournisseur)
-    monkeypatch.setattr(service, "_count_tokens", lambda texte: 7)
+    monkeypatch.setattr(service, "_compter_tokens", lambda texte: 7)
     return service
 
 
@@ -124,7 +124,7 @@ async def creer(service, **surcharges):
         "organism_id": "org-1",
     }
     parametres.update(surcharges)
-    return await service.create_pending_video(**parametres)
+    return await service.creer_video_en_attente(**parametres)
 
 
 class TestSoumission:
@@ -173,7 +173,7 @@ class TestSuiviEnTacheDeFond:
         self, service, registre, videos
     ):
         video = await creer(service)
-        await service.update_video_after_polling(
+        await service.mettre_a_jour_video_apres_sondage(
             video["_id"], "pub-1", "amazon", "org-1"
         )
         assert videos.mises_a_jour[-1][3] == "COMPLETED"
@@ -191,7 +191,7 @@ class TestSuiviEnTacheDeFond:
     ):
         fournisseur.attente = (None, 0.0)
         video = await creer(service)
-        await service.update_video_after_polling(
+        await service.mettre_a_jour_video_apres_sondage(
             video["_id"], "pub-1", "amazon", "org-1"
         )
         assert videos.mises_a_jour[-1][3] == "FAILED"
@@ -204,7 +204,7 @@ class TestSuiviEnTacheDeFond:
     ):
         fournisseur.attente = TimeoutError("30 minutes")
         video = await creer(service)
-        await service.update_video_after_polling(
+        await service.mettre_a_jour_video_apres_sondage(
             video["_id"], "pub-1", "amazon", "org-1"
         )
         assert videos.mises_a_jour == []

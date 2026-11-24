@@ -86,7 +86,7 @@ class TestCycleDeVieDesUtilisateurs:
     def test_superadmin_cree_puis_supprime_un_utilisateur(self, client, login_tokens, doc_tracker):
         """Crée un utilisateur en tant que superadmin, puis le supprime."""
         # Debug : affiche login_tokens et vérifie la présence du jeton superadmin
-        print("LOGIN TOKENS (delete_user) :", login_tokens)
+        print("LOGIN TOKENS (supprimer_utilisateur) :", login_tokens)
         assert 'superadmin' in login_tokens, "Jeton superadmin manquant dans la fixture login_tokens"
         superadmin_token = login_tokens['superadmin']
         print("UTILISATION DU JETON SUPERADMIN :", superadmin_token)

@@ -43,7 +43,7 @@ class ModelService(ServiceBase):
         super().__init__()
         self.crud = ModelCRUD()
 
-    def _transform(self, model: dict) -> dict:
+    def _transformer(self, model: dict) -> dict:
         """Convertissez le document MongoDB brut : _id → id. Fournissez à la fois display_name et name pour des raisons de compatibilité."""
         model_copy = model.copy()
 
@@ -68,17 +68,17 @@ class ModelService(ServiceBase):
 
         return model_copy
 
-    async def create_model(self, config: dict) -> str:
-        return self.crud.create_model_config(config)
+    async def creer_modele(self, config: dict) -> str:
+        return self.crud.creer_config_modele(config)
 
-    async def get_all_models(self) -> list:
-        models = self.crud.list_models()
+    async def obtenir_tous_les_modeles(self) -> list:
+        models = self.crud.lister_modeles()
         result = []
         for m in models:
-            result.append(self._transform(m))
+            result.append(self._transformer(m))
         return result
 
-    def get_active_models(self, allowed_model_ids: list[str] | None = None) -> list:
+    def obtenir_modeles_actifs(self, allowed_model_ids: list[str] | None = None) -> list:
         """
         Modèles actifs. Si allowed_model_ids est fourni, ne renvoie que les modèles dont
         le model_id y figure (scoping par organisme pour les rôles non-admin, voir
@@ -86,19 +86,19 @@ class ModelService(ServiceBase):
         (comportement historique, toujours utilisé par Admin/SuperAdmin et par les appels
         internes comme app/api/endpoints/sessions.py qui filtrent eux-mêmes ensuite).
         """
-        models = self.crud.list_models()
+        models = self.crud.lister_modeles()
         result = []
         for m in models:
             if not m.get("is_active", False):
                 continue
             if allowed_model_ids is not None and m.get("model_id") not in allowed_model_ids:
                 continue
-            result.append(self._transform(m))
+            result.append(self._transformer(m))
         return result
 
-    def get_active_models_by_type(self, model_type: str, allowed_model_ids: list[str] | None = None) -> list:
-        """Comme get_active_models, filtré en plus par type. Même paramètre de scoping."""
-        models = self.crud.list_models()
+    def obtenir_modeles_actifs_par_type(self, model_type: str, allowed_model_ids: list[str] | None = None) -> list:
+        """Comme obtenir_modeles_actifs, filtré en plus par type. Même paramètre de scoping."""
+        models = self.crud.lister_modeles()
         transformed = []
 
         for model in models:
@@ -106,7 +106,7 @@ class ModelService(ServiceBase):
                 continue
             if allowed_model_ids is not None and model.get("model_id") not in allowed_model_ids:
                 continue
-            transformed_model = self._transform(model)
+            transformed_model = self._transformer(model)
             if transformed_model.get("type") == model_type:
                 transformed.append(transformed_model)
 

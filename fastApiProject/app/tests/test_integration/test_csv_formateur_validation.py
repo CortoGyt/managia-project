@@ -546,9 +546,9 @@ class TestParcoursDeRevalidationDesFormateurs:
 class TestCollisionDeGroupesEntreOrganismes:
     """
     Test de non-régression pour la correction d'un bug : le filtre de requête
-    de _upsert_group() dans le service CSV.
+    de _creer_ou_mettre_a_jour_groupe() dans le service CSV.
 
-    PROBLÈME : auparavant, _upsert_group() filtrait uniquement par nom de groupe
+    PROBLÈME : auparavant, _creer_ou_mettre_a_jour_groupe() filtrait uniquement par nom de groupe
     ("name"), pas par organisme ("organism_id"). Cela permettait à des
     groupes d'organismes différents d'entrer en collision pendant l'import CSV,
     écrasant silencieusement le groupe d'un organisme par les données d'un autre.
@@ -663,16 +663,16 @@ class TestCollisionDeGroupesEntreOrganismes:
 
         # Appel direct du service CSV
         csv_service = CsvService()
-        preview_a = csv_service.process_preview("org_a_test.csv", csv_a_content.encode())
+        preview_a = csv_service.traiter_apercu("org_a_test.csv", csv_a_content.encode())
         assert preview_a.get("success") is True, f"Le traitement de l'Organisme A a échoué : {preview_a}"
         print(f" [OK] Traitement : succès, {len(preview_a.get('preview', []))} lignes obtenues")
 
-        # Ajoute org_id aux données d'aperçu pour confirm_import
+        # Ajoute org_id aux données d'aperçu pour confirmer_import
         for row in preview_a.get("preview", []):
             row["organism_id"] = str(org_a_id)
 
         # Confirmation du CSV de l'Organisme A
-        confirm_a = csv_service.confirm_import(preview_a.get("preview", []))
+        confirm_a = csv_service.confirmer_import(preview_a.get("preview", []))
         assert confirm_a.success is True, f"La confirmation de l'Organisme A a échoué : {confirm_a}"
         print(f" [OK] Confirmation : {confirm_a.users} élèves créés")
 
@@ -696,16 +696,16 @@ class TestCollisionDeGroupesEntreOrganismes:
         )
 
         # Traitement du CSV de l'Organisme B
-        preview_b = csv_service.process_preview("org_b_test.csv", csv_b_content.encode())
+        preview_b = csv_service.traiter_apercu("org_b_test.csv", csv_b_content.encode())
         assert preview_b.get("success") is True, f"Le traitement de l'Organisme B a échoué : {preview_b}"
         print(f" [OK] Traitement : succès, {len(preview_b.get('preview', []))} lignes obtenues")
 
-        # Ajoute org_id aux données d'aperçu pour confirm_import
+        # Ajoute org_id aux données d'aperçu pour confirmer_import
         for row in preview_b.get("preview", []):
             row["organism_id"] = str(org_b_id)
 
         # Confirmation du CSV de l'Organisme B
-        confirm_b = csv_service.confirm_import(preview_b.get("preview", []))
+        confirm_b = csv_service.confirmer_import(preview_b.get("preview", []))
         assert confirm_b.success is True, f"La confirmation de l'Organisme B a échoué : {confirm_b}"
         print(f" [OK] Confirmation : {confirm_b.users} élèves créés")
 
@@ -763,7 +763,7 @@ class TestCollisionDeGroupesEntreOrganismes:
         print(f"   [OK] 'ClassA' de l'Organisme A : {org_a_recheck_count} membres (inchangé)")
         print(f"   [OK] 'ClassA' de l'Organisme B : {group_b_member_count} membres (séparé)")
         print("   [OK] Les deux groupes sont des documents séparés avec des périmètres d'organisme différents")
-        print("   [OK] Correctif confirmé : la requête de _upsert_group() est désormais bien cloisonnée par (name, organism_id)")
+        print("   [OK] Correctif confirmé : la requête de _creer_ou_mettre_a_jour_groupe() est désormais bien cloisonnée par (name, organism_id)")
 
 
 class TestGroupeCreeAlaMainReimporteParCsv:
@@ -816,12 +816,12 @@ class TestGroupeCreeAlaMainReimporteParCsv:
             f"groupe manuel,Prof,Manuel,{formateur_email},Eleve,Manuel,{eleve_email}\n"
         )
         csv_service = CsvService()
-        apercu = csv_service.process_preview("groupe_manuel.csv", contenu_csv.encode())
+        apercu = csv_service.traiter_apercu("groupe_manuel.csv", contenu_csv.encode())
         assert apercu.get("success") is True, f"Le traitement a échoué : {apercu}"
 
         for ligne in apercu.get("preview", []):
             ligne["organism_id"] = str(org_id)
-        confirmation = csv_service.confirm_import(apercu.get("preview", []))
+        confirmation = csv_service.confirmer_import(apercu.get("preview", []))
         assert confirmation.success is True, f"La confirmation a échoué : {confirmation}"
 
         groupes = list(mongo_access.group_db.find({"organism_id": str(org_id)}))

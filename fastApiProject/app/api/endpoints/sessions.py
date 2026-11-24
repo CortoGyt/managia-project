@@ -5,7 +5,7 @@ from app.api.dependencies import get_current_user, require_roles
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
-from app.services.model_rights_resolver import resolve_model_rights
+from app.services.model_rights_resolver import resoudre_droits_modeles
 from app.services.model_service import ModelService
 from app.services.session_service import SessionService
 from fastapi import APIRouter, HTTPException, Query, Security, status
@@ -53,7 +53,7 @@ session_service = SessionService()
 
 
 @router.post("/create_session", response_model=SessionDisplay, status_code=201)
-async def create_session(
+async def creer_session(
     session_data: SessionCreate,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
@@ -88,7 +88,7 @@ async def create_session(
     - end_time doit être strictement > start_time (vérifié au niveau Pydantic et au niveau du service)
     - formateur_id doit référencer un utilisateur existant avec le rôle Formateur dans le même organisme
     """
-    return session_service.create_session(
+    return session_service.creer_session(
         session_data,
         current_user=current_user
     )
@@ -113,11 +113,11 @@ async def read_all_sessions(
     - group_id : filtre par groupe (optionnel)
     - status : filtre par statut "En cours" ou "Terminé" (optionnel)
     """
-    return session_service.get_all_sessions(current_user, group_id=group_id, status=status)
+    return session_service.obtenir_toutes_les_sessions(current_user, group_id=group_id, status=status)
 
 
 @router.get("/get/{session_id}", response_model=SessionDisplay)
-async def get_session(
+async def obtenir_session(
     session_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
@@ -133,11 +133,11 @@ async def get_session(
     Renvoie 404 si la session n'existe pas OU n'est pas visible pour current_user.
     (Pas de 403, pour éviter toute fuite d'information.)
     """
-    return session_service.get_session(current_user, session_id)
+    return session_service.obtenir_session(current_user, session_id)
 
 
 @router.put("/update/{session_id}", response_model=SessionDisplay)
-async def update_session(
+async def mettre_a_jour_session(
     session_id: str,
     session_update_data: SessionUpdate,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
@@ -156,7 +156,7 @@ async def update_session(
     - Admin : ne peut mettre à jour QUE les sessions de son propre organisme
     - Formateur : ne peut mettre à jour QUE ses propres sessions (formateur_id == current_user.id)
     """
-    return session_service.update_session(
+    return session_service.mettre_a_jour_session(
         session_id,
         session_update_data,
         current_user=current_user
@@ -164,7 +164,7 @@ async def update_session(
 
 
 @router.delete("/delete/{session_id}")
-async def delete_session(
+async def supprimer_session(
     session_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
@@ -176,16 +176,16 @@ async def delete_session(
     - Admin : ne peut supprimer QUE les sessions de son propre organisme
     - Formateur : ne peut supprimer QUE ses propres sessions (formateur_id == current_user.id)
     """
-    return session_service.delete_session(session_id, current_user=current_user)
+    return session_service.supprimer_session(session_id, current_user=current_user)
 
 
 @router.post("/mark_complete/{session_id}", response_model=SessionDisplay)
-async def mark_session_complete(
+async def marquer_session_terminee(
     session_id: str,
     current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """Marque une session comme terminée (status = 'Terminé')"""
-    return session_service.mark_session_complete(session_id, current_user)
+    return session_service.marquer_session_terminee(session_id, current_user)
 
 
 @router.get("/available-models", tags=["model-rights"])
@@ -198,7 +198,7 @@ async def get_available_models(
 
     Déroulement :
     1. Analyse l'horodatage (par défaut, l'heure actuelle)
-    2. Appelle resolve_model_rights() pour l'utilisateur courant afin d'obtenir un Set[str] de model_ids accessibles
+    2. Appelle resoudre_droits_modeles() pour l'utilisateur courant afin d'obtenir un Set[str] de model_ids accessibles
     3. Interroge par lot models_config_db pour obtenir {model_id, type, display_name} de chacun
     4. Appelle group_models_by_type() pour organiser en structure indexée par type
     5. Renvoie le dict groupé, les types vides étant omis
@@ -246,7 +246,7 @@ async def get_available_models(
 
         # Résout les droits sur les modèles pour l'utilisateur courant
         user_id = str(current_user.id)
-        model_ids = resolve_model_rights(
+        model_ids = resoudre_droits_modeles(
             user_id=user_id,
             timestamp=ts,
             db_client=db,
@@ -260,7 +260,7 @@ async def get_available_models(
 
         # Récupère tous les modèles actifs, type/display_name complétés depuis FALLBACK_MODELS
         model_service = ModelService()
-        all_active_models = model_service.get_active_models()
+        all_active_models = model_service.obtenir_modeles_actifs()
 
         # Filtre sur ceux présents dans model_ids, et valide le type avec journalisation
         enriched_models = []

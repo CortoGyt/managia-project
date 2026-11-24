@@ -9,7 +9,7 @@ class CSVRowData(BaseModel):
     """
     Une ligne d'un aperçu d'import CSV, telle que renvoyée à POST /confirm.
 
-    Reflète exactement la forme produite par CsvService._group_rows() (l'étape
+    Reflète exactement la forme produite par CsvService._grouper_lignes() (l'étape
     d'aperçu). Tous les champs sont requis afin qu'une charge malformée ou fabriquée
     à la main — une clé manquante, un nom de colonne mal orthographié, un bug client
     qui saute complètement /process — soit rejetée avec un 422 clair à la frontière

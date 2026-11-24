@@ -39,7 +39,7 @@ class TestAllerRetourDesObjectId:
 
         # Récupération via UserCRUD (simule la couche service)
         user_crud = UserCRUD()
-        user = user_crud.get_user_by_email(email=user_data["email"])
+        user = user_crud.obtenir_utilisateur_par_email(email=user_data["email"])
 
         # Vérifie que _id est une chaîne
         assert isinstance(user["_id"], str), f"User._id devrait être une chaîne, obtenu {type(user['_id'])}"
@@ -51,7 +51,7 @@ class TestAllerRetourDesObjectId:
 
         group_service = GroupService()
         group_create = GroupCreate(name="Test Group", organism_id=org_id_str)
-        group_data = group_service.create_group(group_create)
+        group_data = group_service.creer_groupe(group_create)
 
         # Convertit le modèle Pydantic en dictionnaire si nécessaire pour le test
         if hasattr(group_data, 'model_dump'):
@@ -77,7 +77,7 @@ class TestAllerRetourDesObjectId:
         # Crée d'abord un groupe (requis pour la session)
         group_service = GroupService()
         group_create = GroupCreate(name="Test Group for Session", organism_id=org_id_str)
-        group = group_service.create_group(group_create)
+        group = group_service.creer_groupe(group_create)
 
         # Gère à la fois les retours en modèle Pydantic et en dictionnaire
         if hasattr(group, 'model_dump'):
@@ -110,7 +110,7 @@ class TestAllerRetourDesObjectId:
             group_id=group_id,
             status="En cours"
         )
-        created_session = session_service.create_session(session_create)
+        created_session = session_service.creer_session(session_create)
 
         # Convertit le modèle Pydantic en dictionnaire si nécessaire
         if hasattr(created_session, 'model_dump'):

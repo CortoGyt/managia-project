@@ -31,7 +31,7 @@ class UserCRUD(BaseCRUD):
         super().__init__()
         self.db = self.mongo_access.utilisateurs_collection
 
-    def create_user(self, user_data: UserCreate):
+    def creer_utilisateur(self, user_data: UserCreate):
         """Crée un utilisateur avec un email normalisé en minuscules et des ID au format ObjectId."""
         normalized_email = user_data.email.lower()
 
@@ -107,7 +107,7 @@ class UserCRUD(BaseCRUD):
                 log_details=f"Erreur lors de la création de l'utilisateur : {e!s}"
             )
 
-    def authenticate_user(self, username: str, password: str):
+    def authentifier_utilisateur(self, username: str, password: str):
         """Authentifie l'utilisateur avec une recherche d'email insensible à la casse."""
         normalized_email = username.lower()
         user = self.db.find_one({"email": normalized_email})
@@ -159,7 +159,7 @@ class UserCRUD(BaseCRUD):
 
         return UserInDB(**user)
 
-    def get_user_by_email(self, email: str):
+    def obtenir_utilisateur_par_email(self, email: str):
         """Récupère l'utilisateur avec une recherche insensible à la casse."""
         normalized_email = email.lower()
         user = self.db.find_one({'email': normalized_email})
@@ -168,9 +168,9 @@ class UserCRUD(BaseCRUD):
                 "User",
                 log_details=f"Utilisateur introuvable par email : {normalized_email}"
             )
-        return self._serialize(user)
+        return self._serialiser(user)
 
-    def update_user(self, email: str, user: UserUpdate) -> dict:
+    def mettre_a_jour_utilisateur(self, email: str, user: UserUpdate) -> dict:
         """Met à jour l'utilisateur en s'assurant que l'email reste en minuscules s'il est modifié."""
         normalized_old_email = email.lower()
         original_data = user.model_dump(exclude_unset=True)
@@ -196,16 +196,16 @@ class UserCRUD(BaseCRUD):
         search_email = update_data.get("email", normalized_old_email)
         return self.db.find_one({"email": search_email})
 
-    def set_user_inactive(self, email: str):
+    def desactiver_utilisateur(self, email: str):
         self.db.update_one({"email": email.lower()}, {"$set": {"is_active": False}})
 
-    def get_user(self, user_id: str) -> dict:
-        return self._serialize(self._get_by_id(user_id))
+    def obtenir_utilisateur(self, user_id: str) -> dict:
+        return self._serialiser(self._obtenir_par_id(user_id))
 
-    def get_all_users(self):
-        return self._serialize_list(self._list())
+    def obtenir_tous_les_utilisateurs(self):
+        return self._serialiser_liste(self._lister())
 
-    def get_users_by_organism(self, organism_id) -> list[dict]:
+    def obtenir_utilisateurs_par_organisme(self, organism_id) -> list[dict]:
         """
         Récupère tous les utilisateurs d'un organisme donné.
 
@@ -227,10 +227,10 @@ class UserCRUD(BaseCRUD):
             {"organism_id": {"$in": [org_query_id, str(org_query_id)]}},
             {"_id": 1, "email": 1, "organism_id": 1}
         )
-        return self._serialize_list(list(users))
+        return self._serialiser_liste(list(users))
 
-    def delete_user(self, user_id: str) -> bool:
-        deleted = self._delete(user_id)
+    def supprimer_utilisateur(self, user_id: str) -> bool:
+        deleted = self._supprimer(user_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
         return True

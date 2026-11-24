@@ -42,7 +42,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
         # Lecture bornée : au plus un octet de plus que la limite. Le service refuse alors le fichier (400) sans
         # qu'un envoi de plusieurs dizaines de Mo soit chargé en mémoire.
         content = await file.read(MAX_FILE_SIZE_BYTES + 1)
-        result = csv_service.process_preview(file.filename, content, current_user)
+        result = csv_service.traiter_apercu(file.filename, content, current_user)
 
         # Journalise les échecs de validation des formateurs pour l'audit
         if not result.get("success"):
@@ -80,7 +80,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
 async def confirm_csv_import(request: Request, data: list[CSVRowData] = Body(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
     try:
-        result = csv_service.confirm_import(data, current_user)
+        result = csv_service.confirmer_import(data, current_user)
 
         # Journal d'audit pour la confirmation de l'import CSV (result est un dict venant du service)
         errors_list = result.get("errors", []) if isinstance(result, dict) else result.errors

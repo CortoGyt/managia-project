@@ -15,7 +15,7 @@ feature). Do not import this into the current consumption/budget feature.
 
 For the actual pure-calendar-month aggregation currently in use, see:
 - get_current_calendar_month()   in utils/calendar_utils.py
-- _get_combined_usage() with date filtering   in crud/usage_crud.py
+- _obtenir_usage_combine() with date filtering   in crud/usage_crud.py
 
 =================================================================
 

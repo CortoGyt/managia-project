@@ -20,7 +20,7 @@ class TestCrudDesPreferences:
         # Nettoyage préalable
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-        result = preferences_crud.create_or_update_preference(test_org_id, models)
+        result = preferences_crud.creer_ou_mettre_a_jour_preference(test_org_id, models)
 
         assert result is not None
         assert result["organism_id"] == str(test_org_id)
@@ -46,7 +46,7 @@ class TestCrudDesPreferences:
 
         # Mise à jour de la préférence
         updated_models = ["mistral-small", "gpt-4o-mini", "dall-e-3"]
-        result = preferences_crud.create_or_update_preference(test_org_id, updated_models)
+        result = preferences_crud.creer_ou_mettre_a_jour_preference(test_org_id, updated_models)
 
         assert result["allowed_models"] == updated_models
 
@@ -57,7 +57,7 @@ class TestCrudDesPreferences:
         """Test de récupération d'une préférence inexistante."""
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
-        result = preferences_crud.get_preference(test_org_id)
+        result = preferences_crud.obtenir_preference(test_org_id)
 
         assert result is None
 
@@ -67,7 +67,7 @@ class TestCrudDesPreferences:
         mongo_access.preference_collection.delete_one({"organism_id": test_org_id})
 
         # Devrait renvoyer les valeurs par défaut de la configuration
-        result = await preferences_crud.get_allowed_models_for_org(test_org_id)
+        result = await preferences_crud.obtenir_modeles_autorises_organisme(test_org_id)
 
         assert result is not None
         assert isinstance(result, list)

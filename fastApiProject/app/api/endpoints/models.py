@@ -35,7 +35,7 @@ def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
     """
     if "SuperAdmin" in current_user.roles or "Admin" in current_user.roles:
         return None
-    return preferences_crud.get_allowed_models_for_org_sync(current_user.organism_id or "")
+    return preferences_crud.obtenir_modeles_autorises_organisme_sync(current_user.organism_id or "")
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
@@ -43,7 +43,7 @@ async def add_new_model(config: ModelConfigCreate, current_user=Security(require
     # Ni l'endpoint ni les options (propres au fournisseur) ne sont journalisés
     details = {"name": config.name, "provider": config.provider, "type": config.type, "is_active": config.is_active}
     try:
-        inserted_id = await model_service.create_model(config.model_dump())
+        inserted_id = await model_service.creer_modele(config.model_dump())
     except Exception as e:
         _tracer(AuditAction.MODEL_CREATE, current_user, config.model_id, details=details, erreur=e)
         raise
@@ -53,17 +53,17 @@ async def add_new_model(config: ModelConfigCreate, current_user=Security(require
 
 
 @router.get("/")
-async def get_all_models(current_user=Security(require_roles("SuperAdmin", "Admin"))):
-    return await model_service.get_all_models()
+async def obtenir_tous_les_modeles(current_user=Security(require_roles("SuperAdmin", "Admin"))):
+    return await model_service.obtenir_tous_les_modeles()
 
 
 @router.get("/active")
 async def get_all_active_models(current_user: UserDisplay = Security(get_current_user)):
     allowed_model_ids = _allowed_model_ids_for(current_user)
-    return model_service.get_active_models(allowed_model_ids)
+    return model_service.obtenir_modeles_actifs(allowed_model_ids)
 
 
 @router.get("/active/{model_type}")
-async def get_active_models(model_type: str, current_user: UserDisplay = Security(get_current_user)):
+async def obtenir_modeles_actifs(model_type: str, current_user: UserDisplay = Security(get_current_user)):
     allowed_model_ids = _allowed_model_ids_for(current_user)
-    return model_service.get_active_models_by_type(model_type, allowed_model_ids)
+    return model_service.obtenir_modeles_actifs_par_type(model_type, allowed_model_ids)

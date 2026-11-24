@@ -36,9 +36,9 @@ class TestValidationDesDroitsSurLesModeles:
             organism_id="org123"
         )
 
-        # Simule resolve_model_rights pour renvoyer un ensemble vide (pas d'allocation de session)
-        # Note : resolve_model_rights est importé dans dependencies.py, on le patche donc là-bas
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        # Simule resoudre_droits_modeles pour renvoyer un ensemble vide (pas d'allocation de session)
+        # Note : resoudre_droits_modeles est importé dans dependencies.py, on le patche donc là-bas
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = set()  # Vide : aucun droit
 
             # Ne devrait PAS lever d'exception, devrait renvoyer None (contournement réussi)
@@ -56,12 +56,12 @@ class TestValidationDesDroitsSurLesModeles:
         )
 
         # Le mock ne devrait même pas être appelé (l'admin contourne avant l'appel à resolve)
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = set()
 
             result = await validate_model_rights(user, "gpt-4o-mini")
             assert result is None
-            # Confirme que resolve_model_rights n'a PAS été appelé (le contournement a fonctionné)
+            # Confirme que resoudre_droits_modeles n'a PAS été appelé (le contournement a fonctionné)
             mock_resolve.assert_not_called()
 
     @pytest.mark.asyncio
@@ -74,8 +74,8 @@ class TestValidationDesDroitsSurLesModeles:
             organism_id="org123"
         )
 
-        # Simule resolve_model_rights pour renvoyer le modèle demandé
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        # Simule resoudre_droits_modeles pour renvoyer le modèle demandé
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = {"gpt-4o-mini", "claude-3-opus"}
 
             result = await validate_model_rights(user, "gpt-4o-mini")
@@ -92,8 +92,8 @@ class TestValidationDesDroitsSurLesModeles:
             organism_id="org123"
         )
 
-        # Simule resolve_model_rights pour renvoyer des modèles différents (pas celui demandé)
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        # Simule resoudre_droits_modeles pour renvoyer des modèles différents (pas celui demandé)
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = {"mistral-small"}  # gpt-4o-mini NON inclus
 
             with pytest.raises(HTTPException) as exc_info:
@@ -113,7 +113,7 @@ class TestValidationDesDroitsSurLesModeles:
             organism_id="org123"
         )
 
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = {"dall-e-3", "stable-diffusion-3"}
 
             result = await validate_model_rights(user, "dall-e-3")
@@ -130,7 +130,7 @@ class TestValidationDesDroitsSurLesModeles:
             organism_id="org123"
         )
 
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = set()  # Droits vides
 
             with pytest.raises(HTTPException) as exc_info:
@@ -148,7 +148,7 @@ class TestValidationDesDroitsSurLesModeles:
             organism_id="org123"
         )
 
-        with patch('app.api.dependencies.resolve_model_rights') as mock_resolve:
+        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = set()  # Complètement vide
 
             with pytest.raises(HTTPException) as exc_info:
@@ -166,7 +166,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 
     def test_creation_de_prompt_bloque_un_modele_non_autorise_avant_l_appel_edenai(self, client, mongo_access, doc_tracker):
         """
-        Intégration : POST /prompts/create_prompt/{restricted_model} en tant que Formé
+        Intégration : POST /prompts/creer_prompt/{restricted_model} en tant que Formé
         - L'utilisateur a une session avec accès uniquement au modèle A
         - Demande le modèle B (hors allocation)
         - Vérifie : réponse 403
@@ -249,7 +249,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 
     def test_creation_de_prompt_autorise_un_modele_alloue_et_appelle_edenai(self, client, mongo_access, doc_tracker):
         """
-        Intégration : POST /prompts/create_prompt/{allocated_model} en tant que Formé
+        Intégration : POST /prompts/creer_prompt/{allocated_model} en tant que Formé
         - L'utilisateur a une session avec accès au modèle A
         - Demande le modèle A (dans l'allocation)
         - Vérifie : succès (2xx)
@@ -326,7 +326,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
 
     def test_superadmin_contourne_le_controle_d_allocation_de_bout_en_bout(self, client, mongo_access, doc_tracker):
         """
-        Intégration : POST /prompts/create_prompt/{any_model} en tant que SuperAdmin
+        Intégration : POST /prompts/creer_prompt/{any_model} en tant que SuperAdmin
         - Le SuperAdmin n'a AUCUNE session
         - Demande n'importe quel modèle au niveau de l'organisme
         - Vérifie : succès (pas bloqué par le contrôle d'allocation)
