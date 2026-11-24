@@ -1,6 +1,6 @@
 import os
 
-from app.api.dependencies import require_roles
+from app.api.dependencies import exiger_roles
 from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.constants import MAX_FILE_SIZE_BYTES
 from app.core.exceptions import InvalidFileException, ValidationException
@@ -27,7 +27,7 @@ logger = get_logger(__name__)
 
 @router.post("/process", response_model=CSVPreviewResponseWithValidation)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def process_csv_for_preview(request: Request, file: UploadFile = File(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
+async def traiter_csv_pour_apercu(request: Request, file: UploadFile = File(...), current_user=Security(exiger_roles("SuperAdmin", "Admin"))):
     """
     Traite le CSV pour l'aperçu.
 
@@ -78,7 +78,7 @@ async def process_csv_for_preview(request: Request, file: UploadFile = File(...)
 
 @router.post("/confirm", response_model=CSVImportResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def confirm_csv_import(request: Request, data: list[CSVRowData] = Body(...), current_user=Security(require_roles("SuperAdmin", "Admin"))):
+async def confirmer_import_csv(request: Request, data: list[CSVRowData] = Body(...), current_user=Security(exiger_roles("SuperAdmin", "Admin"))):
     try:
         result = csv_service.confirmer_import(data, current_user)
 

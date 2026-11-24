@@ -1,7 +1,7 @@
 import os
 from datetime import timedelta
 
-from app.auth.oauth2 import create_session_token
+from app.auth.oauth2 import creer_token_session
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.organismes_crud import OrganismeCRUD
@@ -18,7 +18,7 @@ from app.services.mailer import DryRunMailer
 from app.services.mailer.ses import SESMailer
 from app.services.organisme_service import OrganismeService
 from app.utils.groupes_utils import filtre_groupes_du_formateur
-from app.utils.id_utils import to_object_id
+from app.utils.id_utils import vers_object_id
 from fastapi import HTTPException
 from pydantic import ValidationError
 
@@ -259,7 +259,7 @@ class UserService(ServiceBase):
         if org_ids:
             ids_organismes = []
             for oid in org_ids:
-                ids_organismes.append(to_object_id(oid))
+                ids_organismes.append(vers_object_id(oid))
             orgs = organismes_col.find({"_id": {"$in": ids_organismes}})
             for org in orgs:
                 org_map[str(org["_id"])] = org.get("nom", "Unknown")
@@ -337,7 +337,7 @@ class UserService(ServiceBase):
         # Récupère le nom de l'organisation (si définie)
         org_name = None
         if user_display.organism_id:
-            org = organismes_col.find_one({"_id": to_object_id(user_display.organism_id)})
+            org = organismes_col.find_one({"_id": vers_object_id(user_display.organism_id)})
             if org:
                 org_name = org.get("nom", "Unknown Organization")
 
@@ -569,7 +569,7 @@ class UserService(ServiceBase):
         return self.obtenir_extra_activation(email, token=token)
 
     def _construire_token_activation(self, email: str) -> str:
-        return create_session_token(
+        return creer_token_session(
             email=email,
             session_name="password_reset",
             expires_delta=timedelta(days=1),
@@ -613,7 +613,7 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=404, detail="Utilisateur courant introuvable")
 
         # Convertit les ID chaîne de l'API en ObjectId pour la cohérence interne
-        organism_id_obj = to_object_id(user_data.organism_id) if user_data.organism_id else None
+        organism_id_obj = vers_object_id(user_data.organism_id) if user_data.organism_id else None
 
         target_roles = user_data.roles if user_data.roles else ["Formé"]
         if "SuperAdmin" in target_roles and "SuperAdmin" not in current_user_obj.get("roles", []):
@@ -633,7 +633,7 @@ class UserService(ServiceBase):
                 current_org = current_user_obj.get("organism_id")
                 if not current_org:
                     raise HTTPException(status_code=400, detail="L'organisme est obligatoire pour ce rôle")
-                organism_id_obj = to_object_id(current_org)
+                organism_id_obj = vers_object_id(current_org)
                 user_data.organism_id = str(organism_id_obj)
         else:
             # VALIDATION : vérifie que l'organisme existe réellement en base
@@ -777,7 +777,7 @@ class UserService(ServiceBase):
         # Autorise le mailer en simulation si aucun fournisseur n'est configuré ; il conservera
         # l'email sortant et renverra une réponse de diagnostic.
 
-        session_token = create_session_token(
+        session_token = creer_token_session(
             email=user_email,
             session_name="password_reset",
             expires_delta=timedelta(days=1),

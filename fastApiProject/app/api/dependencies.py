@@ -21,7 +21,7 @@ user_crud = UserCRUD()
 logger = get_logger(__name__)
 
 
-def get_user_roles_from_email(email: str) -> list[str]:
+def obtenir_roles_utilisateur_par_email(email: str) -> list[str]:
     """
     Récupère les rôles d'un utilisateur à partir de son email uniquement. Utilisé par le
     middleware pour vérifier le statut SuperAdmin. Renvoie une liste vide si introuvable.
@@ -41,7 +41,7 @@ def get_user_roles_from_email(email: str) -> list[str]:
         return []
 
 
-def extract_token_from_request(
+def extraire_token_de_la_requete(
     request: Request,
     token_from_header: str | None = Depends(oauth2_scheme)
 ) -> str:
@@ -82,7 +82,7 @@ def extract_token_from_request(
     )
 
 
-async def get_current_user(
+async def obtenir_utilisateur_courant(
     request: Request,
     token_from_header: str | None = Depends(oauth2_scheme)
 ):
@@ -112,7 +112,7 @@ async def get_current_user(
 
     try:
         # Extrait le jeton du cookie ou de l'en-tête
-        token = extract_token_from_request(request, token_from_header)
+        token = extraire_token_de_la_requete(request, token_from_header)
     except HTTPException:
         raise credentials_exception
 
@@ -184,7 +184,7 @@ async def get_current_user(
         raise credentials_exception
 
 
-def check_user_role(current_user: UserDisplay, required_roles: list[str]):
+def verifier_role_utilisateur(current_user: UserDisplay, required_roles: list[str]):
     """
     Vérifie si l'utilisateur actuel possède un des rôles requis.
 
@@ -204,7 +204,7 @@ def check_user_role(current_user: UserDisplay, required_roles: list[str]):
         raise HTTPException(status_code=403, detail="Accès refusé : permissions insuffisantes")
 
 
-def ensure_org_access(org_id: str, current_user: UserDisplay) -> None:
+def exiger_acces_organisme(org_id: str, current_user: UserDisplay) -> None:
     """
     Vérifie qu'un Admin/Formateur/Formé n'accède qu'aux données de son propre organisme.
     Un SuperAdmin n'a aucune restriction.
@@ -225,20 +225,20 @@ def ensure_org_access(org_id: str, current_user: UserDisplay) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé pour cet organisme")
 
 
-def get_current_superadmin(current_user: UserDisplay = Depends(get_current_user)):
+def obtenir_superadmin_courant(current_user: UserDisplay = Depends(obtenir_utilisateur_courant)):
     """
     Vérifie que l'utilisateur est superadmin.
     """
-    check_user_role(current_user, required_roles=["SuperAdmin"])
+    verifier_role_utilisateur(current_user, required_roles=["SuperAdmin"])
     return current_user
 
 
-def require_roles(*roles: str):
+def exiger_roles(*roles: str):
     """
     Fabrique qui renvoie une dépendance FastAPI imposant un accès selon le rôle.
 
     Usage :
-        current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin"))
+        current_user: UserDisplay = Security(exiger_roles("SuperAdmin", "Admin"))
 
     Args:
         *roles: Un ou plusieurs noms de rôle. L'utilisateur authentifié doit en avoir au moins un.
@@ -246,7 +246,7 @@ def require_roles(*roles: str):
     Returns:
         Une dépendance appelable qui renvoie le UserDisplay authentifié, ou lève une erreur 403.
     """
-    async def role_checker(current_user: UserDisplay = Depends(get_current_user)) -> UserDisplay:
+    async def verifier_roles_requis(current_user: UserDisplay = Depends(obtenir_utilisateur_courant)) -> UserDisplay:
         has_role = False
         for role in roles:
             if role in current_user.roles:
@@ -260,12 +260,12 @@ def require_roles(*roles: str):
         return current_user
 
     # Donne à chaque fermeture un __name__ unique pour que le cache de dépendances de FastAPI
-    # traite require_roles("Admin") et require_roles("SuperAdmin") comme distincts.
-    role_checker.__name__ = f"require_roles_{'_'.join(roles)}"
-    return role_checker
+    # traite exiger_roles("Admin") et exiger_roles("SuperAdmin") comme distincts.
+    verifier_roles_requis.__name__ = f"require_roles_{'_'.join(roles)}"
+    return verifier_roles_requis
 
 
-def validate_model_allowed(request: Request, model_id: str) -> None:
+def valider_modele_autorise(request: Request, model_id: str) -> None:
     """
     Vérifie que le modèle demandé figure dans la liste des modèles autorisés de l'organisme
     et qu'il n'est pas désactivé.
@@ -326,7 +326,7 @@ def validate_model_allowed(request: Request, model_id: str) -> None:
 # APPLICATION DES DROITS SUR LES MODÈLES AU NIVEAU UTILISATEUR (allocation par session)
 # ============================================================================
 
-async def validate_model_rights(
+async def valider_droits_modele(
     current_user: UserDisplay,
     model_id: str,
     db_client=None
@@ -407,9 +407,9 @@ async def validate_model_rights(
 # DÉPENDANCE D'APPLICATION DU BUDGET
 # ============================================================================
 
-async def check_budget(
+async def verifier_budget(
     response: Response,
-    current_user: UserDisplay = Depends(get_current_user),
+    current_user: UserDisplay = Depends(obtenir_utilisateur_courant),
 ) -> UserDisplay:
     """
     Vérifie le budget du mois calendaire à partir du registre de consommation.

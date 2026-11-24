@@ -7,7 +7,7 @@ Comprend :
 """
 
 
-from app.api.dependencies import require_roles
+from app.api.dependencies import exiger_roles
 from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.exceptions import AppException, ValidationException
 from app.core.logger import get_logger
@@ -20,15 +20,15 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-def get_admin_service() -> AdminService:
+def obtenir_service_admin() -> AdminService:
     """Injection de dépendance pour AdminService."""
     return AdminService()
 
 
 @router.get("/models-config", response_model=list[dict])
 async def obtenir_config_modeles(
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
-    admin_service: AdminService = Depends(get_admin_service)
+    current_user: UserDisplay = Depends(exiger_roles("SuperAdmin")),
+    admin_service: AdminService = Depends(obtenir_service_admin)
 ):
     """
     Récupère la configuration de tous les modèles (actifs et inactifs).
@@ -58,8 +58,8 @@ async def obtenir_config_modeles(
 @router.post("/models-config/toggle", response_model=dict)
 async def basculer_modele(
     payload: ModelToggleRequest,
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin")),
-    admin_service: AdminService = Depends(get_admin_service)
+    current_user: UserDisplay = Depends(exiger_roles("SuperAdmin")),
+    admin_service: AdminService = Depends(obtenir_service_admin)
 ):
     """
     Bascule l'état actif/inactif d'un modèle et déclenche la synchronisation.

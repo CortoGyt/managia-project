@@ -1,8 +1,8 @@
 """
-Tests de l'application de validate_model_rights() et de son intégration avec les endpoints de génération.
+Tests de l'application de valider_droits_modele() et de son intégration avec les endpoints de génération.
 
 Couverture des tests :
-1. Tests unitaires du comportement de validate_model_rights()
+1. Tests unitaires du comportement de valider_droits_modele()
 2. Tests d'intégration prouvant que le blocage a lieu AVANT les appels API coûteux (EdenAI, etc.)
 3. Vérification que le contournement Admin/SuperAdmin fonctionne de bout en bout
 """
@@ -12,18 +12,18 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from app.api.dependencies import validate_model_rights
+from app.api.dependencies import valider_droits_modele
 from app.core.security import hacher_mot_de_passe
 from app.models.users_model import UserDisplay
 from bson import ObjectId
 from fastapi import HTTPException, status
 
 # ============================================================================
-# TESTS UNITAIRES POUR validate_model_rights()
+# TESTS UNITAIRES POUR valider_droits_modele()
 # ============================================================================
 
 class TestValidationDesDroitsSurLesModeles:
-    """Tests unitaires de la fonction validate_model_rights()."""
+    """Tests unitaires de la fonction valider_droits_modele()."""
 
     @pytest.mark.asyncio
     async def test_superadmin_sans_droits_de_session_contourne_le_controle(self):
@@ -42,7 +42,7 @@ class TestValidationDesDroitsSurLesModeles:
             mock_resolve.return_value = set()  # Vide : aucun droit
 
             # Ne devrait PAS lever d'exception, devrait renvoyer None (contournement réussi)
-            result = await validate_model_rights(user, "gpt-4o-mini")
+            result = await valider_droits_modele(user, "gpt-4o-mini")
             assert result is None  # Aucune exception levée
 
     @pytest.mark.asyncio
@@ -59,7 +59,7 @@ class TestValidationDesDroitsSurLesModeles:
         with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = set()
 
-            result = await validate_model_rights(user, "gpt-4o-mini")
+            result = await valider_droits_modele(user, "gpt-4o-mini")
             assert result is None
             # Confirme que resoudre_droits_modeles n'a PAS été appelé (le contournement a fonctionné)
             mock_resolve.assert_not_called()
@@ -78,7 +78,7 @@ class TestValidationDesDroitsSurLesModeles:
         with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = {"gpt-4o-mini", "claude-3-opus"}
 
-            result = await validate_model_rights(user, "gpt-4o-mini")
+            result = await valider_droits_modele(user, "gpt-4o-mini")
             assert result is None  # Aucune exception
             mock_resolve.assert_called_once()
 
@@ -97,7 +97,7 @@ class TestValidationDesDroitsSurLesModeles:
             mock_resolve.return_value = {"mistral-small"}  # gpt-4o-mini NON inclus
 
             with pytest.raises(HTTPException) as exc_info:
-                await validate_model_rights(user, "gpt-4o-mini")
+                await valider_droits_modele(user, "gpt-4o-mini")
 
             # Vérifie le statut 403 et le message d'erreur en français
             assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
@@ -116,7 +116,7 @@ class TestValidationDesDroitsSurLesModeles:
         with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
             mock_resolve.return_value = {"dall-e-3", "stable-diffusion-3"}
 
-            result = await validate_model_rights(user, "dall-e-3")
+            result = await valider_droits_modele(user, "dall-e-3")
             assert result is None
             mock_resolve.assert_called_once()
 
@@ -134,7 +134,7 @@ class TestValidationDesDroitsSurLesModeles:
             mock_resolve.return_value = set()  # Droits vides
 
             with pytest.raises(HTTPException) as exc_info:
-                await validate_model_rights(user, "dall-e-3")
+                await valider_droits_modele(user, "dall-e-3")
 
             assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 
@@ -152,7 +152,7 @@ class TestValidationDesDroitsSurLesModeles:
             mock_resolve.return_value = set()  # Complètement vide
 
             with pytest.raises(HTTPException) as exc_info:
-                await validate_model_rights(user, "gpt-4o-mini")
+                await valider_droits_modele(user, "gpt-4o-mini")
 
             assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 

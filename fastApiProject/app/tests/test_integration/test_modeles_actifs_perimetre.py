@@ -2,7 +2,7 @@
 Test d'intégration : scoping par organisme de /models/active et /models/active/{type}.
 
 AVANT CE FIX : ces deux routes exigeaient
-seulement une authentification (get_current_user) et renvoyaient TOUS les modèles
+seulement une authentification (obtenir_utilisateur_courant) et renvoyaient TOUS les modèles
 actifs de la plateforme, tous organismes confondus, à n'importe quel rôle. Un Formé ou
 un Formateur pouvait ainsi lire le catalogue complet de modèles (y compris ceux non
 alloués à son organisme), hors du périmètre que /sessions/available-models leur impose
@@ -19,7 +19,7 @@ organismes/sessions).
 
 from datetime import timedelta
 
-from app.auth.oauth2 import create_access_token
+from app.auth.oauth2 import creer_token_acces
 from app.crud.preferences_crud import preferences_crud
 
 # model_id seedés par la fixture de session setup_test_models (conftest.py)
@@ -29,7 +29,7 @@ MODELE_IMAGE_NON_AUTORISE = "dall-e-3"
 
 
 def _en_tetes(email: str) -> dict:
-    token = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
+    token = creer_token_acces(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {token}"}
 
 

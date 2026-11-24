@@ -95,7 +95,7 @@ class OrganismeService(ServiceBase):
         # Valide l'assignation d'admin avant de créer l'organisme, pour éviter une création partielle.
         admin_assignment = org_create.admin_assignment
         if isinstance(admin_assignment, AdminAssignmentCreate):
-            admin_assignment.validate_password_strength()
+            admin_assignment.valider_force_mot_de_passe()
             try:
                 self.users_crud.obtenir_utilisateur_par_email(admin_assignment.email)
                 raise ValueError("Un compte avec cet email d'administrateur existe déjà")

@@ -22,14 +22,14 @@ class GroupBase(BaseModel):
     membres: list[str] = Field(default_factory=list, description="List of user IDs")
 
     @field_validator('organism_id', mode='before')
-    def validate_organism_id(cls, value):
+    def valider_id_organisme(cls, value):
         """Assure que organism_id est une string"""
         if isinstance(value, ObjectId):
             return str(value)
         return value
 
     @field_validator('membres', mode='before')
-    def validate_membres(cls, value):
+    def valider_membres(cls, value):
         """Assure que tous les membres sont des strings"""
         if value is None:
             return []
@@ -57,13 +57,13 @@ class GroupDisplay(GroupBase):
     updated_at: datetime | None = None
 
     @field_validator('id', mode='before')
-    def validate_id(cls, value):
+    def valider_id(cls, value):
         if isinstance(value, ObjectId):
             return str(value)
         return value
 
     @field_validator('created_at', 'updated_at')
-    def ensure_utc_tzinfo(cls, value):
+    def forcer_tzinfo_utc(cls, value):
         """
         Attache le tzinfo UTC aux datetimes naïfs.
 
@@ -86,7 +86,7 @@ class GroupUpdate(BaseModel):
     membres: list[str] | None = None
 
     @field_validator('membres', mode='before')
-    def validate_membres(cls, value):
+    def valider_membres(cls, value):
         if value is None:
             return None
         if isinstance(value, list):

@@ -29,7 +29,7 @@ from app.utils.facture.emission_facture import (
 from app.utils.facture.facture_calculs import calculer_facture
 from app.utils.facture.facture_html import GABARIT_VERSION, construire_html_facture
 from app.utils.facture.numerotation import cle_compteur, formater_numero
-from app.utils.timezone_utils import now_paris
+from app.utils.timezone_utils import heure_actuelle_paris
 from fastapi import status
 from pymongo.errors import ConfigurationError, OperationFailure, PyMongoError
 from pymongo.write_concern import WriteConcern
@@ -418,7 +418,7 @@ class FactureService(ServiceBase):
 
             # La date est prise DANS la transaction, juste avant le numéro : si la transaction
             # est rejouée après un conflit, la date est recalculée.
-            date_emission = now_paris().date()
+            date_emission = heure_actuelle_paris().date()
             self._lever_si_problemes(
                 verifier_pret_pour_emission(facture, emetteur, client, date_emission, type_document)
             )
@@ -499,7 +499,7 @@ class FactureService(ServiceBase):
         invisible dans son instantané, et la toute première émission de l'année échouerait.
         L'année suivante couvre le passage de minuit le 31 décembre.
         """
-        annee = now_paris().year
+        annee = heure_actuelle_paris().year
         for annee_a_preparer in (annee, annee + 1):
             self.counter_crud.assurer_existence(cle_compteur(type_document, annee_a_preparer))
 

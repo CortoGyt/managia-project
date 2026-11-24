@@ -1,5 +1,5 @@
 """
-Journal d'audit : les groupes, la création d'un compte par /users/register et la route de suppression
+Journal d'audit : les groupes, la création d'un compte par /users/inscrire_utilisateur et la route de suppression
 en double qui n'existe plus (nécessite la base de test).
 
 Le logger de l'application ne propage pas vers la racine : la fixture branche la capture de pytest

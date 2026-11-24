@@ -10,7 +10,7 @@ class PromptBase(BaseModel):
 
     @field_validator('user_prompt')
     @classmethod
-    def text_must_not_be_empty(cls, v):
+    def valider_texte_non_vide(cls, v):
         if not v.strip():
             raise ValueError('Le texte du prompt ne peut pas être vide.')
         return v
@@ -34,7 +34,7 @@ class PromptDisplay(PromptBase):
 
     @field_validator('id', mode='before')
     @classmethod
-    def validate_id(cls, v):
+    def valider_id(cls, v):
         if isinstance(v, ObjectId):
             return str(v)
         return v
@@ -79,7 +79,7 @@ class ComparisonDisplay(BaseModel):
 
     @field_validator('id', mode='before')
     @classmethod
-    def validate_id(cls, v):
+    def valider_id(cls, v):
         if isinstance(v, ObjectId):
             return str(v)
         return v

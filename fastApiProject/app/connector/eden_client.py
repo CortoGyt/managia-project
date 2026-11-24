@@ -116,7 +116,7 @@ class EdenAIClient:
     # --- CŒUR DU CLIENT ---
 
     async def appeler_modele_via_fabrique(self, ai_model_instance, prompt: str) -> dict[str, Any]:
-        payload = ai_model_instance.build_payload(prompt)
+        payload = ai_model_instance.construire_payload(prompt)
         url = ai_model_instance.endpoint
         provider = ai_model_instance.provider
 

@@ -62,7 +62,7 @@ def _read_env_value(env_file_name: str, key: str):
     return None
 
 try:
-    from app.auth.oauth2 import create_session_token
+    from app.auth.oauth2 import creer_token_session
 except Exception as e:  # noqa: BLE001
     print("Erreur lors de l'importation des modules de l'application. Assurez-vous d'exécuter ce script depuis le répertoire fastApiProject et que les dépendances sont installées.")
     print("Erreur:", e)
@@ -143,7 +143,7 @@ def main():
     expires_delta = timedelta(minutes=args.minutes) if args.minutes is not None else timedelta(days=days)
 
     try:
-        token = create_session_token(email=email, session_name="password_reset", expires_delta=expires_delta)
+        token = creer_token_session(email=email, session_name="password_reset", expires_delta=expires_delta)
     except Exception as e:  # noqa: BLE001
         print("erreur lors de la création du jeton de session :", e)
         sys.exit(3)

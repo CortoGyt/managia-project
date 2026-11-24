@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from app.crud.base_crud import BaseCRUD
 from app.models.reglages_model import ID_DOCUMENT_GLOBAL, id_document_organisme
-from app.utils.id_utils import to_object_id
+from app.utils.id_utils import vers_object_id
 from pymongo import ReturnDocument
 
 
@@ -47,5 +47,5 @@ class ReglagesCRUD(BaseCRUD):
 
     def organisme_existe(self, organism_id: str) -> bool:
         return self.mongo_access.organismes_collection.count_documents(
-            {"_id": to_object_id(organism_id)}, limit=1
+            {"_id": vers_object_id(organism_id)}, limit=1
         ) > 0

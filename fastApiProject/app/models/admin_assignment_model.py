@@ -29,7 +29,7 @@ class AdminAssignmentCreate(BaseModel):
     prenom: str = Field(..., description="Prénom de l'administrateur (requis)")
     nom: str = Field(..., description="Nom de l'administrateur (requis)")
 
-    def validate_password_strength(self):
+    def valider_force_mot_de_passe(self):
         """Valide que le mot de passe respecte les exigences de sécurité."""
         if not self.password:
             return
@@ -60,7 +60,7 @@ class AdminDisplay(BaseModel):
     created_at: datetime | None = None
 
     @field_validator('created_at')
-    def ensure_utc_tzinfo(cls, value):
+    def forcer_tzinfo_utc(cls, value):
         """
         Attache le fuseau horaire UTC aux datetime naïfs, même correctif que pour GroupDisplay/
         SessionBase/SessionTemplateDisplay. Confirmé via users_crud.py qui écrit

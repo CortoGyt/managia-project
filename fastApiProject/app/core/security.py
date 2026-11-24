@@ -59,7 +59,7 @@ def verifier_token_session(token: str) -> dict:
     """
     Vérifie le token de session (lien d'activation ou de réinitialisation) et retourne son contenu.
 
-    Seul un token créé par create_session_token (revendication "session_name") est accepté :
+    Seul un token créé par creer_token_session (revendication "session_name") est accepté :
     un token de connexion ne permet pas de poser un mot de passe.
 
     Args:

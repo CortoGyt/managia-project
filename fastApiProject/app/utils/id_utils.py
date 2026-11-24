@@ -6,17 +6,17 @@ dans l'ensemble de l'application. Toutes les opérations de base de données uti
 mais la couche Python/FastAPI fonctionne exclusivement avec des chaînes.
 
 Utilisation :
-    from app.utils.id_utils import to_object_id
+    from app.utils.id_utils import vers_object_id
 
     # Lors de la requête à MongoDB
-    user_id_obj = to_object_id(user_id_str)
+    user_id_obj = vers_object_id(user_id_str)
     result = db.users.find_one({"_id": user_id_obj})
 """
 
 from bson import ObjectId
 
 
-def to_object_id(value: str | ObjectId) -> ObjectId:
+def vers_object_id(value: str | ObjectId) -> ObjectId:
     """
     Convertit une chaîne ou un ObjectId en ObjectId.
 

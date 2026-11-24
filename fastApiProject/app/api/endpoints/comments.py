@@ -1,4 +1,4 @@
-from app.api.dependencies import require_roles
+from app.api.dependencies import exiger_roles
 from app.crud.comments_crud import CommentaireCRUD
 from app.models.comments_model import CommentModel, CommentModelDisplay
 from fastapi import APIRouter, Form, HTTPException, Security
@@ -7,11 +7,11 @@ router = APIRouter()
 crud = CommentaireCRUD()
 
 @router.post("/", response_model=CommentModelDisplay, status_code=201)
-async def create_commentaire(
+async def creer_commentaire(
         titre: str = Form(...),
         rating: int = Form(...),
         contenu: str = Form(...),
-        current_user=Security(require_roles("Admin", "Formateur", "Formé"))):
+        current_user=Security(exiger_roles("Admin", "Formateur", "Formé"))):
 
     # 1. Déclenche manuellement la validation Pydantic pour les données du formulaire
     # C'est ce qui lèvera l'erreur 422 pour une note à 0 ou 6
@@ -32,7 +32,7 @@ async def create_commentaire(
 
 
 @router.get("/", response_model=list[CommentModelDisplay])
-async def read_commentaires(current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
+async def lire_commentaires(current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))):
     """
     Renvoie la liste des CommentModelDisplay filtrée selon le rôle de l'utilisateur :
     - SuperAdmin : tous les commentaires
@@ -43,10 +43,10 @@ async def read_commentaires(current_user=Security(require_roles("SuperAdmin", "A
 
 
 @router.get("/{comments_id}", response_model=CommentModelDisplay)
-async def read_commentaire(comments_id: str, current_user=Security(require_roles("SuperAdmin"))):
+async def lire_commentaire(comments_id: str, current_user=Security(exiger_roles("SuperAdmin"))):
     return crud.obtenir_commentaire_par_id(comments_id)
 
 
 @router.delete("/{comments_id}", response_model=CommentModelDisplay)
-async def delete_commentaire(comments_id: str, current_user=Security(require_roles("SuperAdmin"))):
+async def supprimer_commentaire_endpoint(comments_id: str, current_user=Security(exiger_roles("SuperAdmin"))):
     return crud.supprimer_commentaire(comments_id)

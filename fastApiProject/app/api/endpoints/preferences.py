@@ -1,4 +1,4 @@
-from app.api.dependencies import ensure_org_access, require_roles
+from app.api.dependencies import exiger_acces_organisme, exiger_roles
 from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.users_model import UserDisplay
@@ -36,13 +36,13 @@ class PreferenceUpdate(BaseModel):
 async def obtenir_preferences_organisme(
     org_id: str,
     request: Request,
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user: UserDisplay = Depends(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère la préférence de modèles autorisés de l'organisme.
 
     Tous les rôles peuvent accéder à cet endpoint.
-    L'accès est contrôlé par ensure_org_access() : SuperAdmin sans restriction, les autres rôles ne peuvent lire que leur propre organisme.
+    L'accès est contrôlé par exiger_acces_organisme() : SuperAdmin sans restriction, les autres rôles ne peuvent lire que leur propre organisme.
 
     Args:
         org_id: ID de l'organisme
@@ -51,7 +51,7 @@ async def obtenir_preferences_organisme(
     Returns:
         dict: ID de l'organisme et liste des modèles autorisés
     """
-    ensure_org_access(org_id, current_user)
+    exiger_acces_organisme(org_id, current_user)
     result = await preferences_service.obtenir_preferences_organisme(org_id)
     logger.info(f"Préférences récupérées pour l'organisme {org_id}")
     return result
@@ -62,7 +62,7 @@ async def mettre_a_jour_preferences_organisme(
     org_id: str,
     body: PreferenceUpdate,
     request: Request,
-    current_user: UserDisplay = Depends(require_roles("SuperAdmin", "Admin"))
+    current_user: UserDisplay = Depends(exiger_roles("SuperAdmin", "Admin"))
 ):
     """
     Met à jour la préférence de modèles autorisés de l'organisme.
@@ -83,7 +83,7 @@ async def mettre_a_jour_preferences_organisme(
     """
     modeles = ",".join(body.allowed_models)
     try:
-        ensure_org_access(org_id, current_user)
+        exiger_acces_organisme(org_id, current_user)
         result = await preferences_service.mettre_a_jour_preferences_organisme(org_id, body.allowed_models)
     except ValueError as e:
         # Erreur de modèles invalides

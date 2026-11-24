@@ -3,7 +3,7 @@ Test de la persistance et de la gestion des valeurs nulles du champ matricule.
 """
 from datetime import datetime, timezone
 
-from app.api.endpoints.users import serialize_user_response
+from app.api.endpoints.users import serialiser_reponse_utilisateur
 from app.core.exceptions import DuplicateResourceException
 from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate, UserDisplay
@@ -172,7 +172,7 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
 
     Vérifie que :
     - Un document sans champ matricule peut coexister (l'index creux le permet)
-    - UserDisplay/serialize_user_response gère correctement l'absence de matricule
+    - UserDisplay/serialiser_reponse_utilisateur gère correctement l'absence de matricule
     - L'endpoint GET renvoie 200 avec matricule: null dans la réponse
     - Aucune collision avec l'index unique
 
@@ -225,7 +225,7 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
     assert "matricule" not in db_user, "Le document ne devrait PAS avoir de clé matricule du tout"
     print("[OK] La base confirme : aucun champ matricule dans le document historique")
 
-    # Test 3 : UserDisplay/serialize_user_response gère correctement l'absence de matricule
+    # Test 3 : UserDisplay/serialiser_reponse_utilisateur gère correctement l'absence de matricule
     # Tente de créer un objet UserDisplay à partir du document de la base
     # Cela teste que le modèle Pydantic peut gérer l'absence du champ matricule
     try:
@@ -235,7 +235,7 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
         raise AssertionError(f"UserDisplay n'a pas géré correctement l'absence de matricule : {e}")
 
     # Sérialisation en dictionnaire
-    user_display_dict = serialize_user_response(user_display)
+    user_display_dict = serialiser_reponse_utilisateur(user_display)
     print("[OK] serialize_user_response exécuté sans erreur")
 
     # Vérifie que matricule est None dans la réponse sérialisée
@@ -316,11 +316,11 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
     doc_tracker.track('organismes', res_org.inserted_id)
     print(f"[OK] Organisme de test créé : {org_id}")
 
-    # Simule generate_matricule pour toujours renvoyer la même valeur
+    # Simule generer_matricule pour toujours renvoyer la même valeur
     # Cela simule un scénario de collision (en production, le compteur atomique l'empêche)
     fixed_matricule = "DUPMAT-MC-999"
     monkeypatch.setattr(
-        "app.crud.users_crud.generate_matricule",
+        "app.crud.users_crud.generer_matricule",
         lambda org_code, prenom, nom: fixed_matricule
     )
     print(f"[OK] generate_matricule simulé pour renvoyer la valeur fixe : {fixed_matricule}")

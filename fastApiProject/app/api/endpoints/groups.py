@@ -1,4 +1,4 @@
-from app.api.dependencies import require_roles
+from app.api.dependencies import exiger_roles
 from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
@@ -23,7 +23,7 @@ def _tracer(action, current_user, cible, org_id=None, details=None, erreur=None)
 @router.post("/create", response_model=GroupDisplay, status_code=201)
 async def creer_groupe(
     group_data: GroupCreate,
-    current_user=Security(require_roles("SuperAdmin", "Admin"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin"))
 ):
     """
     Crée un nouveau groupe.
@@ -46,9 +46,9 @@ async def creer_groupe(
 
 
 @router.get("/all", response_model=list[GroupDisplay])
-async def list_groups(
+async def lister_groupes(
     organism_id: str | None = None,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère tous les groupes, avec filtrage optionnel par organisme.
@@ -62,7 +62,7 @@ async def list_groups(
 @router.get("/{group_id}", response_model=GroupDisplay)
 async def obtenir_groupe(
     group_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """Récupère un groupe par son ID"""
     return group_service.obtenir_groupe(group_id, current_user=current_user)
@@ -72,7 +72,7 @@ async def obtenir_groupe(
 async def mettre_a_jour_groupe(
     group_id: str,
     group_update_data: GroupUpdate,
-    current_user=Security(require_roles("SuperAdmin", "Admin"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin"))
 ):
     """
     Met à jour les champs du groupe (sauf le champ immuable : organism_id).
@@ -94,7 +94,7 @@ async def mettre_a_jour_groupe(
 @router.delete("/{group_id}")
 async def supprimer_groupe(
     group_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin"))
 ):
     """Supprime un groupe par son ID"""
     try:
@@ -112,7 +112,7 @@ async def supprimer_groupe(
 async def ajouter_membre(
     group_id: str,
     user_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Ajoute un utilisateur à un groupe.
@@ -136,7 +136,7 @@ async def ajouter_membre(
 async def retirer_membre(
     group_id: str,
     user_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Retire un utilisateur d'un groupe.
@@ -159,7 +159,7 @@ async def retirer_membre(
 @router.get("/{group_id}/members", response_model=dict)
 async def obtenir_membres(
     group_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère les ID des membres d'un groupe.
@@ -172,9 +172,9 @@ async def obtenir_membres(
 
 
 @router.get("/{group_id}/members/details", response_model=list)
-async def list_members_with_details(
+async def lister_membres_avec_details(
     group_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Récupère les détails des membres d'un groupe.

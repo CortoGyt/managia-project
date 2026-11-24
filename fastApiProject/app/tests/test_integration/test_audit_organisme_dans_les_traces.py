@@ -11,11 +11,11 @@ import logging
 from datetime import timedelta
 
 import pytest
-from app.auth.oauth2 import create_access_token
+from app.auth.oauth2 import creer_token_acces
 
 
 def _entetes(email: str) -> dict:
-    jeton = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
+    jeton = creer_token_acces(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {jeton}"}
 
 

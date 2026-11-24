@@ -101,7 +101,7 @@ app.add_exception_handler(RequestValidationError, gestionnaire_exception_validat
 
 # --- Middleware d'identifiant de requête ---
 @app.middleware("http")
-async def request_id_middleware(request: Request, call_next):
+async def ajouter_identifiant_requete(request: Request, call_next):
     req_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
     token = request_id_var.set(req_id)
     response = await call_next(request)
@@ -159,12 +159,12 @@ app.include_router(admin.router, tags=["admin"])
 app.include_router(reglages.router, prefix="/reglages", tags=["reglages"])
 
 @app.get("/")
-async def root():
+async def accueil_api():
     """Endpoint de vérification de santé."""
     return {"message": "Bienvenue sur le service API Manag'IA", "status": "operational"}
 
 @app.get("/health")
-async def health():
+async def verifier_sante():
     """Vérification de santé détaillée."""
     try:
         # Tente de pinguer MongoDB

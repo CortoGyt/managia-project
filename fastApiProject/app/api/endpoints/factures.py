@@ -1,4 +1,4 @@
-from app.api.dependencies import require_roles
+from app.api.dependencies import exiger_roles
 from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.facturation_consommation_model import GenererBrouillonsConsommation
@@ -41,9 +41,9 @@ def _id_de(facture: dict) -> str:
 
 
 @router.post("/", response_model=FactureDisplay, status_code=201)
-def create_facture_brouillon(
+def creer_facture_brouillon(
     facture_data: FactureCreate,
-    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Crée un brouillon de facture (sans numéro : le numéro est attribué à l'émission).
@@ -76,7 +76,7 @@ def create_facture_brouillon(
 @router.post("/consommation/generer", status_code=200)
 def generer_brouillons_consommation(
     demande: GenererBrouillonsConsommation,
-    current_user=Security(require_roles("SuperAdmin"))
+    current_user=Security(exiger_roles("SuperAdmin"))
 ):
     """
     Génère les brouillons de facture de la consommation d'un mois terminé (SuperAdmin uniquement).
@@ -116,7 +116,7 @@ def generer_brouillons_consommation(
 @router.post("/{facture_id}/avoir", response_model=FactureDisplay, status_code=201)
 def creer_avoir(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Crée un brouillon d'avoir à partir d'une facture émise ou payée.
@@ -147,7 +147,7 @@ def creer_avoir(
 @router.post("/{facture_id}/emettre", response_model=FactureDisplay)
 def emettre_facture(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Émet un brouillon : attribue le numéro (F-AAAA-001), fige les informations de l'émetteur
@@ -178,7 +178,7 @@ def emettre_facture(
 @router.post("/{facture_id}/marquer-payee", response_model=FactureDisplay)
 def marquer_facture_payee(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Marque une facture émise comme payée, avec la date du marquage.
@@ -210,7 +210,7 @@ def lister_factures(
     emetteur_id: str | None = Query(default=None, pattern=OBJECT_ID_PATTERN),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
-    current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_LECTURE_FACTURATION))
 ):
     """
     Liste les documents du périmètre de l'utilisateur, les plus récents d'abord.
@@ -229,7 +229,7 @@ def lister_factures(
 @router.get("/{facture_id}", response_model=FactureDisplay)
 def obtenir_facture(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_LECTURE_FACTURATION))
 ):
     """
     Récupère une facture par son ID.
@@ -242,7 +242,7 @@ def obtenir_facture(
 @router.get("/{facture_id}/pdf")
 def telecharger_facture_pdf(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_LECTURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_LECTURE_FACTURATION))
 ):
     """
     Télécharge le PDF d'une facture.
@@ -264,10 +264,10 @@ def telecharger_facture_pdf(
 
 
 @router.patch("/{facture_id}", response_model=FactureDisplay)
-def update_facture_brouillon(
+def mettre_a_jour_facture_brouillon(
     facture_id: str,
     facture_update_data: FactureUpdate,
-    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """
     Modifie un brouillon (409 si la facture n'est plus un brouillon).
@@ -292,9 +292,9 @@ def update_facture_brouillon(
 
 
 @router.delete("/{facture_id}", status_code=204)
-def delete_facture_brouillon(
+def supprimer_facture_brouillon(
     facture_id: str,
-    current_user=Security(require_roles(*ROLES_ECRITURE_FACTURATION))
+    current_user=Security(exiger_roles(*ROLES_ECRITURE_FACTURATION))
 ):
     """Supprime un brouillon (409 si la facture n'est plus un brouillon)."""
     try:

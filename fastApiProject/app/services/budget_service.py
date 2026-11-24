@@ -6,7 +6,7 @@ from app.crud.consommation_crud import ConsommationCRUD
 from app.models.reglages_model import ReglagesEffectifs
 from app.services.base import ServiceBase
 from app.services.reglages_service import ReglagesService
-from app.utils.calendar_utils import get_current_calendar_month
+from app.utils.calendar_utils import obtenir_mois_calendaire_courant
 from app.utils.monnaie_utils import (
     MICROS_PAR_UNITE,
     centimes_vers_micro_euros,
@@ -121,7 +121,7 @@ class BudgetService(ServiceBase):
     @staticmethod
     def _bornes_du_mois(maintenant: datetime | None) -> tuple[datetime, datetime]:
         reference = (maintenant or datetime.now(timezone.utc)).date()
-        premier_du_mois, premier_du_mois_suivant = get_current_calendar_month(reference)
+        premier_du_mois, premier_du_mois_suivant = obtenir_mois_calendaire_courant(reference)
         return (
             datetime.combine(premier_du_mois, time.min, tzinfo=timezone.utc),
             datetime.combine(premier_du_mois_suivant, time.min, tzinfo=timezone.utc),

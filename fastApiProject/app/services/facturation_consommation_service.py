@@ -36,7 +36,7 @@ from app.models.users_model import UserDisplay
 from app.services.base import ServiceBase
 from app.services.facture_service import FactureService
 from app.services.reglages_service import ReglagesService
-from app.utils.calendar_utils import get_current_calendar_month
+from app.utils.calendar_utils import obtenir_mois_calendaire_courant
 from app.utils.monnaie_utils import micro_euros_vers_centimes, prix_en_micro_euros
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
@@ -95,9 +95,9 @@ class FacturationConsommationService(ServiceBase):
         """(début inclus, fin exclue, dernier jour) du mois AAAA-MM, qui doit être terminé."""
         annee = int(periode[:4])
         mois = int(periode[5:7])
-        premier_du_mois, premier_du_mois_suivant = get_current_calendar_month(date(annee, mois, 1))
+        premier_du_mois, premier_du_mois_suivant = obtenir_mois_calendaire_courant(date(annee, mois, 1))
         reference = aujourd_hui or datetime.now(timezone.utc).date()
-        premier_du_mois_courant, _ = get_current_calendar_month(reference)
+        premier_du_mois_courant, _ = obtenir_mois_calendaire_courant(reference)
         if premier_du_mois >= premier_du_mois_courant:
             raise ValidationException(
                 f"Le mois {periode} n'est pas terminé : on ne facture qu'un mois révolu"

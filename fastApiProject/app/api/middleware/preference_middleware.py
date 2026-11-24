@@ -2,7 +2,7 @@ import re
 from typing import ClassVar
 
 import jwt
-from app.api.dependencies import get_user_roles_from_email
+from app.api.dependencies import obtenir_roles_utilisateur_par_email
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.crud.organismes_crud import OrganismeCRUD
@@ -51,7 +51,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # Normalise le chemin pour retirer le préfixe /api avant la correspondance des routes
-        normalized_path = self._normalize_path(request.url.path)
+        normalized_path = self._normaliser_chemin(request.url.path)
         logger.debug(f"Chemin normalisé : {normalized_path}")
 
         # 2. Ignore les routes de documentation/authentification - elles n'ont pas besoin de contexte d'organisme
@@ -62,30 +62,30 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
         # 2. Vérifie si la route nécessite un contexte d'organisme
         requires_org = False
-        for protected_route in self.PROTECTED_ROUTES:
-            if normalized_path.startswith(protected_route):
+        for route_protegee in self.PROTECTED_ROUTES:
+            if normalized_path.startswith(route_protegee):
                 requires_org = True
-                logger.debug(f"[OK] La route nécessite un contexte d'organisme : {protected_route}")
+                logger.debug(f"[OK] La route nécessite un contexte d'organisme : {route_protegee}")
                 break
 
         if requires_org:
             # Vérifie D'ABORD si l'utilisateur est SuperAdmin (le SuperAdmin contourne l'exigence d'organisme)
-            email = self._extract_user_email_from_jwt(request)
+            email = self._extraire_email_utilisateur_du_jwt(request)
             if email:
-                roles = get_user_roles_from_email(email)
+                roles = obtenir_roles_utilisateur_par_email(email)
                 logger.debug(f"[AUTH] Email utilisateur : {email}, rôles : {roles}")
 
                 if "SuperAdmin" in roles:
                     logger.debug("[OK] SuperAdmin détecté - contournement du contrôle d'organisme, chargement de TOUS les modèles")
                     request.state.org_id = "superadmin"
-                    all_models = self._get_all_active_models(request)
+                    all_models = self._obtenir_tous_les_modeles_actifs(request)
                     request.state.allowed_models = all_models
                     logger.debug(f"[OK] allowed_models du SuperAdmin : {request.state.allowed_models}")
                     response = await call_next(request)
                     return response
 
             # Pas SuperAdmin → org_id requis
-            org_id = self._extract_org_id(request)
+            org_id = self._extraire_id_organisme(request)
             logger.debug(f"[INSPECTION] org_id extrait : {org_id}")
 
             if not org_id:
@@ -127,13 +127,13 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         return response
 
-    def _normalize_path(self, path: str) -> str:
+    def _normaliser_chemin(self, path: str) -> str:
         """Retire le préfixe /api s'il est présent, pour la correspondance des routes."""
         if path.startswith("/api"):
             return path[4:]
         return path
 
-    def _extract_user_email_from_jwt(self, request: Request) -> str | None:
+    def _extraire_email_utilisateur_du_jwt(self, request: Request) -> str | None:
         """Extrait l'email de l'utilisateur depuis le jeton JWT présent dans le cookie ou l'en-tête."""
         try:
             # Essaie d'abord le cookie (le plus sûr)
@@ -162,7 +162,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
 
         return None
 
-    def _get_all_active_models(self, request: Request) -> list:
+    def _obtenir_tous_les_modeles_actifs(self, request: Request) -> list:
         """Récupère tous les modèles actifs pour le SuperAdmin (depuis la base de données uniquement)."""
         try:
             # Pour le SuperAdmin, interroge la base via le singleton ModelCRUD pour TOUS les modèles actifs (pas limité à la configuration)
@@ -180,7 +180,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             logger.error(f"Erreur lors du chargement de tous les modèles actifs pour le SuperAdmin : {e}")
             return []
 
-    def _extract_org_id(self, request: Request) -> str | None:
+    def _extraire_id_organisme(self, request: Request) -> str | None:
         """
         Extrait org_id (par ordre de priorité) depuis :
         1. L'organisme du compte authentifié (jeton JWT) : jamais remplacé par une valeur du client
@@ -195,7 +195,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
         """
         # Organisme du compte : prioritaire
         try:
-            email = self._extract_user_email_from_jwt(request)
+            email = self._extraire_email_utilisateur_du_jwt(request)
             if email:
                 user_crud = UserCRUD()
                 user = user_crud.obtenir_utilisateur_par_email(email=email)
@@ -220,7 +220,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             return org_id
 
         # Essaie le chemin de l'URL (/organismes/{org_id}/...)
-        normalized_path = self._normalize_path(request.url.path)
+        normalized_path = self._normaliser_chemin(request.url.path)
         match = re.match(r"^/organismes/([^/]+)", normalized_path)
         if match:
             org_id = match.group(1)

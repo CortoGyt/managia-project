@@ -1,4 +1,4 @@
-from app.api.dependencies import get_current_user
+from app.api.dependencies import obtenir_utilisateur_courant
 from app.core.logger import get_logger
 from app.crud.usage_crud import UsageCRUD
 from app.models.usage_model import UserGlobalUsage
@@ -13,7 +13,7 @@ usage_crud = UsageCRUD()
 FORMAT_MOIS = r"^20\d{2}-(0[1-9]|1[0-2])$"
 
 @router.get("/my-current-month", response_model=UserGlobalUsage)
-async def get_my_current_month_usage(current_user = Security(get_current_user)):
+async def obtenir_mon_usage_du_mois_courant(current_user = Security(obtenir_utilisateur_courant)):
     """
     Renvoie le résumé de consommation du mois calendaire en cours pour l'utilisateur authentifié.
 
@@ -23,11 +23,11 @@ async def get_my_current_month_usage(current_user = Security(get_current_user)):
     return await usage_crud.obtenir_usage_du_mois_courant(current_user.email)
 
 @router.get("/hierarchy", response_model=dict)
-async def get_usage_by_hierarchy(
+async def obtenir_usage_par_hierarchie(
     filter_type: str | None = None,
     filter_id: str | None = None,
     mois: str | None = Query(None, pattern=FORMAT_MOIS),
-    current_user = Security(get_current_user)
+    current_user = Security(obtenir_utilisateur_courant)
 ):
     """
     Renvoie les données de consommation selon la hiérarchie des rôles de l'utilisateur courant.
@@ -52,7 +52,7 @@ async def get_usage_by_hierarchy(
     )
 
 @router.get("/hierarchy-options", response_model=dict)
-async def get_hierarchy_filtering_options(current_user = Security(get_current_user)):
+async def obtenir_options_filtrage_hierarchie(current_user = Security(obtenir_utilisateur_courant)):
     """
     Renvoie les options de filtrage disponibles pour le tableau de bord de consommation.
 

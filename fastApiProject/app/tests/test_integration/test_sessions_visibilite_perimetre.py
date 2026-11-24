@@ -18,7 +18,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from app.auth.oauth2 import create_access_token
+from app.auth.oauth2 import creer_token_acces
 from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 from bson import ObjectId
 
@@ -402,7 +402,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Il faut se connecter en tant que formateur_1
         # Pour la simplicité du test, on génère directement un token plutôt que de passer par l'endpoint de connexion
         # Utilisons le token existant de test.formateur depuis la préparation
-        token = create_access_token(data={"sub": formateur_1_email}, expires_delta=timedelta(days=1))
+        token = creer_token_acces(data={"sub": formateur_1_email}, expires_delta=timedelta(days=1))
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -438,7 +438,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         """
 
         forme_a_email = "test.forme.a@test.org"
-        token = create_access_token(data={"sub": forme_a_email}, expires_delta=timedelta(days=1))
+        token = creer_token_acces(data={"sub": forme_a_email}, expires_delta=timedelta(days=1))
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -526,7 +526,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         """
 
         admin_b_email = "test.admin.b@test.org"
-        token = create_access_token(data={"sub": admin_b_email}, expires_delta=timedelta(days=1))
+        token = creer_token_acces(data={"sub": admin_b_email}, expires_delta=timedelta(days=1))
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)
@@ -558,7 +558,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         Ce test vérifie le filtrage par formateur_id, qui avait régressé.
         """
         formateur_2_email = "test.formateur2@test.org"
-        token = create_access_token(data={"sub": formateur_2_email}, expires_delta=timedelta(days=1))
+        token = creer_token_acces(data={"sub": formateur_2_email}, expires_delta=timedelta(days=1))
         headers = {"Authorization": f"Bearer {token}"}
 
         response = client.get("/sessions/all_session/", headers=headers)

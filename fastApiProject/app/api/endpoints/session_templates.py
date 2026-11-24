@@ -1,4 +1,4 @@
-from app.api.dependencies import require_roles
+from app.api.dependencies import exiger_roles
 from app.models.session_model import SessionDisplay
 from app.models.session_template_model import (
     CloneSessionTemplateRequest,
@@ -16,7 +16,7 @@ template_service = SessionTemplateService()
 @router.post("/create", response_model=SessionTemplateDisplay, status_code=201)
 async def creer_template(
     template_data: SessionTemplateCreate,
-    current_user=Security(require_roles("SuperAdmin", "Admin")),
+    current_user=Security(exiger_roles("SuperAdmin", "Admin")),
 ):
     """
     Crée un nouveau template de session.
@@ -47,9 +47,9 @@ async def creer_template(
 
 
 @router.get("/", response_model=list[SessionTemplateDisplay])
-async def list_templates(
+async def lister_templates(
     org_id: str | None = None,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """
     Liste tous les templates de session d'un organisme.
@@ -70,7 +70,7 @@ async def list_templates(
 @router.get("/{template_id}", response_model=SessionTemplateDisplay)
 async def obtenir_template(
     template_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """
     Récupère un template de session par son ID.
@@ -96,7 +96,7 @@ async def obtenir_template(
 async def mettre_a_jour_template(
     template_id: str,
     template_data: SessionTemplateUpdate,
-    current_user=Security(require_roles("SuperAdmin", "Admin")),
+    current_user=Security(exiger_roles("SuperAdmin", "Admin")),
 ):
     """
     Met à jour un template de session (mise à jour partielle).
@@ -132,7 +132,7 @@ async def mettre_a_jour_template(
 @router.delete("/{template_id}")
 async def supprimer_template(
     template_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin")),
+    current_user=Security(exiger_roles("SuperAdmin", "Admin")),
 ):
     """
     Supprime un template de session.
@@ -155,10 +155,10 @@ async def supprimer_template(
 
 
 @router.post("/{template_id}/clone", response_model=SessionDisplay, status_code=201)
-async def clone_template_to_session(
+async def cloner_template_vers_session(
     template_id: str,
     clone_request: CloneSessionTemplateRequest,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur")),
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur")),
 ):
     """
     Clone un SessionTemplate en une véritable instance de Session.

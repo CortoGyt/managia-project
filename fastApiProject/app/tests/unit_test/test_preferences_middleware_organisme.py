@@ -20,7 +20,7 @@ def _requete(en_tete=None):
 @pytest.fixture
 def middleware(monkeypatch):
     instance = PreferenceMiddleware.__new__(PreferenceMiddleware)
-    instance._extract_user_email_from_jwt = lambda request: "u@test.fr"
+    instance._extraire_email_utilisateur_du_jwt = lambda request: "u@test.fr"
     return instance
 
 
@@ -34,9 +34,9 @@ def _compte(monkeypatch, organisme):
 
 def test_en_tete_d_un_autre_organisme_ignore(middleware, monkeypatch):
     _compte(monkeypatch, MON_ORG)
-    assert middleware._extract_org_id(_requete(en_tete=AUTRE_ORG)) == MON_ORG
+    assert middleware._extraire_id_organisme(_requete(en_tete=AUTRE_ORG)) == MON_ORG
 
 
 def test_compte_sans_organisme_garde_l_en_tete(middleware, monkeypatch):
     _compte(monkeypatch, None)
-    assert middleware._extract_org_id(_requete(en_tete=AUTRE_ORG)) == AUTRE_ORG
+    assert middleware._extraire_id_organisme(_requete(en_tete=AUTRE_ORG)) == AUTRE_ORG

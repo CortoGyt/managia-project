@@ -35,12 +35,12 @@ class AIModelFactory:
         """
         logger.debug(f"[FACTORY] Démarrage de create pour model_id : {model_id}")
 
-        config = await self.config_repo.get_by_id(model_id)
+        config = await self.config_repo.obtenir_par_id(model_id)
         logger.debug(f"[FACTORY] Configuration récupérée : {'Succès' if config else 'Aucune'}")
 
         if not config:
             logger.debug(f"[FACTORY] Tentative de repli sur get_by_path pour : {model_id}")
-            config = await self.config_repo.get_by_path(model_id)
+            config = await self.config_repo.obtenir_par_chemin(model_id)
 
         if not config:
             raise ModelNotFoundError(f"Aucune configuration trouvée pour le modèle : {model_id}")

@@ -43,7 +43,7 @@ class CommentModel(BaseModel):
     contenu: str = Field(..., min_length=1, description="Corps du commentaire")
 
     @field_validator('organism_id', mode='before')
-    def validate_organism_id(cls, value):
+    def valider_id_organisme(cls, value):
         """S'assure que organism_id est une chaîne"""
         if isinstance(value, ObjectId):
             return str(value)
@@ -62,7 +62,7 @@ class CommentModelDisplay(BaseModel):
 
     @field_validator('id', mode='before')
     @classmethod
-    def validate_id(cls, value):
+    def valider_id(cls, value):
         if isinstance(value, ObjectId):
             return str(value)
         return value

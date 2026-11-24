@@ -1,7 +1,7 @@
 import os
 from datetime import timedelta
 
-from app.auth.oauth2 import create_session_token
+from app.auth.oauth2 import creer_token_session
 
 
 def est_mail_active() -> bool:
@@ -25,5 +25,5 @@ def construire_chemin_activation(email: str, session_name: str = "password_reset
     `token` : réutilise un token déjà généré (même token que celui envoyé par mail, valable 1 jour)
     au lieu d'en émettre un second. Si absent, un nouveau token est généré ici.
     """
-    token = token or create_session_token(email=email, session_name=session_name, expires_delta=timedelta(days=1))
+    token = token or creer_token_session(email=email, session_name=session_name, expires_delta=timedelta(days=1))
     return f"/sign-up?session_token={token}"

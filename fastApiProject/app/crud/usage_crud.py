@@ -10,7 +10,7 @@ from app.models.consommation_model import (
 )
 from app.models.reglages_model import ReglagesEffectifs
 from app.services.reglages_service import ReglagesService
-from app.utils.calendar_utils import get_current_calendar_month
+from app.utils.calendar_utils import obtenir_mois_calendaire_courant
 from app.utils.groupes_utils import filtre_groupes_du_formateur
 from app.utils.monnaie_utils import MICROS_PAR_UNITE, prix_en_micro_euros
 from bson import ObjectId
@@ -256,7 +256,7 @@ class UsageCRUD(BaseCRUD):
         Renvoie la forme de réponse de `_reponse`, filtrée sur la date de l'appel.
         """
 
-        month_start_date, month_end_date = get_current_calendar_month()
+        month_start_date, month_end_date = obtenir_mois_calendaire_courant()
         period_start = datetime.combine(month_start_date, datetime.min.time())
         period_end = datetime.combine(month_end_date, datetime.min.time())
         return self._reponse(self._obtenir_usage_combine([email], period_start, period_end))

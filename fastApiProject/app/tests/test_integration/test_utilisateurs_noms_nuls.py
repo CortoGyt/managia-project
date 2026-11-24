@@ -4,7 +4,7 @@ Vérifie que les utilisateurs aux noms nuls ne sont pas omis silencieusement des
 """
 from datetime import datetime, timezone
 
-from app.api.endpoints.users import serialize_user_response
+from app.api.endpoints.users import serialiser_reponse_utilisateur
 from app.models.users_model import UserDisplay
 from bson import ObjectId
 
@@ -15,7 +15,7 @@ def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mong
 
     Vérifie que :
     - Un document avec prenom: null et nom: null peut être inséré (aucune erreur de validation)
-    - UserDisplay/serialize_user_response gère correctement les noms nuls
+    - UserDisplay/serialiser_reponse_utilisateur gère correctement les noms nuls
     - L'endpoint GET renvoie 200 avec prenom: null, nom: null dans la réponse
     - L'utilisateur apparaît dans la réponse de la liste /users/ (pas omis silencieusement)
 
@@ -67,7 +67,7 @@ def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mong
     assert db_user["matricule"] == "NULLNM-NN-001", "Le document devrait avoir un matricule valide"
     print("[OK] La base confirme : prenom et nom sont nuls, le matricule est valide")
 
-    # Test 2 : UserDisplay/serialize_user_response gère correctement les noms nuls
+    # Test 2 : UserDisplay/serialiser_reponse_utilisateur gère correctement les noms nuls
     # Tente de créer un objet UserDisplay à partir du document de la base
     try:
         user_display = UserDisplay(**db_user)
@@ -76,7 +76,7 @@ def test_un_utilisateur_historique_sans_prenom_ni_nom_ne_casse_rien(client, mong
         raise AssertionError(f"UserDisplay n'a pas géré correctement prenom/nom nuls : {e}")
 
     # Sérialisation en dictionnaire
-    user_display_dict = serialize_user_response(user_display)
+    user_display_dict = serialiser_reponse_utilisateur(user_display)
     print("[OK] serialize_user_response exécuté sans erreur")
 
     # Vérifie que prenom et nom sont None dans la réponse sérialisée

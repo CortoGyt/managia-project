@@ -1,10 +1,10 @@
 """
-Test unitaire : validate_model_allowed() quand allowed_models n'est pas présent dans
+Test unitaire : valider_modele_autorise() quand allowed_models n'est pas présent dans
 request.state.
 
 AVANT CE FIX : si une route de génération n'était pas ajoutée à
 PreferenceMiddleware.PROTECTED_ROUTES, le middleware ne posait ni org_id ni
-allowed_models sur request.state. validate_model_allowed() se rabattait alors sur un
+allowed_models sur request.state. valider_modele_autorise() se rabattait alors sur un
 repli improvisé (modèles par défaut de la config, ou tous les modèles actifs en base),
 sans aucune notion d'organisme — la préférence réelle de l'organisme était ignorée en
 silence. Le fallback échoue maintenant bruyamment (500) pour que l'oubli soit détecté
@@ -14,7 +14,7 @@ immédiatement plutôt qu'en production.
 from types import SimpleNamespace
 
 import pytest
-from app.api.dependencies import validate_model_allowed
+from app.api.dependencies import valider_modele_autorise
 from fastapi import HTTPException
 
 
@@ -36,7 +36,7 @@ class TestValidationDuModeleAutoriseSansMiddleware:
         request = FausseRequete()
 
         with pytest.raises(HTTPException) as exc_info:
-            validate_model_allowed(request, "gpt-4o-mini")
+            valider_modele_autorise(request, "gpt-4o-mini")
 
         assert exc_info.value.status_code == 500
         assert "PROTECTED_ROUTES" in exc_info.value.detail

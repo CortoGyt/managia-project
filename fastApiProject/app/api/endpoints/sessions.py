@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import exiger_roles, obtenir_utilisateur_courant
 from app.connector.connectorBDD import MongoAccess
 from app.core.logger import get_logger
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Query, Security, status
 logger = get_logger(__name__)
 
 
-def group_models_by_type(enriched_models: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+def grouper_modeles_par_type(enriched_models: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """
     Fonction pure : regroupe les modèles par type, en omettant les types vides.
 
@@ -55,7 +55,7 @@ session_service = SessionService()
 @router.post("/create_session", response_model=SessionDisplay, status_code=201)
 async def creer_session(
     session_data: SessionCreate,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Crée une nouvelle session.
@@ -95,10 +95,10 @@ async def creer_session(
 
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
-async def read_all_sessions(
+async def lire_toutes_les_sessions(
     group_id: str | None = None,
     status: str | None = None,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère toutes les sessions, avec filtrage optionnel et visibilité selon le rôle.
@@ -119,7 +119,7 @@ async def read_all_sessions(
 @router.get("/get/{session_id}", response_model=SessionDisplay)
 async def obtenir_session(
     session_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
     """
     Récupère une session par son ID, avec vérification de visibilité selon le rôle.
@@ -140,7 +140,7 @@ async def obtenir_session(
 async def mettre_a_jour_session(
     session_id: str,
     session_update_data: SessionUpdate,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Met à jour les champs de la session (sauf les champs immuables : session_name, group_id, formateur_name, organization_id).
@@ -166,7 +166,7 @@ async def mettre_a_jour_session(
 @router.delete("/delete/{session_id}")
 async def supprimer_session(
     session_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Supprime une session par son ID.
@@ -182,16 +182,16 @@ async def supprimer_session(
 @router.post("/mark_complete/{session_id}", response_model=SessionDisplay)
 async def marquer_session_terminee(
     session_id: str,
-    current_user=Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """Marque une session comme terminée (status = 'Terminé')"""
     return session_service.marquer_session_terminee(session_id, current_user)
 
 
 @router.get("/available-models", tags=["model-rights"])
-async def get_available_models(
+async def obtenir_modeles_disponibles(
     timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
-    current_user=Security(get_current_user)
+    current_user=Security(obtenir_utilisateur_courant)
 ) -> dict[str, list[dict[str, Any]]]:
     """
     Résout les modèles IA disponibles pour l'utilisateur authentifié à un horodatage donné, groupés par type.
@@ -200,7 +200,7 @@ async def get_available_models(
     1. Analyse l'horodatage (par défaut, l'heure actuelle)
     2. Appelle resoudre_droits_modeles() pour l'utilisateur courant afin d'obtenir un Set[str] de model_ids accessibles
     3. Interroge par lot models_config_db pour obtenir {model_id, type, display_name} de chacun
-    4. Appelle group_models_by_type() pour organiser en structure indexée par type
+    4. Appelle grouper_modeles_par_type() pour organiser en structure indexée par type
     5. Renvoie le dict groupé, les types vides étant omis
 
     Paramètres de requête :
@@ -283,7 +283,7 @@ async def get_available_models(
                 })
 
         # Regroupe et renvoie
-        return group_models_by_type(enriched_models)
+        return grouper_modeles_par_type(enriched_models)
 
     except Exception:
         logger.exception("Erreur lors de la résolution des modèles disponibles")

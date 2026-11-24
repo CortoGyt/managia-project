@@ -10,7 +10,7 @@ class AIModel(ABC):
 
     Cette classe définit la structure de base pour tous les modèles d'IA
     (texte, image, vidéo). Chaque modèle concret doit implémenter la méthode
-    `build_payload` qui transforme les données d'entrée en payload spécifique
+    `construire_payload` qui transforme les données d'entrée en payload spécifique
     pour l'API EdenAI.
 
     Attributes:
@@ -54,7 +54,7 @@ class AIModel(ABC):
         return "openai"
 
     @abstractmethod
-    def build_payload(self, input_data: Any) -> dict[str, Any]:
+    def construire_payload(self, input_data: Any) -> dict[str, Any]:
         """
         Transforme les données d'entrée en payload spécifique au modèle.
 

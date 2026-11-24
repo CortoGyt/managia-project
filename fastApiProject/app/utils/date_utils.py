@@ -14,7 +14,7 @@ is revisited later (e.g., for prorated first-month promos or a 'days since joini
 feature). Do not import this into the current consumption/budget feature.
 
 For the actual pure-calendar-month aggregation currently in use, see:
-- get_current_calendar_month()   in utils/calendar_utils.py
+- obtenir_mois_calendaire_courant()   in utils/calendar_utils.py
 - _obtenir_usage_combine() with date filtering   in crud/usage_crud.py
 
 =================================================================
@@ -27,7 +27,7 @@ Original registration-anchored model (archived logic, not used):
 from datetime import date
 
 
-def get_consumption_period(
+def obtenir_periode_consommation(
     registration_date: date,
     reference_date: date
 ) -> tuple[date, date]:
@@ -53,15 +53,15 @@ def get_consumption_period(
 
     Examples:
         # Registration on Jan 1, 2026; query for Jan 15
-        get_consumption_period(date(2026, 1, 1), date(2026, 1, 15))
+        obtenir_periode_consommation(date(2026, 1, 1), date(2026, 1, 15))
         -> (date(2026, 1, 1), date(2026, 2, 1))  # Jan 1 to Feb 1
 
         # Registration on Jan 31, 2026; query for Jan 31
-        get_consumption_period(date(2026, 1, 31), date(2026, 1, 31))
+        obtenir_periode_consommation(date(2026, 1, 31), date(2026, 1, 31))
         -> (date(2026, 1, 31), date(2026, 2, 1))  # Jan 31 to Feb 1 (1 day)
 
         # Registration on Dec 31, 2026; query for Jan 5, 2027
-        get_consumption_period(date(2026, 12, 31), date(2027, 1, 5))
+        obtenir_periode_consommation(date(2026, 12, 31), date(2027, 1, 5))
         -> (date(2027, 1, 1), date(2027, 2, 1))  # Jan 1 to Feb 1, 2027
     """
     # Input validation: reference_date cannot be before registration_date
@@ -87,12 +87,12 @@ def get_consumption_period(
     current_start = date(reference_date.year, reference_date.month, 1)
 
     # Period end is always the 1st of the next month
-    current_end = _next_month_boundary(current_start)
+    current_end = _obtenir_borne_du_mois_suivant(current_start)
 
     return (current_start, current_end)
 
 
-def _next_month_boundary(d: date) -> date:
+def _obtenir_borne_du_mois_suivant(d: date) -> date:
     """
     Return the date of the 1st of the next month after date d.
 
@@ -105,8 +105,8 @@ def _next_month_boundary(d: date) -> date:
         date: The 1st of the following month
 
     Examples:
-        _next_month_boundary(date(2026, 1, 15)) -> date(2026, 2, 1)
-        _next_month_boundary(date(2026, 12, 31)) -> date(2027, 1, 1)
+        _obtenir_borne_du_mois_suivant(date(2026, 1, 15)) -> date(2026, 2, 1)
+        _obtenir_borne_du_mois_suivant(date(2026, 12, 31)) -> date(2027, 1, 1)
     """
     year = d.year
     month = d.month

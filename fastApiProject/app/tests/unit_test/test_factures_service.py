@@ -657,7 +657,7 @@ PARIS = ZoneInfo("Europe/Paris")
 
 def fixer_la_date(monkeypatch, annee=2026, mois=10, jour=1, heure=10, minute=0):
     maintenant = datetime(annee, mois, jour, heure, minute, tzinfo=PARIS)
-    monkeypatch.setattr("app.services.facture_service.now_paris", lambda: maintenant)
+    monkeypatch.setattr("app.services.facture_service.heure_actuelle_paris", lambda: maintenant)
 
 
 def completer_les_organismes(decor):

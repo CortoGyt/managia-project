@@ -2,7 +2,7 @@
 Test d'intégration : un compte désactivé par un administrateur
 perd son accès immédiatement, même avec un jeton encore valide.
 
-Avant le correctif, get_current_user ne lisait jamais is_active : un jeton émis avant la
+Avant le correctif, obtenir_utilisateur_courant ne lisait jamais is_active : un jeton émis avant la
 désactivation restait accepté jusqu'à son expiration (24 h).
 """
 

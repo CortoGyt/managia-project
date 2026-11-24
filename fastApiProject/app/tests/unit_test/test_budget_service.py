@@ -1,4 +1,4 @@
-"""Tests unitaires du budget calculé sur le registre : état, plafonds, période et dépendance check_budget.
+"""Tests unitaires du budget calculé sur le registre : état, plafonds, période et dépendance verifier_budget.
 
 Le CRUD du registre et le service des réglages sont remplacés par des faux, aucune base n'est utilisée.
 """
@@ -6,7 +6,7 @@ Le CRUD du registre et le service des réglages sont remplacés par des faux, au
 from datetime import datetime, timezone
 
 import pytest
-from app.api.dependencies import check_budget
+from app.api.dependencies import verifier_budget
 from app.models.reglages_model import ReglagesEffectifs
 from app.services import budget_service as module_budget
 from app.services.base import ServiceBase
@@ -172,7 +172,7 @@ class TestVerificationDuBudget:
         installer_etat(monkeypatch, EtatBudget(1 * EUR, 20 * EUR, 5 * EUR, 20 * EUR))
         reponse = Response()
         utilisateur = UtilisateurFactice()
-        assert await check_budget(reponse, utilisateur) is utilisateur
+        assert await verifier_budget(reponse, utilisateur) is utilisateur
         assert "X-Budget-Warning" not in reponse.headers
         assert "X-Budget-Remaining" not in reponse.headers
 
@@ -180,7 +180,7 @@ class TestVerificationDuBudget:
     async def test_avertit_a_95_pour_cent(self, monkeypatch):
         installer_etat(monkeypatch, EtatBudget(1 * EUR, 20 * EUR, 19 * EUR, 20 * EUR))
         reponse = Response()
-        await check_budget(reponse, UtilisateurFactice())
+        await verifier_budget(reponse, UtilisateurFactice())
         assert reponse.headers["X-Budget-Warning"] == "true"
         assert reponse.headers["X-Budget-Remaining"] == "1.0"
 
@@ -188,7 +188,7 @@ class TestVerificationDuBudget:
     async def test_bloque_avec_402_quand_l_organisme_atteint_son_plafond(self, monkeypatch):
         installer_etat(monkeypatch, EtatBudget(1 * EUR, 20 * EUR, 20 * EUR, 20 * EUR))
         with pytest.raises(HTTPException) as erreur:
-            await check_budget(Response(), UtilisateurFactice())
+            await verifier_budget(Response(), UtilisateurFactice())
         assert erreur.value.status_code == 402
         assert "Budget mensuel dépassé" in erreur.value.detail
         assert "€20.0" in erreur.value.detail
@@ -197,7 +197,7 @@ class TestVerificationDuBudget:
     async def test_utilisateur_au_dessus_de_son_plafond_passe_avec_avertissement(self, monkeypatch):
         installer_etat(monkeypatch, EtatBudget(25 * EUR, 20 * EUR, 25 * EUR, 1000 * EUR))
         reponse = Response()
-        await check_budget(reponse, UtilisateurFactice())
+        await verifier_budget(reponse, UtilisateurFactice())
         assert reponse.headers["X-Budget-Warning"] == "true"
         assert reponse.headers["X-Budget-Remaining"] == "0.0"
 
@@ -205,5 +205,5 @@ class TestVerificationDuBudget:
     async def test_superadmin_sans_organisme_n_est_jamais_bloque_par_un_plafond_organisme(self, monkeypatch):
         installer_etat(monkeypatch, EtatBudget(1 * EUR, 20 * EUR))
         reponse = Response()
-        await check_budget(reponse, UtilisateurFactice(organism_id=None))
+        await verifier_budget(reponse, UtilisateurFactice(organism_id=None))
         assert "X-Budget-Warning" not in reponse.headers

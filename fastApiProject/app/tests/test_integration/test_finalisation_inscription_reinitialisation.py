@@ -11,7 +11,7 @@ réinitialisation de mot de passe ne fonctionnait pour un compte actif.
 
 from datetime import timedelta
 
-from app.auth.oauth2 import create_session_token
+from app.auth.oauth2 import creer_token_session
 from app.core.security import verifier_mot_de_passe
 
 
@@ -23,7 +23,7 @@ class TestActivationEtReinitialisationParFinalisation:
             is_active=False,
             is_configured=False,
         )
-        token = create_session_token(
+        token = creer_token_session(
             email=user["email"],
             session_name="invite",
             expires_delta=timedelta(days=1),
@@ -47,7 +47,7 @@ class TestActivationEtReinitialisationParFinalisation:
         assert user["is_active"] is True
         assert user["is_configured"] is True
 
-        token = create_session_token(
+        token = creer_token_session(
             email=user["email"],
             session_name="password_reset",
             expires_delta=timedelta(days=1),
@@ -83,7 +83,7 @@ class TestActivationEtReinitialisationParFinalisation:
         """
         user = db_user_factory(password="OldPassword123", is_active=False)  # pragma: allowlist secret
 
-        token = create_session_token(
+        token = creer_token_session(
             email=user["email"],
             session_name="password_reset",
             expires_delta=timedelta(days=1),

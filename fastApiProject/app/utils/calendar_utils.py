@@ -8,7 +8,7 @@ des mois calendaires standard (du 1er au 1er pour tous les utilisateurs, simple 
 from datetime import date, datetime, timezone
 
 
-def get_current_calendar_month(reference_date: date | None = None) -> tuple[date, date]:
+def obtenir_mois_calendaire_courant(reference_date: date | None = None) -> tuple[date, date]:
     """
     Renvoie les limites du mois calendaire pour une date de référence donnée.
 
@@ -26,15 +26,15 @@ def get_current_calendar_month(reference_date: date | None = None) -> tuple[date
 
     Exemples:
         # Requête pour le 15 janvier 2026 → 1er janvier au 1er février
-        get_current_calendar_month(date(2026, 1, 15))
+        obtenir_mois_calendaire_courant(date(2026, 1, 15))
         -> (date(2026, 1, 1), date(2026, 2, 1))
 
         # Requête pour le 25 décembre 2026 → 1er décembre au 1er janvier (changement d'année)
-        get_current_calendar_month(date(2026, 12, 25))
+        obtenir_mois_calendaire_courant(date(2026, 12, 25))
         -> (date(2026, 12, 1), date(2027, 1, 1))
 
         # Requête pour le 1er janvier 2026 (début du mois) → toujours du 1er janvier au 1er février
-        get_current_calendar_month(date(2026, 1, 1))
+        obtenir_mois_calendaire_courant(date(2026, 1, 1))
         -> (date(2026, 1, 1), date(2026, 2, 1))
     """
     if reference_date is None:

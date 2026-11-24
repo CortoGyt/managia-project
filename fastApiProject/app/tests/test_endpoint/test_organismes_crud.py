@@ -5,7 +5,7 @@ des préférences par défaut.
 """
 
 import pytest
-from app.utils.id_utils import to_object_id
+from app.utils.id_utils import vers_object_id
 
 
 @pytest.mark.organismes
@@ -54,7 +54,7 @@ class TestCrudDesOrganismes:
         if org_id:
             doc_tracker.track("organismes", org_id)
             # Suivi de la préférence créée automatiquement pour cet organisme
-            org_id_obj = to_object_id(org_id)
+            org_id_obj = vers_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
                 doc_tracker.track("preference", pref["_id"])
@@ -94,7 +94,7 @@ class TestCrudDesOrganismes:
         if org_id:
             doc_tracker.track("organismes", org_id)
             # Suivi de la préférence créée automatiquement pour cet organisme
-            org_id_obj = to_object_id(org_id)
+            org_id_obj = vers_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
                 doc_tracker.track("preference", pref["_id"])
@@ -158,7 +158,7 @@ class TestCrudDesOrganismes:
             if org_id:
                 doc_tracker.track("organismes", org_id)
                 # Suivi de la préférence créée automatiquement pour cet organisme
-                org_id_obj = to_object_id(org_id)
+                org_id_obj = vers_object_id(org_id)
                 pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
                 if pref:
                     doc_tracker.track("preference", pref["_id"])
@@ -193,7 +193,7 @@ class TestCrudDesOrganismes:
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -224,7 +224,7 @@ class TestCrudDesOrganismes:
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -254,7 +254,7 @@ class TestCrudDesOrganismes:
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -285,7 +285,7 @@ class TestCrudDesOrganismes:
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -333,7 +333,7 @@ class TestCrudDesOrganismes:
 
         doc_tracker.track("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -395,7 +395,7 @@ class TestCrudDesOrganismes:
         data = response.json()
         org_id = data.get("_id") or data.get("id")
         doc_tracker.track("organismes", org_id)
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -428,7 +428,7 @@ class TestCrudDesOrganismes:
         data = response.json()
         org_id = data.get("_id") or data.get("id")
         doc_tracker.track("organismes", org_id)
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -492,7 +492,7 @@ class TestCrudDesOrganismes:
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         doc_tracker.track("organismes", org_id)
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -528,7 +528,7 @@ class TestCrudDesOrganismes:
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         doc_tracker.track("organismes", org_id)
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])
@@ -567,7 +567,7 @@ class TestCrudDesOrganismes:
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         doc_tracker.track("organismes", org_id)
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])

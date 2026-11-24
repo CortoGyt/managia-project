@@ -11,7 +11,7 @@ ignore = [
 extend-immutable-calls = [
     "fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body",
     "fastapi.Header", "fastapi.File", "fastapi.Form", "fastapi.Security", "fastapi.Cookie",
-    "app.api.dependencies.require_roles",
+    "app.api.dependencies.exiger_roles",
 ]
 [tool.pytest.ini_options]
 markers = [

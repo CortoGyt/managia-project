@@ -5,7 +5,7 @@ from app.core.cache import cache
 from app.core.config import charger_config_modeles
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
-from app.utils.id_utils import to_object_id
+from app.utils.id_utils import vers_object_id
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -27,7 +27,7 @@ class PreferenceCRUD(BaseCRUD):
         """
         try:
             # Convertit org_id en ObjectId pour des requêtes cohérentes en base (option C)
-            org_id_obj = to_object_id(org_id)
+            org_id_obj = vers_object_id(org_id)
             pref = self.db.find_one({"organism_id": org_id_obj})
             return self._serialiser(pref)
         except ValueError as e:
@@ -50,7 +50,7 @@ class PreferenceCRUD(BaseCRUD):
         try:
             now = datetime.now(timezone.utc)
             # Convertit org_id en ObjectId pour un stockage cohérent en base (option C)
-            org_id_obj = to_object_id(org_id)
+            org_id_obj = vers_object_id(org_id)
             pref = self.db.find_one_and_update(
                 {"organism_id": org_id_obj},
                 {
@@ -85,7 +85,7 @@ class PreferenceCRUD(BaseCRUD):
         """
         try:
             # Convertit org_id en ObjectId pour des requêtes cohérentes en base
-            org_id_obj = to_object_id(org_id)
+            org_id_obj = vers_object_id(org_id)
             result = self.db.delete_one({"organism_id": org_id_obj})
             return result.deleted_count > 0
         except ValueError as e:

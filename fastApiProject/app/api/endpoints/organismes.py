@@ -1,5 +1,5 @@
 
-from app.api.dependencies import get_current_superadmin
+from app.api.dependencies import obtenir_superadmin_courant
 from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.logger import get_logger
 from app.models.admin_assignment_model import (
@@ -21,7 +21,7 @@ logger = get_logger(__name__)
 user_service = UserService()
 
 @router.post("/", response_model=dict, status_code=201)
-async def creer_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(get_current_superadmin)):
+async def creer_organisme(org_create: OrganismeCreate, user: UserDisplay = Depends(obtenir_superadmin_courant)):
     """
     Crée un nouvel organisme avec assignation optionnelle d'admin.
 
@@ -80,7 +80,7 @@ async def creer_organisme(org_create: OrganismeCreate, user: UserDisplay = Depen
 
 
 @router.get("/", response_model=list[dict])
-async def lister_organismes(user=Depends(get_current_superadmin)):
+async def lister_organismes(user=Depends(obtenir_superadmin_courant)):
     """
     Récupère la liste exhaustive de tous les organismes enregistrés.
 
@@ -97,7 +97,7 @@ async def lister_organismes(user=Depends(get_current_superadmin)):
 
 
 @router.get("/admin-candidates", response_model=list[dict])
-async def lister_admins_eligibles(user: UserDisplay = Depends(get_current_superadmin)):
+async def lister_admins_eligibles(user: UserDisplay = Depends(obtenir_superadmin_courant)):
     """
     Récupère la liste des utilisateurs éligibles pour être administrateurs (avec le rôle Admin).
 
@@ -115,7 +115,7 @@ async def lister_admins_eligibles(user: UserDisplay = Depends(get_current_supera
 
 
 @router.get("/{org_id}", response_model=dict)
-async def obtenir_organisme(org_id: str, user=Depends(get_current_superadmin)):
+async def obtenir_organisme(org_id: str, user=Depends(obtenir_superadmin_courant)):
     """
     Récupère les informations détaillées d'un organisme spécifique par son ID.
 
@@ -143,7 +143,7 @@ async def obtenir_organisme(org_id: str, user=Depends(get_current_superadmin)):
 
 
 @router.put("/{org_id}", response_model=dict)
-async def mettre_a_jour_organisme(org_id: str, update_data: OrganismeUpdate, user=Depends(get_current_superadmin)):
+async def mettre_a_jour_organisme(org_id: str, update_data: OrganismeUpdate, user=Depends(obtenir_superadmin_courant)):
     """
     Met à jour partiellement ou totalement les informations d'un organisme.
 
@@ -190,7 +190,7 @@ async def mettre_a_jour_organisme(org_id: str, update_data: OrganismeUpdate, use
     response_model=dict,
     responses={409: {"description": "L'organisme est référencé par des factures (brouillons ou émises)"}},
 )
-async def supprimer_organisme(org_id: str, user=Depends(get_current_superadmin)):
+async def supprimer_organisme(org_id: str, user=Depends(obtenir_superadmin_courant)):
     """
     Supprime définitivement un organisme de la base de données.
 
@@ -230,7 +230,7 @@ async def supprimer_organisme(org_id: str, user=Depends(get_current_superadmin))
 # Endpoints de gestion des administrateurs
 
 @router.get("/{org_id}/admins", response_model=list[AdminDisplay])
-async def obtenir_admins_organisme(org_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def obtenir_admins_organisme(org_id: str, user: UserDisplay = Depends(obtenir_superadmin_courant)):
     """
     Récupère tous les administrateurs liés à un organisme.
 
@@ -257,7 +257,7 @@ async def obtenir_admins_organisme(org_id: str, user: UserDisplay = Depends(get_
 
 
 @router.post("/{org_id}/admins", response_model=dict)
-async def ajouter_admin_a_organisme(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def ajouter_admin_a_organisme(org_id: str, admin_user_id: str, user: UserDisplay = Depends(obtenir_superadmin_courant)):
     """
     Ajoute un administrateur existant à un organisme (après création).
 
@@ -305,7 +305,7 @@ async def ajouter_admin_a_organisme(org_id: str, admin_user_id: str, user: UserD
 
 
 @router.delete("/{org_id}/admins/{admin_user_id}", response_model=dict)
-async def retirer_admin_de_organisme(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def retirer_admin_de_organisme(org_id: str, admin_user_id: str, user: UserDisplay = Depends(obtenir_superadmin_courant)):
     """
     Retire un administrateur d'un organisme, avec protection du dernier administrateur.
 
@@ -353,7 +353,7 @@ async def retirer_admin_de_organisme(org_id: str, admin_user_id: str, user: User
 
 
 @router.post("/{org_id}/admins/{admin_user_id}/transfer-primary", response_model=dict)
-async def transferer_admin_principal(org_id: str, admin_user_id: str, user: UserDisplay = Depends(get_current_superadmin)):
+async def transferer_admin_principal(org_id: str, admin_user_id: str, user: UserDisplay = Depends(obtenir_superadmin_courant)):
     """
     Transfère le rôle d'administrateur principal à un autre administrateur.
 

@@ -23,7 +23,7 @@ Ordre d'exécution : Groupe → Session → Auth → CSV → Middleware → Orga
 import io
 from datetime import datetime, timedelta, timezone
 
-from app.utils.id_utils import to_object_id
+from app.utils.id_utils import vers_object_id
 
 # =============================================================================
 # ENDPOINTS DE GROUPES
@@ -279,7 +279,7 @@ class TestContratsDeLAuthentification:
         assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
 
     def test_la_deconnexion_efface_le_cookie_d_authentification(self, authenticated_client):
-        """POST /auth/logout devrait effacer le cookie d'authentification."""
+        """POST /auth/se_deconnecter devrait effacer le cookie d'authentification."""
         response = authenticated_client.post("/auth/logout")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
         data = response.json()
@@ -409,7 +409,7 @@ class TestContratsDesOrganismes:
         doc_tracker.track("organismes", org_id)
 
         # Suivi de la préférence si elle a été créée automatiquement
-        org_id_obj = to_object_id(org_id)
+        org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
             doc_tracker.track("preference", pref["_id"])

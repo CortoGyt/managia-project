@@ -1,4 +1,4 @@
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import exiger_roles, obtenir_utilisateur_courant
 from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.crud.preferences_crud import preferences_crud
@@ -22,7 +22,7 @@ def _tracer(action, current_user, cible=None, org_id=None, details=None, erreur=
     tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
 
 
-def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
+def _ids_modeles_autorises_pour(current_user: UserDisplay) -> list[str] | None:
     """
     Renvoie les model_id autorisés pour l'organisme de current_user, ou None si
     current_user est Admin/SuperAdmin (pas de restriction : ces rôles ont besoin du
@@ -39,7 +39,7 @@ def _allowed_model_ids_for(current_user: UserDisplay) -> list[str] | None:
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
-async def add_new_model(config: ModelConfigCreate, current_user=Security(require_roles("SuperAdmin"))):
+async def ajouter_modele(config: ModelConfigCreate, current_user=Security(exiger_roles("SuperAdmin"))):
     # Ni l'endpoint ni les options (propres au fournisseur) ne sont journalisés
     details = {"name": config.name, "provider": config.provider, "type": config.type, "is_active": config.is_active}
     try:
@@ -53,17 +53,17 @@ async def add_new_model(config: ModelConfigCreate, current_user=Security(require
 
 
 @router.get("/")
-async def obtenir_tous_les_modeles(current_user=Security(require_roles("SuperAdmin", "Admin"))):
+async def obtenir_tous_les_modeles(current_user=Security(exiger_roles("SuperAdmin", "Admin"))):
     return await model_service.obtenir_tous_les_modeles()
 
 
 @router.get("/active")
-async def get_all_active_models(current_user: UserDisplay = Security(get_current_user)):
-    allowed_model_ids = _allowed_model_ids_for(current_user)
+async def obtenir_tous_les_modeles_actifs(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
+    allowed_model_ids = _ids_modeles_autorises_pour(current_user)
     return model_service.obtenir_modeles_actifs(allowed_model_ids)
 
 
 @router.get("/active/{model_type}")
-async def obtenir_modeles_actifs(model_type: str, current_user: UserDisplay = Security(get_current_user)):
-    allowed_model_ids = _allowed_model_ids_for(current_user)
+async def obtenir_modeles_actifs(model_type: str, current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
+    allowed_model_ids = _ids_modeles_autorises_pour(current_user)
     return model_service.obtenir_modeles_actifs_par_type(model_type, allowed_model_ids)

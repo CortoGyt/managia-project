@@ -82,7 +82,7 @@ class ModelService(ServiceBase):
         """
         Modèles actifs. Si allowed_model_ids est fourni, ne renvoie que les modèles dont
         le model_id y figure (scoping par organisme pour les rôles non-admin, voir
-        app/api/endpoints/models.py::_allowed_model_ids_for). None = pas de restriction
+        app/api/endpoints/models.py::_ids_modeles_autorises_pour). None = pas de restriction
         (comportement historique, toujours utilisé par Admin/SuperAdmin et par les appels
         internes comme app/api/endpoints/sessions.py qui filtrent eux-mêmes ensuite).
         """

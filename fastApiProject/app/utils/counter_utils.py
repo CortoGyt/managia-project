@@ -13,7 +13,7 @@ from pymongo.errors import PyMongoError
 logger = get_logger(__name__)
 
 
-def normalize_initials(prenom: str, nom: str) -> str:
+def normaliser_initiales(prenom: str, nom: str) -> str:
     """
     Extrait et normalise les initiales à partir du prénom et du nom.
 
@@ -27,17 +27,17 @@ def normalize_initials(prenom: str, nom: str) -> str:
         str: Initiales en majuscules sur deux caractères (par ex., "TM", "JG")
 
     Exemple:
-        normalize_initials("Thierry", "Margoulin") -> "TM"
-        normalize_initials("José", "García") -> "JG"
+        normaliser_initiales("Thierry", "Margoulin") -> "TM"
+        normaliser_initiales("José", "García") -> "JG"
     """
-    def strip_accents(text: str) -> str:
+    def retirer_accents(text: str) -> str:
         """Supprime les accents et les diacritiques du texte."""
         nfkd = unicodedata.normalize('NFKD', text)
         ascii_text = nfkd.encode('ascii', 'ignore').decode('utf-8')
         return ascii_text.strip()
 
-    prenom_clean = strip_accents(prenom)
-    nom_clean = strip_accents(nom)
+    prenom_clean = retirer_accents(prenom)
+    nom_clean = retirer_accents(nom)
 
     # S'assurer que nous avons au moins un caractère de chaque
     prenom_initial = prenom_clean[0].upper() if prenom_clean else "X"
@@ -46,7 +46,7 @@ def normalize_initials(prenom: str, nom: str) -> str:
     return f"{prenom_initial}{nom_initial}"
 
 
-def get_next_matricule_sequence(org_code: str, initials: str) -> int:
+def obtenir_sequence_matricule_suivante(org_code: str, initials: str) -> int:
     """
     Incrémente de manière atomique et renvoie le prochain numéro de séquence de matricule.
 
@@ -64,9 +64,9 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
         PyMongoError : Si l'opération MongoDB échoue (journalisée puis relancée)
 
     Exemple:
-        seq1 = get_next_matricule_sequence("ISEN", "TM")  # Renvoie 1
-        seq2 = get_next_matricule_sequence("ISEN", "TM")  # Renvoie 2
-        seq3 = get_next_matricule_sequence("ISEN", "LG")  # Renvoie 1 (initiales différentes)
+        seq1 = obtenir_sequence_matricule_suivante("ISEN", "TM")  # Renvoie 1
+        seq2 = obtenir_sequence_matricule_suivante("ISEN", "TM")  # Renvoie 2
+        seq3 = obtenir_sequence_matricule_suivante("ISEN", "LG")  # Renvoie 1 (initiales différentes)
     """
     mongo = MongoAccess()
     counters_col = mongo.db["counters_db"]
@@ -97,7 +97,7 @@ def get_next_matricule_sequence(org_code: str, initials: str) -> int:
         raise
 
 
-def generate_matricule(organisme_code: str, prenom: str, nom: str) -> str:
+def generer_matricule(organisme_code: str, prenom: str, nom: str) -> str:
     """
     Génère un matricule unique au format : ORG_CODE-INITIALS-###
 
@@ -115,16 +115,16 @@ def generate_matricule(organisme_code: str, prenom: str, nom: str) -> str:
         str: Matricule généré (par ex., "ISEN-TM-001", "ESTACA-LG-042")
 
     Exemple:
-        generate_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-001"
-        generate_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-002"  # Suivant TM
-        generate_matricule("ESTACA", "Laurent", "Gaubil") -> "ESTACA-LG-001"
+        generer_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-001"
+        generer_matricule("ISEN", "Thierry", "Margoulin") -> "ISEN-TM-002"  # Suivant TM
+        generer_matricule("ESTACA", "Laurent", "Gaubil") -> "ESTACA-LG-001"
     """
     # Etape 1: Extraire et normaliser les initiales
-    initials = normalize_initials(prenom, nom)
+    initials = normaliser_initiales(prenom, nom)
     logger.debug(f"Extracted initials: {prenom} {nom} -> {initials}")
 
     # Etape 2: Obtenir le prochain numéro de séquence (incrémentation atomique)
-    seq = get_next_matricule_sequence(organisme_code, initials)
+    seq = obtenir_sequence_matricule_suivante(organisme_code, initials)
 
     # Etape 3: Formater le matricule
     matricule = f"{organisme_code}-{initials}-{seq:03d}"

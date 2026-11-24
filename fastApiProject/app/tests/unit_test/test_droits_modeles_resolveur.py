@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, Mock
 import pytest
 
 # Import des fonctions du résolveur
-from app.api.endpoints.sessions import group_models_by_type
+from app.api.endpoints.sessions import grouper_modeles_par_type
 from app.services.model_rights_resolver import (
     resoudre_droits_modeles,
     sessions_se_chevauchant_pure,
@@ -483,7 +483,7 @@ class TestResolutionDesDroitsSurLesModeles:
 
 @pytest.mark.unit
 class TestGroupementDesModelesParType:
-    """Tests unitaires de la fonction pure group_models_by_type() (aucun appel à la base, aucune fixture)"""
+    """Tests unitaires de la fonction pure grouper_modeles_par_type() (aucun appel à la base, aucune fixture)"""
 
     def test_groupement_de_modeles_de_types_differents(self):
         """Test du groupement avec des modèles de types différents."""
@@ -494,7 +494,7 @@ class TestGroupementDesModelesParType:
             {"model_id": "amazon-nova-reel-1-0", "type": "video", "display_name": "Amazon Nova Reel 1.0"}
         ]
 
-        result = group_models_by_type(enriched_models)
+        result = grouper_modeles_par_type(enriched_models)
 
         assert "text" in result
         assert "image" in result
@@ -507,7 +507,7 @@ class TestGroupementDesModelesParType:
 
     def test_entree_vide_renvoie_un_dictionnaire_vide(self):
         """Test qu'une entrée vide renvoie un dictionnaire vide."""
-        result = group_models_by_type([])
+        result = grouper_modeles_par_type([])
 
         assert result == {}
         assert isinstance(result, dict)
@@ -519,7 +519,7 @@ class TestGroupementDesModelesParType:
             {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"}
         ]
 
-        result = group_models_by_type(enriched_models)
+        result = grouper_modeles_par_type(enriched_models)
 
         assert len(result) == 1
         assert "text" in result
@@ -532,7 +532,7 @@ class TestGroupementDesModelesParType:
             {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"}
         ]
 
-        result = group_models_by_type(enriched_models)
+        result = grouper_modeles_par_type(enriched_models)
 
         # Le résultat devrait avoir text et image, mais PAS video
         assert "text" in result

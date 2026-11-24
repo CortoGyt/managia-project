@@ -11,8 +11,8 @@ from app.core.logger import get_logger
 from app.core.security import verifier_mot_de_passe
 from app.crud.base_crud import BaseCRUD
 from app.models.users_model import DEFAULT_ROLE, UserCreate, UserInDB, UserUpdate
-from app.utils.counter_utils import generate_matricule
-from app.utils.id_utils import to_object_id
+from app.utils.counter_utils import generer_matricule
+from app.utils.id_utils import vers_object_id
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException
@@ -56,9 +56,9 @@ class UserCRUD(BaseCRUD):
 
         # Convertit les ID chaîne en ObjectId pour le stockage MongoDB (option C)
         if user_data_dict.get("organism_id"):
-            user_data_dict["organism_id"] = to_object_id(user_data_dict["organism_id"])
+            user_data_dict["organism_id"] = vers_object_id(user_data_dict["organism_id"])
         if user_data_dict.get("group_id"):
-            user_data_dict["group_id"] = to_object_id(user_data_dict["group_id"])
+            user_data_dict["group_id"] = vers_object_id(user_data_dict["group_id"])
 
         # Génère le matricule à partir de org_code et des initiales de l'utilisateur
         if not user_data_dict.get("organism_id"):
@@ -85,7 +85,7 @@ class UserCRUD(BaseCRUD):
         # Génère le matricule (utilise un compteur atomique pour le numéro de séquence)
         prenom = user_data_dict.get("prenom", "")
         nom = user_data_dict.get("nom", "")
-        matricule = generate_matricule(org_code, prenom, nom)
+        matricule = generer_matricule(org_code, prenom, nom)
         user_data_dict["matricule"] = matricule
         logger.info(f"Matricule {matricule} généré pour l'utilisateur {normalized_email} de l'organisme {org_code}")
 

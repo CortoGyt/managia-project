@@ -29,7 +29,7 @@ class ImageResponse(BaseModel):
 
     @field_validator('id', mode='before')
     @classmethod
-    def validate_id(cls, value):
+    def valider_id(cls, value):
         """Convertit un ObjectId MongoDB en chaîne."""
         if isinstance(value, ObjectId):
             return str(value)

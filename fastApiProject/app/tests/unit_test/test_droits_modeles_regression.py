@@ -15,7 +15,7 @@ Deux zones de lacunes :
 **LACUNE 2 : précédence budget × droits sur les modèles verrouillée explicitement :**
 - Test D : budget dépassé ET droits manquants renvoie l'erreur 402 de budget (pas
   un 403 de droits). Confirme que le contrôle de budget (dépendance Security)
-  s'exécute avant validate_model_rights (à l'intérieur du corps de la fonction),
+  s'exécute avant valider_droits_modele (à l'intérieur du corps de la fonction),
   conformément à la garantie de FastAPI.
 - Test E : budget dépassé MAIS droits présents renvoie l'erreur 402 de budget,
   confirmant que le contrôle de budget bloque la requête même quand l'utilisateur
@@ -441,7 +441,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         Demande un modèle pour lequel il n'a NI budget NI droits.
         Vérifie : erreur 402 de budget (pas une erreur 403 de droits).
         Confirme que le contrôle de budget (dépendance Security) s'exécute avant
-        validate_model_rights (appelée à l'intérieur du corps de la fonction). Les
+        valider_droits_modele (appelée à l'intérieur du corps de la fonction). Les
         dépendances FastAPI Security() s'exécutent toujours avant le corps de la
         fonction de route.
         """
@@ -503,7 +503,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         token = login_resp.json()["access_token"]
 
         # 6. Demande le modèle B (hors allocation, hors budget)
-        # Le contrôle de budget (dépendance Security) se déclenche AVANT validate_model_rights
+        # Le contrôle de budget (dépendance Security) se déclenche AVANT valider_droits_modele
         # (à l'intérieur du corps de la fonction), donc doit renvoyer 402, pas 403
         response = client.post(
             "/prompts/create_prompt/mistral-small",  # Modèle B (hors allocation)

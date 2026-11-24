@@ -32,7 +32,7 @@ class TestModelesDAssignationDAdmin:
 
         assert assignment.mode == "create_new"
         assert assignment.email == "newadmin@example.com"
-        assignment.validate_password_strength()
+        assignment.valider_force_mot_de_passe()
 
     def test_un_mot_de_passe_faible_echoue_a_la_creation_d_un_admin(self):
         """Test qu'un mot de passe faible échoue à la validation."""
@@ -45,7 +45,7 @@ class TestModelesDAssignationDAdmin:
         )
 
         with pytest.raises(ValueError):
-            assignment.validate_password_strength()
+            assignment.valider_force_mot_de_passe()
 
     def test_le_modele_sans_admin_est_valide(self):
         """Test du modèle AdminAssignmentNone."""

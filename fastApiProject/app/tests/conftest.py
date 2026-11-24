@@ -642,7 +642,7 @@ def client():
     # lifespan de FastAPI (notamment app.state.model_crud = ModelCRUD() dans main.py). Sans le
     # `with`, le lifespan ne s'exécute jamais et app.state.model_crud n'existe pas, ce qui fait
     # échouer silencieusement le contournement SuperAdmin dans PreferenceMiddleware
-    # (_get_all_active_models) avec une AttributeError avalée, retombant sur allowed_models=[].
+    # (_obtenir_tous_les_modeles_actifs) avec une AttributeError avalée, retombant sur allowed_models=[].
     from main import app
     with TestClient(app) as test_client:
         yield test_client

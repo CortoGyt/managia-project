@@ -56,7 +56,7 @@ class UserBase(BaseModel):
     # [ERROR] group_id REMOVED   voir le commentaire plus haut
 
     @field_validator('organism_id', mode='before')
-    def validate_organism_id(cls, value):
+    def valider_id_organisme(cls, value):
         """Convertit l'ObjectId MongoDB en chaîne de caractères"""
         logger.debug(f"[validate_organism_id] Input: {value} (type: {type(value).__name__})")
         if value is None:
@@ -68,7 +68,7 @@ class UserBase(BaseModel):
         return value
 
     @field_validator('roles')
-    def validate_role(cls, value):
+    def valider_role(cls, value):
         """Valide que tous les rôles existent dans la configuration ROLES"""
         if isinstance(value, list):
             for role in value:
@@ -92,7 +92,7 @@ class UserCreate(UserBase):
     matricule: str | None = None  # Override pour rendre non requis à la construction ; généré uniquement par le serveur
 
     @field_validator('password')
-    def validate_password_field(cls, value: str) -> str:
+    def valider_champ_mot_de_passe(cls, value: str) -> str:
         """Valide que le mot de passe respecte les exigences de sécurité"""
         if value is None:
             return value
@@ -132,7 +132,7 @@ class UserDisplay(UserBase):
     matricule: str | None = None
 
     @field_validator('id', mode='before')
-    def validate_id(cls, value):
+    def valider_id(cls, value):
         if value is None:
             return None
         if isinstance(value, ObjectId):

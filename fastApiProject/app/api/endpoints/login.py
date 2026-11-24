@@ -1,8 +1,8 @@
 import os
 from datetime import timedelta
 
-from app.api.dependencies import get_current_user
-from app.auth.oauth2 import create_access_token
+from app.api.dependencies import obtenir_utilisateur_courant
+from app.auth.oauth2 import creer_token_acces
 from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.config import settings
 from app.core.exceptions import AuthenticationException
@@ -54,7 +54,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     # Le jeton est lié au mot de passe actuel : un changement de mot de passe invalide les sessions ouvertes
-    access_token = create_access_token(
+    access_token = creer_token_acces(
         data={"sub": user_email, "pwd": empreinte_mot_de_passe(user.hashed_password.get_secret_value())},
         expires_delta=access_token_expires,
     )
@@ -83,7 +83,7 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
 
 @router.post("/logout")
 @limiter.limit(RATE_LIMIT_STANDARD)
-async def logout(request: Request, response: Response, user: UserDisplay = Depends(get_current_user)):
+async def se_deconnecter(request: Request, response: Response, user: UserDisplay = Depends(obtenir_utilisateur_courant)):
     """
     Endpoint de déconnexion - efface le cookie d'authentification HttpOnly.
 
@@ -116,6 +116,6 @@ async def logout(request: Request, response: Response, user: UserDisplay = Depen
 
 @router.get("/protected-route")
 @limiter.limit(RATE_LIMIT_STANDARD)
-async def protected_route(request: Request, user: UserDisplay = Depends(get_current_user)):
+async def route_protegee(request: Request, user: UserDisplay = Depends(obtenir_utilisateur_courant)):
     """Route protégée confirme que l'authentification fonctionne."""
     return {"message": "Bonjour, " + user.email}

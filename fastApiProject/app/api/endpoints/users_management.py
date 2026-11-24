@@ -8,7 +8,7 @@ Formé : aucun accès
 """
 
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import exiger_roles, obtenir_utilisateur_courant
 from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.logger import get_logger
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
@@ -21,7 +21,7 @@ user_service = UserService()
 logger = get_logger(__name__)
 
 
-def serialize_user_response(user):
+def serialiser_reponse_utilisateur(user):
     """
     Sérialise un objet UserDisplay en JSON avec les noms de champs (pas les alias).
     Gère un utilisateur unique ou une liste d'utilisateurs.
@@ -40,23 +40,23 @@ def serialize_user_response(user):
 
 
 @router.get("/management/debug/count")
-async def debug_user_count(current_user: UserDisplay = Security(require_roles("SuperAdmin"))):
+async def compter_utilisateurs_pour_debogage(current_user: UserDisplay = Security(exiger_roles("SuperAdmin"))):
     """Endpoint de débogage pour vérifier le nombre d'utilisateurs, réservé au SuperAdmin"""
     all_users = user_service.obtenir_tous_les_utilisateurs()
     return {"total_users": len(all_users), "message": "Consultez les logs pour un exemple de données utilisateur"}
 
 
 @router.get("/management/accessible")
-async def obtenir_utilisateurs_accessibles(current_user: UserDisplay = Security(get_current_user)):
+async def obtenir_utilisateurs_accessibles(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
     """Récupère les utilisateurs accessibles à l'utilisateur courant, avec des détails enrichis (organisme et groupes)."""
     users = user_service.obtenir_utilisateurs_accessibles_enrichis(current_user.email)
-    return JSONResponse(content=serialize_user_response(users))
+    return JSONResponse(content=serialiser_reponse_utilisateur(users))
 
 
 @router.get("/management/formaturs", response_model=list[UserDisplay])
-async def get_formaturs(
+async def obtenir_formateurs(
     organism_id: str | None = None,
-    current_user: UserDisplay = Security(require_roles("SuperAdmin", "Admin", "Formateur"))
+    current_user: UserDisplay = Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """
     Récupère tous les utilisateurs ayant le rôle Formateur, filtré éventuellement par organism_id.
@@ -68,14 +68,14 @@ async def get_formaturs(
     Returns: liste d'objets UserDisplay avec le rôle Formateur
     """
     formaturs = user_service.obtenir_formateurs_par_organisme(current_user, organism_id)
-    return JSONResponse(content=serialize_user_response(formaturs))
+    return JSONResponse(content=serialiser_reponse_utilisateur(formaturs))
 
 
 @router.post("/management/create", status_code=status.HTTP_201_CREATED)
-async def create_managed_user(
+async def creer_utilisateur_gere_endpoint(
     user_data: UserCreate,
     request: Request,
-    current_user: UserDisplay = Security(get_current_user),
+    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
 ):
     # Si organism_id n'est pas fourni dans le corps, utilise l'en-tête X-Organism-ID
     if not user_data.organism_id:
@@ -94,7 +94,7 @@ async def create_managed_user(
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)
-        content = serialize_user_response(user)
+        content = serialiser_reponse_utilisateur(user)
         if not user_data.password:
             # Un seul token généré pour le mail et pour le lien éventuellement renvoyé à l'admin
             # (si mail désactivé, sinon `activation_path` est absent).
@@ -115,10 +115,10 @@ async def create_managed_user(
 
 
 @router.put("/management/update/{user_email}")
-async def update_managed_user(
+async def mettre_a_jour_utilisateur_gere_endpoint(
     user_email: str,
     user_data: UserUpdate,
-    current_user: UserDisplay = Security(get_current_user),
+    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
 ):
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
@@ -138,7 +138,7 @@ async def update_managed_user(
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)
-        return JSONResponse(content=serialize_user_response(user))
+        return JSONResponse(content=serialiser_reponse_utilisateur(user))
     except Exception as e:
         # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
         audit_msg = construire_trace_audit(
@@ -154,9 +154,9 @@ async def update_managed_user(
 
 
 @router.delete("/management/delete/{user_email}", response_model=dict)
-async def delete_managed_user(
+async def supprimer_utilisateur_gere_endpoint(
     user_email: str,
-    current_user: UserDisplay = Security(get_current_user),
+    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
 ):
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
@@ -186,9 +186,9 @@ async def delete_managed_user(
 
 
 @router.post("/management/set_inactive/{user_email}", response_model=dict)
-async def set_managed_user_inactive(
+async def desactiver_utilisateur_gere_endpoint(
     user_email: str,
-    current_user: UserDisplay = Security(get_current_user),
+    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
 ):
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
@@ -220,18 +220,18 @@ async def set_managed_user_inactive(
 
 
 @router.get("/management/user/{user_email}")
-async def get_managed_user(
+async def obtenir_utilisateur_gere_endpoint(
     user_email: str,
-    current_user: UserDisplay = Security(get_current_user),
+    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
 ):
     user = user_service.obtenir_utilisateur_gere(current_user.email, user_email)
-    return JSONResponse(content=serialize_user_response(user))
+    return JSONResponse(content=serialiser_reponse_utilisateur(user))
 
 
 @router.post("/management/send-password-reset/{user_email}", response_model=dict)
 async def envoyer_mail_reinitialisation_mot_de_passe(
     user_email: str,
-    current_user: UserDisplay = Security(get_current_user),
+    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
 ):
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)

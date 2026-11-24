@@ -1,5 +1,5 @@
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import exiger_roles, obtenir_utilisateur_courant
 from app.core.audit import AuditAction, AuditResult, construire_trace_audit
 from app.core.logger import get_logger
 from app.models.users_model import UserCreate, UserDisplay
@@ -13,7 +13,7 @@ logger = get_logger(__name__)
 user_service = UserService()
 
 
-def serialize_user_response(user):
+def serialiser_reponse_utilisateur(user):
     """
     Sérialise un objet UserDisplay en JSON avec les noms de champs (pas les alias).
     Gère un utilisateur unique ou une liste d'utilisateurs.
@@ -32,7 +32,7 @@ def serialize_user_response(user):
 
 
 @router.get("/users/me")
-async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
+async def lire_mon_profil(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
     """
     Retourne les informations de l'utilisateur connecté, enrichies avec le nom de son
     organisation et les groupes dont il est membre.
@@ -52,7 +52,7 @@ async def read_users_me(current_user: UserDisplay = Security(get_current_user)):
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-async def register(user_data: UserCreate, current_user: UserDisplay = Security(require_roles("SuperAdmin"))):
+async def inscrire_utilisateur(user_data: UserCreate, current_user: UserDisplay = Security(exiger_roles("SuperAdmin"))):
     """
     Enregistre un nouvel utilisateur et renvoie les détails de l'utilisateur créé.
 
@@ -84,7 +84,7 @@ async def register(user_data: UserCreate, current_user: UserDisplay = Security(r
         details={"roles": ",".join(user_data.roles)},
         result=AuditResult.SUCCESS,
     ))
-    content = serialize_user_response(user)
+    content = serialiser_reponse_utilisateur(user)
     # Mail désactivé : renvoie le lien d'activation (sinon `activation_path` est absent)
     content.update(user_service.obtenir_extra_activation(user_data.email))
     return JSONResponse(content=content)

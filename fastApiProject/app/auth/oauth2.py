@@ -8,7 +8,7 @@ from app.crud.users_crud import UserCRUD
 user_crud = UserCRUD()
 
 
-def create_access_token(data: dict, expires_delta: timedelta):
+def creer_token_acces(data: dict, expires_delta: timedelta):
     """
     Créez un jeton d'accès en utilisant les données fournies et le temps d'expiration.
 
@@ -26,7 +26,7 @@ def create_access_token(data: dict, expires_delta: timedelta):
     return encoded_jwt
 
 
-def create_session_token(email: str, session_name: str, expires_delta: timedelta):
+def creer_token_session(email: str, session_name: str, expires_delta: timedelta):
     """
     Créez un jeton de session en utilisant l'email fourni, les données de session et le temps d'expiration.
 

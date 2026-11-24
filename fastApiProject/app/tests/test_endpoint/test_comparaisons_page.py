@@ -1,4 +1,4 @@
-"""GET /prompts/list_comparisons_page : isolation entre utilisateurs."""
+"""GET /prompts/lister_comparaisons_page : isolation entre utilisateurs."""
 
 from datetime import datetime, timezone
 

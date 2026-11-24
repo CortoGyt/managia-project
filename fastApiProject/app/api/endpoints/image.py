@@ -1,11 +1,11 @@
 import os
 
 from app.api.dependencies import (
-    check_budget,
-    get_current_user,
-    require_roles,
-    validate_model_allowed,
-    validate_model_rights,
+    exiger_roles,
+    obtenir_utilisateur_courant,
+    valider_droits_modele,
+    valider_modele_autorise,
+    verifier_budget,
 )
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
@@ -39,12 +39,12 @@ factory = AIModelFactory(config_repo)
 
 @router.post("/generate-image/", response_model=ImageResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def generate_image_endpoint(
+async def generer_image_endpoint(
     request: Request,
     response: Response,
     body: ImageRequest,
-    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
-    _ = Security(check_budget)
+    current_user = Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
+    _ = Security(verifier_budget)
 ):
     """
     Génère une nouvelle image via une IA spécifiée et enregistre le résultat.
@@ -65,10 +65,10 @@ async def generate_image_endpoint(
         ImageResponse: Un objet contenant l'URL de l'image, les métadonnées et l'identifiant unique.
     """
     # Vérifie que le modèle est autorisé pour cet organisme (niveau organisme)
-    validate_model_allowed(request, body.model_id)
+    valider_modele_autorise(request, body.model_id)
 
     # Vérifie les droits de session de l'utilisateur (niveau utilisateur/session) contournement Admin/SuperAdmin
-    await validate_model_rights(current_user, body.model_id)
+    await valider_droits_modele(current_user, body.model_id)
 
     # 1. La Factory crée l'instance du modèle
     model_instance = await factory.create(body.model_id)
@@ -84,7 +84,7 @@ async def generate_image_endpoint(
     return result
 
 @router.get("/user-images/", response_model=list[ImageResponse])
-async def get_user_images(current_user = Security(get_current_user)):
+async def obtenir_images_utilisateur(current_user = Security(obtenir_utilisateur_courant)):
     """
     Récupère l'historique complet des images générées par l'utilisateur connecté.
 
@@ -107,7 +107,7 @@ async def get_user_images(current_user = Security(get_current_user)):
     return cleaned_images
 
 @router.delete("/delete-image/{image_id}")
-async def delete_image(image_id: str, current_user = Security(get_current_user)):
+async def supprimer_image(image_id: str, current_user = Security(obtenir_utilisateur_courant)):
     """
     Supprime une image spécifique de la base de données.
 

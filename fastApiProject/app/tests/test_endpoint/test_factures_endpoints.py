@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from app.crud.facture_pdf_crud import FacturePdfCRUD
 from app.services import facture_service as module_facture_service
-from app.utils.id_utils import to_object_id
+from app.utils.id_utils import vers_object_id
 from bson import ObjectId
 
 
@@ -79,7 +79,7 @@ def organisme_client(client, superadmin_headers, doc_tracker, mongo_access):
     organisme_id = reponse.json().get("_id") or reponse.json().get("id")
     doc_tracker.track("organismes", organisme_id)
     preference = mongo_access.preference_collection.find_one(
-        {"organism_id": to_object_id(organisme_id)}
+        {"organism_id": vers_object_id(organisme_id)}
     )
     if preference:
         doc_tracker.track("preference", preference["_id"])
@@ -389,7 +389,7 @@ def creer_organisme_complet(client, headers, doc_tracker, mongo_access, emetteur
     organisme_id = reponse.json().get("_id") or reponse.json().get("id")
     doc_tracker.track("organismes", organisme_id)
     preference = mongo_access.preference_collection.find_one(
-        {"organism_id": to_object_id(organisme_id)}
+        {"organism_id": vers_object_id(organisme_id)}
     )
     if preference:
         doc_tracker.track("preference", preference["_id"])

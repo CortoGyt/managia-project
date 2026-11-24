@@ -23,7 +23,7 @@ from app.models.facture_model import FactureCreate
 from app.services import facture_service as module_facture_service
 from app.services.facture_service import FactureService
 from app.utils.facture.numerotation import analyser_numero, cle_compteur
-from app.utils.timezone_utils import now_paris
+from app.utils.timezone_utils import heure_actuelle_paris
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
@@ -94,7 +94,7 @@ def decor(mongo_access, doc_tracker):
         return brouillon["_id"]
 
     def valeur_du_compteur():
-        return compteur.obtenir_valeur(cle_compteur("facture", now_paris().year))
+        return compteur.obtenir_valeur(cle_compteur("facture", heure_actuelle_paris().year))
 
     yield SimpleNamespace(
         service=service,
@@ -139,7 +139,7 @@ class TestEmissionIntegration:
         assert emise["statut"] == "emise"
         type_document, annee, sequence = analyser_numero(emise["numero"])
         assert type_document == "facture"
-        assert annee == now_paris().year
+        assert annee == heure_actuelle_paris().year
         assert sequence == avant + 1
         assert decor.valeur_du_compteur() == avant + 1
 
@@ -154,7 +154,7 @@ class TestEmissionIntegration:
         compteurs = decor.mongo_access.compteurs_collection
         cles = ["facture-2998", "facture-2999"]
         monkeypatch.setattr(
-            "app.services.facture_service.now_paris",
+            "app.services.facture_service.heure_actuelle_paris",
             lambda: datetime(2998, 6, 1, 10, 0, tzinfo=ZoneInfo("Europe/Paris")),
         )
         compteurs.delete_many({"_id": {"$in": cles}})

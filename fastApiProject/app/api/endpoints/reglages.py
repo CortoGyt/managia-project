@@ -1,4 +1,4 @@
-from app.api.dependencies import ensure_org_access, require_roles
+from app.api.dependencies import exiger_acces_organisme, exiger_roles
 from app.core.audit import AuditAction, tracer_audit
 from app.core.logger import get_logger
 from app.models.facturation_consommation_model import ReglageFacturationUpdate
@@ -29,7 +29,7 @@ def _tracer(action, utilisateur, cible=None, org_id=None, details=None, erreur=N
 
 
 @router.get("")
-async def lire_reglages_globaux(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
+async def lire_reglages_globaux(utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin"))):
     """Réglages globaux de consommation (taux USD vers EUR, marge, plafonds par défaut)."""
     return service.obtenir_globaux()
 
@@ -37,7 +37,7 @@ async def lire_reglages_globaux(utilisateur: UserDisplay = Depends(require_roles
 @router.put("")
 async def modifier_reglages_globaux(
     modification: ReglagesGlobauxUpdate,
-    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
+    utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin")),
 ):
     """Modifie les réglages globaux. Seuls les champs envoyés changent."""
     valeurs = modification.model_dump(exclude_none=True)
@@ -51,7 +51,7 @@ async def modifier_reglages_globaux(
 
 
 @router.get("/facturation")
-async def lire_reglage_facturation(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
+async def lire_reglage_facturation(utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin"))):
     """Organisme qui émet les factures de consommation (emetteur_id nul tant qu'il n'est pas défini)."""
     return facturation.obtenir_emetteur()
 
@@ -59,7 +59,7 @@ async def lire_reglage_facturation(utilisateur: UserDisplay = Depends(require_ro
 @router.put("/facturation")
 async def modifier_reglage_facturation(
     modification: ReglageFacturationUpdate,
-    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
+    utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin")),
 ):
     """Définit l'organisme émetteur des factures de consommation (l'organisme « plateforme »)."""
     try:
@@ -74,10 +74,10 @@ async def modifier_reglage_facturation(
 @router.get("/organismes/{org_id}")
 async def lire_reglages_organisme(
     org_id: str,
-    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin", "Admin")),
+    utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin", "Admin")),
 ):
     """Surcharges de l'organisme et valeurs réellement appliquées. Un Admin ne lit que son organisme."""
-    ensure_org_access(org_id, utilisateur)
+    exiger_acces_organisme(org_id, utilisateur)
     return {
         "surcharges": service.obtenir_surcharges(org_id),
         "effectifs": service.obtenir_effectifs(org_id),
@@ -88,7 +88,7 @@ async def lire_reglages_organisme(
 async def modifier_reglages_organisme(
     org_id: str,
     modification: ReglagesOrganismeUpdate,
-    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin")),
+    utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin")),
 ):
     """Modifie les surcharges d'un organisme (champ à null = retour à la valeur globale)."""
     valeurs = modification.model_dump(exclude_unset=True)
@@ -105,7 +105,7 @@ async def modifier_reglages_organisme(
 
 
 @router.get("/consommation")
-async def apercu_consommation_organismes(utilisateur: UserDisplay = Depends(require_roles("SuperAdmin"))):
+async def apercu_consommation_organismes(utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin"))):
     """Situation du mois de chaque organisme : consommation, plafond, réglages appliqués et surcharges."""
     apercu = []
     for organisme in organismes.lister_organismes():
@@ -124,10 +124,10 @@ async def apercu_consommation_organismes(utilisateur: UserDisplay = Depends(requ
 @router.get("/organismes/{org_id}/consommation")
 async def lire_consommation_organisme(
     org_id: str,
-    utilisateur: UserDisplay = Depends(require_roles("SuperAdmin", "Admin")),
+    utilisateur: UserDisplay = Depends(exiger_roles("SuperAdmin", "Admin")),
 ):
     """Situation du mois d'un organisme. Un Admin ne lit que son organisme."""
-    ensure_org_access(org_id, utilisateur)
+    exiger_acces_organisme(org_id, utilisateur)
     if not service.crud.organisme_existe(org_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisme introuvable")
     return {"surcharges": service.obtenir_surcharges(org_id), **budget.situation_organisme(org_id)}

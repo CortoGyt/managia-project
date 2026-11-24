@@ -32,7 +32,7 @@ def _appeler(fichier, monkeypatch):
         return {"success": True, "count": 0}
 
     monkeypatch.setattr(csv_import.csv_service, "traiter_apercu", faux_apercu)
-    fonction = csv_import.process_csv_for_preview.__wrapped__
+    fonction = csv_import.traiter_csv_pour_apercu.__wrapped__
     utilisateur = SimpleNamespace(email="admin@test.fr")
     resultat = asyncio.run(fonction(None, fichier, utilisateur))
     return resultat, recu

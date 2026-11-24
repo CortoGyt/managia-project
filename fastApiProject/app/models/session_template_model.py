@@ -60,14 +60,14 @@ class SessionTemplateDisplay(SessionTemplateBase):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
     @field_validator('id', mode='before')
-    def validate_id(cls, value):
+    def valider_id(cls, value):
         """Converti MongoDB ObjectId en chaîne"""
         if isinstance(value, ObjectId):
             return str(value)
         return value or ""
 
     @field_validator('created_at', 'updated_at')
-    def ensure_utc_tzinfo(cls, value):
+    def forcer_tzinfo_utc(cls, value):
         """
         Attache le tzinfo UTC aux datetimes naïfs   même correctif que GroupDisplay/SessionBase.
         Couvre le cas de la réponse de création où le dict en mémoire (construit avec

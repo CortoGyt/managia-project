@@ -15,7 +15,7 @@ Couverture des tests :
 from datetime import date
 
 import pytest
-from app.utils.date_utils import get_consumption_period
+from app.utils.date_utils import obtenir_periode_consommation
 
 
 class TestBornesDesPeriodesDeConsommation:
@@ -29,7 +29,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 1, 15)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 1, 1), "La Période 1 devrait commencer à la date d'inscription"
         assert period_end == date(2026, 2, 1), "La Période 1 devrait se terminer au 1er du mois suivant"
@@ -39,7 +39,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 1, 31)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 1, 1)
         assert period_end == date(2026, 2, 1)
@@ -49,7 +49,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 2, 15)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 2, 1), "La Période 2 devrait commencer le 1er février"
         assert period_end == date(2026, 3, 1), "La Période 2 devrait se terminer le 1er mars"
@@ -62,7 +62,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 31)
         ref_date = date(2026, 1, 31)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 1, 31), "La Période 1 commence à la date d'inscription (31 janvier)"
         assert period_end == date(2026, 2, 1), "La Période 1 se termine le 1er février (période très courte)"
@@ -73,7 +73,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 31)
         ref_date = date(2026, 2, 5)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 2, 1), "La Période 2 commence le 1er février"
         assert period_end == date(2026, 3, 1), "La Période 2 se termine le 1er mars"
@@ -86,7 +86,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 1, 20)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 1, 15), "La Période 1 commence le 15 janvier"
         assert period_end == date(2026, 2, 1), "La Période 1 se termine le 1er février"
@@ -96,7 +96,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 2, 10)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 2, 1), "La Période 2 commence le 1er février"
         assert period_end == date(2026, 3, 1), "La Période 2 se termine le 1er mars"
@@ -109,7 +109,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 12, 15)
         ref_date = date(2026, 12, 25)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 12, 15), "La Période 1 commence le 15 décembre"
         assert period_end == date(2027, 1, 1), "La Période 1 se termine le 1er janvier de l'année suivante"
@@ -119,7 +119,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 12, 15)
         ref_date = date(2027, 1, 5)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2027, 1, 1), "La Période 2 commence le 1er janvier de l'année suivante"
         assert period_end == date(2027, 2, 1), "La Période 2 se termine le 1er février"
@@ -129,7 +129,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 12, 31)
         ref_date = date(2026, 12, 31)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 12, 31), "La Période 1 commence le 31 décembre"
         assert period_end == date(2027, 1, 1), "La Période 1 se termine le 1er janvier suivant"
@@ -143,17 +143,17 @@ class TestBornesDesPeriodesDeConsommation:
 
         # Requête en Période 1 (mai)
         ref1 = date(2026, 5, 20)
-        s1, e1 = get_consumption_period(reg_date, ref1)
+        s1, e1 = obtenir_periode_consommation(reg_date, ref1)
         assert (s1, e1) == (date(2026, 5, 10), date(2026, 6, 1))
 
         # Requête en Période 2 (juin)
         ref2 = date(2026, 6, 15)
-        s2, e2 = get_consumption_period(reg_date, ref2)
+        s2, e2 = obtenir_periode_consommation(reg_date, ref2)
         assert (s2, e2) == (date(2026, 6, 1), date(2026, 7, 1))
 
         # Requête en Période 3 (juillet)
         ref3 = date(2026, 7, 5)
-        s3, e3 = get_consumption_period(reg_date, ref3)
+        s3, e3 = obtenir_periode_consommation(reg_date, ref3)
         assert (s3, e3) == (date(2026, 7, 1), date(2026, 8, 1))
 
     # ==========================================================================
@@ -165,7 +165,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 1)
         ref_date = date(2027, 1, 15)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2027, 1, 1), "La Période 13 commence le 1er janvier 2027"
         assert period_end == date(2027, 2, 1), "La Période 13 se termine le 1er février 2027"
@@ -175,7 +175,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2020, 3, 15)
         ref_date = date(2023, 12, 10)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # Après la Période 1 (15 mars au 1er avril 2020), on entre dans des mois civils purs à partir du 1er avril
         # Il faut trouver quelle période contient le 10 décembre 2023
@@ -189,7 +189,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2024, 2, 15)
         ref_date = date(2024, 2, 29)  # Jour bissextile
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2024, 2, 15), "La Période 1 commence le 15 février"
         assert period_end == date(2024, 3, 1), "La Période 1 se termine le 1er mars"
@@ -199,7 +199,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2024, 2, 15)
         ref_date = date(2024, 5, 10)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2024, 5, 1), "La période de mai commence le 1er mai"
         assert period_end == date(2024, 6, 1), "La période de mai se termine le 1er juin"
@@ -212,7 +212,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 2, 1)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # ref_date est exactement à first_period_end, donc n'appartient PAS à la Période 1
         # Le 1er février est plutôt le début de la Période 2
@@ -224,7 +224,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 3, 1)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # Période 1 : 1er janvier au 1er février
         # Période 2 : 1er février au 1er mars
@@ -240,7 +240,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 15)
         ref_date = date(2026, 1, 15)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         assert period_start == date(2026, 1, 15), "Le 15 janvier est le début de la Période 1"
         assert period_end == date(2026, 2, 1), "La Période 1 se termine le 1er février"
@@ -250,7 +250,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(2026, 1, 1)
         ref_date = date(2026, 2, 1)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # Période 1 : 1er janvier au 1er février (exclusif)
         # Le 1er février n'appartient PAS à la Période 1 ; c'est le début de la Période 2
@@ -272,7 +272,7 @@ class TestBornesDesPeriodesDeConsommation:
         ]
 
         for test_date in test_dates:
-            s, e = get_consumption_period(reg_date, test_date)
+            s, e = obtenir_periode_consommation(reg_date, test_date)
             assert (s, e) == (date(2026, 5, 5), date(2026, 6, 1)), \
                 f"La date {test_date} devrait être en Période 1"
 
@@ -281,22 +281,22 @@ class TestBornesDesPeriodesDeConsommation:
         # Cas 1 : inscription le 20 novembre, requête le 30 novembre (Période 1, avant la borne du 1er décembre)
         reg1 = date(2026, 11, 20)
         ref1 = date(2026, 11, 30)
-        s1, e1 = get_consumption_period(reg1, ref1)
+        s1, e1 = obtenir_periode_consommation(reg1, ref1)
         assert (s1, e1) == (date(2026, 11, 20), date(2026, 12, 1))
 
         # Cas 2 : même inscription, requête le 15 décembre (Période 2, après la borne du 1er décembre)
         ref2 = date(2026, 12, 15)
-        s2, e2 = get_consumption_period(reg1, ref2)
+        s2, e2 = obtenir_periode_consommation(reg1, ref2)
         assert (s2, e2) == (date(2026, 12, 1), date(2027, 1, 1))
 
         # Cas 3 : même inscription, requête le 1er janvier (exactement à la borne Période 2/Période 3)
         ref3 = date(2027, 1, 1)
-        s3, e3 = get_consumption_period(reg1, ref3)
+        s3, e3 = obtenir_periode_consommation(reg1, ref3)
         assert (s3, e3) == (date(2027, 1, 1), date(2027, 2, 1))
 
         # Cas 4 : même inscription, requête le 10 février (Période 4)
         ref4 = date(2027, 2, 10)
-        s4, e4 = get_consumption_period(reg1, ref4)
+        s4, e4 = obtenir_periode_consommation(reg1, ref4)
         assert (s4, e4) == (date(2027, 2, 1), date(2027, 3, 1))
 
     # ==========================================================================
@@ -308,7 +308,7 @@ class TestBornesDesPeriodesDeConsommation:
         ref_date = date(2026, 6, 10)  # 5 jours avant l'inscription
 
         with pytest.raises(ValueError, match="reference_date cannot be before registration_date"):
-            get_consumption_period(reg_date, ref_date)
+            obtenir_periode_consommation(reg_date, ref_date)
 
     def test_reference_des_annees_avant_l_inscription_leve_une_erreur(self):
         """reference_date des années avant l'inscription devrait lever une ValueError."""
@@ -316,7 +316,7 @@ class TestBornesDesPeriodesDeConsommation:
         ref_date = date(2020, 6, 15)  # 6 ans avant l'inscription
 
         with pytest.raises(ValueError, match="reference_date cannot be before registration_date"):
-            get_consumption_period(reg_date, ref_date)
+            obtenir_periode_consommation(reg_date, ref_date)
 
     # ==========================================================================
     # Test 10 : vérification du comportement O(1) - dates très éloignées dans le futur (20 ans et plus)
@@ -327,7 +327,7 @@ class TestBornesDesPeriodesDeConsommation:
         # Requête ~22 ans après, en mai 2022
         ref_date = date(2022, 5, 10)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # La Période 1 va du 15 mars 2000 au 1er avril 2000
         # Les Périodes 2 et suivantes sont des mois civils purs commençant le 1er avril 2000
@@ -341,7 +341,7 @@ class TestBornesDesPeriodesDeConsommation:
         # Requête 30 ans après, exactement à une borne de mois
         ref_date = date(2020, 7, 1)
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # ref_date.day == 1, donc c'est le début de la période de juillet 2020
         assert period_start == date(2020, 7, 1), "Borne très éloignée : le 1er juillet 2020 est le début de la période"
@@ -352,7 +352,7 @@ class TestBornesDesPeriodesDeConsommation:
         reg_date = date(1980, 2, 28)  # 28 février d'une année non bissextile
         ref_date = date(2025, 11, 15)  # 45 ans après
 
-        period_start, period_end = get_consumption_period(reg_date, ref_date)
+        period_start, period_end = obtenir_periode_consommation(reg_date, ref_date)
 
         # Devrait être dans la période de novembre 2025
         assert period_start == date(2025, 11, 1), "Écart multi-décennal : la période de novembre 2025 commence"

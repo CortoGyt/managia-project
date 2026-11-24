@@ -54,21 +54,21 @@ class SessionBase(BaseModel):
     )
 
     @field_validator('group_id')
-    def validate_group_id(cls, value):
+    def valider_id_groupe(cls, value):
         """group_id must be non-empty string"""
         if not value or not isinstance(value, str):
             raise ValueError("group_id doit être une chaîne non vide")
         return value
 
     @field_validator('status')
-    def validate_status(cls, value):
+    def valider_statut(cls, value):
         """Le statut doit être soit 'En cours' soit 'Terminé'"""
         if value not in ["En cours", "Terminé"]:
             raise ValueError("Le statut doit être 'En cours' ou 'Terminé'")
         return value
 
     @field_validator('start_time', 'end_time')
-    def ensure_utc_tzinfo(cls, value):
+    def forcer_tzinfo_utc(cls, value):
         """
         Attache le tzinfo UTC aux datetimes naïfs.
 
@@ -85,7 +85,7 @@ class SessionBase(BaseModel):
         return value
 
     @model_validator(mode='after')
-    def validate_end_time_after_start_time(self):
+    def valider_fin_apres_debut(self):
         """end_time must be strictly after start_time"""
         if self.end_time and self.start_time and self.end_time <= self.start_time:
             raise ValueError(f"end_time ({self.end_time}) doit être strictement après start_time ({self.start_time})")
@@ -105,7 +105,7 @@ class SessionDisplay(SessionBase):
     end_time: datetime | None = Field(None, description="Session end timestamp (must be > start_time)")
 
     @field_validator('id', mode='before')
-    def validate_id(cls, value):
+    def valider_id(cls, value):
         """Converti MongoDB ObjectId en chaîne"""
         if isinstance(value, ObjectId):
             return str(value)

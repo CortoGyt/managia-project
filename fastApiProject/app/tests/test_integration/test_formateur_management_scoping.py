@@ -19,11 +19,11 @@ Ces tests vérifient que :
 
 from datetime import timedelta
 
-from app.auth.oauth2 import create_access_token
+from app.auth.oauth2 import creer_token_acces
 
 
 def _formateur_headers(email: str) -> dict:
-    token = create_access_token(data={"sub": email}, expires_delta=timedelta(days=1))
+    token = creer_token_acces(data={"sub": email}, expires_delta=timedelta(days=1))
     return {"Authorization": f"Bearer {token}"}
 
 

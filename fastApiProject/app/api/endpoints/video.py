@@ -1,11 +1,11 @@
 import os
 
 from app.api.dependencies import (
-    check_budget,
-    get_current_user,
-    require_roles,
-    validate_model_allowed,
-    validate_model_rights,
+    exiger_roles,
+    obtenir_utilisateur_courant,
+    valider_droits_modele,
+    valider_modele_autorise,
+    verifier_budget,
 )
 from app.connector.eden_client import EdenAIClient
 from app.core.logger import get_logger
@@ -47,10 +47,10 @@ config_repo = MongoModelConfigRepository()
 factory = AIModelFactory(config_repo)
 
 @router.get("/", response_model=list[VideoResponse])
-async def get_videos(
+async def obtenir_videos(
     user_email: str | None = Query(None),
     sort: str | None = Query("created_at"),
-    current_user = Security(get_current_user)
+    current_user = Security(obtenir_utilisateur_courant)
 ):
     """
     Récupère la liste des vidéos avec filtrage optionnel.
@@ -83,13 +83,13 @@ async def get_videos(
 
 @router.post("/generate-video/", response_model=VideoResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)
-async def generate_video_endpoint(
+async def generer_video_endpoint(
     request: Request,
     response: Response,
     body: VideoRequest = Body(...),
     background_tasks: BackgroundTasks = None,
-    current_user = Security(require_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
-    _ = Security(check_budget)
+    current_user = Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé")),
+    _ = Security(verifier_budget)
 ):
     """
     Lance la génération d'une vidéo de manière asynchrone.
@@ -114,10 +114,10 @@ async def generate_video_endpoint(
         VideoResponse: Un objet incluant l'ID de la tâche et le statut initial 'PENDING'.
     """
     # Vérifie que le modèle est autorisé pour cet organisme (niveau organisme)
-    validate_model_allowed(request, body.model_id)
+    valider_modele_autorise(request, body.model_id)
 
     # Vérifie les droits de session de l'utilisateur (niveau utilisateur/session, contournement Admin/SuperAdmin)
-    await validate_model_rights(current_user, body.model_id)
+    await valider_droits_modele(current_user, body.model_id)
 
     # 1. Préparation du modèle via la Factory
     model_instance = await factory.create(body.model_id)
@@ -143,7 +143,7 @@ async def generate_video_endpoint(
     return video_doc
 
 @router.get("/user-videos/", response_model=list[VideoResponse])
-async def get_user_videos(current_user = Security(get_current_user)):
+async def obtenir_videos_utilisateur(current_user = Security(obtenir_utilisateur_courant)):
     """
     Récupère l'historique des vidéos générées par l'utilisateur connecté.
 
@@ -159,7 +159,7 @@ async def get_user_videos(current_user = Security(get_current_user)):
     return videos
 
 @router.delete("/delete-video/{video_id}")
-async def delete_video(video_id: str, current_user = Security(get_current_user)):
+async def supprimer_video(video_id: str, current_user = Security(obtenir_utilisateur_courant)):
     """
     Supprime une vidéo de la base de données.
 

@@ -12,7 +12,7 @@ import logging
 from datetime import timedelta
 
 import pytest
-from app.auth.oauth2 import create_session_token
+from app.auth.oauth2 import creer_token_session
 
 ID_MODELE = "audit-modele-001"
 MOT_DE_PASSE = "NewStrongPass123"  # pragma: allowlist secret
@@ -63,7 +63,7 @@ def _ligne(journal, action, cible=None):
 
 
 def _jeton(email, nom="invite"):
-    return create_session_token(email=email, session_name=nom, expires_delta=timedelta(days=1))
+    return creer_token_session(email=email, session_name=nom, expires_delta=timedelta(days=1))
 
 
 class TestAuditDesPreferencesDeModeles:

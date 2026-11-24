@@ -12,7 +12,7 @@ class ImageModel(AIModel):
     et les options personnalisées.
     """
 
-    def build_payload(self, prompt: str) -> dict[str, Any]:
+    def construire_payload(self, prompt: str) -> dict[str, Any]:
         """
         Construit le dictionnaire de données (payload) à envoyer à l'API de génération d'images.
 

@@ -15,12 +15,12 @@ class DepotSimule:
     def __init__(self, config):
         self.config = config
 
-    async def get_by_id(self, model_id):
+    async def obtenir_par_id(self, model_id):
         if self.config is None:
             return None
         return dict(self.config)
 
-    async def get_by_path(self, model_path):
+    async def obtenir_par_chemin(self, model_path):
         return None
 
 
