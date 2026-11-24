@@ -23,7 +23,7 @@ const MobileSidebar = () => {
             <SheetContent side="left" className="p-0">
                 <SheetTitle className="sr-only">Menu de navigation</SheetTitle>
                 <SheetDescription className="sr-only">
-                    Navigation principale de l'application
+                    Liens principaux de navigation
                 </SheetDescription>
                 <Sidebar />
             </SheetContent>
