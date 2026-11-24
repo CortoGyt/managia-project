@@ -4,10 +4,10 @@ Remplir les comptes utilisateurs hérités manquants avec les champs prenom, nom
 
 UTILISATION:
   EXÉCUTION SIMULÉE (par défaut):
-    docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/backfill_legacy_users.py
+    docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/rattraper_utilisateurs_historiques.py
 
   APPLIQUER LES MODIFICATIONS:
-    docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/backfill_legacy_users.py --apply
+    docker exec -e PYTHONPATH=/fastApiProject api python /fastApiProject/scripts/rattraper_utilisateurs_historiques.py --apply
 
 CONTEXTE:
   - 18+ comptes utilisateurs sont manquants des champs requis (prenom, nom, matricule)
@@ -41,12 +41,12 @@ from app.core.logger import get_logger
 logger = get_logger(__name__)
 
 
-def is_field_empty(value):
+def est_champ_vide(value):
     """Vérifie si un champ est manquant, None ou une chaîne vide."""
     return value is None or value == ""
 
 
-def should_backfill_account(user_doc):
+def est_compte_a_rattraper(user_doc):
     """
     Détermine si un compte nécessite un remplissage.
 
@@ -57,14 +57,14 @@ def should_backfill_account(user_doc):
     nom = user_doc.get("nom")
     matricule = user_doc.get("matricule")
 
-    needs_prenom = is_field_empty(prenom)
-    needs_nom = is_field_empty(nom)
-    needs_matricule = is_field_empty(matricule)
+    needs_prenom = est_champ_vide(prenom)
+    needs_nom = est_champ_vide(nom)
+    needs_matricule = est_champ_vide(matricule)
 
     return needs_prenom or needs_nom or needs_matricule
 
 
-def generate_legacy_matricule(object_id):
+def generer_matricule_historique(object_id):
     """
     Génère un matricule unique pour les comptes hérités.
 
@@ -81,7 +81,7 @@ def generate_legacy_matricule(object_id):
     return f"LEGACY-{obj_id_hex[-8:]}"
 
 
-def validate_generated_matricules_unique(candidates):
+def valider_unicite_matricules_generes(candidates):
     """
     Valide que tous les matricules générés sont uniques au sein du lot.
 
@@ -102,8 +102,8 @@ def validate_generated_matricules_unique(candidates):
         email = user_doc.get("email", "N/A")
         matricule = user_doc.get("matricule")
 
-        if is_field_empty(matricule):
-            new_matricule = generate_legacy_matricule(user_id)
+        if est_champ_vide(matricule):
+            new_matricule = generer_matricule_historique(user_id)
 
             if new_matricule in generated_matricules:
                 dup_entry = {
@@ -144,7 +144,7 @@ def validate_generated_matricules_unique(candidates):
     return True
 
 
-def backfill_legacy_users(dry_run=True):
+def rattraper_utilisateurs_historiques(dry_run=True):
     """
     Remplit les comptes utilisateur hérités.
 
@@ -167,7 +167,7 @@ def backfill_legacy_users(dry_run=True):
     candidates = []
 
     for user_doc in users_col.find({}):
-        if should_backfill_account(user_doc):
+        if est_compte_a_rattraper(user_doc):
             candidates.append(user_doc)
 
     print(f"{len(candidates)} compte(s) nécessitant un remplissage :\n")
@@ -187,20 +187,20 @@ def backfill_legacy_users(dry_run=True):
         print(f"       _id: {user_id}")
         print(f"       Current: prenom={prenom!r}, nom={nom!r}, matricule={matricule!r}")
 
-        if not is_field_empty(prenom):
+        if not est_champ_vide(prenom):
             new_prenom = prenom
         else:
             new_prenom = "À renseigner"
 
-        if not is_field_empty(nom):
+        if not est_champ_vide(nom):
             new_nom = nom
         else:
             new_nom = "À renseigner"
 
-        if not is_field_empty(matricule):
+        if not est_champ_vide(matricule):
             new_matricule = matricule
         else:
-            new_matricule = generate_legacy_matricule(user_id)
+            new_matricule = generer_matricule_historique(user_id)
 
         print(f"       Would set: prenom={new_prenom!r}, nom={new_nom!r}, matricule={new_matricule!r}")
         print()
@@ -212,7 +212,7 @@ def backfill_legacy_users(dry_run=True):
         return
 
     print("Validation de l'unicité des matricules dans le lot...")
-    if not validate_generated_matricules_unique(candidates):
+    if not valider_unicite_matricules_generes(candidates):
         return
 
     print("Tous les matricules générés sont uniques.\n")
@@ -227,16 +227,16 @@ def backfill_legacy_users(dry_run=True):
         update_dict = {}
 
         prenom = user_doc.get("prenom")
-        if is_field_empty(prenom):
+        if est_champ_vide(prenom):
             update_dict["prenom"] = "À renseigner"
 
         nom = user_doc.get("nom")
-        if is_field_empty(nom):
+        if est_champ_vide(nom):
             update_dict["nom"] = "À renseigner"
 
         matricule = user_doc.get("matricule")
-        if is_field_empty(matricule):
-            update_dict["matricule"] = generate_legacy_matricule(user_id)
+        if est_champ_vide(matricule):
+            update_dict["matricule"] = generer_matricule_historique(user_id)
 
         try:
             result = users_col.update_one(
@@ -267,7 +267,7 @@ if __name__ == "__main__":
     print(f"\nMode : {'EXÉCUTION SIMULÉE' if dry else 'APPLICATION (MODIFICATIONS RÉELLES)'}")
 
     try:
-        backfill_legacy_users(dry_run=dry)
+        rattraper_utilisateurs_historiques(dry_run=dry)
     except Exception as e:
         logger.exception("Erreur du script : {e}")
         print(f"\nERREUR : {e}")

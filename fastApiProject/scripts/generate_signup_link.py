@@ -22,7 +22,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 
-def _read_frontend_base_from_env_file(env_file_name: str):
+def _lire_base_frontend_depuis_fichier_env(env_file_name: str):
     env_path = os.path.join(PROJECT_ROOT, env_file_name)
     if not os.path.exists(env_path):
         return None
@@ -42,7 +42,7 @@ def _read_frontend_base_from_env_file(env_file_name: str):
     return None
 
 
-def _read_env_value(env_file_name: str, key: str):
+def _lire_valeur_env(env_file_name: str, key: str):
     env_path = os.path.join(PROJECT_ROOT, env_file_name)
     if not os.path.exists(env_path):
         return None
@@ -151,18 +151,18 @@ def main():
     if args.base_url:
         frontend_base = args.base_url
     elif args.env == "dev":
-        frontend_base = _read_frontend_base_from_env_file(".env.dev") or "http://localhost:3000"
+        frontend_base = _lire_base_frontend_depuis_fichier_env(".env.dev") or "http://localhost:3000"
     elif args.env == "prod":
-        frontend_base = _read_frontend_base_from_env_file(".env.prod") or "http://16.192.3.43"
+        frontend_base = _lire_base_frontend_depuis_fichier_env(".env.prod") or "http://16.192.3.43"
     else:
         frontend_base = os.getenv("FRONTEND_BASE_URL")
         if not frontend_base:
-            current_app_env = os.getenv("APP_ENV") or _read_env_value(".env", "APP_ENV") or ""
+            current_app_env = os.getenv("APP_ENV") or _lire_valeur_env(".env", "APP_ENV") or ""
             current_app_env = current_app_env.lower()
             if current_app_env == "dev":
-                frontend_base = _read_frontend_base_from_env_file(".env.dev") or "http://localhost:3000"
+                frontend_base = _lire_base_frontend_depuis_fichier_env(".env.dev") or "http://localhost:3000"
             elif current_app_env == "prod":
-                frontend_base = _read_frontend_base_from_env_file(".env.prod") or "http://16.192.3.43"
+                frontend_base = _lire_base_frontend_depuis_fichier_env(".env.prod") or "http://16.192.3.43"
             else:
                 frontend_base = "http://16.192.3.43"
 
