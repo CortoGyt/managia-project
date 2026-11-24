@@ -52,12 +52,12 @@ class TestCrudDesOrganismes:
         # Suivi pour le nettoyage
         org_id = data.get("_id") or data.get("id")
         if org_id:
-            doc_tracker.track("organismes", org_id)
+            doc_tracker.suivre_document("organismes", org_id)
             # Suivi de la préférence créée automatiquement pour cet organisme
             org_id_obj = vers_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
-                doc_tracker.track("preference", pref["_id"])
+                doc_tracker.suivre_document("preference", pref["_id"])
 
     def test_la_creation_sans_champ_obligatoire_est_refusee(self, client, valid_org_data, superadmin_headers):
         """Vérifie que la validation échoue quand des champs obligatoires sont manquants."""
@@ -92,12 +92,12 @@ class TestCrudDesOrganismes:
 
         org_id = response.json().get("_id") or response.json().get("id")
         if org_id:
-            doc_tracker.track("organismes", org_id)
+            doc_tracker.suivre_document("organismes", org_id)
             # Suivi de la préférence créée automatiquement pour cet organisme
             org_id_obj = vers_object_id(org_id)
             pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
             if pref:
-                doc_tracker.track("preference", pref["_id"])
+                doc_tracker.suivre_document("preference", pref["_id"])
 
             # Vérifie l'existence des préférences
             pref_response = client.get(
@@ -156,12 +156,12 @@ class TestCrudDesOrganismes:
         if create_response.status_code in [200, 201]:
             org_id = create_response.json().get("_id") or create_response.json().get("id")
             if org_id:
-                doc_tracker.track("organismes", org_id)
+                doc_tracker.suivre_document("organismes", org_id)
                 # Suivi de la préférence créée automatiquement pour cet organisme
                 org_id_obj = vers_object_id(org_id)
                 pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
                 if pref:
-                    doc_tracker.track("preference", pref["_id"])
+                    doc_tracker.suivre_document("preference", pref["_id"])
 
         # Liste tous les organismes
         response = client.get("/organismes/", headers=superadmin_headers)
@@ -191,12 +191,12 @@ class TestCrudDesOrganismes:
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Récupération de l'organisme
         response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
@@ -222,12 +222,12 @@ class TestCrudDesOrganismes:
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Mise à jour de certains champs seulement
         update_data = {
@@ -252,12 +252,12 @@ class TestCrudDesOrganismes:
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Mise à jour de tous les champs
         update_data = {
@@ -283,12 +283,12 @@ class TestCrudDesOrganismes:
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Tentative de mise à jour avec un email invalide
         response = client.put(
@@ -331,12 +331,12 @@ class TestCrudDesOrganismes:
         org_id = create_response.json().get("_id") or create_response.json().get("id")
         assert org_id, "L'organisme créé ne renvoie pas d'identifiant"
 
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         # Suivi de la préférence créée automatiquement pour cet organisme
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Suppression de l'organisme
         response = client.delete(f"/organismes/{org_id}", headers=superadmin_headers)
@@ -394,11 +394,11 @@ class TestCrudDesOrganismes:
 
         data = response.json()
         org_id = data.get("_id") or data.get("id")
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Vérif lecture : champs légaux présents et normalisés
         get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
@@ -427,11 +427,11 @@ class TestCrudDesOrganismes:
 
         data = response.json()
         org_id = data.get("_id") or data.get("id")
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # Vérif lecture : pays = FR, autres légaux absent/None
         get_response = client.get(f"/organismes/{org_id}", headers=superadmin_headers)
@@ -491,11 +491,11 @@ class TestCrudDesOrganismes:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # PUT : modifier ville seulement
         update_data = {"ville": "Anvers"}
@@ -527,11 +527,11 @@ class TestCrudDesOrganismes:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # PUT : ajouter siren, iban, pays
         update_data = {
@@ -566,11 +566,11 @@ class TestCrudDesOrganismes:
         assert create_response.status_code in [200, 201]
 
         org_id = create_response.json().get("_id") or create_response.json().get("id")
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
         # PUT : SIREN invalide
         update_data = {"siren": "123456789"}

@@ -17,7 +17,7 @@ ID_GROUPE_TEST = ObjectId()
 @pytest.fixture
 def db_organisme_factory(mongo_access, doc_tracker):
     """Factory pour créer des organismes de test dans MongoDB, automatiquement nettoyés après le test."""
-    def _create_organisme(nom=None, org_code=None, **kwargs):
+    def _creer_organisme_de_test(nom=None, org_code=None, **kwargs):
         nom = nom or f"Test Org {ObjectId()}"
         org_code = org_code or "TESTORG"
 
@@ -33,12 +33,12 @@ def db_organisme_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.organismes_collection.insert_one(organisme_data)
-        doc_tracker.track("organismes", result.inserted_id)  # Enable auto-cleanup!
+        doc_tracker.suivre_document("organismes", result.inserted_id)  # Enable auto-nettoyer_documents_suivis!
 
         # Retourne le document inséré avec ObjectId tel quel
         return mongo_access.organismes_collection.find_one({"_id": result.inserted_id})
 
-    return _create_organisme
+    return _creer_organisme_de_test
 
 
 @pytest.fixture
@@ -110,7 +110,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
         ]
         for model in test_models:
             result = mongo_access.modeles_config_collection.insert_one(model)
-            doc_tracker.track("modeles_config", result.inserted_id)
+            doc_tracker.suivre_document("modeles_config", result.inserted_id)
             models_by_type[model["type"]].append(str(result.inserted_id))
 
     # ========================================================================
@@ -133,7 +133,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "created_at": datetime.now(timezone.utc)
         }
         result = mongo_access.utilisateurs_collection.insert_one(admin_data)
-        doc_tracker.track("utilisateurs", result.inserted_id)
+        doc_tracker.suivre_document("utilisateurs", result.inserted_id)
         admin_user = mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
 
     # Récupérer l'utilisateur formateur de test ou le créer s'il n'existe pas
@@ -153,7 +153,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "created_at": datetime.now(timezone.utc)
         }
         result = mongo_access.utilisateurs_collection.insert_one(formateur_data)
-        doc_tracker.track("utilisateurs", result.inserted_id)
+        doc_tracker.suivre_document("utilisateurs", result.inserted_id)
         formateur_user = mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
 
     admin_id = str(admin_user["_id"])
@@ -245,7 +245,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "created_at": datetime.now(timezone.utc)
         }
         result = mongo_access.sessions_collection.insert_one(admin_session_doc)
-        doc_tracker.track("sessions", result.inserted_id)
+        doc_tracker.suivre_document("sessions", result.inserted_id)
         sessions["admin"][state_name] = str(result.inserted_id)
 
         # Formateur session
@@ -262,7 +262,7 @@ def session_qa_visibility_data(mongo_access, doc_tracker, login_tokens):
             "created_at": datetime.now(timezone.utc)
         }
         result = mongo_access.sessions_collection.insert_one(formateur_session_doc)
-        doc_tracker.track("sessions", result.inserted_id)
+        doc_tracker.suivre_document("sessions", result.inserted_id)
         sessions["formateur"][state_name] = str(result.inserted_id)
 
     # ========================================================================
@@ -317,7 +317,7 @@ def matricule_disambiguation_users(mongo_access, doc_tracker):
     }
 
     result1 = mongo_access.utilisateurs_collection.insert_one(user1_data)
-    doc_tracker.track("utilisateurs", result1.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result1.inserted_id)
     user1_doc = mongo_access.utilisateurs_collection.find_one({"_id": result1.inserted_id})
 
     # ========================================================================
@@ -339,7 +339,7 @@ def matricule_disambiguation_users(mongo_access, doc_tracker):
     }
 
     result2 = mongo_access.utilisateurs_collection.insert_one(user2_data)
-    doc_tracker.track("utilisateurs", result2.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result2.inserted_id)
     user2_doc = mongo_access.utilisateurs_collection.find_one({"_id": result2.inserted_id})
 
     # ========================================================================

@@ -42,7 +42,7 @@ class TestCrudDesPreferences:
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
-        doc_tracker.track("preference", pref_result.inserted_id)
+        doc_tracker.suivre_document("preference", pref_result.inserted_id)
 
         # Mise à jour de la préférence
         updated_models = ["mistral-small", "gpt-4o-mini", "dall-e-3"]

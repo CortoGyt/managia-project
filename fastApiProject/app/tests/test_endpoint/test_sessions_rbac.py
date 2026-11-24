@@ -63,7 +63,7 @@ class TestRespectDesDroitsSurLesSessions:
         assert response.status_code == 201
         data = response.json()
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # VÉRIFICATION : la session a été créée dans l'organisme de l'admin (pas celui demandé)
         assert data["organization_id"] == admin_org_id
@@ -98,7 +98,7 @@ class TestRespectDesDroitsSurLesSessions:
             "updated_at": start,
         })
         session_id = str(inserted.inserted_id)
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # Tentative de mise à jour en tant qu'admin d'un autre organisme
         admin_headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
@@ -140,7 +140,7 @@ class TestRespectDesDroitsSurLesSessions:
             "updated_at": start,
         })
         session_id = str(inserted.inserted_id)
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # Tentative de suppression en tant qu'admin d'un autre organisme
         admin_headers = {"Authorization": f"Bearer {login_tokens['admin']}"}
@@ -171,7 +171,7 @@ class TestRespectDesDroitsSurLesSessions:
 
         assert create_response.status_code == 201
         session_id = create_response.json().get("id") or create_response.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # Tentative de mise à jour en tant que formateur2 (non assigné à cette session)
         formateur2_headers = {"Authorization": f"Bearer {login_tokens.get('formateur2', login_tokens['formateur'])}"}
@@ -207,7 +207,7 @@ class TestRespectDesDroitsSurLesSessions:
 
         assert create_response.status_code == 201
         session_id = create_response.json().get("id") or create_response.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # Tentative de suppression en tant que formateur2
         formateur2_headers = {"Authorization": f"Bearer {login_tokens.get('formateur2', login_tokens['formateur'])}"}
@@ -242,7 +242,7 @@ class TestRespectDesDroitsSurLesSessions:
         # ATTENDU : 201 Created (aucune restriction de cloisonnement par organisme)
         assert response.status_code == 201
         session_id = response.json().get("id") or response.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
         assert response.json()["organization_id"] == str(ID_ORG_TEST)
 
     def test_superadmin_modifie_une_session_de_n_importe_quel_organisme(self, client, login_tokens, mongo_access, doc_tracker):
@@ -266,7 +266,7 @@ class TestRespectDesDroitsSurLesSessions:
 
         assert create_response.status_code == 201
         session_id = create_response.json().get("id") or create_response.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # Mise à jour en tant que superadmin (doit réussir sans restriction de cloisonnement)
         update_response = client.put(f"/sessions/update/{session_id}", json={

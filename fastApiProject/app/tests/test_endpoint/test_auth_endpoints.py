@@ -66,7 +66,7 @@ class TestConnexionEtDeconnexion:
         # Insère/remplace l'utilisateur et le suit pour le nettoyage
         mongo_access.utilisateurs_collection.replace_one({"email": email}, user_data, upsert=True)
         db_user = mongo_access.utilisateurs_collection.find_one({"email": email})
-        doc_tracker.track("utilisateurs", db_user["_id"])
+        doc_tracker.suivre_document("utilisateurs", db_user["_id"])
         response = client.post("/auth/token", data={"username": email, "password": "any_password"})
         assert response.status_code in [400, 401]
 

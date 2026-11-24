@@ -12,30 +12,30 @@ class TestParcoursDesVideos:
     @pytest.fixture(autouse=True)
     def mock_video_services(self, monkeypatch):
         """Simule la requête initiale, l'attente asynchrone et la factory de modèle."""
-        async def mock_call(*args, **kwargs):
+        async def faux_appel(*args, **kwargs):
             return {"public_id": "mock_vid_123", "cost": 0.0}
 
-        async def mock_wait(*args, **kwargs):
+        async def faux_attente(*args, **kwargs):
             return "https://example.com/demo.mp4", 0.10
 
         class DummyModel:
             model = "dummy"
             provider = "dummy"
 
-        async def mock_factory_create(self, model_id):
+        async def faux_creer_fabrique(self, model_id):
             return DummyModel()
 
         monkeypatch.setattr(
             "app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique",
-            mock_call
+            faux_appel
         )
         monkeypatch.setattr(
             "app.connector.eden_client.EdenAIClient.attendre_video",
-            mock_wait
+            faux_attente
         )
         monkeypatch.setattr(
             "app.factory.domain.factory.ai_model_factory.AIModelFactory.create",
-            mock_factory_create
+            faux_creer_fabrique
         )
 
     def test_envoi_d_une_video_enregistre_un_document_en_base(self, client, login_tokens, mongo_access, doc_tracker):
@@ -55,7 +55,7 @@ class TestParcoursDesVideos:
             "membres": [str(formateur_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("groupe", group.inserted_id)
+        doc_tracker.suivre_document("groupe", group.inserted_id)
 
         # Création d'une session avec amazon-nova-reel-1-0 dans model_allocation
         now = datetime.now(timezone.utc)
@@ -70,7 +70,7 @@ class TestParcoursDesVideos:
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("sessions", session.inserted_id)
+        doc_tracker.suivre_document("sessions", session.inserted_id)
 
         payload = {
             "prompt": "A test video prompt",
@@ -82,7 +82,7 @@ class TestParcoursDesVideos:
         data = response.json()
         video_id = data.get("id") or data.get("_id")
         assert video_id is not None
-        doc_tracker.track("video", video_id)
+        doc_tracker.suivre_document("video", video_id)
 
     def test_videos_filtrees_par_email_et_triees_par_date_de_creation(self, client, login_tokens, formateur_credentials):
         """Vérifie le filtrage par email et la logique de tri par created_at."""
@@ -126,7 +126,7 @@ class TestParcoursDesVideos:
 
         result = mongo_access.video_collection.insert_one(test_doc)
         video_id = str(result.inserted_id)
-        doc_tracker.track("video", result.inserted_id)
+        doc_tracker.suivre_document("video", result.inserted_id)
 
         response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]

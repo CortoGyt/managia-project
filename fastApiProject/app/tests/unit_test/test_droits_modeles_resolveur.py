@@ -337,7 +337,7 @@ class TestResolutionDesDroitsSurLesModeles:
         group_doc_2 = {"_id": group_id_2, "membres": ["user1"]}
 
         # Simule groups_col.find_one pour renvoyer le bon groupe à chaque appel
-        def mock_find_one(query):
+        def faux_trouver_un(query):
             group_id = query.get("_id")
             if group_id == group_id_1:
                 return group_doc_1
@@ -346,7 +346,7 @@ class TestResolutionDesDroitsSurLesModeles:
             return None
 
         mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.side_effect = mock_find_one
+        mock_groups_col.find_one.side_effect = faux_trouver_un
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
         result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)
@@ -405,7 +405,7 @@ class TestResolutionDesDroitsSurLesModeles:
         group_doc_1 = {"_id": group_id_1, "membres": ["user1", "user2"]}
         group_doc_2 = {"_id": group_id_2, "membres": ["user1", "user3"]}
 
-        def mock_find_one(query):
+        def faux_trouver_un(query):
             group_id = query.get("_id")
             if group_id == group_id_1:
                 return group_doc_1
@@ -414,7 +414,7 @@ class TestResolutionDesDroitsSurLesModeles:
             return None
 
         mock_sessions_col.find.return_value = all_sessions
-        mock_groups_col.find_one.side_effect = mock_find_one
+        mock_groups_col.find_one.side_effect = faux_trouver_un
         mock_db_client.__getitem__.side_effect = lambda x: mock_sessions_col if x == "sessions_db" else mock_groups_col
 
         result = resoudre_droits_modeles(user_id, timestamp, mock_db_client)

@@ -47,7 +47,7 @@ def crud(mongo_access):
 def ajouter(crud, doc_tracker):
     def _ajouter(document):
         enregistree, _ = crud.ajouter(document)
-        doc_tracker.track("consommation", enregistree["_id"])
+        doc_tracker.suivre_document("consommation", enregistree["_id"])
         return enregistree
     return _ajouter
 

@@ -23,7 +23,7 @@ class TestCreationDeCommentaires:
 
         # Suivi pour le nettoyage dans la collection commentaire
         comment_id = data.get("_id") or data.get("id")
-        doc_tracker.track("commentaire", comment_id)
+        doc_tracker.suivre_document("commentaire", comment_id)
 
     def test_creation_refusee_si_la_note_est_hors_de_1_a_5(self, client, login_tokens):
         """Vérifie que les notes hors de l'intervalle 1-5 sont rejetées avec un code 422."""
@@ -89,7 +89,7 @@ class TestLectureDeCommentaires:
         )
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.track("commentaire", comment_id)
+        doc_tracker.suivre_document("commentaire", comment_id)
 
         # 2. Le Formé récupère ses propres commentaires
         get_res = client.get("/comments/", headers=headers)
@@ -116,7 +116,7 @@ class TestLectureDeCommentaires:
         )
         assert create_res.status_code == 201
         admin_comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.track("commentaire", admin_comment_id)
+        doc_tracker.suivre_document("commentaire", admin_comment_id)
 
         # 2. L'Admin récupère les commentaires
         get_res = client.get("/comments/", headers=headers)
@@ -143,7 +143,7 @@ class TestLectureDeCommentaires:
         )
         assert create_res.status_code == 201
         formateur_comment_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.track("commentaire", formateur_comment_id)
+        doc_tracker.suivre_document("commentaire", formateur_comment_id)
 
         # 2. Le Formateur récupère les commentaires
         get_res = client.get("/comments/", headers=headers)
@@ -176,7 +176,7 @@ class TestSuppressionDeCommentaires:
         assert create_res.status_code == 201
         comment_id = create_res.json().get("id") or create_res.json().get("_id")
         # Suivi pour le nettoyage dans la collection commentaire (au cas où la suppression échouerait)
-        doc_tracker.track("commentaire", comment_id)
+        doc_tracker.suivre_document("commentaire", comment_id)
 
         # 2. Suppression du commentaire
         del_res = client.delete(

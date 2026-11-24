@@ -31,7 +31,7 @@ class TestEndpointsDesPreferences:
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc),
         })
-        doc_tracker.track("preference", result.inserted_id)
+        doc_tracker.suivre_document("preference", result.inserted_id)
 
         response = client.get(
             f"/organismes/{test_org_id}/preferences",

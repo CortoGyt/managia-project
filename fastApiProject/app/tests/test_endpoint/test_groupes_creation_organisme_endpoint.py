@@ -17,7 +17,7 @@ def test_admin_cree_dans_son_organisme(authenticated_client, org_id_str, doc_tra
         json={"name": "Groupe de son organisme", "organism_id": org_id_str},
     )
     assert reponse.status_code == 201, reponse.text
-    doc_tracker.track("groupe", reponse.json()["_id"])
+    doc_tracker.suivre_document("groupe", reponse.json()["_id"])
 
 
 def test_superadmin_cree_dans_un_organisme(
@@ -28,4 +28,4 @@ def test_superadmin_cree_dans_un_organisme(
         json={"name": "Groupe créé par le SuperAdmin", "organism_id": org_id_str},
     )
     assert reponse.status_code == 201, reponse.text
-    doc_tracker.track("groupe", reponse.json()["_id"])
+    doc_tracker.suivre_document("groupe", reponse.json()["_id"])

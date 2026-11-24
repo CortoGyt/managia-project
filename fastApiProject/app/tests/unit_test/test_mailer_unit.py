@@ -11,12 +11,12 @@ def test_la_reinitialisation_du_mot_de_passe_appelle_resend(monkeypatch):
 
     called = {}
 
-    def fake_send(self, to, subject, html, from_addr=None, timeout=10):
+    def faux_envoi(self, to, subject, html, from_addr=None, timeout=10):
         called["to"] = to
         called["html"] = html
         return {"dryrun_path": "/tmp/fake.html", "meta": {"to": to}}
 
-    monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", fake_send)
+    monkeypatch.setattr("app.services.mailer.dryrun.DryRunMailer.send_email", faux_envoi)
 
     svc = UserService()
     svc.envoyer_mail_reinitialisation_mot_de_passe("resetme@example.com")

@@ -91,7 +91,7 @@ class DocumentTracker:
     def __init__(self):
         self.tracked_docs: dict[str, list[ObjectId]] = {}
 
-    def track(self, collection_name: str, doc_id: ObjectId) -> None:
+    def suivre_document(self, collection_name: str, doc_id: ObjectId) -> None:
         """
         Suit un document pour le nettoyage. Valide le nom de la collection par rapport aux propriétés connues de MongoAccess.
 
@@ -104,8 +104,8 @@ class DocumentTracker:
                 f"[ERREUR] NOM DE COLLECTION INVALIDE DANS LE SUIVI : '{collection_name}'\n"
                 f"   Collections valides : {sorted(self.VALID_COLLECTIONS)}\n"
                 f"   Il s'agit probablement d'un bug : les noms de collections doivent correspondre aux propriétés de MongoAccess sans le suffixe '_db'.\n"
-                f"   Exemples : track('utilisateurs', id) PAS track('utilisateurs_db', id)\n"
-                f"             track('organismes', id) PAS track('organismes_db', id)"
+                f"   Exemples : suivre_document('utilisateurs', id) PAS suivre_document('utilisateurs_db', id)\n"
+                f"             suivre_document('organismes', id) PAS suivre_document('organismes_db', id)"
             )
             raise ValueError(invalid_msg)
 
@@ -114,7 +114,7 @@ class DocumentTracker:
         if doc_id not in self.tracked_docs[collection_name]:
             self.tracked_docs[collection_name].append(doc_id)
 
-    def cleanup(self, mongo_access: MongoAccess) -> None:
+    def nettoyer_documents_suivis(self, mongo_access: MongoAccess) -> None:
         log = logging.getLogger("conftest")
         log.info(f"=== CLEANUP START === tracked_docs={self.tracked_docs}")
 
@@ -189,18 +189,18 @@ class DocumentTracker:
 
         self.tracked_docs.clear()
 
-def track_users_by_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker, emails: list) -> None:
+def suivre_utilisateurs_par_email(mongo_access: MongoAccess, doc_tracker: DocumentTracker, emails: list) -> None:
     """
     Fonction d'aide pour suivre les utilisateurs par e-mail pour le nettoyage.
     Utilisez ceci après que les points de terminaison de l'API ont créé des utilisateurs (par exemple, importation CSV, gestion des utilisateurs).
 
     Exemple :
-        track_users_by_email(mongo_access, doc_tracker, ["alice@test.com", "bob@test.com"])
+        suivre_utilisateurs_par_email(mongo_access, doc_tracker, ["alice@test.com", "bob@test.com"])
     """
     for email in emails:
         user_doc = mongo_access.utilisateurs_collection.find_one({"email": email})
         if user_doc and user_doc.get("_id"):
-            doc_tracker.track("utilisateurs", user_doc["_id"])
+            doc_tracker.suivre_document("utilisateurs", user_doc["_id"])
 
 # ============================================================================
 # FIXTURES À PORTÉE DE SESSION (Exécutées UNE SEULE FOIS par session de test)
@@ -227,7 +227,7 @@ def mongo_access_session():
     """accès partagé MongoDB pour la configuration au niveau de la session."""
     return MongoAccess()
 
-def _initialize_mongodb_replica_set(mongo_client):
+def _initialiser_replica_set_mongodb(mongo_client):
     """Initialiser MongoDB en tant que replica set à nœud unique pour le support des transactions dans les tests."""
 
     try:
@@ -315,7 +315,7 @@ def wipe_test_database(mongo_access_session):
 
     # Étape 1 : assurer que le replica set est prêt
     logger.info("→ Initialisation du replica set pour l'isolation de la base de données de test...")
-    replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
+    replica_set_ready = _initialiser_replica_set_mongodb(mongo.client)
     if not replica_set_ready:
         logger.warning("[WARNING] Initialisation du replica set incomplète ; on continue quand même")
     else:
@@ -355,7 +355,7 @@ def setup_test_users(mongo_access_session, wipe_test_database):
     mongo = mongo_access_session
 
     # Initialiser le replica set pour la prise en charge des transactions (DOIT être terminé avant les tests)
-    replica_set_ready = _initialize_mongodb_replica_set(mongo.client)
+    replica_set_ready = _initialiser_replica_set_mongodb(mongo.client)
     if not replica_set_ready:
         logger.warning("[AVERTISSEMENT] REPLICA SET NON PRÊT - Les transactions seront DÉSACTIVÉES dans les tests")
         # Marquer globalement que les transactions ne sont PAS disponibles
@@ -719,7 +719,7 @@ def doc_tracker():
 @pytest.fixture(autouse=True)
 def cleanup_after_test(mongo_access, doc_tracker):
     yield
-    doc_tracker.cleanup(mongo_access)
+    doc_tracker.nettoyer_documents_suivis(mongo_access)
 
 # ============================================================================
 # FIXTURES UTILITAIRES
@@ -889,7 +889,7 @@ def authenticated_superadmin_client(client, superadmin_headers):
 @pytest.fixture
 def db_user_factory(mongo_access, doc_tracker):
     """Factory pour créer des utilisateurs de test dans MongoDB, nettoyés automatiquement après le test."""
-    def _create_user(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
+    def _creer_utilisateur_de_test(email=None, roles=None, password="TestPassword123!", matricule=None, **kwargs):  # pragma: allowlist secret
         email = email or f"testuser.{ObjectId()}@test.com"
         roles = roles or ["Formé"]
         matricule = matricule or f"TEST-{ObjectId()}"
@@ -908,18 +908,18 @@ def db_user_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.utilisateurs_collection.insert_one(user_data)
-        doc_tracker.track("utilisateurs", result.inserted_id)  # Enable auto-cleanup!
+        doc_tracker.suivre_document("utilisateurs", result.inserted_id)  # Enable auto-nettoyer_documents_suivis!
 
         # Renvoie le document inséré avec ObjectId tel quel (le client sérialise si nécessaire)
         return mongo_access.utilisateurs_collection.find_one({"_id": result.inserted_id})
 
-    return _create_user
+    return _creer_utilisateur_de_test
 
 
 @pytest.fixture
 def db_group_factory(mongo_access, doc_tracker):
     """Factory pour créer des groupes de test dans MongoDB, nettoyés automatiquement après le test."""
-    def _create_group(name=None, organism_id=None, **kwargs):
+    def _creer_groupe_de_test(name=None, organism_id=None, **kwargs):
         name = name or f"test-group-{ObjectId()}"
         organism_id = organism_id or ID_ORG_TEST
 
@@ -931,18 +931,18 @@ def db_group_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.groupe_collection.insert_one(group_data)
-        doc_tracker.track("groupe", result.inserted_id)  # Nettoyage automatique activé
+        doc_tracker.suivre_document("groupe", result.inserted_id)  # Nettoyage automatique activé
 
         # Renvoie le document inséré avec ObjectId tel quel
         return mongo_access.groupe_collection.find_one({"_id": result.inserted_id})
 
-    return _create_group
+    return _creer_groupe_de_test
 
 
 @pytest.fixture
 def db_session_factory(mongo_access, doc_tracker):
     """Factory pour créer des sessions de test dans MongoDB, nettoyées automatiquement après le test."""
-    def _create_session(session_name=None, organization_id=None, **kwargs):
+    def _creer_session_de_test(session_name=None, organization_id=None, **kwargs):
         session_name = session_name or f"test-session-{ObjectId()}"
         organization_id = organization_id or str(ID_ORG_TEST)
 
@@ -954,9 +954,9 @@ def db_session_factory(mongo_access, doc_tracker):
         }
 
         result = mongo_access.sessions_collection.insert_one(session_data)
-        doc_tracker.track("sessions", result.inserted_id)  # Nettoyage automatique activé ! (utiliser 'sessions' et non 'session')
+        doc_tracker.suivre_document("sessions", result.inserted_id)  # Nettoyage automatique activé ! (utiliser 'sessions' et non 'session')
 
         # Renvoie le document inséré avec ObjectId tel quel
         return mongo_access.sessions_collection.find_one({"_id": result.inserted_id})
 
-    return _create_session
+    return _creer_session_de_test

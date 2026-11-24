@@ -191,7 +191,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         # Création du groupe de test avec le Formé comme membre
         group_doc = {
@@ -202,7 +202,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         # Création de la session avec le modèle A uniquement (pas le modèle B)
         now = datetime.now(timezone.utc)
@@ -218,7 +218,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.track("sessions", session_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via l'endpoint /auth/token
         login_resp = client.post(
@@ -229,8 +229,8 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         token = login_resp.json()["access_token"]
 
         # Simule le client EdenAI pour vérifier s'il est appelé
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # Demande le modèle B (hors allocation de session)
             response = client.post(
@@ -245,7 +245,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             assert "Vous n'avez pas accès" in response.json()["detail"]
 
             # Vérifie : EdenAI n'a JAMAIS été appelé (le blocage a eu lieu tôt)
-            mock_call.assert_not_called()
+            faux_appel.assert_not_called()
 
     def test_creation_de_prompt_autorise_un_modele_alloue_et_appelle_edenai(self, client, mongo_access, doc_tracker):
         """
@@ -272,7 +272,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Allow",
@@ -282,7 +282,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -297,7 +297,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.track("sessions", session_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
@@ -307,8 +307,8 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # Demande le modèle A (qui EST dans l'allocation)
             response = client.post(
@@ -322,7 +322,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             assert response.status_code in [200, 201], f"Attendu 2xx, obtenu {response.status_code} : {response.json()}"
 
             # Vérifie : EdenAI A ÉTÉ appelé (aucun blocage n'a eu lieu)
-            mock_call.assert_called()
+            faux_appel.assert_called()
 
     def test_superadmin_contourne_le_controle_d_allocation_de_bout_en_bout(self, client, mongo_access, doc_tracker):
         """
@@ -349,7 +349,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             "created_at": datetime.now(timezone.utc)
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(admin_user)
-        doc_tracker.track("utilisateurs", user_result.inserted_id)
+        doc_tracker.suivre_document("utilisateurs", user_result.inserted_id)
 
         # Garantit que l'organisme a des préférences avec des modèles autorisés (requis pour le contrôle au niveau organisme)
         # Même si le SuperAdmin contourne les contrôles au niveau utilisateur, le contrôle au niveau organisme s'applique toujours
@@ -363,7 +363,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             {"$set": pref_doc},
             upsert=True
         )
-        doc_tracker.track("preference", pref_result.upserted_id) if pref_result.upserted_id else None
+        doc_tracker.suivre_document("preference", pref_result.upserted_id) if pref_result.upserted_id else None
 
         # AUCUNE session créée pour le SuperAdmin (intentionnel : on teste le contournement de l'allocation au niveau utilisateur)
 
@@ -375,8 +375,8 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # Le SuperAdmin demande un modèle (n'importe lequel de la liste autorisée de l'organisme)
             response = client.post(
@@ -390,7 +390,7 @@ class TestBlocageParLesDroitsSurLEndpointDePrompts:
             assert response.status_code in [200, 201], f"Attendu 2xx, obtenu {response.status_code} : {response.json()}"
 
             # Vérifie : EdenAI a été appelé (contournement confirmé)
-            mock_call.assert_called()
+            faux_appel.assert_called()
 
 
 # ============================================================================
@@ -420,7 +420,7 @@ class TestDroitsSurLEndpointDeComparaison:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Compare1",
@@ -430,7 +430,7 @@ class TestDroitsSurLEndpointDeComparaison:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -445,7 +445,7 @@ class TestDroitsSurLEndpointDeComparaison:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.track("sessions", session_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
@@ -455,8 +455,8 @@ class TestDroitsSurLEndpointDeComparaison:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             response = client.post(
                 "/prompts/compare",
@@ -488,7 +488,7 @@ class TestDroitsSurLEndpointDeComparaison:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         group_doc = {
             "name": "Test Group Compare2",
@@ -498,7 +498,7 @@ class TestDroitsSurLEndpointDeComparaison:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         now = datetime.now(timezone.utc)
         session_doc = {
@@ -513,7 +513,7 @@ class TestDroitsSurLEndpointDeComparaison:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.track("sessions", session_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_result.inserted_id)
 
         # Authentification en tant que Formé via /auth/token
         login_resp = client.post(
@@ -523,8 +523,8 @@ class TestDroitsSurLEndpointDeComparaison:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             response = client.post(
                 "/prompts/compare",

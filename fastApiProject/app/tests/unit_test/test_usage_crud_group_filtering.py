@@ -38,7 +38,7 @@ class TestFiltrageParGroupeDeLaConsommation:
 
         org = {"_id": org_id, "nom": "Test Org", "org_code": "TESTORG"}
         mongo_access_session.organismes_collection.insert_one(org)
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
 
         # Création de l'utilisateur admin
         admin = {
@@ -51,7 +51,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "matricule": "TEST-XX-001"
         }
         mongo_access_session.utilisateurs_collection.insert_one(admin)
-        doc_tracker.track("utilisateurs", admin_id)
+        doc_tracker.suivre_document("utilisateurs", admin_id)
 
         # Création des utilisateurs réguliers du même organisme
         user1 = {
@@ -73,8 +73,8 @@ class TestFiltrageParGroupeDeLaConsommation:
             "matricule": "TEST-XX-003"
         }
         mongo_access_session.utilisateurs_collection.insert_many([user1, user2])
-        doc_tracker.track("utilisateurs", user1_id)
-        doc_tracker.track("utilisateurs", user2_id)
+        doc_tracker.suivre_document("utilisateurs", user1_id)
+        doc_tracker.suivre_document("utilisateurs", user2_id)
 
         # Création du groupe avec ces utilisateurs comme membres (stockés par ID, pas par email)
         group = {
@@ -84,7 +84,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "membres": [str(user1_id), str(user2_id)]  # CRITIQUE : stockés en ID
         }
         mongo_access_session.groupe_collection.insert_one(group)
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         # L'Admin appelle obtenir_options_hierarchie
         result = crud.obtenir_options_hierarchie(
@@ -146,7 +146,7 @@ class TestFiltrageParGroupeDeLaConsommation:
 
         org = {"_id": org_id, "nom": "Org", "org_code": "TESTORG"}
         mongo_access_session.organismes_collection.insert_one(org)
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
 
         user = {
             "_id": user_id,
@@ -158,7 +158,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "matricule": "TEST-XX-001"
         }
         mongo_access_session.utilisateurs_collection.insert_one(user)
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         group = {
             "_id": group_id,
@@ -167,7 +167,7 @@ class TestFiltrageParGroupeDeLaConsommation:
             "membres": [str(user_id)]
         }
         mongo_access_session.groupe_collection.insert_one(group)
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         result = crud.obtenir_options_hierarchie(
             current_user_email="superadmin@site.com",

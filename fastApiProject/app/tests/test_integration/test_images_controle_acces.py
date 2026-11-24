@@ -71,7 +71,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "org_code": "TESTORG_B",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("organismes", org_b_id)
+        doc_tracker.suivre_document("organismes", org_b_id)
         created_docs["orgs"].append(org_b_id)
 
         # 2. Création des utilisateurs pour ORG_A
@@ -90,7 +90,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-ADMIN-A-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", admin_a_id)
+        doc_tracker.suivre_document("utilisateurs", admin_a_id)
         created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
 
         formateur_a_id = ObjectId()
@@ -108,7 +108,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-FORM-A-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", formateur_a_id)
+        doc_tracker.suivre_document("utilisateurs", formateur_a_id)
         created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
 
         forme_a_id = ObjectId()
@@ -126,7 +126,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-STUD-A-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", forme_a_id)
+        doc_tracker.suivre_document("utilisateurs", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
         # 3. Création des utilisateurs pour ORG_B
@@ -145,7 +145,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-ADMIN-B-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", admin_b_id)
+        doc_tracker.suivre_document("utilisateurs", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
         formateur_b_id = ObjectId()
@@ -163,7 +163,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-FORM-B-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", formateur_b_id)
+        doc_tracker.suivre_document("utilisateurs", formateur_b_id)
         created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
 
         forme_b_id = ObjectId()
@@ -181,7 +181,7 @@ def setup_multi_org_images(mongo_access, doc_tracker):
             "matricule": "IMAGE-STUD-B-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", forme_b_id)
+        doc_tracker.suivre_document("utilisateurs", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
         # 4. Création des images pour ORG_A (3 images de 3 utilisateurs différents)
@@ -220,9 +220,9 @@ def setup_multi_org_images(mongo_access, doc_tracker):
         }
 
         mongo.image_collection.insert_many([image_a1, image_a2, image_a3])
-        doc_tracker.track("image", image_a1["_id"])
-        doc_tracker.track("image", image_a2["_id"])
-        doc_tracker.track("image", image_a3["_id"])
+        doc_tracker.suivre_document("image", image_a1["_id"])
+        doc_tracker.suivre_document("image", image_a2["_id"])
+        doc_tracker.suivre_document("image", image_a3["_id"])
         created_docs["images"].extend([image_a1, image_a2, image_a3])
 
         # 5. Création des images pour ORG_B (2 images de 2 utilisateurs différents)
@@ -250,8 +250,8 @@ def setup_multi_org_images(mongo_access, doc_tracker):
         }
 
         mongo.image_collection.insert_many([image_b1, image_b2])
-        doc_tracker.track("image", image_b1["_id"])
-        doc_tracker.track("image", image_b2["_id"])
+        doc_tracker.suivre_document("image", image_b1["_id"])
+        doc_tracker.suivre_document("image", image_b2["_id"])
         created_docs["images"].extend([image_b1, image_b2])
 
         yield {

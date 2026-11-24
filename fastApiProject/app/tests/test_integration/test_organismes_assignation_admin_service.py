@@ -29,7 +29,7 @@ class TestServiceDAssignationDAdmin:
         )
         created_admin = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created_admin["_id"])
-        doc_tracker.track("utilisateurs", admin_id)
+        doc_tracker.suivre_document("utilisateurs", admin_id)
 
         org_data = {
             "nom": "Test Admin Org",
@@ -41,7 +41,7 @@ class TestServiceDAssignationDAdmin:
         }
         created_org = organisme_service.creer_organisme(org_data)
         org_id = created_org["_id"]
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
 
         return {
             "admin_id": admin_id,
@@ -83,7 +83,7 @@ class TestServiceDAssignationDAdmin:
         )
         created_user = users_crud.creer_utilisateur(user)
         non_admin_id = str(created_user["_id"])
-        doc_tracker.track("utilisateurs", non_admin_id)
+        doc_tracker.suivre_document("utilisateurs", non_admin_id)
 
         with pytest.raises(ValueError, match="n'a pas le rôle Admin ou SuperAdmin"):
             organisme_service._lier_admin_existant(org_id, non_admin_id)
@@ -106,7 +106,7 @@ class TestServiceDAssignationDAdmin:
         assert result["primary_admin_id"] in result["admin_ids"]
 
         new_admin_id = result["admin_ids"][0]
-        doc_tracker.track("utilisateurs", new_admin_id)
+        doc_tracker.suivre_document("utilisateurs", new_admin_id)
 
     def test_lier_plusieurs_admins_au_meme_organisme(self, setup_data, doc_tracker):
         """Test de liaison de plusieurs admins au même organisme."""
@@ -125,7 +125,7 @@ class TestServiceDAssignationDAdmin:
         )
         created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("utilisateurs", second_admin_id)
+        doc_tracker.suivre_document("utilisateurs", second_admin_id)
 
         organisme_service._lier_admin_existant(org_id, first_admin_id)
         result = organisme_service._lier_admin_existant(org_id, second_admin_id)
@@ -162,7 +162,7 @@ class TestServiceDAssignationDAdmin:
         )
         created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("utilisateurs", second_admin_id)
+        doc_tracker.suivre_document("utilisateurs", second_admin_id)
 
         organisme_service._lier_admin_existant(org_id, first_admin_id)
         organisme_service._lier_admin_existant(org_id, second_admin_id)
@@ -200,7 +200,7 @@ class TestServiceDAssignationDAdmin:
         )
         created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("utilisateurs", second_admin_id)
+        doc_tracker.suivre_document("utilisateurs", second_admin_id)
 
         organisme_service._lier_admin_existant(org_id, first_admin_id)
         organisme_service._lier_admin_existant(org_id, second_admin_id)
@@ -237,7 +237,7 @@ class TestServiceDAssignationDAdmin:
         )
         created_second = users_crud.creer_utilisateur(second_admin)
         second_admin_id = str(created_second["_id"])
-        doc_tracker.track("utilisateurs", second_admin_id)
+        doc_tracker.suivre_document("utilisateurs", second_admin_id)
 
         organisme_service._lier_admin_existant(org_id, first_admin_id)
         organisme_service._lier_admin_existant(org_id, second_admin_id)
@@ -266,7 +266,7 @@ class TestServiceDAssignationDAdmin:
             prenom="Admin",
         )
         created_admin = users_crud.creer_utilisateur(admin_user)
-        doc_tracker.track("utilisateurs", str(created_admin["_id"]))
+        doc_tracker.suivre_document("utilisateurs", str(created_admin["_id"]))
 
         forme_user = UserCreate(
             email="ineligible.forme@test.com",
@@ -278,7 +278,7 @@ class TestServiceDAssignationDAdmin:
             prenom="User",
         )
         created_forme = users_crud.creer_utilisateur(forme_user)
-        doc_tracker.track("utilisateurs", str(created_forme["_id"]))
+        doc_tracker.suivre_document("utilisateurs", str(created_forme["_id"]))
 
         eligible = organisme_service.lister_admins_eligibles()
 

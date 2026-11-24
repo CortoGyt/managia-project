@@ -33,7 +33,7 @@ class TestAnnulationCreationOrganisme:
             )
         )
         admin_id = str(cree["_id"])
-        doc_tracker.track("utilisateurs", admin_id)
+        doc_tracker.suivre_document("utilisateurs", admin_id)
         return admin_id
 
     @pytest.mark.asyncio

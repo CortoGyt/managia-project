@@ -62,7 +62,7 @@ class TestAllerRetourDesObjectId:
         # Suivi du groupe créé avant vérification
         group_id_for_tracking = group_dict.get('_id') or group_dict.get('id')
         if group_id_for_tracking:
-            doc_tracker.track("groupe", group_id_for_tracking)
+            doc_tracker.suivre_document("groupe", group_id_for_tracking)
 
         # Vérifie que _id est une chaîne
         group_id = group_dict.get('_id') or group_dict.get('id')
@@ -88,7 +88,7 @@ class TestAllerRetourDesObjectId:
 
         # Suivi du groupe créé
         if group_id:
-            doc_tracker.track("groupe", group_id)
+            doc_tracker.suivre_document("groupe", group_id)
 
         # Crée maintenant une session avec le modèle SessionCreate approprié
         session_service = SessionService()
@@ -121,7 +121,7 @@ class TestAllerRetourDesObjectId:
         # Suivi de la session créée
         session_id = session_dict.get('_id') or session_dict.get('id')
         if session_id:
-            doc_tracker.track("sessions", session_id)
+            doc_tracker.suivre_document("sessions", session_id)
 
         # Vérifie que _id est une chaîne
         session_id = session_dict.get('_id') or session_dict.get('id')

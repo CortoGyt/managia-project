@@ -82,7 +82,7 @@ class TestEndpointsDesModeles:
         assert "id" in data
 
         model_id = data["id"]
-        doc_tracker.track("modeles_config", model_id)
+        doc_tracker.suivre_document("modeles_config", model_id)
 
     def test_creation_refusee_si_des_champs_obligatoires_manquent(self, client, login_tokens):
         """Les champs obligatoires manquants renvoient une erreur de validation 422."""

@@ -26,7 +26,7 @@ def _preparer_organisme_et_formateur(mongo_access, doc_tracker, org_code, format
         "created_at": datetime.now(timezone.utc),
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
-    doc_tracker.track("organismes", res_org.inserted_id)
+    doc_tracker.suivre_document("organismes", res_org.inserted_id)
 
     formateur = {
         "email": formateur_email,
@@ -39,7 +39,7 @@ def _preparer_organisme_et_formateur(mongo_access, doc_tracker, org_code, format
         "created_at": datetime.now(timezone.utc),
     }
     res_user = mongo_access.utilisateurs_collection.insert_one(formateur)
-    doc_tracker.track("utilisateurs", res_user.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", res_user.inserted_id)
     return res_org.inserted_id
 
 
@@ -66,11 +66,11 @@ def _suivre_formes(mongo_access, doc_tracker, emails):
     for email in emails:
         doc = mongo_access.utilisateurs_collection.find_one({"email": email})
         if doc:
-            doc_tracker.track("utilisateurs", doc["_id"])
+            doc_tracker.suivre_document("utilisateurs", doc["_id"])
     groupes = mongo_access.group_db.find({})
     for groupe in groupes:
         if str(groupe.get("name", "")).startswith("ACTCSV"):
-            doc_tracker.track("groupe", groupe["_id"])
+            doc_tracker.suivre_document("groupe", groupe["_id"])
 
 
 class TestLiensDActivationDeLImportCsv:
@@ -123,7 +123,7 @@ class TestLiensDActivationDeLImportCsv:
             "matricule": "ACTCSV2-E-001",
             "created_at": datetime.now(timezone.utc),
         })
-        doc_tracker.track("utilisateurs", res_existant.inserted_id)
+        doc_tracker.suivre_document("utilisateurs", res_existant.inserted_id)
 
         resultat = _importer(
             client,

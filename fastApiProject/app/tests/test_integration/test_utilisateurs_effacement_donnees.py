@@ -18,15 +18,15 @@ def _donnees_de(mongo_access, doc_tracker, utilisateur):
     email = utilisateur["email"]
     for nom_collection, nom_suivi in COLLECTIONS_EFFACEES:
         resultat = getattr(mongo_access, nom_collection).insert_one({"user_email": email, "contenu": "à effacer"})
-        doc_tracker.track(nom_suivi, resultat.inserted_id)
+        doc_tracker.suivre_document(nom_suivi, resultat.inserted_id)
 
     ligne = mongo_access.consommation_collection.insert_one({"user_email": email, "cout_micros": 1234})
-    doc_tracker.track("consommation", ligne.inserted_id)
+    doc_tracker.suivre_document("consommation", ligne.inserted_id)
 
     session = mongo_access.sessions_collection.insert_one(
         {"formateur_id": str(utilisateur["_id"]), "formateur_name": f"Nom de {email}"}
     )
-    doc_tracker.track("sessions", session.inserted_id)
+    doc_tracker.suivre_document("sessions", session.inserted_id)
     return {"consommation": ligne.inserted_id, "session": session.inserted_id}
 
 

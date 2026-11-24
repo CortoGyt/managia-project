@@ -64,7 +64,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "org_code": "TESTORG_B",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("organismes", org_b_id)
+    doc_tracker.suivre_document("organismes", org_b_id)
     created_docs["orgs"].append(org_b_id)
 
     # 2. Création des utilisateurs pour ORG_A (réutilise les fixtures admin/formateur existantes ou en crée de nouvelles)
@@ -83,7 +83,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "matricule": "VIDEO-ADMIN-A-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("utilisateurs", admin_a_id)
+    doc_tracker.suivre_document("utilisateurs", admin_a_id)
     created_docs["users"].append({"email": admin_a_email, "id": admin_a_id})
 
     formateur_a_id = ObjectId()
@@ -101,7 +101,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "matricule": "VIDEO-FORM-A-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("utilisateurs", formateur_a_id)
+    doc_tracker.suivre_document("utilisateurs", formateur_a_id)
     created_docs["users"].append({"email": formateur_a_email, "id": formateur_a_id})
 
     forme_a_id = ObjectId()
@@ -119,7 +119,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "matricule": "VIDEO-STUD-A-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("utilisateurs", forme_a_id)
+    doc_tracker.suivre_document("utilisateurs", forme_a_id)
     created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
     # 3. Création des utilisateurs pour ORG_B
@@ -138,7 +138,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "matricule": "VIDEO-ADMIN-B-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("utilisateurs", admin_b_id)
+    doc_tracker.suivre_document("utilisateurs", admin_b_id)
     created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
     formateur_b_id = ObjectId()
@@ -156,7 +156,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "matricule": "VIDEO-FORM-B-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("utilisateurs", formateur_b_id)
+    doc_tracker.suivre_document("utilisateurs", formateur_b_id)
     created_docs["users"].append({"email": formateur_b_email, "id": formateur_b_id})
 
     forme_b_id = ObjectId()
@@ -174,7 +174,7 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
         "matricule": "VIDEO-STUD-B-001",
         "created_at": datetime.now(timezone.utc)
     })
-    doc_tracker.track("utilisateurs", forme_b_id)
+    doc_tracker.suivre_document("utilisateurs", forme_b_id)
     created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
     # 4. Création des vidéos pour ORG_A (3 vidéos de 3 utilisateurs différents)
@@ -216,9 +216,9 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
     }
 
     mongo.video_collection.insert_many([video_a1, video_a2, video_a3])
-    doc_tracker.track("video", video_a1["_id"])
-    doc_tracker.track("video", video_a2["_id"])
-    doc_tracker.track("video", video_a3["_id"])
+    doc_tracker.suivre_document("video", video_a1["_id"])
+    doc_tracker.suivre_document("video", video_a2["_id"])
+    doc_tracker.suivre_document("video", video_a3["_id"])
     created_docs["videos"].extend([video_a1, video_a2, video_a3])
 
     # 5. Création des vidéos pour ORG_B (2 vidéos de 2 utilisateurs différents)
@@ -248,8 +248,8 @@ def setup_multi_org_videos(mongo_access, doc_tracker):
     }
 
     mongo.video_collection.insert_many([video_b1, video_b2])
-    doc_tracker.track("video", video_b1["_id"])
-    doc_tracker.track("video", video_b2["_id"])
+    doc_tracker.suivre_document("video", video_b1["_id"])
+    doc_tracker.suivre_document("video", video_b2["_id"])
     created_docs["videos"].extend([video_b1, video_b2])
 
     yield {

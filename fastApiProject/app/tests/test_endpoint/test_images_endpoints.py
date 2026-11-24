@@ -12,7 +12,7 @@ class TestParcoursDesImages:
     @pytest.fixture(autouse=True)
     def mock_image_service(self, monkeypatch):
         """Simule appeler_modele_via_fabrique pour renvoyer une réponse d'image déjà traitée."""
-        async def mock_call(*args, **kwargs):
+        async def faux_appel(*args, **kwargs):
             return {
                 "image_url": "https://example.com/mock_image.png",
                 "cost": 0.02
@@ -21,7 +21,7 @@ class TestParcoursDesImages:
         # On patche la méthode factory car EdenAIClient l'utilise pour tous les appels IA
         monkeypatch.setattr(
             "app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique",
-            mock_call
+            faux_appel
         )
 
     def test_un_forme_genere_une_image(self, client, login_tokens, mongo_access, doc_tracker):
@@ -41,7 +41,7 @@ class TestParcoursDesImages:
             "membres": [str(student_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("groupe", group.inserted_id)
+        doc_tracker.suivre_document("groupe", group.inserted_id)
 
         # Création d'une session avec dall-e-3 dans model_allocation
         now = datetime.now(timezone.utc)
@@ -56,7 +56,7 @@ class TestParcoursDesImages:
             "is_active": True,
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("sessions", session.inserted_id)
+        doc_tracker.suivre_document("sessions", session.inserted_id)
 
         # Utilise l'endpoint réel de génération d'image avec une charge utile JSON valide
         payload = {
@@ -71,7 +71,7 @@ class TestParcoursDesImages:
         # Extraction de l'ID pour le suivi du nettoyage
         image_id = data.get("id") or data.get("_id")
         assert image_id is not None
-        doc_tracker.track("image", image_id)
+        doc_tracker.suivre_document("image", image_id)
 
     def test_un_utilisateur_lit_la_liste_de_ses_images(self, client, login_tokens):
         """Vérifie que l'utilisateur peut récupérer la liste de ses images générées."""

@@ -77,12 +77,12 @@ def organisme_client(client, superadmin_headers, doc_tracker, mongo_access):
     assert reponse.status_code in [200, 201], reponse.text
 
     organisme_id = reponse.json().get("_id") or reponse.json().get("id")
-    doc_tracker.track("organismes", organisme_id)
+    doc_tracker.suivre_document("organismes", organisme_id)
     preference = mongo_access.preference_collection.find_one(
         {"organism_id": vers_object_id(organisme_id)}
     )
     if preference:
-        doc_tracker.track("preference", preference["_id"])
+        doc_tracker.suivre_document("preference", preference["_id"])
     return organisme_id
 
 
@@ -92,7 +92,7 @@ def creer_brouillon_de_test(client, headers, doc_tracker, client_id, **surcharge
     reponse = client.post("/factures/", json=corps, headers=headers)
     assert reponse.status_code == 201, reponse.text
     donnees = reponse.json()
-    doc_tracker.track("facture", donnees["_id"])
+    doc_tracker.suivre_document("facture", donnees["_id"])
     return donnees
 
 
@@ -343,7 +343,7 @@ class TestFacturesBrouillons:
             "emetteur_id": org_id_str,
             "client_id": organisme_client,
         })
-        doc_tracker.track("facture", resultat.inserted_id)
+        doc_tracker.suivre_document("facture", resultat.inserted_id)
         url = f"/factures/{resultat.inserted_id}"
 
         modification = client.patch(url, json={"mention_tva": "x"}, headers=superadmin_headers)
@@ -387,12 +387,12 @@ def creer_organisme_complet(client, headers, doc_tracker, mongo_access, emetteur
     assert reponse.status_code in [200, 201], reponse.text
 
     organisme_id = reponse.json().get("_id") or reponse.json().get("id")
-    doc_tracker.track("organismes", organisme_id)
+    doc_tracker.suivre_document("organismes", organisme_id)
     preference = mongo_access.preference_collection.find_one(
         {"organism_id": vers_object_id(organisme_id)}
     )
     if preference:
-        doc_tracker.track("preference", preference["_id"])
+        doc_tracker.suivre_document("preference", preference["_id"])
     return organisme_id
 
 

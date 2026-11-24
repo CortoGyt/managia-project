@@ -4,7 +4,7 @@
 def _creer(client, nom, org_id_str, doc_tracker):
     reponse = client.post("/groups/create", json={"name": nom, "organism_id": org_id_str})
     if reponse.status_code == 201:
-        doc_tracker.track("groupe", reponse.json()["_id"])
+        doc_tracker.suivre_document("groupe", reponse.json()["_id"])
     return reponse
 
 

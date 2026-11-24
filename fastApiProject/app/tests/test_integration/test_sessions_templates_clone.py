@@ -47,7 +47,7 @@ def org_id(doc_tracker):
         "created_at": datetime.now(timezone.utc),
     }
     result = mongo.organismes_db.insert_one(org_data)
-    doc_tracker.track("organismes", result.inserted_id)
+    doc_tracker.suivre_document("organismes", result.inserted_id)
     return str(result.inserted_id)
 
 
@@ -63,7 +63,7 @@ def other_org_id(doc_tracker):
         "created_at": datetime.now(timezone.utc),
     }
     result = mongo.organismes_db.insert_one(org_data)
-    doc_tracker.track("organismes", result.inserted_id)
+    doc_tracker.suivre_document("organismes", result.inserted_id)
     return str(result.inserted_id)
 
 
@@ -83,7 +83,7 @@ def superadmin_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("utilisateurs", result.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -103,7 +103,7 @@ def admin_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("utilisateurs", result.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -123,7 +123,7 @@ def formateur_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("utilisateurs", result.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -143,7 +143,7 @@ def formateur_other_org(other_org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("utilisateurs", result.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -163,7 +163,7 @@ def forme_user(org_id, doc_tracker):
     }
     result = mongo.users_db.insert_one(user_data)
     user_data["_id"] = str(result.inserted_id)
-    doc_tracker.track("utilisateurs", result.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
     return UserDisplay(**user_data)
 
 
@@ -179,7 +179,7 @@ def template_with_duration(template_service, org_id, superadmin_user, doc_tracke
         organization_id=org_id,
     )
     template = template_service.creer_template(template_data, superadmin_user)
-    doc_tracker.track("session_templates", template.id)
+    doc_tracker.suivre_document("session_templates", template.id)
     return template
 
 
@@ -195,7 +195,7 @@ def global_template(template_service, superadmin_user, doc_tracker):
         organization_id=None,
     )
     template = template_service.creer_template(template_data, superadmin_user)
-    doc_tracker.track("session_templates", template.id)
+    doc_tracker.suivre_document("session_templates", template.id)
     return template
 
 
@@ -208,7 +208,7 @@ def group_with_formateur(group_service, org_id, formateur_user, admin_user, doc_
         organism_id=org_id,
     )
     group = group_service.creer_groupe(group_data)
-    doc_tracker.track("groupe", group.id)
+    doc_tracker.suivre_document("groupe", group.id)
     group_service.ajouter_membre(str(group.id), str(formateur_user.id), admin_user)
     return group
 
@@ -253,7 +253,7 @@ class TestClonageDeTemplateEnSession:
         assert result.session_name == template_with_duration.name
 
         # Suivi pour le nettoyage
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_heure_de_fin_explicite_prevaut_sur_la_duree_par_defaut(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
@@ -277,7 +277,7 @@ class TestClonageDeTemplateEnSession:
         assert result.end_time == explicit_end_time
         assert result.end_time != (start_time + timedelta(minutes=60))
 
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_nom_personnalise_prevaut_sur_celui_du_template(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
@@ -301,7 +301,7 @@ class TestClonageDeTemplateEnSession:
         assert result.session_name == custom_name
         assert result.session_name != template_with_duration.name
 
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_description_personnalisee_prevaut_sur_celle_du_template(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
@@ -325,7 +325,7 @@ class TestClonageDeTemplateEnSession:
         assert result.description == custom_desc
         assert result.description != template_with_duration.description
 
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_clonage_refuse_si_le_template_est_introuvable(
         self, template_service, formateur_user, group_with_formateur
@@ -387,7 +387,7 @@ class TestClonageDeTemplateEnSession:
         assert result.source_template_id == str(global_template.id)
         assert result.model_allocation == global_template.model_allocation
 
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_clonage_refuse_si_le_groupe_n_existe_pas(
         self, template_service, template_with_duration, formateur_user, doc_tracker
@@ -470,7 +470,7 @@ class TestClonageDeTemplateEnSession:
         assert result.source_template_id is not None
         assert result.source_template_id == str(template_with_duration.id)
 
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_session_clonee_reprend_l_allocation_de_modeles_du_template(
         self, template_service, template_with_duration, formateur_user, group_with_formateur, doc_tracker
@@ -493,7 +493,7 @@ class TestClonageDeTemplateEnSession:
         assert "mistral-small" in result.model_allocation
         assert "dall-e-3" in result.model_allocation
 
-        doc_tracker.track("sessions", result.id)
+        doc_tracker.suivre_document("sessions", result.id)
 
     def test_clonage_interdit_a_un_forme(
         self, template_service, template_with_duration, forme_user, formateur_user, group_with_formateur

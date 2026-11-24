@@ -34,7 +34,7 @@ class TestAffichageDesNomsDAdmins:
         )
         created_admin = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created_admin["_id"])
-        doc_tracker.track("utilisateurs", ObjectId(admin_id))
+        doc_tracker.suivre_document("utilisateurs", ObjectId(admin_id))
 
         # Création de l'organisme de test
         unique_org_name = f"Test Org for Admin Names {uuid.uuid4().hex[:8]}"
@@ -48,7 +48,7 @@ class TestAffichageDesNomsDAdmins:
         }
         created_org = organisme_service.creer_organisme(org_data)
         org_id = str(created_org["_id"])
-        doc_tracker.track("organismes", created_org["_id"])
+        doc_tracker.suivre_document("organismes", created_org["_id"])
 
         # Liaison de l'admin à l'organisme
         organisme_service._lier_admin_existant(org_id, admin_id)
@@ -91,7 +91,7 @@ class TestAffichageDesNomsDAdmins:
         )
         created_admin = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created_admin["_id"])
-        doc_tracker.track("utilisateurs", ObjectId(admin_id))
+        doc_tracker.suivre_document("utilisateurs", ObjectId(admin_id))
 
         # Création de l'organisme de test
         unique_org_name = f"Test Org for Admin With Names {uuid.uuid4().hex[:8]}"
@@ -105,7 +105,7 @@ class TestAffichageDesNomsDAdmins:
         }
         created_org = organisme_service.creer_organisme(org_data)
         org_id = str(created_org["_id"])
-        doc_tracker.track("organismes", created_org["_id"])
+        doc_tracker.suivre_document("organismes", created_org["_id"])
 
         # Liaison de l'admin à l'organisme
         organisme_service._lier_admin_existant(org_id, admin_id)

@@ -11,7 +11,7 @@ from app.services.mailer import DryRunMailer
 from app.services.user_service import UserService
 
 
-def _fake_aws_env(monkeypatch):
+def _faux_env_aws(monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "fake")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "fake")  # pragma: allowlist secret
     monkeypatch.setenv("AWS_REGION", "eu-west-3")
@@ -32,7 +32,7 @@ def test_valeurs_qui_activent_ou_desactivent_le_mail(monkeypatch):
 
 
 def test_le_service_utilisateur_utilise_le_dryrun_si_mail_desactive_meme_avec_des_cles_aws(monkeypatch):
-    _fake_aws_env(monkeypatch)
+    _faux_env_aws(monkeypatch)
     monkeypatch.delenv("MAIL_ENABLED", raising=False)
 
     assert isinstance(UserService().mailer, DryRunMailer)

@@ -65,7 +65,7 @@ class TestValidationDeLHeureDeFin:
 
         # Suivi pour le nettoyage
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
     def test_creation_refusee_si_la_fin_egale_le_debut(
         self, client, login_tokens, formateur_id, doc_tracker
@@ -107,7 +107,7 @@ class TestValidationDeLHeureDeFin:
         # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             session_id = data.get("id") or data.get("_id")
-            doc_tracker.track("sessions", session_id)
+            doc_tracker.suivre_document("sessions", session_id)
 
     def test_creation_refusee_si_la_fin_est_avant_le_debut(
         self, client, login_tokens, formateur_id, doc_tracker
@@ -150,7 +150,7 @@ class TestValidationDeLHeureDeFin:
         # Suivi défensif des documents éventuellement créés, pour le nettoyage
         if response.status_code == 201:
             session_id = data.get("id") or data.get("_id")
-            doc_tracker.track("sessions", session_id)
+            doc_tracker.suivre_document("sessions", session_id)
 
     def test_creation_refusee_sans_heure_de_fin(
         self, client, login_tokens, formateur_id, doc_tracker
@@ -184,7 +184,7 @@ class TestValidationDeLHeureDeFin:
         if response.status_code == 201:
             data = response.json()
             session_id = data.get("id") or data.get("_id")
-            doc_tracker.track("sessions", session_id)
+            doc_tracker.suivre_document("sessions", session_id)
 
     def test_creation_reussie_pour_une_session_de_plusieurs_jours(
         self, client, login_tokens, formateur_id, doc_tracker
@@ -219,7 +219,7 @@ class TestValidationDeLHeureDeFin:
         assert data["session_name"] == "Multi-Day Workshop"
 
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
     def test_creation_reussie_pour_une_duree_minimale_d_une_seconde(
         self, client, login_tokens, formateur_id, doc_tracker
@@ -254,4 +254,4 @@ class TestValidationDeLHeureDeFin:
         assert data["session_name"] == "1-Second Session"
 
         session_id = data.get("id") or data.get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)

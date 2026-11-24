@@ -114,7 +114,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe
         group_doc = {
@@ -125,7 +125,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         # 3. Création de 2 sessions qui se chevauchent dans le même groupe, avec des model_allocation différents
         session_1_doc = {
@@ -140,7 +140,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
-        doc_tracker.track("sessions", session_1_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_1_result.inserted_id)
 
         session_2_doc = {
             "name": "Session 2 - Image Models",
@@ -154,7 +154,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
-        doc_tracker.track("sessions", session_2_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_2_result.inserted_id)
 
         # 4. Connexion
         login_resp = client.post(
@@ -164,8 +164,8 @@ class TestUnionDesDroitsDeBoutEnBout:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # 5. Vérifie : le modèle de la Session 1 réussit
             resp_1 = client.post(
@@ -226,7 +226,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         # 2. Création de 2 groupes (l'utilisateur membre des deux)
         group_1_doc = {
@@ -237,7 +237,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_1_result = mongo_access.groupe_collection.insert_one(group_1_doc)
         group_1_id = group_1_result.inserted_id
-        doc_tracker.track("groupe", group_1_id)
+        doc_tracker.suivre_document("groupe", group_1_id)
 
         group_2_doc = {
             "name": "Test Group Multi 2",
@@ -247,7 +247,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_2_result = mongo_access.groupe_collection.insert_one(group_2_doc)
         group_2_id = group_2_result.inserted_id
-        doc_tracker.track("groupe", group_2_id)
+        doc_tracker.suivre_document("groupe", group_2_id)
 
         # 3. Création de 2 sessions (une par groupe) avec des model_allocation différents
         session_1_doc = {
@@ -262,7 +262,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
-        doc_tracker.track("sessions", session_1_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_1_result.inserted_id)
 
         session_2_doc = {
             "name": "Session Group 2 - Image",
@@ -276,7 +276,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
-        doc_tracker.track("sessions", session_2_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_2_result.inserted_id)
 
         # 4. Connexion
         login_resp = client.post(
@@ -286,8 +286,8 @@ class TestUnionDesDroitsDeBoutEnBout:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # 5. Le modèle de la session du Groupe 1 réussit
             resp_1 = client.post(
@@ -350,7 +350,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe
         group_doc = {
@@ -361,7 +361,7 @@ class TestUnionDesDroitsDeBoutEnBout:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         # 3. Création de 2 sessions avec des fenêtres temporelles différentes
         # Session 1 : actuellement active
@@ -377,7 +377,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_1_result = mongo_access.sessions_collection.insert_one(session_1_doc)
-        doc_tracker.track("sessions", session_1_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_1_result.inserted_id)
 
         # Session 2 : déjà expirée (terminée dans le passé)
         session_2_doc = {
@@ -392,7 +392,7 @@ class TestUnionDesDroitsDeBoutEnBout:
             "created_at": datetime.now(timezone.utc)
         }
         session_2_result = mongo_access.sessions_collection.insert_one(session_2_doc)
-        doc_tracker.track("sessions", session_2_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_2_result.inserted_id)
 
         # 4. Connexion
         login_resp = client.post(
@@ -402,8 +402,8 @@ class TestUnionDesDroitsDeBoutEnBout:
         assert login_resp.status_code == 200, f"Échec de la connexion : {login_resp.json()}"
         token = login_resp.json()["access_token"]
 
-        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as mock_call:
-            mock_call.return_value = {"generated_text": "Mock response", "cost": 0.01}
+        with patch('app.connector.eden_client.EdenAIClient.appeler_modele_via_fabrique') as faux_appel:
+            faux_appel.return_value = {"generated_text": "Mock response", "cost": 0.01}
 
             # 5. Le modèle de la session active réussit
             resp_active = client.post(
@@ -464,7 +464,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe avec cet utilisateur comme membre
         group_doc = {
@@ -475,7 +475,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         # 3. Création d'une session n'accordant QUE le modèle A (pas le modèle B)
         session_doc = {
@@ -490,7 +490,7 @@ class TestPrioriteDuBudgetSurLesDroits:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.track("sessions", session_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_result.inserted_id)
 
         # 4. Le budget de l'organisme est atteint (fixture organisme_au_plafond : 11 USD pour un plafond de 10 EUR)
 
@@ -547,7 +547,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         }
         user_result = mongo_access.utilisateurs_collection.insert_one(forme_user)
         user_id = user_result.inserted_id
-        doc_tracker.track("utilisateurs", user_id)
+        doc_tracker.suivre_document("utilisateurs", user_id)
 
         # 2. Création d'un groupe
         group_doc = {
@@ -558,7 +558,7 @@ class TestPrioriteDuBudgetSurLesDroits:
         }
         group_result = mongo_access.groupe_collection.insert_one(group_doc)
         group_id = group_result.inserted_id
-        doc_tracker.track("groupe", group_id)
+        doc_tracker.suivre_document("groupe", group_id)
 
         # 3. Création d'une session accordant le modèle A
         session_doc = {
@@ -573,7 +573,7 @@ class TestPrioriteDuBudgetSurLesDroits:
             "created_at": datetime.now(timezone.utc)
         }
         session_result = mongo_access.sessions_collection.insert_one(session_doc)
-        doc_tracker.track("sessions", session_result.inserted_id)
+        doc_tracker.suivre_document("sessions", session_result.inserted_id)
 
         # 4. Le budget de l'organisme est atteint (fixture organisme_au_plafond : 11 USD pour un plafond de 10 EUR)
 

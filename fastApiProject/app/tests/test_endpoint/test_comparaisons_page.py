@@ -32,7 +32,7 @@ def test_la_liste_par_page_ne_contient_que_mes_comparaisons(
     email_eleve = setup_test_users["formé"]["email"]
     collection = mongo_access.prompt_collection
     for email, cid in ((email_formateur, "iso-formateur"), (email_eleve, "iso-eleve")):
-        doc_tracker.track(
+        doc_tracker.suivre_document(
             "prompt", collection.insert_one(_comparaison(email, cid)).inserted_id
         )
 

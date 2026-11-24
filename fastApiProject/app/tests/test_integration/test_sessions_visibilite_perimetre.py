@@ -78,8 +78,8 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
                 "created_at": datetime.now(timezone.utc)
             }
         ])
-        doc_tracker.track("organismes", org_b_id)
-        doc_tracker.track("organismes", org_c_id)
+        doc_tracker.suivre_document("organismes", org_b_id)
+        doc_tracker.suivre_document("organismes", org_c_id)
         created_docs["orgs"].extend([org_b_id, org_c_id])
 
         # 2. Création des utilisateurs de test pour chaque organisme
@@ -103,7 +103,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-001",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", formateur_2_id)
+        doc_tracker.suivre_document("utilisateurs", formateur_2_id)
         created_docs["users"].append({"email": formateur_2_email, "id": formateur_2_id})
 
         # Formateur pour org_b
@@ -121,7 +121,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-002",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", formateur_3_id)
+        doc_tracker.suivre_document("utilisateurs", formateur_3_id)
         created_docs["users"].append({"email": formateur_3_email, "id": formateur_3_id})
 
         # Admin pour org_b
@@ -139,7 +139,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-003",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", admin_b_id)
+        doc_tracker.suivre_document("utilisateurs", admin_b_id)
         created_docs["users"].append({"email": admin_b_email, "id": admin_b_id})
 
         # Utilisateur Formé pour group_a
@@ -157,7 +157,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-004",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", forme_a_id)
+        doc_tracker.suivre_document("utilisateurs", forme_a_id)
         created_docs["users"].append({"email": forme_a_email, "id": forme_a_id})
 
         # Utilisateur Formé pour group_b
@@ -175,7 +175,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "matricule": "TEST-XX-005",
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("utilisateurs", forme_b_id)
+        doc_tracker.suivre_document("utilisateurs", forme_b_id)
         created_docs["users"].append({"email": forme_b_email, "id": forme_b_id})
 
         # 3. Création des groupes avec leurs membres
@@ -201,7 +201,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "membres": [str(forme_b_id)],
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("groupe", group_b_id)
+        doc_tracker.suivre_document("groupe", group_b_id)
         created_docs["groups"].append(group_b_id)
 
         # Création de group_c (test inter-organismes)
@@ -212,7 +212,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
             "membres": [str(forme_a_id)],  # forme_a traverse jusqu'à group_c
             "created_at": datetime.now(timezone.utc)
         })
-        doc_tracker.track("groupe", group_c_id)
+        doc_tracker.suivre_document("groupe", group_c_id)
         created_docs["groups"].append(group_c_id)
 
         # 4. Création des sessions
@@ -280,7 +280,7 @@ def setup_multi_org_sessions(mongo_access, doc_tracker):
 
         mongo.sessions_collection.insert_many(sessions)
         for session in sessions:
-            doc_tracker.track("sessions", session["_id"])
+            doc_tracker.suivre_document("sessions", session["_id"])
         session_ids = []
         for s in sessions:
             session_ids.append(s["_id"])
@@ -343,7 +343,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.track("sessions", session["_id"])
+                doc_tracker.suivre_document("sessions", session["_id"])
 
         # Devrait avoir au moins nos 4 sessions de test (peut en avoir d'autres provenant d'autres tests)
         session_names = set()
@@ -374,7 +374,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.track("sessions", session["_id"])
+                doc_tracker.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -412,7 +412,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.track("sessions", session["_id"])
+                doc_tracker.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -448,7 +448,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.track("sessions", session["_id"])
+                doc_tracker.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -477,7 +477,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         })
         assert b1_session is not None
         b1_id = str(b1_session["_id"])
-        doc_tracker.track("sessions", b1_id)  # Suivi pour le nettoyage
+        doc_tracker.suivre_document("sessions", b1_id)  # Suivi pour le nettoyage
 
         # Tente de récupérer B1 en tant qu'admin_a
         response = client.get(f"/sessions/get/{b1_id}", headers=headers)
@@ -507,7 +507,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         })
         assert a1_session is not None
         a1_id = str(a1_session["_id"])
-        doc_tracker.track("sessions", a1_id)  # Suivi pour le nettoyage
+        doc_tracker.suivre_document("sessions", a1_id)  # Suivi pour le nettoyage
 
         # Récupération de A1
         response = client.get(f"/sessions/get/{a1_id}", headers=headers)
@@ -536,7 +536,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.track("sessions", session["_id"])
+                doc_tracker.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:
@@ -568,7 +568,7 @@ class TestVisibiliteDesSessionsParPerimetre:
         # Suivi de toutes les sessions renvoyées pour le nettoyage
         for session in sessions:
             if session.get("_id"):
-                doc_tracker.track("sessions", session["_id"])
+                doc_tracker.suivre_document("sessions", session["_id"])
 
         session_names = set()
         for s in sessions:

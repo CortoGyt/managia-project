@@ -111,7 +111,7 @@ def semer(mongo_access, micros_usd, organism_id=ORG, user_email=EMAIL_ADMIN, sta
 def demander(client, headers, doc_tracker):
     reponse = client.post(URL_PROMPT, data={"user_prompt": "Bonjour"}, headers=headers)
     if reponse.status_code == 201:
-        doc_tracker.track("prompt", reponse.json().get("id") or reponse.json().get("_id"))
+        doc_tracker.suivre_document("prompt", reponse.json().get("id") or reponse.json().get("_id"))
     return reponse
 
 

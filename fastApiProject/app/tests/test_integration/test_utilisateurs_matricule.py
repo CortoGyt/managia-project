@@ -31,7 +31,7 @@ def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_acce
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
-    doc_tracker.track('organismes', res_org.inserted_id)
+    doc_tracker.suivre_document('organismes', res_org.inserted_id)
 
     # Création d'un nouvel utilisateur via l'endpoint de gestion
     test_email = "matricule.test.user@example.com"
@@ -65,7 +65,7 @@ def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_acce
     # Interroge directement la base pour vérifier la persistance du matricule
     user_from_db = mongo_access.utilisateurs_collection.find_one({"email": test_email})
     assert user_from_db is not None, "Utilisateur introuvable en base"
-    doc_tracker.track('utilisateurs', user_from_db['_id'])
+    doc_tracker.suivre_document('utilisateurs', user_from_db['_id'])
 
     assert "matricule" in user_from_db, "Le document en base ne contient pas le champ matricule"
     db_matricule = user_from_db["matricule"]
@@ -100,7 +100,7 @@ def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, hea
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
-    doc_tracker.track('organismes', res_org.inserted_id)
+    doc_tracker.suivre_document('organismes', res_org.inserted_id)
 
     # Création du premier utilisateur via l'API (génère un matricule unique)
     test_email_1 = "duplicate.test.user1@example.com"
@@ -126,7 +126,7 @@ def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, hea
     # Suivi du premier utilisateur pour le nettoyage
     first_user_db = mongo_access.utilisateurs_collection.find_one({"email": test_email_1})
     assert first_user_db is not None, "Le premier utilisateur devrait exister en base après création"
-    doc_tracker.track('utilisateurs', first_user_db['_id'])
+    doc_tracker.suivre_document('utilisateurs', first_user_db['_id'])
     print(f"[OK] Premier utilisateur créé avec le matricule : {first_user_matricule}")
 
     # Tente désormais d'insérer directement un document avec la MÊME valeur de matricule
@@ -148,7 +148,7 @@ def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, hea
     try:
         result = mongo_access.utilisateurs_collection.insert_one(duplicate_user)
         # Si on arrive ici, l'insertion a réussi (ne devrait pas se produire)
-        doc_tracker.track('utilisateurs', result.inserted_id)
+        doc_tracker.suivre_document('utilisateurs', result.inserted_id)
         raise AssertionError("Le matricule en doublon a été inséré sans erreur - l'index ne fonctionne pas !")
     except DuplicateKeyError as e:
         # C'est l'erreur attendue
@@ -191,7 +191,7 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
-    doc_tracker.track('organismes', res_org.inserted_id)
+    doc_tracker.suivre_document('organismes', res_org.inserted_id)
 
     # Création d'un document utilisateur historique SANS champ matricule (simule des données antérieures à la fonctionnalité)
     # Note : pas matricule: null, mais la clé n'existe pas du tout
@@ -212,7 +212,7 @@ def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_ac
     # Insertion directe dans MongoDB (en contournant l'API pour simuler des données historiques)
     result = mongo_access.utilisateurs_collection.insert_one(legacy_user_doc)
     legacy_user_id = result.inserted_id
-    doc_tracker.track('utilisateurs', legacy_user_id)
+    doc_tracker.suivre_document('utilisateurs', legacy_user_id)
     print(f"[OK] Document utilisateur historique créé sans champ matricule : {legacy_user_id}")
 
     # Test 1 : l'index creux n'entre pas en collision avec un matricule manquant
@@ -313,7 +313,7 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
     }
     res_org = mongo_access.organismes_collection.insert_one(org)
     org_id = str(res_org.inserted_id)
-    doc_tracker.track('organismes', res_org.inserted_id)
+    doc_tracker.suivre_document('organismes', res_org.inserted_id)
     print(f"[OK] Organisme de test créé : {org_id}")
 
     # Simule generer_matricule pour toujours renvoyer la même valeur
@@ -335,7 +335,7 @@ def test_un_matricule_en_doublon_renvoie_409(mongo_access, doc_tracker, monkeypa
         password="SecurePass123!"  # pragma: allowlist secret
     )
     result1 = user_crud.creer_utilisateur(user1_data)
-    doc_tracker.track('utilisateurs', result1["_id"])
+    doc_tracker.suivre_document('utilisateurs', result1["_id"])
     assert result1["matricule"] == fixed_matricule, f"Matricule {fixed_matricule} attendu, obtenu {result1['matricule']}"
     print(f"[OK] Premier utilisateur créé avec le matricule : {fixed_matricule}")
 

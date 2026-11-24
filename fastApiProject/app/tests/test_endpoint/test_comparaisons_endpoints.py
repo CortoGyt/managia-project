@@ -42,12 +42,12 @@ class TestComparaisonsDePrompts:
             }
         })()
 
-        async def mock_edenai_post(*args, **kwargs):
+        async def faux_post_edenai(*args, **kwargs):
             return mock_response
 
         monkeypatch.setattr(
             "app.connector.eden_client.envoyer_edenai_avec_reessai",
-            mock_edenai_post
+            faux_post_edenai
         )
 
     # --- FIXTURES UTILITAIRES ---
@@ -71,7 +71,7 @@ class TestComparaisonsDePrompts:
         res_json = response.json()
 
         if "id" in res_json:
-            doc_tracker.track("prompt", res_json["id"])
+            doc_tracker.suivre_document("prompt", res_json["id"])
 
         return res_json.get("comparison_id")
 
@@ -100,7 +100,7 @@ class TestComparaisonsDePrompts:
                 break
         assert found_mock_text
 
-        doc_tracker.track("prompt", res["id"])
+        doc_tracker.suivre_document("prompt", res["id"])
 
     def test_lecture_d_une_comparaison_inexistante_renvoie_404(self, client, superadmin_headers):
         """Vérifie le code 404 pour un UUID inexistant."""

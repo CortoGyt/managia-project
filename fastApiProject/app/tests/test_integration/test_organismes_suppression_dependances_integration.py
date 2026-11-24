@@ -54,7 +54,7 @@ class TestSuppressionOrganismeDependances:
             "organization_id": str(org["_id"]),
             "created_at": datetime.now(timezone.utc),
         })
-        doc_tracker.track("sessions", res.inserted_id)
+        doc_tracker.suivre_document("sessions", res.inserted_id)
 
         reponse = client.delete(f"/organismes/{org['_id']}", headers=headers_superadmin)
 

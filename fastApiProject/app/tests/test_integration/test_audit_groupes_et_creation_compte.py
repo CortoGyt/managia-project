@@ -10,7 +10,7 @@ import logging
 from datetime import datetime
 
 import pytest
-from app.tests.conftest import track_users_by_email
+from app.tests.conftest import suivre_utilisateurs_par_email
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ class TestAuditDesGroupes:
     def test_la_creation_d_un_groupe_est_tracee(self, authenticated_client, org_id_str, doc_tracker, journal_audit):
         reponse = authenticated_client.post("/groups/create", json={"name": "Groupe audit création", "organism_id": org_id_str})
         assert reponse.status_code == 201, reponse.text
-        doc_tracker.track("groupe", reponse.json()["_id"])
+        doc_tracker.suivre_document("groupe", reponse.json()["_id"])
 
         assert "[AUDIT] GROUP_CREATE" in journal_audit.text
         assert "Cible : Groupe audit création" in journal_audit.text
@@ -96,7 +96,7 @@ class TestAuditCreationDeCompte:
             headers=entetes,
         )
         assert reponse.status_code in [200, 201], reponse.text
-        track_users_by_email(mongo_access, doc_tracker, [adresse])
+        suivre_utilisateurs_par_email(mongo_access, doc_tracker, [adresse])
 
         assert "[AUDIT] USER_CREATE" in journal_audit.text
         assert f"Cible : {adresse}" in journal_audit.text

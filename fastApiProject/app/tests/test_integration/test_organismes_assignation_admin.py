@@ -27,7 +27,7 @@ class TestIntegrationDeLAssignationDAdmin:
         )
         created = users_crud.creer_utilisateur(admin_user)
         admin_id = str(created["_id"])
-        doc_tracker.track("utilisateurs", admin_id)
+        doc_tracker.suivre_document("utilisateurs", admin_id)
         return admin_id
 
     def test_creer_un_organisme_en_liant_un_admin_existant(self, admin_user, doc_tracker):
@@ -43,7 +43,7 @@ class TestIntegrationDeLAssignationDAdmin:
 
         created_org = organisme_service.creer_organisme(org_data)
         org_id = created_org["_id"]
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
 
         result = organisme_service._lier_admin_existant(org_id, admin_user)
 
@@ -63,7 +63,7 @@ class TestIntegrationDeLAssignationDAdmin:
 
         created_org = organisme_service.creer_organisme(org_data)
         org_id = created_org["_id"]
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
 
         admin_data = AdminAssignmentCreate(
             mode="create_new",
@@ -75,7 +75,7 @@ class TestIntegrationDeLAssignationDAdmin:
 
         result = organisme_service._creer_et_lier_nouvel_admin(org_id, admin_data)
         new_admin_id = result["admin_ids"][0]
-        doc_tracker.track("utilisateurs", new_admin_id)
+        doc_tracker.suivre_document("utilisateurs", new_admin_id)
 
         assert len(result["admin_ids"]) == 1
         assert result["primary_admin_id"] == new_admin_id

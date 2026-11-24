@@ -31,7 +31,7 @@ def _creer_organisme(mongo_access, doc_tracker, org_code: str) -> str:
             "created_at": datetime.now(timezone.utc),
         }
     )
-    doc_tracker.track("organismes", resultat.inserted_id)
+    doc_tracker.suivre_document("organismes", resultat.inserted_id)
     return str(resultat.inserted_id)
 
 

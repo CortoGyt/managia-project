@@ -42,7 +42,7 @@ class TestGestionDesSessions:
         session_id = data.get("id") or data.get("_id")
 
         assert session_id is not None
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
         assert data["session_name"] == "AI Workshop 2026"
 
     def test_cycle_lecture_modification_suppression_par_le_formateur(self, client, login_tokens, doc_tracker, mongo_access):
@@ -72,7 +72,7 @@ class TestGestionDesSessions:
 
         assert setup_res.status_code in [200, 201]
         session_id = setup_res.json().get("id") or setup_res.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # 2. LECTURE (le Formateur peut lire sa session assignée)
         get_res = client.get(f"/sessions/get/{session_id}", headers=formateur_headers)
@@ -159,7 +159,7 @@ class TestEndpointModelesDisponibles:
         create_res = client.post("/sessions/create_session", json=create_payload, headers=headers)
         assert create_res.status_code in [200, 201]
         session_id = create_res.json().get("id") or create_res.json().get("_id")
-        doc_tracker.track("sessions", session_id)
+        doc_tracker.suivre_document("sessions", session_id)
 
         # Interroge les modèles disponibles à un instant compris dans la session (avec le jeton du current_user)
         formateur_headers = {"Authorization": f"Bearer {login_tokens['formateur']}"}
@@ -258,7 +258,7 @@ class TestEndpointModelesDisponibles:
         create_res1 = client.post("/sessions/create_session", json=session1_payload, headers=headers)
         assert create_res1.status_code in [200, 201]
         session1_id = create_res1.json().get("id") or create_res1.json().get("_id")
-        doc_tracker.track("sessions", session1_id)
+        doc_tracker.suivre_document("sessions", session1_id)
 
         # Utilisateur 2 : création d'un second utilisateur qui n'est PAS dans le groupe (non autorisé)
         user2_id_obj = ObjectId()
@@ -275,7 +275,7 @@ class TestEndpointModelesDisponibles:
         }
         result = mongo_access.users_db.insert_one(user2_doc)
         user2_id = str(result.inserted_id)
-        doc_tracker.track("utilisateurs", user2_id)
+        doc_tracker.suivre_document("utilisateurs", user2_id)
 
         # IMPORTANT : ne PAS ajouter user2 au groupe (afin qu'il soit non autorisé)
 
@@ -287,7 +287,7 @@ class TestEndpointModelesDisponibles:
             "membres": [user2_id],
             "nom": "User2 Only Group"
         })
-        doc_tracker.track("groupe", str(separate_group_id))
+        doc_tracker.suivre_document("groupe", str(separate_group_id))
 
         # Création d'une session pour user2 dans SON groupe avec des modèles DIFFÉRENTS
         # Récupère les vrais IDs de modèles pour user2 (image + vidéo, pas de text)
@@ -311,7 +311,7 @@ class TestEndpointModelesDisponibles:
         create_res2 = client.post("/sessions/create_session", json=session2_payload, headers=headers)
         assert create_res2.status_code in [200, 201]
         session2_id = create_res2.json().get("id") or create_res2.json().get("_id")
-        doc_tracker.track("sessions", session2_id)
+        doc_tracker.suivre_document("sessions", session2_id)
 
         # Depuis que le formateur d'une session reçoit ses modèles, la session de user2 doit avoir un autre formateur
         mongo_access.sessions_collection.update_one(

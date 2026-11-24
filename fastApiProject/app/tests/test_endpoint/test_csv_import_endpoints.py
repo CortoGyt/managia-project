@@ -56,7 +56,7 @@ class TestEndpointsImportCsv:
             "roles": ["Formateur"],
             "is_active": True,
         })
-        doc_tracker.track("utilisateurs", result.inserted_id)
+        doc_tracker.suivre_document("utilisateurs", result.inserted_id)
 
         messy_csv = (
             "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"

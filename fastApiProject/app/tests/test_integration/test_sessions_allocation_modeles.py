@@ -10,7 +10,7 @@ from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 from bson import ObjectId
 
 
-def _convert_to_objectid(doc_id):
+def _convertir_en_objectid(doc_id):
     """Fonction utilitaire pour convertir un ID chaîne en ObjectId pour le suivi des documents."""
     if isinstance(doc_id, str):
         try:
@@ -78,7 +78,7 @@ class TestAllocationDeModelesDesSessions:
         print(f"[OK] model_allocation dans la réponse de création : {created_session.get('model_allocation')}")
 
         # Suivi pour le nettoyage : conversion de l'ID chaîne en ObjectId
-        doc_tracker.track("sessions", _convert_to_objectid(session_id))
+        doc_tracker.suivre_document("sessions", _convertir_en_objectid(session_id))
 
         # RÉCUPÉRATION : récupère la session
         fetch_response = client.get(f"/sessions/get/{session_id}", headers=headers)
@@ -142,7 +142,7 @@ class TestAllocationDeModelesDesSessions:
         print(f"[OK] model_allocation dans la réponse de création : {created_session.get('model_allocation')}")
 
         # Suivi pour le nettoyage : conversion de l'ID chaîne en ObjectId
-        doc_tracker.track("sessions", _convert_to_objectid(session_id))
+        doc_tracker.suivre_document("sessions", _convertir_en_objectid(session_id))
 
         # RÉCUPÉRATION : récupère la session
         fetch_response = client.get(f"/sessions/get/{session_id}", headers=headers)

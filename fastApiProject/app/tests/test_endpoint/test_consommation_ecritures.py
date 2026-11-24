@@ -31,7 +31,7 @@ def suivre(doc_tracker, mongo_access, **filtre):
     """Enregistre les lignes du registre correspondant au filtre pour le nettoyage."""
     lignes = list(mongo_access.consommation_collection.find(filtre))
     for ligne in lignes:
-        doc_tracker.track("consommation", ligne["_id"])
+        doc_tracker.suivre_document("consommation", ligne["_id"])
     return lignes
 
 
@@ -46,7 +46,7 @@ class TestEcrituresTexte:
         )
         assert reponse.status_code == 201, reponse.text
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.track("prompt", prompt_id)
+        doc_tracker.suivre_document("prompt", prompt_id)
 
         lignes = suivre(doc_tracker, mongo_access, ref_id=prompt_id)
         assert len(lignes) == 1
@@ -87,7 +87,7 @@ class TestEcrituresTexte:
         )
         assert reponse.status_code == 201, reponse.text
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.track("prompt", prompt_id)
+        doc_tracker.suivre_document("prompt", prompt_id)
 
         lignes = suivre(doc_tracker, mongo_access, ref_id=prompt_id)
         assert len(lignes) == 1
@@ -106,7 +106,7 @@ class TestEcrituresTexte:
             data={"user_prompt": "Sans coût"}, headers=admin_headers,
         )
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.track("prompt", prompt_id)
+        doc_tracker.suivre_document("prompt", prompt_id)
 
         lignes = suivre(doc_tracker, mongo_access, ref_id=prompt_id)
         assert len(lignes) == 1
@@ -128,7 +128,7 @@ class TestEcrituresTexte:
         )
         prompt_id = reponse.json().get("id") or reponse.json().get("_id")
         if prompt_id:
-            doc_tracker.track("prompt", prompt_id)
+            doc_tracker.suivre_document("prompt", prompt_id)
 
         apres = mongo_access.consommation_collection.count_documents({"user_email": "test.admin@test.com"})
         assert apres == avant
@@ -146,7 +146,7 @@ class TestEcrituresComparaison:
         )
         assert reponse.status_code == 201, reponse.text
         comparaison = reponse.json()
-        doc_tracker.track("prompt", comparaison["id"])
+        doc_tracker.suivre_document("prompt", comparaison["id"])
 
         lignes = suivre(doc_tracker, mongo_access, comparison_id=comparaison["comparison_id"])
         assert len(lignes) == 2
@@ -203,7 +203,7 @@ class TestEcrituresImage:
         )
         assert reponse.status_code in [200, 201], reponse.text
         image_id = reponse.json().get("id") or reponse.json().get("_id")
-        doc_tracker.track("image", image_id)
+        doc_tracker.suivre_document("image", image_id)
 
         lignes = suivre(doc_tracker, mongo_access, ref_id=image_id)
         assert len(lignes) == 1
@@ -230,7 +230,7 @@ class TestEcrituresImage:
 
         nouvelles = [ligne for ligne in collection.find(filtre) if ligne["_id"] not in avant]
         for ligne in nouvelles:
-            doc_tracker.track("consommation", ligne["_id"])
+            doc_tracker.suivre_document("consommation", ligne["_id"])
         assert reponse.status_code == 503, reponse.text
         assert len(nouvelles) == 1
         assert nouvelles[0]["cost_usd_micros"] == 20_000

@@ -85,7 +85,7 @@ def generer(client, headers, doc_tracker):
     )
     assert reponse.status_code in [200, 201], reponse.text
     video_id = reponse.json().get("id") or reponse.json().get("_id")
-    doc_tracker.track("video", video_id)
+    doc_tracker.suivre_document("video", video_id)
     return video_id
 
 

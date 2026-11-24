@@ -49,7 +49,7 @@ class TestLienDActivationSansMail:
         assert response.status_code in (200, 201), response.text
         created_id = response.json().get("id") or response.json().get("_id")
         if created_id:
-            doc_tracker.track("utilisateurs", created_id)
+            doc_tracker.suivre_document("utilisateurs", created_id)
         assert response.json()["activation_path"].startswith(PREFIXE_LIEN)
 
     def test_creation_d_utilisateur_sans_lien_d_activation_si_mail_active(
@@ -75,7 +75,7 @@ class TestLienDActivationSansMail:
         assert response.status_code in (200, 201), response.text
         created_id = response.json().get("id") or response.json().get("_id")
         if created_id:
-            doc_tracker.track("utilisateurs", created_id)
+            doc_tracker.suivre_document("utilisateurs", created_id)
         assert "activation_path" not in response.json()
 
     def test_reinitialisation_renvoie_le_lien_d_activation_si_mail_desactive(
@@ -142,7 +142,7 @@ class TestLienDActivationSansMail:
 
         assert response.status_code == 201, response.text
         data = response.json()
-        doc_tracker.track("organismes", data["_id"])
+        doc_tracker.suivre_document("organismes", data["_id"])
         for admin_id in data.get("admin_ids", []):
-            doc_tracker.track("utilisateurs", admin_id)
+            doc_tracker.suivre_document("utilisateurs", admin_id)
         assert data["activation_path"].startswith(PREFIXE_LIEN)

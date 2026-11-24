@@ -54,7 +54,7 @@ class TestContratsDesGroupes:
         data = response.json()
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
-        doc_tracker.track("groupe", data["_id"])
+        doc_tracker.suivre_document("groupe", data["_id"])
 
     def test_la_lecture_d_un_groupe_renvoie_un_id_en_chaine(self, authenticated_client, db_group_factory, org_id_str):
         """GET /groups/{group_id} devrait renvoyer un groupe avec un _id en chaîne."""
@@ -159,7 +159,7 @@ class TestContratsDesSessions:
         data = response.json()
         session_id = data.get("_id") or data.get("id")
         if session_id:
-            doc_tracker.track("sessions", session_id)
+            doc_tracker.suivre_document("sessions", session_id)
         assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
         assert len(data["_id"]) == 24, f"Chaîne ObjectId de 24 caractères attendue, obtenu {len(data['_id'])}"
 
@@ -189,7 +189,7 @@ class TestContratsDesSessions:
         }
         created_session = db_session_factory(**session_data)
         session_id_str = str(created_session["_id"])
-        doc_tracker.track("sessions", session_id_str)
+        doc_tracker.suivre_document("sessions", session_id_str)
 
         response = authenticated_client.get(f"/sessions/get/{session_id_str}")
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
@@ -227,7 +227,7 @@ class TestContratsDesSessions:
         }
         created_session = db_session_factory(**session_data)
         session_id_str = str(created_session["_id"])
-        doc_tracker.track("sessions", session_id_str)
+        doc_tracker.suivre_document("sessions", session_id_str)
 
         # Vérifie que les mises à jour valides fonctionnent (changement de statut)
         response = authenticated_client.put(
@@ -406,13 +406,13 @@ class TestContratsDesOrganismes:
 
         # Suivi de l'organisme créé et de sa préférence
         org_id = data["_id"]
-        doc_tracker.track("organismes", org_id)
+        doc_tracker.suivre_document("organismes", org_id)
 
         # Suivi de la préférence si elle a été créée automatiquement
         org_id_obj = vers_object_id(org_id)
         pref = mongo_access.preference_collection.find_one({"organism_id": org_id_obj})
         if pref:
-            doc_tracker.track("preference", pref["_id"])
+            doc_tracker.suivre_document("preference", pref["_id"])
 
     def test_un_identifiant_d_organisme_mal_forme_renvoie_400_et_non_500(self, authenticated_superadmin_client):
         """GET /organismes/invalid-objectid devrait renvoyer 400, pas 500."""

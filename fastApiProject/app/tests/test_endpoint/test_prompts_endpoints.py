@@ -55,7 +55,7 @@ class TestEndpointsDesPrompts:
             prompt_id = prompt_data["id"]
 
             # Suivi pour le nettoyage en cas d'échec du test en cours de route
-            doc_tracker.track("prompt", prompt_id)
+            doc_tracker.suivre_document("prompt", prompt_id)
 
         # ------------------------
 

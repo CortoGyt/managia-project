@@ -52,12 +52,12 @@ class TestCrudDesTemplatesDeSession:
         assert "updated_at" in result
 
         # Suivi pour le nettoyage
-        doc_tracker.track("session_templates", result["_id"])
+        doc_tracker.suivre_document("session_templates", result["_id"])
 
     def test_lecture_par_id(self, crud, sample_template, doc_tracker):
         """Test de récupération d'un modèle par ID"""
         created = crud.creer_template(sample_template)
-        doc_tracker.track("session_templates", created["_id"])
+        doc_tracker.suivre_document("session_templates", created["_id"])
 
         retrieved = crud.obtenir_template(str(created["_id"]))
 
@@ -80,8 +80,8 @@ class TestCrudDesTemplatesDeSession:
         t2 = sample_template.model_copy(update={"name": "Template 2"})
         created1 = crud.creer_template(t1)
         created2 = crud.creer_template(t2)
-        doc_tracker.track("session_templates", created1["_id"])
-        doc_tracker.track("session_templates", created2["_id"])
+        doc_tracker.suivre_document("session_templates", created1["_id"])
+        doc_tracker.suivre_document("session_templates", created2["_id"])
 
         # Création d'un modèle dans un organisme différent (ne devrait pas être renvoyé)
         other_org = sample_template.model_copy(
@@ -91,7 +91,7 @@ class TestCrudDesTemplatesDeSession:
             }
         )
         created_other = crud.creer_template(other_org)
-        doc_tracker.track("session_templates", created_other["_id"])
+        doc_tracker.suivre_document("session_templates", created_other["_id"])
 
         # Requête par organisme
         results = crud.obtenir_tous_les_templates({"organization_id": org_id})
@@ -113,13 +113,13 @@ class TestCrudDesTemplatesDeSession:
         org_id = sample_template.organization_id
         t1 = sample_template.model_copy(update={"name": "First"})
         created1 = crud.creer_template(t1)
-        doc_tracker.track("session_templates", created1["_id"])
+        doc_tracker.suivre_document("session_templates", created1["_id"])
 
         time.sleep(0.1)  # Garantit des horodatages différents
 
         t2 = sample_template.model_copy(update={"name": "Second"})
         created2 = crud.creer_template(t2)
-        doc_tracker.track("session_templates", created2["_id"])
+        doc_tracker.suivre_document("session_templates", created2["_id"])
 
         results = crud.obtenir_tous_les_templates({"organization_id": org_id})
 
@@ -130,7 +130,7 @@ class TestCrudDesTemplatesDeSession:
     def test_modification_des_champs(self, crud, sample_template, doc_tracker):
         """Test de mise à jour des champs d'un modèle"""
         created = crud.creer_template(sample_template)
-        doc_tracker.track("session_templates", created["_id"])
+        doc_tracker.suivre_document("session_templates", created["_id"])
 
         update_data = SessionTemplateUpdate(
             description="Updated description",
@@ -151,7 +151,7 @@ class TestCrudDesTemplatesDeSession:
     def test_modification_partielle(self, crud, sample_template, doc_tracker):
         """Test de mise à jour partielle (certains champs seulement)"""
         created = crud.creer_template(sample_template)
-        doc_tracker.track("session_templates", created["_id"])
+        doc_tracker.suivre_document("session_templates", created["_id"])
 
         # Mise à jour de la description uniquement
         update_data = SessionTemplateUpdate(description="Just description")
@@ -191,7 +191,7 @@ class TestCrudDesTemplatesDeSession:
         """Test que updated_at change lors d'une mise à jour"""
 
         created = crud.creer_template(sample_template)
-        doc_tracker.track("session_templates", created["_id"])
+        doc_tracker.suivre_document("session_templates", created["_id"])
 
         original_updated_at = created["updated_at"]
         # Normalisation défensive de la conscience du fuseau horaire

@@ -78,7 +78,7 @@ def _creer_brouillon(client, superadmin_headers, doc_tracker, client_id, emetteu
     )
     assert reponse.status_code == 201, reponse.text
     facture = reponse.json()
-    doc_tracker.track("facture", facture["_id"])
+    doc_tracker.suivre_document("facture", facture["_id"])
     return facture
 
 
@@ -153,7 +153,7 @@ class TestAuditDesFactures:
         reponse = client.post(f"/factures/{facture['_id']}/avoir", headers=superadmin_headers)
         assert reponse.status_code == 201, reponse.text
         avoir = reponse.json()
-        doc_tracker.track("facture", avoir["_id"])
+        doc_tracker.suivre_document("facture", avoir["_id"])
 
         ligne = _ligne(journal_audit, "FACTURE_CREDIT_NOTE", avoir["_id"])
         assert f"facture_origine_id={facture['_id']}" in ligne

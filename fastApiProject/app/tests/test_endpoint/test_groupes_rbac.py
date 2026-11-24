@@ -93,8 +93,8 @@ class TestDroitsSurLesGroupes:
                     "created_at": datetime.now(timezone.utc)
                 }
             ])
-            doc_tracker.track("organismes", org_b_id)
-            doc_tracker.track("organismes", org_c_id)
+            doc_tracker.suivre_document("organismes", org_b_id)
+            doc_tracker.suivre_document("organismes", org_c_id)
             created_docs["orgs"].extend([org_b_id, org_c_id])
 
             # 2. Création des utilisateurs de test
@@ -113,7 +113,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-001",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("utilisateurs", admin_a_id)
+            doc_tracker.suivre_document("utilisateurs", admin_a_id)
             created_docs["users"].append(("admin_a", admin_a_id))
 
             # Admin pour ORG_B
@@ -131,7 +131,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-002",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("utilisateurs", admin_b_id)
+            doc_tracker.suivre_document("utilisateurs", admin_b_id)
             created_docs["users"].append(("admin_b", admin_b_id))
 
             # Formé pour ORG_A
@@ -149,7 +149,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-003",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("utilisateurs", forme_a_1_id)
+            doc_tracker.suivre_document("utilisateurs", forme_a_1_id)
             created_docs["users"].append(("forme_a_1", forme_a_1_id))
 
             forme_a_2_id = ObjectId()
@@ -166,7 +166,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-004",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("utilisateurs", forme_a_2_id)
+            doc_tracker.suivre_document("utilisateurs", forme_a_2_id)
             created_docs["users"].append(("forme_a_2", forme_a_2_id))
 
             # Formé pour ORG_B
@@ -184,7 +184,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-005",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("utilisateurs", forme_b_1_id)
+            doc_tracker.suivre_document("utilisateurs", forme_b_1_id)
             created_docs["users"].append(("forme_b_1", forme_b_1_id))
 
             # Formé pour ORG_C (membre d'aucun groupe)
@@ -202,7 +202,7 @@ class TestDroitsSurLesGroupes:
                 "matricule": "TEST-XX-006",
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("utilisateurs", forme_c_1_id)
+            doc_tracker.suivre_document("utilisateurs", forme_c_1_id)
             created_docs["users"].append(("forme_c_1", forme_c_1_id))
 
             # 3. Création des groupes avec membres
@@ -215,7 +215,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [str(forme_a_1_id), str(forme_a_2_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("groupe", group_a_1_id)
+            doc_tracker.suivre_document("groupe", group_a_1_id)
             created_docs["groups"].append(("group_a_1", group_a_1_id))
 
             # ORG_A - group_a_2 (membres : forme_a_1 uniquement)
@@ -227,7 +227,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [str(forme_a_1_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("groupe", group_a_2_id)
+            doc_tracker.suivre_document("groupe", group_a_2_id)
             created_docs["groups"].append(("group_a_2", group_a_2_id))
 
             # ORG_B - group_b_1 (membres : forme_b_1)
@@ -239,7 +239,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [str(forme_b_1_id)],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("groupe", group_b_1_id)
+            doc_tracker.suivre_document("groupe", group_b_1_id)
             created_docs["groups"].append(("group_b_1", group_b_1_id))
 
             # ORG_C - group_c_1 (aucun membre)
@@ -251,7 +251,7 @@ class TestDroitsSurLesGroupes:
                 "membres": [],
                 "created_at": datetime.now(timezone.utc)
             })
-            doc_tracker.track("groupe", group_c_1_id)
+            doc_tracker.suivre_document("groupe", group_c_1_id)
             created_docs["groups"].append(("group_c_1", group_c_1_id))
 
             yield {

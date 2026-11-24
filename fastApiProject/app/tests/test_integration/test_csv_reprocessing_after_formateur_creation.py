@@ -100,7 +100,7 @@ ISEN-Revalidation-02,DUBOIS,Bob,bob.revalidation@test.com,THOMAS,Paul,paul.thoma
     # Suivi du formateur créé pour le nettoyage
     formateur_doc = mongo_access.utilisateurs_collection.find_one({"email": formateur1_email})
     if formateur_doc:
-        doc_tracker.track('utilisateurs', formateur_doc['_id'])
+        doc_tracker.suivre_document('utilisateurs', formateur_doc['_id'])
 
     # === REVALIDATION DU CSV ===
     print("\n=== TEST : revalidation du CSV après création du formateur ===")
@@ -182,7 +182,7 @@ ISEN-Revalidation-Complete,CLARK,Charlie,charlie.revalidation.complete@test.com,
     # Suivi du formateur créé pour le nettoyage
     formateur_doc = mongo_access.utilisateurs_collection.find_one({"email": formateur_email})
     if formateur_doc:
-        doc_tracker.track('utilisateurs', formateur_doc['_id'])
+        doc_tracker.suivre_document('utilisateurs', formateur_doc['_id'])
 
     # Envoi du CSV - devrait passer directement à l'aperçu (aucun formateur manquant)
     print("\n=== TEST DE SUCCÈS COMPLET : envoi du CSV ===")

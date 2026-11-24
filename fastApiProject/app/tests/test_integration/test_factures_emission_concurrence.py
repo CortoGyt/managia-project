@@ -53,7 +53,7 @@ def _creer_organisme(mongo_access, doc_tracker, emetteur):
             "tva_intracom": "FR00443061841",
         })
     resultat = mongo_access.organismes_collection.insert_one(document)
-    doc_tracker.track("organismes", resultat.inserted_id)
+    doc_tracker.suivre_document("organismes", resultat.inserted_id)
     return str(resultat.inserted_id)
 
 
@@ -89,7 +89,7 @@ def decor(mongo_access, doc_tracker):
             ),
             super_admin,
         )
-        doc_tracker.track("facture", ObjectId(brouillon["_id"]))
+        doc_tracker.suivre_document("facture", ObjectId(brouillon["_id"]))
         factures_creees.append(brouillon["_id"])
         return brouillon["_id"]
 
@@ -254,7 +254,7 @@ class TestIndexUniqueSurLeNumero:
         numero = f"F-2999-{uuid.uuid4().int % 9000 + 1000}"
         try:
             premier = collection.insert_one({"numero": numero, "statut": "emise"})
-            doc_tracker.track("facture", premier.inserted_id)
+            doc_tracker.suivre_document("facture", premier.inserted_id)
 
             with pytest.raises(DuplicateKeyError):
                 collection.insert_one({"numero": numero, "statut": "emise"})
@@ -266,8 +266,8 @@ class TestIndexUniqueSurLeNumero:
         collection = mongo_access.facture_collection
         premier = collection.insert_one({"numero": None, "statut": "brouillon", "marqueur": "test-index"})
         deuxieme = collection.insert_one({"numero": None, "statut": "brouillon", "marqueur": "test-index"})
-        doc_tracker.track("facture", premier.inserted_id)
-        doc_tracker.track("facture", deuxieme.inserted_id)
+        doc_tracker.suivre_document("facture", premier.inserted_id)
+        doc_tracker.suivre_document("facture", deuxieme.inserted_id)
 
         assert collection.count_documents({"marqueur": "test-index"}) == 2
 

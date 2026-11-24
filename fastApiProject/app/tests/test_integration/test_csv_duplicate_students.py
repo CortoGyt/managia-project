@@ -8,7 +8,7 @@ Vérifie que :
 import io
 from datetime import datetime, timezone
 
-from app.tests.conftest import ID_ORG_TEST, track_users_by_email
+from app.tests.conftest import ID_ORG_TEST, suivre_utilisateurs_par_email
 
 
 def test_eleves_en_doublon_lors_d_une_reimportation(authenticated_client, mongo_access, doc_tracker):
@@ -63,7 +63,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
             "created_at": datetime.now(timezone.utc),
         }
         result = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-        doc_tracker.track("utilisateurs", result.inserted_id)
+        doc_tracker.suivre_document("utilisateurs", result.inserted_id)
         print(f"Formateur créé : {formateur_email}")
 
         # Nouvelle tentative d'import
@@ -92,10 +92,10 @@ TestGroup,PROF,John,prof@example.com,STUDENT2,Bob,bob@example.com"""
     # Utilise ID_ORG_TEST, l'organisme de authenticated_client
     group_docs = list(mongo_access.groupe_collection.find({"name": "TestGroup", "organism_id": str(ID_ORG_TEST)}))
     assert len(group_docs) == 1, f"1 groupe attendu, {len(group_docs)} trouvé(s)"
-    doc_tracker.track("groupe", group_docs[0]["_id"])
+    doc_tracker.suivre_document("groupe", group_docs[0]["_id"])
 
     # Suivi de tous les utilisateurs créés pour le nettoyage (inclut le formateur + les élèves)
-    track_users_by_email(mongo_access, doc_tracker, [formateur_email, alice_email, bob_email])
+    suivre_utilisateurs_par_email(mongo_access, doc_tracker, [formateur_email, alice_email, bob_email])
 
     # Vérifie que les élèves existent en base
     alice_in_db = mongo_access.utilisateurs_collection.find_one({"email": alice_email})
@@ -192,7 +192,7 @@ TestGroup,PROF,John,prof@example.com,STUDENT1,Alice,alice.dup@example.com"""
         "created_at": datetime.now(timezone.utc),
     }
     result = mongo_access.utilisateurs_collection.insert_one(formateur_doc)
-    doc_tracker.track("utilisateurs", result.inserted_id)
+    doc_tracker.suivre_document("utilisateurs", result.inserted_id)
 
     print("\n=== Test des emails en doublon au sein d'un même CSV ===")
     files = {"file": ("test.csv", io.BytesIO(csv_content.encode()), "text/csv")}
