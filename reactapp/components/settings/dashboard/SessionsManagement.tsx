@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
@@ -236,7 +237,7 @@ const SessionsManagement: React.FC = () => {
       );
 
       if (result.success) {
-        alert('Session créée avec succès');
+        toast.success('Session créée avec succès');
         setIsCreateSheetOpen(false);
         setCreateForm(FORMULAIRE_CREATION_VIDE);
         setSelectedModelsForCreate([]);
@@ -304,7 +305,7 @@ const SessionsManagement: React.FC = () => {
       );
 
       if (result.success) {
-        alert('Session mise à jour');
+        toast.success('Session mise à jour');
         setIsEditSheetOpen(false);
         setEditingSession(null);
         setError(null);
@@ -329,7 +330,7 @@ const SessionsManagement: React.FC = () => {
       );
 
       if (result.success) {
-        alert('Session supprimée');
+        toast.success('Session supprimée');
         await chargerSessions();
       } else {
         setError(result.error || 'Échec de la suppression');

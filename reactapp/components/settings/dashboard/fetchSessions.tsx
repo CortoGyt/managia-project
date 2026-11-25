@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import React, { useState, useEffect } from 'react';
 import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
@@ -157,13 +158,13 @@ const ActiveSessions: React.FC = () => {
           // Envoi de mail désactivé : le formateur transmet lui-même le lien
           setActivationLink({ email, path: result.data.activation_path });
         } else {
-          alert(`Invitation renvoyée à : ${email}`);
+          toast.success(`Invitation renvoyée à : ${email}`);
         }
       } else {
-        alert(`Échec du renvoi de l'invitation : ${result.error}`);
+        toast.error(`Échec du renvoi de l'invitation : ${result.error}`);
       }
     } catch (error) {
-      alert("Échec du renvoi de l'invitation. Veuillez réessayer.");
+      toast.error("Échec du renvoi de l'invitation. Veuillez réessayer.");
     }
   };
   if (error) {
