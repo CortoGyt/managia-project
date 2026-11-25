@@ -46,7 +46,7 @@ Il n'y a pas de nginx en local : le front appelle l'API directement sur `http://
 
 ```bash
 curl http://localhost:8002/api/health
-# {"status": "healthy", ...}
+# {"status":"healthy","services":{"mongodb":"connected"}}
 ```
 
 `GET /health` interroge MongoDB et renvoie `"status": "healthy"` ; si MongoDB ne répond pas, il renvoie un code 503 avec `"status": "unhealthy"`. C'est cette route qu'utilisent les contrôles de déploiement.
@@ -169,7 +169,7 @@ docker ps | grep -E "mongodb|redis"
 
 ```bash
 docker logs mongodb -f --tail 50
-docker exec mongodb mongosh managia --eval "db.getCollectionNames()"
+docker exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin "$MONGO_INITDB_DATABASE" --eval "db.getCollectionNames()"'
 ```
 
 ### Tests qui échouent

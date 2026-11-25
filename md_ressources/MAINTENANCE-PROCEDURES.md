@@ -13,7 +13,7 @@ la réplication : il s'arrête une fois terminé, `Exited (0)` est donc normal).
 | Fréquence | À faire |
 |-----------|---------|
 | Chaque jour | Conteneurs, santé de l'API |
-| Chaque semaine | Disque, logs de l'API, une sauvegarde de la base |
+| Chaque semaine | Disque, logs de l'API, présence des sauvegardes quotidiennes |
 | Chaque mois | Copier une sauvegarde hors du serveur, dépendances (la CI signale les erreurs) |
 | Chaque trimestre | Revoir les secrets et les ports ouverts (groupe de sécurité AWS) |
 
@@ -74,7 +74,8 @@ nommés (logs de l'API, configuration d'Uptime Kuma, données Redis).
 # Erreurs récentes de l'API
 docker logs api --since 24h 2>&1 | grep -iE "error|erreur|exception" | tail -20
 
-# Fichier de logs de l'API (traces d'audit comprises) : il survit aux déploiements
+# Fichiers de logs de l'API (traces d'audit comprises) : ils survivent aux déploiements
+docker exec api ls -la /fastApiProject/logs/
 docker exec api tail -n 50 /fastApiProject/logs/app.log
 
 # MongoDB et nginx
@@ -82,7 +83,9 @@ docker logs mongodb --since 24h 2>&1 | grep -iE "error|failed" | tail -10
 docker logs nginx --since 24h 2>&1 | grep -iE "error|502|503" | tail -10
 ```
 
-Les logs Docker sont limités à 3 fichiers de 10 Mo par conteneur ; `app.log` tourne sur 5 fichiers de 10 Mo.
+Les logs Docker sont limités à 3 fichiers de 10 Mo par conteneur. `app.log` tourne chaque jour à minuit (UTC) :
+les fichiers `app.log.AAAA-MM-JJ` sont conservés 183 jours (six mois), puis supprimés. Cette durée vaut aussi pour
+les traces d'audit, qui contiennent des adresses e-mail.
 
 ---
 
@@ -91,7 +94,29 @@ Les logs Docker sont limités à 3 fichiers de 10 Mo par conteneur ; `app.log` t
 Aucune commande ci-dessous ne contient le mot de passe de la base : elles lisent les variables du conteneur.
 N'écrivez jamais un mot de passe dans une commande copiée dans un guide ou dans le dépôt.
 
-### Sauvegarde sans interruption (`mongodump`)
+### Sauvegarde quotidienne automatique
+
+Une tâche `cron` lance tous les jours à 2 h (UTC) le script `~/backups/mongo-backup.sh` (`crontab -l` pour la voir).
+Le script n'est que sur le serveur : il n'est pas versionné dans le dépôt.
+
+- Les archives vont dans `~/backups/mongo-daily-hote/`, sous la forme `mongo_AAAAMMJJ_HHMMSS.archive.gz`.
+- Le script réessaie jusqu'à 6 fois (20 secondes d'écart) et ne garde l'archive que si elle n'est pas vide et si
+  `gzip -t` la valide.
+- Il supprime les archives de plus de 14 jours.
+- Il écrit son résultat dans le journal système, sous l'étiquette `mongodb-backup`.
+
+Pour vérifier :
+
+```bash
+ls -lh ~/backups/mongo-daily-hote/ | tail -5
+journalctl -t mongodb-backup --since "2 days ago"
+```
+
+Il n'y a pas d'alerte automatique en cas d'échec : le message « Sauvegarde MongoDB ECHEC » ne se voit que dans ce
+journal. Les archives restent sur le disque du serveur ; copiez-en une régulièrement hors du serveur (voir plus bas).
+Une archive se restaure avec la commande de restauration ci-dessous.
+
+### Sauvegarde manuelle sans interruption (`mongodump`)
 
 ```bash
 mkdir -p ~/sauvegardes
@@ -111,14 +136,14 @@ curl -s http://localhost:8002/health
 ```
 
 Le disque du serveur est limité : copiez régulièrement une sauvegarde sur votre poste
-(`scp ubuntu@<adresse du serveur>:~/sauvegardes/<fichier> .`) puis supprimez les plus anciennes sur le serveur.
+(`scp ubuntu@<adresse du serveur>:~/backups/mongo-daily-hote/<fichier> .`) puis supprimez les plus anciennes sur le serveur.
 
 ### Restauration (opération destructive)
 
 Faites d'abord une sauvegarde de l'état actuel, puis :
 
 ```bash
-docker exec -i mongodb sh -c 'mongorestore --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < ~/sauvegardes/<fichier>.archive.gz
+docker exec -i mongodb sh -c 'mongorestore --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < ~/backups/mongo-daily-hote/<fichier>.archive.gz
 curl -s http://localhost:8002/health
 ```
 
@@ -156,13 +181,14 @@ dédiée : à valider avant de l'utiliser.
 
 ---
 
-## À valider (retiré de l'ancien guide)
+## À valider
 
-- Sauvegardes planifiées (cron) : aucune n'est décrite dans le dépôt ; à mettre en place si besoin.
+- Sauvegardes : le script `mongo-backup.sh` n'est pas dans le dépôt (voir « Sauvegarde quotidienne automatique »), et
+  aucune alerte ne prévient d'un échec.
 - Pare-feu : seuls les ports 22, 80 et 443 doivent être ouverts dans le groupe de sécurité AWS (MongoDB, Redis, l'API
   et Uptime Kuma sont liés à 127.0.0.1). Vérification à faire depuis la console AWS.
 - Certificat HTTPS : voir [DOMAIN-SSL-SETUP.md](DOMAIN-SSL-SETUP.md).
 
 ---
 
-**Dernière mise à jour** : 3 novembre 2026
+**Dernière mise à jour** : 25 novembre 2026
