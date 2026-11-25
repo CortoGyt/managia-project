@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import withAuth from '@/src/hocs/withauth';
+import avecAuthentification from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';
 import Support from '@/components/settings/dashboard/support';
 
@@ -14,4 +14,4 @@ const SupportPageContent = () => {
   );
 };
 
-export default withAuth(SupportPageContent);
+export default avecAuthentification(SupportPageContent);

@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import withAuth from '@/src/hocs/withauth';
+import avecAuthentification from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';
 import { GroupsContent } from '@/components/group/GroupsContent';
 import { useUser } from '@/components/user/UserContext';
@@ -30,4 +30,4 @@ const GroupsPage = () => {
   );
 };
 
-export default withAuth(GroupsPage);
+export default avecAuthentification(GroupsPage);

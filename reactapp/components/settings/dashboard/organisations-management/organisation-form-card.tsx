@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Admin, AdminAssignmentState, AdminAssignmentMode, OrganisationFormData } from "./types";
 
-function suggestOrgCode(nom: string): string {
+function suggererCodeOrganisme(nom: string): string {
   return nom
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -58,7 +58,7 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
               setFormData((prev) => ({
                 ...prev,
                 nom: newNom,
-                org_code: orgCodeManuallyEdited ? prev.org_code : suggestOrgCode(newNom),
+                org_code: orgCodeManuallyEdited ? prev.org_code : suggererCodeOrganisme(newNom),
               }));
             }}
             placeholder="ex : Tech Academy Paris"

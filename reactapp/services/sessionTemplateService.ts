@@ -5,7 +5,7 @@
  */
 
 import { API_BASE_URL } from '@/lib/constants';
-import { apiFetch } from '@/lib/apiFetch';
+import { appelerApi } from '@/lib/apiFetch';
 import { SessionTemplate, Session } from '@/types';
 
 interface SessionTemplateCreateRequest {
@@ -39,7 +39,7 @@ class SessionTemplateService {
    * Crée un nouveau template de session
    */
   async createTemplate(data: SessionTemplateCreateRequest): Promise<SessionTemplate> {
-    const response = await apiFetch(`${this.baseUrl}/create`, {
+    const response = await appelerApi(`${this.baseUrl}/create`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -63,7 +63,7 @@ class SessionTemplateService {
     if (orgId) params.append('org_id', orgId);
 
     const url = `${this.baseUrl}/?${params.toString()}`;
-    const response = await apiFetch(url, {
+    const response = await appelerApi(url, {
       method: 'GET',
     });
 
@@ -79,7 +79,7 @@ class SessionTemplateService {
    * Récupère un template de session par son identifiant
    */
   async getTemplate(templateId: string): Promise<SessionTemplate> {
-    const response = await apiFetch(`${this.baseUrl}/${templateId}`, {
+    const response = await appelerApi(`${this.baseUrl}/${templateId}`, {
       method: 'GET',
     });
 
@@ -98,7 +98,7 @@ class SessionTemplateService {
     templateId: string,
     data: SessionTemplateUpdateRequest
   ): Promise<SessionTemplate> {
-    const response = await apiFetch(`${this.baseUrl}/${templateId}`, {
+    const response = await appelerApi(`${this.baseUrl}/${templateId}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -118,7 +118,7 @@ class SessionTemplateService {
    * Supprime un template de session
    */
   async deleteTemplate(templateId: string): Promise<{ message: string }> {
-    const response = await apiFetch(`${this.baseUrl}/${templateId}`, {
+    const response = await appelerApi(`${this.baseUrl}/${templateId}`, {
       method: 'DELETE',
     });
 
@@ -138,7 +138,7 @@ class SessionTemplateService {
     templateId: string,
     data: CloneSessionTemplateRequest
   ): Promise<Session> {
-    const response = await apiFetch(`${this.baseUrl}/${templateId}/clone`, {
+    const response = await appelerApi(`${this.baseUrl}/${templateId}/clone`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -37,7 +37,7 @@ interface FetchResponse<T> {
 export function useAuthFetch() {
     const router = useRouter();
 
-    const fetchWithRetry = useCallback(
+    const recupererAvecReessai = useCallback(
         async <T,>(
             url: string,
             options: FetchOptions = {}
@@ -169,5 +169,5 @@ export function useAuthFetch() {
         [router]
     );
 
-    return fetchWithRetry;
+    return recupererAvecReessai;
 }

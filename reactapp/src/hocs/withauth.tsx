@@ -3,13 +3,13 @@ import React, { useEffect, ComponentType } from 'react';
 import { WithAuthProps } from '@/types';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 
-export default function withAuth<P extends WithAuthProps>(WrappedComponent: ComponentType<P>) {
+export default function avecAuthentification<P extends WithAuthProps>(WrappedComponent: ComponentType<P>) {
   const WithAuthComponent = (props: P) => {
     const Router = useRouter();
     const authFetch = useAuthFetch();
 
     useEffect(() => {
-      const checkTokenValidity = async () => {
+      const verifierValiditeToken = async () => {
         try {
           // Tente de récupérer les informations de l'utilisateur pour valider la session
           const result = await authFetch(
@@ -26,17 +26,17 @@ export default function withAuth<P extends WithAuthProps>(WrappedComponent: Comp
         }
       };
 
-      checkTokenValidity();
+      verifierValiditeToken();
     }, [Router, authFetch]);
 
     return <WrappedComponent {...props} />;
   };
 
-  WithAuthComponent.displayName = `WithAuth(${getDisplayName(WrappedComponent)})`;
+  WithAuthComponent.displayName = `WithAuth(${obtenirNomAffiche(WrappedComponent)})`;
 
   return WithAuthComponent;
 };
 
-function getDisplayName(WrappedComponent: ComponentType<any>) {
+function obtenirNomAffiche(WrappedComponent: ComponentType<any>) {
   return WrappedComponent.displayName || WrappedComponent.name || 'Component';
 }

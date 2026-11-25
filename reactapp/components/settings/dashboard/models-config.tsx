@@ -41,7 +41,7 @@ const ModelsConfig = () => {
   });
   const authFetch = useAuthFetch();
 
-  const fetchModels = useCallback(async () => {
+  const recupererModeles = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -64,15 +64,15 @@ const ModelsConfig = () => {
 
   useEffect(() => {
     if (currentUser?.roles?.includes("SuperAdmin")) {
-      fetchModels();
+      recupererModeles();
     }
-  }, [currentUser, fetchModels]);
+  }, [currentUser, recupererModeles]);
 
   if (!currentUser || !currentUser.roles?.includes("SuperAdmin")) {
     return null;
   }
 
-  const handleToggleModel = (model: Model) => {
+  const gererBasculeModele = (model: Model) => {
     if (model.is_active) {
       setDisableDialog({
         modelId: model.model_id,
@@ -81,19 +81,19 @@ const ModelsConfig = () => {
         loading: false,
       });
     } else {
-      performToggle(model.model_id, true, '');
+      effectuerBascule(model.model_id, true, '');
     }
   };
 
-  const handleConfirmDisable = () => {
+  const gererConfirmationDesactivation = () => {
     if (!disableDialog.reason.trim()) {
       setError('Veuillez indiquer le motif de la désactivation de ce modèle IA');
       return;
     }
-    performToggle(disableDialog.modelId, false, disableDialog.reason);
+    effectuerBascule(disableDialog.modelId, false, disableDialog.reason);
   };
 
-  const performToggle = async (
+  const effectuerBascule = async (
     modelId: string,
     isActive: boolean,
     reason: string
@@ -153,7 +153,7 @@ const ModelsConfig = () => {
     }
   };
 
-  const handleCloseDialog = () => {
+  const gererFermetureDialogue = () => {
     setDisableDialog({
       modelId: '',
       isOpen: false,
@@ -234,7 +234,7 @@ const ModelsConfig = () => {
                   </p>
                 </div>
                 <Button
-                  onClick={() => handleToggleModel(model)}
+                  onClick={() => gererBasculeModele(model)}
                   variant="outline"
                   className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
                 >
@@ -283,7 +283,7 @@ const ModelsConfig = () => {
                   )}
                 </div>
                 <Button
-                  onClick={() => handleToggleModel(model)}
+                  onClick={() => gererBasculeModele(model)}
                   className="bg-green-600 hover:bg-green-700 text-white"
                 >
                   Réactiver
@@ -329,13 +329,13 @@ const ModelsConfig = () => {
             <div className="flex gap-3 justify-end pt-4">
               <Button
                 variant="outline"
-                onClick={handleCloseDialog}
+                onClick={gererFermetureDialogue}
                 disabled={disableDialog.loading}
               >
                 Annuler
               </Button>
               <Button
-                onClick={handleConfirmDisable}
+                onClick={gererConfirmationDesactivation}
                 disabled={!disableDialog.reason.trim() || disableDialog.loading}
                 className="bg-red-600 hover:bg-red-700 text-white"
               >

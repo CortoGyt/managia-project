@@ -134,7 +134,7 @@ export const SwipeCarousel = () => {
 const CardImages = ({imgIndex}: { imgIndex: number }) => {
   const [visibleTexts, setVisibleTexts] = useState<boolean[]>(new Array(cards.length).fill(false));
 
-  const handleTextClick = (idx: number) => {
+  const gererClicTexte = (idx: number) => {
     setVisibleTexts((prev) => {
       const newVisibility = [...prev];
       newVisibility[idx] = !newVisibility[idx];
@@ -164,7 +164,7 @@ const CardImages = ({imgIndex}: { imgIndex: number }) => {
               className={`p-8 text-4xl font-black uppercase transition-all duration-500 ${
                 visibleTexts[idx] ? "text-white backdrop-blur-0 opacity-100" : "text-transparent backdrop-blur-lg opacity-5"
               } bg-gradient-to-br from-white/20 to-white/0 cursor-pointer`}
-              onClick={() => handleTextClick(idx)}
+              onClick={() => gererClicTexte(idx)}
             >
               {card.title}
             </p>

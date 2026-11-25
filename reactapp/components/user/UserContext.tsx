@@ -12,7 +12,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const authFetch = useAuthFetch();
   const pathname = usePathname();
-  const fetchUserData = useCallback(async () => {
+  const recupererDonneesUtilisateur = useCallback(async () => {
 
     try {
       // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
@@ -42,17 +42,17 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // Cela garantit un seul chargement au montage, plus un rechargement explicite à la connexion (dans login-form.tsx),
     // et évite des rechargements inutiles à chaque navigation
     if (!isAuthPage && !user) {
-      fetchUserData().then(r => r);
+      recupererDonneesUtilisateur().then(r => r);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Mémorise la valeur du contexte pour éviter des rendus inutiles de tous les consommateurs
-  // setUser et fetchUserData sont stables (renvoyés respectivement par useState et useCallback),
+  // setUser et recupererDonneesUtilisateur sont stables (renvoyés respectivement par useState et useCallback),
   // donc l'objet n'est recréé que lorsque user change (connexion/déconnexion)
   const contextValue = useMemo(
-    () => ({ user, setUser, fetchUserData }),
-    [user, setUser, fetchUserData]
+    () => ({ user, setUser, fetchUserData: recupererDonneesUtilisateur }),
+    [user, setUser, recupererDonneesUtilisateur]
   );
 
   return (

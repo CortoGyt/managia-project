@@ -23,7 +23,7 @@ export const CSV_EXAMPLE_ROWS: string[][] = [
 ];
 
 // Colonnes 0 : groupe, 1 à 3 : formateur, 4 à 6 : formé
-const columnTint = (index: number): string => {
+const teinteColonne = (index: number): string => {
     if (index === 0) return "bg-amber-500/15 text-amber-900 dark:text-amber-100";
     if (index <= 3) return "bg-violet-500/15 text-violet-900 dark:text-violet-100";
     return "bg-blue-500/15 text-blue-900 dark:text-blue-100";
@@ -62,7 +62,7 @@ const CsvImportGuide = () => {
                                 <thead>
                                     <tr>
                                         {CSV_HEADERS.map((header, index) => (
-                                            <th key={header} className={`px-3 py-2 font-mono font-bold whitespace-nowrap ${columnTint(index)}`}>
+                                            <th key={header} className={`px-3 py-2 font-mono font-bold whitespace-nowrap ${teinteColonne(index)}`}>
                                                 {header}
                                             </th>
                                         ))}

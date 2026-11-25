@@ -34,7 +34,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   // Le filtrage et le tri se font dans le navigateur : inutile de recharger les commentaires à chaque
   // changement de filtre
   useEffect(() => {
-    const loadComments = async () => {
+    const chargerCommentaires = async () => {
       try {
         // Utilise la méthode GET (c'était à tort un POST auparavant)
         const result = await authFetch<CommentModelDisplay[]>(
@@ -57,10 +57,10 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
       }
     };
 
-    loadComments();
+    chargerCommentaires();
   }, [authFetch, refreshTrigger]);
 
-  const handleRatingFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const gererChangementFiltreNote = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFilter({
       ...filter,
       rating: e.target.value ? parseInt(e.target.value, 10) : undefined,
@@ -68,7 +68,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
     setPage(1); // Revient à la première page quand le filtre change
   };
 
-  const handleEmailFilterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const gererChangementFiltreMail = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFilter({
       ...filter,
       user_email: e.target.value || undefined,
@@ -76,12 +76,12 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
     setPage(1); // Revient à la première page quand le filtre change
   };
 
-  const handleSortOrderChange = () => {
+  const gererChangementOrdreTri = () => {
     setSortOrder((prevOrder) => (prevOrder === 'asc' ? 'desc' : 'asc'));
   };
 
   // Suppression réservée au SuperAdmin (la route du back le refuse aux autres rôles)
-  const handleDelete = async (comment: CommentModelDisplay) => {
+  const gererSuppression = async (comment: CommentModelDisplay) => {
     const id = comment._id;
     if (!id) {
       return;
@@ -137,7 +137,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
         <select
           name="rating"
           value={filter.rating || ''}
-          onChange={handleRatingFilterChange}
+          onChange={gererChangementFiltreNote}
           className="border p-2 rounded"
         >
           <option value="">Toutes les notes</option>
@@ -151,10 +151,10 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
           type="text"
           placeholder="Filtrer par email"
           value={filter.user_email || ''}
-          onChange={handleEmailFilterChange}
+          onChange={gererChangementFiltreMail}
           className="border p-2 rounded"
         />
-        <button onClick={handleSortOrderChange} className="border p-2 rounded">
+        <button onClick={gererChangementOrdreTri} className="border p-2 rounded">
           Trier par note ({sortOrder === 'asc' ? 'croissante' : 'décroissante'})
         </button>
       </div>
@@ -179,7 +179,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
               {estSuperAdmin && (
                 <TableCell>
                   <button
-                    onClick={() => handleDelete(comment)}
+                    onClick={() => gererSuppression(comment)}
                     disabled={deletingId === comment._id}
                     className="border p-2 rounded text-red-600 disabled:opacity-50"
                   >

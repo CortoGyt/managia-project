@@ -10,7 +10,7 @@ interface ImageDownloaderProps {
 const ImageDownloader: React.FC<ImageDownloaderProps> = ({ imageUrl }) => {
     const [isConverting, setIsConverting] = useState(false);
 
-    const handleDownload = () => {
+    const gererTelechargement = () => {
         setIsConverting(true);
 
         const img = new Image();
@@ -49,7 +49,7 @@ const ImageDownloader: React.FC<ImageDownloaderProps> = ({ imageUrl }) => {
 
     return (
         <button
-            onClick={handleDownload}
+            onClick={gererTelechargement}
             disabled={isConverting}
             className="flex items-center justify-center gap-2 w-full h-full bg-transparent border-none text-current"
         >

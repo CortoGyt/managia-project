@@ -45,7 +45,7 @@ const OrganisationsManagement: React.FC = () => {
   const [selectedOrgAdmins, setSelectedOrgAdmins] = useState<Admin[]>([]);
   const [loadingSelectedOrgAdmins, setLoadingSelectedOrgAdmins] = useState(false);
 
-  const fetchOrganismes = useCallback(async () => {
+  const recupererOrganismes = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -68,7 +68,7 @@ const OrganisationsManagement: React.FC = () => {
     }
   }, [authFetch]);
 
-  const fetchSelectedOrgAdmins = useCallback(async (orgId: string) => {
+  const recupererAdminsOrganismeSelectionne = useCallback(async (orgId: string) => {
     if (!orgId) {
       setSelectedOrgAdmins([]);
       return;
@@ -88,7 +88,7 @@ const OrganisationsManagement: React.FC = () => {
     }
   }, [authFetch]);
 
-  const fetchEligibleAdmins = useCallback(async () => {
+  const recupererAdminsEligibles = useCallback(async () => {
     try {
       setLoadingAdmins(true);
       const result = await authFetch<Admin[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/admin-candidates`, {
@@ -108,25 +108,25 @@ const OrganisationsManagement: React.FC = () => {
   }, [authFetch]);
 
   useEffect(() => {
-    fetchOrganismes();
-    fetchEligibleAdmins();
-  }, [fetchOrganismes, fetchEligibleAdmins]);
+    recupererOrganismes();
+    recupererAdminsEligibles();
+  }, [recupererOrganismes, recupererAdminsEligibles]);
 
   useEffect(() => {
     if (isCreating && adminAssignment.mode === "link_existing") {
-      fetchEligibleAdmins();
+      recupererAdminsEligibles();
     }
-  }, [isCreating, adminAssignment.mode, fetchEligibleAdmins]);
+  }, [isCreating, adminAssignment.mode, recupererAdminsEligibles]);
 
   useEffect(() => {
     if (selectedOrgId) {
-      fetchSelectedOrgAdmins(selectedOrgId);
+      recupererAdminsOrganismeSelectionne(selectedOrgId);
     } else {
       setSelectedOrgAdmins([]);
     }
-  }, [selectedOrgId, fetchSelectedOrgAdmins]);
+  }, [selectedOrgId, recupererAdminsOrganismeSelectionne]);
 
-  const handleCreate = async () => {
+  const gererCreation = async () => {
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact || !formData.org_code) {
       setError("Tous les champs sont obligatoires");
       return;
@@ -192,13 +192,13 @@ const OrganisationsManagement: React.FC = () => {
       setIsCreating(false);
       // Un administrateur a pu être créé ou rattaché à l'organisme
       invaliderUtilisateurs();
-      await fetchOrganismes();
+      await recupererOrganismes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors de la création de l'organisme");
     }
   };
 
-  const handleUpdate = async (org: Organisme) => {
+  const gererMiseAJour = async (org: Organisme) => {
     if (!formData.nom || !formData.adresse || !formData.ville || !formData.code_postal || !formData.contact) {
       setError("Tous les champs sont obligatoires");
       return;
@@ -219,13 +219,13 @@ const OrganisationsManagement: React.FC = () => {
       setTimeout(() => setSuccessMessage(null), 3000);
       setFormData(initialFormData);
       setEditingId(null);
-      await fetchOrganismes();
+      await recupererOrganismes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors de la mise à jour de l'organisme");
     }
   };
 
-  const handleDelete = async (orgId: string) => {
+  const gererSuppression = async (orgId: string) => {
     if (!confirm("Êtes-vous sûr de vouloir supprimer cet organisme ?")) return;
 
     try {
@@ -241,13 +241,13 @@ const OrganisationsManagement: React.FC = () => {
       if (selectedOrgId === orgId) {
         setSelectedOrgId("");
       }
-      await fetchOrganismes();
+      await recupererOrganismes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors de la suppression de l'organisme");
     }
   };
 
-  const startEdit = (org: Organisme) => {
+  const commencerEdition = (org: Organisme) => {
     setFormData({
       nom: org.nom,
       adresse: org.adresse,
@@ -261,7 +261,7 @@ const OrganisationsManagement: React.FC = () => {
     setIsCreating(false);
   };
 
-  const handleCancel = () => {
+  const gererAnnulation = () => {
     setFormData(initialFormData);
     setAdminAssignment({ mode: "none" });
     setEditingId(null);
@@ -322,7 +322,7 @@ const OrganisationsManagement: React.FC = () => {
         selectedOrgAdmins={selectedOrgAdmins}
         loadingSelectedOrgAdmins={loadingSelectedOrgAdmins}
         eligibleAdmins={eligibleAdmins}
-        onAdminLinked={() => fetchSelectedOrgAdmins(selectedOrgId)}
+        onAdminLinked={() => recupererAdminsOrganismeSelectionne(selectedOrgId)}
       />
 
       {(isCreating || editingId) && (
@@ -334,8 +334,8 @@ const OrganisationsManagement: React.FC = () => {
           setAdminAssignment={setAdminAssignment}
           eligibleAdmins={eligibleAdmins}
           loadingAdmins={loadingAdmins}
-          onCancel={handleCancel}
-          onSubmit={() => (editingId && currentEditingOrg ? handleUpdate(currentEditingOrg) : handleCreate())}
+          onCancel={gererAnnulation}
+          onSubmit={() => (editingId && currentEditingOrg ? gererMiseAJour(currentEditingOrg) : gererCreation())}
         />
       )}
 
@@ -348,7 +348,7 @@ const OrganisationsManagement: React.FC = () => {
 
       <div>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-4">Organismes existants</h2>
-        <OrganisationsList organismes={organismes} onEdit={startEdit} onDelete={handleDelete} />
+        <OrganisationsList organismes={organismes} onEdit={commencerEdition} onDelete={gererSuppression} />
       </div>
     </div>
   );

@@ -63,13 +63,13 @@ export function useGroupForm(groupId?: string) {
   );
 
   // Enveloppe asynchrone : renvoie le groupe créé ou mis à jour
-  const submit = async (formData: UseGroupFormInput) => mutateAsync(formData);
+  const soumettre = async (formData: UseGroupFormInput) => mutateAsync(formData);
 
   return {
     isEditMode,
     existingGroup,
     isLoadingExisting,
-    submit,
+    submit: soumettre,
     isSubmitting,
     error,
   };

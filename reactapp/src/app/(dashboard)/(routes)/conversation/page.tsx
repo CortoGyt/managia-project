@@ -10,7 +10,7 @@ import ComparisonDisplay, { ComparisonEntry } from '@/components/prompt/Comparis
 import { Empty } from '@/components/format/empty';
 import { useUser } from '@/components/user/UserContext';
 import { useAvailableModels } from '@/components/providers/AvailableModelsContext';
-import withAuth from '@/src/hocs/withauth';
+import avecAuthentification from '@/src/hocs/withauth';
 import { Message } from '@/types';
 import FormatedPrompts from "@/components/prompt/FormatedPrompts";
 import useFetchModelHistory from '@/src/hooks/fetchModelHistory';
@@ -49,7 +49,7 @@ const ConversationPage = () => {
   const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
   useEffect(() => {
-    const fetchAvailableModels = async () => {
+    const recupererModelesDisponibles = async () => {
       setIsLoading(true);
       try {
         let models: any[] = [];
@@ -76,13 +76,13 @@ const ConversationPage = () => {
       }
     };
 
-    fetchAvailableModels();
+    recupererModelesDisponibles();
   }, [authFetch, isAdminOrSuper, sessionModels, sessionHasFetched]);
 
   useEffect(() => {
     if (!user || !isComparisonMode || hasFetchedComparisons) return;
 
-    const fetchComparisonHistory = async () => {
+    const recupererHistoriqueComparaisons = async () => {
       setComparisonLoading(true);
       try {
         const result = await authFetch<Array<{
@@ -104,7 +104,7 @@ const ConversationPage = () => {
       }
     };
 
-    fetchComparisonHistory();
+    recupererHistoriqueComparaisons();
   }, [user, isComparisonMode, hasFetchedComparisons, authFetch]);
 
   useEffect(() => {
@@ -122,22 +122,22 @@ const ConversationPage = () => {
     }
   }, [fetchedMessages]);
 
-  const handleMessagesReceived = (userMessage: Message, apiResponseMessage: Message) => {
+  const gererMessagesRecus = (userMessage: Message, apiResponseMessage: Message) => {
     setMessages((prev) => [...prev, userMessage, apiResponseMessage]);
   };
 
-  const handleComparisonReceived = (userMessage: Message, data: any) => {
+  const gererComparaisonRecue = (userMessage: Message, data: any) => {
     setComparisonMessages((prev) => [...prev, {
       userPrompt: userMessage.content,
       responses: data.responses,
     }]);
   };
 
-  const handleToggleMode = () => {
+  const gererBasculeMode = () => {
     setIsComparisonMode((prev) => !prev);
   };
 
-  const handleModelChange = (model: string | null) => {
+  const gererChangementModele = (model: string | null) => {
     setSelectedModel(model);
     setMessages([]);
     setHasFetched(false); // Réinitialise pour forcer un nouveau fetch
@@ -166,7 +166,7 @@ const ConversationPage = () => {
           />
           {availableModels.length > 0 && (
             <button
-              onClick={handleToggleMode}
+              onClick={gererBasculeMode}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
                 isComparisonMode
                   ? 'bg-violet-500 text-white'
@@ -221,14 +221,14 @@ const ConversationPage = () => {
       <div className="p-4 lg:p-8 bg-transparent">
         {availableModels.length === 0 ? null : isComparisonMode ? (
           <ComparisonForm
-            onComparisonReceived={handleComparisonReceived}
+            onComparisonReceived={gererComparaisonRecue}
             pageName="conversation"
           />
         ) : (
           <PromptForm
-            onMessageReceived={handleMessagesReceived}
+            onMessageReceived={gererMessagesRecus}
             selectedModel={selectedModel}
-            onModelChange={handleModelChange}
+            onModelChange={gererChangementModele}
             pageName="conversation"
             availableModels={availableModels}
           />
@@ -238,4 +238,4 @@ const ConversationPage = () => {
   );
 };
 
-export default withAuth(ConversationPage);
+export default avecAuthentification(ConversationPage);

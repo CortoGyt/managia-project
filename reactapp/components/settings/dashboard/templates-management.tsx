@@ -52,7 +52,7 @@ const TemplatesManagement: React.FC = () => {
   useEffect(() => {
     if (!isSuperAdmin) return;
 
-    const fetchOrgs = async () => {
+    const recupererOrganismes = async () => {
       try {
         const result = await authFetch<Organization[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
@@ -75,12 +75,12 @@ const TemplatesManagement: React.FC = () => {
       }
     };
 
-    fetchOrgs();
+    recupererOrganismes();
   }, [isSuperAdmin, authFetch]);
 
   // Récupère les modèles IA disponibles
   useEffect(() => {
-    const fetchModels = async () => {
+    const recupererModeles = async () => {
       try {
         const result = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
@@ -98,7 +98,7 @@ const TemplatesManagement: React.FC = () => {
       }
     };
 
-    fetchModels();
+    recupererModeles();
   }, [authFetch]);
 
   // Récupère les modèles autorisés de l'organisme via le hook
@@ -107,7 +107,7 @@ const TemplatesManagement: React.FC = () => {
 
   // Récupère les templates
   useEffect(() => {
-    const fetchTemplates = async () => {
+    const recupererTemplates = async () => {
       try {
         setLoading(true);
         setError(null);
@@ -127,11 +127,11 @@ const TemplatesManagement: React.FC = () => {
     };
 
     if (user) {
-      fetchTemplates();
+      recupererTemplates();
     }
   }, [user, isSuperAdmin]);
 
-  const handleCreateTemplate = async (formData: any) => {
+  const gererCreationTemplate = async (formData: any) => {
     try {
       const payload = {
         ...formData,
@@ -153,7 +153,7 @@ const TemplatesManagement: React.FC = () => {
     }
   };
 
-  const handleUpdateTemplate = async (templateId: string, formData: any) => {
+  const gererMiseAJourTemplate = async (templateId: string, formData: any) => {
     try {
       await sessionTemplateService.updateTemplate(templateId, formData);
       setEditingTemplate(null);
@@ -170,7 +170,7 @@ const TemplatesManagement: React.FC = () => {
     }
   };
 
-  const handleDeleteTemplate = async (templateId: string) => {
+  const gererSuppressionTemplate = async (templateId: string) => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce template ?')) return;
 
     try {
@@ -188,7 +188,7 @@ const TemplatesManagement: React.FC = () => {
     }
   };
 
-  const handleCloneTemplate = async (
+  const gererClonageTemplate = async (
     templateId: string,
     cloneData: CloneSessionTemplateRequest
   ) => {
@@ -230,7 +230,7 @@ const TemplatesManagement: React.FC = () => {
                 selectedOrgId={selectedOrgId}
                 availableModels={availableModels}
                 orgAllowedModels={orgAllowedModels}
-                onSubmit={handleCreateTemplate}
+                onSubmit={gererCreationTemplate}
                 onClose={() => setIsCreateSheetOpen(false)}
                 isSuperAdmin={isSuperAdmin}
               />
@@ -303,7 +303,7 @@ const TemplatesManagement: React.FC = () => {
                         organizations={organizations}
                         fallbackOrgId={selectedOrgId}
                         onSubmit={(cloneData) =>
-                          handleCloneTemplate(cloningTemplate._id, cloneData)
+                          gererClonageTemplate(cloningTemplate._id, cloneData)
                         }
                         onClose={() => setCloningTemplate(null)}
                       />
@@ -335,7 +335,7 @@ const TemplatesManagement: React.FC = () => {
                             availableModels={availableModels}
                             orgAllowedModels={orgAllowedModels}
                             onSubmit={(formData) =>
-                              handleUpdateTemplate(editingTemplate._id, formData)
+                              gererMiseAJourTemplate(editingTemplate._id, formData)
                             }
                             onClose={() => setEditingTemplate(null)}
                             isSuperAdmin={isSuperAdmin}
@@ -345,7 +345,7 @@ const TemplatesManagement: React.FC = () => {
                     </Sheet>
                     <Button
                       className="bg-red-600 text-white"
-                      onClick={() => handleDeleteTemplate(template._id)}
+                      onClick={() => gererSuppressionTemplate(template._id)}
                     >
                       Supprimer
                     </Button>
@@ -410,7 +410,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
     // Formateur seul : il est lui-même le formateur de la session, pas de liste à charger
     if (lockedFormateur) return;
 
-    const fetchFormateurs = async () => {
+    const recupererFormateurs = async () => {
       try {
         setFormateursLoading(true);
         const params = new URLSearchParams();
@@ -434,7 +434,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
       }
     };
 
-    fetchFormateurs();
+    recupererFormateurs();
   }, [authFetch, effectiveOrgId, lockedFormateur]);
 
   // Un groupe / formateur d'un autre organisme n'est plus valide quand l'organisme change
@@ -443,7 +443,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
     setSelectedFormateurId(lockedFormateur?.id ?? '');
   }, [effectiveOrgId, lockedFormateur]);
 
-  const validate = () => {
+  const valider = () => {
     const newErrors: Record<string, string> = {};
 
     if (!selectedGroupId) newErrors.group = 'Le groupe est requis';
@@ -456,7 +456,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!valider()) return;
 
     const startDate = new Date(startTime);
     if (Number.isNaN(startDate.getTime())) {
@@ -611,7 +611,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const validate = () => {
+  const valider = () => {
     const newErrors: Record<string, string> = {};
 
     if (!name.trim()) newErrors.name = 'Le nom est requis';
@@ -623,7 +623,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!valider()) return;
 
     try {
       const payload: any = {

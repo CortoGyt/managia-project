@@ -27,7 +27,7 @@ export const GroupList: React.FC<GroupListProps> = ({
   const canDelete = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
   const canManageMembers = user?.roles?.includes('SuperAdmin') || user?.roles?.includes('Admin');
 
-  const handleDelete = async (groupId: string, groupName: string) => {
+  const gererSuppression = async (groupId: string, groupName: string) => {
     if (window.confirm(`Êtes-vous sûr de vouloir supprimer le groupe « ${groupName} » ?`)) {
       setDeleteError(null);
       try {
@@ -114,7 +114,7 @@ export const GroupList: React.FC<GroupListProps> = ({
                     )}
                     {canDelete && (
                       <button
-                        onClick={() => handleDelete(group.id, group.name)}
+                        onClick={() => gererSuppression(group.id, group.name)}
                         disabled={isDeleting}
                         className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50"
                       >

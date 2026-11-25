@@ -32,7 +32,7 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
     }
   }, [isOpen, FetchAll]);
 
-  const downloadPdf = () => {
+  const telechargerPdf = () => {
     const docDefinition = {
       content: messages.map((message) => ({
         text: message.role === 'user'
@@ -74,7 +74,7 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
             <Button onClick={() => setIsContentVisible(!isContentVisible)} className="btn-toggle bg-white text-black hover:bg-gray-300 p-2 m-4">
               {isContentVisible ? 'Masquer les requêtes' : 'Afficher les requêtes'}
             </Button>
-            <Button onClick={downloadPdf} className="btn-download bg-white text-black hover:bg-gray-300 p-2 m-4">
+            <Button onClick={telechargerPdf} className="btn-download bg-white text-black hover:bg-gray-300 p-2 m-4">
               Télécharger le PDF
             </Button>
           </div>

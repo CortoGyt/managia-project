@@ -23,7 +23,7 @@ const ActivationLinkBox: React.FC<ActivationLinkBoxProps> = ({ email, path, onCl
   const [copied, setCopied] = useState(false);
   const fullLink = `${typeof window !== "undefined" ? window.location.origin : ""}${path}`;
 
-  const handleCopy = async () => {
+  const gererCopie = async () => {
     try {
       await navigator.clipboard.writeText(fullLink);
       setCopied(true);
@@ -56,7 +56,7 @@ const ActivationLinkBox: React.FC<ActivationLinkBoxProps> = ({ email, path, onCl
           onFocus={(e) => e.currentTarget.select()}
           className="flex-1 px-3 py-2 text-sm border rounded bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white"
         />
-        <Button onClick={handleCopy} className="bg-amber-600 hover:bg-amber-700 text-white">
+        <Button onClick={gererCopie} className="bg-amber-600 hover:bg-amber-700 text-white">
           {copied ? <CheckCircle className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
           {copied ? "Copié" : "Copier le lien"}
         </Button>

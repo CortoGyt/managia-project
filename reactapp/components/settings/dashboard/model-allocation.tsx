@@ -81,7 +81,7 @@ const ModelAllocationSettings: React.FC = () => {
   const [disableWarningVisible, setDisableWarningVisible] = useState(true);
 
   // Récupère tous les modèles IA, groupés par type
-  const fetchModels = useCallback(async () => {
+  const recupererModeles = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -115,7 +115,7 @@ const ModelAllocationSettings: React.FC = () => {
   }, [authFetch]);
 
   // Récupère tous les organismes pour le SuperAdmin
-  const fetchOrganisations = useCallback(async () => {
+  const recupererOrganismes = useCallback(async () => {
     try {
       const result = await authFetch<Organisme[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
@@ -130,7 +130,7 @@ const ModelAllocationSettings: React.FC = () => {
   }, [authFetch]);
 
   // Récupère les préférences actuelles de l'organisme
-  const fetchPreferences = useCallback(async (organizationId: string) => {
+  const recupererPreferences = useCallback(async (organizationId: string) => {
     try {
       const result = await authFetch<PreferencesResponse>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${organizationId}/preferences`,
@@ -157,7 +157,7 @@ const ModelAllocationSettings: React.FC = () => {
 
   // Initialisation : charge les modèles et récupère l'identifiant de l'organisme
   useEffect(() => {
-    const initializeComponent = async () => {
+    const initialiserComposant = async () => {
       try {
         // Récupère l'identifiant de l'organisme depuis le contexte utilisateur
         const currentOrgId = currentUser?.organism_id;
@@ -165,18 +165,18 @@ const ModelAllocationSettings: React.FC = () => {
 
         // Pour le SuperAdmin : charge tous les organismes
         if (isSuperAdmin) {
-          await fetchOrganisations();
+          await recupererOrganismes();
           // Si le SuperAdmin a un organisme, on l'utilise ; sinon on met null pour la sélection via la liste déroulante
           if (currentOrgId) {
             setSelectedOrgId(currentOrgId);
             setOrgId(currentOrgId);
-            await fetchModels();
-            await fetchPreferences(currentOrgId);
+            await recupererModeles();
+            await recupererPreferences(currentOrgId);
           } else {
             // SuperAdmin sans organisme : il doit en sélectionner un dans la liste déroulante
             setSelectedOrgId(null);
             setOrgId(null);
-            await fetchModels();
+            await recupererModeles();
             setAllowedModels([]);
           }
         } else {
@@ -190,20 +190,20 @@ const ModelAllocationSettings: React.FC = () => {
           setOrgId(currentOrgId);
           setSelectedOrgId(currentOrgId);
 
-          await fetchModels();
-          await fetchPreferences(currentOrgId);
+          await recupererModeles();
+          await recupererPreferences(currentOrgId);
         }
       } finally {
         setLoading(false);
       }
     };
 
-    initializeComponent();
+    initialiserComposant();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Gère la sélection de l'organisme
-  const handleSelectOrganisation = async (organisationId: string) => {
+  const gererSelectionOrganisme = async (organisationId: string) => {
     try {
       setSelectedOrgId(organisationId);
       setOrgId(organisationId);
@@ -211,14 +211,14 @@ const ModelAllocationSettings: React.FC = () => {
       setSearchQuery("");
 
       // Récupère les préférences de l'organisme sélectionné
-      await fetchPreferences(organisationId);
+      await recupererPreferences(organisationId);
     } catch (err) {
       setError("Échec du chargement des préférences de l'organisme sélectionné");
     }
   };
 
   // Gère le changement d'état de la case à cocher
-  const handleModelToggle = (modelId: string, type: "text" | "image" | "video") => {
+  const gererBasculeDuModele = (modelId: string, type: "text" | "image" | "video") => {
     setSelectedModels((prev) => {
       const modelList = prev[type];
       const isSelected = modelList.includes(modelId);
@@ -233,7 +233,7 @@ const ModelAllocationSettings: React.FC = () => {
   };
 
   // Enregistre les préférences
-  const handleSavePreferences = async () => {
+  const gererEnregistrementPreferences = async () => {
     if (!selectedOrgId) {
       setError("Veuillez d'abord sélectionner un organisme");
       return;
@@ -273,7 +273,7 @@ const ModelAllocationSettings: React.FC = () => {
   };
 
   // Efface toutes les sélections de l'onglet courant
-  const handleClearTab = () => {
+  const gererViderOnglet = () => {
     setSelectedModels((prev) => ({
       ...prev,
       [activeTab]: [],
@@ -352,7 +352,7 @@ const ModelAllocationSettings: React.FC = () => {
                   .map((org) => (
                     <DropdownMenuItem
                       key={org._id}
-                      onClick={() => handleSelectOrganisation(org._id)}
+                      onClick={() => gererSelectionOrganisme(org._id)}
                       className={`flex-col items-start px-4 py-2 cursor-pointer ${
                         selectedOrgId === org._id
                           ? "bg-primary/10 border-l-4 border-l-primary"
@@ -495,7 +495,7 @@ const ModelAllocationSettings: React.FC = () => {
                   model = [...models.text, ...models.image, ...models.video].find((m) => m.model_id === modelId);
                 }
                 // Correspondance des couleurs par type (cohérente avec l'onglet consommation)
-                const getTypeColor = (type?: string) => {
+                const obtenirCouleurType = (type?: string) => {
                   switch(type) {
                     case 'text':
                       return 'bg-gray-500/15 text-gray-700 border-gray-500/30';
@@ -508,7 +508,7 @@ const ModelAllocationSettings: React.FC = () => {
                   }
                 };
                 const displayName = model?.display_name || modelId;
-                const typeColor = getTypeColor(model?.type);
+                const typeColor = obtenirCouleurType(model?.type);
                 return (
                   <div
                     key={modelId}
@@ -542,7 +542,7 @@ const ModelAllocationSettings: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {currentModels.map((model) => {
                 // Correspondance des couleurs par type (cohérente avec l'onglet consommation)
-                const getTypeStyles = (type?: string) => {
+                const obtenirStylesType = (type?: string) => {
                   switch(type) {
                     case 'text':
                       return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
@@ -564,7 +564,7 @@ const ModelAllocationSettings: React.FC = () => {
                       id={model.model_id}
                       checked={currentSelected.includes(model.model_id)}
                       onChange={() =>
-                        handleModelToggle(model.model_id, activeTab)
+                        gererBasculeDuModele(model.model_id, activeTab)
                       }
                       className="mt-1 h-4 w-4 rounded border-gray-300 cursor-pointer"
                     />
@@ -576,7 +576,7 @@ const ModelAllocationSettings: React.FC = () => {
                         <p className="font-semibold text-sm">
                           {model.display_name}
                         </p>
-                        <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full border ${getTypeStyles(model.type)}`}>
+                        <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full border ${obtenirStylesType(model.type)}`}>
                           {libelleTypeModele(model.type)}
                         </span>
                       </div>
@@ -608,13 +608,13 @@ const ModelAllocationSettings: React.FC = () => {
         <div className="flex gap-3 justify-end">
           <Button
             variant="outline"
-            onClick={handleClearTab}
+            onClick={gererViderOnglet}
             disabled={currentSelected.length === 0 || saving}
           >
             Effacer la sélection
           </Button>
           <Button
-            onClick={handleSavePreferences}
+            onClick={gererEnregistrementPreferences}
             disabled={saving || !selectedOrgId}
             className="bg-blue-600 hover:bg-blue-700"
           >

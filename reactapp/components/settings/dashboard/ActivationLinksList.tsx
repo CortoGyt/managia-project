@@ -17,7 +17,7 @@ interface ActivationLinksListProps {
   links: ActivationLinkItem[];
 }
 
-const buildFullLink = (path: string): string => {
+const construireLienComplet = (path: string): string => {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   return `${origin}${path}`;
 };
@@ -33,7 +33,7 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
 
-  const copyText = async (text: string): Promise<boolean> => {
+  const copierTexte = async (text: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(text);
       return true;
@@ -42,30 +42,30 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
     }
   };
 
-  const handleCopyOne = async (item: ActivationLinkItem) => {
-    const ok = await copyText(buildFullLink(item.activation_path));
+  const gererCopieUnique = async (item: ActivationLinkItem) => {
+    const ok = await copierTexte(construireLienComplet(item.activation_path));
     if (ok) {
       setCopiedEmail(item.email);
       setTimeout(() => setCopiedEmail(null), 2000);
     }
   };
 
-  const handleCopyAll = async () => {
+  const gererCopieTout = async () => {
     const lines: string[] = [];
     for (const item of links) {
-      lines.push(`${item.email} : ${buildFullLink(item.activation_path)}`);
+      lines.push(`${item.email} : ${construireLienComplet(item.activation_path)}`);
     }
-    const ok = await copyText(lines.join("\n"));
+    const ok = await copierTexte(lines.join("\n"));
     if (ok) {
       setCopiedAll(true);
       setTimeout(() => setCopiedAll(false), 2000);
     }
   };
 
-  const handleDownload = () => {
+  const gererTelechargement = () => {
     const lines: string[] = ["email,nom,prenom,lien_activation"];
     for (const item of links) {
-      lines.push(`${item.email},${item.nom ?? ""},${item.prenom ?? ""},${buildFullLink(item.activation_path)}`);
+      lines.push(`${item.email},${item.nom ?? ""},${item.prenom ?? ""},${construireLienComplet(item.activation_path)}`);
     }
     const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -90,11 +90,11 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={handleCopyAll} className="bg-amber-600 hover:bg-amber-700 text-white">
+        <Button onClick={gererCopieTout} className="bg-amber-600 hover:bg-amber-700 text-white">
           {copiedAll ? <CheckCircle className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
           {copiedAll ? "Copié" : "Copier tous les liens"}
         </Button>
-        <Button onClick={handleDownload} variant="outline">
+        <Button onClick={gererTelechargement} variant="outline">
           <Download className="w-4 h-4 mr-2" /> Télécharger en CSV
         </Button>
       </div>
@@ -116,7 +116,7 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
                 </td>
                 <td className="p-2 font-mono text-muted-foreground">{item.email}</td>
                 <td className="p-2 text-right">
-                  <Button size="sm" variant="outline" onClick={() => handleCopyOne(item)}>
+                  <Button size="sm" variant="outline" onClick={() => gererCopieUnique(item)}>
                     {copiedEmail === item.email ? <CheckCircle className="w-4 h-4 mr-1" /> : <Copy className="w-4 h-4 mr-1" />}
                     {copiedEmail === item.email ? "Copié" : "Copier le lien"}
                   </Button>

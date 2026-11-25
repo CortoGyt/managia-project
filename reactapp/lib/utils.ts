@@ -28,7 +28,7 @@ export function cn(...inputs: ClassValue[]) {
  * @param localDatetimeValue - Chaîne brute issue du champ datetime-local (ex. : "2026-07-31T11:00")
  * @returns Chaîne ISO 8601 en UTC avec le suffixe Z (ex. : "2026-07-31T09:00:00.000Z")
  */
-export function localDatetimeInputToISOString(localDatetimeValue: string): string {
+export function valeurDatetimeLocaleVersChaineIso(localDatetimeValue: string): string {
   if (!localDatetimeValue) {
     return ""
   }
@@ -38,7 +38,7 @@ export function localDatetimeInputToISOString(localDatetimeValue: string): strin
 /**
  * Convertit une chaîne ISO UTC (issue du backend) au format d'un champ datetime-local.
  *
- * INVERSE SYMÉTRIQUE de localDatetimeInputToISOString().
+ * INVERSE SYMÉTRIQUE de valeurDatetimeLocaleVersChaineIso().
  *
  * POURQUOI C'EST NÉCESSAIRE :
  * Lors du pré-remplissage d'un champ datetime-local avec des données du backend (ex. : modification
@@ -54,7 +54,7 @@ export function localDatetimeInputToISOString(localDatetimeValue: string): strin
  * @param isoString - Chaîne ISO 8601 UTC issue du backend (ex. : "2026-07-31T09:00:00Z")
  * @returns Chaîne au format datetime-local, en heure locale (ex. : "2026-07-31T11:00")
  */
-export function isoStringToLocalDatetimeInputValue(isoString: string): string {
+export function chaineIsoVersValeurDatetimeLocale(isoString: string): string {
   if (!isoString) return ""
   const date = new Date(isoString)
   const year = date.getFullYear()
@@ -68,7 +68,7 @@ export function isoStringToLocalDatetimeInputValue(isoString: string): string {
 /**
  * Formate une date pour l'affichage, en français et en heure locale (ex. : "31/07/2026 11:00:00").
  */
-export function formatDateTime(dateTimeString: string | number | Date): string {
+export function formaterDateHeure(dateTimeString: string | number | Date): string {
   return new Date(dateTimeString).toLocaleString('fr-FR')
 }
 
@@ -85,7 +85,7 @@ export function formatDateTime(dateTimeString: string | number | Date): string {
  * @param session - L'objet Session avec les champs end_time et status
  * @returns true si la session est terminée, false sinon
  */
-export function isSessionActuallyOver(session: { end_time: string; status?: string }): boolean {
+export function estSessionReellementTerminee(session: { end_time: string; status?: string }): boolean {
   if (session.status === 'Terminé') {
     return true
   }

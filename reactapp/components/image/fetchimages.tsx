@@ -25,7 +25,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
     if (!hasMounted) return
     let isMounted = true; // Track whether component is mounted
 
-    const fetchImages = async () => {
+    const recupererImages = async () => {
       try {
         // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<ImageResponse[]>(
@@ -53,7 +53,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
       }
     };
 
-    fetchImages();
+    recupererImages();
 
     return () => {
       isMounted = false; // Cleanup when component unmounts

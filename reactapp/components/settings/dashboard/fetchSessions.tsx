@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Send, UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
-import { formatDateTime, isSessionActuallyOver } from "@/lib/utils";
+import { formaterDateHeure, estSessionReellementTerminee } from "@/lib/utils";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
 
 const ActiveSessions: React.FC = () => {
@@ -29,7 +29,7 @@ const ActiveSessions: React.FC = () => {
   const authFetch = useAuthFetch();
 
   useEffect(() => {
-    const fetchCurrentUser = async () => {
+    const recupererUtilisateurCourant = async () => {
       try {
         //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
@@ -49,7 +49,7 @@ const ActiveSessions: React.FC = () => {
       }
     };
 
-    const fetchOrganizations = async () => {
+    const recupererOrganismes = async () => {
       try {
         //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
@@ -70,7 +70,7 @@ const ActiveSessions: React.FC = () => {
       }
     };
 
-    const fetchSessions = async () => {
+    const recupererSessions = async () => {
       try {
         //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
         const result = await authFetch<Session[]>(
@@ -105,11 +105,11 @@ const ActiveSessions: React.FC = () => {
       }
     };
 
-    fetchCurrentUser().then((roles) => {
-      fetchSessions();
+    recupererUtilisateurCourant().then((roles) => {
+      recupererSessions();
       // La liste des organismes est réservée au SuperAdmin (403 sinon)
       if (roles?.includes('SuperAdmin')) {
-        fetchOrganizations();
+        recupererOrganismes();
       }
     });
   }, [authFetch]);
@@ -147,7 +147,7 @@ const ActiveSessions: React.FC = () => {
     return false;
   };
 
-  const handleResendEmail = async (email: string) => {
+  const gererRenvoiMail = async (email: string) => {
     try {
       //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
       const result = await authFetch<{ message?: string; activation_path?: string }>(
@@ -169,7 +169,7 @@ const ActiveSessions: React.FC = () => {
       alert("Échec du renvoi de l'invitation. Veuillez réessayer.");
     }
   };
-  const handleDialogClose = () => {
+  const gererFermetureBoiteDialogue = () => {
     setIsDialogOpen(false);
   };
 
@@ -222,15 +222,15 @@ const ActiveSessions: React.FC = () => {
               <div className="flex justify-between items-center w-full">
                 <span>{session.session_name} ({session.formateur_name})</span>
                 <span className={`px-3 py-1 rounded text-white text-sm font-semibold ${
-                  isSessionActuallyOver(session) ? 'bg-gray-500' : 'bg-green-500'
+                  estSessionReellementTerminee(session) ? 'bg-gray-500' : 'bg-green-500'
                 }`}>
-                  {isSessionActuallyOver(session) ? 'Terminé' : 'En cours'}
+                  {estSessionReellementTerminee(session) ? 'Terminé' : 'En cours'}
                 </span>
               </div>
             </AccordionTrigger>
             <AccordionContent>
               <h1 className="text-lg font-normal mb-4">
-                {formatDateTime(session.start_time)}
+                {formaterDateHeure(session.start_time)}
               </h1>
               <div className="flex flex-col mt-4">
                 <h3 className="text-lg flex-col-1 font-bold mb-2">Participants</h3>
@@ -251,7 +251,7 @@ const ActiveSessions: React.FC = () => {
                       <div className="flex">
                         {peutGererParticipants(session) && (
                           <Button className="text-white ml-2 dark:bg-[#111827]"
-                                  onClick={() => handleResendEmail(membre.email)}>
+                                  onClick={() => gererRenvoiMail(membre.email)}>
                             <Send/>
                           </Button>
                         )}

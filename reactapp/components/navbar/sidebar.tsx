@@ -116,8 +116,8 @@ const Sidebar = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [aide, setAide] = useState<{ texte: string; top: number; left: number } | null>(null);
 
-    const handleDownloadClick = () => setIsModalOpen(true);
-    const handleCloseModal = () => setIsModalOpen(false);
+    const gererClicTelechargement = () => setIsModalOpen(true);
+    const gererFermetureModale = () => setIsModalOpen(false);
 
     useEffect(() => {
         setMounted(true);
@@ -204,7 +204,7 @@ const Sidebar = () => {
                     </Link>
                     ))}
                     <button
-                        onClick={handleDownloadClick}
+                        onClick={gererClicTelechargement}
                         className={cn(
                             "group flex items-center p-3 w-full hover:text-black font-medium cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-200 transition"
                         )}
@@ -224,7 +224,7 @@ const Sidebar = () => {
                     {aide.texte}
                 </div>
             )}
-            <PromptDownloadModal isOpen={isModalOpen} onRequestClose={handleCloseModal} onDownloadOnly={handleCloseModal} />
+            <PromptDownloadModal isOpen={isModalOpen} onRequestClose={gererFermetureModale} onDownloadOnly={gererFermetureModale} />
         </div>
     );
 };

@@ -6,7 +6,7 @@ import {CodeBlockProps} from "@/types";
 
 
 const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
-  const copyToClipboard = () => {
+  const copierDansPressePapiers = () => {
     navigator.clipboard.writeText(value).then(
       () => {
         alert('Copié dans le presse-papiers !');
@@ -21,7 +21,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
 <div className="relative my-4 bg-gray-800 p-4 rounded-lg">
       <button
         className="absolute top-2 right-2 mr-2 bg-gray-700 text-white rounded"
-        onClick={copyToClipboard}
+        onClick={copierDansPressePapiers}
       >
         <ClipboardCopy className=" flex m-1" size={16} />
       </button>

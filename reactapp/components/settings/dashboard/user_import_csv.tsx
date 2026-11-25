@@ -32,7 +32,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const [showFormateurModal, setShowFormateurModal] = useState(false);
     const [selectedMissingFormateur, setSelectedMissingFormateur] = useState<any>(null);
 
-    const downloadTemplate = () => {
+    const telechargerTemplate = () => {
         const lines = [CSV_HEADERS.join(",")];
         for (const row of CSV_EXAMPLE_ROWS) {
             lines.push(row.join(","));
@@ -49,7 +49,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         URL.revokeObjectURL(url);
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const gererChangementFichier = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             setFile(e.target.files[0]);
             setStatus('idle');
@@ -57,7 +57,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         }
     };
 
-    const handleInitialUpload = async () => {
+    const gererEnvoiInitial = async () => {
         if (!file) return;
         setStatus('uploading');
         const formData = new FormData();
@@ -89,7 +89,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         }
     };
 
-    const handleConfirmImport = async () => {
+    const gererConfirmationImport = async () => {
         setStatus('confirming');
         try {
             // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
@@ -155,7 +155,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">Importation massive</h2>
                     <p className="text-muted-foreground">Gestion des utilisateurs, organismes et groupes via CSV.</p>
                 </div>
-                <Button onClick={downloadTemplate} variant="outline" className="flex items-center gap-2 border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400">
+                <Button onClick={telechargerTemplate} variant="outline" className="flex items-center gap-2 border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400">
                     <Download className="w-4 h-4" /> Template CSV
                 </Button>
             </div>
@@ -168,7 +168,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     {!file ? (
                         <label className="cursor-pointer">
                             <span className="bg-primary text-primary-foreground px-6 py-2 rounded-lg font-bold inline-block hover:opacity-90 transition-opacity">Choisir un fichier</span>
-                            <input type="file" accept=".csv" className="hidden" onChange={handleFileChange} />
+                            <input type="file" accept=".csv" className="hidden" onChange={gererChangementFichier} />
                         </label>
                     ) : (
                         <div className="flex flex-col items-center gap-4">
@@ -185,7 +185,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                     onClick={() => setFile(null)}
                                 />
                             </div>
-                            <Button onClick={handleInitialUpload} disabled={status === 'uploading'} className="w-full">
+                            <Button onClick={gererEnvoiInitial} disabled={status === 'uploading'} className="w-full">
                                 {status === 'uploading' ? <Loader2 className="animate-spin mr-2" /> : <TableIcon className="mr-2 w-4 h-4" />}
                                 Analyser le fichier
                             </Button>
@@ -262,7 +262,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                         </p>
                         <div className="flex gap-3">
                             <Button variant="ghost" size="sm" onClick={reset}>Annuler</Button>
-                            <Button onClick={handleConfirmImport} disabled={status === 'confirming'} className="bg-green-600 hover:bg-green-700 text-white">
+                            <Button onClick={gererConfirmationImport} disabled={status === 'confirming'} className="bg-green-600 hover:bg-green-700 text-white">
                                 {status === 'confirming' ? <Loader2 className="animate-spin mr-2" /> : <Send className="mr-2 w-4 h-4" />}
                                 {"Confirmer l'importation"}
                             </Button>
@@ -359,7 +359,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                     organism_id={organism_id}
                     onSuccess={() => {
                         setShowFormateurModal(false);
-                        handleInitialUpload(); // Revalide le CSV avec le même fichier, détecte automatiquement si tous les formateurs existent désormais
+                        gererEnvoiInitial(); // Revalide le CSV avec le même fichier, détecte automatiquement si tous les formateurs existent désormais
                     }}
                     onClose={() => {
                         setShowFormateurModal(false);

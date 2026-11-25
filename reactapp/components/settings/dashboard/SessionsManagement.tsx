@@ -10,10 +10,10 @@ import { useUser } from "@/components/user/UserContext";
 import { useGroups } from "@/hooks/useGroups";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
-  formatDateTime,
-  isoStringToLocalDatetimeInputValue,
-  isSessionActuallyOver,
-  localDatetimeInputToISOString,
+  formaterDateHeure,
+  chaineIsoVersValeurDatetimeLocale,
+  estSessionReellementTerminee,
+  valeurDatetimeLocaleVersChaineIso,
 } from "@/lib/utils";
 
 interface Organization {
@@ -74,7 +74,7 @@ const SessionsManagement: React.FC = () => {
 
   // Récupère tous les modèles IA actifs (global, exécuté une seule fois)
   useEffect(() => {
-    const fetchModels = async () => {
+    const recupererModeles = async () => {
       try {
         const result = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
@@ -92,14 +92,14 @@ const SessionsManagement: React.FC = () => {
       }
     };
 
-    fetchModels();
+    recupererModeles();
   }, [authFetch]);
 
   // Récupère les organismes (le sélecteur est réservé au SuperAdmin)
   useEffect(() => {
     if (!isSuperAdmin) return;
 
-    const fetchOrgs = async () => {
+    const recupererOrganismes = async () => {
       try {
         const result = await authFetch<any[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
@@ -120,7 +120,7 @@ const SessionsManagement: React.FC = () => {
       }
     };
 
-    fetchOrgs();
+    recupererOrganismes();
   }, [isSuperAdmin, authFetch]);
 
   // Retire les modèles sélectionnés qui ne sont plus autorisés pour l'organisme
@@ -137,7 +137,7 @@ const SessionsManagement: React.FC = () => {
       return;
     }
 
-    const fetchFormaturs = async () => {
+    const recupererFormateurs = async () => {
       try {
         const params = new URLSearchParams({ organism_id: orgId });
         const result = await authFetch<any[]>(
@@ -155,7 +155,7 @@ const SessionsManagement: React.FC = () => {
       }
     };
 
-    fetchFormaturs();
+    recupererFormateurs();
   }, [orgId, authFetch]);
 
   // Changement d'organisme : on vide le formateur et le groupe déjà choisis dans le formulaire
@@ -181,7 +181,7 @@ const SessionsManagement: React.FC = () => {
   useEffect(() => {
     if (!orgId) return;
 
-    const load = async () => {
+    const chargerDonnees = async () => {
       try {
         setLoading(true);
         setError(null);
@@ -195,10 +195,10 @@ const SessionsManagement: React.FC = () => {
       }
     };
 
-    load();
+    chargerDonnees();
   }, [orgId, chargerSessions]);
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const gererSoumissionCreation = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!createForm.session_name || !createForm.formateur_id || !createForm.group_id ||
@@ -219,8 +219,8 @@ const SessionsManagement: React.FC = () => {
         session_name: createForm.session_name,
         description: createForm.description || undefined,
         formateur_id: createForm.formateur_id,
-        start_time: localDatetimeInputToISOString(createForm.start_time),
-        end_time: localDatetimeInputToISOString(createForm.end_time),
+        start_time: valeurDatetimeLocaleVersChaineIso(createForm.start_time),
+        end_time: valeurDatetimeLocaleVersChaineIso(createForm.end_time),
         group_id: createForm.group_id,
         organization_id: orgId,
         model_allocation: selectedModelsForCreate,
@@ -250,18 +250,18 @@ const SessionsManagement: React.FC = () => {
     }
   };
 
-  const handleEditOpen = (session: Session) => {
+  const gererOuvertureEdition = (session: Session) => {
     setEditingSession(session);
     setEditForm({
       description: session.description || '',
-      start_time: isoStringToLocalDatetimeInputValue(session.start_time),
-      end_time: isoStringToLocalDatetimeInputValue(session.end_time),
+      start_time: chaineIsoVersValeurDatetimeLocale(session.start_time),
+      end_time: chaineIsoVersValeurDatetimeLocale(session.end_time),
       status: session.status || 'En cours',
     });
     setIsEditSheetOpen(true);
   };
 
-  const handleEditSubmit = async (e: React.FormEvent) => {
+  const gererSoumissionEdition = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!editingSession) return;
@@ -279,7 +279,7 @@ const SessionsManagement: React.FC = () => {
     }
 
     // B5 : remettre "En cours" une session dont la date de fin est déjà passée ne change rien à
-    // l'affichage (isSessionActuallyOver retombe sur end_time) ni aux filtres qui lisent le statut
+    // l'affichage (estSessionReellementTerminee retombe sur end_time) ni aux filtres qui lisent le statut
     // brut en base — ça créerait une incohérence silencieuse. Pousser end_time dans le futur reste possible.
     if (editForm.status === 'En cours' && endDate <= new Date()) {
       setError('Impossible de remettre "En cours" une session dont la date de fin est déjà passée. Modifiez aussi la date de fin si besoin.');
@@ -289,8 +289,8 @@ const SessionsManagement: React.FC = () => {
     try {
       const payload = {
         description: editForm.description,
-        start_time: localDatetimeInputToISOString(editForm.start_time),
-        end_time: localDatetimeInputToISOString(editForm.end_time),
+        start_time: valeurDatetimeLocaleVersChaineIso(editForm.start_time),
+        end_time: valeurDatetimeLocaleVersChaineIso(editForm.end_time),
         status: editForm.status,
       };
 
@@ -317,7 +317,7 @@ const SessionsManagement: React.FC = () => {
     }
   };
 
-  const handleDelete = async (sessionId: string) => {
+  const gererSuppression = async (sessionId: string) => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer cette session ? Cette action est irréversible.')) {
       return;
     }
@@ -383,7 +383,7 @@ const SessionsManagement: React.FC = () => {
           <SheetHeader>
             <SheetTitle>Créer une nouvelle Session</SheetTitle>
           </SheetHeader>
-          <form onSubmit={handleCreateSubmit} className="space-y-4 mt-6">
+          <form onSubmit={gererSoumissionCreation} className="space-y-4 mt-6">
             <div>
               <label className="block font-semibold mb-2">Nom de la Session *</label>
               <input
@@ -518,9 +518,9 @@ const SessionsManagement: React.FC = () => {
                   <p className="text-sm text-gray-600">{session.description}</p>
                 </div>
                 <span className={`px-3 py-1 rounded text-white text-sm font-semibold ${
-                  isSessionActuallyOver(session) ? 'bg-gray-500' : 'bg-green-500'
+                  estSessionReellementTerminee(session) ? 'bg-gray-500' : 'bg-green-500'
                 }`}>
-                  {isSessionActuallyOver(session) ? 'Terminé' : 'En cours'}
+                  {estSessionReellementTerminee(session) ? 'Terminé' : 'En cours'}
                 </span>
               </div>
 
@@ -528,21 +528,21 @@ const SessionsManagement: React.FC = () => {
                 <strong>Formateur:</strong> {session.formateur_name}
               </p>
               <p className="text-sm mb-2">
-                <strong>Début:</strong> {formatDateTime(session.start_time)}
+                <strong>Début:</strong> {formaterDateHeure(session.start_time)}
               </p>
               <p className="text-sm mb-2">
-                <strong>Fin:</strong> {formatDateTime(session.end_time)}
+                <strong>Fin:</strong> {formaterDateHeure(session.end_time)}
               </p>
 
               <div className="flex gap-2 mt-4">
                 <Button
-                  onClick={() => handleEditOpen(session)}
+                  onClick={() => gererOuvertureEdition(session)}
                   className="bg-blue-500 text-white hover:bg-blue-600"
                 >
                   Modifier
                 </Button>
                 <Button
-                  onClick={() => handleDelete(session._id)}
+                  onClick={() => gererSuppression(session._id)}
                   className="bg-red-500 text-white hover:bg-red-600"
                 >
                   Supprimer
@@ -558,7 +558,7 @@ const SessionsManagement: React.FC = () => {
           <SheetHeader>
             <SheetTitle>Modifier la Session: {editingSession?.session_name}</SheetTitle>
           </SheetHeader>
-          <form onSubmit={handleEditSubmit} className="space-y-4 mt-6">
+          <form onSubmit={gererSoumissionEdition} className="space-y-4 mt-6">
             <div>
               <label className="block font-semibold mb-2">Description</label>
               <textarea

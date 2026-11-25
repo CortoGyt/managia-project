@@ -11,7 +11,7 @@ const Support = () => {
     return null;
   }
 
-  const handleCommentSubmitted = () => {
+  const gererCommentaireEnvoye = () => {
     // Incrémente le déclencheur pour que FetchComments recharge les commentaires
     setRefreshTrigger(prev => prev + 1);
   };
@@ -21,7 +21,7 @@ const Support = () => {
       <h1 className="text-2xl font-bold mb-4">Commentaires</h1>
       <div className="text-sm text-muted-foreground mb-4">
         {!currentUser.roles?.includes("SuperAdmin") && (
-          <NoticeUserForm onSuccess={handleCommentSubmitted} />
+          <NoticeUserForm onSuccess={gererCommentaireEnvoye} />
         )}
       </div>
       <div className="mt-4 p-2">

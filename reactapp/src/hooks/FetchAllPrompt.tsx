@@ -20,10 +20,10 @@ const useFetchAll = (user: { email: string } | null, shouldFetch: boolean | null
             const prompts = promptsRes.success && promptsRes.data ? promptsRes.data : [];
             const comparisons = comparisonsRes.success && comparisonsRes.data ? comparisonsRes.data : [];
 
-            const getDate = (item: any) =>
+            const obtenirDate = (item: any) =>
                 new Date(item.created_at?.$date || item.created_at || 0).getTime();
 
-            const allItems = [...prompts, ...comparisons].sort((a, b) => getDate(a) - getDate(b));
+            const allItems = [...prompts, ...comparisons].sort((a, b) => obtenirDate(a) - obtenirDate(b));
 
             const transformedMessages = allItems.flatMap((item: any) => {
                 if (item.type === 'comparison') {

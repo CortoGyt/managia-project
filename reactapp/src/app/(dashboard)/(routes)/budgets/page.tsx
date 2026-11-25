@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import withAuth from "@/src/hocs/withauth";
+import avecAuthentification from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import Budgets from "@/components/settings/dashboard/budgets";
 import { useUser } from "@/components/user/UserContext";
@@ -32,4 +32,4 @@ const BudgetsPage = () => {
   );
 };
 
-export default withAuth(BudgetsPage);
+export default avecAuthentification(BudgetsPage);

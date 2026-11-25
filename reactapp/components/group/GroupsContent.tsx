@@ -37,25 +37,25 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
     }
   }, [successMessage]);
 
-  const handleManageMembers = (groupId: string) => {
+  const gererGestionMembres = (groupId: string) => {
     setSelectedGroupId(groupId);
     setIsManageSheetOpen(true);
   };
 
-  const handleCloseManageSheet = () => {
+  const gererFermetureFeuilleGestion = () => {
     setIsManageSheetOpen(false);
     setSelectedGroupId(null);
     setSelectedGroup(null);
   };
 
-  const handleCreateSuccess = (group: Group) => {
+  const gererSuccesCreation = (group: Group) => {
     setSelectedGroup(group);
     setSelectedGroupId(group.id);
     setSuccessMessage(`Groupe « ${group.name} » créé avec succès.`);
     setActiveTab('list');
   };
 
-  const handleFormSuccess = (group: Group) => {
+  const gererSuccesFormulaire = (group: Group) => {
     setSelectedGroup(group);
     setSuccessMessage(`Groupe « ${group.name} » mis à jour.`);
   };
@@ -100,12 +100,12 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
         {activeTab === 'list' && (
           <GroupList
             organismId={organismId}
-            onManageMembers={handleManageMembers}
+            onManageMembers={gererGestionMembres}
           />
         )}
 
         {activeTab === 'create' && canCreateGroup && (
-          <GroupForm mode="create" onSuccess={handleCreateSuccess} />
+          <GroupForm mode="create" onSuccess={gererSuccesCreation} />
         )}
       </div>
 
@@ -120,7 +120,7 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
               <GroupForm
                 mode="edit"
                 groupId={selectedGroupId}
-                onSuccess={handleFormSuccess}
+                onSuccess={gererSuccesFormulaire}
                 onGroupLoaded={setSelectedGroup}
               />
               {selectedGroup && (

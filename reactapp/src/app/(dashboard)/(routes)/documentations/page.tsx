@@ -3,7 +3,7 @@
 
 import {useRouter} from "next/navigation";
 import {DocumentationContent} from "@/components/documentation/documentation-content";
-import withAuth from "@/src/hocs/withauth";
+import avecAuthentification from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 
 
@@ -18,4 +18,4 @@ const DocumentationPage = () =>  {
   );
 }
 
-export default withAuth(DocumentationPage);
+export default avecAuthentification(DocumentationPage);

@@ -13,7 +13,7 @@ const useFetchModelHistory = (
   const [error, setError] = useState<string | null>(null);
   const authFetch = useAuthFetch();
 
-  const fetchHistory = useCallback(async () => {
+  const recupererHistorique = useCallback(async () => {
     if (!user || !selectedModel || !shouldFetch) {
       setLoading(false);
       return;
@@ -50,8 +50,8 @@ const useFetchModelHistory = (
   }, [user, selectedModel, shouldFetch, authFetch]);
 
   useEffect(() => {
-    fetchHistory();
-  }, [fetchHistory]);
+    recupererHistorique();
+  }, [recupererHistorique]);
 
   return { messages, loading, error };
 };

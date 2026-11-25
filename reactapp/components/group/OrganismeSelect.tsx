@@ -35,17 +35,17 @@ export const OrganismeSelect: React.FC<OrganismeSelectProps> = ({
 
   // Ferme la liste déroulante lors d'un clic à l'extérieur
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const gererClicExterieur = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('mousedown', gererClicExterieur);
+    return () => document.removeEventListener('mousedown', gererClicExterieur);
   }, []);
 
-  const handleSelect = (orgId: string) => {
+  const gererSelection = (orgId: string) => {
     onChange(orgId);
     setIsOpen(false);
     setSearchInput('');
@@ -89,7 +89,7 @@ export const OrganismeSelect: React.FC<OrganismeSelectProps> = ({
               <button
                 key={org._id}
                 type="button"
-                onClick={() => handleSelect(org._id)}
+                onClick={() => gererSelection(org._id)}
                 className={`w-full text-left px-3 py-2 text-sm hover:bg-blue-50 dark:hover:bg-gray-600 ${
                   value === org._id
                     ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 font-medium'

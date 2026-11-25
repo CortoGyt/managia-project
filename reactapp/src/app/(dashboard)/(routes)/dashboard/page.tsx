@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/navbar/navbar";
-import withAuth from '@/src/hocs/withauth';
+import avecAuthentification from '@/src/hocs/withauth';
 import { useUser } from "@/components/user/UserContext";
 import { useAvailableModels } from "@/components/providers/AvailableModelsContext";
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
@@ -239,4 +239,4 @@ const DashboardPage = () => {
     );
 }
 
-export default withAuth(DashboardPage);
+export default avecAuthentification(DashboardPage);

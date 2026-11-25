@@ -68,7 +68,7 @@ const UsersManagementContent: React.FC = () => {
     group_id: "",
   });
 
-  const fetchUsers = useCallback(async () => {
+  const recupererUtilisateurs = useCallback(async () => {
     try {
       setIsLoading(true);
       const result = await authFetch<User[]>(
@@ -88,7 +88,7 @@ const UsersManagementContent: React.FC = () => {
     }
   }, [authFetch]);
 
-  const fetchOrganismes = useCallback(async () => {
+  const recupererOrganismes = useCallback(async () => {
     try {
       setIsLoadingOrganismes(true);
       const result = await authFetch<Organisme[]>(
@@ -107,7 +107,7 @@ const UsersManagementContent: React.FC = () => {
     }
   }, [authFetch]);
 
-  const fetchGroups = useCallback(async (organizeId?: string) => {
+  const recupererGroupes = useCallback(async (organizeId?: string) => {
     try {
       setIsLoadingGroups(true);
       const endpoint = organizeId
@@ -134,25 +134,25 @@ const UsersManagementContent: React.FC = () => {
   }, [authFetch]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    recupererUtilisateurs();
+  }, [recupererUtilisateurs]);
 
   useEffect(() => {
     if (currentUser?.roles?.includes("SuperAdmin")) {
-      fetchOrganismes();
+      recupererOrganismes();
     }
-  }, [currentUser, fetchOrganismes]);
+  }, [currentUser, recupererOrganismes]);
 
   useEffect(() => {
     // Charge les groupes quand l'organisme change ou lors d'une création
     if (formData.organism_id) {
-      fetchGroups(formData.organism_id);
+      recupererGroupes(formData.organism_id);
     } else if (!formData.organism_id && currentUser?.organism_id) {
-      fetchGroups(currentUser.organism_id);
+      recupererGroupes(currentUser.organism_id);
     } else {
-      fetchGroups();
+      recupererGroupes();
     }
-  }, [formData.organism_id, currentUser?.organism_id, isCreating, fetchGroups]);
+  }, [formData.organism_id, currentUser?.organism_id, isCreating, recupererGroupes]);
 
   useEffect(() => {
     if (!isCreating) return;
@@ -161,7 +161,7 @@ const UsersManagementContent: React.FC = () => {
     }
   }, [isCreating, currentUser]);
 
-  const handleCreateUser = async () => {
+  const gererCreationUtilisateur = async () => {
     const selectedRole = formData.roles[0];
     const isSuperAdminCreation = selectedRole === "SuperAdmin";
 
@@ -209,9 +209,9 @@ const UsersManagementContent: React.FC = () => {
         const activationPath = (result.data as any).activation_path as string | undefined;
         setUsers([...users, result.data]);
         await ajouterAuGroupe(result.data.id, formData.group_id);
-        await fetchUsers();
+        await recupererUtilisateurs();
         invaliderUtilisateurs();
-        resetForm();
+        reinitialiserFormulaire();
         if (activationPath) {
           setActivationLink({ email: formData.email, path: activationPath });
         }
@@ -234,7 +234,7 @@ const UsersManagementContent: React.FC = () => {
   };
 
   // Applique en une fois l'ajout à un nouveau groupe et les retraits des groupes décochés,
-  // puis ne recharge la liste qu'une seule fois (évite un fetchUsers par appel de groupe).
+  // puis ne recharge la liste qu'une seule fois (évite un recupererUtilisateurs par appel de groupe).
   const appliquerChangementsDeGroupe = async (
     userId?: string,
     nouveauGroupId?: string,
@@ -254,10 +254,10 @@ const UsersManagementContent: React.FC = () => {
         alert(err.message || "Le retrait d'un groupe a échoué");
       }
     }
-    await fetchUsers();
+    await recupererUtilisateurs();
   };
 
-  const handleUpdateUser = async (email: string) => {
+  const gererMiseAJourUtilisateur = async (email: string) => {
     const user = users.find((u) => u.email === email);
     if (!user) return;
 
@@ -279,7 +279,7 @@ const UsersManagementContent: React.FC = () => {
         await appliquerChangementsDeGroupe(updatedUser.id, formData.group_id, groupesARetirer);
         invaliderUtilisateurs();
         setEditingId(null);
-        resetForm();
+        reinitialiserFormulaire();
       } else {
         alert(result.error || "Échec de la mise à jour de l'utilisateur");
       }
@@ -288,7 +288,7 @@ const UsersManagementContent: React.FC = () => {
     }
   };
 
-  const handleSendPasswordReset = async (email: string) => {
+  const gererEnvoiReinitialisationMotDePasse = async (email: string) => {
     if (!confirm(`Envoyer un lien de réinitialisation de mot de passe à ${email} ?`)) return;
 
     try {
@@ -312,7 +312,7 @@ const UsersManagementContent: React.FC = () => {
     }
   };
 
-  const handleDeleteUser = async (email: string) => {
+  const gererSuppressionUtilisateur = async (email: string) => {
     if (!confirm(`Êtes-vous sûr de vouloir supprimer ${email} ?`)) return;
 
     try {
@@ -332,7 +332,7 @@ const UsersManagementContent: React.FC = () => {
     }
   };
 
-  const resetForm = () => {
+  const reinitialiserFormulaire = () => {
     setFormData({
       email: "",
       nom: "",
@@ -349,7 +349,7 @@ const UsersManagementContent: React.FC = () => {
     setIsCreating(false);
   };
 
-  const startEdit = (user: User) => {
+  const commencerEdition = (user: User) => {
     setEditingId(user.email);
     // N'initialise que les champs modifiables en mode mise à jour : roles, is_active (et les groupes)
     // nom, prenom et organism_id sont immuables et ne sont pas affichés dans le formulaire d'édition du tableau
@@ -367,8 +367,8 @@ const UsersManagementContent: React.FC = () => {
     setGroupesARetirer(new Set());  // Aucun groupe actuel décoché au départ
   };
 
-  const startCreate = () => {
-    resetForm();
+  const commencerCreation = () => {
+    reinitialiserFormulaire();
     setIsCreating(true);
   };
 
@@ -394,7 +394,7 @@ const UsersManagementContent: React.FC = () => {
             <Button
               onClick={() => {
                 setShowImportCSV(true);
-                resetForm();
+                reinitialiserFormulaire();
               }}
               className="bg-green-500 hover:bg-green-600 text-white"
             >
@@ -418,7 +418,7 @@ const UsersManagementContent: React.FC = () => {
           <UserImportCSV
             organism_id={currentUser?.organism_id}
             onImportComplete={() => {
-            fetchUsers();
+            recupererUtilisateurs();
             setShowImportCSV(false);
           }} />
         </Card>
@@ -428,7 +428,7 @@ const UsersManagementContent: React.FC = () => {
         <Card className="p-6 mb-8 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-semibold">Créer un nouvel utilisateur</h3>
-            <button onClick={resetForm} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded">
+            <button onClick={reinitialiserFormulaire} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -589,10 +589,10 @@ const UsersManagementContent: React.FC = () => {
           </div>
 
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={resetForm} className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+            <Button variant="outline" onClick={reinitialiserFormulaire} className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
               Annuler
             </Button>
-            <Button onClick={handleCreateUser} className="bg-blue-500 hover:bg-blue-600 text-white">
+            <Button onClick={gererCreationUtilisateur} className="bg-blue-500 hover:bg-blue-600 text-white">
               <Plus className="w-4 h-4 mr-2" />
               Créer l&apos;utilisateur
             </Button>
@@ -602,7 +602,7 @@ const UsersManagementContent: React.FC = () => {
 
       {!showImportCSV && !isCreating && (
         <div className="mb-6">
-          <Button onClick={startCreate} className="bg-blue-500 hover:bg-blue-600 text-white">
+          <Button onClick={commencerCreation} className="bg-blue-500 hover:bg-blue-600 text-white">
             <Plus className="w-4 h-4 mr-2" />
             Nouvel utilisateur
           </Button>
@@ -831,10 +831,10 @@ const UsersManagementContent: React.FC = () => {
                       <div className="flex gap-2">
                         {editingId === user.email ? (
                           <>
-                            <button onClick={() => handleUpdateUser(user.email)} className="p-2 hover:bg-green-100 dark:hover:bg-green-900/30 rounded" title="Enregistrer les modifications">
+                            <button onClick={() => gererMiseAJourUtilisateur(user.email)} className="p-2 hover:bg-green-100 dark:hover:bg-green-900/30 rounded" title="Enregistrer les modifications">
                               <Save className="w-4 h-4 text-green-500" />
                             </button>
-                            <button onClick={resetForm} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded" title="Annuler">
+                            <button onClick={reinitialiserFormulaire} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded" title="Annuler">
                               <X className="w-4 h-4 text-gray-500" />
                             </button>
                           </>
@@ -844,16 +844,16 @@ const UsersManagementContent: React.FC = () => {
                           </span>
                         ) : (
                           <>
-                            <button onClick={() => startEdit(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Modifier l'utilisateur">
+                            <button onClick={() => commencerEdition(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Modifier l'utilisateur">
                               <Edit2 className="w-4 h-4 text-blue-500" />
                             </button>
                             {user.email !== currentUser.email && (
-                              <button onClick={() => handleSendPasswordReset(user.email)} className="p-2 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded" title="Envoyer un lien de réinitialisation du mot de passe">
+                              <button onClick={() => gererEnvoiReinitialisationMotDePasse(user.email)} className="p-2 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded" title="Envoyer un lien de réinitialisation du mot de passe">
                                 <KeyRound className="w-4 h-4 text-amber-500" />
                               </button>
                             )}
                             {user.email !== currentUser.email && (
-                              <button onClick={() => handleDeleteUser(user.email)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded" title="Supprimer l'utilisateur">
+                              <button onClick={() => gererSuppressionUtilisateur(user.email)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded" title="Supprimer l'utilisateur">
                                 <Trash2 className="w-4 h-4 text-red-500" />
                               </button>
                             )}
@@ -874,7 +874,7 @@ const UsersManagementContent: React.FC = () => {
         <Card className="p-8 text-center">
           <Users className="w-12 h-12 mx-auto text-gray-300 mb-4" />
           <p className="text-gray-500 mb-4">Aucun utilisateur trouvé</p>
-          <Button onClick={startCreate} className="bg-blue-500 hover:bg-blue-600 text-white">
+          <Button onClick={commencerCreation} className="bg-blue-500 hover:bg-blue-600 text-white">
             <Plus className="w-4 h-4 mr-2" />
             Créer le premier utilisateur
           </Button>

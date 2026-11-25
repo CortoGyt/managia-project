@@ -47,7 +47,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // silent=true : rechargement en arrière-plan (retour sur l'onglet). En cas d'échec, on garde la
   // dernière liste connue au lieu de la vider, pour ne pas faire disparaître les routes/pages.
-  const fetchAvailableModels = useCallback(async (silent: boolean = false) => {
+  const recupererModelesDisponibles = useCallback(async (silent: boolean = false) => {
     try {
       // Récupère les modèles disponibles pour l'utilisateur courant
       // Le backend les détermine d'après les droits sur les modèles au niveau de la session de l'utilisateur authentifié
@@ -87,7 +87,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
     // Ces pages n'ont pas besoin des modèles disponibles et provoqueraient des erreurs 401
 
     if (!isAuthPage) {
-      fetchAvailableModels();
+      recupererModelesDisponibles();
     } else {
       // Sur les pages d'authentification, on termine simplement le chargement avec une liste vide
       setIsLoading(false);
@@ -98,7 +98,7 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
     // /sign-in), à la déconnexion et au changement de compte.
     // AVANT : chargement une seule fois au montage du layout racine → liste figée (souvent vide si
     // chargée avant la connexion ou avant la création de la session), jusqu'à un rechargement complet.
-  }, [fetchAvailableModels, userId, isAuthPage]);
+  }, [recupererModelesDisponibles, userId, isAuthPage]);
 
   // Recharge discrètement quand l'onglet reprend le focus (ex. une session vient d'être créée ou
   // modifiée ailleurs). Limité à 1 appel / 30 s car resolve_model_rights relit toutes les sessions.
@@ -106,23 +106,23 @@ export const AvailableModelsProvider: React.FC<{ children: ReactNode }> = ({ chi
     if (!userId) return;
     let lastRefresh = Date.now();
 
-    const refreshIfStale = () => {
+    const rafraichirSiPerime = () => {
       if (document.visibilityState !== 'visible') return;
       if (Date.now() - lastRefresh < 30_000) return;
       lastRefresh = Date.now();
-      fetchAvailableModels(true);
+      recupererModelesDisponibles(true);
     };
 
-    window.addEventListener('focus', refreshIfStale);
-    document.addEventListener('visibilitychange', refreshIfStale);
+    window.addEventListener('focus', rafraichirSiPerime);
+    document.addEventListener('visibilitychange', rafraichirSiPerime);
     return () => {
-      window.removeEventListener('focus', refreshIfStale);
-      document.removeEventListener('visibilitychange', refreshIfStale);
+      window.removeEventListener('focus', rafraichirSiPerime);
+      document.removeEventListener('visibilitychange', rafraichirSiPerime);
     };
-  }, [userId, fetchAvailableModels]);
+  }, [userId, recupererModelesDisponibles]);
 
   return (
-    <AvailableModelsContext.Provider value={{ availableModels, isLoading, hasFetched, fetchAvailableModels }}>
+    <AvailableModelsContext.Provider value={{ availableModels, isLoading, hasFetched, fetchAvailableModels: recupererModelesDisponibles }}>
       {children}
     </AvailableModelsContext.Provider>
   );

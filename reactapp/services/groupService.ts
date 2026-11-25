@@ -8,12 +8,12 @@
  * - CRUD complet des groupes
  * - Gestion des membres (ajout, retrait, liste)
  * - Recherche d'utilisateurs pour les listes déroulantes de membres
- * - Authentification par cookie HttpOnly (envoyé par apiFetch, qui renvoie aussi vers la connexion sur un 401)
+ * - Authentification par cookie HttpOnly (envoyé par appelerApi, qui renvoie aussi vers la connexion sur un 401)
  */
 
 import { Group, User, CreateGroupPayload, UpdateGroupPayload } from '@/types/group';
 import { API_BASE_URL } from '@/lib/constants';
-import { apiFetch } from '@/lib/apiFetch';
+import { appelerApi } from '@/lib/apiFetch';
 
 const GROUPS_URL = `${API_BASE_URL}/groups`;
 const USERS_URL = `${API_BASE_URL}/users`;
@@ -21,7 +21,7 @@ const USERS_URL = `${API_BASE_URL}/users`;
 /**
  * Utilitaire : transforme la réponse de l'API de { _id, ... } en { id, ... }
  */
-function transformGroupResponse(data: any): Group {
+function transformerReponseGroupe(data: any): Group {
   return {
     id: data._id || data.id,
     name: data.name,
@@ -35,7 +35,7 @@ function transformGroupResponse(data: any): Group {
 /**
  * Utilitaire : transforme la réponse utilisateur
  */
-function transformUserResponse(data: any): User {
+function transformerReponseUtilisateur(data: any): User {
   return {
     id: data._id || data.id,
     email: data.email,
@@ -49,7 +49,7 @@ function transformUserResponse(data: any): User {
 /**
  * Utilitaire : gestionnaire d'erreurs pour les réponses de l'API
  */
-async function handleApiError(response: Response): Promise<never> {
+async function gererErreurApi(response: Response): Promise<never> {
   // Le corps n'est lu que dans le try : l'erreur finale est levée EN DEHORS, sinon le catch
   // l'avalait et remplaçait toujours le message du serveur par un texte générique.
   let message = `HTTP ${response.status} : la requête a échoué`;
@@ -76,78 +76,78 @@ export const groupService = {
     if (organismId) params.append('organism_id', organismId);
 
     const url = `${GROUPS_URL}/all${params.toString() ? '?' + params.toString() : ''}`;
-    const response = await apiFetch(url, {
+    const response = await appelerApi(url, {
       method: 'GET',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
     const data = await response.json();
-    return Array.isArray(data) ? data.map(transformGroupResponse) : [];
+    return Array.isArray(data) ? data.map(transformerReponseGroupe) : [];
   },
 
   /**
    * CRÉATION : crée un nouveau groupe
    */
   create: async (payload: CreateGroupPayload): Promise<Group> => {
-    const response = await apiFetch(`${GROUPS_URL}/create`, {
+    const response = await appelerApi(`${GROUPS_URL}/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
     const data = await response.json();
-    return transformGroupResponse(data);
+    return transformerReponseGroupe(data);
   },
 
   /**
    * LECTURE : récupère un groupe par son identifiant
    */
   get: async (groupId: string): Promise<Group> => {
-    const response = await apiFetch(`${GROUPS_URL}/${groupId}`, {
+    const response = await appelerApi(`${GROUPS_URL}/${groupId}`, {
       method: 'GET',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
     const data = await response.json();
-    return transformGroupResponse(data);
+    return transformerReponseGroupe(data);
   },
 
   /**
    * MISE À JOUR : met à jour un groupe (nom uniquement ; organism_id est immuable)
    */
   update: async (groupId: string, payload: UpdateGroupPayload): Promise<Group> => {
-    const response = await apiFetch(`${GROUPS_URL}/${groupId}`, {
+    const response = await appelerApi(`${GROUPS_URL}/${groupId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
     const data = await response.json();
-    return transformGroupResponse(data);
+    return transformerReponseGroupe(data);
   },
 
   /**
    * SUPPRESSION : supprime un groupe (la confirmation est demandée côté interface)
    */
   delete: async (groupId: string): Promise<void> => {
-    const response = await apiFetch(`${GROUPS_URL}/${groupId}`, {
+    const response = await appelerApi(`${GROUPS_URL}/${groupId}`, {
       method: 'DELETE',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
   },
 
   /**
    * MEMBRES : liste les identifiants des membres d'un groupe
    */
   listMembers: async (groupId: string): Promise<string[]> => {
-    const response = await apiFetch(`${GROUPS_URL}/${groupId}/members`, {
+    const response = await appelerApi(`${GROUPS_URL}/${groupId}/members`, {
       method: 'GET',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
     const data = await response.json();
     return data.membres || [];
   },
@@ -157,11 +157,11 @@ export const groupService = {
    * IDEMPOTENCE : renvoie l'état actuel du groupe si l'utilisateur en est déjà membre
    */
   addMember: async (groupId: string, userId: string): Promise<void> => {
-    const response = await apiFetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
+    const response = await appelerApi(`${GROUPS_URL}/${groupId}/members/${userId}`, {
       method: 'POST',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
   },
 
   /**
@@ -169,11 +169,11 @@ export const groupService = {
    * IDEMPOTENCE : sans effet si l'utilisateur n'est pas dans le groupe
    */
   removeMember: async (groupId: string, userId: string): Promise<void> => {
-    const response = await apiFetch(`${GROUPS_URL}/${groupId}/members/${userId}`, {
+    const response = await appelerApi(`${GROUPS_URL}/${groupId}/members/${userId}`, {
       method: 'DELETE',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
   },
 
   /**
@@ -183,12 +183,12 @@ export const groupService = {
    * Formateur -> son groupe, Formé -> lui-même uniquement.
    */
   getAllUsers: async (): Promise<User[]> => {
-    const response = await apiFetch(`${USERS_URL}/management/accessible`, {
+    const response = await appelerApi(`${USERS_URL}/management/accessible`, {
       method: 'GET',
     });
 
-    if (!response.ok) await handleApiError(response);
+    if (!response.ok) await gererErreurApi(response);
     const data = await response.json();
-    return Array.isArray(data) ? data.map(transformUserResponse) : [];
+    return Array.isArray(data) ? data.map(transformerReponseUtilisateur) : [];
   },
 };

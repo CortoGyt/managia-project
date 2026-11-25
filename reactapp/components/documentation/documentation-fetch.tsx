@@ -10,7 +10,7 @@ const useFetchDocumentation = (category: string) => {
   const authFetch = useAuthFetch();
 
   useEffect(() => {
-    const fetchDocs = async () => {
+    const recupererDocumentation = async () => {
       try {
         if (category === 'all_docs') {
           // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
@@ -41,7 +41,7 @@ const useFetchDocumentation = (category: string) => {
       }
     };
 
-    fetchDocs();
+    recupererDocumentation();
   }, [category, authFetch]);
 
   return { docs, error };

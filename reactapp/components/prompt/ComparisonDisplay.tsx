@@ -21,7 +21,7 @@ interface ComparisonDisplayProps {
 
 const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
   const { userPrompt, responses } = entry;
-  const renderContent = (content: string) => {
+  const afficherContenu = (content: string) => {
     // Vérifie s'il s'agit d'une URL (image ou vidéo)
     if (typeof content === 'string' && content.startsWith('http') && (content.includes('edenai') || content.includes('storage'))) {
       return (
@@ -114,7 +114,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
               <div className="mb-3 text-xs font-bold text-gray-500 uppercase tracking-wider">
                 {response.model_id}
               </div>
-              {renderContent(response.generated_response)}
+              {afficherContenu(response.generated_response)}
             </div>
           </div>
         ))}

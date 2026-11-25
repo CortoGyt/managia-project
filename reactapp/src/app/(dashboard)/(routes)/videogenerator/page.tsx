@@ -7,7 +7,7 @@ import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import React, { useState, useEffect } from "react";
-import withAuth from "@/src/hocs/withauth";
+import avecAuthentification from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
@@ -58,7 +58,7 @@ const VideoGeneratorPage = () => {
 
     // 1. Charger les modèles de type "video"
     useEffect(() => {
-        const fetchModels = async () => {
+        const recupererModeles = async () => {
             try {
                 let models: any[] = [];
 
@@ -101,10 +101,10 @@ const VideoGeneratorPage = () => {
             } catch (error) {
             }
         };
-        fetchModels();
+        recupererModeles();
     }, [authFetch, orgId, isSuperAdmin, isAdmin, isAdminOrSuper, allowedModels, sessionModels, sessionHasFetched]);
 
-    const generateVideo = async (prompt: string) => {
+    const genererVideo = async (prompt: string) => {
         try {
             // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
             const headers: Record<string, string> = {
@@ -149,7 +149,7 @@ const VideoGeneratorPage = () => {
         setBudgetWarning(null);
         setError(null);
 
-        const result = await generateVideo(values.prompt);
+        const result = await genererVideo(values.prompt);
 
         if (result.videoUrl) {
             setStatus("Vidéo générée avec succès !");
@@ -291,4 +291,4 @@ const VideoGeneratorPage = () => {
     );
 };
 
-export default withAuth(VideoGeneratorPage);
+export default avecAuthentification(VideoGeneratorPage);

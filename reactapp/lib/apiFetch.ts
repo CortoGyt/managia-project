@@ -12,7 +12,7 @@
 
 const DELAI_ATTENTE_MS = 10000;
 
-export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
+export async function appelerApi(url: string, options: RequestInit = {}): Promise<Response> {
   const controleur = new AbortController();
   const minuteur = setTimeout(() => controleur.abort(), DELAI_ATTENTE_MS);
 

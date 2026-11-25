@@ -17,7 +17,7 @@ const LogoutButton = () => {
   const { messages } = useFetchAll(user, shouldFetch);
   const router = useRouter();
 
-  const logout = async () => {
+  const seDeconnecter = async () => {
     try {
       // Appelle l'endpoint de déconnexion pour effacer le cookie HttpOnly
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/logout`, {
@@ -38,20 +38,20 @@ const LogoutButton = () => {
     }
   };
 
-  const handleLogoutClick = () => {
+  const gererClicDeconnexion = () => {
     setIsLogout(true);
     setIsModalOpen(true);
     setShouldFetch(true);
   };
 
-  const handleCloseModal = () => {
+  const gererFermetureModale = () => {
     setIsModalOpen(false);
     if (isLogout) {
-      logout();
+      seDeconnecter();
     }
   };
 
-  const handleDownloadOnly = async () => {
+  const gererTelechargementSeul = async () => {
     const element = document.getElementById('prompts-list');
     if (element) {
       const canvas = await html2canvas(element);
@@ -76,7 +76,7 @@ const LogoutButton = () => {
   return (
     <>
       <div
-        onClick={handleLogoutClick}
+        onClick={gererClicDeconnexion}
         className={'h-9 border rounded-lg hover:shadow-md transition cursor-pointer'}
       >
         <div className={'flex items-center text-center font-semibold'}>
@@ -92,8 +92,8 @@ const LogoutButton = () => {
       {user && (
         <PromptDownloadModal
           isOpen={isModalOpen}
-          onRequestClose={handleCloseModal}
-          onDownloadOnly={handleDownloadOnly}
+          onRequestClose={gererFermetureModale}
+          onDownloadOnly={gererTelechargementSeul}
         />
       )}
     </>

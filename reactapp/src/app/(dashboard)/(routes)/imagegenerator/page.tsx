@@ -7,7 +7,7 @@ import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import React, { useState, useEffect } from "react";
-import withAuth from "@/src/hocs/withauth";
+import avecAuthentification from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
@@ -58,7 +58,7 @@ const ImageGeneratorPage = () => {
 
     // 1. Charger les modèles de type "image" au montage du composant
     useEffect(() => {
-        const loadModels = async () => {
+        const chargerModeles = async () => {
             try {
                 let models: any[] = [];
 
@@ -101,10 +101,10 @@ const ImageGeneratorPage = () => {
                 setStatus("Impossible de charger les modeles");
             }
         };
-        loadModels();
+        chargerModeles();
     }, [authFetch, orgId, isSuperAdmin, isAdmin, isAdminOrSuper, allowedModels, sessionModels, sessionHasFetched]);
 
-    const generateImage = async (prompt: string) => {
+    const genererImage = async (prompt: string) => {
         try {
             // Envoie org_id dans l'en-tête X-Organism-ID pour la validation côté backend
             const headers: Record<string, string> = {
@@ -150,7 +150,7 @@ const ImageGeneratorPage = () => {
         setBudgetWarning(null);
         setError(null);
 
-        const result = await generateImage(values.prompt);
+        const result = await genererImage(values.prompt);
 
         if (result.imageUrl) {
             setStatus("");
@@ -292,4 +292,4 @@ const ImageGeneratorPage = () => {
     );
 };
 
-export default withAuth(ImageGeneratorPage);
+export default avecAuthentification(ImageGeneratorPage);

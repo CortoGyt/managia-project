@@ -18,7 +18,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
   useEffect(() => {
     let isMounted = true;
 
-    const fetchVideos = async () => {
+    const recupererVideos = async () => {
       try {
         setIsLoading(true);
         // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
@@ -53,7 +53,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
       }
     };
 
-    fetchVideos();
+    recupererVideos();
 
     return () => {
       isMounted = false;

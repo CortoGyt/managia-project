@@ -59,7 +59,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   // sélection possible dans l'UI, puis 403 de /prompts/compare (validate_model_rights),
   // sans que l'utilisateur comprenne pourquoi. Fix : même source que la page Conversation.
   useEffect(() => {
-    const loadModels = async () => {
+    const chargerModeles = async () => {
       try {
         if (isAdminOrSuper) {
           // Admin/SuperAdmin : tous les modèles de texte actifs, sans filtrage par session
@@ -78,7 +78,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         // Erreur lors du chargement des modèles
       }
     };
-    loadModels();
+    chargerModeles();
   }, [authFetch, isAdminOrSuper, sessionModels, sessionHasFetched]);
 
   const onSubmit: SubmitHandler<FormSchemaType> = async (values) => {

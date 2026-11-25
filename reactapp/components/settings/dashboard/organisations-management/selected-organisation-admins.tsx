@@ -29,7 +29,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
   const authFetch = useAuthFetch();
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
 
-  const handleAddAdmin = async () => {
+  const gererAjoutAdmin = async () => {
     if (!selectedCandidateId || !selectedOrgId) return;
     try {
       const result = await authFetch(
@@ -166,7 +166,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                   ))}
                 </select>
                 <button
-                  onClick={handleAddAdmin}
+                  onClick={gererAjoutAdmin}
                   disabled={!selectedCandidateId}
                   className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >

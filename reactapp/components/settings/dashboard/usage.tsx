@@ -120,7 +120,7 @@ const UsageContent: React.FC = () => {
 
     // Récupère les options de filtre disponibles
     useEffect(() => {
-        const fetchOptions = async () => {
+        const recupererOptions = async () => {
             try {
                 const result = await authFetch<ReponseOptions>(
                     `${process.env.NEXT_PUBLIC_API_BASE_URL}/usage/hierarchy-options`,
@@ -134,12 +134,12 @@ const UsageContent: React.FC = () => {
                 setErreurOptions(true);
             }
         };
-        fetchOptions();
+        recupererOptions();
     }, [authFetch]);
 
     // Récupère les données de consommation
     useEffect(() => {
-        const fetchUsage = async () => {
+        const recupererUsage = async () => {
             try {
                 setLoading(true);
                 setErreurUsage(false);
@@ -171,7 +171,7 @@ const UsageContent: React.FC = () => {
                 setLoading(false);
             }
         };
-        fetchUsage();
+        recupererUsage();
     }, [authFetch, filterState, mois]);
 
     // Utilitaire : organismes filtrés (pour le SuperAdmin)
@@ -241,7 +241,7 @@ const UsageContent: React.FC = () => {
         return Object.values(summary).sort((a, b) => b.cost - a.cost);
     }, [usageData]);
 
-    const getAccessLevelInfo = () => {
+    const obtenirInfosNiveauAcces = () => {
         const level = usageData?.access_level;
 
         switch (level) {
@@ -258,7 +258,7 @@ const UsageContent: React.FC = () => {
         }
     };
 
-    const accessInfo = getAccessLevelInfo();
+    const accessInfo = obtenirInfosNiveauAcces();
     const AccessIcon = accessInfo.icon;
 
     return (
