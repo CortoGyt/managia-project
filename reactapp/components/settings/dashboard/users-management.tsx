@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
@@ -162,22 +163,22 @@ const UsersManagementContent: React.FC = () => {
     const isSuperAdminCreation = selectedRole === "SuperAdmin";
 
     if (!formData.email) {
-      alert("L'email est obligatoire");
+      toast.error("L'email est obligatoire");
       return;
     }
 
     if (!formData.nom || !formData.nom.trim()) {
-      alert("Le nom est obligatoire");
+      toast.error("Le nom est obligatoire");
       return;
     }
 
     if (!formData.prenom || !formData.prenom.trim()) {
-      alert("Le prénom est obligatoire");
+      toast.error("Le prénom est obligatoire");
       return;
     }
 
     if (!isSuperAdminCreation && !formData.organism_id) {
-      alert("L'organisme est obligatoire pour ce rôle");
+      toast.error("L'organisme est obligatoire pour ce rôle");
       return;
     }
 
@@ -212,10 +213,10 @@ const UsersManagementContent: React.FC = () => {
           setActivationLink({ email: formData.email, path: activationPath });
         }
       } else {
-        alert(result.error || "Échec de la création de l'utilisateur");
+        toast.error(result.error || "Échec de la création de l'utilisateur");
       }
     } catch (err: any) {
-      alert(err.message || "Erreur lors de la création de l'utilisateur");
+      toast.error(err.message || "Erreur lors de la création de l'utilisateur");
     }
   };
 
@@ -225,7 +226,7 @@ const UsersManagementContent: React.FC = () => {
     try {
       await groupService.addMember(groupId, userId);
     } catch (err: any) {
-      alert(err.message || "L'utilisateur est enregistré, mais son ajout au groupe a échoué");
+      toast.error(err.message || "L'utilisateur est enregistré, mais son ajout au groupe a échoué", { duration: 8000 });
     }
   };
 
@@ -247,7 +248,7 @@ const UsersManagementContent: React.FC = () => {
       try {
         await groupService.removeMember(groupId, userId);
       } catch (err: any) {
-        alert(err.message || "Le retrait d'un groupe a échoué");
+        toast.error(err.message || "Le retrait d'un groupe a échoué", { duration: 8000 });
       }
     }
     await recupererUtilisateurs();
@@ -277,10 +278,10 @@ const UsersManagementContent: React.FC = () => {
         setEditingId(null);
         reinitialiserFormulaire();
       } else {
-        alert(result.error || "Échec de la mise à jour de l'utilisateur");
+        toast.error(result.error || "Échec de la mise à jour de l'utilisateur");
       }
     } catch (err: any) {
-      alert(err.message || "Erreur lors de la mise à jour de l'utilisateur");
+      toast.error(err.message || "Erreur lors de la mise à jour de l'utilisateur");
     }
   };
 
@@ -298,13 +299,13 @@ const UsersManagementContent: React.FC = () => {
           // Envoi de mail désactivé : l'admin transmet lui-même le lien
           setActivationLink({ email, path: result.data.activation_path });
         } else {
-          alert(result.data.message || "Email de réinitialisation envoyé");
+          toast.success(result.data.message || "Email de réinitialisation envoyé");
         }
       } else {
-        alert(result.error || "Échec de l'envoi de la réinitialisation");
+        toast.error(result.error || "Échec de l'envoi de la réinitialisation");
       }
     } catch (err: any) {
-      alert(err.message || "Erreur lors de l'envoi de la réinitialisation");
+      toast.error(err.message || "Erreur lors de l'envoi de la réinitialisation");
     }
   };
 
@@ -321,10 +322,10 @@ const UsersManagementContent: React.FC = () => {
         setUsers(users.filter((u) => u.email !== email));
         invaliderUtilisateurs();
       } else {
-        alert(result.error || "Échec de la suppression de l'utilisateur");
+        toast.error(result.error || "Échec de la suppression de l'utilisateur");
       }
     } catch (err: any) {
-      alert(err.message || "Erreur lors de la suppression de l'utilisateur");
+      toast.error(err.message || "Erreur lors de la suppression de l'utilisateur");
     }
   };
 
