@@ -24,7 +24,6 @@ SelectValue,
 } from "@/components/ui/select";
 
 const ImageGeneratorPage = () => {
-    const [userInput, setUserInput] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
@@ -156,7 +155,6 @@ const ImageGeneratorPage = () => {
             setStatus("");
             setError(null);
             form.reset({ prompt: "" }); // Vide le champ après succès
-            setUserInput("");
 
             // Vérifie l'alerte de budget dans les en-têtes de réponse (cas de succès avec avertissement)
             const isBudgetWarning = result.headers?.['x-budget-warning'] === 'true';
@@ -197,7 +195,6 @@ const ImageGeneratorPage = () => {
                 }
                 icon={Camera}
                 iconColor={"text-blue-500"}
-                bgColor={"bg-blue-500/10"}
             />
 
             <div className="flex flex-col flex-grow p-4 border-0 lg:p-8 ">

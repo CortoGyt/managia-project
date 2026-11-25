@@ -13,12 +13,12 @@ import { Button } from '@/components/ui/button';
 
 pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
-const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onRequestClose, onDownloadOnly }) => {
+const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onRequestClose }) => {
   const { user } = useUser();
   const [downloadCount, setDownloadCount] = useState(0);
   const [isContentVisible, setIsContentVisible] = useState(false);
   const [shouldFetch, setShouldFetch] = useState(false);
-  const { messages, loading, error, FetchAll } = useFetchAll(user, shouldFetch);
+  const { messages, error, FetchAll } = useFetchAll(user, shouldFetch);
 
   useEffect(() => {
     Modal.setAppElement('body');

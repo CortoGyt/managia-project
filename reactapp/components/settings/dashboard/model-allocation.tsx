@@ -72,7 +72,6 @@ const ModelAllocationSettings: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [orgId, setOrgId] = useState<string | null>(null);
   const [organisations, setOrganisations] = useState<Organisme[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [showOrgDropdown, setShowOrgDropdown] = useState(false);
@@ -169,13 +168,11 @@ const ModelAllocationSettings: React.FC = () => {
           // Si le SuperAdmin a un organisme, on l'utilise ; sinon on met null pour la sélection via la liste déroulante
           if (currentOrgId) {
             setSelectedOrgId(currentOrgId);
-            setOrgId(currentOrgId);
             await recupererModeles();
             await recupererPreferences(currentOrgId);
           } else {
             // SuperAdmin sans organisme : il doit en sélectionner un dans la liste déroulante
             setSelectedOrgId(null);
-            setOrgId(null);
             await recupererModeles();
             setAllowedModels([]);
           }
@@ -187,7 +184,6 @@ const ModelAllocationSettings: React.FC = () => {
             return;
           }
 
-          setOrgId(currentOrgId);
           setSelectedOrgId(currentOrgId);
 
           await recupererModeles();
@@ -206,7 +202,6 @@ const ModelAllocationSettings: React.FC = () => {
   const gererSelectionOrganisme = async (organisationId: string) => {
     try {
       setSelectedOrgId(organisationId);
-      setOrgId(organisationId);
       setShowOrgDropdown(false);
       setSearchQuery("");
 

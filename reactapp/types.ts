@@ -120,7 +120,6 @@ export interface UserContextType {
 export interface PromptDownloadModalProps {
   isOpen: boolean;
   onRequestClose: () => void;
-  onDownloadOnly: () => void;
 }
 
 declare module 'pdfmake/build/pdfmake' {
@@ -175,7 +174,6 @@ export interface HeadingProps {
     description: string | React.ReactNode;
     icon : LucideIcon;
     iconColor: string;
-    bgColor: string;
 }
 
 export interface FetchImagesProps {

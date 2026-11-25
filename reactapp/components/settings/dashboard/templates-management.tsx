@@ -226,13 +226,10 @@ const TemplatesManagement: React.FC = () => {
                 <SheetTitle>Créer un nouveau template</SheetTitle>
               </SheetHeader>
               <TemplateForm
-                organizations={organizations}
-                selectedOrgId={selectedOrgId}
                 availableModels={availableModels}
                 orgAllowedModels={orgAllowedModels}
                 onSubmit={gererCreationTemplate}
                 onClose={() => setIsCreateSheetOpen(false)}
-                isSuperAdmin={isSuperAdmin}
               />
             </SheetContent>
           </Sheet>
@@ -330,15 +327,12 @@ const TemplatesManagement: React.FC = () => {
                         {editingTemplate && (
                           <TemplateForm
                             template={editingTemplate}
-                            organizations={organizations}
-                            selectedOrgId={selectedOrgId}
                             availableModels={availableModels}
                             orgAllowedModels={orgAllowedModels}
                             onSubmit={(formData) =>
                               gererMiseAJourTemplate(editingTemplate._id, formData)
                             }
                             onClose={() => setEditingTemplate(null)}
-                            isSuperAdmin={isSuperAdmin}
                           />
                         )}
                       </SheetContent>
@@ -362,16 +356,13 @@ const TemplatesManagement: React.FC = () => {
 
 interface TemplateFormProps {
   template?: SessionTemplate;
-  organizations: Organization[];
-  selectedOrgId: string;
   availableModels: ModelOption[];
   orgAllowedModels: string[];
   onSubmit: (data: any) => Promise<void>;
   onClose: () => void;
-  isSuperAdmin?: boolean;
-}
+  }
 
-interface CloneTemplateFormProps {
+  interface CloneTemplateFormProps {
   template: SessionTemplate;
   userOrganismId?: string;
   isSuperAdmin?: boolean;
@@ -593,13 +584,10 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
 
 const TemplateForm: React.FC<TemplateFormProps> = ({
   template,
-  organizations,
-  selectedOrgId,
   availableModels,
   orgAllowedModels,
   onSubmit,
   onClose,
-  isSuperAdmin = false,
 }) => {
   const isEditing = !!template;
   const [name, setName] = useState(template?.name || '');

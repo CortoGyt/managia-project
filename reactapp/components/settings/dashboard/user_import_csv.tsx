@@ -355,7 +355,6 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             {showFormateurModal && selectedMissingFormateur && (
                 <CreateFormateurModal
                     email={selectedMissingFormateur.formateur_email}
-                    name={selectedMissingFormateur.formateur_email.split('@')[0]}
                     organism_id={organism_id}
                     onSuccess={() => {
                         setShowFormateurModal(false);

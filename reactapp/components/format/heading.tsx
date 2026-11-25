@@ -8,7 +8,6 @@ export const Heading = ({
  description,
  icon: Icon,
  iconColor,
- bgColor,
 }: HeadingProps) => {
     return (
             <div className={"px-4 lg:px-8 flex items-center gap-x-3 md-8"}>

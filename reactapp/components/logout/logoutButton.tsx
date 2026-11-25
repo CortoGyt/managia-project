@@ -1,20 +1,15 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FaSignOutAlt } from 'react-icons/fa';
 import PromptDownloadModal from '@/components/prompt/PromptDownloadModal';
 import { useUser } from '@/components/user/UserContext';
-import useFetchAll from '@/src/hooks/FetchAllPrompt';
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 
 const LogoutButton = () => {
   const { user, setUser } = useUser();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLogout, setIsLogout] = useState(false);
-  const [shouldFetch, setShouldFetch] = useState(false);
-  const { messages } = useFetchAll(user, shouldFetch);
   const router = useRouter();
 
   const seDeconnecter = async () => {
@@ -41,7 +36,6 @@ const LogoutButton = () => {
   const gererClicDeconnexion = () => {
     setIsLogout(true);
     setIsModalOpen(true);
-    setShouldFetch(true);
   };
 
   const gererFermetureModale = () => {
@@ -50,28 +44,6 @@ const LogoutButton = () => {
       seDeconnecter();
     }
   };
-
-  const gererTelechargementSeul = async () => {
-    const element = document.getElementById('prompts-list');
-    if (element) {
-      const canvas = await html2canvas(element);
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'cm', 'a4', true);
-      const imgProps = pdf.getImageProperties(imgData);
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save('requetes.pdf');
-    }
-    setIsModalOpen(false);
-    setShouldFetch(false); // Arrêtez le fetch après le téléchargement
-  };
-
-  useEffect(() => {
-    if (isModalOpen) {
-      setShouldFetch(true); // Déclenchez le fetch lorsque le modal est ouvert
-    }
-  }, [isModalOpen]);
 
   return (
     <>
@@ -93,7 +65,6 @@ const LogoutButton = () => {
         <PromptDownloadModal
           isOpen={isModalOpen}
           onRequestClose={gererFermetureModale}
-          onDownloadOnly={gererTelechargementSeul}
         />
       )}
     </>

@@ -7,7 +7,6 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isReady, setIsReady] = useState(false);
-  const [hasChecked, setHasChecked] = useState(false);
 
   useEffect(() => {
     // Tente de récupérer le jeton depuis searchParams (Next.js) puis window.location (navigateur)
@@ -21,10 +20,7 @@ const TokenVerifier = ({ children }: { children: React.ReactNode }) => {
 
     if (token) {
       setIsReady(true);
-      setHasChecked(true);
     } else {
-      // Marque comme vérifié pour éviter les boucles
-      setHasChecked(true);
       // Utilise un délai pour s'assurer que searchParams est prêt avant de rediriger
       const timer = setTimeout(() => {
         router.push("/sign-in");

@@ -10,8 +10,6 @@ export const DocumentationContent = () => {
 
   const { docs, error } = useFetchDocumentation(selectedCategory);
 
-  if (error) return <div>Error: {error}</div>;
-
   return (
     <div>
       <Heading
@@ -19,10 +17,11 @@ export const DocumentationContent = () => {
         description={"Voici une liste de documentations pour les technologies et outils les plus populaires."}
         icon={Files}
         iconColor={"text-pink-500"}
-        bgColor={"bg-pink-500/10"}
       />
 
       <DocumentationNavigation onCategorySelect={setSelectedCategory} />
+
+      {error && <p className="px-7 mt-5 text-red-500">{error}</p>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-5 p-7 pb-20 bg-white dark:bg-[#111827]">
         {docs.map((link) => (

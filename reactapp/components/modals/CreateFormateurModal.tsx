@@ -17,7 +17,6 @@ import { AlertCircle, X } from "lucide-react";
 
 interface CreateFormateurModalProps {
   email: string;
-  name: string;
   organism_id: string | undefined;
   onSuccess: () => void;
   onClose: () => void;
@@ -25,7 +24,6 @@ interface CreateFormateurModalProps {
 
 const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
   email,
-  name,
   organism_id,
   onSuccess,
   onClose,

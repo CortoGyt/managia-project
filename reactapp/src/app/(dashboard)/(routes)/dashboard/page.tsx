@@ -234,7 +234,7 @@ const DashboardPage = () => {
                     </Card>
                 ))}
             </div>
-            <PromptDownloadModal isOpen={modalOuvert} onRequestClose={() => setModalOuvert(false)} onDownloadOnly={() => setModalOuvert(false)} />
+            <PromptDownloadModal isOpen={modalOuvert} onRequestClose={() => setModalOuvert(false)} />
         </div>
     );
 }

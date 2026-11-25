@@ -45,7 +45,6 @@ const UsersManagementContent: React.FC = () => {
   const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOrganismes, setIsLoadingOrganismes] = useState(false);
-  const [isLoadingGroups, setIsLoadingGroups] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -109,7 +108,6 @@ const UsersManagementContent: React.FC = () => {
 
   const recupererGroupes = useCallback(async (organizeId?: string) => {
     try {
-      setIsLoadingGroups(true);
       const endpoint = organizeId
         ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all?organism_id=${organizeId}`
         : `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all`;
@@ -128,8 +126,6 @@ const UsersManagementContent: React.FC = () => {
       }
     } catch {
       setGroups([]);
-    } finally {
-      setIsLoadingGroups(false);
     }
   }, [authFetch]);
 

@@ -27,7 +27,6 @@ const ConversationPage = () => {
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [hasFetchedComparisons, setHasFetchedComparisons] = useState(false);
   const [availableModels, setAvailableModels] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
@@ -50,7 +49,6 @@ const ConversationPage = () => {
 
   useEffect(() => {
     const recupererModelesDisponibles = async () => {
-      setIsLoading(true);
       try {
         let models: any[] = [];
 
@@ -71,8 +69,6 @@ const ConversationPage = () => {
 
         setAvailableModels(models);
       } catch (err) {
-      } finally {
-        setIsLoading(false);
       }
     };
 
@@ -162,7 +158,6 @@ const ConversationPage = () => {
             }
             icon={MessageSquare}
             iconColor="text-violet-500"
-            bgColor="bg-violet-500/10"
           />
           {availableModels.length > 0 && (
             <button

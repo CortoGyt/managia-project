@@ -12,6 +12,7 @@ const useFetchDocumentation = (category: string) => {
   useEffect(() => {
     const recupererDocumentation = async () => {
       try {
+        setError(null);
         if (category === 'all_docs') {
           // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
           const result = await authFetch<DocumentationLink[]>(
@@ -37,7 +38,8 @@ const useFetchDocumentation = (category: string) => {
             throw new Error("La réponse du réseau n'est pas valide");
           }
         }
-      } catch (error) {
+      } catch {
+        setError("Impossible de charger la documentation.");
       }
     };
 

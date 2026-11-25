@@ -21,8 +21,6 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
   const [comments, setComments] = useState<CommentModelDisplay[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState<number>(1);
-  const [total, setTotal] = useState<number>(0);
   const [filter, setFilter] = useState<{ rating?: number; user_email?: string }>({});
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const authFetch = useAuthFetch();
@@ -65,7 +63,6 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
       ...filter,
       rating: e.target.value ? parseInt(e.target.value, 10) : undefined,
     });
-    setPage(1); // Revient à la première page quand le filtre change
   };
 
   const gererChangementFiltreMail = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,7 +70,6 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
       ...filter,
       user_email: e.target.value || undefined,
     });
-    setPage(1); // Revient à la première page quand le filtre change
   };
 
   const gererChangementOrdreTri = () => {

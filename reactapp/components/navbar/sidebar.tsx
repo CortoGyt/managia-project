@@ -221,7 +221,7 @@ const Sidebar = () => {
                     {aide.texte}
                 </div>
             )}
-            <PromptDownloadModal isOpen={isModalOpen} onRequestClose={gererFermetureModale} onDownloadOnly={gererFermetureModale} />
+            <PromptDownloadModal isOpen={isModalOpen} onRequestClose={gererFermetureModale} />
         </div>
     );
 };

@@ -122,7 +122,7 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
             </FormItem>
 
             <CardFooter className="flex mt-4 p-2 dark:bg-[#111827] dark:text-white ">
-              <Button className={'w-full h-full dark:bg-[#111827] dark:text-white'} type="submit">Envoyer</Button>
+              <Button className={'w-full h-full dark:bg-[#111827] dark:text-white'} type="submit" disabled={isSubmitting}>Envoyer</Button>
             </CardFooter>
           </form>
         </CardContent>

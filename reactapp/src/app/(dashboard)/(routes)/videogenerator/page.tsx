@@ -196,7 +196,6 @@ const VideoGeneratorPage = () => {
                 }
                 icon={Clapperboard}
                 iconColor={"text-orange-500"}
-                bgColor={"bg-orange-500/10"}
             />
 
             <div className="flex flex-col flex-grow p-4 border-0 lg:p-8">
