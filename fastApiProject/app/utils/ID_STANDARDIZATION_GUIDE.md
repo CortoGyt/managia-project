@@ -2,11 +2,12 @@
 
 ## Vue d’ensemble
 
-Ce projet utilise une gestion standardisée des identifiants : les ObjectId sont utilisés en base de données et les chaînes de caractères sont utilisées dans l’API afin de garantir une gestion cohérente des identifiants dans toute l’application.
+Ce projet utilise une gestion standardisée des identifiants : les ObjectId sont utilisés en base de données et les chaînes de caractères sont utilisées dans l’API, afin de garantir une gestion cohérente des identifiants dans toute l’application.
 
-* MongoDB : tous les identifiants sont stockés sous forme d’ObjectId (organism_id, user_id, group_id, _id)
-* Python/FastAPI : tout le code travaille exclusivement avec des chaînes de caractères
-* Conversion : automatique au niveau de la couche CRUD grâce à app.utils.id_utils
+* MongoDB : tous les identifiants sont stockés sous forme d’ObjectId (`organism_id`, `user_id`, `group_id`, `_id`)
+* Python/FastAPI : le code des endpoints et des services travaille avec des chaînes de caractères
+* Conversion chaîne → ObjectId : `vers_object_id`, dans `app/utils/id_utils.py`, appelée au niveau de la couche CRUD
+* Conversion ObjectId → chaîne : `_serialiser` dans la couche CRUD, `_serialiser_document` dans les services (classe `ServiceBase`)
 
 ## Principes de gestion des identifiants
 
@@ -20,45 +21,54 @@ Ce projet utilise une gestion standardisée des identifiants : les ObjectId sont
 
 ## Détails de l’implémentation
 
-### Couche de conversion des identifiants (app/utils/id_utils.py)
+### Chaîne vers ObjectId : `vers_object_id` (app/utils/id_utils.py)
 
-Cette couche fournit les utilitaires suivants afin d’assurer des conversions cohérentes :
+`vers_object_id` accepte une chaîne ou un ObjectId et renvoie toujours un ObjectId. Si la valeur n’est pas un identifiant valide, elle lève une `ValueError` : le code appelant doit l’intercepter (ou laisser la couche supérieure le faire) pour ne pas renvoyer une erreur 500.
 
 ```python
-from app.utils.id_utils import to_object_id, ensure_string_id, serialize_doc
+from app.utils.id_utils import vers_object_id
 
 # Lors d'une requête MongoDB (couche CRUD)
-org_id_obj = to_object_id(org_id_str)  # string → ObjectId
+org_id_obj = vers_object_id(org_id_str)  # string → ObjectId
 
-result = db.organisations.find_one({"_id": org_id_obj})
+result = db.organismes_db.find_one({"_id": org_id_obj})
+```
 
-# Lors du retour des données
-user_doc["id"] = ensure_string_id(user_doc.get("_id"))  # ObjectId → string
+Certaines classes CRUD ont aussi leur propre méthode d’aide (par exemple `_vers_object_id` dans `organismes_crud.py`, ou `vers_object_ids` pour une liste dans `usage_crud.py`) : pour un nouveau code, préférer la fonction commune.
+
+### ObjectId vers chaîne : deux endroits
+
+* **Couche CRUD** : la méthode `_serialiser` convertit les ObjectId du document avant de le renvoyer.
+* **Services** : `ServiceBase._serialiser_document(doc, extra_id_fields)` convertit toujours `_id`, `organism_id`, `primary_admin_id`, `session_id` et les tableaux `admin_ids` et `membres`. Les autres champs d’identifiant (par exemple `group_id`) se passent dans `extra_id_fields`. Le dictionnaire reçu est modifié sur place.
+
+```python
+# Dans un service
+utilisateur = self._serialiser_document(utilisateur, extra_id_fields=["group_id"])
 ```
 
 ### Modèle CRUD
 
-Toutes les opérations CRUD suivent ce modèle :
+Les opérations CRUD suivent ce modèle (exemple simplifié) :
 
 ```python
-def obtenir_preference(self, org_id: str) -> Optional[dict]:
+def obtenir_preference(self, org_id: str) -> dict | None:
     """Accepte un identifiant sous forme de chaîne provenant de l'API"""
     try:
-        org_id_obj = to_object_id(org_id)  # Conversion en ObjectId pour la BDD
+        org_id_obj = vers_object_id(org_id)  # Conversion en ObjectId pour la BDD
         pref = self.db.find_one({"organism_id": org_id_obj})
         return self._serialiser(pref)  # Convertit les ObjectId en chaînes
     except Exception as e:
-        logger.error(f"Error: {e}")
+        logger.error(f"Erreur : {e}")
         return None
 ```
 
 ## Modèles Pydantic
 
-Tous les modèles de réponse utilisent alias="_id" afin de convertir automatiquement les ObjectId en chaînes :
+Les modèles de réponse déclarent l’identifiant avec `alias="_id"`. L’alias fait seulement correspondre la clé `_id` du document au champ `id` du modèle : il **ne convertit pas** l’ObjectId. La conversion en chaîne doit donc avoir été faite avant (par `_serialiser` ou `_serialiser_document`), sinon la validation échoue.
 
 ```python
 class User(BaseModel):
-    id: Optional[str] = Field(default=None, alias="_id")  # ObjectId → string
+    id: str | None = Field(default=None, alias="_id")  # clé « _id » du document, déjà convertie en chaîne
     organism_id: str  # Champ sous forme de chaîne pour l'API
     created_at: datetime
 ```
@@ -102,13 +112,13 @@ response = client.post("/endpoint", headers=headers)
 
 ## Intégration avec le middleware
 
-Le PreferenceMiddleware reçoit des identifiants sous forme de chaînes depuis les headers, puis la couche CRUD gère automatiquement la conversion :
+Le `PreferenceMiddleware` reçoit des identifiants sous forme de chaînes depuis les headers, puis la couche CRUD gère la conversion :
 
 ```python
 async def dispatch(self, request: Request, call_next):
     org_id = request.headers.get("X-Organism-ID")  # String provenant du header
 
-    # La couche CRUD convertit automatiquement en ObjectId
+    # La couche CRUD convertit en ObjectId
     allowed_models = await preferences_crud.obtenir_modeles_autorises_organisme(org_id)
 
     request.state.allowed_models = allowed_models
@@ -121,9 +131,10 @@ async def dispatch(self, request: Request, call_next):
 Lors de l’ajout de nouvelles entités, suivre ce modèle :
 
 * Stocker les identifiants sous forme d’ObjectId dans MongoDB
-* Importer to_object_id et ensure_string_id dans la couche CRUD
-* Convertir les chaînes en ObjectId lors des requêtes
-* Utiliser alias="_id" dans les modèles Pydantic
+* Importer `vers_object_id` (`app.utils.id_utils`) dans la couche CRUD
+* Convertir les chaînes en ObjectId lors des requêtes, et gérer la `ValueError` d’un identifiant invalide
+* Convertir les ObjectId en chaînes avant de renvoyer un document (`_serialiser`, `_serialiser_document`)
+* Utiliser `alias="_id"` dans les modèles Pydantic pour lire la clé `_id` (la conversion en chaîne se fait avant)
 * Tester avec la création explicite d’ObjectId
 * Documenter les champs d’identifiant dans les commentaires des modèles
 
@@ -144,20 +155,25 @@ Performance : l’utilisation du type ObjectId natif de MongoDB est adaptée aux
 ### Retourner plusieurs enregistrements
 
 ```python
-def list_users(self) -> List[dict]:
-    users = list(self.db.find())
-    return [self._serialiser(u) for u in users]  # Sérialise les ObjectId
+def lister_utilisateurs(self) -> list[dict]:
+    utilisateurs = []
+    for utilisateur in self.db.find():
+        utilisateurs.append(self._serialiser(utilisateur))  # Sérialise les ObjectId
+    return utilisateurs
 ```
 
 ### Rechercher avec plusieurs identifiants
 
 ```python
-def get_users_by_ids(self, user_ids: List[str]) -> List[dict]:
-    user_id_objs = [to_object_id(uid) for uid in user_ids]
+def obtenir_utilisateurs_par_ids(self, user_ids: list[str]) -> list[dict]:
+    user_id_objs = []
+    for uid in user_ids:
+        user_id_objs.append(vers_object_id(uid))
 
-    users = list(self.db.find({"_id": {"$in": user_id_objs}}))
-
-    return [self._serialiser(u) for u in users]
+    utilisateurs = []
+    for utilisateur in self.db.find({"_id": {"$in": user_id_objs}}):
+        utilisateurs.append(self._serialiser(utilisateur))
+    return utilisateurs
 ```
 
 ### Clés de cache : utiliser des chaînes

@@ -13,7 +13,7 @@ pytest -q $(ls fastApiProject/app/tests/*/test_factures_*.py)   # un domaine : t
 pytest -q fastApiProject/app/tests/test_endpoint/test_auth_endpoints.py -v   # un seul fichier
 ```
 
-Dans le conteneur : `docker compose -f docker-compose.local.yml exec fastapi python -m pytest /fastApiProject/app/tests/<chemin> -v` (voir `testcommand.md`).
+Dans le conteneur : `docker compose -f docker-compose.local.yml exec fastapi python -m pytest /fastApiProject/app/tests/<chemin> -v`.
 
 ## Attention : la suite efface la base de test
 
