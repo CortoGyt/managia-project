@@ -71,12 +71,12 @@ Lorsque detect-secrets signale une chaîne de caractères :
    ```bash
    detect-secrets scan --update .secrets.baseline --all-files
    ```
-3. **Committer la mise à jour de la baseline** avec le message :
+3. **Committer la mise à jour de la baseline** avec un message d'une ligne, en français :
    ```
-   [security] update baseline: false positive in {file}
-   reason: {why it's not a secret, e.g., "test mock JWT value, not a real token"}
-   ref: {ticket number if exists}
+   Met à jour la baseline des secrets : faux positif dans {fichier}
    ```
+   La raison (par exemple « valeur de JWT de test, pas un vrai jeton ») et le numéro de ticket éventuel vont dans la
+   description de la PR.
 4. **Pousser vers la PR** avec une explication dans la description. Exiger une revue et une approbation avant la fusion.
 
 ### Phase 3 : Intégration dans la CI (déjà en place)
@@ -92,8 +92,9 @@ Les deux étapes suivantes existent déjà dans **`.github/workflows/ci.yml`** (
 ### Phase 4 : Politique de baseline
 Cette politique est déjà décrite dans `CONTRIBUTING.md` :
 - Les modifications de la baseline nécessitent une PR et une approbation (pas de push direct).
-- Petites modifications de la baseline uniquement ; inclure la justification dans le message de commit.
-- Ne jamais utiliser `detect-secrets scan --all-files > .secrets.baseline` (cela écrase le fichier sans raison).
+- Petites modifications de la baseline uniquement ; inclure la justification dans la description de la PR.
+- Ne pas régénérer la baseline depuis zéro (`detect-secrets scan --all-files > .secrets.baseline`) sans raison : cela
+  l'écrase. Préférer `--update`. La régénération complète est un dernier recours, à faire relire.
 - En cas de renouvellement d'un secret : mettre à jour la baseline et référencer le ticket dans la PR.
 
 ### Phase 5 : Maintenance (mensuelle)
@@ -107,11 +108,11 @@ Dépannage
 | Problème | Solution |
 |---------|----------|
 | ruff passe en local mais échoue en CI sur `EXE001` ou `EXE002` | Sous WSL, ruff ne contrôle pas les droits d'exécution des fichiers. Un fichier sans `#!` ne doit pas être exécutable (`git update-index --chmod=-x <fichier>`) ; un script avec `#!` doit l'être (`--chmod=+x`). |
-| Le hook local passe, la CI échoue | Incompatibilité de version Python (3.10 vs 3.11). Utiliser 3.11 dans le venv ou mettre la CI à jour vers 3.10. |
-| detect-secrets signale `error: reading baseline` | Supprimer `.secrets.baseline`, le régénérer avec `detect-secrets scan > .secrets.baseline`, puis refaire la baseline. |
+| Le hook local passe, la CI échoue | Incompatibilité de version Python (3.10 vs 3.11). Utiliser 3.11 dans le venv : la CI et la production sont en 3.11. |
+| detect-secrets signale `error: reading baseline` | Dernier recours : supprimer `.secrets.baseline`, le régénérer avec `detect-secrets scan > .secrets.baseline`, puis refaire la baseline et la faire relire. |
 | Hook trop lent en CI | Ajouter un cache pour pip/pre-commit, ou exécuter uniquement sur les PR (pas à chaque commit). |
 | Un faux positif apparaît 10 fois | Vérifier si la génération de la baseline est défaillante ; la régénérer. |
-| Conflits de fusion dans `.secrets.baseline` | Ne pas éditer manuellement. Régénérer la baseline sur main, puis refaire la baseline de la branche de fonctionnalité. |
+| Conflits de fusion dans `.secrets.baseline` | Ne pas éditer manuellement. Régénérer la baseline sur `dev`, puis refaire la baseline de la branche de fonctionnalité. |
 
 Notes de sécurité
 -----------------
@@ -139,7 +140,7 @@ detect-secrets scan --update .secrets.baseline --all-files
 # Afficher la configuration de la baseline
 cat .secrets.baseline | head -100
 
-# Régénérer la baseline depuis zéro (attention !)
+# Régénérer la baseline depuis zéro (dernier recours, à faire relire !)
 detect-secrets scan --all-files > .secrets.baseline
 ```
 
@@ -169,3 +170,4 @@ Journal des modifications
   - Ajout d'une matrice de dépannage
   - Signalement de l'étape CI manquante (pre-commit pas encore imposé dans les workflows)
 - 2026-11-03 : traduction en français ; état de la CI mis à jour (l'étape pre-commit existe déjà) ; renvoi vers un fichier inexistant retiré
+- 2026-11-25 : message de commit de la baseline aligné sur `CONTRIBUTING.md` (une ligne, en français) ; branche `dev` à la place de `main` ; régénération complète de la baseline présentée comme un dernier recours ; conseil de passer la CI en 3.10 retiré

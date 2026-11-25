@@ -53,8 +53,13 @@ nslookup app.yourdomain.com
 
 ## Étape 3 : Mettre à jour la configuration de l'application
 
-Trois endroits portent encore l'adresse IP : le `.env` du serveur, le déploiement automatique (qui réécrit
-`ALLOWED_ORIGINS` à chaque déploiement) et l'URL de l'API compilée dans le front.
+L'adresse IP est écrite en dur à plusieurs endroits : le `.env` du serveur, le déploiement automatique (qui réécrit
+`APP_ENV`, `HTTPS_ENABLED` et `ALLOWED_ORIGINS` à chaque déploiement), l'URL de l'API compilée dans le front, un
+script de contrôle, une valeur par défaut du code et un script d'aide. Cette commande les retrouve tous :
+
+```bash
+git grep -n "16.192.3.43" -- . ':!*.md'
+```
 
 ### 3a. Se connecter en SSH à EC2 et modifier le fichier .env
 
@@ -63,36 +68,37 @@ ssh -i ~/.ssh/managia-ec2.pem ubuntu@16.192.3.43
 
 cd ~/managia-project
 
-# Modifier .env avec votre domaine
+# Ajouter FRONTEND_BASE_URL dans le .env de l'API
 nano fastApiProject/.env
 ```
 
 ```ini
-# Modifier DE :
-FRONTEND_BASE_URL=http://16.192.3.43
-
-# Modifier VERS :
+# À AJOUTER (la variable n'existe pas aujourd'hui : sans elle, l'application utilise l'adresse IP par défaut) :
 FRONTEND_BASE_URL=https://app.yourdomain.com
 ```
 
-`APP_ENV` reste `prod`. `HTTPS_ENABLED` reste vide : il vaut `true` quand `APP_ENV=prod`, et le cookie de connexion
-n'est alors envoyé qu'en HTTPS. Ne modifiez pas `ALLOWED_ORIGINS` dans ce fichier : le déploiement le réécrit
-(voir 3b).
+Ne modifiez ni `APP_ENV`, ni `HTTPS_ENABLED`, ni `ALLOWED_ORIGINS` dans ce fichier : le déploiement les supprime et
+les réécrit à chaque fois (voir 3b). L'autre fichier `~/managia-project/.env` (à la racine) ne contient que les
+variables lues par `docker-compose.yml` : il n'est pas concerné.
 
 ### 3b. Modifier le déploiement automatique
 
-À chaque déploiement, `.github/workflows/deployment_prod.yml` supprime puis réécrit `ALLOWED_ORIGINS` dans le
-`.env` du serveur. Dans le dépôt, remplacez la valeur de la ligne `printf` :
+À chaque déploiement, `.github/workflows/deployment_prod.yml` supprime puis réécrit `APP_ENV`, `HTTPS_ENABLED` et
+`ALLOWED_ORIGINS` dans `fastApiProject/.env` du serveur. Dans le dépôt, remplacez la ligne `printf` (et le
+commentaire qui explique `HTTPS_ENABLED=false`, quelques lignes plus haut) :
 
 ```
 # Modifier DE :
-ALLOWED_ORIGINS=http://16.192.3.43
+printf 'APP_ENV=prod\nHTTPS_ENABLED=false\nALLOWED_ORIGINS=http://16.192.3.43\n'
 
 # Modifier VERS :
-ALLOWED_ORIGINS=https://app.yourdomain.com,https://www.app.yourdomain.com
+printf 'APP_ENV=prod\nHTTPS_ENABLED=true\nALLOWED_ORIGINS=https://app.yourdomain.com,https://www.app.yourdomain.com\n'
 ```
 
-Sans cette modification, l'API refuse les requêtes du site (CORS) après le prochain déploiement.
+- Sans la modification d'`ALLOWED_ORIGINS`, l'API refuse les requêtes du site (CORS) après le prochain déploiement.
+- Sans `HTTPS_ENABLED=true`, le cookie de connexion n'est pas marqué `Secure` : il pourrait être envoyé en clair.
+- Inversement, avec `HTTPS_ENABLED=true`, le cookie n'est envoyé qu'en HTTPS : le certificat et la configuration
+  nginx (étapes 4 à 6) doivent donc être en place **avant** ce déploiement, sinon plus personne ne peut se connecter.
 
 ### 3c. Modifier l'URL de l'API du front
 
@@ -105,6 +111,13 @@ args:
 
 Cette valeur est compilée dans l'image du front : elle ne prend effet qu'après un nouveau build, que le
 déploiement automatique effectue.
+
+### 3d. Mettre à jour le script de contrôle, la valeur par défaut et le script d'aide
+
+- `fastApiProject/scripts/prod-safety-check.sh` (ligne 67) : le `grep -q "NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api"`
+  doit chercher la nouvelle URL, sinon le contrôle échoue.
+- `fastApiProject/app/services/user_service.py` (ligne 65) : valeur par défaut de `FRONTEND_BASE_URL`.
+- `fastApiProject/scripts/generate_signup_link.py` (lignes 103, 156, 165 et 167) : adresses de repli.
 
 ---
 
@@ -163,14 +176,20 @@ Le fichier `nginx/conf.d/default.conf` est versionné et déployé par `git pull
 le serveur (le déploiement s'arrête si le serveur contient des modifications locales). Il se termine par un bloc SSL
 commenté, à remplacer.
 
-Conservez les trois `upstream` en haut du fichier et le bloc `listen 8080` (Uptime Kuma). Remplacez le bloc
-`server { listen 80; ... }` qui sert le site par ces deux blocs, et supprimez le bloc SSL commenté en bas du fichier :
+Conservez les trois `upstream` en haut du fichier et le bloc `listen 8080` (Uptime Kuma, accessible par tunnel SSH :
+il n'a pas besoin de changer). Remplacez le bloc `server { listen 80; ... }` qui sert le site par ces deux blocs, et
+supprimez le bloc SSL commenté en bas du fichier.
+
+Le bloc HTTPS reprend à l'identique les en-têtes de sécurité et la CSP du bloc actuel du port 80 : si vous modifiez
+ces lignes un jour, modifiez-les à cet endroit.
 
 ```nginx
 # HTTP : redirection vers HTTPS
 server {
     listen 80;
     server_name app.yourdomain.com www.app.yourdomain.com;
+
+    server_tokens off;
 
     return 301 https://$host$request_uri;
 }
@@ -180,6 +199,18 @@ server {
     listen 443 ssl;
     http2 on;
     server_name app.yourdomain.com www.app.yourdomain.com;
+
+    # Masque la version de nginx dans les réponses et les pages d'erreur
+    server_tokens off;
+
+    # En-têtes de sécurité, envoyés aussi sur les réponses d'erreur
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # CSP bloquante : le navigateur refuse ce que la règle n'autorise pas.
+    # 'unsafe-inline' : Next.js injecte des scripts de démarrage en ligne.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" always;
+    # Une fois le HTTPS validé, envisager d'ajouter Strict-Transport-Security (HSTS).
 
     client_max_body_size 50M;
     proxy_read_timeout 120s;
@@ -235,6 +266,9 @@ sait pas suivre. C'est pourquoi les fichiers sont copiés dans `./certificates` 
 
 ## Étape 7 : Redémarrer les conteneurs
 
+Avant de pousser, vérifiez que les certificats existent sur le serveur (`ls ~/managia-project/certificates/`) :
+sans eux, nginx ne démarre pas avec le bloc HTTPS et le site est coupé.
+
 Le plus simple est de pousser les modifications des étapes 3, 5 et 6 sur la branche `prod` : le déploiement
 automatique reconstruit et recrée les conteneurs. Pour appliquer à la main :
 
@@ -257,6 +291,10 @@ docker logs nginx | tail -10
 # Tester HTTPS
 curl -I https://app.yourdomain.com/api/health
 # Doit renvoyer : HTTP/2 200
+
+# Vérifier que les en-têtes de sécurité sont bien présents en HTTPS
+curl -sI https://app.yourdomain.com/ | grep -i -E "x-frame-options|x-content-type-options|referrer-policy|content-security-policy"
+# Doit afficher les quatre en-têtes
 ```
 
 ---
@@ -380,13 +418,16 @@ dig app.yourdomain.com
 - [ ] Enregistrement DNS A pointant vers 16.192.3.43
 - [ ] DNS propagé (vérifié avec `nslookup`)
 - [ ] Certificat SSL obtenu (Let's Encrypt ou acheté) et copié dans `~/managia-project/certificates/`
-- [ ] `FRONTEND_BASE_URL` du `.env` du serveur mis à jour avec l'URL HTTPS
-- [ ] `ALLOWED_ORIGINS` mis à jour dans `.github/workflows/deployment_prod.yml`
+- [ ] `FRONTEND_BASE_URL` ajouté dans `fastApiProject/.env` du serveur, avec l'URL HTTPS
+- [ ] `ALLOWED_ORIGINS` **et** `HTTPS_ENABLED=true` mis à jour dans `.github/workflows/deployment_prod.yml`
 - [ ] `NEXT_PUBLIC_API_BASE_URL` mis à jour dans `docker-compose.yml` (service `reactapp`)
-- [ ] `nginx/conf.d/default.conf` mis à jour (redirection HTTP, serveur HTTPS) dans le dépôt
+- [ ] `fastApiProject/scripts/prod-safety-check.sh`, `user_service.py` et `generate_signup_link.py` mis à jour
+- [ ] `nginx/conf.d/default.conf` mis à jour (redirection HTTP, serveur HTTPS avec les en-têtes de sécurité et la CSP) dans le dépôt
 - [ ] Volume `./certificates` monté dans `docker-compose.yml`
 - [ ] Modifications poussées sur `prod` et déploiement réussi (conteneurs recréés)
 - [ ] HTTPS fonctionnel : `curl https://app.yourdomain.com/api/health`
+- [ ] Les quatre en-têtes de sécurité présents en HTTPS
+- [ ] Connexion testée avec les quatre rôles (le cookie est maintenant `Secure`)
 - [ ] Renouvellement automatique vérifié (`sudo certbot renew --dry-run`)
 - [ ] `.env` local rétabli avec les URL localhost
 
@@ -426,4 +467,4 @@ docker compose restart nginx
 ---
 
 **Statut** : Prêt à être déployé avec domaine et SSL dès que disponible
-**Dernière mise à jour** : 3 novembre 2026
+**Dernière mise à jour** : 25 novembre 2026
