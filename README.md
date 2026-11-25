@@ -36,6 +36,7 @@ Le front et l'API partagent la même origine grâce à nginx. Les services sont 
 | `nginx/` | Configuration du serveur web et des en-têtes de sécurité. |
 | `md_ressources/` | Guides d'exploitation et de développement. |
 | `.github/workflows/` | CI (`ci.yml`) et déploiement en production (`deployment_prod.yml`). |
+| Racine | `docker-compose.yml` (production), `docker-compose.local.yml` et `docker-compose.dev.yml` (développement), `.pre-commit-config.yaml` et `.secrets.baseline` (contrôles avant commit). |
 
 ### Technologies
 
@@ -55,21 +56,20 @@ cp fastApiProject/.env.example fastApiProject/.env
 # 2. Démarrer l'application
 docker compose -f docker-compose.local.yml up -d
 
-# 3. Démarrer l'application avec un "hot reload".
+# 3. Ou, à la place de l'étape 2 : démarrer avec le rechargement à chaud du front (hot reload)
 docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d
-
 ```
 
 - Le fichier `.env` n'est jamais versionné. Le modèle `.env.example` décrit chaque variable.
-- Tant que `MAIL_ENABLED` n'est pas à `true`, aucun mail n'est envoyé : les mails sont écrits dans `logs/mail_dry_run` et l'API renvoie à l'administrateur le lien d'activation à transmettre.
-- Pour travailler sur le front avec rechargement automatique, ajouter `-f docker-compose.dev.yml` à la commande.
+- Tant que `MAIL_ENABLED` n'est pas à `true`, aucun mail n'est envoyé : les mails sont écrits dans le dossier `logs/mail_dry_run` de l'API (variable `MAIL_DRYRUN_DIR`) et l'API renvoie à l'administrateur le lien d'activation à transmettre.
+- Une fois démarré, le site est sur http://localhost:3000 et l'API répond sur http://localhost:8002/api/health.
 - Les services, les ports, le dépannage et la liste complète des variables sont dans [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md).
 
 ## Tests et qualité
 
 - **API** : `pytest fastApiProject/app/tests/ -q`. Attention, la suite efface la base de test ; lire d'abord le [README des tests](./fastApiProject/app/tests/README.md) et la section Redis du guide de test local.
 - **Contrôles avant commit** : `pre-commit run --all-files` (ruff, détection de secrets, fins de ligne). Voir [PRECOMMIT-SECRETS-README.md](./md_ressources/PRECOMMIT-SECRETS-README.md).
-- **Front** (depuis `reactapp/`) : `npx tsc --noEmit`, `npx eslint .` et `npm run build`. Le front n'a pas encore de tests automatisés.
+- **Front** (depuis `reactapp/`) : `npx tsc --noEmit`, `npm run lint` et `npm run build`. Le front n'a pas encore de tests automatisés.
 - **Intégration continue** : `.github/workflows/ci.yml` lance les contrôles pre-commit et la suite de tests à chaque push.
 
 ## Déploiement
@@ -80,13 +80,15 @@ Deux branches : `dev` (travail courant) et `prod` (production). Le déploiement 
 git push origin dev:prod
 ```
 
-Le workflow `deployment_prod.yml` redéploie alors les conteneurs sur le serveur EC2. Les vérifications après déploiement, les sauvegardes et le dépannage sont dans [MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md).
+Le workflow `deployment_prod.yml` redéploie alors les conteneurs sur le serveur EC2. Sur le serveur, lancer `docker builder prune -f` avant et après chaque déploiement (le déploiement exige 5 Go libres). Les vérifications après déploiement, les sauvegardes et le dépannage sont dans [MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md).
 
 ## Conventions de code
 
 - **Noms en français** : fonctions en `snake_case` sans accents côté Python, en `camelCase` sans accents côté front, avec un verbe à l'infinitif en tête (`obtenir_`, `creer_`, `mettre_a_jour_`, `supprimer_`, `verifier_`) ; booléens en `est_` ou `a_`. Mots gardés tels quels : `template`, `token`, `session`, `audit`, `csv`, `pdf`.
 - **Exceptions à cette règle** : méthodes spéciales (`__init__`…), fonctions de test (`test_…`), hooks (`use…`), composants React, noms imposés par une bibliothèque, noms de collections et de champs MongoDB, variables d'environnement et **URL des routes de l'API, qui restent en anglais** (c'est le contrat entre le front, l'API et nginx).
 - **Interface et journaux** : tout est en français, avec vouvoiement.
+- **Style Python** : boucles `for` explicites plutôt que listes en compréhension ; imports toujours en haut du fichier.
+- **Commits** : un message d'une ligne, claire, en français, sans préfixe générique (voir [CONTRIBUTING.md](./md_ressources/CONTRIBUTING.md)).
 
 ## Documentation
 
@@ -105,5 +107,6 @@ L'index complet est dans [md_ressources/README.md](./md_ressources/README.md).
 
 - Le site est servi en HTTP : le certificat et le nom de domaine ne sont pas encore en place (voir DOMAIN-SSL-SETUP.md). L'adresse du serveur apparaît en dur à six endroits, à changer ensemble le jour du nom de domaine.
 - Le disque du serveur est petit : nettoyer le cache de build Docker avant et après chaque déploiement.
+- Les sauvegardes de MongoDB (script `fastApiProject/scripts/mongo-backup.sh`, tous les jours à 2 h, 14 jours conservés) restent sur le disque du serveur et aucune alerte ne prévient d'un échec.
 - Le front n'a aucun test automatisé : seuls `tsc`, `eslint`, le build et un parcours manuel le contrôlent.
 - La bibliothèque `react-query` est en version 3 ; une migration vers `@tanstack/react-query` reste à décider.
