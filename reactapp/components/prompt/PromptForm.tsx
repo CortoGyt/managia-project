@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
@@ -50,7 +51,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
     setBudgetWarning(null);
     try {
       if (!selectedModel) {
-        alert('Veuillez sélectionner un modèle avant de générer.');
+        toast.error('Veuillez sélectionner un modèle avant de générer.');
         return;
       }
 

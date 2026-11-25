@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
@@ -75,7 +76,8 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
           setAvailableModels(sessionModels.text || []);
         }
       } catch (err) {
-        // Erreur lors du chargement des modèles
+        console.error('Échec du chargement des modèles IA :', err);
+        toast.error('Impossible de charger la liste des modèles IA.');
       }
     };
     chargerModeles();
@@ -86,7 +88,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
     setBudgetWarning(null);
     try {
       if (!model1 || !model2) {
-        alert('Veuillez sélectionner deux modèles IA avant de comparer.');
+        toast.error('Veuillez sélectionner deux modèles IA avant de comparer.');
         return;
       }
 

@@ -6,6 +6,7 @@ import { UserProvider } from '@/components/user/UserContext';
 import { AvailableModelsProvider } from '@/components/providers/AvailableModelsContext';
 import { LayoutProps } from '@/types';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { Toaster } from '@/components/ui/sonner';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps) {
               </AvailableModelsProvider>
             </UserProvider>
           </QueryProvider>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>
