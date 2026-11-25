@@ -56,7 +56,7 @@ cp fastApiProject/.env.example fastApiProject/.env
 docker compose -f docker-compose.local.yml up -d
 
 # 3. Démarrer l'application avec un "hot reload".
-docker compose -f docker-compose.local.yml up -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d
 
 ```
 
