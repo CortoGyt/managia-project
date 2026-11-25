@@ -46,15 +46,6 @@ class VideoService(ServiceBase):
 			logger.warning(f"tiktoken échoue: {type(e).__name__} - {e}. Retour au comptage des mots.")
 			return len(text.split())
 
-	@staticmethod
-	def est_video_valide(created_at: datetime) -> bool:
-		now = datetime.now(timezone.utc)
-		if isinstance(created_at, str):
-			created_at = datetime.fromisoformat(created_at)
-		if created_at.tzinfo is None:
-			created_at = created_at.replace(tzinfo=timezone.utc)
-		return (now - created_at) <= timedelta(hours=1)
-
 	async def creer_video_en_attente(self, model_instance, prompt: str, user_email: str, organism_id: str | None = None) -> dict[str, Any]:
 		eden_res = await self.edenai_client.appeler_modele_via_fabrique(model_instance, prompt)
 		public_id = eden_res.get("public_id")

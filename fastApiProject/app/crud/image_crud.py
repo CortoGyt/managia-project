@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.core.logger import get_logger
@@ -15,15 +14,6 @@ class ImageCRUD(BaseCRUD):
     def __init__(self):
         super().__init__()
         self.db = self.mongo_access.image_collection
-
-    @staticmethod
-    def est_image_valide(created_at: datetime) -> bool:
-        now = datetime.now(timezone.utc)
-        if isinstance(created_at, str):
-            created_at = datetime.fromisoformat(created_at)
-        if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=timezone.utc)
-        return (now - created_at) <= timedelta(hours=1)
 
     def inserer_document_image(self, image_document: dict):
         res = self.db.insert_one(image_document)
