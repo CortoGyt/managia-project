@@ -87,8 +87,6 @@ Le workflow `deployment_prod.yml` redéploie alors les conteneurs sur le serveur
 - **Noms en français** : fonctions en `snake_case` sans accents côté Python, en `camelCase` sans accents côté front, avec un verbe à l'infinitif en tête (`obtenir_`, `creer_`, `mettre_a_jour_`, `supprimer_`, `verifier_`) ; booléens en `est_` ou `a_`. Mots gardés tels quels : `template`, `token`, `session`, `audit`, `csv`, `pdf`.
 - **Exceptions à cette règle** : méthodes spéciales (`__init__`…), fonctions de test (`test_…`), hooks (`use…`), composants React, noms imposés par une bibliothèque, noms de collections et de champs MongoDB, variables d'environnement et **URL des routes de l'API, qui restent en anglais** (c'est le contrat entre le front, l'API et nginx).
 - **Interface et journaux** : tout est en français, avec vouvoiement.
-- **Python** : pas de compréhensions de liste, des boucles `for` explicites ; imports toujours en tête de fichier.
-- **Commits** : une seule phrase qui décrit directement ce qui a été fait, sans préfixe du type « Fix: ».
 
 ## Documentation
 
