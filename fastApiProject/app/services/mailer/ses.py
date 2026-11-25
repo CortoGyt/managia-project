@@ -20,7 +20,7 @@ class SESMailer:
         self.source = source or os.getenv("SES_FROM_EMAIL") or f"no-reply@{os.getenv('MAIL_HOST_IP','127.0.0.1')}"
         self.client = boto3.client("ses", region_name=self.region)
 
-    def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None, timeout: int = 10) -> dict[str, Any]:
+    def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None) -> dict[str, Any]:
         source = from_addr or self.source
         try:
             resp = self.client.send_email(

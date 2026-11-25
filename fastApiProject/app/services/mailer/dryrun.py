@@ -28,7 +28,7 @@ class DryRunMailer:
         self.default_from = default_from or os.getenv("MAILGUN_FROM", os.getenv("RESEND_FROM", "no-reply@example.local"))
         os.makedirs(self.OUT_DIR, exist_ok=True)
 
-    def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None, timeout: int = 10) -> dict[str, Any]:
+    def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None) -> dict[str, Any]:
         meta = {
             "id": str(uuid.uuid4()),
             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
