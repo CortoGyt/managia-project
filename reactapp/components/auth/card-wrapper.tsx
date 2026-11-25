@@ -1,16 +1,15 @@
 "use client"
 
 import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardFooter,
-  } from "@/components/ui/Card";
+Card,
+CardContent,
+CardHeader,
+CardFooter,
+} from "@/components/ui/Card";
 import AuthHeader from "./auth-header";
 import BackButton from "./back-button";
-import React from "react";
 import Image from "next/image";
-import {CardWrapperProps} from "@/types";
+import { CardWrapperProps } from "@/types";
 
 
 const CardWrapper = ({label, title, backButtonHref, backButtonLabel, children}: CardWrapperProps) => {

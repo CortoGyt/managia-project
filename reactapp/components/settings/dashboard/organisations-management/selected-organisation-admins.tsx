@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { Card } from "@/components/ui/Card";

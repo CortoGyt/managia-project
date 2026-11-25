@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Loader2, AlertCircle, CheckCircle2, Zap } from 'lucide-react';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 import { useUser } from '@/components/user/UserContext';

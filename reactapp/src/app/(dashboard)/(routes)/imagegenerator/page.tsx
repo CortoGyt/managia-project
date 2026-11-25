@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import avecAuthentification from "@/src/hocs/withauth";
 import Navbar from "@/components/navbar/navbar";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
@@ -16,11 +16,11 @@ import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import FetchImages from "@/components/image/fetchimages";
 import { Card } from "@/components/ui/Card";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
 
 const ImageGeneratorPage = () => {

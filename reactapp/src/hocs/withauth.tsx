@@ -1,5 +1,5 @@
 import { useRouter } from 'next/navigation';
-import React, { useEffect, ComponentType } from 'react';
+import { useEffect, ComponentType } from 'react';
 import { WithAuthProps } from '@/types';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 

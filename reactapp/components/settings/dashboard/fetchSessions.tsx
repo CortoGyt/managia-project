@@ -5,7 +5,7 @@ import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Button } from "@/components/ui/button";
-import { Send, UserCog } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { formaterDateHeure, estSessionReellementTerminee } from "@/lib/utils";

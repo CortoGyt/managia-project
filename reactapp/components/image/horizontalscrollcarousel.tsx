@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useMotionValue } from "framer-motion";
 import { Card as ShadCard } from "@/components/ui/Card"; // Import du composant Card de ShadCN
 import { CardType } from "@/types"; // Import du type CardType

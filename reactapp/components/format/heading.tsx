@@ -1,7 +1,4 @@
-import {LucideIcon} from "lucide-react";
-import {cn} from "@/lib/utils";
-import React from "react";
-import {Icon} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { HeadingProps } from "@/types";
 
 

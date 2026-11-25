@@ -1,25 +1,25 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
-import { Zap, Coins, LayoutList, History, BarChart3, MessageSquare, Users, Building2, Users2 } from "lucide-react";
+import { Zap, History, BarChart3, MessageSquare, Users, Building2, Users2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import { libelleTypeModele } from "@/lib/modeles";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
+Table,
+TableBody,
+TableCell,
+TableHead,
+TableHeader,
+TableRow,
 } from "@/components/ui/table";
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
 
 interface FilterState {

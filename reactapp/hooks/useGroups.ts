@@ -2,7 +2,6 @@
 
 import { useQuery, useMutation, useQueryClient } from 'react-query';
 import { groupService } from '@/services/groupService';
-import { Group } from '@/types/group';
 
 /**
  * useGroups - Récupère et gère la liste des groupes

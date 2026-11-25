@@ -1,5 +1,4 @@
-import React from "react";
-import {Avatar, AvatarImage} from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 
 export const BotAvatar = () => {
   return (

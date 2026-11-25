@@ -7,7 +7,7 @@
 
 'use client';
 
-import React, { ReactNode } from 'react';
+import { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from 'react-query';
 
 // Instance QueryClient partagée avec la configuration par défaut

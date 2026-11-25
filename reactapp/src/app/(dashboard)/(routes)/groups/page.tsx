@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import avecAuthentification from '@/src/hocs/withauth';
 import Navbar from '@/components/navbar/navbar';

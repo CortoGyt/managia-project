@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useUser } from '@/components/user/UserContext';
 import NoticeUserForm from '@/components/settings/dashboard/notice-user-form';
 import FetchComments from "@/components/settings/dashboard/fetchComment";

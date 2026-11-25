@@ -2,12 +2,10 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
-import Image from "next/image";
 import { Empty } from "@/components/format/empty";
 import { ImageResponse } from "@/types";
 import { FetchImagesProps } from "@/types";
 import ImageDownloader from "@/components/image/imagedownloader";
-import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
