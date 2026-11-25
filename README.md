@@ -31,7 +31,7 @@ Le front et l'API partagent la même origine grâce à nginx. Les services sont 
 
 | Dossier | Contenu |
 |---|---|
-| `fastApiProject/` | L'API : `main.py`, `app/` (`api`, `auth`, `connector`, `core`, `crud`, `factory`, `models`, `services`, `utils`, `utilitaires`, `tests`), `scripts/`. Voir son [README](./fastApiProject/README.md). |
+| `fastApiProject/` | L'API : `main.py`, `app/` (`api`, `auth`, `connector`, `core`, `crud`, `factory`, `models`, `services`, `utils`, `tests`), `scripts/`. Voir son [README](./fastApiProject/README.md). |
 | `reactapp/` | Le front Next.js : `src/app` (pages), `components`, `hooks`, `lib`, `services`, `schema`, `types`. Voir son [README](./reactapp/README.md). |
 | `nginx/` | Configuration du serveur web et des en-têtes de sécurité. |
 | `md_ressources/` | Guides d'exploitation et de développement. |

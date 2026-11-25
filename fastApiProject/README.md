@@ -27,7 +27,7 @@ Les données qui entrent et sortent sont décrites par des modèles **Pydantic**
 | `models/` | Modèles Pydantic des données échangées et stockées. |
 | `services/` | Logique métier : sessions, groupes, utilisateurs, import CSV, budget, consommation, facturation, génération d'images, de vidéos et de textes… |
 | `factory/` | Fabrication des appels aux modèles d'IA (une description par type de modèle). |
-| `utils/` et `utilitaires/` | Outils : dates, identifiants MongoDB, monnaie, calcul des factures ; `utilitaires/` ne contient que la génération de PDF (`utf8_fpdf.py`). |
+| `utils/` | Outils : dates, identifiants MongoDB, monnaie, calcul des factures, génération de PDF (`utf8_fpdf.py`). |
 | `tests/` | Les tests (voir [leur README](app/tests/README.md)). |
 
 Le dossier `scripts/` contient des scripts ponctuels (rattrapage de données, données fictives pour la facturation). Lire l'en-tête de chaque script avant de l'exécuter : certains modifient la base.

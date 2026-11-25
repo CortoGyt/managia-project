@@ -3,8 +3,8 @@ import tempfile
 import uuid
 from datetime import datetime
 
-from app.utilitaires.utf8_fpdf import FPDF_UTF8
 from app.utils.timezone_utils import PARIS_TZ
+from app.utils.utf8_fpdf import FPDF_UTF8
 
 
 class PdfService:
