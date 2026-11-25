@@ -40,7 +40,7 @@ Le plus simple est de lancer toute l'application avec Docker (voir le [README ra
 docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d --build -V reactapp
 ```
 
-Hors Docker, depuis `reactapp/` : `npm install`, puis `npm run dev`. L'adresse de l'API se règle avec la variable `NEXT_PUBLIC_API_BASE_URL` (voir le service `reactapp` de `docker-compose.local.yml` pour la valeur utilisée en local).
+Hors Docker, depuis `reactapp/` : `npm install`, puis `npm run dev`. L'adresse de l'API se règle avec la variable `NEXT_PUBLIC_API_BASE_URL` (en local : `http://localhost:8002/api`, comme dans `docker-compose.local.yml`).
 
 ## Commandes
 

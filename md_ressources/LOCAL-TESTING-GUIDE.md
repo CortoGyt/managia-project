@@ -18,37 +18,51 @@ cd ~/AI-Education-Suite
 cp fastApiProject/.env.example fastApiProject/.env
 
 # Démarrer tous les services
-docker-compose -f docker-compose.local.yml up -d
+docker compose -f docker-compose.local.yml up -d
 
 # Vérifier le statut
 docker ps
 ```
 
+Pour travailler avec le rechargement à chaud du front, ajouter le second fichier :
+
+```bash
+docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d
+```
+
 ### Services disponibles
 
-| Service        | Port hôte | Port conteneur | Notes                              |
-|----------------|-----------|-----------------|-------------------------------------|
-| React Frontend | 3000      | 3000            |                                      |
-| FastAPI Backend| 8002      | 8000            | root_path=`/api`                    |
-| MongoDB        | 27017     | 27017           | Replica set initialisé via `fastApiProject/scripts/init-mongodb-replica.sh` (transactions activées) |
-| Redis          | 6379      | 6379            | Cache/session store                 |
+| Service (compose) | Conteneur  | Port hôte | Port conteneur | Notes                                                                                                   |
+|-------------------|------------|-----------|----------------|---------------------------------------------------------------------------------------------------------|
+| `reactapp`        | `react`    | 3000      | 3000           | Front Next.js                                                                                           |
+| `fastapi`         | `api`      | 8002      | 8000           | `root_path="/api"`                                                                                      |
+| `mongodb`         | `mongodb`  | 27017     | 27017          | Replica set (transactions activées)                                                                     |
+| `mongo-init`      | `mongo-init` | -       | -              | Initialise le replica set au démarrage via `fastApiProject/scripts/init-mongodb-replica.sh`, puis s'arrête |
+| `redis`           | `redis`    | 6379      | 6379           | Cache et sessions                                                                                       |
 
-Toutes les routes API sont servies sous le préfixe `/api` (`root_path="/api"` dans `main.py`).
+Il n'y a pas de nginx en local : le front appelle l'API directement sur `http://localhost:8002/api` (variable `NEXT_PUBLIC_API_BASE_URL` de `docker-compose.local.yml`). En production, nginx ajoute le préfixe `/api` devant l'API.
 
 ### Health check
 
 ```bash
-curl http://localhost:8002/api/
-# {"message": "Welcome to Manag'IA API service", "status": "operational"}
+curl http://localhost:8002/api/health
+# {"status": "healthy", ...}
 ```
 
-Il n'y a pas d'endpoint `/api/health` dédié : le `GET /` racine sert de health check.
+`GET /health` interroge MongoDB et renvoie `"status": "healthy"` ; si MongoDB ne répond pas, il renvoie un code 503 avec `"status": "unhealthy"`. C'est cette route qu'utilisent les contrôles de déploiement.
+
+Le `GET /` racine renvoie seulement un message d'accueil :
+
+```bash
+curl http://localhost:8002/api/
+# {"message": "Bienvenue sur le service API Manag'IA", "status": "operational"}
+```
 
 ---
 
 ## Routes principales (préfixes montés dans `main.py`)
 
-| Préfixe            | Router(s)                          |
+| Préfixe             | Router(s)                          |
 |---------------------|-------------------------------------|
 | `/auth`             | login, finalize_auth               |
 | `/users`            | users, users_management            |
@@ -59,12 +73,13 @@ Il n'y a pas d'endpoint `/api/health` dédié : le `GET /` racine sert de health
 | `/prompts`          | prompts                            |
 | `/images`           | image                              |
 | `/videos`           | video                              |
-| `/invoices`         | facture_pdf_maker                  |
+| `/factures`         | factures                           |
 | `/organismes`       | organismes, preferences            |
 | `/models`           | models                             |
 | `/usage`            | usage                              |
 | `/documentation`    | documentation                      |
 | `/comments`         | comments                           |
+| `/reglages`         | reglages                           |
 | `/pdf`              | pdf_maker                          |
 | (aucun)             | admin                              |
 
@@ -112,7 +127,7 @@ lenteur anormale ou des échecs en cascade.
 ```bash
 pytest fastApiProject/app/tests/test_integration/test_csv_formateur_validation.py -v
 
-pytest fastApiProject/app/tests/test_integration/test_csv_formateur_validation.py::TestFormateursValidationInPreview::test_process_with_all_formateurs_existing_returns_preview -v
+pytest fastApiProject/app/tests/test_integration/test_csv_formateur_validation.py::TestValidationDesFormateursDansLApercu::test_traitement_avec_tous_les_formateurs_existants_renvoie_l_apercu -v
 ```
 
 ### Voir les logs applicatifs en direct
@@ -154,7 +169,7 @@ docker ps | grep -E "mongodb|redis"
 
 ```bash
 docker logs mongodb -f --tail 50
-docker exec mongodb mongo managia --eval "db.getCollectionNames()"
+docker exec mongodb mongosh managia --eval "db.getCollectionNames()"
 ```
 
 ### Tests qui échouent
@@ -196,11 +211,17 @@ Avec Docker, `env_file` n'est lu qu'à la création du conteneur : après avoir 
 docker ps -a
 docker logs -f <service>
 docker exec <container> <commande>
-docker-compose -f docker-compose.local.yml down       # arrêter les services
-docker-compose -f docker-compose.local.yml down -v    # arrêter + supprimer les volumes (perte de données)
+docker compose -f docker-compose.local.yml down       # arrêter les services
+docker compose -f docker-compose.local.yml down -v    # arrêter + supprimer les volumes (perte de données)
 docker exec api env | grep -E "MONGO|REDIS"
+```
+
+Après un changement de dépendances du front (`package.json`), reconstruire le conteneur du front, car `node_modules` vit dans un volume anonyme de l'ancienne image :
+
+```bash
+docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d --build -V reactapp
 ```
 
 ---
 
-**Dernière mise à jour** : 3 novembre 2026
+**Dernière mise à jour** : 25 novembre 2026
