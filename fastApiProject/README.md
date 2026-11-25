@@ -2,70 +2,69 @@
 
 # AI Explorer - API FastAPI
 
-L'API **FastAPI** est le cœur de la plateforme **AI Explorer**. Un soin particulier a été apporté à son architecture, notamment sur les aspects de sécurité et de gestion des données. Nous avons respecté les concepts clés de développement **DAO** (Data Access Object) et **DTO** (Data Transfer Object), tout en utilisant le typage fort avec **Pydantic** pour contrôler précisément les données que l'API reçoit.
+L'API **FastAPI** est le cœur de la plateforme : elle authentifie les utilisateurs, applique les droits de chaque rôle, appelle les modèles d'IA (via EdenAI), tient le budget et la consommation, émet les factures et stocke tout dans MongoDB. Le projet général est présenté dans le [README racine](../README.md).
 
-### Organisation des fichiers :
+## Comment une requête est traitée
 
-L'architecture du projet **FastAPI** est divisée en plusieurs modules pour assurer une gestion claire et maintenable du code :
+```
+nginx ──► main.py ──► endpoint (app/api/endpoints)
+                        ├─ dépendances : jeton de session et droits (app/api/dependencies.py, exiger_roles)
+                        └─ service (app/services) : la logique métier
+                              └─ crud (app/crud) : l'accès à MongoDB, une classe par collection
+```
 
-- [api](/fastApiProject/app/api): Contient les endpoints principales de l'API, organisées par fonctionnalité.
-- [auth](/fastApiProject/app/auth) : Gère toute la logique d'authentification et d'autorisation, y compris les JWT et la sécurité avec OAuth2.
-- [connector](/fastApiProject/app/connector) : Regroupe les connecteurs aux bases de données et aux services externes.
-- [core](/fastApiProject/app/core) : Contient la configuration principale de l'application, comme les paramètres et les configurations globales.
-- [crud](/fastApiProject/app/crud) : Fournit les opérations CRUD (Create, Read, Update, Delete) pour interagir avec la base de données.
-- [models](/fastApiProject/app/models) : Définit les modèles de données utilisés par l'application.
-- [tests](/fastApiProject/app/tests) : Contient les tests unitaires et fonctionnels pour garantir la fiabilité du code.
-- [utilitaires](/fastApiProject/app/utilitaires) : Réunit diverses fonctions utilitaires et helpers nécessaires au bon fonctionnement de l'application.
+Les données qui entrent et sortent sont décrites par des modèles **Pydantic** (`app/models`) : l'API refuse tout ce qui ne respecte pas le type attendu. Les endpoints restent fins : ils lisent la requête, appellent un service et renvoient la réponse.
 
-L'organisation est pensée pour faciliter la scalabilité et la séparation des préoccupations, ce qui rend le projet plus facile à maintenir et à étendre.
+## Organisation de `app/`
 
+| Dossier | Rôle |
+|---|---|
+| `api/` | Endpoints, classés par fonctionnalité (`endpoints/`), dépendances communes (`dependencies.py`) et middleware (préférences de l'organisme). |
+| `auth/` | Jetons de session (`oauth2.py`). |
+| `connector/` | Connexion MongoDB (`connectorBDD.py`), client EdenAI (`eden_client.py`) et fichiers de configuration JSON (catalogue de modèles d'IA, liens de documentation, organismes de départ). |
+| `core/` | Réglages (`config.py`), sécurité, cache Redis, journaux, limitation de débit, gestion des erreurs, traces d'audit. |
+| `crud/` | Accès aux données : une classe par collection MongoDB. |
+| `models/` | Modèles Pydantic des données échangées et stockées. |
+| `services/` | Logique métier : sessions, groupes, utilisateurs, import CSV, budget, consommation, facturation, génération d'images, de vidéos et de textes… |
+| `factory/` | Fabrication des appels aux modèles d'IA (une description par type de modèle). |
+| `utils/` et `utilitaires/` | Outils : dates, identifiants MongoDB, monnaie, calcul des factures ; `utilitaires/` ne contient que la génération de PDF (`utf8_fpdf.py`). |
+| `tests/` | Les tests (voir [leur README](app/tests/README.md)). |
 
-### Stack technique (Back) :
-- [`FastAPi`](https://github.com/fastapi/fastapi)
-- [`Pydantic`](https://github.com/pydantic/pydantic)
-- [`Oauth2/JWT`](https://fastapi.tiangolo.com/tutorial/security/simple-oauth2/#why-use-password-hashing)
-- [`MongoDB`](https://github.com/mongodb/mongo-python-driver)
-- [`Bcrypt`](https://pypi.org/project/bcrypt/)
-- [`Starlette`](https://github.com/encode/starlette)
-- [`Pillow`](https://pypi.org/project/Pillow/)
+Le dossier `scripts/` contient des scripts ponctuels (rattrapage de données, données fictives pour la facturation). Lire l'en-tête de chaque script avant de l'exécuter : certains modifient la base.
 
-### Installation et démarrage (Développement local) :
+## Démarrage
 
-1. Clonez le dépôt :
-   git clone `https://github.com/AI-Education-Suite`
+L'API se lance avec le reste de l'application, par Docker (voir le [README racine](../README.md) et le [guide local](../md_ressources/LOCAL-TESTING-GUIDE.md)) :
 
-2. Créez et activez un environnement virtuel :
-   ```bash
-   python3 -m venv env
-   source env/bin/activate
-   ```
+```bash
+cp fastApiProject/.env.example fastApiProject/.env     # une seule fois, puis remplir les valeurs
+docker compose -f docker-compose.local.yml up -d
+```
 
-3. Installez les dépendances :
-   ```bash
-   pip install -r requirements.txt
-   ```
+- En local, l'API répond sur `http://localhost:8002` (port 8000 dans le conteneur). Contrôle : `curl http://localhost:8002/health` (200 quand MongoDB répond, 503 sinon).
+- L'image est construite par `Dockerfileapi` (Python 3.11) ; le serveur est `uvicorn main:app`.
+- MongoDB doit être un **replica set** (les transactions en ont besoin) : le service `mongo-init` s'en charge dans Docker.
 
-4. Lancez le serveur FastAPI :
-   ```bash
-   uvicorn app.main:app --reload
-   ```
+## Configuration
 
-5. L'API est accessible à l'adresse :
-   `http://localhost:8000`
+Les variables d'environnement se règlent dans `fastApiProject/.env`, jamais versionné. Le modèle `.env.example` décrit chaque variable. Les plus importantes : `SECRET_KEY`, `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_DB`, `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` (compte créé au démarrage), `EDEN_API_KEY`.
 
-### Configuration :
+Tant que `MAIL_ENABLED` n'est pas à `true`, aucun mail n'est envoyé, même avec des clés AWS : les mails sont écrits dans `logs/mail_dry_run` et l'API renvoie à l'administrateur le lien d'activation à transmettre (`activation_path`, ou `activation_links` pour un import CSV). Pour l'envoi réel : `MAIL_ENABLED=true`, clés AWS SES renseignées et domaine d'envoi vérifié.
 
-- Configurez vos variables d'environnement dans un fichier `.env` en utilisant le fichier `.env.example` comme modèle.
-   - Exemples de variables :
-      - `SECRET_KEY`
-      - `MONGO_URI`
-      - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `SES_FROM_EMAIL`
-      - `MAIL_ENABLED` (`false` par défaut) : tant qu'il n'est pas à `true`, aucun e-mail n'est envoyé, même avec des clés AWS. Les e-mails sont écrits dans `logs/mail_dry_run` et l'API renvoie à l'administrateur le lien d'activation à transmettre (`activation_path`, ou `activation_links` pour un import CSV). Pour activer l'envoi réel : `MAIL_ENABLED=true`, clés AWS SES renseignées et domaine d'envoi vérifié.
+## Journaux
 
-- Assurez-vous d'inclure les informations nécessaires pour les intégrations externes (comme MongoDB and AWS SES).
+Les journaux, traces d'audit comprises, sont écrits dans `logs/app.log`. Le fichier tourne chaque jour à minuit (UTC) et les fichiers datés (`app.log.AAAA-MM-JJ`) sont conservés 183 jours, soit six mois.
 
-### Déploiement :
+## Tests
 
-- Utilisez Docker pour déployer l'API sur des environnements de production. Vous pouvez trouver le fichier `docker-compose.yml` dans la racine du projet.
+Depuis `fastApiProject/` :
 
----
+```bash
+python -m pytest app/tests -q
+```
+
+La suite efface la base de test : lire d'abord [le README des tests](app/tests/README.md).
+
+## Technologies
+
+[`FastAPI`](https://github.com/fastapi/fastapi), [`Pydantic`](https://github.com/pydantic/pydantic), [`PyJWT`](https://pyjwt.readthedocs.io), [`bcrypt`](https://pypi.org/project/bcrypt/), [`PyMongo`](https://github.com/mongodb/mongo-python-driver), [`Redis`](https://redis.io), [`WeasyPrint`](https://weasyprint.org) (factures PDF).

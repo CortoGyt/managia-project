@@ -61,6 +61,10 @@ docker builder prune -f          # cache de construction des images (la cause ha
 docker image prune -f            # images inutilisées
 ```
 
+Chaque déploiement reconstruit les images et laisse environ 3,4 Go de cache de construction. Lancez donc
+`docker builder prune -f` **avant** le déploiement (pour disposer des 5 Go libres exigés) **et après** (pour
+rendre l'espace) : sans ce nettoyage, l'espace libre peut passer sous les 5 Go dès le déploiement suivant.
+
 Ne lancez jamais `docker compose down -v` ni `docker system prune --volumes` : ils suppriment les volumes
 nommés (logs de l'API, configuration d'Uptime Kuma, données Redis).
 

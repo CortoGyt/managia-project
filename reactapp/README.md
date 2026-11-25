@@ -1,31 +1,59 @@
 ![AI EXPLORER](/reactapp/public/aiexplorerwhite.png)
 
-# AI Explorer - Application React
+# AI Explorer - Application Next.js
 
-## L'application React est la vitrine de la plateforme AI Explorer, conçue pour offrir une expérience utilisateur centrée sur l’accessibilité et la simplicité. Nous avons placé un point d'honneur à utiliser les bibliothèques ShadCN/UI et TailwindCSS pour garantir une interface moderne et intuitive.
+Le front de la plateforme : l'interface des formateurs, des administrateurs et des formés. Le projet général est présenté dans le [README racine](../README.md).
 
-Fonctionnalités principales :
-Génération de contenu :
+Technologies : [`Next.js`](https://nextjs.org) 16 (App Router), [`React`](https://react.dev) 19, TypeScript, [`Tailwind CSS`](https://tailwindcss.com), [`shadcn/ui`](https://ui.shadcn.com), `react-hook-form` avec [`zod`](https://zod.dev) pour les formulaires.
 
-- [Texte](/reactapp/src/app/(dashboard)/(routes)/conversation/page.tsx) (GPT-4o Mini, Mistral Small, etc.)
-- [Images](/reactapp/src/app/(dashboard)/(routes)/imagegenerator/page.tsx) (DALL-E 3, etc.)
-- [Vidéos](/reactapp/src/app/(dashboard)/(routes)/videogenerator/page.tsx) (Amazon Nova Reel, etc.)
-- [Documentation](/reactapp/src/app/(dashboard)/(routes)/documentations/page.tsx) : - création de sessions - gestion des utilisateurs - création d'invitation par mail à partir de liste - section commentaire ...
-## Stack technique (Front) :
-- [`Next`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app)
-- [`Nodejs`](https://github.com/tailwindlabs/tailwindcss)
-- [`TailwindCss`](https://github.com/tailwindlabs/tailwindcss)
-- [`ShadCn/ui`](https://github.com/shadcn-ui/ui)
+## Les pages
 
-## Installation et démarrage (Développement local) :
-- Clonez le dépôt : git clone `https://github.com/AI-Education-Suite`
+Les pages sont dans `src/app/(dashboard)/(routes)/` (connexion et inscription dans `src/app/(auth)/`).
 
-- Installez les dépendances :`npm install`
+| Page | Rôle |
+|---|---|
+| `/dashboard` | Accueil : les outils disponibles. |
+| `/conversation`, `/imagegenerator`, `/videogenerator` | Génération de texte, d'images et de vidéos. |
+| `/sessions`, `/groups`, `/users`, `/organizations` | Gestion des sessions (et de leurs templates), des groupes, des utilisateurs (dont l'import CSV) et des organismes. |
+| `/models`, `/budgets`, `/usage` | Modèles d'IA autorisés, budget mensuel et consommation. |
+| `/documentations`, `/support` | Liens de documentation, commentaires des utilisateurs. |
 
-- Lancez l'application :`npm run dev`
+Les rôles autorisés pour chaque page sont définis dans `lib/roles` (`ROLES_PAR_PAGE`) : la barre latérale et les gardes de page s'en servent. L'API refuse de toute façon une action non autorisée.
 
-L'application est accessible à l'adresse :
-http://localhost:3000
+## Organisation
 
-Configuration :
-Veillez à bien configurer vos variables d’environnement dans un fichier ``.env.local`` : il doit définir ``NEXT_PUBLIC_API_BASE_URL`` (URL de l’API, par exemple ``http://localhost:8002/api``).
+| Dossier | Contenu |
+|---|---|
+| `src/app/` | Les pages et les mises en page. |
+| `components/` | Les composants, rangés par fonctionnalité ; `components/ui/` contient les composants génériques de shadcn/ui (à ne pas modifier à la main). |
+| `hooks/`, `services/`, `lib/` | Hooks (dont `useAuthFetch`, qui appelle l'API), accès aux données, utilitaires et droits. |
+| `schema/` | Schémas `zod` des formulaires. |
+| `types/` et `types.ts` | Types TypeScript. |
+
+Les appels à l'API passent par `useAuthFetch` : le jeton de session est un cookie `HttpOnly`, que le navigateur envoie tout seul.
+
+## Démarrage
+
+Le plus simple est de lancer toute l'application avec Docker (voir le [README racine](../README.md)). Le conteneur du front écoute sur `http://localhost:3000`. Après un changement de dépendances, reconstruire le conteneur :
+
+```bash
+docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d --build -V reactapp
+```
+
+Hors Docker, depuis `reactapp/` : `npm install`, puis `npm run dev`. L'adresse de l'API se règle avec la variable `NEXT_PUBLIC_API_BASE_URL` (voir le service `reactapp` de `docker-compose.local.yml` pour la valeur utilisée en local).
+
+## Commandes
+
+| Commande | Effet |
+|---|---|
+| `npm run dev` | Serveur de développement. |
+| `npm run build` | Compilation de production. |
+| `npm run lint` | ESLint. |
+| `npx tsc --noEmit` | Vérification des types. |
+| `npx knip` | Recherche de fichiers, d'exports et de dépendances inutilisés. |
+
+Avant de commiter un changement du front, lancer `npx tsc --noEmit`, `npm run lint` et `npm run build` : la CI exécute `npm run lint`. Il n'y a pas de tests automatisés du front.
+
+## Conventions
+
+Les noms de fonctions sont en français (camelCase sans accents, verbe à l'infinitif en tête : `recupererOrganismes`, `gererSuppression`), comme tous les textes de l'interface, avec vouvoiement. Les noms de composants, de fichiers et de propriétés de contextes restent en anglais. Les règles complètes sont dans le [README racine](../README.md).
