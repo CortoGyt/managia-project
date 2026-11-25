@@ -97,7 +97,8 @@ N'écrivez jamais un mot de passe dans une commande copiée dans un guide ou dan
 ### Sauvegarde quotidienne automatique
 
 Une tâche `cron` lance tous les jours à 2 h (UTC) le script `~/backups/mongo-backup.sh` (`crontab -l` pour la voir).
-Le script n'est que sur le serveur : il n'est pas versionné dans le dépôt.
+Une copie de référence est versionnée dans `fastApiProject/scripts/mongo-backup.sh` (même logique, avec des
+commentaires) ; le cron lance la copie du serveur, `~/backups/mongo-backup.sh`, qu'il faut garder identique.
 
 - Les archives vont dans `~/backups/mongo-daily-hote/`, sous la forme `mongo_AAAAMMJJ_HHMMSS.archive.gz`.
 - Le script réessaie jusqu'à 6 fois (20 secondes d'écart) et ne garde l'archive que si elle n'est pas vide et si
@@ -183,7 +184,7 @@ dédiée : à valider avant de l'utiliser.
 
 ## À valider
 
-- Sauvegardes : le script `mongo-backup.sh` n'est pas dans le dépôt (voir « Sauvegarde quotidienne automatique »), et
+- Sauvegardes : la copie du dépôt et celle du serveur sont à garder identiques (le cron lance celle du serveur), et
   aucune alerte ne prévient d'un échec.
 - Pare-feu : seuls les ports 22, 80 et 443 doivent être ouverts dans le groupe de sécurité AWS (MongoDB, Redis, l'API
   et Uptime Kuma sont liés à 127.0.0.1). Vérification à faire depuis la console AWS.
