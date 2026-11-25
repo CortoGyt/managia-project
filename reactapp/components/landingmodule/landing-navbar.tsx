@@ -1,10 +1,7 @@
 "use client";
 
-import { Montserrat } from "next/font/google";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-
-const font = Montserrat({ weight: "600", subsets: ["latin"] });
 
 export const LandingNavbar = () => {
   const isSignedIn = false;

@@ -24,7 +24,6 @@ SelectValue,
 } from "@/components/ui/select";
 
 const VideoGeneratorPage = () => {
-    const [userInput, setUserInput] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);

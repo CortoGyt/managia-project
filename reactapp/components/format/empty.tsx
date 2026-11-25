@@ -1,9 +1,8 @@
 import Image from "next/image";
-import {Emptyprops} from "@/types";
-import {usePathname, useRouter} from "next/navigation";
+import { Emptyprops } from "@/types";
+import { usePathname } from "next/navigation";
 
 export const Empty = ({ label }: Emptyprops) => {
-    const router = useRouter();
     const currentPage = usePathname();
 
     let imageSrc;

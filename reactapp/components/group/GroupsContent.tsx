@@ -42,12 +42,6 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
     setIsManageSheetOpen(true);
   };
 
-  const gererFermetureFeuilleGestion = () => {
-    setIsManageSheetOpen(false);
-    setSelectedGroupId(null);
-    setSelectedGroup(null);
-  };
-
   const gererSuccesCreation = (group: Group) => {
     setSelectedGroup(group);
     setSelectedGroupId(group.id);

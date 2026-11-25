@@ -111,8 +111,6 @@ const UsageContent: React.FC = () => {
     const authFetch = useAuthFetch();
     const { user } = useUser();
 
-    // Utilitaire : rôle de l'utilisateur courant
-    const userRole = user?.roles?.[0] || 'Formé';
     const isSuperAdmin = user?.roles?.includes('SuperAdmin');
     const isAdmin = user?.roles?.includes('Admin');
     const isFormateur = user?.roles?.includes('Formateur') || user?.roles?.includes('Formateur-int') || user?.roles?.includes('Formateur-ext');

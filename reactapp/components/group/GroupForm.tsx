@@ -35,7 +35,6 @@ export const GroupForm: React.FC<GroupFormProps> = ({ mode, groupId, onSuccess, 
   // Toujours appeler le hook (règles des hooks), mais activer la requête de façon conditionnelle
   const { organismes, isLoading: isLoadingOrganismes } = useOrganismes(shouldFetchOrganismes);
   const {
-    isEditMode: formIsEditMode,
     existingGroup,
     isLoadingExisting,
     submit,

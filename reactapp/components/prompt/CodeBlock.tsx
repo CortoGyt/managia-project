@@ -11,7 +11,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
       () => {
         alert('Copié dans le presse-papiers !');
       },
-      (err) => {
+      () => {
         // Échec de la copie : presse-papiers indisponible
       }
     );

@@ -5,7 +5,6 @@ import Image from "next/image";
 
 export const LandingHero = () => {
 
-    const isSignedIn = false;
     return (
         <div className={"text-white font-bold py-10 text-center space-y-20 mb-24"}>
             <div className="flex flex-col items-center mb-6">

@@ -6,7 +6,6 @@ import { Card } from '@/components/ui/Card';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Button } from "@/components/ui/button";
 import { Send } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { formaterDateHeure, estSessionReellementTerminee } from "@/lib/utils";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
@@ -23,9 +22,7 @@ const ActiveSessions: React.FC = () => {
   const [membres, setMembres] = useState<Record<string, { id: string; email: string; roles: string[] }[]>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
   const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
-  const router = useRouter();
   const authFetch = useAuthFetch();
 
   useEffect(() => {
@@ -169,10 +166,6 @@ const ActiveSessions: React.FC = () => {
       alert("Échec du renvoi de l'invitation. Veuillez réessayer.");
     }
   };
-  const gererFermetureBoiteDialogue = () => {
-    setIsDialogOpen(false);
-  };
-
   if (error) {
     return <p>{error}</p>;
   }

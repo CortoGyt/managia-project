@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Montserrat } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet } from 'lucide-react';
 import { usePathname } from "next/navigation";
@@ -12,8 +11,6 @@ import { useAvailableModels } from "@/components/providers/AvailableModelsContex
 import PromptDownloadModal from "@/components/prompt/PromptDownloadModal";
 import { DESCRIPTIONS_PAGES, TELECHARGER } from "@/lib/descriptionsPages";
 import { ROLES_PAR_PAGE, peutAcceder, typeModeleVisible } from "@/lib/roles";
-
-const montserrat = Montserrat({ weight: "600", subsets: ["latin"] });
 
 interface Route {
     label: string;
