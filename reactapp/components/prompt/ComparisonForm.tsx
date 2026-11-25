@@ -77,7 +77,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         }
       } catch (err) {
         console.error('Échec du chargement des modèles IA :', err);
-        toast.error('Impossible de charger la liste des modèles IA.');
+        toast.error('Impossible de charger la liste des modèles IA.', { id: 'chargement-modeles' });
       }
     };
     chargerModeles();

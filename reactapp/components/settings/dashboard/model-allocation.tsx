@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import React, { useEffect, useState, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
@@ -125,6 +126,8 @@ const ModelAllocationSettings: React.FC = () => {
         setOrganisations(result.data);
       }
     } catch (err) {
+      console.error('Échec du chargement des organismes :', err);
+      toast.error('Impossible de charger la liste des organismes.', { id: 'chargement-organismes' });
     }
   }, [authFetch]);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from 'sonner';
 import { useState, useEffect, useRef } from 'react';
 import { Heading } from '@/components/format/heading';
 import { MessageSquare, Columns2 } from 'lucide-react';
@@ -69,6 +70,8 @@ const ConversationPage = () => {
 
         setAvailableModels(models);
       } catch (err) {
+        console.error('Échec du chargement des modèles IA :', err);
+        toast.error('Impossible de charger la liste des modèles IA.', { id: 'chargement-modeles' });
       }
     };
 

@@ -81,6 +81,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
           }
         }
       } catch (error) {
+        // Échec ponctuel d'une interrogation : la suivante, 2 secondes plus tard, réessaie
       }
     }, 2000); // Poll toutes les 2 secondes
 
