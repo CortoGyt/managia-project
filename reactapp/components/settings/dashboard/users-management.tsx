@@ -786,8 +786,8 @@ const UsersManagementContent: React.FC = () => {
                         <>
                           {user.group_names && user.group_names.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
-                              {user.group_names.map((group) => (
-                                <span key={group} className="inline-block px-2 py-1 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded">
+                              {user.group_names.map((group, index) => (
+                                <span key={`${group}-${index}`} className="inline-block px-2 py-1 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded">
                                   {group}
                                 </span>
                               ))}
