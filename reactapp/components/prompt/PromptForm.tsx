@@ -1,5 +1,6 @@
 "use client";
 
+import '@/lib/configurerZod';
 import { toast } from 'sonner';
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';

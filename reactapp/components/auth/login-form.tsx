@@ -1,5 +1,6 @@
 "use client";
 
+import '@/lib/configurerZod';
 import CardWrapper from "./card-wrapper";
 import {
 Form,

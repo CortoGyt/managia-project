@@ -1,5 +1,6 @@
 'use client';
 
+import '@/lib/configurerZod';
 import React, { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

@@ -1,5 +1,6 @@
 "use client";
 
+import '@/lib/configurerZod';
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import CardWrapper from "./card-wrapper";
