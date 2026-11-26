@@ -14,6 +14,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertCircle, X } from "lucide-react";
+import { useUser } from "@/components/user/UserContext";
+import { useOrganismes } from "@/hooks/useOrganismes";
+import { OrganismeSelect } from "@/components/group/OrganismeSelect";
 
 interface CreateFormateurModalProps {
   email: string;
@@ -37,11 +40,20 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const hasOrgContext = organism_id && organism_id.trim() !== "";
+  const { user } = useUser();
+  const estSuperAdmin = user?.roles?.includes("SuperAdmin") ?? false;
+  // Admin : organisme reçu du parent (celui de son compte).
+  // SuperAdmin : il choisit toujours l'organisme dans la liste, sans valeur par défaut (il importe pour un organisme client, pas pour le sien).
+  const organismeRecu = organism_id ? organism_id.trim() : "";
+  const afficherChoixOrganisme = estSuperAdmin;
+  const [organismeChoisi, setOrganismeChoisi] = useState("");
+  const { organismes, isLoading: chargementOrganismes } = useOrganismes(afficherChoixOrganisme);
+  const organismeEffectif = afficherChoixOrganisme ? organismeChoisi : organismeRecu;
+  const hasOrgContext = organismeEffectif !== "";
 
   const handleSubmit = useCallback(async () => {
     if (!hasOrgContext) {
-      setError("Aucun organisme associé à cet utilisateur");
+      setError(afficherChoixOrganisme ? "Choisissez un organisme" : "Aucun organisme associé à cet utilisateur");
       return;
     }
 
@@ -67,7 +79,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
             email,
             roles: [selectedRole],
             is_active: true,
-            organism_id,
+            organism_id: organismeEffectif,
             nom: nom.trim(),
             prenom: prenom.trim(),
           }),
@@ -89,7 +101,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
     } finally {
       setIsSubmitting(false);
     }
-  }, [email, nom, prenom, selectedRole, organism_id, hasOrgContext, authFetch, onSuccess]);
+  }, [email, nom, prenom, selectedRole, organismeEffectif, hasOrgContext, afficherChoixOrganisme, authFetch, onSuccess]);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -152,7 +164,14 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
               <label className="block text-sm font-medium mb-1">
                 Organisme
               </label>
-              {hasOrgContext ? (
+              {afficherChoixOrganisme ? (
+                <OrganismeSelect
+                  organismes={organismes}
+                  value={organismeChoisi}
+                  onChange={setOrganismeChoisi}
+                  isLoading={chargementOrganismes}
+                />
+              ) : hasOrgContext ? (
                 <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-700 dark:text-gray-300">
                   {organism_id}
                 </div>
@@ -178,7 +197,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
             </div>
 
             {/* Message de protection si aucun organisme n'est associé */}
-            {!hasOrgContext && (
+            {!hasOrgContext && !afficherChoixOrganisme && (
               <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md flex gap-2">
                 <AlertCircle size={16} className="text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
                 <p className="text-sm text-yellow-700 dark:text-yellow-300">
