@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Copy, CheckCircle, Download } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { copierTexte } from "@/lib/copierTexte";
 
 export interface ActivationLinkItem {
   email: string;
@@ -12,6 +14,8 @@ export interface ActivationLinkItem {
   /** Chemin relatif renvoyé par l'API, ex. `/sign-up?session_token=...` */
   activation_path: string;
 }
+
+const MESSAGE_ECHEC_COPIE = "Copie impossible : téléchargez plutôt les liens dans le fichier CSV.";
 
 interface ActivationLinksListProps {
   links: ActivationLinkItem[];
@@ -33,20 +37,13 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
 
-  const copierTexte = async (text: string): Promise<boolean> => {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
   const gererCopieUnique = async (item: ActivationLinkItem) => {
     const ok = await copierTexte(construireLienComplet(item.activation_path));
     if (ok) {
       setCopiedEmail(item.email);
       setTimeout(() => setCopiedEmail(null), 2000);
+    } else {
+      toast.error(MESSAGE_ECHEC_COPIE);
     }
   };
 
@@ -59,6 +56,8 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
     if (ok) {
       setCopiedAll(true);
       setTimeout(() => setCopiedAll(false), 2000);
+    } else {
+      toast.error(MESSAGE_ECHEC_COPIE);
     }
   };
 

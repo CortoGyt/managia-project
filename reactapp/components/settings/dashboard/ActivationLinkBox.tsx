@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Copy, CheckCircle, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { copierTexte } from "@/lib/copierTexte";
 
 interface ActivationLinkBoxProps {
   /** Email de la personne qui doit utiliser le lien */
@@ -24,15 +26,17 @@ const ActivationLinkBox: React.FC<ActivationLinkBoxProps> = ({ email, path, onCl
   const fullLink = `${typeof window !== "undefined" ? window.location.origin : ""}${path}`;
 
   const gererCopie = async () => {
-    try {
-      await navigator.clipboard.writeText(fullLink);
+    const reussi = await copierTexte(fullLink);
+    if (reussi) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard indisponible (contexte non sécurisé) : sélectionne le champ pour une copie manuelle
-      const field = document.getElementById("activation-link-field") as HTMLInputElement | null;
-      field?.select();
+      return;
     }
+    // Copie impossible : sélectionne le champ pour une copie manuelle (Ctrl+C) et prévient
+    const field = document.getElementById("activation-link-field") as HTMLInputElement | null;
+    field?.focus();
+    field?.select();
+    toast.error("Copie impossible : sélectionnez le lien puis faites Ctrl+C.");
   };
 
   return (
