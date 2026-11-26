@@ -60,6 +60,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
         await removeMember(userId);
         setSuccessMessage(`« ${userName} » retiré du groupe.`);
       } catch (err) {
+        // Erreur de retrait : affichée par le bandeau d'erreur du hook (removeMutation.error)
       }
     }
   };
