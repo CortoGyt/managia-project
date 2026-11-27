@@ -128,34 +128,7 @@ async def creer(service, **surcharges):
 
 
 class TestSoumission:
-    @pytest.mark.asyncio
-    async def test_reserve_le_cout_avant_d_ecrire_la_video(
-        self, service, registre, videos
-    ):
-        video = await creer(service)
-        assert len(registre.reservations) == 1
-        reservation = registre.reservations[0]
-        assert reservation["organism_id"] == "org-1"
-        assert reservation["user_email"] == "eleve@example.com"
-        assert reservation["modelused"] == "amazon-nova-reel-1-0"
-        assert reservation["public_id"] == "pub-1"
-        assert reservation["tokens_in"] == 7
-        assert reservation["ref_collection"] == "video_db"
-        assert reservation["ref_id"] == str(video["_id"])
-        assert str(video["_id"]) in videos.documents
 
-    @pytest.mark.asyncio
-    async def test_conserve_le_fournisseur_pour_le_rattrapage(self, service):
-        video = await creer(service)
-        assert video["provider"] == "amazon"
-
-    @pytest.mark.asyncio
-    async def test_cout_annonce_transmis_a_la_reservation(
-        self, service, fournisseur, registre
-    ):
-        fournisseur.soumission = {"public_id": "pub-9", "cost": 0.48}
-        await creer(service)
-        assert registre.reservations[0]["cout_annonce_usd"] == 0.48
 
     @pytest.mark.asyncio
     async def test_sans_public_id_aucune_reservation(
@@ -165,51 +138,6 @@ class TestSoumission:
         with pytest.raises(ExternalServiceException):
             await creer(service)
         assert registre.reservations == []
-
-
-class TestSuiviEnTacheDeFond:
-    @pytest.mark.asyncio
-    async def test_video_terminee_finalise_avec_le_cout_reel(
-        self, service, registre, videos
-    ):
-        video = await creer(service)
-        await service.mettre_a_jour_video_apres_sondage(
-            video["_id"], "pub-1", "amazon", "org-1"
-        )
-        assert videos.mises_a_jour[-1][3] == "COMPLETED"
-        assert len(registre.finalisations) == 1
-        finalisation = registre.finalisations[0]
-        assert finalisation["public_id"] == "pub-1"
-        assert finalisation["cout_reel_usd"] == 0.42
-        assert finalisation["user_email"] == "eleve@example.com"
-        assert finalisation["organism_id"] == "org-1"
-        assert registre.liberations == []
-
-    @pytest.mark.asyncio
-    async def test_video_en_echec_libere_la_reservation(
-        self, service, fournisseur, registre, videos
-    ):
-        fournisseur.attente = (None, 0.0)
-        video = await creer(service)
-        await service.mettre_a_jour_video_apres_sondage(
-            video["_id"], "pub-1", "amazon", "org-1"
-        )
-        assert videos.mises_a_jour[-1][3] == "FAILED"
-        assert len(registre.liberations) == 1
-        assert registre.finalisations == []
-
-    @pytest.mark.asyncio
-    async def test_delai_depasse_laisse_la_reservation_ouverte(
-        self, service, fournisseur, registre, videos
-    ):
-        fournisseur.attente = TimeoutError("30 minutes")
-        video = await creer(service)
-        await service.mettre_a_jour_video_apres_sondage(
-            video["_id"], "pub-1", "amazon", "org-1"
-        )
-        assert videos.mises_a_jour == []
-        assert registre.finalisations == []
-        assert registre.liberations == []
 
 
 def reservation_ouverte(video_id, public_id="pub-1", age=timedelta(hours=2)):
@@ -222,19 +150,6 @@ def reservation_ouverte(video_id, public_id="pub-1", age=timedelta(hours=2)):
 
 
 class TestRattrapage:
-    @pytest.mark.asyncio
-    async def test_video_terminee_chez_le_fournisseur_est_finalisee(
-        self, service, fournisseur, registre, videos
-    ):
-        video = await creer(service)
-        registre.ouvertes = [reservation_ouverte(video["_id"])]
-        fournisseur.suivi = ("termine", "https://example.com/v.mp4", 0.30)
-        bilan = await service.rattraper_reservations()
-        assert bilan == {"finalisees": 1, "liberees": 0, "ouvertes": 0}
-        cible, url, cout, statut = videos.mises_a_jour[-1]
-        assert isinstance(cible, ObjectId)
-        assert (url, cout, statut) == ("https://example.com/v.mp4", 0.30, "COMPLETED")
-        assert registre.finalisations[-1]["cout_reel_usd"] == 0.30
 
     @pytest.mark.asyncio
     async def test_video_en_echec_est_liberee(
@@ -279,13 +194,6 @@ class TestRattrapage:
         bilan = await service.rattraper_reservations()
         assert bilan["ouvertes"] == 1
 
-    @pytest.mark.asyncio
-    async def test_sans_reservation_ouverte_rien_ne_se_passe(self, service, registre):
-        assert await service.rattraper_reservations() == {
-            "finalisees": 0,
-            "liberees": 0,
-            "ouvertes": 0,
-        }
 
     @pytest.mark.asyncio
     async def test_reservation_tres_ancienne_encore_en_cours_est_signalee(

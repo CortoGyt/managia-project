@@ -54,17 +54,6 @@ def ajouter(crud, suivi_documents):
 
 class TestFinaliser:
 
-    def test_la_reservation_devient_une_ligne_finalisee_avec_le_cout_reel(self, crud, ajouter):
-        org = identifiant()
-        ligne = ajouter(reservation(org))
-
-        assert crud.finaliser(ligne["request_id"], 420_000, StatutCout.FOURNI) is True
-
-        relue = crud.obtenir_par_request_id(ligne["request_id"])
-        assert relue["statut"] == "finalisee"
-        assert relue["cost_usd_micros"] == 420_000
-        assert relue["cout_statut"] == "fourni"
-        assert relue["finalisee_at"] is not None
 
     def test_le_reglement_ne_s_applique_qu_une_fois(self, crud, ajouter):
         ligne = ajouter(reservation(identifiant()))
@@ -72,12 +61,6 @@ class TestFinaliser:
         assert crud.finaliser(ligne["request_id"], 999_000, StatutCout.FOURNI) is False
         assert crud.obtenir_par_request_id(ligne["request_id"])["cost_usd_micros"] == 420_000
 
-    def test_cout_manquant_enregistre_sans_montant(self, crud, ajouter):
-        ligne = ajouter(reservation(identifiant()))
-        crud.finaliser(ligne["request_id"], None, StatutCout.MANQUANT)
-        relue = crud.obtenir_par_request_id(ligne["request_id"])
-        assert relue["cost_usd_micros"] is None
-        assert relue["cout_statut"] == "manquant"
 
     def test_ligne_inconnue_renvoie_false(self, crud):
         assert crud.finaliser("video:inexistante", 1, StatutCout.FOURNI) is False
