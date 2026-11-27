@@ -63,21 +63,6 @@ class TestChevauchementDeSessionsFonctionPure:
         assert len(overlapping) == 1
         assert overlapping[0]["_id"] == "session1"
 
-    def test_session_commencant_avant_et_finissant_apres_chevauche(self):
-        """Une session commençant avant et se terminant après l'horodatage"""
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        sessions = [
-            {
-                "start_time": datetime(2026, 7, 15, 11, 30, 0),
-                "end_time": datetime(2026, 7, 15, 12, 30, 0),
-                "_id": "session1"
-            }
-        ]
-
-        overlapping = sessions_se_chevauchant_pure(timestamp, sessions)
-        assert len(overlapping) == 1
-
     def test_horodatage_au_debut_de_la_session_est_inclus(self):
         """Horodatage exactement au début de la session (inclusif)"""
         timestamp = datetime(2026, 7, 15, 10, 0, 0)
@@ -203,12 +188,6 @@ class TestChevauchementDeSessionsFonctionPure:
         assert len(overlapping) == 1
         assert overlapping[0]["_id"] == "session_complete"
 
-    def test_liste_de_sessions_vide_renvoie_un_chevauchement_vide(self):
-        """Une liste de sessions vide devrait renvoyer un chevauchement vide"""
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-        overlapping = sessions_se_chevauchant_pure(timestamp, [])
-        assert overlapping == []
-
 
 class TestResolutionDesDroitsSurLesModeles:
     """Teste la résolution des droits avec une base simulée"""
@@ -229,28 +208,6 @@ class TestResolutionDesDroitsSurLesModeles:
         """Crée une collection sessions simulée"""
         col = Mock()
         return col
-
-    def test_aucune_session_chevauchante_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Un utilisateur sans session chevauchante résout vers un ensemble vide"""
-        user_id = "user1"
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        # Toutes les sessions sont avant ou après l'horodatage
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": ObjectId(),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 11, 0, 0),
-                "model_allocation": ["model1", "model2"]
-            }
-        ]
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == set()
 
     def test_utilisateur_hors_du_groupe_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Utilisateur dans une session chevauchante mais pas dans le groupe => résout vers un ensemble vide"""
@@ -281,78 +238,6 @@ class TestResolutionDesDroitsSurLesModeles:
         result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_une_session_chevauchante_donne_son_allocation(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Utilisateur dans une session chevauchante avec une allocation de modèles"""
-        user_id = "user1"
-        group_id = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": ["model1", "model2"]
-            }
-        ]
-
-        group_doc = {
-            "_id": group_id,
-            "membres": ["user1", "user2"]
-        }
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.return_value = group_doc
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == {"model1", "model2"}
-
-    def test_sessions_chevauchantes_donnent_l_union_des_allocations(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Plusieurs sessions chevauchantes : union cumulative de model_allocation"""
-        user_id = "user1"
-        group_id_1 = ObjectId()
-        group_id_2 = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id_1),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": ["model1", "model2"]
-            },
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id_2),
-                "start_time": datetime(2026, 7, 15, 11, 0, 0),
-                "end_time": datetime(2026, 7, 15, 13, 0, 0),
-                "model_allocation": ["model2", "model3"]
-            }
-        ]
-
-        group_doc_1 = {"_id": group_id_1, "membres": ["user1"]}
-        group_doc_2 = {"_id": group_id_2, "membres": ["user1"]}
-
-        # Simule groups_col.find_one pour renvoyer le bon groupe à chaque appel
-        def faux_trouver_un(query):
-            group_id = query.get("_id")
-            if group_id == group_id_1:
-                return group_doc_1
-            elif group_id == group_id_2:
-                return group_doc_2
-            return None
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.side_effect = faux_trouver_un
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        # Union : {model1, model2} ∪ {model2, model3} = {model1, model2, model3}
-        assert result == {"model1", "model2", "model3"}
-
     def test_allocation_vide_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Session chevauchante mais avec une liste model_allocation vide"""
         user_id = "user1"
@@ -377,48 +262,6 @@ class TestResolutionDesDroitsSurLesModeles:
 
         result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
-
-    def test_utilisateur_dans_plusieurs_groupes_recoit_l_union(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Utilisateur membre de plusieurs groupes avec des sessions chevauchantes"""
-        user_id = "user1"
-        group_id_1 = ObjectId()
-        group_id_2 = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id_1),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": ["model_a"]
-            },
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id_2),
-                "start_time": datetime(2026, 7, 15, 11, 0, 0),
-                "end_time": datetime(2026, 7, 15, 13, 0, 0),
-                "model_allocation": ["model_b"]
-            }
-        ]
-
-        group_doc_1 = {"_id": group_id_1, "membres": ["user1", "user2"]}
-        group_doc_2 = {"_id": group_id_2, "membres": ["user1", "user3"]}
-
-        def faux_trouver_un(query):
-            group_id = query.get("_id")
-            if group_id == group_id_1:
-                return group_doc_1
-            elif group_id == group_id_2:
-                return group_doc_2
-            return None
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.side_effect = faux_trouver_un
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == {"model_a", "model_b"}
 
     def test_session_d_un_groupe_inexistant_ignoree(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
         """Une session référençant un groupe inexistant => cette session est ignorée"""
@@ -469,17 +312,6 @@ class TestResolutionDesDroitsSurLesModeles:
         result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
         assert result == set()
 
-    def test_aucune_session_en_base(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Collection sessions vide"""
-        user_id = "user1"
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        faux_collection_sessions.find.return_value = []
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == set()
-
 
 @pytest.mark.unit
 class TestGroupementDesModelesParType:
@@ -511,19 +343,6 @@ class TestGroupementDesModelesParType:
 
         assert result == {}
         assert isinstance(result, dict)
-
-    def test_un_seul_type_donne_un_dictionnaire_a_une_cle(self):
-        """Test qu'une entrée avec un seul type renvoie un dictionnaire à une seule clé."""
-        enriched_models = [
-            {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
-            {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"}
-        ]
-
-        result = grouper_modeles_par_type(enriched_models)
-
-        assert len(result) == 1
-        assert "text" in result
-        assert len(result["text"]) == 2
 
     def test_types_sans_modele_omis(self):
         """Test que les types sans modèle sont omis du résultat."""

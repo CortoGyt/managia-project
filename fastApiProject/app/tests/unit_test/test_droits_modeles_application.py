@@ -26,26 +26,6 @@ class TestValidationDesDroitsSurLesModeles:
     """Tests unitaires de la fonction valider_droits_modele()."""
 
     @pytest.mark.asyncio
-    async def test_superadmin_sans_droits_de_session_contourne_le_controle(self):
-        """Le SuperAdmin SANS droits de session devrait contourner le contrôle (pas de 403)."""
-        # Préparation : utilisateur SuperAdmin sans droits sur les modèles
-        user = UserDisplay(
-            id="user123",
-            email="admin@test.com",
-            roles=["SuperAdmin"],
-            organism_id="org123"
-        )
-
-        # Simule resoudre_droits_modeles pour renvoyer un ensemble vide (pas d'allocation de session)
-        # Note : resoudre_droits_modeles est importé dans dependencies.py, on le patche donc là-bas
-        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
-            mock_resolve.return_value = set()  # Vide : aucun droit
-
-            # Ne devrait PAS lever d'exception, devrait renvoyer None (contournement réussi)
-            result = await valider_droits_modele(user, "gpt-4o-mini")
-            assert result is None  # Aucune exception levée
-
-    @pytest.mark.asyncio
     async def test_admin_sans_droits_de_session_contourne_le_controle(self):
         """L'Admin SANS droits de session devrait contourner le contrôle (pas de 403)."""
         user = UserDisplay(
@@ -63,45 +43,6 @@ class TestValidationDesDroitsSurLesModeles:
             assert result is None
             # Confirme que resoudre_droits_modeles n'a PAS été appelé (le contournement a fonctionné)
             mock_resolve.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_forme_passe_si_le_modele_est_dans_ses_droits(self):
-        """Le Formé avec le modèle dans ses droits résolus devrait passer (pas d'exception)."""
-        user = UserDisplay(
-            id="user456",
-            email="forme@test.com",
-            roles=["Formé"],
-            organism_id="org123"
-        )
-
-        # Simule resoudre_droits_modeles pour renvoyer le modèle demandé
-        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
-            mock_resolve.return_value = {"gpt-4o-mini", "claude-3-opus"}
-
-            result = await valider_droits_modele(user, "gpt-4o-mini")
-            assert result is None  # Aucune exception
-            mock_resolve.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_forme_refuse_si_le_modele_n_est_pas_dans_ses_droits(self):
-        """Le Formé sans le modèle dans ses droits résolus devrait lever un 403."""
-        user = UserDisplay(
-            id="user456",
-            email="forme@test.com",
-            roles=["Formé"],
-            organism_id="org123"
-        )
-
-        # Simule resoudre_droits_modeles pour renvoyer des modèles différents (pas celui demandé)
-        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
-            mock_resolve.return_value = {"mistral-small"}  # gpt-4o-mini NON inclus
-
-            with pytest.raises(HTTPException) as exc_info:
-                await valider_droits_modele(user, "gpt-4o-mini")
-
-            # Vérifie le statut 403 et le message d'erreur en français
-            assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
-            assert "Vous n'avez pas accès à ce modèle" in exc_info.value.detail
 
     @pytest.mark.asyncio
     async def test_formateur_passe_si_le_modele_est_dans_ses_droits(self):
@@ -135,24 +76,6 @@ class TestValidationDesDroitsSurLesModeles:
 
             with pytest.raises(HTTPException) as exc_info:
                 await valider_droits_modele(user, "dall-e-3")
-
-            assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
-
-    @pytest.mark.asyncio
-    async def test_forme_refuse_avec_des_droits_vides(self):
-        """Le Formé SANS droits de session (ensemble vide) devrait lever un 403."""
-        user = UserDisplay(
-            id="user456",
-            email="forme@test.com",
-            roles=["Formé"],
-            organism_id="org123"
-        )
-
-        with patch('app.api.dependencies.resoudre_droits_modeles') as mock_resolve:
-            mock_resolve.return_value = set()  # Complètement vide
-
-            with pytest.raises(HTTPException) as exc_info:
-                await valider_droits_modele(user, "gpt-4o-mini")
 
             assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 

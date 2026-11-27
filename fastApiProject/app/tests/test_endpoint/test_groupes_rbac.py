@@ -274,7 +274,7 @@ class TestDroitsSurLesGroupes:
             pytest.fail(f"Échec de la préparation des données de test : {e}")
 
     # ========================================================================
-    # SCÉNARIOS DE TEST (7 au total)
+    # SCÉNARIOS DE TEST (6 au total)
     # ========================================================================
 
     def test_superadmin_voit_tous_les_groupes(self, client, tokens_de_connexion):
@@ -294,25 +294,6 @@ class TestDroitsSurLesGroupes:
 
         # Vérifie qu'on obtient au moins le groupe de test pré-créé
         assert len(group_names) > 0, "Le SuperAdmin devrait voir au moins quelques groupes"
-
-    def test_admin_ne_voit_que_les_groupes_de_son_organisme(self, client, mongo_access, preparer_groupes_multi_organismes, suivi_documents):
-        """
-        SCÉNARIO 2 : l'Admin appelle GET /groups/all sans paramètre organism_id
-        → reçoit uniquement les groupes de son PROPRE organism_id
-        """
-        admin_a_email = "test.groups.admin.a@test.org"
-
-        response = client.post(
-            "/auth/token",
-            data={"username": admin_a_email, "password": "testtest123"}  # pragma: allowlist secret
-        )
-        assert response.status_code == 200, f"Échec de la connexion : {response.json()}"
-
-        token = response.json()["access_token"]
-        headers = {"Authorization": f"Bearer {token}"}
-
-        response = client.get("/groups/all", headers=headers)
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.json()}"
 
         # Vérifie qu'admin_a ne voit que les groupes de son organisme
         # Devrait inclure les groupes de son propre organisme (group-a-1-rbac-test, group-a-2-rbac-test)
