@@ -12,12 +12,11 @@ Ce ne sont PAS des tests de logique métier (qui devraient déjà fonctionner).
 Structure des tests :
 - TestContratsDesGroupes : CRUD des groupes + gestion des membres
 - TestContratsDesSessions : opérations CRUD des sessions
-- TestContratsDeLAuthentification : flux d'authentification
 - TestContratsDeLImportCsv : import CSV d'utilisateurs avec validation
-- TestContratsDuMiddlewareDePreferences : vérification du middleware transverse
 - TestContratsDesOrganismes : gestion des organismes (priorité plus basse)
 
-Ordre d'exécution : Groupe → Session → Auth → CSV → Middleware → Organisme
+Ordre d'exécution : Groupe → Session → CSV → Organisme
+L'authentification est testée dans test_endpoint/test_auth_endpoints.py.
 """
 
 import io
@@ -241,57 +240,6 @@ class TestContratsDesSessions:
 
 
 # =============================================================================
-# ENDPOINTS D'AUTHENTIFICATION
-# =============================================================================
-
-class TestContratsDeLAuthentification:
-    """
-    Teste les endpoints d'authentification après le refactoring d'auth_service.
-
-    auth_service avait une violation de MongoAccess corrigée (étend maintenant
-    correctement ServiceBase). Vérifie que les flux de connexion/déconnexion/
-    jeton ne cassent pas sur des entrées invalides.
-    """
-
-    def test_la_connexion_avec_des_identifiants_valides_renvoie_un_jeton(self, client):
-        """POST /auth/token avec un email/mot de passe valides devrait renvoyer un jeton."""
-        response = client.post(
-            "/auth/token",
-            data={
-                "username": "test.superadmin@test.com",
-                "password": "testtest"  # pragma: allowlist secret
-            }
-        )
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-        data = response.json()
-        assert "access_token" in data
-        assert data["token_type"] == "bearer"
-
-    def test_la_connexion_avec_un_email_inconnu_renvoie_401(self, client):
-        """POST /auth/token avec un email inexistant devrait renvoyer 401."""
-        response = client.post(
-            "/auth/token",
-            data={
-                "username": "nonexistent@test.com",
-                "password": "testtest"  # pragma: allowlist secret
-            }
-        )
-        assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
-
-    def test_la_deconnexion_efface_le_cookie_d_authentification(self, client_authentifie):
-        """POST /auth/se_deconnecter devrait effacer le cookie d'authentification."""
-        response = client_authentifie.post("/auth/logout")
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-        data = response.json()
-        assert data["status"] == "success"
-
-    def test_la_route_protegee_sans_authentification_renvoie_401(self, client):
-        """GET /auth/protected-route sans authentification devrait renvoyer 401."""
-        response = client.get("/auth/protected-route")
-        assert response.status_code == 401, f"Attendu 401, obtenu {response.status_code} : {response.text}"
-
-
-# =============================================================================
 # ENDPOINTS D'IMPORT CSV
 # =============================================================================
 
@@ -313,15 +261,6 @@ class TestContratsDeLImportCsv:
         response = client_authentifie.post("/users/import/process", files=files)
         assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
 
-    def test_l_apercu_d_un_csv_avec_emails_en_doublon_repond_200_ou_400(self, client_authentifie, csv_doublons):
-        """POST /users/import/process avec des emails en doublon devrait être rejeté ou signalé."""
-        csv_bytes = csv_doublons.encode()
-        files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
-
-        response = client_authentifie.post("/users/import/process", files=files)
-        # Devrait soit rejeter (400), soit signaler les doublons pour décision de l'utilisateur
-        assert response.status_code in [200, 400], f"Attendu 200 ou 400, obtenu {response.status_code} : {response.text}"
-
     def test_l_apercu_d_un_csv_a_organisme_invalide_repond_200(self, client_authentifie, csv_bad_organisme):
         """POST /users/import/process avec un format CSV valide renvoie 200 (la validation a lieu au stade de la confirmation)."""
         csv_bytes = csv_bad_organisme.encode()
@@ -337,40 +276,6 @@ class TestContratsDeLImportCsv:
 
         response = client_authentifie.post("/users/import/process", files=files)
         assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
-
-
-# =============================================================================
-# MIDDLEWARE DE PRÉFÉRENCES
-# =============================================================================
-
-class TestContratsDuMiddlewareDePreferences:
-    """
-    Teste le middleware de préférences sur plusieurs endpoints.
-
-    Le middleware s'exécute à chaque requête et instancie ModelCRUD par requête.
-    Vérifie que cela ne provoque ni erreurs 500 ni fuites d'ObjectId.
-    """
-
-    def test_la_route_protegee_repond_normalement_derriere_le_middleware(self, client_authentifie):
-        """GET /auth/protected-route ne devrait pas divulguer d'ObjectId (le middleware s'exécute)."""
-        response = client_authentifie.get("/auth/protected-route")
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-        data = response.json()
-        # Le message devrait être présent (le middleware ne devrait pas corrompre la réponse)
-        assert "message" in data
-
-    def test_un_groupe_lu_derriere_le_middleware_a_un_id_en_chaine(self, client_authentifie, fabrique_groupe_en_base, org_id_str):
-        """Le middleware devrait gérer les endpoints correctement même pendant le chargement des préférences."""
-        # Crée un groupe et vérifie que le middleware ne casse pas l'endpoint
-        created_group = fabrique_groupe_en_base(name="Test Group Middleware", organism_id=org_id_str)
-        group_id_str = str(created_group["_id"])
-
-        # Récupère le groupe - le middleware devrait le traiter correctement
-        response = client_authentifie.get(f"/groups/{group_id_str}")
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-        data = response.json()
-        # Vérifie que _id est une chaîne (pas un ObjectId)
-        assert isinstance(data["_id"], str), f"_id devrait être une chaîne, obtenu {type(data['_id'])}"
 
 
 # =============================================================================

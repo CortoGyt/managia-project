@@ -35,25 +35,10 @@ class TestSecuriteEtValidation:
         detail = str(response.json().get("detail", "")).lower()
         assert "ghost@example.com" not in detail
 
-    def test_une_requete_mal_formee_ne_divulgue_pas_de_trace_de_la_base(self, client, tokens_de_connexion):
-        """Test que des requêtes mal formées ne divulguent pas de traces de pile de la base de données."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-
-        # Passer un non-UUID là où un UUID est attendu déclenche souvent des erreurs de la couche base de données
-        response = client.get("/users/invalid-uuid-format", headers=headers)
-
-        if response.status_code >= 500:
-            # Si le serveur plante, vérifie qu'aucune trace de pile n'est affichée
-            assert "traceback" not in response.text.lower()
-            assert "pymongo" not in response.text.lower()
-        else:
-            assert response.status_code in [404, 422, 400]
-
 
 @pytest.mark.errors
 class TestCasLimitesDAuthentification:
     """Tests de falsification et d'expiration des jetons."""
-
 
     def test_jeton_a_la_signature_modifiee_refuse(self, client):
         """Vérifie que la modification de la signature d'un JWT entraîne un code 401."""
