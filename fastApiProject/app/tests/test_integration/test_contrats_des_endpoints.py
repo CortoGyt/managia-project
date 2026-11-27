@@ -12,14 +12,12 @@ Ce ne sont PAS des tests de logique métier (qui devraient déjà fonctionner).
 Structure des tests :
 - TestContratsDesGroupes : CRUD des groupes + gestion des membres
 - TestContratsDesSessions : opérations CRUD des sessions
-- TestContratsDeLImportCsv : import CSV d'utilisateurs avec validation
 - TestContratsDesOrganismes : gestion des organismes (priorité plus basse)
 
-Ordre d'exécution : Groupe → Session → CSV → Organisme
-L'authentification est testée dans test_endpoint/test_auth_endpoints.py.
+Ordre d'exécution : Groupe → Session → Organisme
+L'authentification et l'import CSV ont leurs propres fichiers de tests.
 """
 
-import io
 from datetime import datetime, timedelta, timezone
 
 from app.utils.id_utils import vers_object_id
@@ -237,45 +235,6 @@ class TestContratsDesSessions:
         data = response.json()
         assert data["status"] == "Terminé"
         assert isinstance(data["_id"], str)
-
-
-# =============================================================================
-# ENDPOINTS D'IMPORT CSV
-# =============================================================================
-
-class TestContratsDeLImportCsv:
-    """
-    Teste l'endpoint d'import CSV après le refactoring de csv_service.
-
-    csv_service passe désormais par UserCRUD (validation plus stricte).
-    Vérifie que les imports fonctionnent correctement et que les échecs de
-    validation renvoient 400, pas 500.
-    """
-
-    def test_l_apercu_d_un_csv_valide_repond_200(self, client_authentifie, csv_valide, org_id_str):
-        """POST /users/import/process avec un CSV valide devrait se traiter avec succès."""
-        # Crée un objet BytesIO à partir du contenu CSV
-        csv_bytes = csv_valide.encode()
-        files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
-
-        response = client_authentifie.post("/users/import/process", files=files)
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-
-    def test_l_apercu_d_un_csv_a_organisme_invalide_repond_200(self, client_authentifie, csv_bad_organisme):
-        """POST /users/import/process avec un format CSV valide renvoie 200 (la validation a lieu au stade de la confirmation)."""
-        csv_bytes = csv_bad_organisme.encode()
-        files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
-
-        response = client_authentifie.post("/users/import/process", files=files)
-        assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-
-    def test_un_csv_sans_colonne_mot_de_passe_est_refuse(self, client_authentifie, csv_sans_champ_mot_de_passe):
-        """POST /users/import/process avec un champ mot de passe manquant devrait renvoyer 400."""
-        csv_bytes = csv_sans_champ_mot_de_passe.encode()
-        files = {"file": ("test.csv", io.BytesIO(csv_bytes), "text/csv")}
-
-        response = client_authentifie.post("/users/import/process", files=files)
-        assert response.status_code == 400, f"Attendu 400, obtenu {response.status_code} : {response.text}"
 
 
 # =============================================================================

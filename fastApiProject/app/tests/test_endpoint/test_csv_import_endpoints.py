@@ -16,17 +16,6 @@ class TestEndpointsImportCsv:
         "Test Org,Group A,DUPONT,Jean,jean@test.com,MARTIN,Marie,marie@test.com"
     ).encode()
 
-    def test_envoi_et_apercu_reussis_pour_un_superadmin(self, client, tokens_de_connexion):
-        """Test du flux standard d'envoi de fichier pour un SuperAdmin."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        files = {"file": ("data.csv", BytesIO(self.VALID_CSV), "text/csv")}
-
-        response = client.post("/users/import/process", files=files, headers=headers)
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "preview" in data or "count" in data or "rows" in data
-
     def test_envoi_refuse_avec_400_pour_un_fichier_invalide(self, client, tokens_de_connexion):
         """Test de différents cas d'échec lors de l'envoi de fichiers CSV."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}

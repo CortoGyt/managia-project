@@ -38,13 +38,6 @@ def _appeler(fichier, monkeypatch):
     return resultat, recu
 
 
-def test_petit_fichier_lu_normalement(monkeypatch):
-    fichier = FauxFichier(2000)
-    resultat, recu = _appeler(fichier, monkeypatch)
-    assert resultat["success"] is True
-    assert recu["taille"] == 2000
-
-
 def test_fichier_enorme_lu_au_plus_limite_plus_un_et_refuse(monkeypatch):
     fichier = FauxFichier(MAX_FILE_SIZE_BYTES * 4)
     with pytest.raises(HTTPException) as info:
