@@ -1,6 +1,5 @@
 "use client";
 
-import { toast } from 'sonner';
 import React, { useState, useEffect } from 'react';
 import { SessionTemplate } from '@/types';
 import { Card } from '@/components/ui/Card';
@@ -147,10 +146,10 @@ const TemplatesManagement: React.FC = () => {
         isSuperAdmin ? undefined : user?.organism_id
       );
       setTemplates(updatedTemplates);
-      toast.success('Template créé avec succès');
+      alert('Template créé avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la création du template';
-      toast.error(`Erreur : ${msg}`);
+      alert(`Erreur : ${msg}`);
     }
   };
 
@@ -164,10 +163,10 @@ const TemplatesManagement: React.FC = () => {
         isSuperAdmin ? undefined : user?.organism_id
       );
       setTemplates(updatedTemplates);
-      toast.success('Template mis à jour avec succès');
+      alert('Template mis à jour avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la mise à jour du template';
-      toast.error(`Erreur : ${msg}`);
+      alert(`Erreur : ${msg}`);
     }
   };
 
@@ -182,10 +181,10 @@ const TemplatesManagement: React.FC = () => {
         isSuperAdmin ? undefined : user?.organism_id
       );
       setTemplates(updatedTemplates);
-      toast.success('Template supprimé avec succès');
+      alert('Template supprimé avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la suppression du template';
-      toast.error(`Erreur : ${msg}`);
+      alert(`Erreur : ${msg}`);
     }
   };
 
@@ -196,10 +195,10 @@ const TemplatesManagement: React.FC = () => {
     try {
       await sessionTemplateService.cloneTemplate(templateId, cloneData);
       setCloningTemplate(null);
-      toast.success('Session créée depuis le template avec succès');
+      alert('Session créée depuis le template avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec du clonage du template';
-      toast.error(`Erreur : ${msg}`);
+      alert(`Erreur : ${msg}`);
     }
   };
 

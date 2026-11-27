@@ -1,4 +1,3 @@
-import { toast } from 'sonner';
 import { copierTexte } from '@/lib/copierTexte';
 import React from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -11,9 +10,9 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
   const copierDansPressePapiers = async () => {
     const reussi = await copierTexte(value);
     if (reussi) {
-      toast.success('Copié dans le presse-papiers !');
+      alert('Copié dans le presse-papiers !');
     } else {
-      toast.error('Impossible de copier : le presse-papiers est indisponible.');
+      alert('Impossible de copier : le presse-papiers est indisponible.');
     }
   };
 

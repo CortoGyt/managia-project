@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Copy, CheckCircle, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 import { copierTexte } from "@/lib/copierTexte";
 
 interface ActivationLinkBoxProps {
@@ -36,7 +35,7 @@ const ActivationLinkBox: React.FC<ActivationLinkBoxProps> = ({ email, path, onCl
     const field = document.getElementById("activation-link-field") as HTMLInputElement | null;
     field?.focus();
     field?.select();
-    toast.error("Copie impossible : sélectionnez le lien puis faites Ctrl+C.");
+    alert("Copie impossible : sélectionnez le lien puis faites Ctrl+C.");
   };
 
   return (

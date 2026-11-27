@@ -1,7 +1,6 @@
 "use client";
 
 import '@/lib/configurerZod';
-import { toast } from 'sonner';
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
@@ -78,7 +77,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         }
       } catch (err) {
         console.error('Échec du chargement des modèles IA :', err);
-        toast.error('Impossible de charger la liste des modèles IA.', { id: 'chargement-modeles' });
+        alert('Impossible de charger la liste des modèles IA.');
       }
     };
     chargerModeles();
@@ -89,7 +88,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
     setBudgetWarning(null);
     try {
       if (!model1 || !model2) {
-        toast.error('Veuillez sélectionner deux modèles IA avant de comparer.');
+        alert('Veuillez sélectionner deux modèles IA avant de comparer.');
         return;
       }
 

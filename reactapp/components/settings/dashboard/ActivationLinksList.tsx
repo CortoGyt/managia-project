@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Copy, CheckCircle, Download } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 import { copierTexte } from "@/lib/copierTexte";
 
 export interface ActivationLinkItem {
@@ -43,7 +42,7 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
       setCopiedEmail(item.email);
       setTimeout(() => setCopiedEmail(null), 2000);
     } else {
-      toast.error(MESSAGE_ECHEC_COPIE);
+      alert(MESSAGE_ECHEC_COPIE);
     }
   };
 
@@ -57,7 +56,7 @@ const ActivationLinksList: React.FC<ActivationLinksListProps> = ({ links }) => {
       setCopiedAll(true);
       setTimeout(() => setCopiedAll(false), 2000);
     } else {
-      toast.error(MESSAGE_ECHEC_COPIE);
+      alert(MESSAGE_ECHEC_COPIE);
     }
   };
 

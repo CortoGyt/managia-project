@@ -1,6 +1,5 @@
 "use client";
 
-import { toast } from 'sonner';
 import { Heading } from "@/components/format/heading";
 import { Clapperboard } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -100,7 +99,7 @@ const VideoGeneratorPage = () => {
                 }
             } catch (error) {
                 console.error('Échec du chargement des modèles vidéo :', error);
-                toast.error('Impossible de charger la liste des modèles vidéo.', { id: 'chargement-modeles' });
+                alert('Impossible de charger la liste des modèles vidéo.');
             }
         };
         recupererModeles();

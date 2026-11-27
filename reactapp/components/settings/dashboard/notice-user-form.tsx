@@ -1,6 +1,5 @@
 "use client";
 
-import { toast } from 'sonner';
 import React, { useState } from 'react';
 import { useForm, Controller, FormProvider } from 'react-hook-form';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
@@ -50,7 +49,7 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
         throw new Error("Échec de l'envoi du commentaire");
       }
 
-      toast.success('Commentaire envoyé avec succès !');
+      alert('Commentaire envoyé avec succès !');
       reset();
 
       // Déclenche le callback du parent pour rafraîchir la liste des commentaires
@@ -58,7 +57,7 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
         onSuccess();
       }
     } catch (error) {
-      toast.error("Échec de l'envoi du commentaire");
+      alert("Échec de l'envoi du commentaire");
     } finally {
       setIsSubmitting(false);
     }
