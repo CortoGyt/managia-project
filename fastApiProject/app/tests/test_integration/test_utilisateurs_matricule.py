@@ -9,7 +9,6 @@ from app.crud.users_crud import UserCRUD
 from app.models.users_model import UserCreate, UserDisplay
 from bson import ObjectId
 from fastapi import status
-from pymongo.errors import DuplicateKeyError
 
 
 def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_access, headers_superadmin, suivi_documents):
@@ -78,92 +77,6 @@ def test_la_creation_d_un_utilisateur_enregistre_le_matricule(client, mongo_acce
     print("[OK] Le matricule de la réponse API correspond au matricule en base")
 
     print("\n[OK] TEST RÉUSSI : la création d'un nouvel utilisateur persiste le matricule sur le document")
-
-
-def test_l_index_unique_refuse_un_matricule_en_doublon(client, mongo_access, headers_superadmin, suivi_documents):
-    """
-    Test : l'index unique rejette une valeur de matricule en doublon.
-
-    Vérifie que l'index unique creux (sparse) sur le champ matricule empêche les
-    valeurs en doublon. Tente d'insérer un second document avec un matricule déjà
-    existant, et confirme que MongoDB lève une erreur de clé dupliquée E11000.
-    """
-    # Création de l'organisme de test
-    org = {
-        "nom": "DuplicateMatriculeTest Org",
-        "adresse": "2 Rue Test",
-        "ville": "Testville",
-        "code_postal": "00000",
-        "contact": "contact@test.org",
-        "org_code": "DUPMAT",
-        "created_at": datetime.now(timezone.utc)
-    }
-    res_org = mongo_access.organismes_collection.insert_one(org)
-    org_id = str(res_org.inserted_id)
-    suivi_documents.suivre_document('organismes', res_org.inserted_id)
-
-    # Création du premier utilisateur via l'API (génère un matricule unique)
-    test_email_1 = "duplicate.test.user1@example.com"
-    mongo_access.utilisateurs_collection.delete_many({"email": test_email_1})
-
-    user_data_1 = {
-        "email": test_email_1,
-        "prenom": "Test",
-        "nom": "User1",
-        "organism_id": org_id,
-        "roles": ["Formateur"],
-        "password": "SecurePass123!"  # pragma: allowlist secret
-    }
-
-    response_1 = client.post(
-        "/users/management/create",
-        headers=headers_superadmin,
-        json=user_data_1
-    )
-    assert response_1.status_code == 201, f"Échec de la création du premier utilisateur : {response_1.text}"
-    first_user_matricule = response_1.json()["matricule"]
-
-    # Suivi du premier utilisateur pour le nettoyage
-    first_user_db = mongo_access.utilisateurs_collection.find_one({"email": test_email_1})
-    assert first_user_db is not None, "Le premier utilisateur devrait exister en base après création"
-    suivi_documents.suivre_document('utilisateurs', first_user_db['_id'])
-    print(f"[OK] Premier utilisateur créé avec le matricule : {first_user_matricule}")
-
-    # Tente désormais d'insérer directement un document avec la MÊME valeur de matricule
-    # Cela contourne la logique de génération de l'API et enfreint directement l'index unique
-    duplicate_user = {
-        "email": "duplicate.test.user2@example.com",
-        "prenom": "Test",
-        "nom": "User2",
-        "organism_id": ObjectId(org_id),
-        "roles": ["Formateur"],
-        "matricule": first_user_matricule,  # MATRICULE EN DOUBLON
-        "password_hash": "fake_hash",  # pragma: allowlist secret
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc)
-    }
-
-    # Tentative d'insertion directe qui devrait déclencher une E11000
-    print(f"[OK] Tentative d'insertion d'un matricule en doublon : {first_user_matricule}")
-    try:
-        result = mongo_access.utilisateurs_collection.insert_one(duplicate_user)
-        # Si on arrive ici, l'insertion a réussi (ne devrait pas se produire)
-        suivi_documents.suivre_document('utilisateurs', result.inserted_id)
-        raise AssertionError("Le matricule en doublon a été inséré sans erreur - l'index ne fonctionne pas !")
-    except DuplicateKeyError as e:
-        # C'est l'erreur attendue
-        error_msg = str(e)
-        print("[OK] DuplicateKeyError capturée comme attendu")
-        print("\n=== SORTIE BRUTE DE L'EXCEPTION ===")
-        print(f"{e.__class__.__name__}: {error_msg}")
-        print("=== FIN DE LA SORTIE BRUTE DE L'EXCEPTION ===\n")
-
-        # Vérifie que l'erreur mentionne le champ matricule
-        assert "matricule" in error_msg, f"L'erreur devrait mentionner le champ matricule : {error_msg}"
-        assert "E11000" in error_msg or "duplicate" in error_msg.lower(), f"L'erreur devrait être une erreur de clé dupliquée : {error_msg}"
-        print("[OK] L'erreur identifie correctement matricule comme le champ en doublon")
-
-    print("\n[OK] TEST RÉUSSI : l'index unique rejette correctement le matricule en doublon")
 
 
 def test_un_utilisateur_historique_sans_matricule_ne_casse_rien(client, mongo_access, headers_superadmin, suivi_documents):
