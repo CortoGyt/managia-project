@@ -7,6 +7,19 @@ import pytest
 from app.tests.conftest import ID_GROUPE_TEST, ID_ORG_TEST
 from bson import ObjectId
 
+MOT_DE_PASSE_FORMATEUR2 = "MotDePasseTest123!"  # pragma: allowlist secret
+
+
+def _entetes_second_formateur(client, fabrique_utilisateur_en_base):
+    """Crée un second formateur, non assigné aux sessions du test, et renvoie ses en-têtes."""
+    formateur2 = fabrique_utilisateur_en_base(roles=["Formateur"], password=MOT_DE_PASSE_FORMATEUR2)
+    connexion = client.post(
+        "/auth/token",
+        data={"username": formateur2["email"], "password": MOT_DE_PASSE_FORMATEUR2},
+    )
+    assert connexion.status_code == 200, connexion.text
+    return {"Authorization": f"Bearer {connexion.json()['access_token']}"}
+
 
 @pytest.mark.sessions
 class TestRespectDesDroitsSurLesSessions:
@@ -150,7 +163,9 @@ class TestRespectDesDroitsSurLesSessions:
         assert delete_response.status_code == 403
         assert "propre organisme" in delete_response.json()["detail"]
 
-    def test_formateur_ne_peut_pas_modifier_la_session_d_un_autre_formateur(self, client, tokens_de_connexion, mongo_access, suivi_documents):
+    def test_formateur_ne_peut_pas_modifier_la_session_d_un_autre_formateur(
+        self, client, tokens_de_connexion, mongo_access, suivi_documents, fabrique_utilisateur_en_base
+    ):
         """Vérifie que le Formateur ne peut pas mettre à jour les sessions assignées à un autre formateur."""
         # Préparation : création d'une session en tant que superadmin, assignée au formateur A
         entetes_superadmin = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
@@ -173,20 +188,19 @@ class TestRespectDesDroitsSurLesSessions:
         session_id = create_response.json().get("id") or create_response.json().get("_id")
         suivi_documents.suivre_document("sessions", session_id)
 
-        # Tentative de mise à jour en tant que formateur2 (non assigné à cette session)
-        formateur2_headers = {"Authorization": f"Bearer {tokens_de_connexion.get('formateur2', tokens_de_connexion['formateur'])}"}
+        # Tentative de mise à jour par un second formateur, non assigné à cette session
+        formateur2_headers = _entetes_second_formateur(client, fabrique_utilisateur_en_base)
+        update_response = client.put(f"/sessions/update/{session_id}", json={
+            "description": "Hacked by formateur2"
+        }, headers=formateur2_headers)
 
-        # Si formateur2 existe, il devrait recevoir un 403. Sinon, on ignore le test.
-        if tokens_de_connexion.get('formateur2'):
-            update_response = client.put(f"/sessions/update/{session_id}", json={
-                "description": "Hacked by formateur2"
-            }, headers=formateur2_headers)
+        # ATTENDU : 403 Forbidden
+        assert update_response.status_code == 403, update_response.text
+        assert "propres sessions" in update_response.json()["detail"]
 
-            # ATTENDU : 403 Forbidden
-            assert update_response.status_code == 403
-            assert "propres sessions" in update_response.json()["detail"]
-
-    def test_formateur_ne_peut_pas_supprimer_la_session_d_un_autre_formateur(self, client, tokens_de_connexion, mongo_access, suivi_documents):
+    def test_formateur_ne_peut_pas_supprimer_la_session_d_un_autre_formateur(
+        self, client, tokens_de_connexion, mongo_access, suivi_documents, fabrique_utilisateur_en_base
+    ):
         """Vérifie que le Formateur ne peut pas supprimer les sessions assignées à un autre formateur."""
         # Préparation : création d'une session en tant que superadmin, assignée au formateur A
         entetes_superadmin = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
@@ -209,15 +223,13 @@ class TestRespectDesDroitsSurLesSessions:
         session_id = create_response.json().get("id") or create_response.json().get("_id")
         suivi_documents.suivre_document("sessions", session_id)
 
-        # Tentative de suppression en tant que formateur2
-        formateur2_headers = {"Authorization": f"Bearer {tokens_de_connexion.get('formateur2', tokens_de_connexion['formateur'])}"}
+        # Tentative de suppression par un second formateur, non assigné à cette session
+        formateur2_headers = _entetes_second_formateur(client, fabrique_utilisateur_en_base)
+        delete_response = client.delete(f"/sessions/delete/{session_id}", headers=formateur2_headers)
 
-        if tokens_de_connexion.get('formateur2'):
-            delete_response = client.delete(f"/sessions/delete/{session_id}", headers=formateur2_headers)
-
-            # ATTENDU : 403 Forbidden
-            assert delete_response.status_code == 403
-            assert "propres sessions" in delete_response.json()["detail"]
+        # ATTENDU : 403 Forbidden
+        assert delete_response.status_code == 403, delete_response.text
+        assert "propres sessions" in delete_response.json()["detail"]
 
     def test_superadmin_cree_une_session_dans_n_importe_quel_organisme(self, client, tokens_de_connexion, mongo_access, suivi_documents):
         """Vérifie que le SuperAdmin peut créer des sessions dans n'importe quel organisme, sans restriction."""
