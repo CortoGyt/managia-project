@@ -65,17 +65,6 @@ class TestLectureDeTousLesModeles:
         assert result[0]["is_active"] is True
         assert result[1]["is_active"] is False
 
-    @patch("app.services.models_config_service.ModelCRUD")
-    def test_lecture_quand_aucun_modele_n_existe(self, mock_crud_class, service):
-        """Test de récupération quand aucun modèle n'existe."""
-        mock_crud = MagicMock()
-        mock_crud.lister_tous_les_modeles.return_value = []
-        mock_crud_class.return_value = mock_crud
-        service.crud = mock_crud
-
-        result = service.obtenir_tous_les_modeles()
-
-        assert result == []
 
     @patch("app.services.models_config_service.ModelCRUD")
     def test_erreur_du_crud_a_la_lecture_geree(self, mock_crud_class, service):

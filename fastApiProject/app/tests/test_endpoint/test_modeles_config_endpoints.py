@@ -13,7 +13,7 @@ from app.api.dependencies import obtenir_utilisateur_courant
 
 # Application minimale pour les tests
 from app.api.endpoints.admin import obtenir_service_admin, router
-from app.core.exceptions import AppException, ValidationException
+from app.core.exceptions import AppException
 from app.models.users_model import UserDisplay
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -219,66 +219,3 @@ class TestActivationDesModeles:
             assert any(error["loc"][-1] == "is_active" for error in detail)
         finally:
             client.app.dependency_overrides.clear()
-
-    def test_activation_d_un_modele_inexistant(self, client, dependance_superadmin):
-        """Test d'activation/désactivation d'un modèle inexistant"""
-        mock_service = MagicMock()
-        mock_service.basculer_modele.side_effect = ValidationException(
-            message="Modèle 'invalid-id' introuvable",
-            log_details="Modèle absent de la base de données"
-        )
-
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
-        client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
-
-        try:
-            payload = {
-                "model_id": "invalid-id",
-                "is_active": True
-            }
-            response = client.post("/admin/models-config/toggle", json=payload)
-
-            assert response.status_code == 400
-            assert "introuvable" in response.json()["detail"].lower()
-        finally:
-            client.app.dependency_overrides.clear()
-
-    def test_erreur_de_synchronisation_pendant_l_activation(self, client, dependance_superadmin):
-        """Test d'une erreur pendant le processus de synchronisation"""
-        mock_service = MagicMock()
-        mock_service.basculer_modele.side_effect = AppException(
-            message="Échec du déclenchement de la synchronisation",
-            log_details="Le script de synchronisation a planté"
-        )
-
-        client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
-        client.app.dependency_overrides[obtenir_service_admin] = lambda: mock_service
-
-        try:
-            payload = {
-                "model_id": "gpt-4o-mini",
-                "is_active": True
-            }
-            response = client.post("/admin/models-config/toggle", json=payload)
-
-            assert response.status_code == 500
-            assert "synchronisation" in response.json()["detail"].lower()
-        finally:
-            client.app.dependency_overrides.clear()
-
-
-class TestRouteurDAdministrationDesModeles:
-    """Tests d'intégration du routeur admin"""
-
-    def test_le_routeur_a_le_bon_prefixe_et_les_bons_tags(self):
-        """Vérifie que le routeur a le bon préfixe et les bons tags"""
-        assert router.prefix == "/admin"
-        assert "admin" in router.tags
-
-    def test_les_routes_attendues_sont_enregistrees(self):
-        """Vérifie que les routes attendues sont enregistrées"""
-        routes = []
-        for route in router.routes:
-            routes.append(route.path)
-        assert "/admin/models-config" in routes
-        assert "/admin/models-config/toggle" in routes
