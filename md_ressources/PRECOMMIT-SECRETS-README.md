@@ -8,7 +8,7 @@ Objectif
 
 Configuration du projet (AI-Education-Suite)
 --------------------------------------------
-**Backend:** FastAPI (Python 3.11 en CI ; utiliser 3.10.19 localement si nécessaire)
+**Backend:** FastAPI (Python 3.11 en CI et en production ; utiliser aussi 3.11 dans le venv local)
 **Frontend:** React/Next.js (Node.js, ESLint/TypeScript)
 **CI:** GitHub Actions (`.github/workflows/ci.yml` et autres)
 **Analyse des secrets:** `detect-secrets` v1.5.0 avec `.secrets.baseline`
