@@ -223,5 +223,3 @@ docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d --bui
 ```
 
 ---
-
-**Dernière mise à jour** : 25 novembre 2026

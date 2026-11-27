@@ -467,4 +467,3 @@ docker compose restart nginx
 ---
 
 **Statut** : Prêt à être déployé avec domaine et SSL dès que disponible
-**Dernière mise à jour** : 25 novembre 2026

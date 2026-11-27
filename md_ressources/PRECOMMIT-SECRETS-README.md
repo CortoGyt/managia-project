@@ -160,14 +160,3 @@ Détecteurs actuellement activés dans `.secrets.baseline` :
 - Autres services : Artifactory, Cloudant, Discord, IBM Cloud (2), Mailchimp, npm, PyPI, SendGrid, Softlayer, Square, Telegram
 
 **Aucune exception** n'est actuellement configurée pour les détecteurs. Si le taux de faux positifs est trop élevé, ajuster uniquement `.pre-commit-config.yaml` après validation par l'équipe.
-
-Journal des modifications
--------------------------
-- v1 (2026-06-09) : Reconstruit avec le contexte du projet (FastAPI + React, CI Python 3.11, detect-secrets v1.5.0, GitHub Actions)
-  - Ajout de la configuration locale (Phase 1)
-  - Ajout de la gestion de la baseline (Phase 2)
-  - Ajout du modèle d'intégration CI (Phase 3)
-  - Ajout d'une matrice de dépannage
-  - Signalement de l'étape CI manquante (pre-commit pas encore imposé dans les workflows)
-- 2026-11-03 : traduction en français ; état de la CI mis à jour (l'étape pre-commit existe déjà) ; renvoi vers un fichier inexistant retiré
-- 2026-11-25 : message de commit de la baseline aligné sur `CONTRIBUTING.md` (une ligne, en français) ; branche `dev` à la place de `main` ; régénération complète de la baseline présentée comme un dernier recours ; conseil de passer la CI en 3.10 retiré

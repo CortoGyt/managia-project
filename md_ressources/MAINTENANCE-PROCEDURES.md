@@ -191,5 +191,3 @@ dédiée : à valider avant de l'utiliser.
 - Certificat HTTPS : voir [DOMAIN-SSL-SETUP.md](DOMAIN-SSL-SETUP.md).
 
 ---
-
-**Dernière mise à jour** : 25 novembre 2026
