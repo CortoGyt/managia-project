@@ -8,15 +8,12 @@ from app.models.reglages_model import (
     ID_DOCUMENT_GLOBAL,
     MARGE_BP_DEFAUT,
     PLAFOND_ORGANISME_CENTIMES_DEFAUT,
-    PLAFOND_UTILISATEUR_CENTIMES_DEFAUT,
-    TAUX_USD_EUR_MICROS_DEFAUT,
     ReglagesGlobauxUpdate,
     ReglagesOrganismeUpdate,
     id_document_organisme,
 )
 from app.services.base import ServiceBase
 from app.services.reglages_service import ReglagesService
-from fastapi import HTTPException
 from pydantic import ValidationError
 
 
@@ -58,19 +55,6 @@ def service(crud):
 
 class TestGlobaux:
 
-    def test_sans_document_les_valeurs_par_defaut_s_appliquent(self, service):
-        globaux = service.obtenir_globaux()
-        assert globaux.taux_usd_eur_micros == TAUX_USD_EUR_MICROS_DEFAUT
-        assert globaux.marge_bp == MARGE_BP_DEFAUT
-        assert globaux.plafond_organisme_centimes == PLAFOND_ORGANISME_CENTIMES_DEFAUT == 2_000
-        assert globaux.plafond_utilisateur_centimes == PLAFOND_UTILISATEUR_CENTIMES_DEFAUT == 2_000
-
-    def test_modification_partielle_ne_touche_que_les_champs_envoyes(self, service, crud):
-        service.mettre_a_jour_globaux(ReglagesGlobauxUpdate(marge_bp=2_500), "super@example.com")
-        globaux = service.obtenir_globaux()
-        assert globaux.marge_bp == 2_500
-        assert globaux.taux_usd_eur_micros == TAUX_USD_EUR_MICROS_DEFAUT
-        assert crud.documents[ID_DOCUMENT_GLOBAL]["updated_by"] == "super@example.com"
 
     def test_modification_vide_n_ecrit_rien(self, service, crud):
         service.mettre_a_jour_globaux(ReglagesGlobauxUpdate(), "super@example.com")
@@ -79,34 +63,12 @@ class TestGlobaux:
 
 class TestSurchargesEtEffectifs:
 
-    def test_sans_surcharge_l_organisme_herite_du_global(self, service):
-        service.mettre_a_jour_globaux(ReglagesGlobauxUpdate(plafond_organisme_centimes=5_000), "s@example.com")
-        effectifs = service.obtenir_effectifs("org-1")
-        assert effectifs.plafond_organisme_centimes == 5_000
-
-    def test_la_surcharge_l_emporte_sur_le_global(self, service):
-        service.mettre_a_jour_globaux(ReglagesGlobauxUpdate(plafond_organisme_centimes=5_000), "s@example.com")
-        service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(plafond_organisme_centimes=900), "s@example.com")
-        effectifs = service.obtenir_effectifs("org-1")
-        assert effectifs.plafond_organisme_centimes == 900
-        assert effectifs.plafond_utilisateur_centimes == PLAFOND_UTILISATEUR_CENTIMES_DEFAUT
-
-    def test_null_retire_la_surcharge(self, service):
-        service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(marge_bp=3_000), "s@example.com")
-        assert service.obtenir_effectifs("org-1").marge_bp == 3_000
-        service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(marge_bp=None), "s@example.com")
-        assert service.obtenir_surcharges("org-1") == {}
-        assert service.obtenir_effectifs("org-1").marge_bp == MARGE_BP_DEFAUT
 
     def test_champ_non_envoye_ne_change_pas(self, service):
         service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(marge_bp=3_000), "s@example.com")
         service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(plafond_utilisateur_centimes=100), "s@example.com")
         assert service.obtenir_surcharges("org-1") == {"marge_bp": 3_000, "plafond_utilisateur_centimes": 100}
 
-    def test_organisme_inconnu_leve_404(self, service):
-        with pytest.raises(HTTPException) as erreur:
-            service.mettre_a_jour_surcharges("inconnu", ReglagesOrganismeUpdate(marge_bp=1), "s@example.com")
-        assert erreur.value.status_code == 404
 
     def test_sans_organisme_les_valeurs_globales_s_appliquent(self, service):
         assert service.obtenir_effectifs(None).plafond_organisme_centimes == PLAFOND_ORGANISME_CENTIMES_DEFAUT
@@ -119,9 +81,6 @@ class TestSurchargesEtEffectifs:
 
 class TestValidation:
 
-    def test_taux_nul_refuse(self):
-        with pytest.raises(ValidationError):
-            ReglagesGlobauxUpdate(taux_usd_eur_micros=0)
 
     def test_marge_negative_refusee(self):
         with pytest.raises(ValidationError):

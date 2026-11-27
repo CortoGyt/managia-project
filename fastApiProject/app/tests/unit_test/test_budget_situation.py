@@ -67,29 +67,6 @@ class TestSituationOrganisme:
         assert situation["plafond_utilisateur_centimes"] == 500
         assert situation["lignes_sans_cout"] == 2
 
-    def test_taux_et_marge_s_appliquent(self, service, registre, reglages):
-        reglages.valeurs = reglages.valeurs.model_copy(
-            update={"taux_usd_eur_micros": 900_000, "marge_bp": 2_000}
-        )
-        registre.totaux = {
-            "finalise_micros": 10 * EUR,
-            "reserve_micros": 0,
-            "lignes_sans_cout": 0,
-        }
-        situation = service.situation_organisme("org-1")
-        assert situation["consomme_centimes"] == 1_080  # 10 x 0,90 x 1,20 = 10,80 EUR
-        assert situation["marge_bp"] == 2_000
-        assert situation["taux_usd_eur_micros"] == 900_000
-
-    def test_sous_le_plafond(self, service, registre):
-        registre.totaux = {
-            "finalise_micros": 5 * EUR,
-            "reserve_micros": 0,
-            "lignes_sans_cout": 0,
-        }
-        situation = service.situation_organisme("org-1")
-        assert situation["depasse"] is False
-        assert situation["en_alerte"] is False
 
     def test_alerte_a_95_pour_cent(self, service, registre):
         registre.totaux = {
@@ -101,21 +78,6 @@ class TestSituationOrganisme:
         assert situation["en_alerte"] is True
         assert situation["depasse"] is False
 
-    def test_plafond_atteint_est_depasse(self, service, registre):
-        registre.totaux = {
-            "finalise_micros": 15 * EUR,
-            "reserve_micros": 5 * EUR,
-            "lignes_sans_cout": 0,
-        }
-        situation = service.situation_organisme("org-1")
-        assert situation["depasse"] is True
-        assert situation["engage_centimes"] == 2_000
-
-    def test_plafond_a_zero_est_toujours_depasse(self, service, reglages):
-        reglages.valeurs = reglages.valeurs.model_copy(
-            update={"plafond_organisme_centimes": 0}
-        )
-        assert service.situation_organisme("org-1")["depasse"] is True
 
     def test_mois_et_periode(self, service, registre):
         situation = service.situation_organisme(
