@@ -660,7 +660,6 @@ def preparer_env_edenai_factice():
         os.environ.pop("EDENAI_API_KEY", None)
 
 
-
 @pytest.fixture(scope="session")
 def tokens_de_connexion(preparer_utilisateurs_de_test):
     """Logs dans tous les utilisateurs de test une fois. Utilise un client jetable pour éviter de polluer le client partagé avec des cookies d'authentification."""
@@ -703,7 +702,6 @@ def tokens_de_connexion(preparer_utilisateurs_de_test):
     return tokens
 
 
-
 # ============================================================================
 # FIXTURES À PORTÉE DE FONCTION (Exécuté pour CHAQUE test)
 # ============================================================================
@@ -740,39 +738,6 @@ def objectid_valide_mais_absent():
 # ============================================================================
 # FIXTURES DE DONNÉES CSV DE TEST (partagées entre tous les types de tests)
 # ============================================================================
-
-@pytest.fixture
-def csv_valide():
-    """Contenu CSV valide pour l'importation d'utilisateurs avec les noms de colonnes corrects."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
-Python101,DUPONT,Jean,jean.dupont@test.com,BERNARD,Bob,bob.bernard@test.com
-Python102,SMITH,Marie,marie.smith@test.com,GARCIA,Carlos,carlos.garcia@test.com"""
-
-
-@pytest.fixture
-def csv_doublons():
-    """CSV avec des emails d'élèves en double (devrait échouer la validation)."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
-Python101,SMITH,Marie,marie.smith@test.com,MARTIN,Alice,alice.martin@test.com
-Python102,JOHNSON,Bob,bob.johnson@test.com,GARCIA,Carlos,carlos.garcia@test.com"""
-
-
-@pytest.fixture
-def csv_bad_organisme():
-    """CSV avec des lignes - note : la validation de l'organisme se fait à l'étape de confirmation, pas à l'aperçu."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail
-BadOrg,DUPONT,Jean,jean.dupont@test.com,MARTIN,Alice,alice.martin@test.com
-BadOrg,SMITH,Marie,marie.smith@test.com,BERNARD,Bob,bob.bernard@test.com"""
-
-
-@pytest.fixture
-def csv_sans_champ_mot_de_passe():
-    """CSV avec des colonnes requises manquantes (simule un téléchargement avec un format incorrect)."""
-    return """Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM
-Python101,DUPONT,Jean,jean.dupont@test.com,MARTIN
-Python101,SMITH,Marie,marie.smith@test.com,BERNARD"""
 
 
 # ============================================================================

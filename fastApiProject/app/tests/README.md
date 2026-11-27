@@ -1,6 +1,6 @@
 # Tests de l'API ManagIA
 
-Environ 1400 tests, tous en français. Ce fichier dit où chercher et quoi lancer.
+Environ 1 200 tests, tous en français. Ce fichier dit où chercher et quoi lancer.
 
 ## Lancer les tests
 
