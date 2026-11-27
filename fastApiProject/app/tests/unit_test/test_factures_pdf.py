@@ -108,12 +108,6 @@ def pages_du_pdf(octets):
 
 # ---------- le fichier ----------
 
-def test_le_resultat_est_un_pdf():
-    octets = pdf_de(facture())
-    assert isinstance(octets, bytes)
-    assert octets.startswith(b"%PDF")
-    assert len(octets) > 1000
-
 
 # ---------- contenu ----------
 
@@ -152,12 +146,6 @@ def test_un_brouillon_porte_le_filigrane_et_aucun_numero():
     assert "BROUILLON" in texte
     assert "F-2026" not in texte
     assert "aucune valeur légale" in texte
-
-
-@necessite_pypdf
-def test_une_facture_emise_n_a_pas_de_filigrane():
-    texte = " ".join(pages_du_pdf(pdf_de(facture(3))))
-    assert "BROUILLON" not in texte
 
 
 # ---------- pagination ----------

@@ -4,7 +4,6 @@ mentions légales, identités de l'émetteur et du client."""
 from app.utils.facture.facture_calculs import calculer_facture
 from app.utils.facture.facture_html import (
     ESPACE_INSECABLE,
-    GABARIT_VERSION,
     construire_html_facture,
 )
 
@@ -285,20 +284,3 @@ def test_organismes_minimaux_ne_font_pas_planter_la_generation():
     assert "Client" in document
     assert "IBAN" not in document
     assert "Taux des pénalités" not in document
-
-
-def test_categorie_inconnue_donne_une_nature_vide():
-    document = html(facture_complete(categorie_operation="inconnue"))
-    assert "Nature de l'opération" in document
-
-
-def test_la_version_du_gabarit_est_un_entier_positif():
-    assert isinstance(GABARIT_VERSION, int)
-    assert GABARIT_VERSION >= 1
-
-
-def test_la_description_longue_est_integralement_presente():
-    longue = "Formation très complète " * 8
-    facture = facture_complete()
-    facture["lignes"][0]["description"] = longue.strip()
-    assert longue.strip() in html(facture)

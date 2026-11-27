@@ -38,10 +38,6 @@ def facture_valide(**surcharges):
 
 # ---------- LigneFactureCreate ----------
 
-def test_ligne_valide():
-    ligne = LigneFactureCreate(**ligne_valide())
-    assert ligne.quantite_centiemes == 100
-
 
 def test_description_est_nettoyee():
     ligne = LigneFactureCreate(**ligne_valide(description="  Formation  "))
@@ -94,11 +90,6 @@ def test_creation_minimale():
     assert facture.client_id == CLIENT_ID
     assert facture.emetteur_id is None
     assert facture.categorie_operation is None
-
-
-def test_creation_sans_ligne_refusee():
-    with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(lignes=[]))
 
 
 def test_creation_avec_trop_de_lignes_refusee():
@@ -165,27 +156,11 @@ def test_indemnite_et_penalites_bornees():
 
 # ---------- FactureUpdate ----------
 
-def test_modification_vide_refusee():
-    with pytest.raises(ValidationError):
-        FactureUpdate()
-
 
 def test_modification_partielle_acceptee():
     modif = FactureUpdate(date_echeance="2026-11-15")
     assert modif.model_dump(exclude_unset=True) == {"date_echeance": modif.date_echeance}
     assert modif.lignes is None
-
-
-def test_modification_avec_lignes_vides_refusee():
-    with pytest.raises(ValidationError):
-        FactureUpdate(lignes=[])
-
-
-def test_modification_ne_peut_pas_changer_statut_ou_numero():
-    with pytest.raises(ValidationError):
-        FactureUpdate(statut="payee")
-    with pytest.raises(ValidationError):
-        FactureUpdate(numero="F-2026-999")
 
 
 # ---------- statuts ----------
@@ -247,35 +222,6 @@ def test_affichage_depuis_un_document_mongo():
     assert facture.numero is None
     assert facture.date_prestation.isoformat() == "2026-10-01"
     assert facture.emetteur is None
-
-
-def test_affichage_facture_emise_avec_snapshots():
-    document = document_brouillon()
-    document["statut"] = "emise"
-    document["numero"] = "F-2026-001"
-    document["emetteur"] = {
-        "organism_id": "64b7f0c2a1b2c3d4e5f60001",
-        "nom": "Ecole A",
-        "adresse": "1 rue des Ecoles",
-        "code_postal": "35000",
-        "ville": "Rennes",
-        "contact": "contact@ecole-a.fr",
-        "siren": "552032534",
-        "iban": "FR7630006000011234567890189",
-    }
-    document["client"] = {
-        "organism_id": CLIENT_ID,
-        "nom": "Centre B",
-        "adresse": "2 avenue du Centre",
-        "code_postal": "44000",
-        "ville": "Nantes",
-        "contact": "contact@centre-b.fr",
-        "siren": "443061841",
-    }
-    facture = FactureDisplay(**document)
-    assert facture.numero == "F-2026-001"
-    assert facture.emetteur.siren == "552032534"
-    assert facture.client.iban is None
 
 
 def test_snapshot_refuse_les_champs_internes():

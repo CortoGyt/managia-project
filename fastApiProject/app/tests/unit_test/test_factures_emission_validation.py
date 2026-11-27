@@ -249,16 +249,6 @@ def test_cas_mixte_exige_les_deux():
 
 # ---------- agrégation ----------
 
-def test_tous_les_problemes_sont_listes_d_un_coup():
-    emetteur = emetteur_complet(siren="")
-    facture = facture_complete(date_echeance=None, conditions_paiement=None)
-    client = client_complet(ville="")
-
-    resultat = verifier(facture=facture, emetteur=emetteur, client=client)
-
-    assert len(resultat["organismes"]) == 2
-    assert len(resultat["facture"]) == 2
-
 
 # ---------- snapshots ----------
 

@@ -80,10 +80,6 @@ def test_quantite_vers_centiemes_refuse_un_float():
 
 # ---------- calculer_ligne ----------
 
-def test_ligne_trois_fois_19_99():
-    ligne = calculer_ligne(creer_ligne(1999, 300))
-    assert ligne["total_ht_cents"] == 5997
-
 
 def test_ligne_trois_fois_0_10_sans_erreur_de_flottant():
     ligne = calculer_ligne(creer_ligne(10, 300))

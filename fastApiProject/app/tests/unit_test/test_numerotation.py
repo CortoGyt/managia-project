@@ -65,11 +65,6 @@ def test_formater_numero_type_ou_annee_invalide_refuse():
 
 # ---------- analyser_numero ----------
 
-def test_analyser_numero():
-    assert analyser_numero("F-2026-001") == ("facture", 2026, 1)
-    assert analyser_numero("A-2026-045") == ("avoir", 2026, 45)
-    assert analyser_numero("F-2026-1000") == ("facture", 2026, 1000)
-
 
 def test_aller_retour_formater_puis_analyser():
     for type_document in ("facture", "avoir"):

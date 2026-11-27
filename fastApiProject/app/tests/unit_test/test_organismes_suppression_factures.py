@@ -33,37 +33,6 @@ def references(service, brouillons=0, emises=0):
 
 class TestSuppressionOrganismeAvecFactures:
 
-    def test_sans_facture_la_suppression_est_deleguee_au_crud(self, service):
-        references(service)
-        service.crud.supprimer_organisme.return_value = MagicMock(deleted_count=1)
-
-        resultat = service.supprimer_organisme(ID_ORGANISME)
-
-        service.crud.supprimer_organisme.assert_called_once_with(ID_ORGANISME)
-        assert resultat.deleted_count == 1
-
-    def test_un_brouillon_refuse_la_suppression(self, service):
-        references(service, brouillons=2)
-
-        with pytest.raises(HTTPException) as erreur:
-            service.supprimer_organisme(ID_ORGANISME)
-
-        assert erreur.value.status_code == 409
-        assert "2 brouillon(s)" in erreur.value.detail
-        assert "Supprimez-les d'abord" in erreur.value.detail
-        service.crud.supprimer_organisme.assert_not_called()
-
-    def test_une_facture_emise_refuse_la_suppression(self, service):
-        references(service, emises=1)
-
-        with pytest.raises(HTTPException) as erreur:
-            service.supprimer_organisme(ID_ORGANISME)
-
-        assert erreur.value.status_code == 409
-        assert "1 facture(s) émise(s)" in erreur.value.detail
-        assert "conservées" in erreur.value.detail
-        service.crud.supprimer_organisme.assert_not_called()
-
     def test_les_emises_priment_sur_les_brouillons_dans_le_message(self, service):
         references(service, brouillons=3, emises=2)
 

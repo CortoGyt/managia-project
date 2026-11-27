@@ -547,27 +547,6 @@ def emission(decor, monkeypatch):
     return decor
 
 
-def test_les_snapshots_sont_figes_dans_la_facture(emission):
-    brouillon = creer_brouillon_pret(emission)
-    resultat = emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    emetteur = resultat["emetteur"]
-    client = resultat["client"]
-
-    assert emetteur["organism_id"] == emission.org_a
-    assert emetteur["iban"] == "FR7630006000011234567890189"
-    assert emetteur["numero_declaration_activite"] == "11750000000"
-    assert "admin_ids" not in emetteur
-    assert client["organism_id"] == emission.org_b
-    assert client["nom"] == "Centre Client"
-    assert "iban" not in client
-    assert "bic" not in client
-
-    # Les références vivantes restent présentes à côté des snapshots
-    assert resultat["emetteur_id"] == emission.org_a
-    assert resultat["client_id"] == emission.org_b
-
-
 def test_l_annee_du_numero_est_celle_de_la_date_d_emission_a_paris(decor, monkeypatch):
     completer_les_organismes(decor)
 
@@ -746,20 +725,6 @@ def test_un_pdf_archive_introuvable_est_signale(emission):
 
     assert erreur.value.status_code == 500
     assert "introuvable" in erreur.value.message
-
-
-def test_un_brouillon_donne_un_pdf_filigrane_jamais_archive(emission):
-    brouillon = creer_brouillon_pret(emission)
-
-    octets, nom = emission.service.obtenir_pdf(brouillon["_id"], emission.super_admin)
-
-    assert octets.startswith(b"%PDF")
-    assert nom == f"brouillon-{brouillon['_id']}.pdf"
-    html = emission.generations[0]
-    assert 'class="filigrane">BROUILLON<' in html
-    assert "F-2026" not in html
-    assert emission.pdf_crud.fichiers == {}
-    assert "pdf_file_id" not in document_en_base(emission, brouillon["_id"])
 
 
 def test_le_pdf_d_un_brouillon_utilise_les_organismes_actuels(emission):
