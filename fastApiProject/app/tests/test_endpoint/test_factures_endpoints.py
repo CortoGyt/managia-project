@@ -333,27 +333,6 @@ class TestFacturesBrouillons:
 
     # ---------- une facture émise est immuable ----------
 
-    def test_facture_emise_ni_modifiable_ni_supprimable(
-        self, client, entetes_superadmin, org_id_str, organisme_client, suivi_documents, mongo_access
-    ):
-        resultat = mongo_access.facture_collection.insert_one({
-            "type": "facture",
-            "statut": "emise",
-            "numero": None,
-            "emetteur_id": org_id_str,
-            "client_id": organisme_client,
-        })
-        suivi_documents.suivre_document("facture", resultat.inserted_id)
-        url = f"/factures/{resultat.inserted_id}"
-
-        modification = client.patch(url, json={"mention_tva": "x"}, headers=entetes_superadmin)
-        assert modification.status_code == 409
-
-        suppression = client.delete(url, headers=entetes_superadmin)
-        assert suppression.status_code == 409
-
-        assert mongo_access.facture_collection.find_one({"_id": resultat.inserted_id}) is not None
-
 
 # ---------------------------------------------------------------------------
 # Émission

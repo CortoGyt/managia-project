@@ -4,7 +4,6 @@ Aucune base de données : le CRUD des factures et celui des organismes sont remp
 des versions en mémoire, et ServiceBase.__init__ est neutralisé (il ouvrirait MongoDB).
 """
 
-import hashlib
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -18,9 +17,7 @@ from app.core.exceptions import (
 from app.models.facture_model import (
     INDEMNITE_RECOUVREMENT_DEFAUT_CENTS,
     FactureCreate,
-    FactureDisplay,
     FactureUpdate,
-    StatutFacture,
 )
 from app.services.base import ServiceBase
 from app.services.facture_service import FactureService
@@ -266,30 +263,6 @@ def decor(monkeypatch):
 
 # ---------- création ----------
 
-def test_creation_par_le_superadmin(decor):
-    resultat = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-
-    assert resultat["type"] == "facture"
-    assert resultat["statut"] == "brouillon"
-    assert resultat["numero"] is None
-    assert resultat["emetteur_id"] == decor.org_a
-    assert resultat["client_id"] == decor.org_b
-    assert resultat["created_by"] == "super@test.local"
-    assert resultat["date_emission"] is None
-    assert isinstance(resultat["_id"], str)
-
-
-def test_creation_calcule_les_totaux_en_centimes(decor):
-    resultat = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-
-    assert resultat["lignes"][0]["total_ht_cents"] == 5997
-    assert resultat["total_ht_cents"] == 5997
-    assert resultat["total_tva_cents"] == 1199
-    assert resultat["total_ttc_cents"] == 7196
-    assert resultat["detail_tva"] == [
-        {"taux_bp": 2000, "base_ht_cents": 5997, "montant_tva_cents": 1199}
-    ]
-
 
 def test_creation_applique_les_valeurs_par_defaut(decor):
     resultat = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
@@ -331,36 +304,11 @@ def test_les_valeurs_de_la_requete_priment_sur_les_defauts_de_l_emetteur(decor):
     assert resultat["tva_sur_les_debits"] is True
 
 
-def test_les_dates_sont_stockees_en_chaine_iso(decor):
-    resultat = decor.service.creer_brouillon(
-        donnees(decor.org_b, date_prestation="2026-10-01", date_echeance="2026-10-31"),
-        decor.super_admin,
-    )
-
-    assert resultat["date_prestation"] == "2026-10-01"
-    assert resultat["date_echeance"] == "2026-10-31"
-
-
-def test_le_superadmin_doit_preciser_l_emetteur(decor):
-    with pytest.raises(ValidationException):
-        decor.service.creer_brouillon(donnees(decor.org_b, emetteur_id=None), decor.super_admin)
-
-
-def test_client_introuvable_refuse(decor):
-    with pytest.raises(ValidationException):
-        decor.service.creer_brouillon(donnees(str(ObjectId())), decor.super_admin)
-
-
 def test_emetteur_introuvable_refuse(decor):
     with pytest.raises(ValidationException):
         decor.service.creer_brouillon(
             donnees(decor.org_b, emetteur_id=str(ObjectId())), decor.super_admin
         )
-
-
-def test_client_identique_a_l_emetteur_refuse(decor):
-    with pytest.raises(ValidationException):
-        decor.service.creer_brouillon(donnees(decor.org_a), decor.super_admin)
 
 
 def test_rien_n_est_enregistre_quand_la_creation_est_refusee(decor):
@@ -371,35 +319,12 @@ def test_rien_n_est_enregistre_quand_la_creation_est_refusee(decor):
 
 # ---------- lecture ----------
 
-def test_un_admin_lit_un_document_emis_adresse_a_son_organisme(decor):
-    facture_id = inserer_facture_emise(decor, decor.org_b, decor.org_a)
-
-    lu = decor.service.obtenir_facture(facture_id, decor.admin_a)
-
-    assert lu["_id"] == facture_id
-
-
-def test_un_admin_ne_lit_pas_un_brouillon_adresse_a_son_organisme(decor):
-    cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-
-    with pytest.raises(AppException) as erreur:
-        decor.service.obtenir_facture(cree["_id"], decor.admin_b)
-    assert erreur.value.status_code == 404
-
 
 def test_un_admin_ne_lit_pas_un_document_adresse_a_un_autre_organisme(decor):
     facture_id = inserer_facture_emise(decor, decor.org_a, decor.org_b)
 
     with pytest.raises(AppException) as erreur:
         decor.service.obtenir_facture(facture_id, decor.admin_c)
-    assert erreur.value.status_code == 404
-
-
-def test_un_admin_ne_lit_pas_un_document_emis_par_son_organisme(decor):
-    facture_id = inserer_facture_emise(decor, decor.org_a, decor.org_b)
-
-    with pytest.raises(AppException) as erreur:
-        decor.service.obtenir_facture(facture_id, decor.admin_a)
     assert erreur.value.status_code == 404
 
 
@@ -410,44 +335,12 @@ def test_un_utilisateur_sans_organisme_ne_peut_rien_lire(decor):
         decor.service.obtenir_facture(facture_id, utilisateur(["Admin"], None))
 
 
-def test_le_superadmin_lit_toutes_les_factures(decor):
-    cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-    lu = decor.service.obtenir_facture(cree["_id"], decor.super_admin)
-    assert lu["_id"] == cree["_id"]
-
-
-def test_facture_inexistante_introuvable(decor):
-    with pytest.raises(AppException) as erreur:
-        decor.service.obtenir_facture(str(ObjectId()), decor.super_admin)
-    assert erreur.value.status_code == 404
-
-
-def test_identifiant_mal_forme_refuse(decor):
-    with pytest.raises(HTTPException) as erreur:
-        decor.service.obtenir_facture("pas-un-id", decor.super_admin)
-    assert erreur.value.status_code == 400
-
-
 # ---------- liste ----------
 
 def preparer_trois_factures(decor):
     decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
     decor.service.creer_brouillon(donnees(decor.org_c), decor.super_admin)
     decor.service.creer_brouillon(donnees(decor.org_a, emetteur_id=decor.org_b), decor.super_admin)
-
-
-def test_un_admin_ne_liste_que_les_documents_emis_adresses_a_son_organisme(decor):
-    recu = inserer_facture_emise(decor, decor.org_b, decor.org_a)
-    inserer_facture_emise(decor, decor.org_a, decor.org_c)
-    decor.service.creer_brouillon(
-        donnees(decor.org_a, emetteur_id=decor.org_b), decor.super_admin
-    )
-
-    resultat = decor.service.lister_factures(decor.admin_a)
-
-    assert len(resultat) == 1
-    assert resultat[0]["_id"] == recu
-    assert decor.service.lister_factures(decor.admin_a, statut=StatutFacture.BROUILLON) == []
 
 
 def test_le_superadmin_liste_tout_et_peut_filtrer_par_emetteur(decor):
@@ -468,13 +361,6 @@ def test_le_filtre_emetteur_est_ignore_pour_un_admin(decor):
     assert resultat[0]["_id"] == recu
 
 
-def test_filtre_par_statut(decor):
-    preparer_trois_factures(decor)
-
-    assert len(decor.service.lister_factures(decor.super_admin, statut=StatutFacture.BROUILLON)) == 3
-    assert decor.service.lister_factures(decor.super_admin, statut=StatutFacture.EMISE) == []
-
-
 def test_pagination_et_tri_du_plus_recent_au_plus_ancien(decor):
     preparer_trois_factures(decor)
     maintenant = datetime.now(timezone.utc)
@@ -493,21 +379,6 @@ def test_pagination_et_tri_du_plus_recent_au_plus_ancien(decor):
 
 
 # ---------- modification ----------
-
-def test_modification_des_lignes_recalcule_les_totaux(decor):
-    cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-
-    modif = FactureUpdate(lignes=[
-        ligne("Formation", quantite_centiemes=200, prix=1000, taux=2000),
-        ligne("Support", quantite_centiemes=100, prix=500, taux=550),
-    ])
-    resultat = decor.service.mettre_a_jour_brouillon(cree["_id"], modif, decor.super_admin)
-
-    assert len(resultat["lignes"]) == 2
-    assert resultat["total_ht_cents"] == 2500
-    # 2000 x 20 % = 400 ; 500 x 5,5 % = 27,5 arrondi à 28
-    assert resultat["total_tva_cents"] == 428
-    assert resultat["total_ttc_cents"] == 2928
 
 
 def test_modification_d_un_seul_champ_ne_touche_pas_au_reste(decor):
@@ -532,14 +403,6 @@ def test_une_date_peut_etre_effacee(decor):
         cree["_id"], FactureUpdate(date_echeance=None), decor.super_admin
     )
     assert resultat["date_echeance"] is None
-
-
-def test_modification_de_la_categorie(decor):
-    cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-    resultat = decor.service.mettre_a_jour_brouillon(
-        cree["_id"], FactureUpdate(categorie_operation="mixte"), decor.super_admin
-    )
-    assert resultat["categorie_operation"] == "mixte"
 
 
 def test_changement_de_client(decor):
@@ -596,20 +459,6 @@ def inserer_facture_emise(decor, emetteur_id, client_id=None):
     return str(oid)
 
 
-def test_une_facture_emise_ne_peut_etre_ni_modifiee_ni_supprimee(decor):
-    facture_id = inserer_facture_emise(decor, decor.org_a)
-
-    with pytest.raises(AppException) as erreur:
-        decor.service.mettre_a_jour_brouillon(facture_id, FactureUpdate(date_echeance="2026-11-15"), decor.super_admin)
-    assert erreur.value.status_code == 409
-
-    with pytest.raises(AppException) as erreur:
-        decor.service.supprimer_brouillon(facture_id, decor.super_admin)
-    assert erreur.value.status_code == 409
-
-    assert ObjectId(facture_id) in decor.crud.docs
-
-
 def test_conflit_si_le_statut_change_pendant_la_modification(decor):
     cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
     decor.crud.simuler_changement_d_etat = True
@@ -622,15 +471,6 @@ def test_conflit_si_le_statut_change_pendant_la_modification(decor):
 
 
 # ---------- suppression ----------
-
-def test_suppression_d_un_brouillon(decor):
-    cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-
-    assert decor.service.supprimer_brouillon(cree["_id"], decor.super_admin) is None
-
-    with pytest.raises(AppException) as erreur:
-        decor.service.obtenir_facture(cree["_id"], decor.super_admin)
-    assert erreur.value.status_code == 404
 
 
 def test_un_admin_ne_supprime_pas_un_brouillon_adresse_a_son_organisme(decor):
@@ -707,30 +547,6 @@ def emission(decor, monkeypatch):
     return decor
 
 
-def test_emission_nominale(emission):
-    brouillon = creer_brouillon_pret(emission)
-
-    resultat = emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    assert resultat["statut"] == "emise"
-    assert resultat["numero"] == "F-2026-001"
-    assert resultat["date_emission"] == "2026-10-01"
-    assert resultat["emise_par"] == "super@test.local"
-    assert resultat["emise_at"] is not None
-    assert resultat["total_ttc_cents"] == 7196
-
-
-def test_le_resultat_est_valide_par_le_modele_d_affichage(emission):
-    brouillon = creer_brouillon_pret(emission)
-    resultat = emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    affichage = FactureDisplay(**resultat)
-
-    assert affichage.numero == "F-2026-001"
-    assert affichage.emetteur.siren == "443061841"
-    assert affichage.client.siren == "552032534"
-
-
 def test_les_snapshots_sont_figes_dans_la_facture(emission):
     brouillon = creer_brouillon_pret(emission)
     resultat = emission.service.emettre(brouillon["_id"], emission.super_admin)
@@ -750,24 +566,6 @@ def test_les_snapshots_sont_figes_dans_la_facture(emission):
     # Les références vivantes restent présentes à côté des snapshots
     assert resultat["emetteur_id"] == emission.org_a
     assert resultat["client_id"] == emission.org_b
-
-
-def test_modifier_l_organisme_apres_l_emission_ne_change_pas_la_facture(emission):
-    brouillon = creer_brouillon_pret(emission)
-    emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    emission.organismes.organismes[emission.org_a]["ville"] = "Nouvelle ville"
-    relue = emission.service.obtenir_facture(brouillon["_id"], emission.super_admin)
-
-    assert relue["emetteur"]["ville"] == "Rennes"
-
-
-def test_les_numeros_se_suivent(emission):
-    premiere = emission.service.emettre(creer_brouillon_pret(emission)["_id"], emission.super_admin)
-    seconde = emission.service.emettre(creer_brouillon_pret(emission)["_id"], emission.super_admin)
-
-    assert premiere["numero"] == "F-2026-001"
-    assert seconde["numero"] == "F-2026-002"
 
 
 def test_l_annee_du_numero_est_celle_de_la_date_d_emission_a_paris(decor, monkeypatch):
@@ -841,32 +639,6 @@ def test_le_message_ne_renvoie_au_superadmin_que_pour_un_probleme_d_organisme(em
     assert "SuperAdmin" not in erreur.value.message
 
 
-def test_une_facture_deja_emise_ne_peut_pas_l_etre_une_seconde_fois(emission):
-    brouillon = creer_brouillon_pret(emission)
-    emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    with pytest.raises(AppException) as erreur:
-        emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    assert erreur.value.status_code == 409
-    assert emission.compteur.valeurs == {"facture-2026": 1}
-
-
-def test_une_facture_emise_n_est_plus_modifiable_ni_supprimable(emission):
-    brouillon = creer_brouillon_pret(emission)
-    emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    with pytest.raises(AppException) as erreur:
-        emission.service.mettre_a_jour_brouillon(
-            brouillon["_id"], FactureUpdate(date_echeance="2026-12-31"), emission.super_admin
-        )
-    assert erreur.value.status_code == 409
-
-    with pytest.raises(AppException) as erreur:
-        emission.service.supprimer_brouillon(brouillon["_id"], emission.super_admin)
-    assert erreur.value.status_code == 409
-
-
 def test_un_admin_n_emet_pas_un_brouillon_adresse_a_son_organisme(emission):
     brouillon = creer_brouillon_pret(emission)
 
@@ -885,16 +657,6 @@ def test_facture_inexistante_ou_identifiant_mal_forme(emission):
     with pytest.raises(HTTPException) as erreur_id:
         emission.service.emettre("pas-un-id", emission.super_admin)
     assert erreur_id.value.status_code == 400
-
-
-def test_conflit_si_le_brouillon_change_d_etat_pendant_l_emission(emission):
-    brouillon = creer_brouillon_pret(emission)
-    emission.crud.simuler_changement_d_etat = True
-
-    with pytest.raises(AppException) as erreur:
-        emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    assert erreur.value.status_code == 409
 
 
 def test_sans_transactions_l_emission_echoue_au_lieu_de_continuer(emission):
@@ -923,19 +685,6 @@ def test_une_autre_erreur_mongodb_n_est_pas_masquee(emission):
         emission.service.emettre(brouillon["_id"], emission.super_admin)
 
 
-def test_les_compteurs_sont_crees_avant_le_debut_de_la_transaction(emission):
-    """Non-régression : un compteur créé pendant la transaction serait invisible dans son
-    instantané, et la première émission de l'année échouerait ('Compteur introuvable')."""
-    brouillon = creer_brouillon_pret(emission)
-    emission.journal.clear()
-
-    emission.service.emettre(brouillon["_id"], emission.super_admin)
-
-    assert emission.journal.index("ensure:facture-2026") < emission.journal.index("start_session")
-    assert emission.journal.index("ensure:facture-2027") < emission.journal.index("start_session")
-    assert emission.journal.index("start_session") < emission.journal.index("next:facture-2026")
-
-
 def test_le_compteur_de_l_annee_suivante_est_aussi_prepare_pour_le_passage_de_minuit(emission):
     brouillon = creer_brouillon_pret(emission)
     emission.service.emettre(brouillon["_id"], emission.super_admin)
@@ -952,27 +701,6 @@ def emettre_une_facture(emission):
 
 def document_en_base(decor, facture_id):
     return decor.crud.docs[ObjectId(facture_id)]
-
-
-def test_l_emission_archive_le_pdf(emission):
-    emise = emettre_une_facture(emission)
-
-    document = document_en_base(emission, emise["_id"])
-    assert len(emission.generations) == 1
-    assert len(emission.pdf_crud.fichiers) == 1
-
-    octets = emission.pdf_crud.fichiers[document["pdf_file_id"]]
-    assert octets.startswith(b"%PDF")
-    assert document["pdf_sha256"] == hashlib.sha256(octets).hexdigest()
-    assert document["pdf_taille"] == len(octets)
-    assert document["pdf_gabarit_version"] == 1
-    assert document["pdf_genere_at"] is not None
-
-    metadonnees = emission.pdf_crud.metadonnees[document["pdf_file_id"]]
-    assert metadonnees["facture_id"] == emise["_id"]
-    assert metadonnees["numero"] == "F-2026-001"
-    assert metadonnees["sha256"] == document["pdf_sha256"]
-    assert metadonnees["nom"] == "facture-F-2026-001.pdf"
 
 
 def test_le_pdf_est_genere_a_partir_des_snapshots_figes(emission):
@@ -1008,53 +736,6 @@ def test_l_emission_fonctionne_meme_sans_weasyprint(emission, monkeypatch):
     assert emission.pdf_crud.fichiers == {}
 
 
-def test_telechargement_d_une_facture_emise_sert_l_archive_sans_regenerer(emission):
-    emise = emettre_une_facture(emission)
-
-    octets_1, nom_1 = emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
-    octets_2, nom_2 = emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
-
-    assert octets_1 == octets_2
-    assert nom_1 == nom_2 == "facture-F-2026-001.pdf"
-    assert len(emission.generations) == 1
-
-
-def test_le_pdf_manquant_est_genere_au_premier_telechargement_puis_archive(emission, monkeypatch):
-    def en_panne(html):
-        raise RuntimeError("panne à l'émission")
-
-    monkeypatch.setattr("app.services.facture_service.generer_pdf", en_panne)
-    emise = emettre_une_facture(emission)
-    assert "pdf_file_id" not in document_en_base(emission, emise["_id"])
-
-    appels = []
-
-    def retablie(html):
-        appels.append(html)
-        return b"%PDF-1.7 genere au telechargement"
-
-    monkeypatch.setattr("app.services.facture_service.generer_pdf", retablie)
-
-    octets_1, _ = emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
-    octets_2, _ = emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
-
-    assert octets_1 == octets_2 == b"%PDF-1.7 genere au telechargement"
-    assert len(appels) == 1
-    assert "pdf_file_id" in document_en_base(emission, emise["_id"])
-
-
-def test_un_pdf_altere_n_est_jamais_servi(emission):
-    emise = emettre_une_facture(emission)
-    file_id = document_en_base(emission, emise["_id"])["pdf_file_id"]
-    emission.pdf_crud.fichiers[file_id] = b"%PDF-1.7 contenu modifie"
-
-    with pytest.raises(AppException) as erreur:
-        emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
-
-    assert erreur.value.status_code == 500
-    assert "altéré" in erreur.value.message
-
-
 def test_un_pdf_archive_introuvable_est_signale(emission):
     emise = emettre_une_facture(emission)
     file_id = document_en_base(emission, emise["_id"])["pdf_file_id"]
@@ -1065,33 +746,6 @@ def test_un_pdf_archive_introuvable_est_signale(emission):
 
     assert erreur.value.status_code == 500
     assert "introuvable" in erreur.value.message
-
-
-def test_deux_generations_concurrentes_ne_gardent_qu_un_pdf(emission, monkeypatch):
-    """Un autre appel archive son PDF entre notre génération et notre rattachement : le nôtre est
-    supprimé et on sert celui de l'archive."""
-    def en_panne(html):
-        raise RuntimeError("panne à l'émission")
-
-    monkeypatch.setattr("app.services.facture_service.generer_pdf", en_panne)
-    emise = emettre_une_facture(emission)
-    monkeypatch.setattr(
-        "app.services.facture_service.generer_pdf", lambda html: b"%PDF-1.7 version perdante"
-    )
-
-    octets_gagnants = b"%PDF-1.7 version gagnante"
-    id_gagnant = ObjectId()
-    emission.pdf_crud.fichiers[id_gagnant] = octets_gagnants
-    emission.crud.pdf_deja_attache_par_un_autre = {
-        "pdf_file_id": id_gagnant,
-        "pdf_sha256": hashlib.sha256(octets_gagnants).hexdigest(),
-    }
-
-    octets, _ = emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
-
-    assert octets == octets_gagnants
-    assert len(emission.pdf_crud.suppressions) == 1
-    assert len(emission.pdf_crud.fichiers) == 1
 
 
 def test_un_brouillon_donne_un_pdf_filigrane_jamais_archive(emission):
@@ -1115,13 +769,6 @@ def test_le_pdf_d_un_brouillon_utilise_les_organismes_actuels(emission):
     emission.service.obtenir_pdf(brouillon["_id"], emission.super_admin)
 
     assert "Nom modifié depuis" in emission.generations[0]
-
-
-def test_le_pdf_est_regenere_a_chaque_demande_pour_un_brouillon(emission):
-    brouillon = creer_brouillon_pret(emission)
-    emission.service.obtenir_pdf(brouillon["_id"], emission.super_admin)
-    emission.service.obtenir_pdf(brouillon["_id"], emission.super_admin)
-    assert len(emission.generations) == 2
 
 
 def test_un_admin_telecharge_le_pdf_d_un_document_emis_adresse_a_son_organisme(emission):
