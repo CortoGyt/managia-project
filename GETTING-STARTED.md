@@ -45,8 +45,9 @@ Ouvrez `fastApiProject/.env` et renseignez au minimum :
 | `MONGO_USERNAME`, `MONGO_PASSWORD` | Identifiants de la base locale, à votre choix |
 | `MONGO_DB` | Nom de la base, par exemple `managia` (ne pas terminer par `_test`, nom réservé aux tests) |
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Le compte avec lequel vous vous connecterez la première fois |
+| `EDEN_API_KEY` | Votre clé API EdenAI (compte sur [edenai.co](https://www.edenai.co)). **Obligatoire** : sans elle, l'API ne démarre pas |
 
-Les autres valeurs du modèle conviennent pour le local. `EDEN_API_KEY` peut rester vide : l'application fonctionne, seule la génération (texte, images, vidéos) échouera.
+Les autres valeurs du modèle conviennent pour le local.
 
 Écrivez les valeurs **sans guillemets** (`SUPERADMIN_PASSWORD=monmotdepasse`) : Docker garde les guillemets tels quels, et ils feraient partie du mot de passe.
 
@@ -142,6 +143,7 @@ docker compose -f docker-compose.local.yml up -d     # relance
 | `mongodb` s'arrête au démarrage | Regarder `docker logs mongodb`. Si la base a été créée avec une version plus récente de MongoDB (installation antérieure au 30/11/2026, qui utilisait `mongo:latest`), repartir d'une base vide : `down -v` puis `up -d`. |
 | La connexion échoue et le navigateur parle de CORS | C'est souvent une erreur 500 de l'API (une réponse d'erreur part sans en-têtes CORS). La vraie cause est dans `docker logs api`. |
 | Une modification du `.env` n'a aucun effet | Le `.env` n'est lu qu'à la création des conteneurs : `docker compose -f docker-compose.local.yml up -d --force-recreate`. Un simple `restart` ne suffit pas. |
+| `api` s'arrête au démarrage (`Exited (1)`) avec `La clé API EdenAI est requise.` | `EDEN_API_KEY` est vide. La renseigner dans les deux `.env`, puis `docker compose -f docker-compose.local.yml up -d --force-recreate fastapi`. |
 | `no such service: api` | Dans les commandes `docker compose`, le service de l'API s'appelle `fastapi` (le conteneur, lui, s'appelle `api`). |
 | Les tests sont très lents | Vérifier que `mongodb` et `redis` tournent (`docker ps`). Voir aussi la section Redis de [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md). |
 
