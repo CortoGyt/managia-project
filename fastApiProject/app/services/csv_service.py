@@ -622,7 +622,8 @@ des erreurs est précise afin de diagnostiquer les échecs.
             for eleve_row in eleves:
                 logger.debug("Traitement de la ligne du formé pour le groupe %s : %s", groupe, eleve_row.get("Eleve_Mail"))
                 eleve_id = self._trouver_ou_creer_eleve(eleve_row, groupe, org_id, users_col, existing_eleves, summary, session)
-                if eleve_id:
+                # Un email en double dans le CSV ne doit pas donner un membre en double
+                if eleve_id and str(eleve_id) not in group_user_ids:
                     group_user_ids.append(str(eleve_id))
 
             self._creer_ou_mettre_a_jour_groupe(groupe, org_id, group_user_ids, group_col, summary, session)
@@ -665,8 +666,21 @@ des erreurs est précise afin de diagnostiquer les échecs.
         try:
             # Vérifie d'abord le cache (la récupération par lot est déjà faite)
             if eleve_email in existing_eleves:
-                logger.debug(f"Le formé {eleve_email} existe dans le cache, id={existing_eleves[eleve_email]['_id']}")
-                return existing_eleves[eleve_email]["_id"]
+                eleve_existant = existing_eleves[eleve_email]
+                # Un compte d'un autre organisme ne doit jamais entrer dans ce groupe
+                if str(eleve_existant.get("organism_id")) != str(org_id):
+                    logger.warning(
+                        "Formé %s refusé pour le groupe %s : il appartient à un autre organisme",
+                        eleve_email, groupe,
+                    )
+                    summary["errors"].append(CSVError(
+                        field="Eleve_Mail",
+                        error_message="Le formé appartient à un autre organisme",
+                        row_context=f"Groupe: {groupe}, Email: {eleve_email}"
+                    ))
+                    return None
+                logger.debug(f"Le formé {eleve_email} existe dans le cache, id={eleve_existant['_id']}")
+                return eleve_existant["_id"]
 
             # Absent du cache, crée un nouveau formé via UserCRUD pour une validation cohérente
             logger.debug("Création d'un nouveau formé : %s (groupe=%s) via UserCRUD", eleve_email, groupe)
@@ -685,7 +699,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 summary["users"] += 1
 
                 # Met en cache le formé nouvellement créé
-                existing_eleves[eleve_email] = created_user
+                existing_eleves[eleve_email] = dict(created_user, organism_id=str(org_id))
 
                 # Envoi de mail désactivé (MAIL_ENABLED) : personne ne recevrait le lien, on le remet
                 # à l'administrateur qui a confirmé l'import pour qu'il le transmette au formé.
