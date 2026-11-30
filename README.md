@@ -47,11 +47,14 @@ Le front et l'API partagent la même origine grâce à nginx. Les services sont 
 
 ## Démarrage en local
 
+**Première installation : suivez [GETTING-STARTED.md](./GETTING-STARTED.md)**, du clone à la première connexion puis aux tests.
+
 Prérequis : Docker et Docker Compose.
 
 ```bash
 # 1. Préparer les variables d'environnement (une seule fois), puis remplir les valeurs
 cp fastApiProject/.env.example fastApiProject/.env
+cp fastApiProject/.env .env   # le compose lit les variables MONGO_* à la racine
 
 # 2. Démarrer l'application
 docker compose -f docker-compose.local.yml up -d
@@ -60,14 +63,15 @@ docker compose -f docker-compose.local.yml up -d
 docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d
 ```
 
-- Le fichier `.env` n'est jamais versionné. Le modèle `.env.example` décrit chaque variable.
+- Les fichiers `.env` ne sont jamais versionnés. Le modèle `.env.example` décrit chaque variable.
+- Le compte SuperAdmin décrit par `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD` est créé au démarrage de l'API s'il n'existe pas encore.
 - Tant que `MAIL_ENABLED` n'est pas à `true`, aucun mail n'est envoyé : les mails sont écrits dans le dossier `logs/mail_dry_run` de l'API (variable `MAIL_DRYRUN_DIR`) et l'API renvoie à l'administrateur le lien d'activation à transmettre.
 - Une fois démarré, le site est sur http://localhost:3000 et l'API répond sur http://localhost:8002/api/health.
 - Les services, les ports, le dépannage et la liste complète des variables sont dans [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md).
 
 ## Tests et qualité
 
-- **API** : `pytest fastApiProject/app/tests/ -q`. Attention, la suite efface la base de test ; lire d'abord le [README des tests](./fastApiProject/app/tests/README.md) et la section Redis du guide de test local.
+- **API** : `pip install -r fastApiProject/requirements-dev.txt` dans un environnement virtuel (Python 3.11 ou plus récent), puis `pytest fastApiProject/app/tests/ -q`. Attention, la suite efface la base de test ; lire d'abord le [README des tests](./fastApiProject/app/tests/README.md) et la section Redis du guide de test local.
 - **Contrôles avant commit** : `pre-commit run --all-files` (ruff, détection de secrets, fins de ligne). Voir [PRECOMMIT-SECRETS-README.md](./md_ressources/PRECOMMIT-SECRETS-README.md).
 - **Front** (depuis `reactapp/`) : `npx tsc --noEmit`, `npm run lint` et `npm run build`. Le front n'a pas encore de tests automatisés.
 - **Intégration continue** : `.github/workflows/ci.yml` lance les contrôles pre-commit et la suite de tests à chaque push.
@@ -94,6 +98,7 @@ Le workflow `deployment_prod.yml` redéploie alors les conteneurs sur le serveur
 
 | Besoin | Document |
 |---|---|
+| Première installation, du clone à la première connexion | [GETTING-STARTED.md](./GETTING-STARTED.md) |
 | Lancer et tester en local, variables d'environnement | [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md) |
 | Exploitation : vérifications, sauvegardes, dépannage | [MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md) |
 | Nom de domaine et HTTPS | [DOMAIN-SSL-SETUP.md](./md_ressources/DOMAIN-SSL-SETUP.md) |
