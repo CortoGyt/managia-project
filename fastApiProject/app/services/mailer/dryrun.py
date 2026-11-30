@@ -25,7 +25,7 @@ class DryRunMailer:
     OUT_DIR = os.getenv("MAIL_DRYRUN_DIR", "logs/mail_dry_run")
 
     def __init__(self, default_from: str | None = None):
-        self.default_from = default_from or os.getenv("MAILGUN_FROM", os.getenv("RESEND_FROM", "no-reply@example.local"))
+        self.default_from = default_from or os.getenv("SES_FROM_EMAIL") or "no-reply@example.local"
         os.makedirs(self.OUT_DIR, exist_ok=True)
 
     def send_email(self, to: str, subject: str, html: str, from_addr: str | None = None) -> dict[str, Any]:
