@@ -85,6 +85,9 @@ class Settings(BaseSettings):
 
     SUPERADMIN_EMAIL: str | None = os.getenv("SUPERADMIN_EMAIL")
     SUPERADMIN_PASSWORD: str | None = os.getenv("SUPERADMIN_PASSWORD")
+    # Facultatifs : une valeur vide dans le .env donne aussi la valeur par défaut
+    SUPERADMIN_PRENOM: str = os.getenv("SUPERADMIN_PRENOM") or "Super"
+    SUPERADMIN_NOM: str = os.getenv("SUPERADMIN_NOM") or "ADMIN"
 
     model_config = ConfigDict(extra="allow", env_file=".env")
 

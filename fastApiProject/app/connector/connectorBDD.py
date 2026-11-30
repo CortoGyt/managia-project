@@ -214,9 +214,7 @@ class MongoAccess:
 
         for col_name in required:
             if col_name not in existing:
-                if col_name == "users_db":
-                    self.creer_superadmin()
-                elif col_name in seed_map:
+                if col_name in seed_map:
                     self._charger_donnees_initiales(col_name, seed_map[col_name])
                 else:
                     self.db.create_collection(col_name)
@@ -225,6 +223,9 @@ class MongoAccess:
         for col_name, seed_file in seed_map.items():
             if col_name in self.db.list_collection_names() and self.db[col_name].count_documents({}) == 0:
                 self._charger_donnees_initiales(col_name, seed_file)
+
+        # Le SuperAdmin du .env est créé à chaque démarrage s'il n'existe pas encore
+        self.creer_superadmin()
 
         self.creer_index()
 
@@ -247,16 +248,32 @@ class MongoAccess:
                 logger.error(f"Erreur d'amorçage pour {col_name} : {e}")
 
     def creer_superadmin(self):
+        """Crée le SuperAdmin décrit par le .env s'il n'existe pas encore (appelée à chaque démarrage)."""
         email, pwd = settings.SUPERADMIN_EMAIL, settings.SUPERADMIN_PASSWORD
-        if email and pwd and not self.utilisateurs_collection.find_one({"email": email}):
+        if not email or not pwd:
+            if not self.utilisateurs_collection.find_one({"roles": "SuperAdmin"}):
+                logger.warning(
+                    "Aucun SuperAdmin en base et SUPERADMIN_EMAIL ou SUPERADMIN_PASSWORD absent du .env : "
+                    "personne ne pourra se connecter"
+                )
+            return
+        if self.utilisateurs_collection.find_one({"email": email}):
+            return
+        try:
             self.utilisateurs_collection.insert_one({
                 "email": email,
                 "hashed_password": hacher_mot_de_passe(pwd),
+                "prenom": settings.SUPERADMIN_PRENOM,
+                "nom": settings.SUPERADMIN_NOM,
+                # Matricule propre à chaque adresse : pas de collision si SUPERADMIN_EMAIL change
+                "matricule": f"SUPERADMIN-{email.split('@')[0].upper()}",
                 "roles": ["SuperAdmin"],
                 "is_active": True,
                 "is_configured": True
             })
             logger.info(f"Superadmin {email} créé.")
+        except PyMongoError as e:
+            logger.error(f"Création du SuperAdmin {email} impossible : {e}")
 
     def creer_index(self):
         indexes = [
