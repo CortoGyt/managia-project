@@ -173,7 +173,7 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
                 />
               ) : hasOrgContext ? (
                 <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-700 dark:text-gray-300">
-                  {organism_id}
+                  {user?.organism_name || "Votre organisme"}
                 </div>
               ) : (
                 <div className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-sm text-gray-500 dark:text-gray-400">
