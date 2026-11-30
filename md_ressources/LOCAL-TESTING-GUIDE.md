@@ -16,6 +16,7 @@ cd ~/AI-Education-Suite
 # Préparer l'environnement (une seule fois) : copier le modèle, puis remplir les valeurs
 # (voir la section « Variables d'environnement » plus bas)
 cp fastApiProject/.env.example fastApiProject/.env
+cp fastApiProject/.env .env   # le compose local lit MONGO_* à la racine
 
 # Démarrer tous les services
 docker compose -f docker-compose.local.yml up -d
@@ -188,8 +189,11 @@ Le fichier `fastApiProject/.env` n'est pas versionné. Son modèle, `fastApiProj
 les clés lues par l'API, avec un commentaire pour chacune.
 
 ```bash
-cp fastApiProject/.env.example fastApiProject/.env   # puis remplir SECRET_KEY, MONGO_*, SUPERADMIN_*
+cp fastApiProject/.env.example fastApiProject/.env   # puis remplir SECRET_KEY, MONGO_*, SUPERADMIN_*, EDEN_API_KEY
+cp fastApiProject/.env .env                          # le compose local lit MONGO_* dans le .env de la racine
 ```
+
+Le pas à pas complet, du clone à la première connexion, est dans [GETTING-STARTED.md](../GETTING-STARTED.md).
 
 Il n'y a rien à basculer entre dev et prod : `app/core/config.py` charge les valeurs par couches, de la plus
 forte à la plus faible :
