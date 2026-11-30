@@ -1,19 +1,22 @@
 services:
   mongodb:
-    image: mongo:latest
+    image: mongo@sha256:d6566e93e6a913cdb622ebe34e0ae7937d50efa60e92363fb4a84404dc890415
     container_name: mongodb
+    depends_on:
+      mongo-keyfile:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongodb-data:/data/db
-      - ./mongo-keyfile:/etc/mongo-keyfile:ro
+      - mongo-keyfile:/etc/mongo-cle:ro
     env_file:
       - ./fastApiProject/.env
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
       - MONGO_INITDB_DATABASE=${MONGO_DB}
-    command: mongod --replSet rs0 --keyFile /etc/mongo-keyfile
+    command: mongod --replSet rs0 --keyFile /etc/mongo-cle/keyfile
     networks:
       - backend-network
     healthcheck:
@@ -22,8 +25,25 @@ services:
       timeout: 10s
       retries: 10
 
+  # Génère la clé du replica set au premier démarrage (rien à créer à la main), puis s'arrête
+  mongo-keyfile:
+    image: mongo@sha256:d6566e93e6a913cdb622ebe34e0ae7937d50efa60e92363fb4a84404dc890415
+    container_name: mongo-keyfile
+    volumes:
+      - mongo-keyfile:/cle
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        if [ ! -s /cle/keyfile ]; then
+          head -c 756 /dev/urandom | base64 > /cle/keyfile
+          echo "Clé du replica set générée"
+        fi
+        chmod 400 /cle/keyfile
+        chown 999:999 /cle/keyfile
+    restart: "no"
+
   mongo-init:
-    image: mongo:latest
+    image: mongo@sha256:d6566e93e6a913cdb622ebe34e0ae7937d50efa60e92363fb4a84404dc890415
     container_name: mongo-init
     depends_on:
       mongodb:
@@ -115,4 +135,5 @@ networks:
 
 volumes:
   mongodb-data:
+  mongo-keyfile:
   redis_data:
