@@ -277,7 +277,7 @@ class TestDroitsSurLesGroupes:
     # SCÉNARIOS DE TEST (6 au total)
     # ========================================================================
 
-    def test_superadmin_voit_tous_les_groupes(self, client, tokens_de_connexion):
+    def test_superadmin_voit_tous_les_groupes(self, client, tokens_de_connexion, preparer_groupes_multi_organismes):
         """
         SCÉNARIO 1 : le SuperAdmin appelle GET /groups/all
         → reçoit les groupes de TOUS les organismes (aucun filtrage)
@@ -292,8 +292,9 @@ class TestDroitsSurLesGroupes:
             if g.get("name"):
                 group_names.add(g.get("name"))
 
-        # Vérifie qu'on obtient au moins le groupe de test pré-créé
-        assert len(group_names) > 0, "Le SuperAdmin devrait voir au moins quelques groupes"
+        # Le SuperAdmin voit les groupes des trois organismes, sans filtre
+        for attendu in ("group-a-1-rbac-test", "group-b-1-rbac-test", "group-c-1-rbac-test"):
+            assert attendu in group_names, f"Le SuperAdmin devrait voir {attendu}"
 
         # Vérifie qu'admin_a ne voit que les groupes de son organisme
         # Devrait inclure les groupes de son propre organisme (group-a-1-rbac-test, group-a-2-rbac-test)
