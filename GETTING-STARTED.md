@@ -1,8 +1,10 @@
 # Premiers pas
 
-Ce guide va du clone du dépôt à la première connexion, puis aux tests. Il suit un ordre précis : faites les étapes dans l'ordre, sans en sauter.
+Ce guide va du clone du dépôt à la première connexion, puis aux tests. Faites les étapes dans l'ordre, sans en sauter.
 
 Durée : environ 30 minutes, dont 15 à 20 minutes de construction des images au premier démarrage.
+
+**En résumé :** l'application (API, front, base, cache) tourne entièrement dans Docker, qui installe lui-même les dépendances dans ses images. L'environnement Python de l'étape 3 sert au travail de développement sur votre poste : éditeur, contrôles avant commit et tests.
 
 ---
 
@@ -12,11 +14,13 @@ Durée : environ 30 minutes, dont 15 à 20 minutes de construction des images au
 |---|---|---|
 | git | récente | Récupérer le dépôt |
 | Docker et Docker Compose v2 | Docker 24 ou plus récent | Faire tourner l'application (`docker compose`, sans tiret) |
-| Python | 3.11 ou plus récent | Seulement pour lancer les tests en dehors de Docker |
+| Python, avec le module `venv` | 3.11 ou plus récent | Environnement de développement : éditeur, contrôles avant commit, tests |
 
 **Sous Windows**, utilisez WSL (Ubuntu) avec Docker Desktop, et travaillez dans le système de fichiers Linux de WSL (`~/…`), pas dans `/mnt/c/…` : c'est beaucoup plus rapide et cela évite des problèmes de droits.
 
 Node.js n'est pas nécessaire : le front est construit dans Docker.
+
+**Ports utilisés** sur votre poste : `3000` (front), `8002` (API), `27017` (MongoDB) et `6379` (Redis). Ils doivent être libres : un MongoDB ou un Redis déjà installé sur la machine (ou dans un autre projet Docker) bloque le démarrage. Voir « En cas de problème ».
 
 ---
 
@@ -31,7 +35,33 @@ cd managia-project
 
 ---
 
-## 3. Remplir les variables d'environnement
+## 3. Préparer l'environnement Python
+
+Docker n'en a pas besoin pour faire tourner l'application. Il sert sur votre poste : l'éditeur y trouve les bibliothèques (imports reconnus, autocomplétion), et il contient les outils des contrôles avant commit et des tests.
+
+À la racine du dépôt, une seule fois :
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r fastApiProject/requirements-dev.txt
+```
+
+`requirements-dev.txt` contient les dépendances de l'API et celles des outils de développement (pytest…). N'installez pas pytest avec `apt` : il doit être dans l'environnement virtuel. Le dossier `.venv` n'est pas versionné.
+
+Si `python3 -m venv` échoue avec un message sur `ensurepip`, installez le module : `sudo apt install python3-venv` (Ubuntu), puis recommencez.
+
+Dans chaque nouveau terminal, réactivez l'environnement avec `source .venv/bin/activate` (le prompt commence alors par `(.venv)`). Dans votre éditeur, choisissez `.venv/bin/python` comme interpréteur.
+
+Les tests des factures PDF ont aussi besoin des bibliothèques système de WeasyPrint. Sans elles, ces tests sont ignorés (`skipped`) et pytest affiche un avertissement. Sous Ubuntu :
+
+```bash
+sudo apt install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+```
+
+---
+
+## 4. Remplir les variables d'environnement
 
 ```bash
 cp fastApiProject/.env.example fastApiProject/.env
@@ -44,11 +74,21 @@ Ouvrez `fastApiProject/.env` et renseignez au minimum :
 | `SECRET_KEY` | Une valeur aléatoire : `openssl rand -hex 32` |
 | `MONGO_USERNAME`, `MONGO_PASSWORD` | Identifiants de la base locale, à votre choix |
 | `MONGO_DB` | Nom de la base, par exemple `managia` (ne pas terminer par `_test`, nom réservé aux tests) |
-| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Le compte avec lequel vous vous connecterez la première fois |
+| `SUPERADMIN_EMAIL` | L'adresse avec laquelle vous vous connecterez la première fois |
+| `SUPERADMIN_PASSWORD` | Son mot de passe. **Il doit respecter la règle de l'application** (voir ci-dessous) |
+| `EDEN_API_KEY` | Votre clé API EdenAI (compte sur [edenai.co](https://www.edenai.co)). **Obligatoire** : sans elle, l'API ne démarre pas |
 
-Les autres valeurs du modèle conviennent pour le local. `EDEN_API_KEY` peut rester vide : l'application fonctionne, seule la génération (texte, images, vidéos) échouera.
+Les autres valeurs du modèle conviennent pour le local.
 
-Écrivez les valeurs **sans guillemets** (`SUPERADMIN_PASSWORD=monmotdepasse`) : Docker garde les guillemets tels quels, et ils feraient partie du mot de passe.
+**Règle des mots de passe de l'application** (SuperAdmin compris) :
+
+- au moins 6 caractères ;
+- au moins une majuscule ;
+- au moins un chiffre.
+
+Par exemple `Bienvenue2026`. Choisissez-le bien **avant** le premier démarrage : le SuperAdmin n'est créé qu'une fois, et changer `SUPERADMIN_PASSWORD` ensuite n'a aucun effet sur le compte existant.
+
+Écrivez les valeurs **sans guillemets** (`SUPERADMIN_PASSWORD=Bienvenue2026`) : Docker garde les guillemets tels quels, et ils feraient partie du mot de passe.
 
 Copiez ensuite ce fichier à la racine du dépôt :
 
@@ -56,19 +96,19 @@ Copiez ensuite ce fichier à la racine du dépôt :
 cp fastApiProject/.env .env
 ```
 
-Les deux fichiers sont nécessaires : `docker-compose.local.yml` lit `MONGO_USERNAME`, `MONGO_PASSWORD` et `MONGO_DB` dans le `.env` de la racine pour créer la base, et l'API lit `fastApiProject/.env`. Si vous modifiez l'un, modifiez l'autre.
+Les deux fichiers sont nécessaires : `docker-compose.local.yml` lit `MONGO_USERNAME`, `MONGO_PASSWORD` et `MONGO_DB` dans le `.env` de la racine pour créer la base, et l'API lit `fastApiProject/.env`. Si vous modifiez l'un, recopiez-le dans l'autre.
 
 Aucun de ces fichiers n'est versionné.
 
 ---
 
-## 4. Démarrer l'application
+## 5. Démarrer l'application
 
 ```bash
 docker compose -f docker-compose.local.yml up -d
 ```
 
-Le premier démarrage construit les images de l'API et du front : comptez 15 à 20 minutes. Les suivants prennent quelques secondes.
+Le premier démarrage construit les images de l'API et du front (Docker y installe les dépendances) : comptez 15 à 20 minutes. Les suivants prennent quelques secondes.
 
 Vérifiez l'état des services :
 
@@ -83,9 +123,11 @@ Attendu :
 - `mongo-keyfile` et `mongo-init` : `Exited (0)`. C'est normal : le premier génère la clé de la base, le second initialise le replica set, puis ils s'arrêtent ;
 - la réponse de l'API : `{"status":"healthy","services":{"mongodb":"connected"}}`.
 
+Si `api` est en `Exited`, la cause est dans `docker logs api` (voir « En cas de problème »).
+
 ---
 
-## 5. Première connexion
+## 6. Première connexion
 
 Le compte SuperAdmin de votre `.env` est créé automatiquement au démarrage de l'API. Ouvrez http://localhost:3000 et connectez-vous avec `SUPERADMIN_EMAIL` et `SUPERADMIN_PASSWORD`.
 
@@ -95,43 +137,35 @@ Pour prendre l'application en main :
 2. créez un **groupe** dans cet organisme ;
 3. créez un **utilisateur**. Tant que `MAIL_ENABLED=false`, aucun mail n'est envoyé : le lien d'activation s'affiche à l'écran, à transmettre vous-même à l'utilisateur.
 
-Le SuperAdmin n'est créé que s'il n'existe pas encore. Si vous changez `SUPERADMIN_PASSWORD` après le premier démarrage, le compte existant garde son ancien mot de passe.
+Pour essayer ce lien vous-même, **ouvrez-le dans une fenêtre de navigation privée** : dans la fenêtre normale, vous êtes toujours connecté en SuperAdmin, et le navigateur garde cette session. Le mot de passe choisi sur la page d'activation suit la même règle (6 caractères, une majuscule, un chiffre).
 
 ---
 
-## 6. Lancer les tests
+## 7. Lancer les tests
 
-Les tests de l'API tournent sur votre poste, en dehors de Docker, mais ont besoin de MongoDB et de Redis : laissez l'application démarrée.
+Les tests de l'API tournent sur votre poste, dans l'environnement Python de l'étape 3, mais ont besoin de MongoDB et de Redis : laissez l'application démarrée.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r fastApiProject/requirements-dev.txt
+source .venv/bin/activate      # si l'environnement n'est pas déjà actif
 pytest fastApiProject/app/tests/ -q
 ```
 
-`requirements-dev.txt` contient les dépendances de l'API et celles des tests (pytest…). N'installez pas pytest avec `apt` : il doit être dans l'environnement virtuel.
+Les tests utilisent une base séparée, terminée par `_test`, qu'ils vident : vos données locales ne sont pas touchées.
 
-Les tests utilisent une base séparée, terminée par `_test`, qu'ils vident : vos données locales ne sont pas touchées. Résultat attendu : tous les tests passent, en 2 à 3 minutes.
-
-Les tests des factures PDF ont besoin des bibliothèques système de WeasyPrint. Sans elles, ces tests sont ignorés (et non en échec). Sous Ubuntu :
-
-```bash
-sudo apt install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-```
+Résultat attendu : tous les tests passent (`passed`), sans avertissement, en 2 à 4 minutes selon la machine.
 
 Pour la suite (contrôles avant commit, conventions, branches), voir [CONTRIBUTING.md](./md_ressources/CONTRIBUTING.md) et le [README des tests](./fastApiProject/app/tests/README.md).
 
 ---
 
-## 7. Arrêter et relancer
+## 8. Arrêter et relancer
 
 ```bash
 docker compose -f docker-compose.local.yml down      # arrête, les données sont conservées
 docker compose -f docker-compose.local.yml up -d     # relance
 ```
 
-`docker compose -f docker-compose.local.yml down -v` supprime aussi les volumes : la base, la clé et le cache Redis repartent de zéro, et le SuperAdmin est recréé au démarrage suivant.
+`docker compose -f docker-compose.local.yml down -v` supprime aussi les volumes : la base, la clé et le cache Redis repartent de zéro, et le SuperAdmin est recréé au démarrage suivant avec les valeurs du `.env`.
 
 ---
 
@@ -139,10 +173,22 @@ docker compose -f docker-compose.local.yml up -d     # relance
 
 | Symptôme | Cause et solution |
 |---|---|
-| `mongodb` s'arrête au démarrage | Regarder `docker logs mongodb`. Si la base a été créée avec une version plus récente de MongoDB (installation antérieure au 30/11/2026, qui utilisait `mongo:latest`), repartir d'une base vide : `down -v` puis `up -d`. |
+| `port is already allocated` ou `address already in use` au démarrage | Un autre programme utilise l'un des ports (souvent `27017` : un MongoDB installé sur la machine, ou sous Windows avec WSL). Trouver lequel : `sudo ss -ltnp \| grep 27017` et `docker ps`. L'arrêter (`sudo systemctl stop mongod`, `docker stop <conteneur>`, ou le service « MongoDB Server » de Windows), puis relancer `up -d`. |
+| `api` s'arrête au démarrage (`Exited (1)`) avec `La clé API EdenAI est requise.` | `EDEN_API_KEY` est vide. La renseigner dans les deux `.env`, puis `docker compose -f docker-compose.local.yml up -d --force-recreate fastapi`. |
+| « Identifiant ou mot de passe incorrect » à la première connexion | Le SuperAdmin a été créé avec une ancienne valeur de `SUPERADMIN_PASSWORD` (par exemple un mot de passe qui ne respectait pas la règle, corrigé ensuite). Sur une installation neuve, le plus simple : `down -v` puis `up -d`. Pour garder la base : supprimer le compte par son email (commande ci-dessous), puis `up -d --force-recreate fastapi`. |
+| Une modification du `.env` n'a aucun effet | Le `.env` n'est lu qu'à la création des conteneurs : `docker compose -f docker-compose.local.yml up -d --force-recreate`. Un simple `restart` ne suffit pas. Pour voir ce que l'API a reçu : `docker exec api printenv SUPERADMIN_EMAIL`. |
 | La connexion échoue et le navigateur parle de CORS | C'est souvent une erreur 500 de l'API (une réponse d'erreur part sans en-têtes CORS). La vraie cause est dans `docker logs api`. |
-| Une modification du `.env` n'a aucun effet | Le `.env` n'est lu qu'à la création des conteneurs : `docker compose -f docker-compose.local.yml up -d --force-recreate`. Un simple `restart` ne suffit pas. |
+| `mongodb` s'arrête au démarrage | Regarder `docker logs mongodb`. Si la base a été créée avec une version plus récente de MongoDB (installation antérieure au 30/11/2026, qui utilisait `mongo:latest`), repartir d'une base vide : `down -v` puis `up -d`. |
 | `no such service: api` | Dans les commandes `docker compose`, le service de l'API s'appelle `fastapi` (le conteneur, lui, s'appelle `api`). |
 | Les tests sont très lents | Vérifier que `mongodb` et `redis` tournent (`docker ps`). Voir aussi la section Redis de [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md). |
+
+Supprimer le SuperAdmin pour qu'il soit recréé (remplacez l'adresse) :
+
+```bash
+docker exec mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin "$MONGO_INITDB_DATABASE" --eval "printjson(db.users_db.deleteOne({email: \"admin@exemple.fr\"}))"'
+docker compose -f docker-compose.local.yml up -d --force-recreate fastapi
+```
+
+La réponse doit contenir `deletedCount: 1`.
 
 Pour aller plus loin : [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md) (services, ports, routes, débogage) et le [README](./README.md) (architecture, conventions, déploiement).
