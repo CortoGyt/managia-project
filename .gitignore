@@ -65,3 +65,6 @@ reactapp/next-env.d.ts
 fastApiProject/.env.*
 !fastApiProject/.env.example
 !fastApiProject/.env.test
+
+# Environnement virtuel créé par GETTING-STARTED.md
+.venv/
