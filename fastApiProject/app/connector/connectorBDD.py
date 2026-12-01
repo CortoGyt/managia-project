@@ -7,6 +7,7 @@ from urllib.parse import quote_plus
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.core.security import hacher_mot_de_passe
+from app.core.validators import valider_mot_de_passe
 from pymongo import MongoClient
 from pymongo.collation import Collation
 from pymongo.collection import Collection
@@ -258,6 +259,15 @@ class MongoAccess:
                 )
             return
         if self.utilisateurs_collection.find_one({"email": email}):
+            return
+        # Même règle que le reste de l'application : sinon le compte serait créé mais inutilisable
+        valide, raison = valider_mot_de_passe(pwd)
+        if not valide:
+            logger.error(
+                f"SuperAdmin {email} non créé : SUPERADMIN_PASSWORD refusé ({raison}). "
+                "Corrigez-le dans les deux .env, puis recréez l'API "
+                "(docker compose -f docker-compose.local.yml up -d --force-recreate fastapi)."
+            )
             return
         try:
             self.utilisateurs_collection.insert_one({

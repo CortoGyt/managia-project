@@ -82,11 +82,12 @@ Les autres valeurs du modèle conviennent pour le local.
 
 **Règle des mots de passe de l'application** (SuperAdmin compris) :
 
-- au moins 6 caractères ;
+- de 6 à 128 caractères ;
 - au moins une majuscule ;
+- au moins une minuscule ;
 - au moins un chiffre.
 
-Par exemple `Bienvenue2026`. Choisissez-le bien **avant** le premier démarrage : le SuperAdmin n'est créé qu'une fois, et changer `SUPERADMIN_PASSWORD` ensuite n'a aucun effet sur le compte existant.
+Par exemple `Bienvenue2026`. Si `SUPERADMIN_PASSWORD` ne respecte pas cette règle, l'API ne crée pas le compte et l'écrit dans ses journaux (`docker logs api`) : corrigez-le puis recréez l'API (voir « En cas de problème »). Une fois le compte créé, changer `SUPERADMIN_PASSWORD` n'a plus aucun effet sur lui.
 
 Écrivez les valeurs **sans guillemets** (`SUPERADMIN_PASSWORD=Bienvenue2026`) : Docker garde les guillemets tels quels, et ils feraient partie du mot de passe.
 
@@ -137,7 +138,7 @@ Pour prendre l'application en main :
 2. créez un **groupe** dans cet organisme ;
 3. créez un **utilisateur**. Tant que `MAIL_ENABLED=false`, aucun mail n'est envoyé : le lien d'activation s'affiche à l'écran, à transmettre vous-même à l'utilisateur.
 
-Pour essayer ce lien vous-même, **ouvrez-le dans une fenêtre de navigation privée** : dans la fenêtre normale, vous êtes toujours connecté en SuperAdmin, et le navigateur garde cette session. Le mot de passe choisi sur la page d'activation suit la même règle (6 caractères, une majuscule, un chiffre).
+Pour essayer ce lien vous-même, **ouvrez-le dans une fenêtre de navigation privée** : dans la fenêtre normale, vous êtes toujours connecté en SuperAdmin, et le navigateur garde cette session. Le mot de passe choisi sur la page d'activation suit la même règle (6 caractères au moins, une majuscule, une minuscule, un chiffre).
 
 ---
 
@@ -175,6 +176,7 @@ docker compose -f docker-compose.local.yml up -d     # relance
 |---|---|
 | `port is already allocated` ou `address already in use` au démarrage | Un autre programme utilise l'un des ports (souvent `27017` : un MongoDB installé sur la machine, ou sous Windows avec WSL). Trouver lequel : `sudo ss -ltnp \| grep 27017` et `docker ps`. L'arrêter (`sudo systemctl stop mongod`, `docker stop <conteneur>`, ou le service « MongoDB Server » de Windows), puis relancer `up -d`. |
 | `api` s'arrête au démarrage (`Exited (1)`) avec `La clé API EdenAI est requise.` | `EDEN_API_KEY` est vide. La renseigner dans les deux `.env`, puis `docker compose -f docker-compose.local.yml up -d --force-recreate fastapi`. |
+| `docker logs api` affiche `SUPERADMIN_PASSWORD refusé` | Le mot de passe ne respecte pas la règle (section 4) : aucun compte n'a été créé. Le corriger dans les deux `.env`, puis `docker compose -f docker-compose.local.yml up -d --force-recreate fastapi`. |
 | « Identifiant ou mot de passe incorrect » à la première connexion | Le SuperAdmin a été créé avec une ancienne valeur de `SUPERADMIN_PASSWORD` (par exemple un mot de passe qui ne respectait pas la règle, corrigé ensuite). Sur une installation neuve, le plus simple : `down -v` puis `up -d`. Pour garder la base : supprimer le compte par son email (commande ci-dessous), puis `up -d --force-recreate fastapi`. |
 | Une modification du `.env` n'a aucun effet | Le `.env` n'est lu qu'à la création des conteneurs : `docker compose -f docker-compose.local.yml up -d --force-recreate`. Un simple `restart` ne suffit pas. Pour voir ce que l'API a reçu : `docker exec api printenv SUPERADMIN_EMAIL`. |
 | La connexion échoue et le navigateur parle de CORS | C'est souvent une erreur 500 de l'API (une réponse d'erreur part sans en-têtes CORS). La vraie cause est dans `docker logs api`. C'est généralement qu'une variable d'environnement manque.|

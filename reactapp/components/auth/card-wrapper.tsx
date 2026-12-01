@@ -21,7 +21,14 @@ const CardWrapper = ({label, title, backButtonHref, backButtonLabel, children}: 
                       src="/aiexplorerblack.png"
                         width={250}
                         height={100}
-                      className={'justify-center mx-auto p-2 m-2'}
+                      className={'justify-center mx-auto p-2 m-2 block dark:hidden'}
+                  />
+            <Image
+                      alt="Logo"
+                      src="/aiexplorerwhite.png"
+                        width={250}
+                        height={100}
+                      className={'justify-center mx-auto p-2 m-2 hidden dark:block'}
                   />
             <AuthHeader label={label} title={title}/>
         </CardHeader>

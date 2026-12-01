@@ -1,4 +1,7 @@
-# ![AI EXPLORER](./reactapp/public/aiexplorerwhite.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./reactapp/public/aiexplorerwhite.png">
+  <img alt="AI EXPLORER" src="./reactapp/public/aiexplorerblack.png">
+</picture>
 
 **AI Explorer** est une plateforme de formation à l'intelligence artificielle générative. Elle a été conçue dans le cadre de la Chaire de recherche Managia de l'[ISEN](https://isen-brest.fr), en collaboration avec [Polaria](https://polaria.ai) et [Strate](https://www.strate.design).
 

@@ -5,6 +5,7 @@ Un compte créé sur une installation neuve doit permettre de se connecter, et u
 ne doit rien créer de plus.
 """
 
+import app.connector.connectorBDD as module_connecteur
 from app.core.config import settings
 
 EMAIL = "superadmin.initial@example.com"
@@ -32,3 +33,18 @@ def test_le_superadmin_cree_au_demarrage_peut_se_connecter(client, mongo_access,
     # Second démarrage : rien de plus
     mongo_access.creer_superadmin()
     assert mongo_access.utilisateurs_collection.count_documents({"email": EMAIL}) == 1
+
+
+def test_un_mot_de_passe_hors_regle_ne_cree_aucun_compte(mongo_access, monkeypatch):
+    mongo_access.utilisateurs_collection.delete_many({"email": EMAIL})
+    monkeypatch.setattr(settings, "SUPERADMIN_EMAIL", EMAIL)
+    monkeypatch.setattr(settings, "SUPERADMIN_PASSWORD", "admin")  # pragma: allowlist secret
+    erreurs = []
+    monkeypatch.setattr(module_connecteur.logger, "error", lambda message, *a, **k: erreurs.append(message))
+
+    mongo_access.creer_superadmin()
+
+    # Avant le correctif, le compte était créé avec un mot de passe que la connexion refusait
+    assert mongo_access.utilisateurs_collection.find_one({"email": EMAIL}) is None
+    assert len(erreurs) == 1
+    assert "SUPERADMIN_PASSWORD refusé" in erreurs[0]
