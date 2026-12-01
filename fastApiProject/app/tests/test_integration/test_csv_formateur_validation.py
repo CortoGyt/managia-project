@@ -185,6 +185,9 @@ class TestValidationDesFormateursDansLApercu:
         assert len(missing1_entry["affected_groups"]) == 1, "missing_formateur1 devrait affecter 1 groupe"
         assert missing1_entry["affected_groups"][0]["groupe_name"] == "GroupA"
         assert missing1_entry["affected_groups"][0]["eleve_count"] == 2
+        # Nom et prénom lus dans le CSV, pour pré-remplir la création du formateur côté front
+        assert missing1_entry["formateur_nom"] == "DUPONT"
+        assert missing1_entry["formateur_prenom"] == "Jean"
 
         # Recherche de l'entrée missing_formateur2
         missing2_entry = None
@@ -197,6 +200,8 @@ class TestValidationDesFormateursDansLApercu:
         assert len(missing2_entry["affected_groups"]) == 1, "missing_formateur2 devrait affecter 1 groupe"
         assert missing2_entry["affected_groups"][0]["groupe_name"] == "GroupB"
         assert missing2_entry["affected_groups"][0]["eleve_count"] == 1
+        assert missing2_entry["formateur_nom"] == "MARTIN"
+        assert missing2_entry["formateur_prenom"] == "Marie"
 
         # Tentative de contournement de la validation en appelant directement /confirm avec les
         # données CSV analysées. Cela devrait toujours fonctionner comme prévu (/confirm valide

@@ -78,6 +78,8 @@ class AffectedGroup(BaseModel):
 class FormateursValidationError(BaseModel):
     """Rapport de validation par formateur : formateur manquant avec les groupes affectés."""
     formateur_email: str = Field(..., description="Email du formateur manquant")
+    formateur_nom: str = Field(default="", description="Nom du formateur lu dans le CSV")
+    formateur_prenom: str = Field(default="", description="Prénom du formateur lu dans le CSV")
     affected_groups: list[AffectedGroup] = Field(
         ...,
         description="Groupes affectés par ce formateur manquant"

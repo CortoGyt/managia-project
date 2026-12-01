@@ -211,7 +211,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                         <table className="w-full text-sm text-left border-collapse">
                             <thead className="bg-muted border-b">
                                 <tr>
-                                    <th className="p-4 font-bold text-muted-foreground">Email Formateur</th>
+                                    <th className="p-4 font-bold text-muted-foreground">Formateur</th>
                                     <th className="p-4 font-bold text-muted-foreground">Groupes Affectés</th>
                                     <th className="p-4 font-bold text-muted-foreground">Total Formés</th>
                                     <th className="p-4 font-bold text-muted-foreground">Action</th>
@@ -220,7 +220,14 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                             <tbody className="divide-y divide-border">
                                 {formateurs_validation?.missing_formateurs?.map((missing: any, idx: number) => (
                                     <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                                        <td className="p-4 font-mono text-sm">{missing.formateur_email}</td>
+                                        <td className="p-4 text-sm">
+                                            {(missing.formateur_nom || missing.formateur_prenom) && (
+                                                <div>
+                                                    <span className="font-semibold">{missing.formateur_nom}</span> {missing.formateur_prenom}
+                                                </div>
+                                            )}
+                                            <div className="font-mono text-muted-foreground">{missing.formateur_email}</div>
+                                        </td>
                                         <td className="p-4 text-sm">
                                             <div className="space-y-1">
                                                 {missing.affected_groups?.map((group: any, gIdx: number) => (
@@ -355,6 +362,8 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             {showFormateurModal && selectedMissingFormateur && (
                 <CreateFormateurModal
                     email={selectedMissingFormateur.formateur_email}
+                    nomInitial={selectedMissingFormateur.formateur_nom}
+                    prenomInitial={selectedMissingFormateur.formateur_prenom}
                     organism_id={organism_id}
                     onSuccess={() => {
                         setShowFormateurModal(false);

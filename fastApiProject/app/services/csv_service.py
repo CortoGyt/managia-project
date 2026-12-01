@@ -432,6 +432,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         # Extrait les emails de formateur uniques des données groupées
         formateur_emails_to_groups: dict = {}  # email -> {groupe -> nombre_de_formes}
+        formateur_noms: dict = {}  # email -> (nom, prénom) lus dans le CSV, pour pré-remplir la création
 
         for row in grouped_data:
             if row.get("type") == "formateur":
@@ -439,6 +440,13 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 groupe = row.get("Groupe", "").strip()
 
                 if formateur_email and groupe:
+                    # Cellule vide : pandas peut donner NaN (float), d'où le test isinstance
+                    nom = row.get("Formateur_NOM")
+                    nom = nom.strip() if isinstance(nom, str) else ""
+                    prenom = row.get("Formateur_Prénom")
+                    prenom = prenom.strip() if isinstance(prenom, str) else ""
+                    if (nom or prenom) and formateur_email not in formateur_noms:
+                        formateur_noms[formateur_email] = (nom, prenom)
                     if formateur_email not in formateur_emails_to_groups:
                         formateur_emails_to_groups[formateur_email] = {}
                     if groupe not in formateur_emails_to_groups[formateur_email]:
@@ -511,6 +519,8 @@ des erreurs est précise afin de diagnostiquer les échecs.
                     missing_formateurs.append(
                         FormateursValidationError(
                             formateur_email=formateur_email,
+                            formateur_nom=formateur_noms.get(formateur_email, ("", ""))[0],
+                            formateur_prenom=formateur_noms.get(formateur_email, ("", ""))[1],
                             affected_groups=affected_groups_list,
                             total_eleves=formateur_total_eleves,
                             reason=error_reason,

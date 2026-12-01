@@ -20,6 +20,9 @@ import { OrganismeSelect } from "@/components/group/OrganismeSelect";
 
 interface CreateFormateurModalProps {
   email: string;
+  // Valeurs lues dans le CSV, pour pré-remplir le formulaire (modifiables)
+  nomInitial?: string;
+  prenomInitial?: string;
   organism_id: string | undefined;
   onSuccess: () => void;
   onClose: () => void;
@@ -27,14 +30,16 @@ interface CreateFormateurModalProps {
 
 const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
   email,
+  nomInitial = "",
+  prenomInitial = "",
   organism_id,
   onSuccess,
   onClose,
 }) => {
   const authFetch = useAuthFetch();
 
-  const [nom, setNom] = useState("");
-  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState(nomInitial);
+  const [prenom, setPrenom] = useState(prenomInitial);
   const [selectedRole, setSelectedRole] = useState("Formateur");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
