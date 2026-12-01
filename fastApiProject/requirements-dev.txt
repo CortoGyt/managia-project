@@ -7,3 +7,4 @@ asgi-lifespan==2.1.0
 
 # Relecture du texte des PDF de facture dans les tests
 pypdf==6.19.0
+httpx2==2.14.0  # client du TestClient de Starlette 1.x (sinon StarletteDeprecationWarning)

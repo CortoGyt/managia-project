@@ -322,7 +322,9 @@ class TestArchivagePdfIntegration:
         fichier = decor.pdf_crud.fs.get(document["pdf_file_id"])
         assert fichier.metadata["facture_id"] == identifiant
         assert fichier.metadata["numero"] == emise["numero"]
-        assert fichier.content_type == "application/pdf"
+        # Lu en base : GridOut.content_type est déprécié (supprimé dans PyMongo 5)
+        brut = decor.mongo_access.db["factures_pdf.files"].find_one({"_id": document["pdf_file_id"]})
+        assert brut["contentType"] == "application/pdf"
 
     def test_les_telechargements_servent_toujours_le_meme_fichier(self, decor):
         identifiant = decor.creer_brouillon_de_test()
