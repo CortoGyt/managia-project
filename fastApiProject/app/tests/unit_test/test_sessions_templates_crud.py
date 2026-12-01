@@ -207,4 +207,7 @@ class TestCrudDesTemplatesDeSession:
         updated_at = updated["updated_at"]
         if updated_at.tzinfo is None:
             updated_at = updated_at.replace(tzinfo=timezone.utc)
-        assert updated_at > original_updated_at
+        # On vérifie que la date a été réécrite, pas qu'elle a augmenté : sous WSL2,
+        # l'horloge peut reculer pendant le test. MongoDB arrondit à la milliseconde.
+        original_en_base = original_updated_at.replace(microsecond=original_updated_at.microsecond // 1000 * 1000)
+        assert updated_at != original_en_base
