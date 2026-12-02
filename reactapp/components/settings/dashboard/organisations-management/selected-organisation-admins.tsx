@@ -14,7 +14,7 @@ interface SelectedOrganisationAdminsProps {
   selectedOrgAdmins: Admin[];
   loadingSelectedOrgAdmins: boolean;
   eligibleAdmins: Admin[];
-  onAdminLinked: () => void;
+  onAdminsModifies: () => void;
 }
 
 const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
@@ -24,7 +24,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
   selectedOrgAdmins,
   loadingSelectedOrgAdmins,
   eligibleAdmins,
-  onAdminLinked,
+  onAdminsModifies,
 }) => {
   const authFetch = useAuthFetch();
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
@@ -39,11 +39,40 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
       if (result.success) {
         setSelectedCandidateId("");
         invaliderUtilisateurs();
-        onAdminLinked();
+        onAdminsModifies();
       }
     } catch (err) {
       console.error("Erreur lors de l'ajout de l'administrateur :", err);
     }
+  };
+
+  const gererRetraitAdmin = async (admin: Admin) => {
+    const nomAffiche = `${admin.prenom || ""} ${admin.nom || ""}`.trim() || admin.email;
+    if (!window.confirm(`Retirer ${nomAffiche} des administrateurs de cet organisme ? Il perdra ses droits sur cet organisme.`)) {
+      return;
+    }
+    const result = await authFetch(
+      `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${selectedOrgId}/admins/${admin._id}`,
+      { method: "DELETE" }
+    );
+    if (!result.success) {
+      alert(`Erreur : ${result.error}`);
+      return;
+    }
+    invaliderUtilisateurs();
+    onAdminsModifies();
+  };
+
+  const gererDefinitionPrincipal = async (admin: Admin) => {
+    const result = await authFetch(
+      `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${selectedOrgId}/admins/${admin._id}/transfer-primary`,
+      { method: "POST" }
+    );
+    if (!result.success) {
+      alert(`Erreur : ${result.error}`);
+      return;
+    }
+    onAdminsModifies();
   };
 
   const availableCandidates = eligibleAdmins.filter((admin) => !admin.organism_id);
@@ -115,6 +144,7 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                       <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Email</th>
                       <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Statut</th>
                       <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Principal</th>
+                      <th className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-950">
@@ -137,6 +167,26 @@ const SelectedOrganisationAdmins: React.FC<SelectedOrganisationAdminsProps> = ({
                           ) : (
                             <span className="text-xs text-slate-400">-</span>
                           )}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          <div className="flex gap-2">
+                            {!admin.is_primary && (
+                              <button
+                                onClick={() => gererDefinitionPrincipal(admin)}
+                                className="px-3 py-1 text-xs font-medium border border-blue-600 text-blue-600 rounded-md hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
+                              >
+                                Définir principal
+                              </button>
+                            )}
+                            {selectedOrgAdmins.length > 1 && (
+                              <button
+                                onClick={() => gererRetraitAdmin(admin)}
+                                className="px-3 py-1 text-xs font-medium bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+                              >
+                                Retirer
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -288,3 +288,95 @@ class TestServiceDAssignationDAdmin:
             eligible_emails.append(admin["email"])
         assert "eligible.admin@test.com" in eligible_emails
         assert "ineligible.forme@test.com" not in eligible_emails
+
+
+    def test_lier_un_admin_existant_inscrit_l_organisme_sur_son_compte(self, preparer_donnees):
+        """Lier un admin existant inscrit l'organisme sur son compte : c'est ce qui lui donne ses droits."""
+        users_crud = UserCRUD()
+        org_id = preparer_donnees["org_id"]
+        admin_id = preparer_donnees["admin_id"]
+
+        organisme_service._lier_admin_existant(org_id, admin_id)
+
+        compte = users_crud.obtenir_utilisateur(admin_id)
+        assert str(compte["organism_id"]) == str(org_id)
+
+    def test_lier_un_admin_deja_rattache_a_un_autre_organisme_echoue(self, preparer_donnees, suivi_documents):
+        """Un admin déjà rattaché à un organisme ne peut pas être lié à un second."""
+        org_id = preparer_donnees["org_id"]
+        admin_id = preparer_donnees["admin_id"]
+        autre_org = organisme_service.creer_organisme({
+            "nom": "Autre Org",
+            "adresse": "1 rue de test",
+            "ville": "Lyon",
+            "code_postal": "69000",
+            "contact": "autre@testorg.com",
+            "org_code": "AUTREORG",
+        })
+        autre_org_id = str(autre_org["_id"])
+        suivi_documents.suivre_document("organismes", autre_org_id)
+
+        organisme_service._lier_admin_existant(org_id, admin_id)
+
+        with pytest.raises(ValueError, match="déjà rattaché à un autre organisme"):
+            organisme_service._lier_admin_existant(autre_org_id, admin_id)
+        assert organisme_service.obtenir_organisme(autre_org_id).get("admin_ids", []) == []
+
+    def test_lier_un_superadmin_ne_lui_donne_pas_d_organisme(self, preparer_donnees, suivi_documents):
+        """Le SuperAdmin peut figurer dans la liste des admins mais reste sans organisme sur son compte."""
+        users_crud = UserCRUD()
+        org_id = preparer_donnees["org_id"]
+        superadmin = UserCreate(
+            email="test.superadmin.lie@test.com",
+            password="TestTest123",  # pragma: allowlist secret
+            roles=["SuperAdmin"],
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
+            is_active=True,
+            nom="Test",
+            prenom="Super",
+        )
+        cree = users_crud.creer_utilisateur(superadmin)
+        superadmin_id = str(cree["_id"])
+        suivi_documents.suivre_document("utilisateurs", superadmin_id)
+
+        result = organisme_service._lier_admin_existant(org_id, superadmin_id)
+
+        assert superadmin_id in result["admin_ids"]
+        assert users_crud.obtenir_utilisateur(superadmin_id).get("organism_id") is None
+
+    def test_retirer_un_admin_efface_l_organisme_de_son_compte(self, preparer_donnees, suivi_documents):
+        """Retirer un admin efface l'organisme de son compte ; l'admin restant garde le sien."""
+        users_crud = UserCRUD()
+        org_id = preparer_donnees["org_id"]
+        premier_admin_id = preparer_donnees["admin_id"]
+        second_admin = UserCreate(
+            email="second.admin.retrait@test.com",
+            password="TestTest123",  # pragma: allowlist secret
+            roles=["Admin"],
+            hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
+            is_active=True,
+            nom="Test",
+            prenom="Admin",
+        )
+        cree = users_crud.creer_utilisateur(second_admin)
+        second_admin_id = str(cree["_id"])
+        suivi_documents.suivre_document("utilisateurs", second_admin_id)
+        organisme_service._lier_admin_existant(org_id, premier_admin_id)
+        organisme_service._lier_admin_existant(org_id, second_admin_id)
+
+        organisme_service.retirer_admin_de_organisme(org_id, premier_admin_id)
+
+        assert users_crud.obtenir_utilisateur(premier_admin_id).get("organism_id") is None
+        assert str(users_crud.obtenir_utilisateur(second_admin_id)["organism_id"]) == str(org_id)
+
+    def test_retirer_le_dernier_admin_garde_l_organisme_sur_son_compte(self, preparer_donnees):
+        """Le retrait refusé du dernier admin ne touche pas à son compte."""
+        users_crud = UserCRUD()
+        org_id = preparer_donnees["org_id"]
+        admin_id = preparer_donnees["admin_id"]
+        organisme_service._lier_admin_existant(org_id, admin_id)
+
+        with pytest.raises(ValueError, match="Impossible de retirer le dernier administrateur"):
+            organisme_service.retirer_admin_de_organisme(org_id, admin_id)
+
+        assert str(users_crud.obtenir_utilisateur(admin_id)["organism_id"]) == str(org_id)

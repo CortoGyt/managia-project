@@ -322,7 +322,11 @@ const OrganisationsManagement: React.FC = () => {
         selectedOrgAdmins={selectedOrgAdmins}
         loadingSelectedOrgAdmins={loadingSelectedOrgAdmins}
         eligibleAdmins={eligibleAdmins}
-        onAdminLinked={() => recupererAdminsOrganismeSelectionne(selectedOrgId)}
+        onAdminsModifies={() => {
+          recupererAdminsOrganismeSelectionne(selectedOrgId);
+          recupererAdminsEligibles();
+          recupererOrganismes();
+        }}
       />
 
       {(isCreating || editingId) && (

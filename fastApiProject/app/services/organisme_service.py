@@ -325,6 +325,11 @@ class OrganismeService(ServiceBase):
             if not org:
                 raise ValueError(f"Organisme introuvable : {org_id}")
 
+            # Inscrit l'organisme sur le compte : ce sont ses droits réels (le SuperAdmin reste sans organisme)
+            est_superadmin = "SuperAdmin" in user.get("roles", [])
+            if not est_superadmin and not self.users_crud.rattacher_a_organisme(admin_user_id, org_id):
+                raise ValueError(f"L'administrateur {admin_user_id} est déjà rattaché à un autre organisme")
+
             # Ajoute l'administrateur en une écriture atomique (sans doublon)
             result = self.crud.ajouter_admin(org_id, admin_user_id)
             logger.info(f"Administrateur {admin_user_id} lié à l'organisme {org_id}")
@@ -495,6 +500,8 @@ class OrganismeService(ServiceBase):
                     f"Impossible de retirer l'administrateur {admin_user_id} : "
                     "il n'est plus lié à l'organisme ou c'en est le dernier"
                 )
+            # Efface l'organisme du compte : l'administrateur perd ses droits et redevient non affecté
+            self.users_crud.detacher_de_organisme(admin_user_id, org_id)
             logger.info(f"Administrateur {admin_user_id} retiré de l'organisme {org_id}")
             return result
 

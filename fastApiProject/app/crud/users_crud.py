@@ -229,6 +229,23 @@ class UserCRUD(BaseCRUD):
         )
         return self._serialiser_liste(list(users))
 
+    def rattacher_a_organisme(self, user_id: str, org_id: str) -> bool:
+        """Inscrit l'organisme sur le compte s'il n'en a pas, ou déjà celui-ci ; renvoie False s'il en a un autre."""
+        oid_organisme = self._vers_object_id(org_id)
+        resultat = self.db.update_one(
+            {"_id": self._vers_object_id(user_id), "organism_id": {"$in": [None, "", oid_organisme, org_id]}},
+            {"$set": {"organism_id": oid_organisme}},
+        )
+        return resultat.matched_count == 1
+
+    def detacher_de_organisme(self, user_id: str, org_id: str) -> None:
+        """Efface l'organisme du compte, seulement si c'est bien celui-ci."""
+        oid_organisme = self._vers_object_id(org_id)
+        self.db.update_one(
+            {"_id": self._vers_object_id(user_id), "organism_id": {"$in": [oid_organisme, org_id]}},
+            {"$unset": {"organism_id": ""}},
+        )
+
     def supprimer_utilisateur(self, user_id: str) -> bool:
         deleted = self._supprimer(user_id)
         if not deleted:
