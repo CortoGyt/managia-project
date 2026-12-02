@@ -8,7 +8,7 @@ import { UserAvatar } from '@/components/user/user-avatar';
 import {FormatedPromptsProps} from "@/types";
 
 
-const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
+const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages, onSupprimer }) => {
   return (
     <>
       {messages.flatMap((message, index) => (
@@ -19,6 +19,15 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages }) => {
                 <div className="text-sm text-black bg-gray-300 dark:bg-gray-300 dark:border font-semibold p-4 rounded-lg w-full relative text-right">
                   <p>{message.content}</p>
                 </div>
+                {message.id && onSupprimer ? (
+                  <button
+                    type="button"
+                    onClick={() => onSupprimer(message.id as string)}
+                    className="mt-2 text-xs text-red-600 hover:underline"
+                  >
+                    Supprimer
+                  </button>
+                ) : null}
                 <div className="h-4"></div>
                 {message.image ? (
                   <div className="bg-gray-300 dark:bg-gray-300 dark:border flex justify-end p-4 rounded-lg">

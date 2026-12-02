@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/table';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from '@/components/user/UserContext';
+import { formaterDateHeure } from '@/lib/utils';
 
 interface FetchCommentsProps {
   refreshTrigger?: number; // À incrémenter pour déclencher un rechargement
@@ -158,6 +159,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead>Date</TableHead>
             <TableHead>Titre</TableHead>
             <TableHead>Note</TableHead>
             <TableHead>Email</TableHead>
@@ -168,6 +170,7 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
         <TableBody>
           {filteredComments.map((comment) => (
             <TableRow key={comment._id}>
+              <TableCell>{comment.created_at ? formaterDateHeure(comment.created_at) : '—'}</TableCell>
               <TableCell>{comment.titre}</TableCell>
               <TableCell>{comment.rating}/5</TableCell>
               <TableCell>{comment.user_email}</TableCell>

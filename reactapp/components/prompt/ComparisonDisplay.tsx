@@ -11,16 +11,18 @@ interface ComparisonResponse {
 }
 
 export interface ComparisonEntry {
+  id?: string; // Identifiant de la comparaison en base, pour pouvoir la supprimer
   userPrompt: string;
   responses: ComparisonResponse[];
 }
 
 interface ComparisonDisplayProps {
   entry: ComparisonEntry;
+  onSupprimer?: (id: string) => void;
 }
 
-const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
-  const { userPrompt, responses } = entry;
+const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry, onSupprimer }) => {
+  const { id, userPrompt, responses } = entry;
   const afficherContenu = (content: string) => {
     // Vérifie s'il s'agit d'une URL (image ou vidéo)
     if (typeof content === 'string' && content.startsWith('http') && (content.includes('edenai') || content.includes('storage'))) {
@@ -98,6 +100,15 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry }) => {
           <div className="text-sm text-black bg-gray-300 dark:bg-gray-300 dark:border font-semibold p-4 rounded-lg w-full relative text-right">
             <p>{userPrompt}</p>
           </div>
+          {id && onSupprimer ? (
+            <button
+              type="button"
+              onClick={() => onSupprimer(id)}
+              className="mt-2 text-xs text-red-600 hover:underline"
+            >
+              Supprimer
+            </button>
+          ) : null}
         </div>
         <UserAvatar />
       </div>

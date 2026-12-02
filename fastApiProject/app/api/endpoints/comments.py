@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from app.api.dependencies import exiger_roles
 from app.crud.comments_crud import CommentaireCRUD
 from app.models.comments_model import CommentModel, CommentModelDisplay
@@ -21,7 +23,8 @@ async def creer_commentaire(
             organism_id=current_user.organism_id,
             titre=titre,
             rating=rating,
-            contenu=contenu
+            contenu=contenu,
+            created_at=datetime.now(timezone.utc),
         )
     except ValueError:
         # Convertit les erreurs de validation Pydantic en erreurs FastAPI 422

@@ -14,6 +14,7 @@ export interface WithAuthProps {
 
 // Interface pour un message
 export interface Message {
+  id?: string; // Identifiant de la requête en base (sur la question), pour pouvoir la supprimer
   role: string; // Rôle de l'expéditeur du message (ex: 'user' ou 'bot')
   content: string; // Contenu du message
   modelused?: string; // Modèle utilisé
@@ -151,6 +152,7 @@ export interface CommentModelDisplay {
   titre: string;
   rating: number;
   contenu: string;
+  created_at?: string | null; // Absente sur les commentaires enregistrés avant le 02/12/2026
 }
 
 export interface ImageResponse {
@@ -191,4 +193,5 @@ export interface CardType {
 }
 export interface FormatedPromptsProps {
     messages: Message[];
+    onSupprimer?: (id: string) => void; // Absent : aucun bouton « Supprimer » (ex. fenêtre de téléchargement)
 }

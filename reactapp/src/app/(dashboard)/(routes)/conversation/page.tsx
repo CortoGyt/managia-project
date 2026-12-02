@@ -84,6 +84,7 @@ const ConversationPage = () => {
       setComparisonLoading(true);
       try {
         const result = await authFetch<Array<{
+          id: string;
           user_prompt: string;
           responses: Array<{ model_id: string; generated_response: string }>;
         }>>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_comparisons_page?page=conversation`, {
@@ -92,6 +93,7 @@ const ConversationPage = () => {
 
         if (result.success && result.data && Array.isArray(result.data)) {
           setComparisonMessages(result.data.map(item => ({
+            id: item.id,
             userPrompt: item.user_prompt,
             responses: item.responses,
           })));
@@ -126,9 +128,55 @@ const ConversationPage = () => {
 
   const gererComparaisonRecue = (userMessage: Message, data: any) => {
     setComparisonMessages((prev) => [...prev, {
+      id: data.id,
       userPrompt: userMessage.content,
       responses: data.responses,
     }]);
+  };
+
+  // Supprime un échange (requête ou comparaison) de l'historique, après confirmation
+  const supprimerEchange = async (id: string): Promise<boolean> => {
+    if (!window.confirm("Supprimer cet échange de votre historique ? Cette action est définitive.")) {
+      return false;
+    }
+    const result = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/delete/${id}`, {
+      method: 'DELETE',
+    });
+    if (!result.success) {
+      alert(`Erreur : ${result.error}`);
+      return false;
+    }
+    return true;
+  };
+
+  const gererSuppressionRequete = async (id: string) => {
+    if (!(await supprimerEchange(id))) {
+      return;
+    }
+    // Retire la question portant cet identifiant et la réponse qui la suit
+    setMessages((prev) => {
+      const restants: Message[] = [];
+      let sauterLaReponse = false;
+      for (const message of prev) {
+        if (sauterLaReponse) {
+          sauterLaReponse = false;
+          continue;
+        }
+        if (message.id === id) {
+          sauterLaReponse = true;
+          continue;
+        }
+        restants.push(message);
+      }
+      return restants;
+    });
+  };
+
+  const gererSuppressionComparaison = async (id: string) => {
+    if (!(await supprimerEchange(id))) {
+      return;
+    }
+    setComparisonMessages((prev) => prev.filter((entry) => entry.id !== id));
   };
 
   const gererBasculeMode = () => {
@@ -196,7 +244,7 @@ const ConversationPage = () => {
             ) : (
               <div>
                 {comparisonMessages.map((entry, i) => (
-                  <ComparisonDisplay key={i} entry={entry} />
+                  <ComparisonDisplay key={entry.id ?? i} entry={entry} onSupprimer={gererSuppressionComparaison} />
                 ))}
               </div>
             )
@@ -208,7 +256,7 @@ const ConversationPage = () => {
             ) : messages.length === 0 ? (
               <Empty label={selectedModel ? "Aucune conversation" : "Veuillez sélectionner un modèle pour commencer"} />
             ) : (
-              <FormatedPrompts messages={messages}/>
+              <FormatedPrompts messages={messages} onSupprimer={gererSuppressionRequete} />
             )
           )}
           <div ref={messagesEndRef} />

@@ -96,7 +96,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
           content: data.generated_response,
           modelused: data.modelused,
         };
-        onMessageReceived(userMessage, apiResponseMessage);
+        onMessageReceived({ ...userMessage, id: data.id }, apiResponseMessage);
       }
 
       form.reset();

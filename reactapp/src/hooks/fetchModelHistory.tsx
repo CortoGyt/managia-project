@@ -34,7 +34,7 @@ const useFetchModelHistory = (
       }
 
       const transformedMessages = response.data.flatMap((prompt: any) => [
-        { role: 'user', content: prompt.user_prompt, image: prompt.image },
+        { id: prompt.id, role: 'user', content: prompt.user_prompt, image: prompt.image },
         { role: 'api', content: prompt.generated_response }
       ]);
       setMessages(transformedMessages);

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
@@ -41,6 +42,7 @@ class CommentModel(BaseModel):
     titre: str = Field(..., min_length=1, max_length=100, description="Titre du commentaire")
     rating: int = Field(..., ge=1, le=5, description="Note de 1 (la plus basse) à 5 (la plus haute)")
     contenu: str = Field(..., min_length=1, description="Corps du commentaire")
+    created_at: datetime | None = Field(None, description="Date de création (absente sur les anciens commentaires)")
 
     @field_validator('organism_id', mode='before')
     def valider_id_organisme(cls, value):
@@ -59,6 +61,7 @@ class CommentModelDisplay(BaseModel):
     titre: str = Field(..., description="Titre du commentaire")
     rating: int = Field(..., description="Note de 1 à 5")
     contenu: str = Field(..., description="Corps du commentaire")
+    created_at: datetime | None = Field(None, description="Date de création (absente sur les anciens commentaires)")
 
     @field_validator('id', mode='before')
     @classmethod

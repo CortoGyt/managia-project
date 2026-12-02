@@ -1,6 +1,9 @@
 """Tests des endpoints des commentaires : création, lecture cloisonnée par rôle, suppression."""
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
+from app.tests.conftest import ID_ORG_TEST
 
 
 @pytest.mark.comments
@@ -60,6 +63,19 @@ class TestCreationDeCommentaires:
             headers=headers
         )
         assert response.status_code == 403
+
+    def test_un_nouveau_commentaire_porte_sa_date_de_creation(self, client, tokens_de_connexion, donnees_commentaire_exemple, suivi_documents):
+        """La date est posée par le serveur à la création, en UTC."""
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
+        avant = datetime.now(timezone.utc)
+
+        response = client.post("/comments/", data=donnees_commentaire_exemple, headers=headers)
+
+        assert response.status_code == 201, response.text
+        data = response.json()
+        suivi_documents.suivre_document("commentaire", data.get("_id") or data.get("id"))
+        date_creation = datetime.fromisoformat(data["created_at"])
+        assert avant - timedelta(seconds=5) <= date_creation <= datetime.now(timezone.utc) + timedelta(seconds=5)
 
 
 @pytest.mark.comments
@@ -156,6 +172,28 @@ class TestLectureDeCommentaires:
         assert formateur_comment_id in [c.get("id") or c.get("_id") for c in comments]
         for comment in comments:
             assert comment["organism_id"] == organisme_formateur
+
+    def test_un_ancien_commentaire_sans_date_reste_lisible(self, client, tokens_de_connexion, mongo_access, suivi_documents):
+        """Les commentaires enregistrés avant l'ajout de la date se lisent toujours, sans date."""
+        insertion = mongo_access.commentaire_collection.insert_one({
+            "user_email": "ancien.commentaire@test.com",
+            "organism_id": str(ID_ORG_TEST),
+            "titre": "Ancien commentaire",
+            "rating": 4,
+            "contenu": "Écrit avant l'ajout de la date",
+        })
+        suivi_documents.suivre_document("commentaire", str(insertion.inserted_id))
+        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
+
+        response = client.get("/comments/", headers=headers)
+
+        assert response.status_code == 200, response.text
+        ancien = None
+        for commentaire in response.json():
+            if commentaire["titre"] == "Ancien commentaire" and commentaire["user_email"] == "ancien.commentaire@test.com":
+                ancien = commentaire
+        assert ancien is not None
+        assert ancien["created_at"] is None
 
 
 @pytest.mark.comments
