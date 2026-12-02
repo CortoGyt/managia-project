@@ -465,13 +465,15 @@ class OrganismeService(ServiceBase):
             logger.exception("Erreur lors de l'ajout de l'administrateur à l'organisme")
             raise HTTPException(status_code=500, detail="Erreur de base de données")
 
-    def retirer_admin_de_organisme(self, org_id: str, admin_user_id: str) -> dict:
+    def retirer_admin_de_organisme(self, org_id: str, admin_user_id: str, effacer_organisme_du_compte: bool = True) -> dict:
         """
         Retire un administrateur d'un organisme, avec protection du dernier administrateur.
 
         Args:
             org_id: ObjectId de l'organisme sous forme de chaîne
             admin_user_id: ObjectId de l'administrateur sous forme de chaîne
+            effacer_organisme_du_compte: True pour le bouton « Retirer » (le compte perd l'organisme) ;
+                False quand le compte reste dans l'organisme sous un autre rôle, ou va être supprimé
 
         Returns:
             dict: Organisme mis à jour
@@ -501,7 +503,8 @@ class OrganismeService(ServiceBase):
                     "il n'est plus lié à l'organisme ou c'en est le dernier"
                 )
             # Efface l'organisme du compte : l'administrateur perd ses droits et redevient non affecté
-            self.users_crud.detacher_de_organisme(admin_user_id, org_id)
+            if effacer_organisme_du_compte:
+                self.users_crud.detacher_de_organisme(admin_user_id, org_id)
             logger.info(f"Administrateur {admin_user_id} retiré de l'organisme {org_id}")
             return result
 

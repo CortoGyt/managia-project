@@ -607,6 +607,13 @@ class UserService(ServiceBase):
             logger.error(f"[UserService] Échec de l'envoi de l'email de réinitialisation à {email} : {e}")
             return False
 
+    def _est_dans_la_liste_des_admins(self, org_id, user_id: str) -> bool:
+        """Indique si l'utilisateur figure dans la liste des administrateurs (admin_ids) de cet organisme."""
+        org = self.organisme_service.obtenir_organisme(str(org_id)) if org_id else None
+        if org is None:
+            return False
+        return user_id in (org.get("admin_ids") or [])
+
     def creer_utilisateur_gere(self, current_user_email: str, user_data: UserCreate) -> UserDisplay:
         current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
         if not current_user_obj:
@@ -659,6 +666,9 @@ class UserService(ServiceBase):
             raise HTTPException(status_code=400, detail="L'utilisateur existe déjà")
 
         new_user = self.crud.creer_utilisateur(user_data)
+        # Un Admin rattaché à un organisme figure aussi dans la liste des administrateurs de cet organisme
+        if "Admin" in target_roles and organism_id_obj:
+            self.organisme_service.ajouter_admin_a_organisme(str(organism_id_obj), str(new_user["_id"]))
         # L'envoi du mail d'activation (si pertinent) est laissé à l'appelant via
         # envoyer_mail_activation, pour qu'un seul token soit généré pour le mail ET le
         # lien éventuellement renvoyé à l'admin (cf. endpoint /management/create).
@@ -680,19 +690,29 @@ class UserService(ServiceBase):
         new_roles = user_data.roles if user_data.roles is not None else target_user.get("roles", [])
         will_be_admin = "Admin" in new_roles or "SuperAdmin" in new_roles
 
+        org_id_cible = target_user.get("organism_id")
+        id_cible = str(target_user["_id"])
         try:
-            if was_admin and not will_be_admin:
-                # Retire de l'ancien organisme s'il était admin (lève ValueError si dernier admin)
+            if was_admin and not will_be_admin and self._est_dans_la_liste_des_admins(org_id_cible, id_cible):
+                # Retire de la liste des admins (lève ValueError si dernier admin) ; le compte garde son organisme
                 self.organisme_service.retirer_admin_de_organisme(
-                    str(target_user.get("organism_id")), str(target_user["_id"])
+                    str(org_id_cible), id_cible, effacer_organisme_du_compte=False
                 )
-                logger.info(f"Admin {target_user['_id']} retiré de l'organisme lors du changement de rôle")
+                logger.info(f"Admin {id_cible} retiré de la liste de l'organisme lors du changement de rôle")
         except ValueError as e:
             # Protection du dernier admin ou erreur de validation → renvoie 409 Conflict
             logger.warning(f"Échec de la synchronisation admin pendant la mise à jour de {user_email} : {e}")
             raise HTTPException(status_code=409, detail=f"Impossible de mettre à jour l'utilisateur : {e!s}")
 
-        return self.mettre_a_jour_utilisateur(user_email, user_data)
+        utilisateur = self.mettre_a_jour_utilisateur(user_email, user_data)
+
+        # Promotion au rôle Admin : entre dans la liste de son organisme, une fois le rôle enregistré
+        devient_admin = "Admin" in new_roles and "Admin" not in target_user.get("roles", [])
+        if devient_admin and org_id_cible:
+            self.organisme_service.ajouter_admin_a_organisme(str(org_id_cible), id_cible)
+            logger.info(f"Admin {id_cible} ajouté à la liste de l'organisme lors du changement de rôle")
+
+        return utilisateur
 
     def desactiver_utilisateur_gere(self, current_user_email: str, email: str) -> dict:
         current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
@@ -727,10 +747,14 @@ class UserService(ServiceBase):
             org = self.organisme_service.obtenir_organisme(str(org_id)) if org_id else None
             if org is None:
                 logger.warning(f"Admin {user_id} sans organisme existant ({org_id}) : suppression sans synchronisation")
+            elif user_id not in (org.get("admin_ids") or []):
+                logger.info(f"Admin {user_id} absent de la liste de l'organisme {org_id} : suppression sans synchronisation")
             else:
                 try:
                     # Lève ValueError si c'est le dernier admin (évite d'orpheliner l'organisme)
-                    self.organisme_service.retirer_admin_de_organisme(str(org_id), user_id)
+                    self.organisme_service.retirer_admin_de_organisme(
+                        str(org_id), user_id, effacer_organisme_du_compte=False
+                    )
                     logger.info(f"Admin {user_id} retiré de l'organisme {org_id} avant suppression")
                 except ValueError as e:
                     # Protection du dernier admin → renvoie 409 Conflict
