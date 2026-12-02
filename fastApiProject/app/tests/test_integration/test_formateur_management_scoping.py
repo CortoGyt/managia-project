@@ -73,8 +73,10 @@ class TestPerimetreDeGestionDuFormateur:
         )
         assert update_resp.status_code == 403, update_resp.text
 
-        deactivate_resp = client.post(
-            f"/users/management/set_inactive/{other_group_formé['email']}", headers=headers
+        deactivate_resp = client.put(
+            f"/users/management/update/{other_group_formé['email']}",
+            json={"is_active": False},
+            headers=headers,
         )
         assert deactivate_resp.status_code == 403, deactivate_resp.text
 

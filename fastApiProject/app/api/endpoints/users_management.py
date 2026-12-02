@@ -39,13 +39,6 @@ def serialiser_reponse_utilisateur(user):
     return user
 
 
-@router.get("/management/debug/count")
-async def compter_utilisateurs_pour_debogage(current_user: UserDisplay = Security(exiger_roles("SuperAdmin"))):
-    """Endpoint de débogage pour vérifier le nombre d'utilisateurs, réservé au SuperAdmin"""
-    all_users = user_service.obtenir_tous_les_utilisateurs()
-    return {"total_users": len(all_users), "message": "Consultez les logs pour un exemple de données utilisateur"}
-
-
 @router.get("/management/accessible")
 async def obtenir_utilisateurs_accessibles(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
     """Récupère les utilisateurs accessibles à l'utilisateur courant, avec des détails enrichis (organisme et groupes)."""
@@ -178,40 +171,6 @@ async def supprimer_utilisateur_gere_endpoint(
             actor_email=current_user.email,
             target=user_email,
             org_id=org_id,
-            result=AuditResult.FAILURE,
-            error_reason=str(e)
-        )
-        logger.warning(audit_msg)
-        raise
-
-
-@router.post("/management/set_inactive/{user_email}", response_model=dict)
-async def desactiver_utilisateur_gere_endpoint(
-    user_email: str,
-    current_user: UserDisplay = Security(obtenir_utilisateur_courant),
-):
-    # Organisme de la cible, lu avant l'action pour la trace d'audit
-    org_id = user_service.organisme_de_utilisateur(user_email)
-    try:
-        result = user_service.desactiver_utilisateur_gere(current_user.email, user_email)
-        audit_msg = construire_trace_audit(
-            action=AuditAction.USER_UPDATE,
-            actor_email=current_user.email,
-            target=user_email,
-            org_id=org_id,
-            details={"field_changed": "is_active", "new_value": False},
-            result=AuditResult.SUCCESS
-        )
-        logger.info(audit_msg)
-        return result
-    except Exception as e:
-        # VOLONTAIRE : capture large pour garantir l'entrée du journal d'audit avant la relance ; le type et le détail de l'exception restent inchangés via un raise nu
-        audit_msg = construire_trace_audit(
-            action=AuditAction.USER_UPDATE,
-            actor_email=current_user.email,
-            target=user_email,
-            org_id=org_id,
-            details={"field_changed": "is_active"},
             result=AuditResult.FAILURE,
             error_reason=str(e)
         )

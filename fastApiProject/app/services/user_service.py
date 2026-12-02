@@ -145,10 +145,6 @@ class UserService(ServiceBase):
 
     # --- Read operations ---
 
-    def obtenir_tous_les_utilisateurs(self) -> list[UserDisplay]:
-        users = self.crud.obtenir_tous_les_utilisateurs()
-        return self._formater_plusieurs(users)
-
     def obtenir_utilisateur_par_email(self, email: str) -> UserDisplay:
         user = self.crud.obtenir_utilisateur_par_email(email)
         return self._formater_utilisateur(user)
@@ -480,9 +476,6 @@ class UserService(ServiceBase):
             # Volontaire : l'utilisateur est déjà supprimé, on ne remonte pas d'erreur
             logger.exception(f"Impossible de retirer l'utilisateur {user_id} des groupes après suppression")
 
-    def desactiver_utilisateur(self, email: str):
-        self.crud.desactiver_utilisateur(email)
-
     # --- Managed operations (with permission checks) ---
 
     def _partage_un_groupe_avec(self, user_id_a: str | None, user_id_b: str | None) -> bool:
@@ -679,6 +672,13 @@ class UserService(ServiceBase):
         target_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+        # Sur son propre compte : ni désactivation ni changement de rôle (on pourrait se bloquer soi-même)
+        if target_user["_id"] == current_user_obj["_id"]:
+            if user_data.is_active is False:
+                raise HTTPException(status_code=400, detail="Vous ne pouvez pas désactiver votre propre compte")
+            roles_actuels = sorted(target_user.get("roles", []))
+            if user_data.roles is not None and sorted(user_data.roles) != roles_actuels:
+                raise HTTPException(status_code=400, detail="Vous ne pouvez pas modifier votre propre rôle")
         self._verifier_permission_gestion(current_user_obj, target_user, "update")
         self.verifier_hierarchie_roles(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
 
@@ -713,18 +713,6 @@ class UserService(ServiceBase):
             logger.info(f"Admin {id_cible} ajouté à la liste de l'organisme lors du changement de rôle")
 
         return utilisateur
-
-    def desactiver_utilisateur_gere(self, current_user_email: str, email: str) -> dict:
-        current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)
-        target_user = self._obtenir_utilisateur_ou_aucun(email)
-        if not target_user:
-            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-        if email == current_user_email:
-            raise HTTPException(status_code=400, detail="Vous ne pouvez pas désactiver votre propre compte")
-        self._verifier_permission_gestion(current_user_obj, target_user, "deactivate")
-        self.verifier_hierarchie_roles(current_user_obj.get("roles", []), target_user.get("roles", ["Formé"]))
-        self.desactiver_utilisateur(email)
-        return {"message": "Utilisateur défini comme inactif"}
 
     def supprimer_utilisateur_gere(self, current_user_email: str, user_email: str) -> dict:
         current_user_obj = self.crud.obtenir_utilisateur_par_email(current_user_email)

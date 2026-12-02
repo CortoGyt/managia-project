@@ -3,9 +3,8 @@
 Le registre est alimenté directement ; les réglages (taux, marge) sont remplacés par des valeurs fixes.
 """
 
-import asyncio
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 from app.crud.usage_crud import (
@@ -258,19 +257,6 @@ class TestPeriodes:
             )
             == []
         )
-
-    def test_mois_en_cours(self, mongo_access, crud):
-        semer(mongo_access, 1 * USD)
-        semer(
-            mongo_access,
-            8 * USD,
-            created_at=datetime.now(timezone.utc) - timedelta(days=70),
-        )
-
-        usage = asyncio.run(crud.obtenir_usage_du_mois_courant(f"eleve{DOMAINE}"))
-
-        assert usage["total_requests"] == 1
-        assert usage["total_cost"] == 1.0
 
     def test_tri_du_plus_recent_au_plus_ancien(self, mongo_access, crud):
         semer(

@@ -28,24 +28,6 @@ class TestEndpointsDesModeles:
             assert response.status_code == 200
             assert isinstance(response.json(), list)
 
-    def test_liste_complete_refusee_sans_droits_admin(self, client):
-        """La liste complète des modèles nécessite une authentification Admin/SuperAdmin."""
-        response = client.get("/models/")
-        assert response.status_code in [401, 403]
-
-    def test_superadmin_lit_la_liste_complete(self, client, tokens_de_connexion):
-        """Le SuperAdmin peut récupérer la liste complète des modèles."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        response = client.get("/models/", headers=headers)
-        assert response.status_code == 200
-        assert isinstance(response.json(), list)
-
-    def test_admin_lit_la_liste_complete(self, client, tokens_de_connexion):
-        """L'Admin peut récupérer la liste complète des modèles."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
-        response = client.get("/models/", headers=headers)
-        assert response.status_code == 200
-
     def test_creation_de_modele_reservee_au_superadmin(self, client, tokens_de_connexion):
         """Seul le SuperAdmin peut ajouter une nouvelle configuration de modèle."""
         payload = {

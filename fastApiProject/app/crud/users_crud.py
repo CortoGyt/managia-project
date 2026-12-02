@@ -196,9 +196,6 @@ class UserCRUD(BaseCRUD):
         search_email = update_data.get("email", normalized_old_email)
         return self.db.find_one({"email": search_email})
 
-    def desactiver_utilisateur(self, email: str):
-        self.db.update_one({"email": email.lower()}, {"$set": {"is_active": False}})
-
     def obtenir_utilisateur(self, user_id: str) -> dict:
         return self._serialiser(self._obtenir_par_id(user_id))
 

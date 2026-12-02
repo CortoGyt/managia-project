@@ -52,11 +52,6 @@ async def ajouter_modele(config: ModelConfigCreate, current_user=Security(exiger
     return {"message": "Modèle configuré avec succès", "id": inserted_id}
 
 
-@router.get("/")
-async def obtenir_tous_les_modeles(current_user=Security(exiger_roles("SuperAdmin", "Admin"))):
-    return await model_service.obtenir_tous_les_modeles()
-
-
 @router.get("/active")
 async def obtenir_tous_les_modeles_actifs(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
     allowed_model_ids = _ids_modeles_autorises_pour(current_user)

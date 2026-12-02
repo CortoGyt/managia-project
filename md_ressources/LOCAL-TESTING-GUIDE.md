@@ -81,7 +81,6 @@ curl http://localhost:8002/api/
 | `/documentation`    | documentation                      |
 | `/comments`         | comments                           |
 | `/reglages`         | reglages                           |
-| `/pdf`              | pdf_maker                          |
 | (aucun)             | admin                              |
 
 ---

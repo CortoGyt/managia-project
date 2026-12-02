@@ -1,7 +1,6 @@
 from app.api.dependencies import obtenir_utilisateur_courant
 from app.core.logger import get_logger
 from app.crud.usage_crud import UsageCRUD
-from app.models.usage_model import UserGlobalUsage
 from fastapi import APIRouter, Query, Security
 
 logger = get_logger(__name__)
@@ -11,16 +10,6 @@ usage_crud = UsageCRUD()
 
 # Mois demandé pour la consommation : AAAA-MM
 FORMAT_MOIS = r"^20\d{2}-(0[1-9]|1[0-2])$"
-
-@router.get("/my-current-month", response_model=UserGlobalUsage)
-async def obtenir_mon_usage_du_mois_courant(current_user = Security(obtenir_utilisateur_courant)):
-    """
-    Renvoie le résumé de consommation du mois calendaire en cours pour l'utilisateur authentifié.
-
-    Filtre les données de consommation pour n'inclure que les enregistrements créés
-    dans le mois calendaire en cours (du 1er au 1er), agrégés sur tous les types de médias.
-    """
-    return await usage_crud.obtenir_usage_du_mois_courant(current_user.email)
 
 @router.get("/hierarchy", response_model=dict)
 async def obtenir_usage_par_hierarchie(

@@ -1,5 +1,5 @@
 """
-Journal d'audit : l'organisme figure dans les traces de modification, désactivation, suppression et
+Journal d'audit : l'organisme figure dans les traces de modification (désactivation comprise), suppression et
 réinitialisation de mot de passe d'un utilisateur, ainsi que dans celles de connexion et de déconnexion
 (nécessite la base de test).
 
@@ -64,23 +64,6 @@ class TestOrganismeDansLesTraces:
         assert f"Organisme : {org['_id']}" in ligne
         assert "Résultat : SUCCESS" in ligne
         assert "fields_changed=is_active" in ligne
-
-    def test_la_desactivation_d_un_utilisateur_indique_son_organisme(
-        self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit
-    ):
-        org = db_organisme_factory(org_code="AUDORG2")
-        admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
-        cible = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=org["_id"])
-
-        reponse = client.post(
-            f"/users/management/set_inactive/{cible['email']}",
-            headers=_entetes(admin["email"]),
-        )
-        assert reponse.status_code == 200, reponse.text
-
-        ligne = _ligne(journal_audit, "USER_UPDATE", cible["email"])
-        assert f"Organisme : {org['_id']}" in ligne
-        assert "field_changed=is_active" in ligne
 
     def test_la_suppression_d_un_utilisateur_indique_son_organisme(
         self, client, fabrique_utilisateur_en_base, db_organisme_factory, journal_audit

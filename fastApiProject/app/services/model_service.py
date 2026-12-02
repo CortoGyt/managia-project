@@ -71,13 +71,6 @@ class ModelService(ServiceBase):
     async def creer_modele(self, config: dict) -> str:
         return self.crud.creer_config_modele(config)
 
-    async def obtenir_tous_les_modeles(self) -> list:
-        models = self.crud.lister_modeles()
-        result = []
-        for m in models:
-            result.append(self._transformer(m))
-        return result
-
     def obtenir_modeles_actifs(self, allowed_model_ids: list[str] | None = None) -> list:
         """
         Modèles actifs. Si allowed_model_ids est fourni, ne renvoie que les modèles dont
