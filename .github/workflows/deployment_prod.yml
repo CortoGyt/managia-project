@@ -45,6 +45,8 @@ jobs:
         env:
           EDEN_API_KEY_PROD: ${{ secrets.EDEN_API_KEY }}
           SECRET_KEY_PROD: ${{ secrets.SECRET_KEY_PROD }} # pragma: allowlist secret
+          SUPERADMIN_EMAIL_PROD: ${{ secrets.SUPERADMIN_EMAIL }}
+          SUPERADMIN_PASSWORD_PROD: ${{ secrets.SUPERADMIN_PASSWORD }} # pragma: allowlist secret
         run: |
           set -euo pipefail
 
@@ -77,6 +79,8 @@ jobs:
           {
             printf 'EDEN_API_KEY=%s\n' "$EDEN_API_KEY_PROD"
             printf 'SECRET_KEY=%s\n' "$SECRET_KEY_PROD"
+            printf 'SUPERADMIN_EMAIL=%s\n' "$SUPERADMIN_EMAIL_PROD"
+            printf 'SUPERADMIN_PASSWORD=%s\n' "$SUPERADMIN_PASSWORD_PROD"
           } | ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.EC2_HOST }} \
             "cd ~/managia-project && \
              cp fastApiProject/.env fastApiProject/.env.bak && \
