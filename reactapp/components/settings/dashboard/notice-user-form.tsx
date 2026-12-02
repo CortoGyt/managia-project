@@ -65,7 +65,7 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
 
   return (
     <FormProvider {...methods}>
-      <Card className={'border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400'}>
+      <Card className={'border font-semibold shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400'}>
         <CardHeader>
           <CardTitle className={'text-2xl'}>Laissez un commentaire</CardTitle>
           <CardDescription>
@@ -118,11 +118,11 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
 
                 />
               </FormControl>
-              <FormMessage className={'dark:bg-[#111827] dark:text-white'}/>
+              <FormMessage />
             </FormItem>
 
-            <CardFooter className="flex mt-4 p-2 dark:bg-[#111827] dark:text-white ">
-              <Button className={'w-full h-full dark:bg-[#111827] dark:text-white'} type="submit" disabled={isSubmitting}>Envoyer</Button>
+            <CardFooter className="flex mt-4 p-2">
+              <Button className={'w-full h-full'} type="submit" disabled={isSubmitting}>Envoyer</Button>
             </CardFooter>
           </form>
         </CardContent>
