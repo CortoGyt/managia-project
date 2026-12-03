@@ -2,6 +2,7 @@
 import MobileSidebar from "@/components/navbar/mobile-sidebar";
 import LogoutButton from "@/components/logout/logoutButton";
 import {ModeToggle} from "@/components/darkmode/ModeToggle";
+import { ClocheSauvegarde } from "@/components/navbar/cloche-sauvegarde";
 
 
 const Navbar = () => {
@@ -11,6 +12,9 @@ const Navbar = () => {
                 <MobileSidebar />
             </div>
             <div className="flex p-2">
+                <div className="flex items-center pr-2">
+                    <ClocheSauvegarde />
+                </div>
                 <div className="flex items-center ">
                     <LogoutButton />
                 </div>

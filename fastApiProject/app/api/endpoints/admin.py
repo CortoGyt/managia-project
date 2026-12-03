@@ -128,3 +128,20 @@ async def basculer_modele(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=e.message or "Échec de la mise à jour de la configuration du modèle"
         )
+
+
+@router.get("/sauvegarde", response_model=dict)
+async def obtenir_etat_sauvegarde(
+    current_user: UserDisplay = Depends(exiger_roles("SuperAdmin")),
+    admin_service: AdminService = Depends(obtenir_service_admin)
+):
+    """
+    État de la sauvegarde quotidienne de MongoDB, écrit par mongo-backup.sh.
+
+    Réservé au SuperAdmin. Sert à l'alerte de l'accueil.
+
+    Renvoie : surveillee (True en production seulement), en_alerte, derniere_reussite (ISO ou None),
+    age_heures, dernier_echec (ISO ou None), taille_octets, historique (90 lignes au plus,
+    de la plus récente à la plus ancienne : date, resultat, taille_octets).
+    """
+    return admin_service.obtenir_etat_sauvegarde()

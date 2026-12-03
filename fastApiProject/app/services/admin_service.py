@@ -7,14 +7,21 @@ Coordonne :
 - La gestion des erreurs et la journalisation
 """
 
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from app.core.config import settings
 from app.core.exceptions import ValidationException
 from app.core.logger import get_logger
 from app.services.base import ServiceBase
 from app.services.models_config_service import ModelsConfigService
 
 logger = get_logger(__name__)
+
+# La sauvegarde tourne chaque nuit à 2 h (UTC) : 26 h laissent deux heures de marge.
+SEUIL_ALERTE_SAUVEGARDE = timedelta(hours=26)
+# Le script de sauvegarde garde 90 jours d'historique : une ligne par nuit.
+LIGNES_HISTORIQUE_SAUVEGARDE = 90
 
 
 class AdminService(ServiceBase):
@@ -100,3 +107,64 @@ class AdminService(ServiceBase):
 
         logger.info(f"Modèle basculé avec succès : {model_id} -> {is_active}")
         return result
+
+    def obtenir_etat_sauvegarde(self, maintenant: datetime | None = None) -> dict[str, Any]:
+        """Lit l'état écrit par mongo-backup.sh (etat_systeme_db, document « sauvegarde »).
+
+        Hors production, la sauvegarde ne tourne pas : surveillee vaut False et il n'y a jamais d'alerte.
+        En production, en_alerte vaut True si aucune réussite n'est enregistrée ou si la dernière
+        date de plus de SEUIL_ALERTE_SAUVEGARDE.
+        """
+        maintenant = maintenant or datetime.now(timezone.utc)
+        document = self.db["etat_systeme_db"].find_one({"_id": "sauvegarde"}) or {}
+
+        derniere_reussite = self._en_utc(document.get("derniere_reussite"))
+        dernier_echec = self._en_utc(document.get("dernier_echec"))
+        surveillee = settings.APP_ENV == "prod"
+
+        age_heures = None
+        if derniere_reussite is not None:
+            age_heures = round((maintenant - derniere_reussite).total_seconds() / 3600, 1)
+
+        en_alerte = surveillee and (
+            derniere_reussite is None or maintenant - derniere_reussite > SEUIL_ALERTE_SAUVEGARDE
+        )
+        if en_alerte:
+            logger.warning(f"Sauvegarde MongoDB en retard : dernière réussite = {derniere_reussite}")
+
+        return {
+            "surveillee": surveillee,
+            "en_alerte": en_alerte,
+            "derniere_reussite": derniere_reussite.isoformat() if derniere_reussite else None,
+            "age_heures": age_heures,
+            "dernier_echec": dernier_echec.isoformat() if dernier_echec else None,
+            "taille_octets": document.get("taille_octets"),
+            "historique": self._historique_sauvegardes(),
+        }
+
+    def _historique_sauvegardes(self) -> list[dict[str, Any]]:
+        """Lignes écrites par mongo-backup.sh, de la plus récente à la plus ancienne."""
+        lignes = (
+            self.db["historique_sauvegardes_db"]
+            .find({}, {"_id": 0, "date": 1, "resultat": 1, "taille_octets": 1})
+            .sort("date", -1)
+            .limit(LIGNES_HISTORIQUE_SAUVEGARDE)
+        )
+        historique = []
+        for ligne in lignes:
+            date = self._en_utc(ligne.get("date"))
+            historique.append({
+                "date": date.isoformat() if date else None,
+                "resultat": ligne.get("resultat"),
+                "taille_octets": ligne.get("taille_octets"),
+            })
+        return historique
+
+    @staticmethod
+    def _en_utc(valeur: Any) -> datetime | None:
+        """Date lue en base, ramenée en UTC (une date sans fuseau est considérée comme UTC)."""
+        if not isinstance(valeur, datetime):
+            return None
+        if valeur.tzinfo is None:
+            return valeur.replace(tzinfo=timezone.utc)
+        return valeur.astimezone(timezone.utc)
