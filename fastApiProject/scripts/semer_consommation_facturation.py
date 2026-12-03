@@ -21,6 +21,7 @@ PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from app.core.config import settings
 from app.crud.consommation_crud import ConsommationCRUD
 from app.models.consommation_model import (
     LigneConsommation,
@@ -76,8 +77,6 @@ def supprimer(registre: ConsommationCRUD) -> None:
 
 
 def main() -> None:
-    from app.core.config import settings
-
     if settings.APP_ENV == "prod":
         sys.exit("Refus : ce script sème des données fictives et ne doit jamais tourner avec APP_ENV=prod.")
 
