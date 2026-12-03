@@ -30,8 +30,8 @@ export interface Emptyprops {
 export interface DocumentationLink {
   title: string; // Titre du lien de documentation
   url: string; // URL du lien de documentation
-  avatar: string; // Avatar ou icône associé au lien de documentation
   description: string; // Description du lien de documentation
+  categorie: string; // Catégorie (sert à générer les boutons de filtre)
 }
 
 // Interface pour les propriétés du composant CodeBlock

@@ -1,135 +1,140 @@
 [
     {
-        "title": "OpenAI API",
-        "url": "https://beta.openai.com/docs/",
-        "avatar": "O",
-        "description": "Documentation pour l'API d'OpenAI, y compris GPT-3 et DALL-E.",
-        "categorie": "technique"
+        "title": "FastAPI",
+        "url": "https://fastapi.tiangolo.com",
+        "description": "Le framework de l'API : routes, dépendances, validation, OpenAPI.",
+        "categorie": "Back-end"
     },
     {
-        "title": "Python Documentation",
-        "url": "https://docs.python.org/3/",
-        "avatar": "P",
-        "description": "Documentation officielle de Python.",
-        "categorie": "technique"
+        "title": "Pydantic v2",
+        "url": "https://docs.pydantic.dev",
+        "description": "Modèles et validation des données échangées avec l'API.",
+        "categorie": "Back-end"
     },
     {
-        "title": "React Documentation",
-        "url": "https://reactjs.org/docs/getting-started.html",
-        "avatar": "R",
-        "description": "Guide complet pour React, création d'interfaces utilisateur.",
-        "categorie": "technique"
+        "title": "PyMongo",
+        "url": "https://www.mongodb.com/docs/languages/python/pymongo-driver/current/",
+        "description": "Le driver Python qui fait toutes les requêtes MongoDB de l'API.",
+        "categorie": "Back-end"
     },
     {
-        "title": "MDN Web Docs (JavaScript)",
-        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
-        "avatar": "M",
-        "description": "Documentation JavaScript approfondie pour les développeurs.",
-        "categorie": "technique"
+        "title": "SlowAPI",
+        "url": "https://slowapi.readthedocs.io",
+        "description": "La limitation du nombre de requêtes (rate limiting) sur les routes.",
+        "categorie": "Back-end"
     },
     {
-        "title": "Tailwind CSS Documentation",
-        "url": "https://tailwindcss.com/docs",
-        "avatar": "T",
-        "description": "Tailwind CSS, un framework CSS axé sur les utilitaires.",
-        "categorie": "technique"
+        "title": "WeasyPrint",
+        "url": "https://doc.courtbouillon.org/weasyprint",
+        "description": "La génération des factures PDF à partir de HTML.",
+        "categorie": "Back-end"
     },
     {
-        "title": "Git-it (deskstop app)",
-        "url": "https://github.com/jlord/git-it-electron",
-        "avatar": "G",
-        "description": "Application pour découvrir Git (tutoriel).",
-        "categorie": "technique"
+        "title": "Next.js",
+        "url": "https://nextjs.org/docs",
+        "description": "Le framework du front : App Router, pages, layouts.",
+        "categorie": "Front-end"
     },
     {
-        "title": "GitHub Docs",
-        "url": "https://docs.github.com/fr",
-        "avatar": "G",
-        "description": "Guides complets et articles d'aide pour la plateforme GitHub.",
-        "categorie": "technique"
+        "title": "React",
+        "url": "https://react.dev",
+        "description": "Composants et hooks.",
+        "categorie": "Front-end"
     },
     {
-        "title": "MDN Web Docs (HTTP)",
-        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP",
-        "avatar": "M",
-        "description": "Le protocole HTTP sur MDN Web Docs.",
-        "categorie": "technique"
+        "title": "TypeScript",
+        "url": "https://www.typescriptlang.org/docs/",
+        "description": "Le typage du code front.",
+        "categorie": "Front-end"
     },
     {
-        "title": "GraphQL Documentation",
-        "url": "https://graphql.org/learn/",
-        "avatar": "G",
-        "description": "GraphQL, un langage de requête pour votre API.",
-        "categorie": "technique"
+        "title": "Tailwind CSS v3",
+        "url": "https://v3.tailwindcss.com/docs",
+        "description": "Les classes CSS utilitaires (documentation de la v3, la version installée).",
+        "categorie": "Front-end"
     },
     {
-        "title": "Node.js Documentation",
-        "url": "https://nodejs.org/en/docs/",
-        "avatar": "N",
-        "description": "Node.js pour l'exécution JavaScript.",
-        "categorie": "technique"
+        "title": "Radix UI",
+        "url": "https://www.radix-ui.com/primitives/docs",
+        "description": "Les composants accessibles (dialogues, menus, onglets…).",
+        "categorie": "Front-end"
     },
     {
-        "title": "Express.js Documentation",
-        "url": "https://expressjs.com/en/starter/installing.html",
-        "avatar": "E",
-        "description": "Guides pour Express.js, application Web pour Node.js.",
-        "categorie": "technique"
+        "title": "Zod",
+        "url": "https://zod.dev",
+        "description": "La validation des formulaires côté front.",
+        "categorie": "Front-end"
     },
     {
-        "title": "PostgreSQL Documentation",
-        "url": "https://www.postgresql.org/docs/",
-        "avatar": "P",
-        "description": "PostgreSQL, base de données relationnelle open source.",
-        "categorie": "technique"
+        "title": "React Query v3",
+        "url": "https://tanstack.com/query/v3",
+        "description": "Le chargement et le cache des données de l'API (documentation de la v3, la version installée).",
+        "categorie": "Front-end"
     },
     {
-        "title": "MongoDB Documentation",
-        "url": "https://docs.mongodb.com/",
-        "avatar": "M",
-        "description": "MongoDB pour la base de données NoSQL.",
-        "categorie": "technique"
+        "title": "pdfmake",
+        "url": "https://pdfmake.github.io/docs/",
+        "description": "Les exports PDF générés dans le navigateur.",
+        "categorie": "Front-end"
     },
     {
-        "title": "FreeCodeCamp",
-        "url": "https://www.freecodecamp.org/",
-        "avatar": "F",
-        "description": "Plateforme interactive pour le code et le développement Web.",
-        "categorie": "technique"
+        "title": "MongoDB : réplication",
+        "url": "https://www.mongodb.com/docs/manual/replication/",
+        "description": "Le fonctionnement du replica set utilisé par l'app.",
+        "categorie": "Base de données"
     },
     {
-        "title": "Codecademy",
-        "url": "https://www.codecademy.com/",
-        "avatar": "C",
-        "description": "Cours gratuits dans 12 langages de programmation différents.",
-        "categorie": "technique"
+        "title": "Redis",
+        "url": "https://redis.io/docs/latest/",
+        "description": "Le stockage en mémoire utilisé par l'app.",
+        "categorie": "Base de données"
     },
     {
-        "title": "Khan Academy (Computing)",
-        "url": "https://www.khanacademy.org/computing",
-        "avatar": "K",
-        "description": "Cours pédagogiques en programmation informatique.",
-        "categorie": "technique"
+        "title": "Docker Compose",
+        "url": "https://docs.docker.com/compose/",
+        "description": "L'orchestration des conteneurs (API, front, Mongo, Redis, nginx).",
+        "categorie": "Infrastructure et déploiement"
     },
     {
-        "title": "Machine Learning (Google)",
-        "url": "https://developers.google.com/machine-learning/crash-course",
-        "avatar": "M",
-        "description": "Une introduction au Machine Learning (par Google).",
-        "categorie": "technique"
+        "title": "nginx",
+        "url": "https://nginx.org/en/docs/",
+        "description": "Le reverse proxy devant l'API et le front.",
+        "categorie": "Infrastructure et déploiement"
     },
     {
-        "title": "Deep Learning Specialization (advanced course)",
-        "url": "https://www.math.u-bordeaux.fr/~jbigot/Site/Enseignement_files/Intro_DeepLearning.pdf",
-        "avatar": "D",
-        "description": "Cours de deep learning (par l'IMB).",
-        "categorie": "technique"
+        "title": "GitHub Actions",
+        "url": "https://docs.github.com/fr/actions",
+        "description": "La CI/CD : tests, build, déploiement.",
+        "categorie": "Infrastructure et déploiement"
     },
     {
-        "title": "Apprendre à guider les ia",
-        "url": "https://www.amazon.fr/Apprendre-guider-IA-ma%C3%AEtriser-engineering/dp/229040537X/ref=sr_1_2?__mk_fr_FR=%C3%85M%C3%85%C5%BD%C3%95%C3%91&crid=1KACYFK6F40YM&dib=eyJ2IjoiMSJ9.S7rF0AC0sTu9Pvtiguiwi5PJSWQ-ydZFjnWmth4Bvw1dey96feJG9vcSq3mzBZUArEwTqM491RKnI8ZQ7QbdNQKq0TW4WLFIA3DIhDNVaV4.9iy_I2uNX_cfK8LmG7kKbEsgPbVQyTKyopG1KvEoZz4&dib_tag=se&keywords=cyril+de+sousa&qid=1729001968&sprefix=cyril+de+sousa%2Caps%2C93&sr=8-2",
-        "avatar": "C",
-        "description": "Livre de Cyril de Sousa sur l'IA.",
-        "categorie": "livres"
+        "title": "Amazon EC2",
+        "url": "https://docs.aws.amazon.com/ec2/",
+        "description": "Le serveur de production.",
+        "categorie": "Infrastructure et déploiement"
+    },
+    {
+        "title": "EdenAI v2",
+        "url": "https://docs.edenai.co/v2",
+        "description": "La version de l'API actuellement appelée par l'app.",
+        "categorie": "IA"
+    },
+    {
+        "title": "EdenAI v3",
+        "url": "https://docs.edenai.co/v3/get-started/introduction",
+        "description": "La nouvelle version, vers laquelle il faudra migrer.",
+        "categorie": "IA"
+    },
+    {
+        "title": "pytest",
+        "url": "https://docs.pytest.org",
+        "description": "Les tests du back.",
+        "categorie": "Qualité et tests"
+    },
+    {
+        "title": "Ruff",
+        "url": "https://docs.astral.sh/ruff/",
+        "description": "Le linter et formateur Python, aussi lancé dans pre-commit.",
+        "categorie": "Qualité et tests"
     }
 ]
