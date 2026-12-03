@@ -101,6 +101,7 @@ Le workflow `deployment_prod.yml` redéploie alors les conteneurs sur le serveur
 
 | Besoin | Document |
 |---|---|
+| Reprendre le projet : quoi lire, quoi créer, décisions déjà prises | [REMISE.md](./md_ressources/REMISE.md) |
 | Première installation, du clone à la première connexion | [GETTING-STARTED.md](./GETTING-STARTED.md) |
 | Lancer et tester en local, variables d'environnement | [LOCAL-TESTING-GUIDE.md](./md_ressources/LOCAL-TESTING-GUIDE.md) |
 | Exploitation : vérifications, sauvegardes, dépannage | [MAINTENANCE-PROCEDURES.md](./md_ressources/MAINTENANCE-PROCEDURES.md) |
