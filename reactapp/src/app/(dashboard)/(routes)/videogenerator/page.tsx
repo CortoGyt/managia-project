@@ -267,7 +267,7 @@ const VideoGeneratorPage = () => {
                                     <FormItem className={"col-span-12 lg:col-span-7"}>
                                         <FormControl className={"m-0 p-0"}>
                                             <Input
-                                                className="text-sm text-black p-2 border-0 bg-gray-300 dark:bg-gray-300 font-semibold rounded-lg w-full focus-visible:ring-0 focus-visible:ring-offset-0"
+                                                className="text-sm text-black dark:text-black placeholder:text-gray-600 dark:placeholder:text-gray-600 p-2 border-0 bg-gray-300 dark:bg-gray-300 font-semibold rounded-lg w-full focus-visible:ring-0 focus-visible:ring-offset-0"
                                                 disabled={isLoading}
                                                 placeholder={"Décrivez votre vidéo..."}
                                                 {...field}

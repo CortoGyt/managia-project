@@ -199,7 +199,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
               <FormItem>
                 <FormControl className="m-0 p-0 text-black font-bold">
                   <Input
-                    className="border-0 bg-white text-black outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full p-3 rounded"
+                    className="border-0 bg-white text-black dark:text-black placeholder:text-gray-600 dark:placeholder:text-gray-600 outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full p-3 rounded"
                     disabled={isLoading}
                     placeholder="Posez votre question aux deux modèles IA..."
                     {...field}

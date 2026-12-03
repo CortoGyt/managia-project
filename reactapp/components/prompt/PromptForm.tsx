@@ -144,7 +144,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
               <FormItem>
                 <FormControl className="m-0 p-0 text-black font-bold">
                   <Input
-                    className="border-0 bg-transparent outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full"
+                    className="border-0 bg-transparent text-black dark:text-black placeholder:text-gray-600 dark:placeholder:text-gray-600 outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full"
                     disabled={isLoading}
                     placeholder="ex : je voudrais connaître la circonférence du soleil ?"
                     {...field}
