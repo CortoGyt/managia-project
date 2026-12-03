@@ -195,6 +195,12 @@ class EdenAIClient:
             logger.debug(f"Résultat de la génération d'image : image_url={img_url}, cost={extracted_cost}")
             return {"image_url": img_url, "cost": extracted_cost, "cost_found": cost_found}
 
+        # --- LOGIQUE VIDÉO ---
+        # La soumission est asynchrone : EdenAI renvoie l'identifiant du travail (public_id),
+        # que VideoService lit au premier niveau pour réserver le coût et lancer le suivi.
+        if "video" in class_name:
+            return {"public_id": data.get("public_id"), "cost": extracted_cost, "cost_found": cost_found}
+
         # Renvoi de repli
         return {"data": data, "cost": extracted_cost, "cost_found": cost_found}
 
