@@ -49,7 +49,8 @@ class TestAuditDesGroupes:
         assert reponse.status_code == 200, reponse.text
 
         assert "[AUDIT] GROUP_DELETE" in journal_audit.text
-        assert f"Cible : {groupe['_id']}" in journal_audit.text
+        assert f"Cible : {groupe['name']} ({groupe['_id']})" in journal_audit.text
+        assert f"Organisme : {org_id_str}" in journal_audit.text
 
     def test_l_ajout_et_le_retrait_d_un_membre_sont_traces(
         self, client_authentifie, fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str, journal_audit

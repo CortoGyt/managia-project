@@ -1,5 +1,5 @@
 from app.api.dependencies import exiger_roles
-from app.core.audit import AuditAction, tracer_audit
+from app.core.audit import AuditAction, cible_avec_nom, tracer_audit
 from app.core.logger import get_logger
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.services.group_service import GroupService
@@ -97,12 +97,14 @@ async def supprimer_groupe(
     current_user=Security(exiger_roles("SuperAdmin", "Admin"))
 ):
     """Supprime un groupe par son ID"""
+    nom, org_id = group_service.resume_pour_audit(group_id)
+    cible = cible_avec_nom(nom, group_id)
     try:
         resultat = group_service.supprimer_groupe(group_id, current_user=current_user)
     except Exception as e:
-        _tracer(AuditAction.GROUP_DELETE, current_user, group_id, erreur=e)
+        _tracer(AuditAction.GROUP_DELETE, current_user, cible, org_id, erreur=e)
         raise
-    _tracer(AuditAction.GROUP_DELETE, current_user, group_id)
+    _tracer(AuditAction.GROUP_DELETE, current_user, cible, org_id)
     return resultat
 
 

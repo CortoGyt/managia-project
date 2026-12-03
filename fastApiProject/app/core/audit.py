@@ -23,6 +23,7 @@ Motif : [AUDIT] {ACTION} | Acteur : {actor} | Cible : {target} | Organisme : {or
 Sécurité : ne jamais journaliser les mots de passe, jetons ou contenus sensibles.
 """
 
+from datetime import datetime
 from enum import Enum
 from typing import Any
 
@@ -56,6 +57,21 @@ class AuditAction(str, Enum):
     GROUP_DELETE = "GROUP_DELETE"
     GROUP_MEMBER_ADD = "GROUP_MEMBER_ADD"
     GROUP_MEMBER_REMOVE = "GROUP_MEMBER_REMOVE"
+
+    # SESSIONS
+    SESSION_CREATE = "SESSION_CREATE"
+    SESSION_UPDATE = "SESSION_UPDATE"
+    SESSION_DELETE = "SESSION_DELETE"
+    SESSION_COMPLETE = "SESSION_COMPLETE"
+
+    # TEMPLATES DE SESSION
+    SESSION_TEMPLATE_CREATE = "SESSION_TEMPLATE_CREATE"
+    SESSION_TEMPLATE_UPDATE = "SESSION_TEMPLATE_UPDATE"
+    SESSION_TEMPLATE_DELETE = "SESSION_TEMPLATE_DELETE"
+    SESSION_TEMPLATE_CLONE = "SESSION_TEMPLATE_CLONE"
+
+    # COMMENTAIRES
+    COMMENT_DELETE = "COMMENT_DELETE"
 
     # IMPORT CSV
     CSV_IMPORT_PROCESS = "CSV_IMPORT_PROCESS"
@@ -187,3 +203,39 @@ def tracer_audit(
         journal.warning(message)
     else:
         journal.info(message)
+
+
+def cible_avec_nom(nom: str | None, identifiant: str) -> str:
+    """Cible lisible d'une trace : « nom (identifiant) », ou l'identifiant seul si le nom est inconnu."""
+    if nom:
+        return f"{nom} ({identifiant})"
+    return identifiant
+
+
+def details_de_modification(donnees, champs_avec_valeur: set[str]) -> dict[str, Any]:
+    """
+    Détails d'une trace de modification.
+
+    Donne les noms de tous les champs modifiés, et la valeur des seuls champs courts et sans donnée
+    personnelle (dates, statut, durée...). Les textes libres (description...) ne sont jamais recopiés
+    dans les journaux, conservés 6 mois.
+
+    Args:
+        donnees: modèle Pydantic de la requête de modification
+        champs_avec_valeur: champs dont la nouvelle valeur peut figurer dans la trace
+    """
+    modifies = donnees.model_dump(exclude_unset=True)
+    details: dict[str, Any] = {"fields_changed": ",".join(modifies)}
+    for champ, valeur in modifies.items():
+        if champ not in champs_avec_valeur:
+            continue
+        if isinstance(valeur, datetime):
+            details[champ] = valeur.isoformat()
+        elif isinstance(valeur, list):
+            elements = []
+            for element in valeur:
+                elements.append(str(element))
+            details[champ] = ",".join(elements)
+        else:
+            details[champ] = valeur
+    return details

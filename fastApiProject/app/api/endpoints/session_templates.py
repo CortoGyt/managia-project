@@ -1,4 +1,11 @@
 from app.api.dependencies import exiger_roles
+from app.core.audit import (
+    AuditAction,
+    cible_avec_nom,
+    details_de_modification,
+    tracer_audit,
+)
+from app.core.logger import get_logger
 from app.models.session_model import SessionDisplay
 from app.models.session_template_model import (
     CloneSessionTemplateRequest,
@@ -11,6 +18,19 @@ from fastapi import APIRouter, Security
 
 router = APIRouter()
 template_service = SessionTemplateService()
+
+
+logger = get_logger(__name__)
+
+
+def _tracer(action, current_user, cible, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    """
+    tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
 
 
 @router.post("/create", response_model=SessionTemplateDisplay, status_code=201)
@@ -43,7 +63,19 @@ async def creer_template(
     Returns:
         SessionTemplateDisplay avec l'ID du template créé
     """
-    return template_service.creer_template(template_data, current_user)
+    try:
+        template = template_service.creer_template(template_data, current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_TEMPLATE_CREATE, current_user, template_data.name, template_data.organization_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.SESSION_TEMPLATE_CREATE,
+        current_user,
+        cible_avec_nom(template.name, template.id),
+        template.organization_id,
+        details={"template_type": template.template_type.value},
+    )
+    return template
 
 
 @router.get("/", response_model=list[SessionTemplateDisplay])
@@ -126,7 +158,20 @@ async def mettre_a_jour_template(
         HTTPException 404: template introuvable
         HTTPException 403: non autorisé à mettre à jour ce template
     """
-    return template_service.mettre_a_jour_template(template_id, template_data, current_user)
+    details = details_de_modification(template_data, {"default_duration", "model_allocation"})
+    try:
+        template = template_service.mettre_a_jour_template(template_id, template_data, current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_TEMPLATE_UPDATE, current_user, template_id, details=details, erreur=e)
+        raise
+    _tracer(
+        AuditAction.SESSION_TEMPLATE_UPDATE,
+        current_user,
+        cible_avec_nom(template.name, template_id),
+        template.organization_id,
+        details=details,
+    )
+    return template
 
 
 @router.delete("/{template_id}")
@@ -151,7 +196,15 @@ async def supprimer_template(
         HTTPException 404: template introuvable
         HTTPException 403: non autorisé à supprimer ce template
     """
-    return template_service.supprimer_template(template_id, current_user)
+    nom, org_id = template_service.resume_pour_audit(template_id)
+    cible = cible_avec_nom(nom, template_id)
+    try:
+        resultat = template_service.supprimer_template(template_id, current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_TEMPLATE_DELETE, current_user, cible, org_id, erreur=e)
+        raise
+    _tracer(AuditAction.SESSION_TEMPLATE_DELETE, current_user, cible, org_id)
+    return resultat
 
 
 @router.post("/{template_id}/clone", response_model=SessionDisplay, status_code=201)
@@ -197,4 +250,16 @@ async def cloner_template_vers_session(
         HTTPException 403: non autorisé à accéder à ce template
         HTTPException 400: requête de clonage invalide (groupe/formateur invalide, etc.)
     """
-    return template_service.cloner_template_dans_session(template_id, clone_request, current_user)
+    try:
+        session = template_service.cloner_template_dans_session(template_id, clone_request, current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_TEMPLATE_CLONE, current_user, template_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.SESSION_TEMPLATE_CLONE,
+        current_user,
+        template_id,
+        session.organization_id,
+        details={"session_id": session.id, "session_name": session.session_name, "group_id": session.group_id},
+    )
+    return session

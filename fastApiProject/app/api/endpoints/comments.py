@@ -1,12 +1,15 @@
 from datetime import datetime, timezone
 
 from app.api.dependencies import exiger_roles
+from app.core.audit import AuditAction, cible_avec_nom, tracer_audit
+from app.core.logger import get_logger
 from app.crud.comments_crud import CommentaireCRUD
 from app.models.comments_model import CommentModel, CommentModelDisplay
 from fastapi import APIRouter, Form, HTTPException, Security
 
 router = APIRouter()
 crud = CommentaireCRUD()
+logger = get_logger(__name__)
 
 @router.post("/", response_model=CommentModelDisplay, status_code=201)
 async def creer_commentaire(
@@ -52,4 +55,16 @@ async def lire_commentaire(comments_id: str, current_user=Security(exiger_roles(
 
 @router.delete("/{comments_id}", response_model=CommentModelDisplay)
 async def supprimer_commentaire_endpoint(comments_id: str, current_user=Security(exiger_roles("SuperAdmin"))):
-    return crud.supprimer_commentaire(comments_id)
+    try:
+        commentaire = crud.supprimer_commentaire(comments_id)
+    except Exception as e:
+        tracer_audit(logger, AuditAction.COMMENT_DELETE, current_user.email, comments_id, erreur=e)
+        raise
+    tracer_audit(
+        logger,
+        AuditAction.COMMENT_DELETE,
+        current_user.email,
+        cible_avec_nom(commentaire.titre, comments_id),
+        commentaire.organism_id,
+    )
+    return commentaire

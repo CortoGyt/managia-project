@@ -284,6 +284,16 @@ class SessionTemplateService:
         logger.info(f"Template mis à jour : {template_id}")
         return SessionTemplateDisplay(**updated)
 
+    def resume_pour_audit(self, template_id: str) -> tuple[str | None, str | None]:
+        """Nom et organisme d'un template, pour la trace d'audit d'une suppression (sans contrôle de droits)."""
+        try:
+            template = self.crud.obtenir_template(template_id)
+        except HTTPException:
+            return None, None
+        if not template:
+            return None, None
+        return template.get("name"), template.get("organization_id")
+
     def supprimer_template(self, template_id: str, current_user) -> dict:
         """
         Supprimer un template.

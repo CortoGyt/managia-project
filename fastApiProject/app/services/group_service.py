@@ -436,6 +436,18 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
                 detail=f"Suppression impossible : ce groupe est utilisé par {nombre} session(s). Supprimez-les d'abord.",
             )
 
+    def resume_pour_audit(self, group_id: str) -> tuple[str | None, str | None]:
+        """Nom et organisme d'un groupe, pour la trace d'audit d'une suppression (sans contrôle de droits)."""
+        try:
+            obj_id = ObjectId(group_id)
+        except (InvalidId, TypeError):
+            return None, None
+        groupe = self.groups_col.find_one({"_id": obj_id}, {"name": 1, "organism_id": 1})
+        if not groupe:
+            return None, None
+        org_id = groupe.get("organism_id")
+        return groupe.get("name"), str(org_id) if org_id else None
+
     def supprimer_groupe(self, group_id: str, current_user: UserDisplay | None = None) -> dict:
         """
         Supprime un groupe par son ID.

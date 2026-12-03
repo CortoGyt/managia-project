@@ -537,6 +537,17 @@ class SessionService(ServiceBase):
                 return _executer_mise_a_jour_session()
             raise
 
+    def resume_pour_audit(self, session_id: str) -> tuple[str | None, str | None]:
+        """Nom et organisme d'une session, pour la trace d'audit d'une suppression (sans contrôle de droits)."""
+        try:
+            obj_id = self._analyser_id(session_id, "session_id")
+        except HTTPException:
+            return None, None
+        session = self.sessions_col.find_one({"_id": obj_id}, {"session_name": 1, "organization_id": 1})
+        if not session:
+            return None, None
+        return session.get("session_name"), session.get("organization_id")
+
     def supprimer_session(self, session_id: str, current_user=None) -> dict:
         """
         Supprime une session par son ID.

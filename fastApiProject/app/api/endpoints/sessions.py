@@ -3,6 +3,12 @@ from typing import Any
 
 from app.api.dependencies import exiger_roles, obtenir_utilisateur_courant
 from app.connector.connectorBDD import MongoAccess
+from app.core.audit import (
+    AuditAction,
+    cible_avec_nom,
+    details_de_modification,
+    tracer_audit,
+)
 from app.core.logger import get_logger
 from app.models.session_model import SessionCreate, SessionDisplay, SessionUpdate
 from app.services.model_rights_resolver import resoudre_droits_modeles
@@ -52,6 +58,16 @@ router = APIRouter()
 session_service = SessionService()
 
 
+def _tracer(action, current_user, cible, org_id=None, details=None, erreur=None):
+    """
+    Écrit une ligne d'audit : SUCCESS en niveau INFO, FAILURE en niveau WARNING.
+
+    Les routes l'appellent aussi sur échec (capture large volontaire, suivie d'un `raise` nu) pour
+    que la tentative laisse une trace ; le type et le détail de l'exception restent inchangés.
+    """
+    tracer_audit(logger, action, current_user.email, cible, org_id, details, erreur)
+
+
 @router.post("/create_session", response_model=SessionDisplay, status_code=201)
 async def creer_session(
     session_data: SessionCreate,
@@ -88,10 +104,19 @@ async def creer_session(
     - end_time doit être strictement > start_time (vérifié au niveau Pydantic et au niveau du service)
     - formateur_id doit référencer un utilisateur existant avec le rôle Formateur dans le même organisme
     """
-    return session_service.creer_session(
-        session_data,
-        current_user=current_user
+    try:
+        session = session_service.creer_session(session_data, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_CREATE, current_user, session_data.session_name, session_data.organization_id, erreur=e)
+        raise
+    _tracer(
+        AuditAction.SESSION_CREATE,
+        current_user,
+        cible_avec_nom(session.session_name, session.id),
+        session.organization_id,
+        details={"group_id": session.group_id},
     )
+    return session
 
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
@@ -156,11 +181,20 @@ async def mettre_a_jour_session(
     - Admin : ne peut mettre à jour QUE les sessions de son propre organisme
     - Formateur : ne peut mettre à jour QUE ses propres sessions (formateur_id == current_user.id)
     """
-    return session_service.mettre_a_jour_session(
-        session_id,
-        session_update_data,
-        current_user=current_user
+    details = details_de_modification(session_update_data, {"start_time", "end_time", "status"})
+    try:
+        session = session_service.mettre_a_jour_session(session_id, session_update_data, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_UPDATE, current_user, session_id, details=details, erreur=e)
+        raise
+    _tracer(
+        AuditAction.SESSION_UPDATE,
+        current_user,
+        cible_avec_nom(session.session_name, session_id),
+        session.organization_id,
+        details=details,
     )
+    return session
 
 
 @router.delete("/delete/{session_id}")
@@ -176,7 +210,15 @@ async def supprimer_session(
     - Admin : ne peut supprimer QUE les sessions de son propre organisme
     - Formateur : ne peut supprimer QUE ses propres sessions (formateur_id == current_user.id)
     """
-    return session_service.supprimer_session(session_id, current_user=current_user)
+    nom, org_id = session_service.resume_pour_audit(session_id)
+    cible = cible_avec_nom(nom, session_id)
+    try:
+        resultat = session_service.supprimer_session(session_id, current_user=current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_DELETE, current_user, cible, org_id, erreur=e)
+        raise
+    _tracer(AuditAction.SESSION_DELETE, current_user, cible, org_id)
+    return resultat
 
 
 @router.post("/mark_complete/{session_id}", response_model=SessionDisplay)
@@ -185,7 +227,13 @@ async def marquer_session_terminee(
     current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):
     """Marque une session comme terminée (status = 'Terminé')"""
-    return session_service.marquer_session_terminee(session_id, current_user)
+    try:
+        session = session_service.marquer_session_terminee(session_id, current_user)
+    except Exception as e:
+        _tracer(AuditAction.SESSION_COMPLETE, current_user, session_id, erreur=e)
+        raise
+    _tracer(AuditAction.SESSION_COMPLETE, current_user, cible_avec_nom(session.session_name, session_id), session.organization_id)
+    return session
 
 
 @router.get("/available-models", tags=["model-rights"])
