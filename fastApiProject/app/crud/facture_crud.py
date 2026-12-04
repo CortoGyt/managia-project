@@ -1,5 +1,5 @@
 from app.crud.base_crud import BaseCRUD
-from app.models.facture_model import StatutFacture
+from app.models.facture_model import StatutFacture, TypeDocument
 from bson import ObjectId
 
 
@@ -53,6 +53,27 @@ class FactureCRUD(BaseCRUD):
         """Renvoie les factures correspondant à la requête, les plus récentes d'abord."""
         curseur = self.db.find(query).sort("created_at", -1).skip(skip).limit(limit)
         return list(curseur)
+
+    def totaux_avoirs_emis(self, facture_origine_id: str, session=None) -> tuple[int, int]:
+        """Totaux HT et TTC (centimes) des avoirs déjà émis sur une facture ; les brouillons ne comptent pas.
+
+        Avec une session, la lecture se fait dans la transaction en cours.
+        """
+        curseur = self.db.find(
+            {
+                "type": TypeDocument.AVOIR.value,
+                "facture_origine_id": facture_origine_id,
+                "statut": {"$in": [StatutFacture.EMISE.value, StatutFacture.PAYEE.value]},
+            },
+            {"total_ht_cents": 1, "total_ttc_cents": 1},
+            session=session,
+        )
+        total_ht = 0
+        total_ttc = 0
+        for avoir in curseur:
+            total_ht += avoir.get("total_ht_cents", 0)
+            total_ttc += avoir.get("total_ttc_cents", 0)
+        return total_ht, total_ttc
 
     def mettre_a_jour_brouillon(self, facture_oid: ObjectId, champs: dict) -> bool:
         """Applique un $set uniquement si la facture est encore un brouillon.

@@ -507,6 +507,64 @@ class TestFacturesEmission:
         assert client.post(url, headers=formateur_headers).status_code == 403
         assert client.post(url).status_code == 401
 
+    # ---------- plafond des avoirs ----------
+
+    def _facture_emise(self, client, entetes, suivi_documents, organismes_complets):
+        emetteur_id, client_id = organismes_complets
+        facture = creer_brouillon_de_test(
+            client, entetes, suivi_documents, client_id, emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE
+        )
+        assert client.post(f"/factures/{facture['_id']}/emettre", headers=entetes).status_code == 200
+        return facture["_id"]
+
+    def _brouillon_d_avoir(self, client, entetes, suivi_documents, facture_id, quantite_centiemes=None):
+        reponse = client.post(f"/factures/{facture_id}/avoir", headers=entetes)
+        assert reponse.status_code == 201, reponse.text
+        avoir_id = reponse.json()["_id"]
+        suivi_documents.suivre_document("facture", avoir_id)
+        if quantite_centiemes is not None:
+            modifie = client.patch(
+                f"/factures/{avoir_id}",
+                json={"lignes": [ligne_valide(quantite_centiemes=quantite_centiemes)]},
+                headers=entetes,
+            )
+            assert modifie.status_code == 200, modifie.text
+        return avoir_id
+
+    def test_un_second_avoir_total_est_refuse(
+        self, client, entetes_superadmin, organismes_complets, suivi_documents
+    ):
+        facture_id = self._facture_emise(client, entetes_superadmin, suivi_documents, organismes_complets)
+        premier = self._brouillon_d_avoir(client, entetes_superadmin, suivi_documents, facture_id)
+        assert client.post(f"/factures/{premier}/emettre", headers=entetes_superadmin).status_code == 200
+
+        second = self._brouillon_d_avoir(client, entetes_superadmin, suivi_documents, facture_id)
+        refus = client.post(f"/factures/{second}/emettre", headers=entetes_superadmin)
+
+        assert refus.status_code == 400, refus.text
+        assert "dépasserait" in refus.text
+        assert "Reste à créditer : 0,00" in refus.text
+        # Refusé : le second avoir reste un brouillon, sans numéro
+        relu = client.get(f"/factures/{second}", headers=entetes_superadmin).json()
+        assert relu["statut"] == "brouillon"
+        assert relu["numero"] is None
+
+    def test_des_avoirs_partiels_jusqu_au_total_exact_puis_refus(
+        self, client, entetes_superadmin, organismes_complets, suivi_documents
+    ):
+        # Facture : 3 x 19,99 EUR HT ; avoirs de 1 puis 2 unités = le total exact, accepté
+        facture_id = self._facture_emise(client, entetes_superadmin, suivi_documents, organismes_complets)
+        un = self._brouillon_d_avoir(client, entetes_superadmin, suivi_documents, facture_id, quantite_centiemes=100)
+        deux = self._brouillon_d_avoir(client, entetes_superadmin, suivi_documents, facture_id, quantite_centiemes=200)
+        assert client.post(f"/factures/{un}/emettre", headers=entetes_superadmin).status_code == 200
+        assert client.post(f"/factures/{deux}/emettre", headers=entetes_superadmin).status_code == 200
+
+        # Une unité de plus dépasserait la facture
+        trois = self._brouillon_d_avoir(client, entetes_superadmin, suivi_documents, facture_id, quantite_centiemes=100)
+        refus = client.post(f"/factures/{trois}/emettre", headers=entetes_superadmin)
+        assert refus.status_code == 400, refus.text
+        assert "dépasserait" in refus.text
+
 
 @pytest.mark.skipif(
     module_facture_service.generer_pdf is None,

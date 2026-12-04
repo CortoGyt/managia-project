@@ -26,7 +26,7 @@ from app.utils.facture.emission_facture import (
     construire_snapshot,
     verifier_pret_pour_emission,
 )
-from app.utils.facture.facture_calculs import calculer_facture
+from app.utils.facture.facture_calculs import calculer_facture, formater_euros
 from app.utils.facture.facture_html import GABARIT_VERSION, construire_html_facture
 from app.utils.facture.numerotation import cle_compteur, formater_numero
 from app.utils.timezone_utils import heure_actuelle_paris
@@ -422,6 +422,8 @@ class FactureService(ServiceBase):
             self._lever_si_problemes(
                 verifier_pret_pour_emission(facture, emetteur, client, date_emission, type_document)
             )
+            if type_document == TypeDocument.AVOIR.value:
+                self._verifier_plafond_avoir(facture, session)
 
             annee = date_emission.year
             sequence = self.counter_crud.obtenir_valeur_suivante(cle_compteur(type_document, annee), session=session)
@@ -461,6 +463,27 @@ class FactureService(ServiceBase):
 
         self._archiver_apres_emission(facture_oid)
         return self._serialiser_document(self.crud.obtenir_facture(facture_oid))
+
+    def _verifier_plafond_avoir(self, avoir: dict, session) -> None:
+        """Refuse (400) un avoir qui ferait dépasser, avec les avoirs déjà émis, le montant HT de la facture
+        d'origine. Comparaison en HT : la TVA, arrondie document par document, ferait dépasser le TTC
+        d'un centime avec des avoirs partiels qui annulent pourtant exactement la facture.
+        Lu dans la transaction d'émission."""
+        origine_id = avoir.get("facture_origine_id")
+        origine = self.crud.obtenir_facture(self._analyser_id(origine_id, "facture_origine_id"), session=session)
+        if not origine:
+            raise ValidationException("Émission impossible : la facture d'origine de cet avoir est introuvable.")
+
+        deja_ht, _deja_ttc = self.crud.totaux_avoirs_emis(origine_id, session=session)
+        total_origine_ht = origine.get("total_ht_cents", 0)
+        if deja_ht + avoir.get("total_ht_cents", 0) > total_origine_ht:
+            reste_ht = max(total_origine_ht - deja_ht, 0)
+            raise ValidationException(
+                f"Émission impossible : avec cet avoir ({formater_euros(avoir.get('total_ht_cents', 0))} HT), "
+                f"le total des avoirs dépasserait le montant de la facture {origine.get('numero')} "
+                f"({formater_euros(total_origine_ht)} HT). "
+                f"Reste à créditer : {formater_euros(reste_ht)} HT."
+            )
 
     def marquer_payee(self, facture_id: str, current_user: UserDisplay) -> dict:
         """Marque une facture émise comme payée. Un avoir ne peut pas être marqué payé (ce
