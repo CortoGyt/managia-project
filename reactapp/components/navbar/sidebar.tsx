@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet } from 'lucide-react';
+import { Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet, Receipt } from 'lucide-react';
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -90,6 +90,12 @@ const routes: Route[] = [
         href: "/budgets",
         icon: Wallet,
         color: "text-lime-500",
+    },
+    {
+        label: "Facturation",
+        href: "/facturation",
+        icon: Receipt,
+        color: "text-green-600",
     },
     {
         label: "Documentation",

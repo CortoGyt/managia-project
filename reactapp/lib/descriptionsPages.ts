@@ -17,6 +17,7 @@ export const DESCRIPTIONS_PAGES: Record<string, string> = {
     "/models": "Configurez les modèles d'IA et leur disponibilité.",
     "/usage": "Suivez l'utilisation des modèles et les coûts associés.",
     "/budgets": "Définissez les plafonds de consommation et consultez les tarifs.",
+    "/facturation": "Consultez les factures et les avoirs, et téléchargez leur PDF.",
     "/documentations": "Liens vers la documentation des modèles et des outils.",
     "/support": "Donnez votre avis sur la plateforme.",
     [TELECHARGER]: "Téléchargez l'historique de vos requêtes au format PDF.",
