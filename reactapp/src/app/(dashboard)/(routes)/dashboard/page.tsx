@@ -2,7 +2,7 @@
 
 
 import { useState } from "react";
-import { ArrowRight, Files, MessageSquare, Clapperboard, Camera, Calendar, Users2, Users, Building2, Sliders, BarChart3, Wallet, MessageCircle, Download } from "lucide-react";
+import { ArrowRight, Files, MessageSquare, Clapperboard, Camera, Calendar, Users2, Users, Building2, Sliders, BarChart3, Wallet, Receipt, MessageCircle, Download } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -100,6 +100,13 @@ const tools: Tool[] = [
         bgColor: "bg-lime-500/10",
     },
     {
+        label: "Facturation",
+        href: "/facturation",
+        icon: Receipt,
+        color: "text-green-600",
+        bgColor: "bg-green-600/10",
+    },
+    {
         label: "Documentation",
         href: "/documentations",
         icon: Files,
@@ -125,8 +132,8 @@ const tools: Tool[] = [
 // Pages proposées sous le texte, par rôle (rôle le plus élevé de l'utilisateur) ;
 // une page non autorisée à ce rôle (voir ROLES_PAR_PAGE) n'est jamais affichée
 const RACCOURCIS_PAR_ROLE: Record<string, string[]> = {
-    SuperAdmin: ["/organizations", "/users", "/models", "/usage", "/budgets"],
-    Admin: ["/sessions", "/groups", "/users", "/models", "/usage"],
+    SuperAdmin: ["/organizations", "/users", "/models", "/usage", "/budgets", "/facturation"],
+    Admin: ["/sessions", "/groups", "/users", "/models", "/usage", "/facturation"],
     Formateur: ["/sessions", "/groups", "/users", "/conversation", "/usage"],
     "Formé": ["/conversation", "/imagegenerator", "/videogenerator", "/usage", "/documentations", "/support", TELECHARGER],
 };
