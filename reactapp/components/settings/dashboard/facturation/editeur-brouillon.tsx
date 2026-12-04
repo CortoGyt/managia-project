@@ -44,7 +44,8 @@ const CATEGORIES = [
     { valeur: "mixte", libelle: "Mixte" },
 ];
 
-const CLASSE_CHAMP = "h-10";
+// mt-0 : annule la marge haute du composant Input commun, pour s'aligner sur les listes déroulantes
+const CLASSE_CHAMP = "h-10 mt-0";
 const CLASSE_SELECT = "h-10 w-full px-3 text-sm border border-input rounded-md bg-background text-foreground";
 const CLASSE_LIBELLE = "block text-sm font-semibold mb-1";
 

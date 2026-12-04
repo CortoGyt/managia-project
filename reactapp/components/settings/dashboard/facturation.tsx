@@ -15,6 +15,7 @@ import {
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import EditeurBrouillon from "@/components/settings/dashboard/facturation/editeur-brouillon";
+import ConsommationMensuelle from "@/components/settings/dashboard/facturation/consommation-mensuelle";
 
 // Document renvoyé par GET /factures/ (champs utilisés par la liste)
 interface Facture {
@@ -229,6 +230,10 @@ const Facturation = () => {
             />
 
             <div className="px-4 lg:px-8 mt-6 space-y-4">
+                {estSuperAdmin && (
+                    <ConsommationMensuelle nomsOrganismes={nomsOrganismes} onGenere={chargerFactures} />
+                )}
+
                 <div className="flex items-center gap-3">
                     <label htmlFor="filtre-statut" className="text-sm font-medium">Statut</label>
                     <select
@@ -278,7 +283,7 @@ const Facturation = () => {
                             <TableHead>Client</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Total HT</TableHead>
-                            <TableHead className="text-right">Total TTC</TableHead>
+                            <TableHead className="text-right whitespace-nowrap">Total TTC</TableHead>
                             <TableHead>PDF</TableHead>
                             {estSuperAdmin && <TableHead>Actions</TableHead>}
                         </TableRow>
