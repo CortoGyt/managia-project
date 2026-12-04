@@ -114,7 +114,8 @@ export function useAuthFetch() {
 
                     // Succès ou erreur pouvant être relancée
                     if (response.ok) {
-                        const data = await response.json();
+                        // 204 : succès sans contenu (ex. suppression), rien à lire
+                        const data = response.status === 204 ? null : await response.json();
                         return {
                             success: true,
                             data,

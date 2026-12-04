@@ -48,6 +48,63 @@ const COULEURS_STATUT: Record<Facture["statut"], string> = {
     annulee: "text-red-600",
 };
 
+type Action = "emettre" | "payee" | "avoir" | "supprimer";
+
+// Méthode, chemin, question de confirmation et message de réussite de chaque action
+function decrireAction(action: Action, facture: Facture) {
+    const nom = facture.numero ?? "ce brouillon";
+    switch (action) {
+        case "emettre":
+            return {
+                methode: "POST",
+                chemin: `/factures/${facture._id}/emettre`,
+                question: `Émettre ${nom} ? Un numéro lui sera attribué et il ne sera plus modifiable.`,
+                reussite: "Document émis.",
+            };
+        case "payee":
+            return {
+                methode: "POST",
+                chemin: `/factures/${facture._id}/marquer-payee`,
+                question: `Marquer ${nom} comme payée ? C'est définitif.`,
+                reussite: "Facture marquée payée.",
+            };
+        case "avoir":
+            return {
+                methode: "POST",
+                chemin: `/factures/${facture._id}/avoir`,
+                question: `Créer un avoir sur ${nom} ? Ses lignes seront copiées dans un brouillon d'avoir, à émettre ensuite.`,
+                reussite: "Brouillon d'avoir créé.",
+            };
+        case "supprimer":
+            return {
+                methode: "DELETE",
+                chemin: `/factures/${facture._id}`,
+                question: `Supprimer ${nom} ? Cette action est définitive.`,
+                reussite: "Brouillon supprimé.",
+            };
+    }
+}
+
+// Actions possibles selon le type et le statut du document
+function actionsPossibles(facture: Facture): { action: Action; libelle: string }[] {
+    if (facture.statut === "brouillon") {
+        return [
+            { action: "emettre", libelle: "Émettre" },
+            { action: "supprimer", libelle: "Supprimer" },
+        ];
+    }
+    if (facture.type === "facture" && facture.statut === "emise") {
+        return [
+            { action: "payee", libelle: "Marquer payée" },
+            { action: "avoir", libelle: "Créer un avoir" },
+        ];
+    }
+    if (facture.type === "facture" && facture.statut === "payee") {
+        return [{ action: "avoir", libelle: "Créer un avoir" }];
+    }
+    return [];
+}
+
 const FORMAT_EUROS = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 
 function formaterMontant(cents: number): string {
@@ -71,6 +128,8 @@ const Facturation = () => {
     const [chargement, setChargement] = useState(true);
     const [erreur, setErreur] = useState<string | null>(null);
     const [telechargementId, setTelechargementId] = useState<string | null>(null);
+    const [actionEnCoursId, setActionEnCoursId] = useState<string | null>(null);
+    const [reussite, setReussite] = useState<string | null>(null);
 
     const chargerFactures = useCallback(async () => {
         setChargement(true);
@@ -112,6 +171,22 @@ const Facturation = () => {
 
     const nomClient = (facture: Facture): string =>
         facture.client?.nom ?? (facture.client_id ? nomsOrganismes[facture.client_id] ?? facture.client_id : "—");
+
+    const executerAction = async (facture: Facture, action: Action) => {
+        const { methode, chemin, question, reussite: messageReussite } = decrireAction(action, facture);
+        if (!confirm(question)) return;
+        setActionEnCoursId(facture._id);
+        setErreur(null);
+        setReussite(null);
+        const resultat = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${chemin}`, { method: methode });
+        if (resultat.success) {
+            setReussite(messageReussite);
+            await chargerFactures();
+        } else {
+            setErreur(resultat.error || "L'action a échoué.");
+        }
+        setActionEnCoursId(null);
+    };
 
     const telechargerPdf = async (facture: Facture) => {
         setTelechargementId(facture._id);
@@ -172,6 +247,11 @@ const Facturation = () => {
                         <p className="text-sm font-medium">{erreur}</p>
                     </div>
                 )}
+                {reussite && (
+                    <div className="bg-emerald-100 border border-emerald-400 text-emerald-800 px-4 py-3 rounded">
+                        <p className="text-sm font-medium">{reussite}</p>
+                    </div>
+                )}
 
                 <Table>
                     <TableHeader>
@@ -184,6 +264,7 @@ const Facturation = () => {
                             <TableHead className="text-right">Total HT</TableHead>
                             <TableHead className="text-right">Total TTC</TableHead>
                             <TableHead>PDF</TableHead>
+                            {estSuperAdmin && <TableHead>Actions</TableHead>}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -208,11 +289,28 @@ const Facturation = () => {
                                         {facture.statut === "brouillon" ? "Aperçu" : "Télécharger"}
                                     </Button>
                                 </TableCell>
+                                {estSuperAdmin && (
+                                    <TableCell>
+                                        <div className="flex flex-wrap gap-2">
+                                            {actionsPossibles(facture).map(({ action, libelle }) => (
+                                                <Button
+                                                    key={action}
+                                                    variant={action === "supprimer" ? "destructive" : "outline"}
+                                                    size="sm"
+                                                    disabled={actionEnCoursId !== null}
+                                                    onClick={() => executerAction(facture, action)}
+                                                >
+                                                    {libelle}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    </TableCell>
+                                )}
                             </TableRow>
                         ))}
                         {!chargement && factures.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={8} className="text-center text-muted-foreground">
+                                <TableCell colSpan={estSuperAdmin ? 9 : 8} className="text-center text-muted-foreground">
                                     Aucun document.
                                 </TableCell>
                             </TableRow>
