@@ -265,8 +265,7 @@ class MongoAccess:
         if not valide:
             logger.error(
                 f"SuperAdmin {email} non créé : SUPERADMIN_PASSWORD refusé ({raison}). "
-                "Corrigez-le dans les deux .env, puis recréez l'API "
-                "(docker compose -f docker-compose.local.yml up -d --force-recreate fastapi)."
+                "Corrigez-le (en local : les deux .env ; en prod : le secret GitHub), puis recréez l'API."
             )
             return
         try:
