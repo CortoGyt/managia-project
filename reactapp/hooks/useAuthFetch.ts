@@ -105,7 +105,8 @@ export function useAuthFetch() {
                         const errorData = await response.json().catch(() => ({}));
                         return {
                             success: false,
-                            error: errorData.detail || `HTTP ${response.status}`,
+                            // « detail » : HTTPException ; « message » : erreurs applicatives (AppException)
+                            error: errorData.detail || errorData.message || `HTTP ${response.status}`,
                             status: response.status,
                             headers: responseHeaders
                         };
