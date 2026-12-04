@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Save, Shield } from "lucide-react";
+import { Landmark, Save, Shield } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Admin, AdminAssignmentState, AdminAssignmentMode, OrganisationFormData } from "./types";
+import { CHAMPS_INFOS_LEGALES } from "./infos-legales";
 
 function suggererCodeOrganisme(nom: string): string {
   return nom
@@ -131,6 +132,34 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
             Suggéré automatiquement à partir du nom, modifiable
           </p>
         </div>
+
+        <details className="rounded-lg border border-slate-200 dark:border-slate-700 p-4">
+          <summary className="flex items-center gap-2 cursor-pointer font-semibold text-slate-900 dark:text-slate-100">
+            <Landmark className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            Informations légales (facturation)
+          </summary>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
+            Facultatives. Nécessaires pour émettre une facture : SIREN, SIRET et forme juridique pour
+            l&apos;organisme émetteur ; SIREN pour un client français.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            {CHAMPS_INFOS_LEGALES.map(({ cle, libelle, exemple }) => (
+              <div key={cle}>
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{libelle}</label>
+                <Input
+                  type="text"
+                  value={formData[cle]}
+                  onChange={(e) => {
+                    const valeur = e.target.value;
+                    setFormData((prev) => ({ ...prev, [cle]: valeur }));
+                  }}
+                  placeholder={exemple}
+                  className="h-10"
+                />
+              </div>
+            ))}
+          </div>
+        </details>
 
         {!isEditing && (
           <div className="space-y-4">

@@ -16,6 +16,13 @@ import {
   Organisme,
   OrganisationFormData,
 } from "./organisations-management/types";
+import {
+  INFOS_LEGALES_VIDES,
+  MESSAGE_INFOS_LEGALES_REFUSEES,
+  champsGeneraux,
+  infosLegalesDepuisOrganisme,
+  infosLegalesPourEnvoi,
+} from "./organisations-management/infos-legales";
 
 const initialFormData: OrganisationFormData = {
   nom: "",
@@ -24,6 +31,7 @@ const initialFormData: OrganisationFormData = {
   code_postal: "",
   contact: "",
   org_code: "",
+  ...INFOS_LEGALES_VIDES,
 };
 
 const OrganisationsManagement: React.FC = () => {
@@ -144,11 +152,18 @@ const OrganisationsManagement: React.FC = () => {
       }
     }
 
+    const infosLegales = infosLegalesPourEnvoi(formData);
+    if (!infosLegales) {
+      setError("Capital social invalide : indiquez un montant en euros (ex : 10000)");
+      return;
+    }
+
     try {
       setError(null);
 
       const payload: Record<string, unknown> = {
-        ...formData,
+        ...champsGeneraux(formData),
+        ...infosLegales,
         admin_assignment:
           adminAssignment.mode === "none"
             ? { mode: "none" }
@@ -168,7 +183,7 @@ const OrganisationsManagement: React.FC = () => {
       });
 
       if (!result.success) {
-        throw new Error(result.error || "Échec de la création de l'organisme");
+        throw new Error(result.status === 422 ? MESSAGE_INFOS_LEGALES_REFUSEES : result.error || "Échec de la création de l'organisme");
       }
 
       setSuccessMessage(
@@ -204,15 +219,21 @@ const OrganisationsManagement: React.FC = () => {
       return;
     }
 
+    const infosLegales = infosLegalesPourEnvoi(formData);
+    if (!infosLegales) {
+      setError("Capital social invalide : indiquez un montant en euros (ex : 10000)");
+      return;
+    }
+
     try {
       setError(null);
       const result = await authFetch<Organisme>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/${org._id}`, {
         method: "PUT",
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...champsGeneraux(formData), ...infosLegales }),
       });
 
       if (!result.success) {
-        throw new Error(result.error || "Échec de la mise à jour de l'organisme");
+        throw new Error(result.status === 422 ? MESSAGE_INFOS_LEGALES_REFUSEES : result.error || "Échec de la mise à jour de l'organisme");
       }
 
       setSuccessMessage("Organisme mis à jour avec succès.");
@@ -255,6 +276,7 @@ const OrganisationsManagement: React.FC = () => {
       code_postal: org.code_postal,
       contact: org.contact,
       org_code: org.org_code,
+      ...infosLegalesDepuisOrganisme(org),
     });
     setEditingId(org._id);
     setSelectedOrgId(org._id);

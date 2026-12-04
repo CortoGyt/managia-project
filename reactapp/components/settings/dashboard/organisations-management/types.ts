@@ -19,6 +19,31 @@ export interface Organisme {
   admin_ids?: string[];
   primary_admin_id?: string;
   created_at?: string;
+  // Informations légales (facturation), toutes facultatives
+  siren?: string | null;
+  siret?: string | null;
+  forme_juridique?: string | null;
+  tva_intracom?: string | null;
+  capital_social_cents?: number | null;
+  ville_rcs?: string | null;
+  pays?: string | null;
+  iban?: string | null;
+  bic?: string | null;
+  numero_declaration_activite?: string | null;
+}
+
+// Informations légales telles que saisies dans le formulaire (texte ; capital en euros)
+export interface InfosLegalesFormulaire {
+  siren: string;
+  siret: string;
+  forme_juridique: string;
+  tva_intracom: string;
+  capital_social: string;
+  ville_rcs: string;
+  pays: string;
+  iban: string;
+  bic: string;
+  numero_declaration_activite: string;
 }
 
 export type AdminAssignmentMode = "none" | "link_existing" | "create_new";
@@ -32,7 +57,7 @@ export interface AdminAssignmentState {
   nom?: string;
 }
 
-export interface OrganisationFormData {
+export interface OrganisationFormData extends InfosLegalesFormulaire {
   nom: string;
   adresse: string;
   ville: string;
