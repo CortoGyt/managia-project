@@ -113,8 +113,9 @@ ls -lh ~/backups/mongo-daily-hote/ | tail -5
 journalctl -t mongodb-backup --since "2 days ago"
 ```
 
-Il n'y a pas d'alerte automatique en cas d'échec : le message « Sauvegarde MongoDB ECHEC » ne se voit que dans ce
-journal. Les archives restent sur le disque du serveur ; copiez-en une régulièrement hors du serveur (voir plus bas).
+Le script écrit aussi son résultat dans MongoDB. Le SuperAdmin est prévenu dans l'application : une cloche dans la barre du haut signale l'absence de sauvegarde réussie depuis plus de 26 heures (en production seulement), et la page `/sauvegardes` montre l'état et l'historique. Le détail d'un échec
+(« Sauvegarde MongoDB ECHEC ») se lit dans ce journal. Les archives restent sur le disque du serveur ; copiez-en une
+régulièrement hors du serveur (voir plus bas).
 Une archive se restaure avec la commande de restauration ci-dessous.
 
 ### Sauvegarde manuelle sans interruption (`mongodump`)
@@ -176,16 +177,18 @@ for s in api mongodb nginx; do docker logs $s > ~/incident/$s-$(date +%Y%m%d-%H%
 sudo grep -E "sshd|Failed" /var/log/auth.log | tail -50
 ```
 
-Si la compromission est probable : changer `SECRET_KEY`, le mot de passe SuperAdmin, la clé EdenAI et les clés AWS
-(secrets GitHub et `.env` du serveur), puis redéployer. Le changement des identifiants MongoDB demande une procédure
-dédiée : à valider avant de l'utiliser.
+Si la compromission est probable : changer `SECRET_KEY`, la clé EdenAI et les clés AWS (secrets GitHub et `.env`
+du serveur), puis redéployer. Le mot de passe SuperAdmin se change **dans l'application**, par une réinitialisation
+(route `send-password-reset` ; sans envoi de mail, le lien est écrit dans `logs/mail_dry_run` de l'API) : modifier le
+secret `SUPERADMIN_PASSWORD` ne change pas un compte qui existe déjà, il ne sert qu'à le créer. En production,
+`SUPERADMIN_EMAIL` doit rester l'adresse du SuperAdmin existant, sinon le démarrage en crée un second. Le changement
+des identifiants MongoDB demande une procédure dédiée : à valider avant de l'utiliser.
 
 ---
 
 ## À valider
 
-- Sauvegardes : la copie du dépôt et celle du serveur sont à garder identiques (le cron lance celle du serveur), et
-  aucune alerte ne prévient d'un échec.
+- Sauvegardes : la copie du dépôt et celle du serveur sont à garder identiques (le cron lance celle du serveur).
 - Pare-feu : seuls les ports 22, 80 et 443 doivent être ouverts dans le groupe de sécurité AWS (MongoDB, Redis, l'API
   et Uptime Kuma sont liés à 127.0.0.1). Vérification à faire depuis la console AWS.
 - Certificat HTTPS : voir [DOMAIN-SSL-SETUP.md](DOMAIN-SSL-SETUP.md).

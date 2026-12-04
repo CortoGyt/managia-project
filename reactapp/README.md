@@ -16,6 +16,8 @@ Les pages sont dans `src/app/(dashboard)/(routes)/` (connexion et inscription da
 | `/conversation`, `/imagegenerator`, `/videogenerator` | Génération de texte, d'images et de vidéos. |
 | `/sessions`, `/groups`, `/users`, `/organizations` | Gestion des sessions (et de leurs templates), des groupes, des utilisateurs (dont l'import CSV) et des organismes. |
 | `/models`, `/budgets`, `/usage` | Modèles d'IA autorisés, budget mensuel et consommation. |
+| `/facturation` | Factures et avoirs : émission par le SuperAdmin, consultation par l'Admin de l'organisme client. |
+| `/sauvegardes` | État et historique des sauvegardes de la base (SuperAdmin). |
 | `/documentations`, `/support` | Liens de documentation, commentaires des utilisateurs. |
 
 Les rôles autorisés pour chaque page sont définis dans `lib/roles` (`ROLES_PAR_PAGE`) : la barre latérale et les gardes de page s'en servent. L'API refuse de toute façon une action non autorisée.

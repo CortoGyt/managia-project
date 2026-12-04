@@ -115,6 +115,6 @@ L'index complet est dans [md_ressources/README.md](./md_ressources/README.md).
 
 - Le site est servi en HTTP : le certificat et le nom de domaine ne sont pas encore en place (voir DOMAIN-SSL-SETUP.md). L'adresse du serveur apparaît en dur à six endroits, à changer ensemble le jour du nom de domaine.
 - Le disque du serveur est petit : nettoyer le cache de build Docker avant et après chaque déploiement.
-- Les sauvegardes de MongoDB (script `fastApiProject/scripts/mongo-backup.sh`, tous les jours à 2 h, 14 jours conservés) restent sur le disque du serveur et aucune alerte ne prévient d'un échec.
+- Les sauvegardes de MongoDB (script `fastApiProject/scripts/mongo-backup.sh`, tous les jours à 2 h, 14 jours conservés) restent sur le disque du serveur. Un échec est signalé au SuperAdmin par une cloche dans l'application (page `/sauvegardes`), sans alerte extérieure (mail ou autre).
 - Le front n'a aucun test automatisé : seuls `tsc`, `eslint`, le build et un parcours manuel le contrôlent.
 - La bibliothèque `react-query` est en version 3 ; une migration vers `@tanstack/react-query` reste à décider.
