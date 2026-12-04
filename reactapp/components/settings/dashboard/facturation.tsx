@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
+import EditeurBrouillon from "@/components/settings/dashboard/facturation/editeur-brouillon";
 
 // Document renvoyé par GET /factures/ (champs utilisés par la liste)
 interface Facture {
@@ -130,6 +131,7 @@ const Facturation = () => {
     const [telechargementId, setTelechargementId] = useState<string | null>(null);
     const [actionEnCoursId, setActionEnCoursId] = useState<string | null>(null);
     const [reussite, setReussite] = useState<string | null>(null);
+    const [brouillonEnEdition, setBrouillonEnEdition] = useState<string | null>(null);
 
     const chargerFactures = useCallback(async () => {
         setChargement(true);
@@ -253,6 +255,20 @@ const Facturation = () => {
                     </div>
                 )}
 
+                {brouillonEnEdition && (
+                    <EditeurBrouillon
+                        key={brouillonEnEdition}
+                        factureId={brouillonEnEdition}
+                        onFermer={() => setBrouillonEnEdition(null)}
+                        onEnregistre={async () => {
+                            setBrouillonEnEdition(null);
+                            setErreur(null);
+                            setReussite("Brouillon enregistré.");
+                            await chargerFactures();
+                        }}
+                    />
+                )}
+
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -292,6 +308,20 @@ const Facturation = () => {
                                 {estSuperAdmin && (
                                     <TableCell>
                                         <div className="flex flex-wrap gap-2">
+                                            {facture.statut === "brouillon" && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={actionEnCoursId !== null}
+                                                    onClick={() => {
+                                                        setReussite(null);
+                                                        setBrouillonEnEdition(facture._id);
+                                                        window.scrollTo({ top: 0, behavior: "smooth" });
+                                                    }}
+                                                >
+                                                    Modifier
+                                                </Button>
+                                            )}
                                             {actionsPossibles(facture).map(({ action, libelle }) => (
                                                 <Button
                                                     key={action}
