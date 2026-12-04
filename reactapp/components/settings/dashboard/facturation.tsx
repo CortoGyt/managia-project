@@ -16,6 +16,7 @@ import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
 import EditeurBrouillon from "@/components/settings/dashboard/facturation/editeur-brouillon";
 import ConsommationMensuelle from "@/components/settings/dashboard/facturation/consommation-mensuelle";
+import NouvelleFacture from "@/components/settings/dashboard/facturation/nouvelle-facture";
 
 // Document renvoyé par GET /factures/ (champs utilisés par la liste)
 interface Facture {
@@ -133,6 +134,7 @@ const Facturation = () => {
     const [actionEnCoursId, setActionEnCoursId] = useState<string | null>(null);
     const [reussite, setReussite] = useState<string | null>(null);
     const [brouillonEnEdition, setBrouillonEnEdition] = useState<string | null>(null);
+    const [nouvelleFactureOuverte, setNouvelleFactureOuverte] = useState(false);
 
     const chargerFactures = useCallback(async () => {
         setChargement(true);
@@ -247,7 +249,34 @@ const Facturation = () => {
                         <option value="emise">Émises</option>
                         <option value="payee">Payées</option>
                     </select>
+                    {estSuperAdmin && (
+                        <Button
+                            className="ml-auto"
+                            disabled={nouvelleFactureOuverte}
+                            onClick={() => {
+                                setReussite(null);
+                                setBrouillonEnEdition(null);
+                                setNouvelleFactureOuverte(true);
+                            }}
+                        >
+                            Nouvelle facture
+                        </Button>
+                    )}
                 </div>
+
+                {nouvelleFactureOuverte && (
+                    <NouvelleFacture
+                        nomsOrganismes={nomsOrganismes}
+                        onFermer={() => setNouvelleFactureOuverte(false)}
+                        onCree={async (factureId) => {
+                            setNouvelleFactureOuverte(false);
+                            setErreur(null);
+                            setReussite("Brouillon créé : complétez-le ci-dessous, puis émettez-le depuis la liste.");
+                            setBrouillonEnEdition(factureId);
+                            await chargerFactures();
+                        }}
+                    />
+                )}
 
                 {erreur && (
                     <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
