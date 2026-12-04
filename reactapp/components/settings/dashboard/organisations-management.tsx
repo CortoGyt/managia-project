@@ -22,6 +22,7 @@ import {
   champsGeneraux,
   infosLegalesDepuisOrganisme,
   infosLegalesPourEnvoi,
+  infosLegalesPourModification,
 } from "./organisations-management/infos-legales";
 
 const initialFormData: OrganisationFormData = {
@@ -219,7 +220,8 @@ const OrganisationsManagement: React.FC = () => {
       return;
     }
 
-    const infosLegales = infosLegalesPourEnvoi(formData);
+    // En modification, un champ légal vidé est envoyé à null pour être effacé
+    const infosLegales = infosLegalesPourModification(formData);
     if (!infosLegales) {
       setError("Capital social invalide : indiquez un montant en euros (ex : 10000)");
       return;

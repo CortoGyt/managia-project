@@ -442,6 +442,41 @@ class TestCrudDesOrganismes:
         assert get_data.get("siren") is None or get_data.get("siren") == ""
         assert get_data.get("iban") is None or get_data.get("iban") == ""
 
+    def test_un_champ_legal_envoye_a_null_est_efface(self, client, entetes_superadmin, suivi_documents, mongo_access):
+        """Un champ légal envoyé à null disparaît ; un champ non envoyé ne change pas ; le pays reste."""
+        org_data = {
+            "nom": f"Org_Effacement_{id(self)}",
+            "adresse": "5 Effacement Street",
+            "ville": "Brest",
+            "code_postal": "29200",
+            "contact": "effacement@test.com",
+            "org_code": f"EFFAC{id(self)%1000}",
+            "siren": "443061841",
+            "siret": "44306184100047",
+            "iban": "FR7630006000011234567890189",
+        }
+        response = client.post("/organismes/", json=org_data, headers=entetes_superadmin)
+        assert response.status_code in [200, 201]
+        org_id = response.json().get("_id") or response.json().get("id")
+        suivi_documents.suivre_document("organismes", org_id)
+        pref = mongo_access.preference_collection.find_one({"organism_id": vers_object_id(org_id)})
+        if pref:
+            suivi_documents.suivre_document("preference", pref["_id"])
+
+        modification = client.put(
+            f"/organismes/{org_id}",
+            json={"siren": None, "iban": None, "pays": None},
+            headers=entetes_superadmin,
+        )
+        assert modification.status_code == 200, modification.text
+
+        relu = client.get(f"/organismes/{org_id}", headers=entetes_superadmin).json()
+        assert "siren" not in relu
+        assert "iban" not in relu
+        assert relu.get("siret") == "44306184100047"
+        assert relu.get("pays") == "FR"
+        assert relu.get("nom") == org_data["nom"]
+
     def test_la_creation_avec_un_siren_invalide_est_refusee(self, client, entetes_superadmin):
         """Création avec SIREN invalide, 422."""
         org_data = {

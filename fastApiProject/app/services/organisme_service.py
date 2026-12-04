@@ -7,7 +7,7 @@ Gère la logique métier et la validation pour la gestion des organismes.
 from app.core.exceptions import ResourceNotFoundException
 from app.core.logger import get_logger
 from app.crud.facture_crud import FactureCRUD
-from app.crud.organismes_crud import OrganismeCRUD
+from app.crud.organismes_crud import OrganismeCRUD, champs_legaux_a_effacer
 from app.crud.users_crud import UserCRUD
 from app.models.admin_assignment_model import AdminAssignmentCreate, AdminAssignmentLink
 from app.models.infos_legales_model import CHAMPS_INFOS_LEGALES
@@ -225,7 +225,7 @@ class OrganismeService(ServiceBase):
                 if v is not None:
                     update_dict[k] = v
 
-            if not update_dict:
+            if not update_dict and not champs_legaux_a_effacer(update_data):
                 return self.obtenir_organisme(org_id)
 
             self._verifier_org_code_disponible(update_dict.get("org_code"), exclure_id=org_id)

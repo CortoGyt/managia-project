@@ -59,6 +59,21 @@ export function champsGeneraux(formData: OrganisationFormData) {
 }
 
 /**
+ * Champs légaux pour une modification : un champ vide est envoyé à null, ce qui l'efface côté serveur
+ * (le pays vide est ignoré par le serveur, qui garde FR). Renvoie null si le capital est illisible.
+ */
+export function infosLegalesPourModification(infos: InfosLegalesFormulaire): Record<string, string | number | null> | null {
+  const remplis = infosLegalesPourEnvoi(infos);
+  if (!remplis) return null;
+  const resultat: Record<string, string | number | null> = { ...remplis };
+  for (const { cle } of CHAMPS_INFOS_LEGALES) {
+    const champApi = cle === "capital_social" ? "capital_social_cents" : cle;
+    if (!(champApi in resultat)) resultat[champApi] = null;
+  }
+  return resultat;
+}
+
+/**
  * Champs légaux à envoyer à l'API : les champs vides sont omis, le capital en euros devient des centimes.
  * Renvoie null si le capital n'est pas un montant lisible.
  */

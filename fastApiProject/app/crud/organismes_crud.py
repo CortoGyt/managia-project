@@ -9,6 +9,15 @@ from pymongo import ReturnDocument
 from pymongo.results import DeleteResult
 
 
+def champs_legaux_a_effacer(update_data: OrganismeUpdate) -> list[str]:
+    """Champs légaux envoyés explicitement à null : ils sont à retirer du document (jamais le pays)."""
+    champs = []
+    for champ in CHAMPS_INFOS_LEGALES:
+        if champ != "pays" and champ in update_data.model_fields_set and getattr(update_data, champ) is None:
+            champs.append(champ)
+    return champs
+
+
 class OrganismeCRUD(BaseCRUD):
 
     def __init__(self):
@@ -94,12 +103,24 @@ class OrganismeCRUD(BaseCRUD):
         return self.db.find_one(requete, {"_id": 1}) is not None
 
     def mettre_a_jour_organisme(self, org_id: str, update_data: OrganismeUpdate) -> dict:
+        """Met à jour les champs fournis ; un champ légal envoyé explicitement à null est retiré
+        du document (le pays excepté, FR par défaut). Un champ non envoyé ne change pas."""
         fields = {}
         for key, value in update_data.model_dump().items():
             if value is not None:
                 fields[key] = value
-        updated = self._mettre_a_jour(org_id, fields)
-        return self._convertir_id(updated)
+        operations = {}
+        if fields:
+            operations["$set"] = fields
+        a_effacer = champs_legaux_a_effacer(update_data)
+        if a_effacer:
+            effacements = {}
+            for champ in a_effacer:
+                effacements[champ] = ""
+            operations["$unset"] = effacements
+        if operations:
+            self.db.update_one({"_id": self._vers_object_id(org_id)}, operations)
+        return self._convertir_id(self._obtenir_par_id(org_id))
 
     def compter_dependances(self, org_id: str) -> dict:
         """Compte ce qui est encore rattaché à un organisme : utilisateurs, groupes et sessions.
