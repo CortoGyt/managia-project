@@ -9,7 +9,13 @@ Formé : aucun accès
 
 
 from app.api.dependencies import exiger_roles, obtenir_utilisateur_courant
-from app.core.audit import AuditAction, AuditResult, construire_trace_audit
+from app.core.audit import (
+    AuditAction,
+    AuditResult,
+    champs_modifies,
+    construire_trace_audit,
+    lire_etat_avant,
+)
 from app.core.logger import get_logger
 from app.models.users_model import UserCreate, UserDisplay, UserUpdate
 from app.services.user_service import UserService
@@ -115,19 +121,15 @@ async def mettre_a_jour_utilisateur_gere_endpoint(
 ):
     # Organisme de la cible, lu avant l'action pour la trace d'audit
     org_id = user_service.organisme_de_utilisateur(user_email)
+    avant = lire_etat_avant(lambda: user_service.obtenir_utilisateur_gere(current_user.email, user_email))
     try:
         user = user_service.mettre_a_jour_utilisateur_gere(current_user.email, user_email, user_data)
-        # Capture les champs modifiés
-        updated_fields = []
-        for k, v in user_data.model_dump(exclude_unset=True).items():
-            if v is not None:
-                updated_fields.append(k)
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_UPDATE,
             actor_email=current_user.email,
             target=user_email,
             org_id=org_id,
-            details={"fields_changed": ",".join(updated_fields)},
+            details={"fields_changed": champs_modifies(user_data.model_dump(exclude_unset=True), avant, user)},
             result=AuditResult.SUCCESS
         )
         logger.info(audit_msg)

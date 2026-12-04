@@ -1,6 +1,12 @@
 
 from app.api.dependencies import obtenir_superadmin_courant
-from app.core.audit import AuditAction, AuditResult, construire_trace_audit
+from app.core.audit import (
+    AuditAction,
+    AuditResult,
+    champs_modifies,
+    construire_trace_audit,
+    lire_etat_avant,
+)
 from app.core.logger import get_logger
 from app.models.admin_assignment_model import (
     AdminAssignmentCreate,
@@ -164,20 +170,17 @@ async def mettre_a_jour_organisme(org_id: str, update_data: OrganismeUpdate, use
     except InvalidId:
         raise HTTPException(status_code=400, detail="Format d'ID invalide")
 
+    avant = lire_etat_avant(lambda: organisme_service.obtenir_organisme(org_id))
     updated = organisme_service.mettre_a_jour_organisme(org_id, update_data)
     if not updated:
         raise HTTPException(status_code=404, detail="Organisme non trouvé")
 
-    # Journal d'audit pour la mise à jour réussie
-    updated_fields = []
-    for k, v in update_data.model_dump(exclude_unset=True).items():
-        if v is not None:
-            updated_fields.append(k)
+    # Journal d'audit pour la mise à jour réussie ; un champ légal envoyé à null (effacé) compte aussi
     audit_msg = construire_trace_audit(
         action=AuditAction.ORGANISME_UPDATE,
         actor_email=user.email,
         target=org_id,
-        details={"fields_changed": ",".join(updated_fields)},
+        details={"fields_changed": champs_modifies(update_data.model_dump(exclude_unset=True), avant, updated)},
         result=AuditResult.SUCCESS
     )
     logger.info(audit_msg)

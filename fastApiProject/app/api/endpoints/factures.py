@@ -1,5 +1,5 @@
 from app.api.dependencies import exiger_roles
-from app.core.audit import AuditAction, tracer_audit
+from app.core.audit import AuditAction, champs_modifies, lire_etat_avant, tracer_audit
 from app.core.logger import get_logger
 from app.models.facturation_consommation_model import GenererBrouillonsConsommation
 from app.models.facture_model import (
@@ -275,18 +275,20 @@ def mettre_a_jour_facture_brouillon(
     Si lignes est fourni, il remplace toutes les lignes et les totaux sont recalculés.
     Le statut, le numéro et les totaux ne sont pas modifiables.
     """
-    champs_envoyes = ",".join(facture_update_data.model_dump(exclude_unset=True).keys())
+    envoyes = facture_update_data.model_dump(exclude_unset=True)
+    avant = lire_etat_avant(lambda: facture_service.obtenir_facture(facture_id, current_user))
     try:
         facture = facture_service.mettre_a_jour_brouillon(facture_id, facture_update_data, current_user)
     except Exception as e:
-        _tracer(AuditAction.FACTURE_UPDATE, current_user, facture_id, details={"fields_changed": champs_envoyes}, erreur=e)
+        # En échec, rien n'a changé : la trace garde les champs que l'on tentait de modifier
+        _tracer(AuditAction.FACTURE_UPDATE, current_user, facture_id, details={"fields_changed": ",".join(envoyes)}, erreur=e)
         raise
     _tracer(
         AuditAction.FACTURE_UPDATE,
         current_user,
         facture_id,
         facture.get("client_id"),
-        {"fields_changed": champs_envoyes},
+        {"fields_changed": champs_modifies(envoyes, avant, facture)},
     )
     return facture
 

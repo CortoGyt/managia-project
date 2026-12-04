@@ -55,7 +55,7 @@ class TestOrganismeDansLesTraces:
 
         reponse = client.put(
             f"/users/management/update/{cible['email']}",
-            json={"is_active": True},
+            json={"is_active": False},
             headers=_entetes(admin["email"]),
         )
         assert reponse.status_code == 200, reponse.text

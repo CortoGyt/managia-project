@@ -42,6 +42,17 @@ class TestAuditDesGroupes:
         assert "[AUDIT] GROUP_UPDATE" in journal_audit.text
         assert "fields_changed=name" in journal_audit.text
 
+    def test_un_champ_renvoye_a_l_identique_n_apparait_pas_dans_la_trace(
+        self, client_authentifie, fabrique_groupe_en_base, org_id_str, journal_audit
+    ):
+        groupe = fabrique_groupe_en_base(organism_id=org_id_str, membres=[])
+
+        reponse = client_authentifie.put(f"/groups/{groupe['_id']}", json={"name": "Groupe renommé bis", "membres": []})
+        assert reponse.status_code == 200, reponse.text
+
+        # « name | » et non « name,membres | » : la liste vide renvoyée telle quelle n'est pas un changement
+        assert "fields_changed=name |" in journal_audit.text
+
     def test_la_suppression_d_un_groupe_est_tracee(self, client_authentifie, fabrique_groupe_en_base, org_id_str, journal_audit):
         groupe = fabrique_groupe_en_base(organism_id=org_id_str, membres=[])
 

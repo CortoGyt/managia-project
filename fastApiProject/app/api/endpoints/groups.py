@@ -1,5 +1,11 @@
 from app.api.dependencies import exiger_roles
-from app.core.audit import AuditAction, cible_avec_nom, tracer_audit
+from app.core.audit import (
+    AuditAction,
+    champs_modifies,
+    cible_avec_nom,
+    lire_etat_avant,
+    tracer_audit,
+)
 from app.core.logger import get_logger
 from app.models.group_model import GroupCreate, GroupDisplay, GroupUpdate
 from app.services.group_service import GroupService
@@ -81,12 +87,13 @@ async def mettre_a_jour_groupe(
     - name : str - Nom du groupe
     - membres : List[str] - Liste des ID utilisateur
     """
+    avant = lire_etat_avant(lambda: group_service.obtenir_groupe(group_id, current_user=current_user))
     try:
         groupe = group_service.mettre_a_jour_groupe(group_id, group_update_data, current_user=current_user)
     except Exception as e:
         _tracer(AuditAction.GROUP_UPDATE, current_user, group_id, erreur=e)
         raise
-    champs = ",".join(group_update_data.model_dump(exclude_unset=True))
+    champs = champs_modifies(group_update_data.model_dump(exclude_unset=True), avant, groupe)
     _tracer(AuditAction.GROUP_UPDATE, current_user, group_id, groupe.organism_id, details={"fields_changed": champs})
     return groupe
 

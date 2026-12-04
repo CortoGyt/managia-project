@@ -23,9 +23,13 @@ Motif : [AUDIT] {ACTION} | Acteur : {actor} | Cible : {target} | Organisme : {or
 Sécurité : ne jamais journaliser les mots de passe, jetons ou contenus sensibles.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 from enum import Enum
 from typing import Any
+
+from app.core.exceptions import AppException
+from fastapi import HTTPException
 
 
 class AuditAction(str, Enum):
@@ -239,3 +243,49 @@ def details_de_modification(donnees, champs_avec_valeur: set[str]) -> dict[str, 
         else:
             details[champ] = valeur
     return details
+
+
+def _en_dict(etat: Any) -> dict | None:
+    """Ramène un état (modèle Pydantic ou dict) à un dict comparable."""
+    if etat is None:
+        return None
+    if hasattr(etat, "model_dump"):
+        return etat.model_dump()
+    return etat
+
+
+def lire_etat_avant(lecture: Callable[[], Any]) -> dict | None:
+    """
+    Lit l'état d'une ressource juste avant sa modification, pour la trace d'audit.
+
+    Renvoie None si la lecture échoue : la modification qui suit lèvera elle-même son erreur,
+    avec son propre code, et la trace se rabat sur les champs envoyés.
+    """
+    try:
+        return _en_dict(lecture())
+    except (HTTPException, AppException):
+        return None
+
+
+def champs_modifies(envoyes: dict, avant: Any, apres: Any) -> str:
+    """
+    Noms des champs envoyés dont la valeur a réellement changé, séparés par des virgules (« aucun » sinon).
+
+    Un formulaire renvoie souvent tous ses champs : on compare l'état avant et après pour ne garder
+    que les vrais changements. Sans état avant, tous les champs envoyés sont gardés. Un champ absent
+    des deux états (donnée non renvoyée par la lecture) compte comme modifié s'il a une valeur.
+    """
+    avant = _en_dict(avant)
+    apres = _en_dict(apres) or {}
+    champs = []
+    for cle, valeur in envoyes.items():
+        if avant is None:
+            champs.append(cle)
+        elif cle in avant or cle in apres:
+            if avant.get(cle) != apres.get(cle):
+                champs.append(cle)
+        elif valeur is not None:
+            champs.append(cle)
+    if not champs:
+        return "aucun"
+    return ",".join(champs)
