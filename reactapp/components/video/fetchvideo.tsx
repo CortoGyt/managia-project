@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Empty } from "@/components/format/empty";
+import { VideoDistante } from "@/components/format/MediaDistant";
 import { VideoResponse } from "@/types";
 import { FetchVideosProps } from "@/types";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
@@ -122,7 +123,7 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
             </CardHeader>
             <CardContent className="flex justify-center p-2">
               {video.video_url && video.video_url !== "PENDING" ? (
-                <video
+                <VideoDistante
                   src={video.video_url}
                   controls
                   className="rounded-md w-full aspect-video bg-black"

@@ -2,6 +2,7 @@ import React from 'react';
 import Image from 'next/image';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { ImageDistante, VideoDistante } from '@/components/format/MediaDistant';
 import CodeBlock from '@/components/prompt/CodeBlock';
 import { BotAvatar } from '@/components/user/bot-avatar';
 import { UserAvatar } from '@/components/user/user-avatar';
@@ -46,10 +47,9 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages, onSupprimer
                 {message.content && typeof message.content === 'string' && message.content.startsWith('http') && (message.content.includes('edenai') || message.content.includes('storage')) ? (
                   <div className="rounded-lg overflow-hidden border bg-white p-2">
                     {message.content.endsWith('.mp4') ? (
-                      <video src={message.content} controls className="w-full max-h-[400px] rounded-lg" />
+                      <VideoDistante src={message.content} controls className="w-full max-h-[400px] rounded-lg" />
                     ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={message.content} alt="Génération IA" className="w-full h-auto rounded-lg shadow-sm" />
+                      <ImageDistante src={message.content} alt="Génération IA" className="w-full h-auto rounded-lg shadow-sm" />
                     )}
                     <a href={message.content} target="_blank" rel="noreferrer" className="text-xs text-blue-500 mt-2 block hover:underline">
                       Ouvrir le lien original

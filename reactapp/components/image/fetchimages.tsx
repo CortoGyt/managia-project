@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Empty } from "@/components/format/empty";
+import { ImageDistante } from "@/components/format/MediaDistant";
 import { ImageResponse } from "@/types";
 import { FetchImagesProps } from "@/types";
 import ImageDownloader from "@/components/image/imagedownloader";
@@ -80,8 +81,7 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
               <CardTitle className={'flex flex-col items-center'}>{image.prompt}</CardTitle>
             </CardHeader>
             <CardContent>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <ImageDistante
                 src={image.image_url}
                 alt={image.prompt}
                 width={500}
