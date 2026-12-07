@@ -144,6 +144,8 @@ const TemplatesManagement: React.FC = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la création du template';
       alert(`Erreur : ${msg}`);
+      // Relancée pour que TemplateForm garde le panneau ouvert et la saisie
+      throw err;
     }
   };
 
@@ -157,6 +159,8 @@ const TemplatesManagement: React.FC = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la mise à jour du template';
       alert(`Erreur : ${msg}`);
+      // Relancée pour que TemplateForm garde le panneau ouvert et la saisie
+      throw err;
     }
   };
 
