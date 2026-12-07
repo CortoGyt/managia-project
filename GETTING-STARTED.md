@@ -72,10 +72,10 @@ Ouvrez `fastApiProject/.env` et renseignez au minimum :
 | Variable | Quoi mettre |
 |---|---|
 | `SECRET_KEY` | Une valeur aléatoire : `openssl rand -hex 32` |
-| `MONGO_USERNAME`, `MONGO_PASSWORD` | Identifiants de la base locale, à votre choix |
-| `MONGO_DB` | Nom de la base, par exemple `managia` (ne pas terminer par `_test`, nom réservé aux tests) |
 | `SUPERADMIN_EMAIL` | L'adresse avec laquelle vous vous connecterez la première fois |
 | `SUPERADMIN_PASSWORD` | Son mot de passe. **Il doit respecter la règle de l'application** (voir ci-dessous) |
+| `MONGO_USERNAME`, `MONGO_PASSWORD` | Identifiants de la base locale, à votre choix |
+| `MONGO_DB` | Nom de la base, par exemple `managia` (ne pas terminer par `_test`, nom réservé aux tests) |
 | `EDEN_API_KEY` | Votre clé API EdenAI (compte sur [edenai.co](https://www.edenai.co)). **Obligatoire** : sans elle, l'API ne démarre pas |
 
 Les autres valeurs du modèle conviennent pour le local.
