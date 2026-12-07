@@ -121,7 +121,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
 
       <div>
         <label className="block text-sm font-semibold mb-2">Modèles IA</label>
-        <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
+        <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white text-black">
           {availableModels.filter((model) => orgAllowedModels.includes(model.id)).length === 0 ? (
             <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour cet organisme</p>
           ) : (
