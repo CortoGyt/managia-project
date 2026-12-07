@@ -624,17 +624,13 @@ class UserService(ServiceBase):
             user_data.organism_id = None
             organism_id_obj = None
         elif not organism_id_obj:
-            # Si aucun organisme n'est fourni, utilise celui de l'utilisateur courant (s'il en a un)
-            if "SuperAdmin" in current_user_obj.get("roles", []):
-                # SuperAdmin créant un non-SuperAdmin : org_id est optionnel
-                user_data.organism_id = None
-            else:
-                # Admin/Formateur créant un utilisateur : org_id est obligatoire
-                current_org = current_user_obj.get("organism_id")
-                if not current_org:
-                    raise HTTPException(status_code=400, detail="L'organisme est obligatoire pour ce rôle")
-                organism_id_obj = vers_object_id(current_org)
-                user_data.organism_id = str(organism_id_obj)
+            # Tout compte non SuperAdmin a un organisme. Sans organisme fourni : celui du créateur (Admin,
+            # Formateur) ; un SuperAdmin n'en a pas, il doit donc toujours le choisir (comme dans le front)
+            current_org = current_user_obj.get("organism_id")
+            if "SuperAdmin" in current_user_obj.get("roles", []) or not current_org:
+                raise HTTPException(status_code=400, detail="L'organisme est obligatoire pour ce rôle")
+            organism_id_obj = vers_object_id(current_org)
+            user_data.organism_id = str(organism_id_obj)
         else:
             # VALIDATION : vérifie que l'organisme existe réellement en base
             org_crud = OrganismeCRUD()
@@ -692,6 +688,17 @@ class UserService(ServiceBase):
 
         org_id_cible = target_user.get("organism_id")
         id_cible = str(target_user["_id"])
+
+        # Promotion au rôle Admin : l'organisme doit exister AVANT d'enregistrer le rôle (sinon le rôle serait
+        # enregistré puis l'ajout à la liste des admins échouerait)
+        devient_admin = "Admin" in new_roles and "Admin" not in target_user.get("roles", [])
+        if devient_admin and (
+            not org_id_cible or not self.organisme_service.obtenir_organisme(str(org_id_cible))
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Impossible d'en faire un Admin : ce compte n'est rattaché à aucun organisme existant.",
+            )
         try:
             if was_admin and not will_be_admin and self._est_dans_la_liste_des_admins(org_id_cible, id_cible):
                 # Retire de la liste des admins (lève ValueError si dernier admin) ; le compte garde son organisme
@@ -707,7 +714,6 @@ class UserService(ServiceBase):
         utilisateur = self.mettre_a_jour_utilisateur(user_email, user_data)
 
         # Promotion au rôle Admin : entre dans la liste de son organisme, une fois le rôle enregistré
-        devient_admin = "Admin" in new_roles and "Admin" not in target_user.get("roles", [])
         if devient_admin and org_id_cible:
             self.organisme_service.ajouter_admin_a_organisme(str(org_id_cible), id_cible)
             logger.info(f"Admin {id_cible} ajouté à la liste de l'organisme lors du changement de rôle")
@@ -759,9 +765,13 @@ class UserService(ServiceBase):
         target_user = self._obtenir_utilisateur_ou_aucun(user_email)
         if not target_user:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-        if "SuperAdmin" not in current_user_obj.get("roles", []):
+        # Son propre compte est toujours lisible
+        if "SuperAdmin" not in current_user_obj.get("roles", []) and user_email != current_user_email:
+            # Sans organisme, un Admin ou un Formateur ne voit personne d'autre (sinon None == None laisserait
+            # lire tous les comptes sans organisme, SuperAdmin compris)
+            org_courant = current_user_obj.get("organism_id")
             if "Admin" in current_user_obj.get("roles", []):
-                if target_user.get("organism_id") != current_user_obj.get("organism_id"):
+                if not org_courant or target_user.get("organism_id") != org_courant:
                     raise HTTPException(status_code=403, detail="Accès refusé")
             elif "Formateur" in current_user_obj.get("roles", []):
                 # group_id n'existe plus sur le document utilisateur depuis la refonte
@@ -769,14 +779,14 @@ class UserService(ServiceBase):
                 # un champ absent des deux côtés valait toujours None == None, donc ce
                 # contrôle ne bloquait plus jamais rien. Fix : vérifie l'appartenance
                 # réelle à un groupe commun (même pattern que obtenir_utilisateurs_accessibles).
-                if target_user.get("organism_id") != current_user_obj.get("organism_id"):
+                if not org_courant or target_user.get("organism_id") != org_courant:
                     raise HTTPException(status_code=403, detail="Accès refusé")
                 if not self._partage_un_groupe_avec(
                     str(current_user_obj.get("_id")) if current_user_obj.get("_id") else None,
                     str(target_user.get("_id")) if target_user.get("_id") else None,
                 ):
                     raise HTTPException(status_code=403, detail="Accès refusé")
-            elif user_email != current_user_email:
+            else:
                 raise HTTPException(status_code=403, detail="Accès refusé")
         return self._formater_utilisateur(target_user)
 

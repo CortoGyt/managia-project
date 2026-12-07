@@ -281,6 +281,8 @@ class OrganismeService(ServiceBase):
                 restes.append(f"{dependances['groupes']} groupe(s)")
             if dependances["sessions"] > 0:
                 restes.append(f"{dependances['sessions']} session(s)")
+            if dependances.get("templates", 0) > 0:
+                restes.append(f"{dependances['templates']} template(s) de session")
             if restes:
                 raise HTTPException(
                     status_code=409,

@@ -123,7 +123,7 @@ class OrganismeCRUD(BaseCRUD):
         return self._convertir_id(self._obtenir_par_id(org_id))
 
     def compter_dependances(self, org_id: str) -> dict:
-        """Compte ce qui est encore rattaché à un organisme : utilisateurs, groupes et sessions.
+        """Compte ce qui est encore rattaché à un organisme : utilisateurs, groupes, sessions et templates de sessions.
 
         Les comptes Admin sont exclus des utilisateurs : l'administrateur d'un organisme ne peut pas
         être supprimé tant qu'il est le dernier (protection du dernier admin), le compter bloquerait
@@ -141,7 +141,10 @@ class OrganismeCRUD(BaseCRUD):
         )
         groupes = self.mongo_access.groupe_collection.count_documents({"organism_id": {"$in": identifiants}})
         sessions = self.mongo_access.sessions_collection.count_documents({"organization_id": {"$in": identifiants}})
-        return {"utilisateurs": utilisateurs, "groupes": groupes, "sessions": sessions}
+        templates = self.mongo_access.session_templates_collection.count_documents(
+            {"organization_id": {"$in": identifiants}}
+        )
+        return {"utilisateurs": utilisateurs, "groupes": groupes, "sessions": sessions, "templates": templates}
 
     def supprimer_organisme(self, org_id: str) -> DeleteResult:
         return self.db.delete_one({"_id": bson.ObjectId(org_id)})

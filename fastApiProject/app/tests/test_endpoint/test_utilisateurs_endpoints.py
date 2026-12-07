@@ -149,8 +149,8 @@ class TestCycleDeVieDesUtilisateurs:
         if user_id:
             suivi_documents.suivre_document("utilisateurs", user_id)
 
-    def test_superadmin_cree_un_non_superadmin_sans_organisme(self, client, tokens_de_connexion, suivi_documents):
-        """Pour un SuperAdmin, l'organisme est facultatif à la création d'un utilisateur non SuperAdmin."""
+    def test_superadmin_ne_cree_pas_un_non_superadmin_sans_organisme(self, client, tokens_de_connexion, suivi_documents):
+        """Un compte non SuperAdmin a toujours un organisme : sans organisme, la création est refusée (400)."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
         user_data = {
             "email": f"missing_org_{int(datetime.now().timestamp())}@example.com",
@@ -161,9 +161,5 @@ class TestCycleDeVieDesUtilisateurs:
         }
 
         response = client.post("/users/management/create", json=user_data, headers=headers)
-        assert response.status_code in [200, 201]
-        data = response.json()
-        user_id = data.get("id") or data.get("_id")
-        if user_id:
-            suivi_documents.suivre_document("utilisateurs", user_id)
-        assert data.get("organism_id") is None
+        assert response.status_code == 400, response.text
+        assert "organisme est obligatoire" in response.json()["detail"]

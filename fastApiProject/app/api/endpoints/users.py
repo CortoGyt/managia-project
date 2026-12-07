@@ -64,7 +64,9 @@ async def inscrire_utilisateur(user_data: UserCreate, current_user: UserDisplay 
         UserDisplay: Les données de l'utilisateur créé.
     """
     try:
-        user = user_service.creer_utilisateur(user_data)
+        # Mêmes contrôles que /users/management/create : organisme existant, hiérarchie des rôles,
+        # Admin ajouté à la liste de son organisme
+        user = user_service.creer_utilisateur_gere(current_user.email, user_data)
     except Exception as e:
         # VOLONTAIRE : capture large pour laisser une trace de la tentative avant la relance (raise nu)
         logger.warning(construire_trace_audit(
