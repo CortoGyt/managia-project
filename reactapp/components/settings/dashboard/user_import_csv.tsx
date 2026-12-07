@@ -110,7 +110,11 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             if (details && Array.isArray(details.errors) && details.errors.length > 0) {
                 // garde l'utilisateur sur l'aperçu et affiche les erreurs pour qu'il puisse traiter le formateur manquant
                 setStatus('preview');
-                setMessage(details.errors.join('\n'));
+                setMessage(details.errors.map((erreur: any) => (
+                    typeof erreur === 'string'
+                        ? erreur
+                        : `${erreur.error_message}${erreur.row_context ? ` (${erreur.row_context})` : ''}`
+                )).join('\n'));
                 return;
             }
 
@@ -199,9 +203,9 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                         <div className="flex items-start gap-3">
                             <AlertCircle className="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0" />
                             <div>
-                                <h3 className="font-semibold text-orange-900 dark:text-orange-100">Formateurs manquants</h3>
+                                <h3 className="font-semibold text-orange-900 dark:text-orange-100">Formateurs à corriger</h3>
                                 <p className="text-sm text-orange-800 dark:text-orange-200 mt-1">
-                                    {formateurs_validation?.total_missing_formateurs} formateur(s) n&apos;existe(nt) pas dans la base de données. Créez-les avant de continuer l&apos;importation.
+                                    {formateurs_validation?.total_missing_formateurs} formateur(s) bloque(nt) l&apos;importation. Créez ceux qui n&apos;existent pas, corrigez les autres dans le fichier, puis relancez l&apos;analyse.
                                 </p>
                             </div>
                         </div>
@@ -239,16 +243,24 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                         </td>
                                         <td className="p-4 font-semibold text-center">{missing.total_eleves}</td>
                                         <td className="p-4 text-center">
-                                            <Button
-                                                size="sm"
-                                                className="bg-blue-600 hover:bg-blue-700 text-white"
-                                                onClick={() => {
-                                                    setSelectedMissingFormateur(missing);
-                                                    setShowFormateurModal(true);
-                                                }}
-                                            >
-                                                Créer Formateur
-                                            </Button>
+                                            {(!missing.reason || missing.reason === 'not_found') ? (
+                                                <Button
+                                                    size="sm"
+                                                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                                                    onClick={() => {
+                                                        setSelectedMissingFormateur(missing);
+                                                        setShowFormateurModal(true);
+                                                    }}
+                                                >
+                                                    Créer Formateur
+                                                </Button>
+                                            ) : (
+                                                <span className="text-sm text-muted-foreground">
+                                                    {missing.reason === 'not_formateur'
+                                                        ? "Ce compte n'a pas le rôle Formateur"
+                                                        : 'Ce formateur appartient à un autre organisme'}
+                                                </span>
+                                            )}
                                         </td>
                                     </tr>
                                 ))}

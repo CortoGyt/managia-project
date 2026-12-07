@@ -55,7 +55,7 @@ class CSVActivationLink(BaseModel):
 
 class CSVImportResponse(BaseModel):
     """Réponse de l'endpoint de confirmation d'import CSV."""
-    success: bool = Field(..., description="Indique si l'import a réussi")
+    success: bool = Field(..., description="Vrai si l'import s'est terminé sans aucune erreur (sinon, voir errors)")
     users: int = Field(default=0, description="Nombre d'utilisateurs créés")
     groups: int = Field(default=0, description="Nombre de groupes créés/mis à jour")
     emails_sent: int = Field(default=0, description="Nombre d'emails d'invitation réellement envoyés (0 si MAIL_ENABLED est désactivé)")
@@ -87,7 +87,7 @@ class FormateursValidationError(BaseModel):
     total_eleves: int = Field(..., description="Total des formés affectés sur tous les groupes")
     reason: str | None = Field(
         default=None,
-        description="Motif de l'échec de validation : 'not_found' ou 'wrong_organization'"
+        description="Motif de l'échec de validation : 'not_found', 'wrong_organization' ou 'not_formateur'"
     )
 
 

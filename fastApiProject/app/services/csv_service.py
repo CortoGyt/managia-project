@@ -78,7 +78,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         if not validation_result["success"]:
             logger.warning(
-                f"Échec de la validation des formateurs du CSV : {validation_result['missing_count']} missing formateurs, "
+                f"Échec de la validation des formateurs du CSV : {validation_result['missing_count']} formateur(s) refusé(s), "
                 f"{validation_result['affected_eleves']} formé(s) concerné(s)"
             )
             # Renvoie le rapport de validation à la place de l'aperçu
@@ -118,7 +118,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         if not data:
             journaliser_operation_fichier("import", error="empty_data")
             raise ValidationException(
-                "Import data cannot be empty",
+                "Aucune donnée à importer",
                 log_details="Empty data provided for import",
             )
 
@@ -161,17 +161,12 @@ des erreurs est précise afin de diagnostiquer les échecs.
                     existing_eleves[existing["email"]] = existing
                 logger.debug(f"Trouvé {len(existing_eleves)} formé(s) existant(s) par la requête groupée")
 
-            # Conserve un instantané propre au cas où une tentative de transaction échoue et qu'on réessaie
-            # sans transaction. Cela évite que des erreurs de la tentative de transaction ne
-            # se propagent dans le résumé de la nouvelle tentative.
+            # Instantané des groupes et des erreurs, pour une reprise sans transaction : les écritures de
+            # groupe de la transaction sont annulées, ses erreurs seront reproduites par la reprise.
             base_summary = {
-                "users": summary["users"],
                 "groups": summary["groups"],
                 "errors": list(summary["errors"]),
-                "emails_sent": summary["emails_sent"],
-                "activation_links": list(summary["activation_links"]),
             }
-            base_existing_eleves = dict(existing_eleves)
 
             disable_transactions = os.getenv("DISABLE_TRANSACTIONS", "").strip().lower() in ("1", "true", "yes")
 
@@ -196,15 +191,12 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 if disable_transactions or "transaction" in str(tx_error).lower() or "replica set" in str(tx_error).lower():
                     logger.warning("Échec de la transaction, nouvelle tentative sans transaction : %s", tx_error)
 
-                    # Réinitialise l'état en mémoire pour éviter de propager les erreurs/compteurs
-                    # de la tentative de transaction dans la nouvelle tentative sans transaction.
-                    summary["users"] = base_summary["users"]
+                    # Les groupes écrits dans la transaction sont annulés : on remet leur compteur et les
+                    # erreurs à l'état d'avant. Les formés, eux, sont créés hors transaction et existent
+                    # déjà : on garde leur compteur, leurs liens d'activation et le cache existing_eleves,
+                    # sinon la reprise les croirait absents et les laisserait hors du groupe.
                     summary["groups"] = base_summary["groups"]
                     summary["errors"] = list(base_summary["errors"])
-                    summary["emails_sent"] = base_summary["emails_sent"]
-                    summary["activation_links"] = list(base_summary["activation_links"])
-                    existing_eleves.clear()
-                    existing_eleves.update(base_existing_eleves)
 
                     for groupe, group_data in groups_dict.items():
                         logger.debug("Traitement du groupe '%s' avec formateur=%s formés=%d (sans transaction)",
@@ -243,7 +235,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 csv_errors.append(CSVError(field="unknown", error_message=str(error_msg)))
 
         return CSVImportResponse(
-            success=True,
+            success=not csv_errors,
             users=summary["users"],
             groups=summary["groups"],
             emails_sent=summary["emails_sent"],
@@ -253,10 +245,10 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
 
     def _verifier_format_fichier(self, filename: str) -> None:
-        if not filename or not filename.endswith(".csv"):
+        if not filename or not filename.lower().endswith(".csv"):
             journaliser_operation_fichier("upload", filename, error="invalid_format")
             raise InvalidFileException(
-                "File must be in CSV format",
+                "Le fichier doit être au format CSV (.csv)",
                 log_details=f"Invalid file format: {filename}",
             )
 
@@ -278,6 +270,11 @@ des erreurs est précise afin de diagnostiquer les échecs.
 
         Lève InvalidFileException si aucun encodage ne convient ou si le fichier est vide.
         """
+        # Fichier vide (ou seulement la marque d'encodage UTF-8) : inutile d'essayer les encodages
+        if not content.lstrip(b"\xef\xbb\xbf").strip():
+            journaliser_operation_fichier("parse", filename, error="empty_file")
+            raise InvalidFileException("Le fichier CSV est vide")
+
         # Essaie d'abord UTF-8, puis se replie sur cp1252
         encodings = ["utf-8-sig", "utf-8", "cp1252", "latin-1"]
         df = None
@@ -306,7 +303,8 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 # Analyse le CSV avec le délimiteur détecté
                 df = pd.read_csv(io.BytesIO(content), encoding=encoding, delimiter=delimiter)
                 logger.info(f"CSV analysé avec succès avec l'encodage {encoding} et le délimiteur {delimiter!r}")
-                return df
+                # Sortie de boucle (et non return) : le contrôle « fichier sans ligne » ci-dessous doit s'appliquer
+                break
 
             except pd.errors.EmptyDataError:
                 logger.warning(f"Le CSV semble vide avec {encoding}")
@@ -324,7 +322,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         if df is None:
             journaliser_operation_fichier("parse", filename, error="encoding_error")
             raise InvalidFileException(
-                "Could not parse CSV file - unsupported encoding. Please use UTF-8 or cp1252 (Windows Latin-1)",
+                "Impossible de lire le fichier CSV : encodage non pris en charge. Enregistrez-le en UTF-8 ou en Windows (cp1252)",
                 log_details=f"CSV parsing failed for {filename} with all attempted encodings",
             )
 
@@ -332,7 +330,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         if df.empty:
             journaliser_operation_fichier("parse", filename, error="empty_file")
             raise InvalidFileException(
-                "CSV file is empty",
+                "Le fichier CSV ne contient aucune ligne de données",
                 log_details=f"CSV is empty: {filename}",
             )
 
@@ -347,7 +345,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         if missing:
             journaliser_operation_fichier("validate", filename, error="missing_columns")
             raise ValidationException(
-                f"Required columns missing: {', '.join(missing)}",
+                f"Colonnes obligatoires manquantes : {', '.join(missing)}",
                 log_details=f"Missing columns in CSV: {missing}",
             )
 
@@ -501,6 +499,13 @@ des erreurs est précise afin de diagnostiquer les échecs.
                     is_invalid = True
                     error_reason = "wrong_organization"
 
+            if not is_invalid:
+                roles_du_compte = existing_formateurs_dict[formateur_email]["user_doc"].get("roles") or []
+                if "Formateur" not in roles_du_compte:
+                    # Le compte existe mais n'est pas Formateur (Formé, Admin...) : refusé, comme à la confirmation
+                    is_invalid = True
+                    error_reason = "not_formateur"
+
             # Ne construit affected_groups_list et ne compte que si le formateur est invalide
             if is_invalid:
                 affected_groups_list = []
@@ -537,7 +542,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 total_affected_groups=total_affected_groups,
             )
             logger.warning(
-                f"Échec de la validation des formateurs : {len(missing_formateurs)} missing, "
+                f"Échec de la validation des formateurs : {len(missing_formateurs)} formateur(s) refusé(s), "
                 f"{total_affected_eleves} formé(s) dans {total_affected_groups} groupe(s) concerné(s)"
             )
             return {
@@ -623,6 +628,14 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 summary["errors"].append(CSVError(
                     field="Formateur_mail",
                     error_message="Le formateur appartient à un autre organisme",
+                    row_context=f"Groupe: {groupe}, Email: {formateur_email}"
+                ))
+                return
+
+            if "Formateur" not in (formateur.get("roles") or []):
+                summary["errors"].append(CSVError(
+                    field="Formateur_mail",
+                    error_message="Ce compte n'a pas le rôle Formateur",
                     row_context=f"Groupe: {groupe}, Email: {formateur_email}"
                 ))
                 return
@@ -730,10 +743,17 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 return created_user["_id"]
 
             except DuplicateResourceException as e:
+                # Compte créé entre la lecture groupée et cette création (par exemple pendant une tentative
+                # en transaction qui a échoué) : on le relit et on le rattache au groupe s'il est du même organisme.
+                existant = users_col.find_one({"email": eleve_email})
+                if existant and str(existant.get("organism_id")) == str(org_id):
+                    logger.info("Le formé %s existe déjà dans l'organisme, rattaché au groupe %s", eleve_email, groupe)
+                    existing_eleves[eleve_email] = existant
+                    return existant["_id"]
                 logger.warning(f"Le formé {eleve_email} existe déjà (doublon) : {e!s}")
                 summary["errors"].append(CSVError(
                     field="Eleve_Mail",
-                    error_message="Le formé existe déjà",
+                    error_message="Le formé appartient à un autre organisme" if existant else "Le formé existe déjà",
                     row_context=f"Groupe: {groupe}, Email: {eleve_email}"
                 ))
                 return None
@@ -766,7 +786,11 @@ des erreurs est précise afin de diagnostiquer les échecs.
             return None
 
     def _creer_ou_mettre_a_jour_groupe(self, groupe: str, org_id, group_user_ids: list, group_col, summary: dict, session=None) -> None:
-        """Upsert du groupe, dans la session de la transaction si elle est fournie."""
+        """Upsert du groupe, dans la session de la transaction si elle est fournie.
+
+        Les membres du fichier sont AJOUTÉS au groupe ($addToSet) : un réimport ne retire personne
+        (membre ajouté à la main, ligne en erreur). Les retraits se font dans Gestion des groupes.
+        """
         try:
             result = group_col.update_one(
                 {"name": groupe, "organism_id": str(org_id)},
@@ -775,7 +799,8 @@ des erreurs est précise afin de diagnostiquer les échecs.
                         "organism_id": str(org_id),
                         "created_at": datetime.now(timezone.utc),
                     },
-                    "$set": {"membres": group_user_ids},
+                    "$addToSet": {"membres": {"$each": group_user_ids}},
+                    "$set": {"updated_at": datetime.now(timezone.utc)},
                 },
                 upsert=True,
                 collation={"locale": "fr", "strength": 2},
@@ -785,7 +810,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
                 summary["groups"] += 1
                 logger.info(f"Groupe '{groupe}' créé avec {len(group_user_ids)} membre(s)")
             else:
-                logger.info(f"Groupe '{groupe}' mis à jour avec {len(group_user_ids)} membre(s)")
+                logger.info(f"Groupe '{groupe}' mis à jour : {len(group_user_ids)} membre(s) du fichier ajouté(s) s'ils n'y étaient pas")
         except Exception as e:  # noqa: BLE001
             # VOLONTAIRE : capture large pour l'upsert d'un groupe par ligne
             # Une opération de groupe en erreur ne doit pas interrompre tout le lot d'import

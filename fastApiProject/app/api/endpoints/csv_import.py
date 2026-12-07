@@ -70,10 +70,11 @@ async def traiter_csv_pour_apercu(request: Request, file: UploadFile = File(...)
             logger.info(audit_msg)
 
         return result
+    # e.message : message destiné à l'utilisateur ; str(e) donnerait le texte de journal (log_details)
     except InvalidFileException as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=e.message)
     except ValidationException as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=e.message)
 
 
 @router.post("/confirm", response_model=CSVImportResponse)
@@ -111,4 +112,4 @@ async def confirmer_import_csv(request: Request, data: list[CSVRowData] = Body(.
             error_reason=str(e)
         )
         logger.warning(audit_msg)
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=e.message)
