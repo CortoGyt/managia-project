@@ -188,6 +188,13 @@ const FetchComments: React.FC<FetchCommentsProps> = ({ refreshTrigger = 0 }) => 
               )}
             </TableRow>
           ))}
+          {filteredComments.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={estSuperAdmin ? 6 : 5} className="text-center text-gray-500">
+                {comments.length === 0 ? 'Aucun commentaire pour le moment.' : 'Aucun commentaire ne correspond aux filtres.'}
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
       </Table>
     </div>

@@ -21,6 +21,8 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
       <button
         className="absolute top-2 right-2 mr-2 bg-gray-700 text-white rounded"
         onClick={copierDansPressePapiers}
+        aria-label="Copier le code"
+        title="Copier le code"
       >
         <ClipboardCopy className=" flex m-1" size={16} />
       </button>

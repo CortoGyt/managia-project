@@ -16,7 +16,7 @@ const MobileSidebar = () => {
     return (
         <Sheet>
             <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden">
+                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Ouvrir le menu" title="Ouvrir le menu">
                     <Menu />
                 </Button>
             </SheetTrigger>

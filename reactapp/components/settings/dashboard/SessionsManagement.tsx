@@ -468,7 +468,7 @@ const SessionsManagement: React.FC = () => {
               ) : modelesAutorises.length === 0 ? (
                 <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour cet organisme</p>
               ) : (
-                <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
+                <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white text-black">
                   {modelesAutorises.map((model) => (
                     <div key={model.id} className="flex items-center">
                       <input

@@ -78,7 +78,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry, onSupprime
           },
           td({ node, ...props }) {
             return (
-              <td className="py-2 px-4 border-b border-gray-200 bg-white text-sm">
+              <td className="py-2 px-4 border-b border-gray-200 bg-white text-black text-sm">
                 {props.children}
               </td>
             );

@@ -50,6 +50,13 @@ const TableauUtilisateurs: React.FC<TableauUtilisateursProps> = ({ users, userSe
             {filteredUsers.map((user) => (
               <LigneUtilisateur key={user.email} user={user} {...propsLigne} />
             ))}
+            {filteredUsers.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-6 py-4 text-sm text-gray-500 text-center">
+                  Aucun utilisateur ne correspond à la recherche
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

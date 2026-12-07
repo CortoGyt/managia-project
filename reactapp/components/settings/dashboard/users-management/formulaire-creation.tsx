@@ -44,7 +44,7 @@ const FormulaireCreation: React.FC<FormulaireCreationProps> = ({
     <Card className="p-6 mb-8 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-lg font-semibold">Créer un nouvel utilisateur</h3>
-        <button onClick={onAnnuler} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded">
+        <button onClick={onAnnuler} aria-label="Fermer" title="Fermer" className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded">
           <X className="w-5 h-5" />
         </button>
       </div>

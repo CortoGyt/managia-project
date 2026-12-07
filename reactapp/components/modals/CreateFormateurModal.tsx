@@ -116,6 +116,8 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
           <h2 className="text-lg font-semibold">Créer Formateur</h2>
           <button
             onClick={onClose}
+            aria-label="Fermer"
+            title="Fermer"
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
           >
             <X size={20} />

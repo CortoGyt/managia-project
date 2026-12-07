@@ -162,7 +162,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
             disabled={isLoading || !selectedModel}
             className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 text-primary-foreground shadow px-4 py-2 md:h-10 lg:h-10 md:px-6 lg:px-8 sm:px-4 sm:py-2 w-full h-full md:w-full lg:w-full xl:w-full bg-primary hover:bg-primary/90 transition-colors duration-200 ease-in-out"
           >
-            {isLoading ? <Loader /> : "Generate"}
+            {isLoading ? <Loader /> : "Générer"}
           </button>
         </div>
 
