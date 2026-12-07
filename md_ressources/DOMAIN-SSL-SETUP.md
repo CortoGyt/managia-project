@@ -112,10 +112,8 @@ args:
 Cette valeur est compilée dans l'image du front : elle ne prend effet qu'après un nouveau build, que le
 déploiement automatique effectue.
 
-### 3d. Mettre à jour le script de contrôle, la valeur par défaut et le script d'aide
+### 3d. Mettre à jour la valeur par défaut et le script d'aide
 
-- `fastApiProject/scripts/prod-safety-check.sh` (ligne 67) : le `grep -q "NEXT_PUBLIC_API_BASE_URL=http://16.192.3.43/api"`
-  doit chercher la nouvelle URL, sinon le contrôle échoue.
 - `fastApiProject/app/services/user_service.py` (ligne 65) : valeur par défaut de `FRONTEND_BASE_URL`.
 - `fastApiProject/scripts/generate_signup_link.py` (lignes 103, 156, 165 et 167) : adresses de repli.
 
@@ -421,7 +419,7 @@ dig app.yourdomain.com
 - [ ] `FRONTEND_BASE_URL` ajouté dans `fastApiProject/.env` du serveur, avec l'URL HTTPS
 - [ ] `ALLOWED_ORIGINS` **et** `HTTPS_ENABLED=true` mis à jour dans `.github/workflows/deployment_prod.yml`
 - [ ] `NEXT_PUBLIC_API_BASE_URL` mis à jour dans `docker-compose.yml` (service `reactapp`)
-- [ ] `fastApiProject/scripts/prod-safety-check.sh`, `user_service.py` et `generate_signup_link.py` mis à jour
+- [ ] `user_service.py` et `generate_signup_link.py` mis à jour
 - [ ] `nginx/conf.d/default.conf` mis à jour (redirection HTTP, serveur HTTPS avec les en-têtes de sécurité et la CSP) dans le dépôt
 - [ ] Volume `./certificates` monté dans `docker-compose.yml`
 - [ ] Modifications poussées sur `prod` et déploiement réussi (conteneurs recréés)

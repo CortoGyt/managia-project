@@ -30,7 +30,19 @@ Les données qui entrent et sortent sont décrites par des modèles **Pydantic**
 | `utils/` | Outils : dates, identifiants MongoDB, monnaie, calcul et PDF des factures (`facture/`). |
 | `tests/` | Les tests (voir [leur README](app/tests/README.md)). |
 
-Le dossier `scripts/` contient des scripts ponctuels (rattrapage de données, données fictives pour la facturation). Lire l'en-tête de chaque script avant de l'exécuter : certains modifient la base.
+Le dossier `scripts/` contient les scripts d'exploitation et de développement. Lire l'en-tête de chaque script avant
+de l'exécuter : certains modifient la base.
+
+| Script | Rôle | Lancé par |
+|---|---|---|
+| `init-mongodb-replica.sh` | Initialise le replica set de MongoDB. | Le service Docker `mongo-init`, au démarrage. |
+| `mongo-backup.sh` | Sauvegarde quotidienne de la base de production (copie de référence ; le serveur exécute `~/backups/mongo-backup.sh`, à garder identique). | Le cron du serveur. |
+| `rapatrier-sauvegarde.sh` | Rapatrie la dernière sauvegarde du serveur sur le poste de travail, hors du dépôt. | `~/.bashrc` du poste (une fois par jour), ou à la main. |
+| `reproduire-ci.sh` | Reproduit la CI sur le poste : MongoDB jetable en replica set (port 27018), puis toute la suite de tests. | À la main. |
+| `semer_consommation_facturation.py` | Sème ou supprime de la consommation **fictive** pour tester la facturation mensuelle. Jamais en production. | À la main. |
+| `generate_signup_link.py` | Génère un lien d'inscription ou de réinitialisation de mot de passe pour un compte. | À la main. |
+
+Voir aussi `md_ressources/MAINTENANCE-PROCEDURES.md` pour les sauvegardes.
 
 ## Démarrage
 
