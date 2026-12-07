@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any
 
 from app.crud.base_crud import BaseCRUD
@@ -11,8 +12,12 @@ from app.models.consommation_model import (
 from app.models.reglages_model import ReglagesEffectifs
 from app.services.reglages_service import ReglagesService
 from app.utils.groupes_utils import filtre_groupes_du_formateur
-from app.utils.monnaie_utils import MICROS_PAR_UNITE, prix_en_micro_euros
-from bson import ObjectId
+from app.utils.monnaie_utils import (
+    MICROS_PAR_UNITE,
+    POINTS_DE_BASE_PAR_UNITE,
+    prix_en_micro_euros,
+)
+from bson import Decimal128, ObjectId
 from bson.errors import InvalidId
 
 LIBELLES_TYPE = {
@@ -21,6 +26,10 @@ LIBELLES_TYPE = {
     TypeConsommation.VIDEO.value: "Vidéo",
     TypeConsommation.COMPARISON.value: "Comparaison",
 }
+
+# Lignes affichées dans l'historique de la page de consommation (les plus récentes) ; totaux et résumé par
+# modèle portent toujours sur toute la période
+LIMITE_DETAILS = 200
 
 # Filtre du registre qui ne correspond à aucune ligne : périmètre vide ou accès refusé.
 # Une liste d'e-mails vide ne doit jamais devenir un filtre vide, qui renverrait toute la consommation.
@@ -187,33 +196,16 @@ class UsageCRUD(BaseCRUD):
         fin = datetime(annee + (numero == 12), numero % 12 + 1, 1, tzinfo=timezone.utc)
         return debut, fin
 
-    def _obtenir_usage_combine(
-        self,
+    @staticmethod
+    def _requete_registre(
         user_emails: list[str],
         period_start: datetime | None = None,
         period_end: datetime | None = None,
         filtre_registre: dict | None = None,
-    ) -> list[dict[str, Any]]:
-        """
-        Lit la consommation dans le registre, de la plus récente à la plus ancienne.
+    ) -> dict:
+        """Filtre du registre : périmètre (liste d'e-mails, ou filtre du registre à la place) et période [début, fin).
 
-        Le périmètre est donné soit par une liste d'e-mails, soit par un filtre du registre (organisme, ou
-        filtre vide pour tout le registre). Une liste d'e-mails vide ne renvoie rien.
-
-        Limite connue : toute la période est lue en mémoire et renvoyée d'un bloc (ni limite ni pagination), et le
-        front calcule le résumé par modèle à partir de cette liste complète. Sans mois (option « tout l'historique »
-        de la page), la lecture n'est même pas bornée par une période. Sans conséquence aux volumes de développement ;
-        à revoir avant un déploiement avec beaucoup d'appels : totaux et résumé par modèle calculés par agrégation
-        (`$group`) et tableau limité aux lignes les plus récentes.
-
-        Args:
-            user_emails: E-mails des utilisateurs à inclure (ignorée si filtre_registre est fourni)
-            period_start: Début de période optionnel (inclus, champ created_at)
-            period_end: Fin de période optionnelle (exclue, champ created_at)
-            filtre_registre: Filtre du registre à utiliser à la place des e-mails
-
-        Returns:
-            Liste des lignes formatées, prix en euros (taux et marge de l'organisme de chaque ligne)
+        Une liste d'e-mails vide ne correspond à aucune ligne.
         """
         if filtre_registre is None:
             filtre_registre = {"user_email": {"$in": list(user_emails)}}
@@ -226,26 +218,149 @@ class UsageCRUD(BaseCRUD):
             if period_end:
                 bornes["$lt"] = period_end
             requete["created_at"] = bornes
+        return requete
 
+    def _obtenir_usage_combine(
+        self,
+        user_emails: list[str],
+        period_start: datetime | None = None,
+        period_end: datetime | None = None,
+        filtre_registre: dict | None = None,
+        limite: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """
+        Lit le détail de la consommation dans le registre, de la plus récente à la plus ancienne.
+
+        Le périmètre est donné soit par une liste d'e-mails, soit par un filtre du registre (organisme, ou
+        filtre vide pour tout le registre). Une liste d'e-mails vide ne renvoie rien. La page de consommation
+        n'en lit que les `LIMITE_DETAILS` plus récentes ; ses totaux viennent de `_totaux_et_resume`.
+
+        Args:
+            user_emails: E-mails des utilisateurs à inclure (ignorée si filtre_registre est fourni)
+            period_start: Début de période optionnel (inclus, champ created_at)
+            period_end: Fin de période optionnelle (exclue, champ created_at)
+            filtre_registre: Filtre du registre à utiliser à la place des e-mails
+            limite: Nombre maximal de lignes (toutes si None)
+
+        Returns:
+            Liste des lignes formatées, prix en euros (taux et marge de l'organisme de chaque ligne)
+        """
+        requete = self._requete_registre(user_emails, period_start, period_end, filtre_registre)
         reglages_par_organisme = {}
         items = []
-        for ligne in self.registre.lister(requete):
+        for ligne in self.registre.lister(requete, limite):
             organisme = ligne.get("organism_id")
             if organisme not in reglages_par_organisme:
                 reglages_par_organisme[organisme] = self.reglages.obtenir_effectifs(organisme)
             items.append(self._ligne_vers_item(ligne, reglages_par_organisme[organisme]))
         return items
 
-    @staticmethod
-    def _reponse(combined: list[dict[str, Any]], **extra) -> dict[str, Any]:
-        total_cost = 0
-        for item in combined:
-            total_cost += item["cost"]
+    def _totaux_et_resume(self, requete: dict) -> dict[str, Any]:
+        """
+        Totaux de toute la période et résumé par modèle, calculés par MongoDB (rien n'est chargé ligne à ligne).
+
+        Le prix de chaque ligne est calculé dans le pipeline exactement comme `_ligne_vers_item` : montant compté
+        selon le statut (`cout_ligne_usd_micros`), converti avec le taux et la marge de l'organisme de la ligne,
+        tronqué au micro-euro, puis additionné. Les sommes sont donc identiques à celles du détail complet. Le
+        calcul passe en décimal pour rester exact au-delà de la précision d'un nombre à virgule.
+
+        Le résumé est regroupé par modèle ; son type est celui de la ligne la plus récente du modèle (une
+        comparaison s'affiche comme du texte).
+        """
+        cout_compte = {
+            "$switch": {
+                "branches": [
+                    {
+                        "case": {"$eq": ["$statut", StatutConsommation.FINALISEE.value]},
+                        "then": {"$ifNull": ["$cost_usd_micros", 0]},
+                    },
+                    {
+                        "case": {"$eq": ["$statut", StatutConsommation.RESERVEE.value]},
+                        "then": {"$ifNull": ["$reserved_usd_micros", 0]},
+                    },
+                ],
+                "default": 0,
+            }
+        }
+
+        # Facteur de prix de chaque organisme présent : taux x (10 000 + marge), d'après ses réglages effectifs
+        def facteur(reglages: ReglagesEffectifs) -> int:
+            return reglages.taux_usd_eur_micros * (POINTS_DE_BASE_PAR_UNITE + reglages.marge_bp)
+
+        organismes = [o for o in self.registre.organismes(requete) if o]
+        branches = []
+        for organisme in organismes:
+            branches.append(
+                {
+                    "case": {"$eq": ["$organism_id", organisme]},
+                    "then": facteur(self.reglages.obtenir_effectifs(organisme)),
+                }
+            )
+        facteur_sans_organisme = facteur(self.reglages.obtenir_effectifs(None))
+        facteur_ligne = facteur_sans_organisme
+        if branches:
+            facteur_ligne = {"$switch": {"branches": branches, "default": facteur_sans_organisme}}
+
+        prix_ligne = {
+            "$floor": {
+                "$divide": [
+                    {"$multiply": [{"$toDecimal": cout_compte}, {"$toDecimal": facteur_ligne}]},
+                    {"$toDecimal": MICROS_PAR_UNITE * POINTS_DE_BASE_PAR_UNITE},
+                ]
+            }
+        }
+
+        pipeline = [
+            {"$match": requete},
+            {"$addFields": {"_prix": prix_ligne}},
+            {
+                "$facet": {
+                    "total": [{"$group": {"_id": None, "prix": {"$sum": "$_prix"}, "requetes": {"$sum": 1}}}],
+                    "resume": [
+                        {"$sort": {"created_at": -1}},
+                        {
+                            "$group": {
+                                "_id": "$modelused",
+                                "type": {"$first": "$type"},
+                                "requetes": {"$sum": 1},
+                                "tokens_in": {"$sum": {"$ifNull": ["$tokens_in", 0]}},
+                                "tokens_out": {"$sum": {"$ifNull": ["$tokens_out", 0]}},
+                                "prix": {"$sum": "$_prix"},
+                            }
+                        },
+                    ],
+                }
+            },
+        ]
+        resultat = self.registre.agreger(pipeline)[0]
+
+        def en_micros(valeur) -> int:
+            if isinstance(valeur, Decimal128):
+                valeur = valeur.to_decimal()
+            return int(Decimal(valeur or 0))
+
+        total = resultat["total"][0] if resultat["total"] else {"prix": 0, "requetes": 0}
+        resume = []
+        for groupe in resultat["resume"]:
+            type_groupe = groupe.get("type")
+            tokens_in = groupe["tokens_in"]
+            tokens_out = groupe["tokens_out"]
+            resume.append(
+                {
+                    "name": groupe["_id"] if groupe["_id"] is not None else "unknown",
+                    "type": "text" if type_groupe in (None, TypeConsommation.COMPARISON.value) else type_groupe,
+                    "requestCount": groupe["requetes"],
+                    "tokensIn": tokens_in,
+                    "tokensOut": tokens_out,
+                    "totalTokens": tokens_in + tokens_out,
+                    "cost": en_micros(groupe["prix"]) / MICROS_PAR_UNITE,
+                }
+            )
+        resume.sort(key=lambda modele: modele["cost"], reverse=True)
         return {
-            "total_cost": round(total_cost, 4),
-            "total_requests": len(combined),
-            "details": combined,
-            **extra,
+            "total_cost": round(en_micros(total["prix"]) / MICROS_PAR_UNITE, 4),
+            "total_requests": total["requetes"],
+            "resume_par_modele": resume,
         }
 
     def _filtre_hierarchie(
@@ -494,11 +609,15 @@ class UsageCRUD(BaseCRUD):
                     target_emails = [filter_id]
                 display_level = "personal"
 
-        # Récupère la consommation combinée
+        # Totaux et résumé par modèle sur toute la période (MongoDB), détail limité aux lignes les plus récentes
         debut, fin = self._bornes_du_mois(mois)
-        combined = self._obtenir_usage_combine(target_emails, debut, fin, filtre_registre=filtre_registre)
-        return self._reponse(
-            combined,
-            access_level=display_level,
-            filtered_by={"type": filter_type, "id": filter_id} if filter_type and filter_id else None,
-        )
+        requete = self._requete_registre(target_emails, debut, fin, filtre_registre)
+        return {
+            **self._totaux_et_resume(requete),
+            "details": self._obtenir_usage_combine(
+                target_emails, debut, fin, filtre_registre=filtre_registre, limite=LIMITE_DETAILS
+            ),
+            "details_limite": LIMITE_DETAILS,
+            "access_level": display_level,
+            "filtered_by": {"type": filter_type, "id": filter_id} if filter_type and filter_id else None,
+        }

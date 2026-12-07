@@ -55,8 +55,12 @@ interface LigneUsage {
 
 interface ReponseUsage {
     total_cost: number;
+    total_requests: number;
     access_level?: string;
+    // Lignes les plus récentes seulement (au plus details_limite) ; totaux et résumé portent sur toute la période
     details: LigneUsage[];
+    details_limite: number;
+    resume_par_modele: ResumeModele[];
 }
 
 interface ResumeModele {
@@ -212,32 +216,8 @@ const UsageContent: React.FC = () => {
         return users;
     }, [filterOptions, filterState.organization, filterState.group]);
 
-    const modelSummary = useMemo(() => {
-        if (!usageData?.details) return [];
-
-        const summary = usageData.details.reduce<Record<string, ResumeModele>>((acc, curr) => {
-            const model = curr.modelused;
-            if (!acc[model]) {
-                acc[model] = {
-                    name: model,
-                    type: curr.type || "text",
-                    requestCount: 0,
-                    tokensIn: 0,
-                    tokensOut: 0,
-                    totalTokens: 0,
-                    cost: 0
-                };
-            }
-            acc[model].requestCount += 1;
-            acc[model].tokensIn += (curr.tokens_in || 0);
-            acc[model].tokensOut += (curr.tokens_out || 0);
-            acc[model].totalTokens += (curr.total_tokens || 0);
-            acc[model].cost += (curr.cost || 0);
-            return acc;
-        }, {});
-
-        return Object.values(summary).sort((a, b) => b.cost - a.cost);
-    }, [usageData]);
+    // Résumé par modèle calculé par le serveur sur toute la période (déjà trié par coût décroissant)
+    const modelSummary = usageData?.resume_par_modele ?? [];
 
     const obtenirInfosNiveauAcces = () => {
         const level = usageData?.access_level;
@@ -481,7 +461,11 @@ const UsageContent: React.FC = () => {
                         <span className="font-semibold text-sm text-muted-foreground">Historique des requêtes</span>
                     </div>
                     {!loading && usageData?.details && (
-                        <span className="text-xs text-muted-foreground font-mono">{usageData.details.length} entrées</span>
+                        <span className="text-xs text-muted-foreground font-mono">
+                            {usageData.total_requests > usageData.details.length
+                                ? `${usageData.details.length} dernières sur ${usageData.total_requests} entrées`
+                                : `${usageData.details.length} entrées`}
+                        </span>
                     )}
                 </div>
 

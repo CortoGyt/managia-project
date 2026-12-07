@@ -40,12 +40,23 @@ class ConsommationCRUD(BaseCRUD):
         """Totaux de l'utilisateur pour la période [debut, fin)."""
         return self._totaux({"user_email": user_email}, debut, fin)
 
-    def lister(self, filtre: dict) -> list[dict]:
-        """Lignes qui correspondent au filtre, de la plus récente à la plus ancienne.
+    def lister(self, filtre: dict, limite: int | None = None) -> list[dict]:
+        """Lignes qui correspondent au filtre, de la plus récente à la plus ancienne (au plus `limite` lignes).
 
         Un filtre vide renvoie tout le registre : l'appelant décide du périmètre.
         """
-        return list(self.db.find(filtre).sort("created_at", -1))
+        curseur = self.db.find(filtre).sort("created_at", -1)
+        if limite:
+            curseur = curseur.limit(limite)
+        return list(curseur)
+
+    def organismes(self, filtre: dict) -> list:
+        """Identifiants d'organisme distincts des lignes qui correspondent au filtre."""
+        return self.db.distinct("organism_id", filtre)
+
+    def agreger(self, pipeline: list[dict]) -> list[dict]:
+        """Exécute un pipeline d'agrégation sur le registre."""
+        return list(self.db.aggregate(pipeline))
 
     def agreger_pour_facturation(self, debut: datetime, fin: datetime) -> list[dict]:
         """Lignes finalisées de la période [debut, fin), regroupées par organisme, type et modèle.

@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timezone
 
 import pytest
+from app.crud import usage_crud as module_usage
 from app.crud.usage_crud import (
     FILTRE_AUCUNE_LIGNE,
     UsageCRUD,
@@ -145,7 +146,7 @@ class TestConversionEnEuros:
         )
         semer(mongo_access, 10 * USD)
 
-        usage = crud._reponse(crud._obtenir_usage_combine([f"eleve{DOMAINE}"]))
+        usage = crud._totaux_et_resume(crud._requete_registre([f"eleve{DOMAINE}"]))
 
         assert usage["total_cost"] == 10.8  # 10 x 0,90 x 1,20
 
@@ -393,3 +394,79 @@ class TestPerimetres:
 
     def test_filtre_aucune_ligne_n_est_un_filtre_vide(self):
         assert FILTRE_AUCUNE_LIGNE != {}
+
+
+class TestTotauxCalculesParMongo:
+    """Totaux et résumé par modèle calculés par MongoDB : mêmes chiffres que l'addition du détail complet."""
+
+    def test_totaux_et_resume_egaux_a_l_addition_du_detail(self, mongo_access, crud, monkeypatch):
+        par_organisme = {ORG_A: reglages(923_457, 1_750), ORG_B: reglages(1_000_000, 0)}
+        monkeypatch.setattr(
+            crud.reglages, "obtenir_effectifs", lambda organism_id: par_organisme.get(organism_id, reglages())
+        )
+        lignes = [
+            (ORG_A, TypeConsommation.TEXT, StatutConsommation.FINALISEE, StatutCout.FOURNI, 1_234_567, "m1"),
+            (ORG_A, TypeConsommation.COMPARISON, StatutConsommation.FINALISEE, StatutCout.FOURNI, 7_777, "m1"),
+            (ORG_A, TypeConsommation.IMAGE, StatutConsommation.FINALISEE, StatutCout.MANQUANT, 0, "m2"),
+            (ORG_B, TypeConsommation.VIDEO, StatutConsommation.RESERVEE, StatutCout.ESTIME, 2_500_001, "m3"),
+            (ORG_B, TypeConsommation.VIDEO, StatutConsommation.LIBEREE, StatutCout.ESTIME, 9_000_000, "m3"),
+            (ORG_B, TypeConsommation.TEXT, StatutConsommation.FINALISEE, StatutCout.FOURNI, 333_333, "m1"),
+        ]
+        debut = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        for rang, (organisme, type_ligne, statut, cout_statut, micros, modele) in enumerate(lignes):
+            semer(
+                mongo_access, micros, user=f"u{rang}", organism_id=organisme, type_ligne=type_ligne,
+                statut=statut, cout_statut=cout_statut, modele=modele,
+                created_at=debut.replace(minute=rang), tokens_in=10 + rang, tokens_out=rang,
+            )
+        emails = [f"u{rang}{DOMAINE}" for rang in range(len(lignes))]
+
+        detail = crud._obtenir_usage_combine(emails)
+        totaux = crud._totaux_et_resume(crud._requete_registre(emails))
+
+        assert totaux["total_requests"] == len(lignes)
+        assert totaux["total_cost"] == round(sum(item["cost"] for item in detail), 4)
+        attendu = {}
+        for item in detail:
+            modele = attendu.setdefault(item["modelused"], {"n": 0, "in": 0, "out": 0, "cout": 0.0})
+            modele["n"] += 1
+            modele["in"] += item["tokens_in"]
+            modele["out"] += item["tokens_out"]
+            modele["cout"] += item["cost"]
+        obtenu = {m["name"]: m for m in totaux["resume_par_modele"]}
+        assert set(obtenu) == set(attendu)
+        for nom, valeurs in attendu.items():
+            assert obtenu[nom]["requestCount"] == valeurs["n"]
+            assert obtenu[nom]["tokensIn"] == valeurs["in"]
+            assert obtenu[nom]["tokensOut"] == valeurs["out"]
+            assert obtenu[nom]["totalTokens"] == valeurs["in"] + valeurs["out"]
+            assert round(obtenu[nom]["cost"], 6) == round(valeurs["cout"], 6)
+
+    def test_resume_trie_par_cout_et_comparaison_affichee_comme_texte(self, mongo_access, crud):
+        semer(mongo_access, 1 * USD, modele="petit", type_ligne=TypeConsommation.COMPARISON)
+        semer(mongo_access, 5 * USD, modele="gros", type_ligne=TypeConsommation.IMAGE)
+
+        resume = crud._totaux_et_resume(crud._requete_registre([f"eleve{DOMAINE}"]))["resume_par_modele"]
+
+        assert [m["name"] for m in resume] == ["gros", "petit"]
+        assert resume[0]["type"] == "image"
+        assert resume[1]["type"] == "text"
+
+    def test_detail_limite_aux_lignes_les_plus_recentes(self, mongo_access, crud, monkeypatch):
+        monkeypatch.setattr(module_usage, "LIMITE_DETAILS", 3)
+        debut = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        for rang in range(5):
+            semer(mongo_access, 1 * USD, created_at=debut.replace(day=rang + 1))
+
+        usage = crud.obtenir_usage_par_filtre(f"eleve{DOMAINE}", ["Formé"], ORG_A)
+
+        assert usage["total_requests"] == 5
+        assert usage["total_cost"] == 5.0
+        assert usage["details_limite"] == 3
+        jours = [item["created_at"].day for item in usage["details"]]
+        assert jours == [5, 4, 3]
+
+    def test_aucune_ligne_donne_des_totaux_nuls(self, mongo_access, crud):
+        totaux = crud._totaux_et_resume(crud._requete_registre([]))
+
+        assert totaux == {"total_cost": 0.0, "total_requests": 0, "resume_par_modele": []}
