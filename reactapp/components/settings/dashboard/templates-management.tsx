@@ -5,24 +5,14 @@ import { SessionTemplate } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from "@/components/ui/button";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
-import { useGroups } from '@/hooks/useGroups';
 import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { useUser } from "@/components/user/UserContext";
 import { libelleTypeTemplate } from "@/lib/templates";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-
-interface Organization {
-  _id: string;
-  name?: string; // issu de nom
-  nom?: string;  // champ brut de l'API
-}
-
-interface ModelOption {
-  id: string;
-  name: string;
-  model_type?: string;
-}
+import { ModelOption, Organization } from "./templates-management/types";
+import TemplateForm from "./templates-management/formulaire-template";
+import CloneTemplateForm from "./templates-management/formulaire-clonage";
 
 const TemplatesManagement: React.FC = () => {
   const [templates, setTemplates] = useState<SessionTemplate[]>([]);
@@ -131,6 +121,14 @@ const TemplatesManagement: React.FC = () => {
     }
   }, [user, isSuperAdmin]);
 
+  // Recharge les templates après une écriture (SuperAdmin : sans filtre, Admin : filtre par organisme)
+  const rechargerTemplates = async () => {
+    const updatedTemplates = await sessionTemplateService.getAllTemplates(
+      isSuperAdmin ? undefined : user?.organism_id
+    );
+    setTemplates(updatedTemplates);
+  };
+
   const gererCreationTemplate = async (formData: any) => {
     try {
       const payload = {
@@ -141,11 +139,7 @@ const TemplatesManagement: React.FC = () => {
       await sessionTemplateService.createTemplate(payload);
       setIsCreateSheetOpen(false);
 
-      // Recharge les templates (SuperAdmin : sans filtre, Admin : filtre par organisme)
-      const updatedTemplates = await sessionTemplateService.getAllTemplates(
-        isSuperAdmin ? undefined : user?.organism_id
-      );
-      setTemplates(updatedTemplates);
+      await rechargerTemplates();
       alert('Template créé avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la création du template';
@@ -158,11 +152,7 @@ const TemplatesManagement: React.FC = () => {
       await sessionTemplateService.updateTemplate(templateId, formData);
       setEditingTemplate(null);
 
-      // Recharge les templates (SuperAdmin : sans filtre, Admin : filtre par organisme)
-      const updatedTemplates = await sessionTemplateService.getAllTemplates(
-        isSuperAdmin ? undefined : user?.organism_id
-      );
-      setTemplates(updatedTemplates);
+      await rechargerTemplates();
       alert('Template mis à jour avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la mise à jour du template';
@@ -176,11 +166,7 @@ const TemplatesManagement: React.FC = () => {
     try {
       await sessionTemplateService.deleteTemplate(templateId);
 
-      // Recharge les templates (SuperAdmin : sans filtre, Admin : filtre par organisme)
-      const updatedTemplates = await sessionTemplateService.getAllTemplates(
-        isSuperAdmin ? undefined : user?.organism_id
-      );
-      setTemplates(updatedTemplates);
+      await rechargerTemplates();
       alert('Template supprimé avec succès');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Échec de la suppression du template';
@@ -353,392 +339,4 @@ const TemplatesManagement: React.FC = () => {
     </Card>
   );
 };
-
-interface TemplateFormProps {
-  template?: SessionTemplate;
-  availableModels: ModelOption[];
-  orgAllowedModels: string[];
-  onSubmit: (data: any) => Promise<void>;
-  onClose: () => void;
-  }
-
-  interface CloneTemplateFormProps {
-  template: SessionTemplate;
-  userOrganismId?: string;
-  isSuperAdmin?: boolean;
-  lockedFormateur?: { id: string; label: string };
-  organizations?: Organization[];
-  fallbackOrgId?: string;
-  onSubmit: (data: CloneSessionTemplateRequest) => Promise<void>;
-  onClose: () => void;
-}
-
-const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
-  template,
-  userOrganismId,
-  isSuperAdmin = false,
-  lockedFormateur,
-  organizations = [],
-  fallbackOrgId,
-  onSubmit,
-  onClose,
-}) => {
-  const authFetch = useAuthFetch();
-  // SuperAdmin : organisme du template, sinon (template global) organisme choisi dans le dropdown de la page
-  const defaultScopedOrgId = isSuperAdmin ? (template.organization_id || fallbackOrgId || undefined) : userOrganismId;
-  const [effectiveOrgId, setEffectiveOrgId] = useState<string | undefined>(defaultScopedOrgId);
-  const { groups, isLoading: groupsLoading } = useGroups(effectiveOrgId);
-  const [formateurs, setFormateurs] = useState<any[]>([]);
-  const [formateursLoading, setFormateursLoading] = useState(false);
-  const [selectedGroupId, setSelectedGroupId] = useState('');
-  const [selectedFormateurId, setSelectedFormateurId] = useState(lockedFormateur?.id ?? '');
-  const [startTime, setStartTime] = useState('');
-  const [sessionName, setSessionName] = useState(template.name || '');
-  const [description, setDescription] = useState(template.description || '');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    // Formateur seul : il est lui-même le formateur de la session, pas de liste à charger
-    if (lockedFormateur) return;
-
-    const recupererFormateurs = async () => {
-      try {
-        setFormateursLoading(true);
-        const params = new URLSearchParams();
-        if (effectiveOrgId) {
-          params.append('organism_id', effectiveOrgId);
-        }
-
-        const query = params.toString();
-        const url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs${query ? `?${query}` : ''}`;
-        const result = await authFetch<any[]>(url, { method: 'GET' });
-
-        if (result.success && result.data) {
-          setFormateurs(result.data);
-        } else {
-          setFormateurs([]);
-        }
-      } catch (err) {
-        setFormateurs([]);
-      } finally {
-        setFormateursLoading(false);
-      }
-    };
-
-    recupererFormateurs();
-  }, [authFetch, effectiveOrgId, lockedFormateur]);
-
-  // Un groupe / formateur d'un autre organisme n'est plus valide quand l'organisme change
-  useEffect(() => {
-    setSelectedGroupId('');
-    setSelectedFormateurId(lockedFormateur?.id ?? '');
-  }, [effectiveOrgId, lockedFormateur]);
-
-  const valider = () => {
-    const newErrors: Record<string, string> = {};
-
-    if (!selectedGroupId) newErrors.group = 'Le groupe est requis';
-    if (!selectedFormateurId) newErrors.formateur = 'Le formateur est requis';
-    if (!startTime) newErrors.startTime = 'La date de début est requise';
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!valider()) return;
-
-    const startDate = new Date(startTime);
-    if (Number.isNaN(startDate.getTime())) {
-      setErrors({ startTime: 'Date de début invalide' });
-      return;
-    }
-
-    await onSubmit({
-      group_id: selectedGroupId,
-      formateur_id: selectedFormateurId,
-      start_time: startDate.toISOString(),
-      session_name: sessionName.trim() || undefined,
-      description: description.trim() || undefined,
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="mt-4 flex flex-1 min-h-0 flex-col">
-      <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1">
-      {isSuperAdmin && (
-        <div>
-          <label className="block text-sm font-semibold mb-1">Organisme de la session</label>
-          <p className="text-xs text-gray-600 mb-2">Les groupes et formateurs proposés dépendent de l&apos;organisme choisi.</p>
-          <select
-            value={effectiveOrgId || ''}
-            onChange={(e) => setEffectiveOrgId(e.target.value || undefined)}
-            className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          >
-            <option value="">Sélectionner un organisme</option>
-            {organizations.map((org) => (
-              <option key={org._id} value={org._id}>
-                {org.name || org.nom || 'Sans nom'}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Nom de la session (optionnel)</label>
-        <input
-          type="text"
-          value={sessionName}
-          onChange={(e) => setSessionName(e.target.value)}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          placeholder={template.name}
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Description (optionnelle)</label>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          rows={3}
-          placeholder={template.description || 'Description de la session'}
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Groupe</label>
-        <select
-          value={selectedGroupId}
-          onChange={(e) => setSelectedGroupId(e.target.value)}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          disabled={groupsLoading}
-        >
-          <option value="">{groupsLoading ? 'Chargement...' : 'Sélectionner un groupe'}</option>
-          {groups.map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name}
-            </option>
-          ))}
-        </select>
-        {errors.group && <p className="text-red-500 text-sm">{errors.group}</p>}
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Formateur</label>
-        {lockedFormateur ? (
-          <div className="w-full border rounded px-3 py-2 bg-gray-100 text-gray-700">{lockedFormateur.label}</div>
-        ) : (
-          <select
-            value={selectedFormateurId}
-            onChange={(e) => setSelectedFormateurId(e.target.value)}
-            className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-            disabled={formateursLoading}
-          >
-            <option value="">{formateursLoading ? 'Chargement...' : 'Sélectionner un formateur'}</option>
-            {formateurs.map((formateur) => (
-              <option key={formateur.id} value={formateur.id}>
-                {(formateur.prenom || '')} {(formateur.nom || '')} ({formateur.email || 'Email inconnu'})
-              </option>
-            ))}
-          </select>
-        )}
-        {errors.formateur && <p className="text-red-500 text-sm">{errors.formateur}</p>}
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Date et heure de début</label>
-        <input
-          type="datetime-local"
-          value={startTime}
-          onChange={(e) => setStartTime(e.target.value)}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-        />
-        {errors.startTime && <p className="text-red-500 text-sm">{errors.startTime}</p>}
-      </div>
-
-      </div>
-
-      <div className="mt-4 border-t bg-background pt-4">
-        <div className="flex gap-2">
-        <button
-          type="submit"
-          className="flex-1 bg-amber-600 text-white rounded px-4 py-2 hover:bg-amber-700"
-        >
-          Créer la session
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex-1 bg-gray-400 text-white rounded px-4 py-2 hover:bg-gray-500"
-        >
-          Annuler
-        </button>
-        </div>
-      </div>
-    </form>
-  );
-};
-
-const TemplateForm: React.FC<TemplateFormProps> = ({
-  template,
-  availableModels,
-  orgAllowedModels,
-  onSubmit,
-  onClose,
-}) => {
-  const isEditing = !!template;
-  const [name, setName] = useState(template?.name || '');
-  const [description, setDescription] = useState(template?.description || '');
-  const [templateType, setTemplateType] = useState(template?.template_type || 'video_course');
-  const [defaultDuration, setDefaultDuration] = useState(template?.default_duration || 60);
-  const [selectedModels, setSelectedModels] = useState<string[]>(
-    template?.model_allocation || []
-  );
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  const valider = () => {
-    const newErrors: Record<string, string> = {};
-
-    if (!name.trim()) newErrors.name = 'Le nom est requis';
-    if (defaultDuration <= 0) newErrors.duration = 'La durée doit être > 0';
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!valider()) return;
-
-    try {
-      const payload: any = {
-        description: description.trim() || undefined,
-        default_duration: defaultDuration,
-        model_allocation: selectedModels,
-      };
-
-      // N'inclut les champs immuables qu'à la création (pas en édition, puisqu'ils sont immuables)
-      if (!isEditing) {
-        payload.name = name.trim();
-        payload.template_type = templateType;
-      }
-
-      await onSubmit(payload);
-      onClose();
-    } catch (err) {
-      // Erreur gérée par le parent ; ne pas fermer le modal en cas d'échec
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="mt-4 flex flex-1 min-h-0 flex-col">
-      <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1">
-      <div>
-        <label className="block text-sm font-semibold mb-1">Nom du template</label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={isEditing}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          placeholder="ex : Template Cours Vidéo"
-        />
-        {isEditing && <p className="text-xs text-gray-500 mt-1">Le nom du template ne peut pas être modifié après la création</p>}
-        {errors.name && <p className="text-red-500 text-sm">{errors.name}</p>}
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Description</label>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          placeholder="Description optionnelle"
-          rows={3}
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Type de template</label>
-        <select
-          value={templateType}
-          onChange={(e) => setTemplateType(e.target.value as 'video_course' | 'text_course' | 'image_course')}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          disabled={isEditing}
-        >
-          <option value="video_course">{libelleTypeTemplate("video_course")}</option>
-          <option value="text_course">{libelleTypeTemplate("text_course")}</option>
-          <option value="image_course">{libelleTypeTemplate("image_course")}</option>
-        </select>
-        {isEditing && <p className="text-xs text-gray-500 mt-1">Le type de template ne peut pas être modifié après la création</p>}
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-1">Durée par défaut (minutes)</label>
-        <input
-          type="number"
-          value={defaultDuration}
-          onChange={(e) => setDefaultDuration(Math.max(1, parseInt(e.target.value) || 1))}
-          className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
-          min="1"
-        />
-        {errors.duration && <p className="text-red-500 text-sm">{errors.duration}</p>}
-      </div>
-
-      <div>
-        <label className="block text-sm font-semibold mb-2">Modèles IA</label>
-        <div className="border rounded px-3 py-2 space-y-2 max-h-48 overflow-y-auto bg-white">
-          {availableModels.filter((model) => orgAllowedModels.includes(model.id)).length === 0 ? (
-            <p className="text-gray-500 text-sm">Aucun modèle IA autorisé pour cet organisme</p>
-          ) : (
-            availableModels.filter((model) => orgAllowedModels.includes(model.id)).map((model) => (
-              <div key={model.id} className="flex items-center">
-                <input
-                  type="checkbox"
-                  id={`model-${model.id}`}
-                  checked={selectedModels.includes(model.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setSelectedModels([...selectedModels, model.id]);
-                    } else {
-                      setSelectedModels(selectedModels.filter((m) => m !== model.id));
-                    }
-                  }}
-                  className="mr-2"
-                />
-                <label htmlFor={`model-${model.id}`} className="text-sm cursor-pointer">
-                  {model.name}
-                </label>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      </div>
-
-      <div className="mt-4 border-t bg-background pt-4">
-        <div className="flex gap-2">
-        <button
-          type="submit"
-          className="flex-1 bg-green-600 text-white rounded px-4 py-2 hover:bg-green-700"
-        >
-          {template ? 'Mettre à jour' : 'Créer'}
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex-1 bg-gray-400 text-white rounded px-4 py-2 hover:bg-gray-500"
-        >
-          Annuler
-        </button>
-        </div>
-      </div>
-    </form>
-  );
-};
-
 export default TemplatesManagement;
