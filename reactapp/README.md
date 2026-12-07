@@ -15,7 +15,7 @@ Les pages sont dans `src/app/(dashboard)/(routes)/` (connexion et inscription da
 | `/dashboard` | Accueil : les outils disponibles. |
 | `/conversation`, `/imagegenerator`, `/videogenerator` | Génération de texte, d'images et de vidéos. |
 | `/sessions`, `/groups`, `/users`, `/organizations` | Gestion des sessions (et de leurs templates), des groupes, des utilisateurs (dont l'import CSV) et des organismes. |
-| `/models`, `/budgets`, `/usage` | Modèles d'IA autorisés, budget mensuel et consommation. |
+| `/models`, `/usage`, `/budgets` | Modèles d'IA autorisés, consommation et budget mensuel. |
 | `/facturation` | Factures et avoirs : émission par le SuperAdmin, consultation par l'Admin de l'organisme client. |
 | `/sauvegardes` | État et historique des sauvegardes de la base (SuperAdmin). |
 | `/documentations`, `/support` | Liens de documentation, commentaires des utilisateurs. |

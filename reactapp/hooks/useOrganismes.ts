@@ -2,6 +2,8 @@
 
 import { useQuery } from 'react-query';
 
+import { appelerApi } from '@/lib/apiFetch';
+
 export interface Organisme {
   _id: string;
   nom: string;
@@ -23,9 +25,9 @@ export function useOrganismes(enabled: boolean = true) {
   const { data, isLoading, error, refetch } = useQuery(
     ['organismes'],
     async () => {
-      const response = await fetch(`${API_BASE_URL}/organismes/`, {
+      // appelerApi : cookies, délai d'attente et retour à la connexion sur 401, comme les autres appels
+      const response = await appelerApi(`${API_BASE_URL}/organismes/`, {
         method: 'GET',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },

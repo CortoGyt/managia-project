@@ -7,7 +7,7 @@ const Support = () => {
   const { user: currentUser } = useUser();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  if (!currentUser || !currentUser.roles?.some((role: string) => ["Admin", "Formateur", "Formé", "SuperAdmin"].includes(role))) {
+  if (!currentUser || !currentUser.roles?.some((role: string) => ["SuperAdmin", "Admin", "Formateur", "Formé"].includes(role))) {
     return null;
   }
 

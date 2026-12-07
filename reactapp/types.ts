@@ -1,4 +1,4 @@
-import React, {Dispatch, FormEvent, ReactNode, SetStateAction} from 'react';
+import React, {Dispatch, ReactNode, SetStateAction} from 'react';
 import {LucideIcon} from "lucide-react";
 
 // Interface pour les propriétés de mise en page (layout)
@@ -139,11 +139,6 @@ export interface CommentFormData  {
   titre: string;
   rating: number;
   contenu: string;
-}
-
-export interface FormProps {
-  children: ReactNode;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }
 
 export interface CommentModelDisplay {

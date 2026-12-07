@@ -14,7 +14,7 @@ from app.services.facture_service import FactureService
 from fastapi import APIRouter, Query, Response, Security, status
 
 # Rôles autorisés à lire : l'Admin est destinataire (documents émis adressés à son organisme)
-ROLES_LECTURE_FACTURATION = ("Admin", "SuperAdmin")
+ROLES_LECTURE_FACTURATION = ("SuperAdmin", "Admin")
 # Rôles autorisés à créer, modifier, émettre et supprimer : seule la plateforme émet
 ROLES_ECRITURE_FACTURATION = ("SuperAdmin",)
 

@@ -59,7 +59,7 @@ MongoDB doit tourner dans tous les cas, même pour `unit_test/` : des fixtures d
 
 - `app/tests/conftest.py` : base de test, `client`, `tokens_de_connexion`, `mongo_access`, `suivi_documents` (nettoie ce que le test a créé), fichiers CSV types.
 - `test_endpoint/conftest.py` : en-têtes par rôle (`entetes_superadmin`, `entetes_admin`, `formateur_headers`, `entetes_forme`), fabriques `fabrique_utilisateur_en_base`, `fabrique_groupe_en_base`, `fabrique_session_en_base`.
-- `test_integration/conftest.py` : mêmes en-têtes, plus `db_organisme_factory`. La fausse clé EdenAI qui empêche tout appel réel est posée par la fixture `preparer_env_edenai_factice` du `conftest.py` racine.
+- `test_integration/conftest.py` : mêmes en-têtes, plus `db_organisme_factory`. La fausse clé EdenAI (`EDEN_API_KEY`) qui empêche tout appel réel est posée en tête du `conftest.py` racine, avant tout import.
 
 L'envoi d'e-mails et les appels au fournisseur d'IA sont toujours simulés : aucun test n'envoie de vrai courrier ni ne consomme de crédits.
 

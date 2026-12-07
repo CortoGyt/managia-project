@@ -170,5 +170,5 @@ async def lister_comparaisons_page(page: str = Query(...), current_user = Securi
 async def obtenir_comparaison(id: str, current_user = Security(exiger_roles(*ALLOWED_ROLES))):
     comparison = await prompt_service.obtenir_comparaison_par_id(id, current_user)
     if not comparison:
-        raise HTTPException(status_code=404, detail="Comparison non trouvée")
+        raise HTTPException(status_code=404, detail="Comparaison introuvable")
     return comparison

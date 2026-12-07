@@ -32,11 +32,12 @@ export const ROLES_PAR_PAGE: Record<string, string[]> = {
   '/groups': ['SuperAdmin', 'Admin', 'Formateur'],
   '/users': ['SuperAdmin', 'Admin', 'Formateur'],
   '/organizations': ['SuperAdmin'],
-  '/sauvegardes': ['SuperAdmin'],
   '/models': ['SuperAdmin', 'Admin'],
   '/budgets': ['SuperAdmin', 'Admin'],
   '/facturation': ['SuperAdmin', 'Admin'],
   '/support': ['SuperAdmin', 'Admin', 'Formateur', 'Formé'],
+  // Hors du menu : on y arrive par la cloche de la barre du haut
+  '/sauvegardes': ['SuperAdmin'],
 };
 
 /**

@@ -71,7 +71,8 @@ jobs:
           MONGO_DB: managia_test
           MONGO_HOST: localhost
           SECRET_KEY: ci-secret-key  # pragma: allowlist secret
-          EDEN_API_KEY: ${{ secrets.EDEN_API_KEY }}
+          # Fausse clé : les tests ne doivent jamais appeler EdenAI (conftest.py la pose de toute façon)
+          EDEN_API_KEY: test-key-fake-not-real-prevents-real-calls  # pragma: allowlist secret
           SUPERADMIN_EMAIL: ${{ secrets.SUPERADMIN_EMAIL }}
           SUPERADMIN_PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
           DISABLE_RATE_LIMIT: "true"

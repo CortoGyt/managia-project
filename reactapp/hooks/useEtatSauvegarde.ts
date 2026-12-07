@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 
 // Réponse de GET /admin/sauvegarde (écrite chaque nuit par mongo-backup.sh)
-export interface LigneHistoriqueSauvegarde {
+interface LigneHistoriqueSauvegarde {
     date: string | null;
     resultat: "reussite" | "echec" | null;
     taille_octets: number | null;

@@ -15,6 +15,9 @@ import traceback
 from typing import ClassVar
 
 os.environ["APP_ENV"] = "test"
+# Fausse clé EdenAI : aucun test ne doit atteindre le vrai fournisseur (crédits réels). Posée ici, avant tout import,
+# car les clients EdenAI lisent la clé quand les routes sont importées ; elle l'emporte sur celle du .env.
+os.environ["EDEN_API_KEY"] = "test-key-fake-not-real-prevents-real-calls"  # pragma: allowlist secret
 os.environ["DISABLE_RATE_LIMIT"] = "1"  # Désactive la limitation de débit dans les tests par défaut
 os.environ["MONGO_CONNECT_MAX_ATTEMPTS"] = "1"  # Une seule tentative de connexion MongoDB dans les tests : échec rapide si la pile est arrêtée
 
@@ -646,18 +649,6 @@ def client():
     from main import app
     with TestClient(app) as test_client:
         yield test_client
-
-
-@pytest.fixture(scope="session", autouse=True)
-def preparer_env_edenai_factice():
-    """définir une fausse clé API EdenAI pour empêcher les appels HTTP réels à edenai.com."""
-    original_key = os.environ.get("EDENAI_API_KEY")
-    os.environ["EDENAI_API_KEY"] = "test-key-fake-not-real-prevents-real-calls"  # pragma: allowlist secret
-    yield
-    if original_key is not None:
-        os.environ["EDENAI_API_KEY"] = original_key
-    else:
-        os.environ.pop("EDENAI_API_KEY", None)
 
 
 @pytest.fixture(scope="session")
