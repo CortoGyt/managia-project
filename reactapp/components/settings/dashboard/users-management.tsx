@@ -4,34 +4,17 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import { useUser } from "@/components/user/UserContext";
-import { Users, Plus, Edit2, Trash2, X, CheckCircle, Save, KeyRound } from "lucide-react";
+import { Users, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
-import { libelleRole } from "@/lib/roles";
 import { groupService } from "@/services/groupService";
-
-interface Organisme {
-  _id: string;
-  nom: string;
-  ville?: string;
-}
-
-interface Group {
-  id: string;
-  name: string;
-  organism_id?: string;
-}
+import { Group, Organisme, formulaireVide } from "./users-management/types";
+import FormulaireCreation from "./users-management/formulaire-creation";
+import AideActions from "./users-management/aide-actions";
+import TableauUtilisateurs from "./users-management/tableau-utilisateurs";
 
 const UsersManagementContent: React.FC = () => {
   const { user: currentUser } = useUser();
@@ -49,23 +32,13 @@ const UsersManagementContent: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
-  const [groupSearch, setGroupSearch] = useState("");
-  const [showGroupSuggestions, setShowGroupSuggestions] = useState(false);
   // En édition : groupes dont l'utilisateur est déjà membre et qu'on va retirer (checkbox décochée)
   const [groupesARetirer, setGroupesARetirer] = useState<Set<string>>(new Set());
   const [userSearch, setUserSearch] = useState("");
   // Lien d'activation à transmettre (renvoyé par l'API uniquement quand l'envoi de mail est désactivé)
   const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
 
-  const [formData, setFormData] = useState({
-    email: "",
-    nom: "",
-    prenom: "",
-    roles: ["Formé"],
-    is_active: true,
-    organism_id: "",
-    group_id: "",
-  });
+  const [formData, setFormData] = useState(formulaireVide);
 
   const recupererUtilisateurs = useCallback(async () => {
     try {
@@ -328,18 +301,10 @@ const UsersManagementContent: React.FC = () => {
     }
   };
 
+  // Le texte de la recherche de groupe vit dans RechercheGroupe : il repart à vide quand le formulaire
+  // ou l'édition se referme (le composant est démonté)
   const reinitialiserFormulaire = () => {
-    setFormData({
-      email: "",
-      nom: "",
-      prenom: "",
-      roles: ["Formé"],
-      is_active: true,
-      organism_id: "",
-      group_id: "",
-    });
-    setGroupSearch("");
-    setShowGroupSuggestions(false);
+    setFormData(formulaireVide());
     setGroupesARetirer(new Set());
     setEditingId(null);
     setIsCreating(false);
@@ -358,8 +323,6 @@ const UsersManagementContent: React.FC = () => {
       organism_id: "",  // Non affiché en mode édition (affiché en lecture seule via user.organism_name)
       group_id: "",  // Ajout à un NOUVEAU groupe : l'appartenance est portée par le groupe
     });
-    setGroupSearch("");
-    setShowGroupSuggestions(false);
     setGroupesARetirer(new Set());  // Aucun groupe actuel décoché au départ
   };
 
@@ -421,179 +384,16 @@ const UsersManagementContent: React.FC = () => {
       )}
 
       {!showImportCSV && isCreating && (
-        <Card className="p-6 mb-8 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold">Créer un nouvel utilisateur</h3>
-            <button onClick={reinitialiserFormulaire} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded">
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">Email</label>
-              <Input
-                type="email"
-                placeholder="user@example.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Nom <span className="text-red-500">*</span></label>
-              <Input
-                type="text"
-                placeholder="Nom de famille"
-                value={formData.nom}
-                onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
-                className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Prénom <span className="text-red-500">*</span></label>
-              <Input
-                type="text"
-                placeholder="Prénom"
-                value={formData.prenom}
-                onChange={(e) => setFormData({ ...formData, prenom: e.target.value })}
-                className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Rôle</label>
-              <Select
-                value={formData.roles[0]}
-                onValueChange={(value) =>
-                  setFormData({
-                    ...formData,
-                    roles: [value],
-                    organism_id:
-                      value === "SuperAdmin"
-                        ? ""
-                        : !currentUser?.roles?.includes("SuperAdmin")
-                          ? currentUser?.organism_id || formData.organism_id
-                          : formData.organism_id,
-                    group_id: ["Formateur", "Formé"].includes(value) ? formData.group_id : "",
-                  })
-                }
-              >
-                <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Formé">{libelleRole("Formé")}</SelectItem>
-                  <SelectItem value="Formateur">{libelleRole("Formateur")}</SelectItem>
-                  {currentUser.roles?.includes("SuperAdmin") && (
-                    <>
-                      <SelectItem value="Admin">{libelleRole("Admin")}</SelectItem>
-                      <SelectItem value="SuperAdmin">{libelleRole("SuperAdmin")}</SelectItem>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Organisme</label>
-              {currentUser.roles?.includes("SuperAdmin") ? (
-                <Select
-                  value={formData.organism_id}
-                  onValueChange={(value) => setFormData({ ...formData, organism_id: value })}
-                >
-                  <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                    <SelectValue placeholder={isLoadingOrganismes ? "Chargement des organismes..." : "Sélectionner un organisme"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {organismes.map((org) => (
-                      <SelectItem key={org._id} value={org._id}>
-                        {org.nom}
-                        {org.ville ? ` - ${org.ville}` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  value={currentUser.organism_id || "Aucun organisme disponible"}
-                  disabled
-                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                />
-              )}
-              {currentUser.roles?.includes("SuperAdmin") && !isLoadingOrganismes && organismes.length === 0 && (
-                <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">Aucun organisme trouvé. Créez-en un d&apos;abord.</p>
-              )}
-            </div>
-
-            {["Formateur", "Formé"].includes(formData.roles[0]) && (
-              <div className="relative">
-                <label className="block text-sm font-medium mb-2">Groupe (optionnel)</label>
-                <div className="relative">
-                  <Input
-                    placeholder="Saisissez le nom du groupe..."
-                    value={groupSearch}
-                    onChange={(e) => {
-                      setGroupSearch(e.target.value);
-                      setShowGroupSuggestions(true);
-                    }}
-                    onFocus={() => setShowGroupSuggestions(true)}
-                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                  />
-                  {showGroupSuggestions && groupSearch && (
-                    <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded shadow-lg max-h-48 overflow-y-auto z-10">
-                      {groups
-                        .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
-                        .map((group) => (
-                          <div
-                            key={group.id}
-                            onClick={() => {
-                              setFormData({ ...formData, group_id: group.id });
-                              setGroupSearch(group.name);
-                              setShowGroupSuggestions(false);
-                            }}
-                            className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer text-sm"
-                          >
-                            {group.name}
-                          </div>
-                        ))}
-                      {groups.filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
-                        <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Aucun groupe trouvé</div>
-                      )}
-                    </div>
-                  )}
-                  {formData.group_id && !groupSearch && (
-                    <div className="text-xs text-green-600 dark:text-green-400 mt-1">
-                      ✓ Groupe sélectionné : {groups.find((g) => g.id === formData.group_id)?.name || formData.group_id}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 mt-6">
-              <input
-                type="checkbox"
-                checked={formData.is_active}
-                onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <label className="text-sm font-medium">Actif</label>
-            </div>
-          </div>
-
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={reinitialiserFormulaire} className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-              Annuler
-            </Button>
-            <Button onClick={gererCreationUtilisateur} className="bg-blue-500 hover:bg-blue-600 text-white">
-              <Plus className="w-4 h-4 mr-2" />
-              Créer l&apos;utilisateur
-            </Button>
-          </div>
-        </Card>
+        <FormulaireCreation
+          formData={formData}
+          setFormData={setFormData}
+          currentUser={currentUser}
+          organismes={organismes}
+          isLoadingOrganismes={isLoadingOrganismes}
+          groupes={groups}
+          onCreer={gererCreationUtilisateur}
+          onAnnuler={reinitialiserFormulaire}
+        />
       )}
 
       {!showImportCSV && !isCreating && (
@@ -625,279 +425,27 @@ const UsersManagementContent: React.FC = () => {
         </Card>
       )}
 
-      {!showImportCSV && !isLoading && users.length > 0 && (
-        <div className="mb-4 p-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20">
-          <p className="text-sm font-semibold mb-2">Actions disponibles sur chaque utilisateur</p>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            <li className="flex items-start gap-2">
-              <Edit2 className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
-              <span>
-                <span className="font-medium text-foreground">Modifier</span> : changer le rôle, le statut (actif ou
-                inactif) et les groupes de l&apos;utilisateur. Le nom, le prénom et l&apos;organisme ne sont pas modifiables.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <KeyRound className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-              <span>
-                <span className="font-medium text-foreground">Lien de réinitialisation du mot de passe</span> : génère un
-                lien pour que l&apos;utilisateur choisisse un nouveau mot de passe. Il lui est envoyé par mail ; si
-                l&apos;envoi de mails est désactivé, le lien s&apos;affiche ici et vous le lui transmettez vous-même.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <Trash2 className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-              <span>
-                <span className="font-medium text-foreground">Supprimer</span> : supprime le compte de l&apos;utilisateur,
-                après confirmation.
-              </span>
-            </li>
-          </ul>
-          <p className="text-xs text-muted-foreground mt-3">
-            Vous ne pouvez ni réinitialiser le mot de passe ni supprimer votre propre compte. « Lecture seule » signifie
-            que vous ne partagez aucun groupe avec cet utilisateur.
-          </p>
-        </div>
-      )}
+      {!showImportCSV && !isLoading && users.length > 0 && <AideActions />}
 
       {!showImportCSV && !isLoading && users.length > 0 && (
-        <Card className="overflow-hidden">
-          <div className="p-4 border-b">
-            <Input
-              type="text"
-              placeholder="Rechercher (email, nom, prénom, matricule)"
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-            />
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-100 dark:bg-gray-900 border-b">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Email</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Matricule</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Rôles</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Organisme</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Groupes</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Statut</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(() => {
-                  const filteredUsers = users.filter(user => {
-                    const query = userSearch.toLowerCase();
-                    return (
-                      user.email?.toLowerCase().includes(query) ||
-                      user.nom?.toLowerCase().includes(query) ||
-                      user.prenom?.toLowerCase().includes(query) ||
-                      user.matricule?.toLowerCase().includes(query)
-                    );
-                  });
-                  return filteredUsers.map((user) => (
-                  <tr key={user.email} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800">
-                    <td className="px-6 py-4">
-                      {editingId === user.email ? (
-                        <Input type="email" value={formData.email} disabled className="dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
-                      ) : (
-                        <p className="text-sm font-medium">{user.email}</p>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4">
-                      <p className="text-sm">{user.matricule || "-"}</p>
-                    </td>
-
-                    <td className="px-6 py-4">
-                      {editingId === user.email ? (
-                        <Select
-                          value={formData.roles[0]}
-                          onValueChange={(value) => setFormData({ ...formData, roles: [value] })}
-                        >
-                          <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Formé">{libelleRole("Formé")}</SelectItem>
-                            <SelectItem value="Formateur">{libelleRole("Formateur")}</SelectItem>
-                            {currentUser.roles?.includes("SuperAdmin") && (
-                              <>
-                                <SelectItem value="Admin">{libelleRole("Admin")}</SelectItem>
-                                <SelectItem value="SuperAdmin">{libelleRole("SuperAdmin")}</SelectItem>
-                              </>
-                            )}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {user.roles?.map((role) => (
-                            <span key={role} className="inline-block px-2 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded">
-                              {libelleRole(role)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4">
-                      <p className="text-sm">{user.organism_name || "-"}</p>
-                    </td>
-
-                    <td className="px-6 py-4">
-                      {editingId === user.email ? (
-                        <div className="flex flex-col gap-2 min-w-[180px]">
-                          {/* Groupes actuels : décocher = retirer de ce groupe à l'enregistrement */}
-                          {(user.group_ids && user.group_ids.length > 0) && (
-                            <div className="flex flex-col gap-1">
-                              {user.group_ids.map((groupId, idx) => (
-                                <label key={groupId} className="flex items-center gap-2 text-sm cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    checked={!groupesARetirer.has(groupId)}
-                                    onChange={(e) => {
-                                      const suivant = new Set(groupesARetirer);
-                                      if (e.target.checked) {
-                                        suivant.delete(groupId);
-                                      } else {
-                                        suivant.add(groupId);
-                                      }
-                                      setGroupesARetirer(suivant);
-                                    }}
-                                    className="w-4 h-4"
-                                  />
-                                  <span>{user.group_names?.[idx] || groupId}</span>
-                                </label>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Ajout à un nouveau groupe (groupes déjà rejoints exclus des suggestions) */}
-                          <div className="relative">
-                            <Input
-                              placeholder="Ajouter à un groupe..."
-                              value={groupSearch}
-                              onChange={(e) => {
-                                setGroupSearch(e.target.value);
-                                setShowGroupSuggestions(true);
-                              }}
-                              onFocus={() => setShowGroupSuggestions(true)}
-                              className="dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                            />
-                            {showGroupSuggestions && groupSearch && (
-                              <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded shadow-lg max-h-40 overflow-y-auto z-10">
-                                {groups
-                                  .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
-                                  .filter((g) => !(user.group_ids || []).includes(g.id))
-                                  .map((group) => (
-                                    <div
-                                      key={group.id}
-                                      onClick={() => {
-                                        setFormData({ ...formData, group_id: group.id });
-                                        setGroupSearch(group.name);
-                                        setShowGroupSuggestions(false);
-                                      }}
-                                      className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer text-sm"
-                                    >
-                                      {group.name}
-                                    </div>
-                                  ))}
-                                {groups
-                                  .filter((g) => g.name.toLowerCase().includes(groupSearch.toLowerCase()))
-                                  .filter((g) => !(user.group_ids || []).includes(g.id)).length === 0 && (
-                                  <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Aucun groupe trouvé</div>
-                                )}
-                              </div>
-                            )}
-                            {formData.group_id && !groupSearch && (
-                              <p className="text-xs text-green-600 mt-1">
-                                ✓ À ajouter : {groups.find((g) => g.id === formData.group_id)?.name || formData.group_id}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          {user.group_names && user.group_names.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {user.group_names.map((group, index) => (
-                                <span key={`${group}-${index}`} className="inline-block px-2 py-1 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded">
-                                  {group}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="text-sm text-gray-500">-</p>
-                          )}
-                        </>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4">
-                      {editingId === user.email ? (
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={formData.is_active}
-                            onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                            className="w-4 h-4"
-                          />
-                          <span className="text-sm">Actif</span>
-                        </label>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          {user.is_active ? (
-                            <>
-                              <CheckCircle className="w-4 h-4 text-green-500" />
-                              <span className="text-sm">Actif</span>
-                            </>
-                          ) : (
-                            <span className="text-sm text-gray-500">Inactif</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4">
-                      <div className="flex gap-2">
-                        {editingId === user.email ? (
-                          <>
-                            <button onClick={() => gererMiseAJourUtilisateur(user.email)} className="p-2 hover:bg-green-100 dark:hover:bg-green-900/30 rounded" title="Enregistrer les modifications">
-                              <Save className="w-4 h-4 text-green-500" />
-                            </button>
-                            <button onClick={reinitialiserFormulaire} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded" title="Annuler">
-                              <X className="w-4 h-4 text-gray-500" />
-                            </button>
-                          </>
-                        ) : user.can_manage === false ? (
-                          <span className="text-xs text-gray-400 italic" title="Vous n'êtes pas membre d'un groupe commun avec cet utilisateur">
-                            Lecture seule
-                          </span>
-                        ) : (
-                          <>
-                            <button onClick={() => commencerEdition(user)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded" title="Modifier l'utilisateur">
-                              <Edit2 className="w-4 h-4 text-blue-500" />
-                            </button>
-                            {user.email !== currentUser.email && (
-                              <button onClick={() => gererEnvoiReinitialisationMotDePasse(user.email)} className="p-2 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded" title="Envoyer un lien de réinitialisation du mot de passe">
-                                <KeyRound className="w-4 h-4 text-amber-500" />
-                              </button>
-                            )}
-                            {user.email !== currentUser.email && (
-                              <button onClick={() => gererSuppressionUtilisateur(user.email)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded" title="Supprimer l'utilisateur">
-                                <Trash2 className="w-4 h-4 text-red-500" />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  ));
-                })()}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <TableauUtilisateurs
+          users={users}
+          userSearch={userSearch}
+          setUserSearch={setUserSearch}
+          editingId={editingId}
+          formData={formData}
+          setFormData={setFormData}
+          groupes={groups}
+          groupesARetirer={groupesARetirer}
+          setGroupesARetirer={setGroupesARetirer}
+          estSuperAdmin={currentUser.roles?.includes("SuperAdmin") ?? false}
+          emailCourant={currentUser.email}
+          onModifier={commencerEdition}
+          onEnregistrer={gererMiseAJourUtilisateur}
+          onAnnuler={reinitialiserFormulaire}
+          onReinitialiserMotDePasse={gererEnvoiReinitialisationMotDePasse}
+          onSupprimer={gererSuppressionUtilisateur}
+        />
       )}
 
       {!showImportCSV && !isLoading && users.length === 0 && (
