@@ -57,7 +57,7 @@ const RechercheGroupe: React.FC<RechercheGroupeProps> = ({ groupes, groupeChoisi
           )}
         </div>
       )}
-      {groupeChoisi && !recherche && (
+      {groupeChoisi && (
         enEdition ? (
           <p className="text-xs text-green-600 mt-1">✓ À ajouter : {nomChoisi}</p>
         ) : (

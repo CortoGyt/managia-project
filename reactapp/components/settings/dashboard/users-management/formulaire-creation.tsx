@@ -125,7 +125,7 @@ const FormulaireCreation: React.FC<FormulaireCreationProps> = ({
             </Select>
           ) : (
             <Input
-              value={currentUser.organism_id || "Aucun organisme disponible"}
+              value={currentUser.organism_name || currentUser.organism_id || "Aucun organisme disponible"}
               disabled
               className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
             />
