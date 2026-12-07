@@ -14,7 +14,7 @@ la réplication : il s'arrête une fois terminé, `Exited (0)` est donc normal).
 |-----------|---------|
 | Chaque jour | Conteneurs, santé de l'API |
 | Chaque semaine | Disque, logs de l'API, présence des sauvegardes quotidiennes |
-| Chaque mois | Copier une sauvegarde hors du serveur, dépendances (la CI signale les erreurs) |
+| Chaque mois | Vérifier le rapatriement des sauvegardes (`~/managia-sauvegardes/rapatriement.log` du poste), dépendances (la CI signale les erreurs) |
 | Chaque trimestre | Revoir les secrets et les ports ouverts (groupe de sécurité AWS) |
 
 ---
@@ -114,8 +114,8 @@ journalctl -t mongodb-backup --since "2 days ago"
 ```
 
 Le script écrit aussi son résultat dans MongoDB. Le SuperAdmin est prévenu dans l'application : une cloche dans la barre du haut signale l'absence de sauvegarde réussie depuis plus de 26 heures (en production seulement), et la page `/sauvegardes` montre l'état et l'historique. Le détail d'un échec
-(« Sauvegarde MongoDB ECHEC ») se lit dans ce journal. Les archives restent sur le disque du serveur ; copiez-en une
-régulièrement hors du serveur (voir plus bas).
+(« Sauvegarde MongoDB ECHEC ») se lit dans ce journal. Les archives restent sur le disque du serveur ; une copie
+quotidienne est rapatriée sur le poste de travail (voir plus bas).
 Une archive se restaure avec la commande de restauration ci-dessous.
 
 ### Sauvegarde manuelle sans interruption (`mongodump`)
@@ -137,8 +137,12 @@ docker compose start mongodb
 curl -s http://localhost:8002/health
 ```
 
-Le disque du serveur est limité : copiez régulièrement une sauvegarde sur votre poste
-(`scp ubuntu@<adresse du serveur>:~/backups/mongo-daily-hote/<fichier> .`) puis supprimez les plus anciennes sur le serveur.
+**Copie hors du serveur.** `fastApiProject/scripts/rapatrier-sauvegarde.sh`, lancé sur le poste de travail (WSL),
+rapatrie la dernière archive du serveur dans `~/managia-sauvegardes/` (hors du dépôt : les archives contiennent toute
+la base), la vérifie par `gzip -t` et garde 30 jours. Il passe par l'alias SSH `managia-prod` de `~/.ssh/config`
+(clé copiée dans `~/.ssh/`, droits 600). Il se lance une fois par jour à l'ouverture du premier terminal (deux lignes
+dans `~/.bashrc`, avec un avertissement si rien n'a été rapatrié depuis plus de deux jours) ; on peut aussi le lancer
+à la main. Journal : `~/managia-sauvegardes/rapatriement.log`.
 
 ### Restauration (opération destructive)
 
