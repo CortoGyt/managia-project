@@ -107,6 +107,10 @@ jobs:
         working-directory: reactapp
         run: npm run lint
 
+      - name: Tests du front
+        working-directory: reactapp
+        run: npm test
+
       - name: Construire le front
         working-directory: reactapp
         env:

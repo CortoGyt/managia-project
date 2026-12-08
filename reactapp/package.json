@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "ls": "ls node_modules",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.8",
@@ -42,18 +43,25 @@
   },
   "devDependencies": {
     "@radix-ui/react-slot": "^1.5.0",
-    "@types/node": "20.14.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^22.20.7",
     "@types/pdfmake": "^0.2.9",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/react-modal": "^3.16.3",
     "@types/react-syntax-highlighter": "^15.5.13",
+    "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.17",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
+    "jsdom": "^31.0.1",
     "postcss": "^8.4.33",
     "tailwindcss": "^3.4.1",
-    "typescript": "5.4.5"
+    "typescript": "5.4.5",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "@types/react": "19.3.0",
