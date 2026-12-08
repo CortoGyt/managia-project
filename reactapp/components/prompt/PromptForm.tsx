@@ -111,10 +111,10 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="rounded-lg border w-full p-3 px-4 bg-gray-300 focus-within:shadow-sm flex flex-row items-center gap-3"
+        className="rounded-lg border w-full p-3 px-4 bg-gray-300 focus-within:shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
       >
         {/* SÉLECTION DU MODÈLE */}
-        <div className="flex-shrink-0">
+        <div className="flex-shrink-0 w-full sm:w-auto">
           <FormItem>
             <Select
               onValueChange={onModelChange}
@@ -122,7 +122,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
               value={selectedModel || undefined}
               disabled={isLoading}
             >
-              <SelectTrigger className="bg-white text-black border-0 w-[200px]">
+              <SelectTrigger className="bg-white text-black border-0 w-full sm:w-[200px]">
                 <SelectValue placeholder="Choisir un modèle" />
               </SelectTrigger>
               <SelectContent>
@@ -137,14 +137,14 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         </div>
 
         {/* CHAMP DE SAISIE */}
-        <div className="flex-grow">
+        <div className="flex-grow w-full sm:w-auto">
           <FormField
             name="user_prompt"
             render={({ field }) => (
               <FormItem>
                 <FormControl className="m-0 p-0 text-black font-bold">
                   <Input
-                    className="border-0 bg-transparent text-black dark:text-black placeholder:text-gray-600 dark:placeholder:text-gray-600 outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full"
+                    className="border-0 bg-white text-black dark:text-black placeholder:text-gray-600 dark:placeholder:text-gray-600 outline-none focus-visible:ring-0 focus-visible:ring-offset-0 w-full p-3 rounded"
                     disabled={isLoading}
                     placeholder="ex : je voudrais connaître la circonférence du soleil ?"
                     {...field}

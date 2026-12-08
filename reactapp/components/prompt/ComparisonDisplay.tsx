@@ -95,7 +95,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry, onSupprime
   return (
     <div className="w-full">
       {/* MESSAGE DE L'UTILISATEUR : PLEINE LARGEUR */}
-      <div className="p-10 w-full flex justify-end items-start gap-x-8 rounded-lg">
+      <div className="p-3 sm:p-10 w-full flex justify-end items-start gap-x-3 sm:gap-x-8 rounded-lg">
         <div className="flex flex-col items-end w-9/12">
           <div className="text-sm text-black bg-gray-300 dark:bg-gray-300 dark:border font-semibold p-4 rounded-lg w-full relative text-right">
             <p>{userPrompt}</p>
@@ -114,7 +114,7 @@ const ComparisonDisplay: React.FC<ComparisonDisplayProps> = ({ entry, onSupprime
       </div>
 
       {/* RÉPONSES CÔTE À CÔTE */}
-      <div className="flex gap-4 p-10">
+      <div className="flex flex-col md:flex-row gap-4 p-3 sm:p-10">
         {responses.map((response, index) => (
           <div
             key={index}

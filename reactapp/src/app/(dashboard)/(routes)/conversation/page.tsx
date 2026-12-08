@@ -197,7 +197,7 @@ const ConversationPage = () => {
     <div className="flex flex-col h-screen">
       <Navbar />
       <div className="flex-grow h-full overflow-auto">
-        <div className="flex items-center justify-between pr-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 pr-4 sm:pr-8">
           <Heading
             title="Conversation"
             description={

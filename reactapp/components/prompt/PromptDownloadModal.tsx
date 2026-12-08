@@ -57,20 +57,21 @@ const PromptDownloadModal: React.FC<PromptDownloadModalProps> = ({ isOpen, onReq
         isOpen={isOpen}
         onRequestClose={onRequestClose}
         contentLabel="Télécharger les requêtes"
-        className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111827] p-10 max-w-4xl max-h-90vh overflow-y-auto"
-        overlayClassName="fixed inset-0 bg-black bg-opacity-75 z-50"
+        className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111827] p-4 sm:p-10 w-[95vw] max-w-4xl max-h-90vh overflow-y-auto pointer-events-auto"
+        /* pointer-events-auto : le menu mobile ouvert met pointer-events: none sur <body> */
+        overlayClassName="fixed inset-0 bg-black bg-opacity-75 z-50 pointer-events-auto"
       >
         <div className="flex justify-end">
           <Button onClick={onRequestClose} className="btn-close text-black bg-white hover:bg-gray-300 p-2 mt-0 w-10 h-10">X</Button>
         </div>
         <Card className="rounded-lg p-4 flex flex-col bg-[#111827] text-white border-0 items-center w-full font-bold">
-          <p className="text-center text-2xl">
+          <p className="text-center text-xl sm:text-2xl">
             Téléchargez vos requêtes sous forme de fichier PDF.
           </p>
-          <p className="text-center text-xl">
+          <p className="text-center text-base sm:text-xl">
             Vous pouvez les consulter et les télécharger à tout moment.
           </p>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-center sm:justify-between">
             <Button onClick={() => setIsContentVisible(!isContentVisible)} className="btn-toggle bg-white text-black hover:bg-gray-300 p-2 m-4">
               {isContentVisible ? 'Masquer les requêtes' : 'Afficher les requêtes'}
             </Button>

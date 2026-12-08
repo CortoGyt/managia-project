@@ -13,7 +13,7 @@ const FormatedPrompts: React.FC<FormatedPromptsProps> = ({ messages, onSupprimer
   return (
     <>
       {messages.flatMap((message, index) => (
-        <div key={index} className={`p-10 w-full flex ${message.role === 'user' ? 'justify-end' : 'justify-start'} items-start gap-x-8 rounded-lg`}>
+        <div key={index} className={`p-3 sm:p-10 w-full flex ${message.role === 'user' ? 'justify-end' : 'justify-start'} items-start gap-x-3 sm:gap-x-8 rounded-lg`}>
           {message.role === 'user' ? (
             <>
               <div className="flex flex-col items-end w-9/12">

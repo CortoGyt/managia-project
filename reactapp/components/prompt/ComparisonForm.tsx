@@ -149,7 +149,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         className="flex flex-col gap-4 rounded-lg border w-full p-3 px-4 bg-gray-300 focus-within:shadow-sm"
       >
         {/* SÉLECTION DES MODÈLES : CÔTE À CÔTE */}
-        <div className="flex gap-4 w-full">
+        <div className="flex flex-col sm:flex-row gap-4 w-full">
           <div className="flex-1">
             <label className="text-sm font-semibold text-black mb-2 block">Modèle 1</label>
             <Select
