@@ -51,10 +51,13 @@ Hors Docker, depuis `reactapp/` : `npm install`, puis `npm run dev`. L'adresse d
 | `npm run dev` | Serveur de développement. |
 | `npm run build` | Compilation de production. |
 | `npm run lint` | ESLint. |
+| `npm test` | Tests (Vitest, Testing Library, jsdom), fichiers `*.test.ts` et `*.test.tsx` à côté du code testé. |
 | `npx tsc --noEmit` | Vérification des types. |
 | `npx knip` | Recherche de fichiers, d'exports et de dépendances inutilisés. |
 
-Avant de commiter un changement du front, lancer `npx tsc --noEmit`, `npm run lint` et `npm run build` : la CI exécute `npm run lint`. Il n'y a pas de tests automatisés du front.
+Avant de commiter un changement du front, lancer `npm test`, `npx tsc --noEmit`, `npm run lint` et `npm run build` : la CI exécute les quatre, et un échec bloque le déploiement.
+
+Les tests rendent les composants dans jsdom, sans navigateur ni réseau. Un composant qui appelle l'API se teste en remplaçant `useAuthFetch` par une fausse fonction (`vi.mock`) : voir `components/settings/dashboard/user_import_csv.test.tsx`.
 
 ## Conventions
 

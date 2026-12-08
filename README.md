@@ -76,8 +76,8 @@ docker compose -f docker-compose.local.yml -f docker-compose.dev.yml up -d
 
 - **API** : `pip install -r fastApiProject/requirements-dev.txt` dans un environnement virtuel (Python 3.11 ou plus récent), puis `pytest fastApiProject/app/tests/ -q`. Attention, la suite efface la base de test ; lire d'abord le [README des tests](./fastApiProject/app/tests/README.md) et la section Redis du guide de test local.
 - **Contrôles avant commit** : `pre-commit run --all-files` (ruff, détection de secrets, fins de ligne). Voir [PRECOMMIT-SECRETS-README.md](./md_ressources/PRECOMMIT-SECRETS-README.md).
-- **Front** (depuis `reactapp/`) : `npx tsc --noEmit`, `npm run lint` et `npm run build`. Le front n'a pas encore de tests automatisés.
-- **Intégration continue** : `.github/workflows/ci.yml` lance les contrôles pre-commit et la suite de tests à chaque push.
+- **Front** (depuis `reactapp/`) : `npm test` (Vitest et Testing Library), `npx tsc --noEmit`, `npm run lint` et `npm run build`.
+- **Intégration continue** : `.github/workflows/ci.yml` lance à chaque push les contrôles pre-commit, la suite de tests de l'API, puis pour le front les types, le lint, les tests et le build.
 
 ## Déploiement
 
@@ -116,5 +116,5 @@ L'index complet est dans [md_ressources/README.md](./md_ressources/README.md).
 - Le site est servi en HTTP : le certificat et le nom de domaine ne sont pas encore en place (voir DOMAIN-SSL-SETUP.md). L'adresse du serveur apparaît en dur à six endroits, à changer ensemble le jour du nom de domaine.
 - Le disque du serveur est petit : nettoyer le cache de build Docker avant et après chaque déploiement.
 - Les sauvegardes de MongoDB (script `fastApiProject/scripts/mongo-backup.sh`, tous les jours à 2 h, 14 jours conservés) restent sur le disque du serveur. Un échec est signalé au SuperAdmin par une cloche dans l'application (page `/sauvegardes`), sans alerte extérieure (mail ou autre).
-- Le front n'a aucun test automatisé : seuls `tsc`, `eslint`, le build et un parcours manuel le contrôlent.
+- Les tests du front couvrent la logique des droits par page, la gestion des utilisateurs et l'import CSV ; les autres pages ne sont contrôlées que par `tsc`, `eslint`, le build et un parcours manuel.
 - La bibliothèque `react-query` est en version 3 ; une migration vers `@tanstack/react-query` reste à décider.
