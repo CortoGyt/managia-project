@@ -68,6 +68,7 @@ des erreurs est précise afin de diagnostiquer les échecs.
         df = self._analyser_csv(filename, content)
         self._verifier_colonnes(filename, df)
         df = self._nettoyer_dataframe(df)
+        self._verifier_un_formateur_par_groupe(filename, df)
         grouped_data = self._grouper_lignes(df)
         invalid_count = int((df['formateur_email_error'] | df['email_error']).sum())
 
@@ -350,6 +351,28 @@ des erreurs est précise afin de diagnostiquer les échecs.
             )
 
 
+    def _verifier_un_formateur_par_groupe(self, filename: str, df: pd.DataFrame) -> None:
+        """
+        Refuse un fichier où un même groupe cite plusieurs formateurs différents.
+
+        Un groupe n'a qu'un formateur : sans ce contrôle, un seul serait retenu et les autres
+        ignorés sans prévenir. Une même adresse répétée sur plusieurs lignes est acceptée.
+        """
+        formateurs_par_groupe: dict[str, list[str]] = {}
+        for groupe, email in zip(df["Groupe"], df["Formateur_mail"]):
+            if groupe and email:
+                emails = formateurs_par_groupe.setdefault(groupe, [])
+                if email not in emails:
+                    emails.append(email)
+        conflits = {groupe: emails for groupe, emails in formateurs_par_groupe.items() if len(emails) > 1}
+        if conflits:
+            journaliser_operation_fichier("validate", filename, error="multiple_formateurs")
+            detail = " ; ".join(f"{groupe} ({', '.join(emails)})" for groupe, emails in conflits.items())
+            raise ValidationException(
+                f"Un seul formateur par groupe. Plusieurs formateurs pour : {detail}",
+                log_details=f"Multiple formateurs per group: {conflits}",
+            )
+
     def _nettoyer_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.dropna(how="all")
         df = df.fillna("")
@@ -377,10 +400,11 @@ des erreurs est précise afin de diagnostiquer les échecs.
             if not groupe:
                 continue
 
+            # Le formateur est pris sur la première ligne du groupe qui en indique un
             if groupe not in seen_groups:
-                seen_groups.add(groupe)
                 formateur_email = row.get("Formateur_mail", "").strip()
                 if formateur_email:
+                    seen_groups.add(groupe)
                     grouped_data.append({
                         "Groupe": groupe,
                         "Formateur_NOM": row.get("Formateur_NOM", ""),
