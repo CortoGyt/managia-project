@@ -8,6 +8,7 @@ from app.api.dependencies import (
     verifier_budget,
 )
 from app.connector.eden_client import EdenAIClient
+from app.core.listes import garder_documents_valides
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS, cle_utilisateur_ou_ip
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
@@ -98,13 +99,8 @@ async def obtenir_images_utilisateur(current_user = Security(obtenir_utilisateur
         List[ImageResponse]: Une liste d'objets représentant chaque image (URL, date, paramètres).
     """
     images = await image_service.obtenir_images_par_utilisateur(current_user.email)
-    cleaned_images = []
-    for img in images:
-        # Transformation cruciale : Mongo _id -> string id
-        if "_id" in img:
-            img["_id"] = str(img["_id"])
-        cleaned_images.append(img)
-    return cleaned_images
+    # Validation document par document : une image incomplète est écartée au lieu de bloquer toute la liste
+    return garder_documents_valides(images, ImageResponse, "Image")
 
 @router.delete("/delete-image/{image_id}")
 async def supprimer_image(image_id: str, current_user = Security(obtenir_utilisateur_courant)):

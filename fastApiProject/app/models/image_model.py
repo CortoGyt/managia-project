@@ -22,10 +22,10 @@ class ImageResponse(BaseModel):
     prompt: str
     image_url: str
     user_email: str
-    cost: float
+    cost: float = 0.0
     tokens_in: int = 0
     modelused: str = ""
-    created_at: datetime | None
+    created_at: datetime | None = None
 
     @field_validator('id', mode='before')
     @classmethod

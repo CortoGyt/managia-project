@@ -8,6 +8,7 @@ from app.api.dependencies import (
     verifier_budget,
 )
 from app.connector.eden_client import EdenAIClient
+from app.core.listes import garder_documents_valides
 from app.core.logger import get_logger
 from app.core.rate_limit import RATE_LIMIT_DATA_OPS, cle_utilisateur_ou_ip
 from app.factory.domain.factory.ai_model_factory import AIModelFactory
@@ -154,9 +155,8 @@ async def obtenir_videos_utilisateur(current_user = Security(obtenir_utilisateur
         List[VideoResponse]: Liste des documents vidéo incluant les URLs et les statuts (PENDING, SUCCEEDED, FAILED).
     """
     videos = await video_service.obtenir_videos_par_utilisateur(current_user.email)
-    for v in videos:
-        v["id"] = v.get("_id")
-    return videos
+    # Validation document par document : une vidéo incomplète est écartée au lieu de bloquer toute la liste
+    return garder_documents_valides(videos, VideoResponse, "Vidéo")
 
 @router.delete("/delete-video/{video_id}")
 async def supprimer_video(video_id: str, current_user = Security(obtenir_utilisateur_courant)):
