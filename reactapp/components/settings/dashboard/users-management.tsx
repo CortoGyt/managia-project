@@ -11,6 +11,7 @@ import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
 import { groupService } from "@/services/groupService";
+import { messageErreur } from "@/lib/erreurs";
 import { Group, Organisme, formulaireVide } from "./users-management/types";
 import FormulaireCreation from "./users-management/formulaire-creation";
 import AideActions from "./users-management/aide-actions";
@@ -53,8 +54,8 @@ const UsersManagementContent: React.FC = () => {
       } else {
         setError(result.error || "Échec du chargement des utilisateurs");
       }
-    } catch (err: any) {
-      setError(err.message || "Erreur lors du chargement des utilisateurs");
+    } catch (err: unknown) {
+      setError(messageErreur(err, "Erreur lors du chargement des utilisateurs"));
     } finally {
       setIsLoading(false);
     }
@@ -85,12 +86,13 @@ const UsersManagementContent: React.FC = () => {
         ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all?organism_id=${organizeId}`
         : `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all`;
 
-      const result = await authFetch<any[]>(endpoint);
+      // Groupe tel que renvoyé par /groups/all (id ou _id selon l'ancienneté du document)
+      const result = await authFetch<{ id?: string; _id?: string; name?: string; organism_id?: string }[]>(endpoint);
 
       if (result.success && result.data) {
-        const groupList: Group[] = result.data.map((g: any) => ({
-          id: g.id || g._id,
-          name: g.name || g.id,
+        const groupList: Group[] = result.data.map((g) => ({
+          id: g.id || g._id || "",
+          name: g.name || g.id || "",
           organism_id: g.organism_id,
         }));
         setGroups(groupList);
@@ -159,7 +161,7 @@ const UsersManagementContent: React.FC = () => {
         ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/register`
         : `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/create`;
 
-      const result = await authFetch<User>(
+      const result = await authFetch<User & { activation_path?: string }>(
         createUrl,
         {
           method: "POST",
@@ -175,7 +177,7 @@ const UsersManagementContent: React.FC = () => {
       );
 
       if (result.success && result.data) {
-        const activationPath = (result.data as any).activation_path as string | undefined;
+        const activationPath = result.data.activation_path;
         setUsers([...users, result.data]);
         await ajouterAuGroupe(result.data.id, formData.group_id);
         await recupererUtilisateurs();
@@ -187,8 +189,8 @@ const UsersManagementContent: React.FC = () => {
       } else {
         alert(result.error || "Échec de la création de l'utilisateur");
       }
-    } catch (err: any) {
-      alert(err.message || "Erreur lors de la création de l'utilisateur");
+    } catch (err: unknown) {
+      alert(messageErreur(err, "Erreur lors de la création de l'utilisateur"));
     }
   };
 
@@ -197,8 +199,8 @@ const UsersManagementContent: React.FC = () => {
     if (!userId || !groupId) return;
     try {
       await groupService.addMember(groupId, userId);
-    } catch (err: any) {
-      alert(err.message || "L'utilisateur est enregistré, mais son ajout au groupe a échoué");
+    } catch (err: unknown) {
+      alert(messageErreur(err, "L'utilisateur est enregistré, mais son ajout au groupe a échoué"));
     }
   };
 
@@ -219,8 +221,8 @@ const UsersManagementContent: React.FC = () => {
     for (const groupId of retraits) {
       try {
         await groupService.removeMember(groupId, userId);
-      } catch (err: any) {
-        alert(err.message || "Le retrait d'un groupe a échoué");
+      } catch (err: unknown) {
+        alert(messageErreur(err, "Le retrait d'un groupe a échoué"));
       }
     }
     await recupererUtilisateurs();
@@ -252,8 +254,8 @@ const UsersManagementContent: React.FC = () => {
       } else {
         alert(result.error || "Échec de la mise à jour de l'utilisateur");
       }
-    } catch (err: any) {
-      alert(err.message || "Erreur lors de la mise à jour de l'utilisateur");
+    } catch (err: unknown) {
+      alert(messageErreur(err, "Erreur lors de la mise à jour de l'utilisateur"));
     }
   };
 
@@ -276,8 +278,8 @@ const UsersManagementContent: React.FC = () => {
       } else {
         alert(result.error || "Échec de l'envoi de la réinitialisation");
       }
-    } catch (err: any) {
-      alert(err.message || "Erreur lors de l'envoi de la réinitialisation");
+    } catch (err: unknown) {
+      alert(messageErreur(err, "Erreur lors de l'envoi de la réinitialisation"));
     }
   };
 
@@ -296,8 +298,8 @@ const UsersManagementContent: React.FC = () => {
       } else {
         alert(result.error || "Échec de la suppression de l'utilisateur");
       }
-    } catch (err: any) {
-      alert(err.message || "Erreur lors de la suppression de l'utilisateur");
+    } catch (err: unknown) {
+      alert(messageErreur(err, "Erreur lors de la suppression de l'utilisateur"));
     }
   };
 

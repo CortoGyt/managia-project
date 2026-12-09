@@ -16,6 +16,7 @@ import {
 import { AlertCircle, X } from "lucide-react";
 import { useUser } from "@/components/user/UserContext";
 import { useOrganismes } from "@/hooks/useOrganismes";
+import { messageErreur } from "@/lib/erreurs";
 import { OrganismeSelect } from "@/components/group/OrganismeSelect";
 
 interface CreateFormateurModalProps {
@@ -101,8 +102,8 @@ const CreateFormateurModal: React.FC<CreateFormateurModalProps> = ({
       } else {
         setError(response.error || "Échec de la création du formateur");
       }
-    } catch (err: any) {
-      setError(err.message || "Erreur lors de la création du formateur");
+    } catch (err: unknown) {
+      setError(messageErreur(err, "Erreur lors de la création du formateur"));
     } finally {
       setIsSubmitting(false);
     }

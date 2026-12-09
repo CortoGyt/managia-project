@@ -9,11 +9,13 @@ import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
 import CreateFormateurModal from "@/components/modals/CreateFormateurModal";
 import ActivationLinksList, { ActivationLinkItem } from "@/components/settings/dashboard/ActivationLinksList";
 import CsvImportGuide, { CSV_HEADERS, CSV_EXAMPLE_ROWS } from "@/components/settings/dashboard/CsvImportGuide";
+import { messageErreur } from "@/lib/erreurs";
+import { FormateurRefuse, LigneApercu, ReponseApercu, ReponseConfirmation } from "./import-csv-types";
 
 interface UserImportCSVProps {
     onImportComplete?: () => void;
     // pour les tests : permet d'injecter des données d'aperçu afin que l'interface affiche le bouton de création sans téléverser de fichier
-    initialPreviewData?: any[];
+    initialPreviewData?: LigneApercu[];
     // Contexte d'organisme pour créer les formateurs manquants
     organism_id?: string;
 }
@@ -22,15 +24,15 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
     const [file, setFile] = useState<File | null>(null);
     const [status, setStatus] = useState<'idle' | 'uploading' | 'preview' | 'confirming' | 'success' | 'error' | 'missing_formateurs'>('idle');
     const [message, setMessage] = useState("");
-    const [previewData, setPreviewData] = useState<any[]>(initialPreviewData || []);
-    const [formateurs_validation, setFormateurs_validation] = useState<any>(null);
+    const [previewData, setPreviewData] = useState<LigneApercu[]>(initialPreviewData || []);
+    const [formateurs_validation, setFormateurs_validation] = useState<ReponseApercu["formateurs_validation"]>(null);
     // Liens d'activation des formés créés (renvoyés par l'API uniquement quand l'envoi de mail est désactivé)
     const [activationLinks, setActivationLinks] = useState<ActivationLinkItem[]>([]);
     const authFetch = useAuthFetch();
 
     // État du modal CreateFormateurModal
     const [showFormateurModal, setShowFormateurModal] = useState(false);
-    const [selectedMissingFormateur, setSelectedMissingFormateur] = useState<any>(null);
+    const [selectedMissingFormateur, setSelectedMissingFormateur] = useState<FormateurRefuse | null>(null);
 
     const telechargerTemplate = () => {
         const lines = [CSV_HEADERS.join(",")];
@@ -65,14 +67,15 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
 
         try {
             // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/process`, {
+            const result = await authFetch<ReponseApercu>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/process`, {
                 method: 'POST',
                 body: formData,
             });
 
             // Vérifie si la validation des formateurs a échoué (formateurs manquants)
-            if (result.data?.formateurs_validation?.missing_formateurs?.length > 0) {
-                setFormateurs_validation(result.data.formateurs_validation);
+            const rapport = result.data?.formateurs_validation;
+            if (rapport && (rapport.missing_formateurs?.length ?? 0) > 0) {
+                setFormateurs_validation(rapport);
                 setStatus('missing_formateurs');
                 return;
             }
@@ -83,9 +86,9 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
 
             setPreviewData(result.data.preview);
             setStatus('preview');
-        } catch (error: any) {
+        } catch (error: unknown) {
             setStatus('error');
-            setMessage(error.message);
+            setMessage(messageErreur(error, "Erreur d'analyse"));
         }
     };
 
@@ -93,7 +96,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
         setStatus('confirming');
         try {
             // Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-            const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/confirm`, {
+            const result = await authFetch<ReponseConfirmation>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/import/confirm`, {
                 method: 'POST',
                 body: JSON.stringify(previewData),
             });
@@ -106,11 +109,11 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             invaliderUtilisateurs();
 
             // Si le backend signale des erreurs dans les détails, on traite cela comme un échec et on les affiche à l'utilisateur
-            const details = result.data?.details || (result.data || {});
+            const details: Partial<ReponseConfirmation> = result.data?.details || (result.data || {});
             if (details && Array.isArray(details.errors) && details.errors.length > 0) {
                 // garde l'utilisateur sur l'aperçu et affiche les erreurs pour qu'il puisse traiter le formateur manquant
                 setStatus('preview');
-                setMessage(details.errors.map((erreur: any) => (
+                setMessage(details.errors.map((erreur) => (
                     typeof erreur === 'string'
                         ? erreur
                         : `${erreur.error_message}${erreur.row_context ? ` (${erreur.row_context})` : ''}`
@@ -133,9 +136,9 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
             if (onImportComplete) {
                 setTimeout(() => onImportComplete(), 1500);
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             setStatus('error');
-            setMessage(error.message);
+            setMessage(messageErreur(error, "Erreur lors de l'enregistrement final"));
         }
     };
 
@@ -222,7 +225,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
-                                {formateurs_validation?.missing_formateurs?.map((missing: any, idx: number) => (
+                                {formateurs_validation?.missing_formateurs?.map((missing, idx) => (
                                     <tr key={idx} className="hover:bg-muted/30 transition-colors">
                                         <td className="p-4 text-sm">
                                             {(missing.formateur_nom || missing.formateur_prenom) && (
@@ -234,7 +237,7 @@ const UserImportCSV = ({ onImportComplete, initialPreviewData, organism_id }: Us
                                         </td>
                                         <td className="p-4 text-sm">
                                             <div className="space-y-1">
-                                                {missing.affected_groups?.map((group: any, gIdx: number) => (
+                                                {missing.affected_groups?.map((group, gIdx) => (
                                                     <div key={gIdx} className="text-muted-foreground">
                                                         {group.groupe_name} ({group.eleve_count} formé{group.eleve_count !== 1 ? 's' : ''})
                                                     </div>
