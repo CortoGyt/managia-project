@@ -37,7 +37,7 @@ const NoticeUserForm: React.FC<NoticeUserFormProps> = ({ onSuccess }) => {
     try {
       setIsSubmitting(true);
       //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-      const result = await authFetch<any>(
+      const result = await authFetch<unknown>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/comments/`,
         {
           method: 'POST',

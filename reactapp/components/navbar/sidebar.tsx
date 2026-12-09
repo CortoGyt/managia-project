@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet, Receipt } from 'lucide-react';
+import { type LucideIcon, Files, LayoutDashboardIcon, MessageSquare, MessageCircle, Clapperboard, Camera, Download, Users, Building2, Users2, Sliders, BarChart3, Calendar, Wallet, Receipt } from 'lucide-react';
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useUser } from "@/components/user/UserContext";
@@ -15,7 +15,7 @@ import { ROLES_PAR_PAGE, peutAcceder, typeModeleVisible } from "@/lib/roles";
 interface Route {
     label: string;
     href: string;
-    icon: any;
+    icon: LucideIcon;
     color: string;
     requiredModelType?: 'text' | 'image' | 'video';
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { messageErreur } from "@/lib/erreurs";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Empty } from "@/components/format/empty";
 import { VideoDistante } from "@/components/format/MediaDistant";
@@ -43,9 +44,9 @@ const FetchVideos: React.FC<FetchVideosProps> = ({ refreshKey }) => {
 
           setError(null);
         }
-      } catch (e: any) {
+      } catch (e: unknown) {
         if (isMounted) {
-          setError(e.message);
+          setError(messageErreur(e, "Échec du chargement des vidéos"));
         }
       } finally {
         if (isMounted) {

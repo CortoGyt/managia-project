@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { ElementHistorique } from '@/lib/types-api';
 import { Message } from '@/types';
 import { useAuthFetch } from '@/hooks/useAuthFetch';
 
@@ -24,7 +25,7 @@ const useFetchModelHistory = (
     setMessages([]);
 
     try {
-      const response = await authFetch<any[]>(
+      const response = await authFetch<ElementHistorique[]>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/prompts/list_prompts_page?model_id=${selectedModel}&page=conversation`,
         { method: 'GET' }
       );
@@ -33,9 +34,9 @@ const useFetchModelHistory = (
         throw new Error(`Échec du chargement de l'historique du modèle IA`);
       }
 
-      const transformedMessages = response.data.flatMap((prompt: any) => [
+      const transformedMessages = response.data.flatMap((prompt): Message[] => [
         { id: prompt.id, role: 'user', content: prompt.user_prompt, image: prompt.image },
-        { role: 'api', content: prompt.generated_response }
+        { role: 'api', content: prompt.generated_response ?? '' }
       ]);
       setMessages(transformedMessages);
     } catch (err: unknown) {

@@ -23,7 +23,7 @@ import { z } from "zod";
 async function handleSubmit(
   data: z.infer<typeof RegisterSchema>,
   setError: (arg0: string) => void,
-  router: any,
+  router: ReturnType<typeof useRouter>,
   setLoading: (arg0: boolean) => void,
   sessionToken: string | null
 ) {

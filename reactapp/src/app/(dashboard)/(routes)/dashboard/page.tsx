@@ -2,7 +2,7 @@
 
 
 import { useState } from "react";
-import { ArrowRight, Files, MessageSquare, Clapperboard, Camera, Calendar, Users2, Users, Building2, Sliders, BarChart3, Wallet, Receipt, MessageCircle, Download } from "lucide-react";
+import { type LucideIcon, ArrowRight, Files, MessageSquare, Clapperboard, Camera, Calendar, Users2, Users, Building2, Sliders, BarChart3, Wallet, Receipt, MessageCircle, Download } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { peutAcceder, typeModeleVisible } from "@/lib/roles";
 interface Tool {
     label: string;
     href: string;
-    icon: any;
+    icon: LucideIcon;
     color: string;
     bgColor: string;
     requiredModelType?: 'text' | 'image' | 'video';

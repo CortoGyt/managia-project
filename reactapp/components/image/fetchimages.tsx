@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { messageErreur } from "@/lib/erreurs";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Empty } from "@/components/format/empty";
 import { ImageDistante } from "@/components/format/MediaDistant";
@@ -41,9 +42,9 @@ const FetchImages: React.FC<FetchImagesProps> = ({ refreshKey }) => {
         if (isMounted) {  // Only set state if the component is still mounted
           setImages(result.data || []);
         }
-      } catch (e: any) {
+      } catch (e: unknown) {
         if (isMounted) {
-          setError(e.message);
+          setError(messageErreur(e, "Échec du chargement des images"));
         }
       } finally {
         if (isMounted) {

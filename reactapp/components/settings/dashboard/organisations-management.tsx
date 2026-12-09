@@ -178,7 +178,7 @@ const OrganisationsManagement: React.FC = () => {
                 },
       };
 
-      const result = await authFetch<Organisme>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
+      const result = await authFetch<Organisme & { activation_path?: string }>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
@@ -193,7 +193,7 @@ const OrganisationsManagement: React.FC = () => {
       setTimeout(() => setSuccessMessage(null), 3000);
 
       // Envoi de mail désactivé : l'API renvoie le lien d'activation du nouvel admin à transmettre
-      const activationPath = (result.data as any)?.activation_path as string | undefined;
+      const activationPath = result.data?.activation_path;
       if (activationPath && adminAssignment.mode === "create_new" && adminAssignment.email) {
         setActivationLink({ email: adminAssignment.email, path: activationPath });
       }

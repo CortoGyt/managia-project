@@ -21,27 +21,36 @@ const USERS_URL = `${API_BASE_URL}/users`;
 /**
  * Utilitaire : transforme la réponse de l'API de { _id, ... } en { id, ... }
  */
-function transformerReponseGroupe(data: any): Group {
+// Groupe ou utilisateur tel que renvoyé par l'API (_id ou id selon l'endpoint)
+interface DocumentApi {
+  _id?: string;
+  id?: string;
+  [champ: string]: unknown;
+}
+
+function transformerReponseGroupe(data: DocumentApi & Partial<Group>): Group {
   return {
-    id: data._id || data.id,
-    name: data.name,
-    organism_id: data.organism_id,
+    id: data._id || data.id || '',
+    name: data.name ?? '',
+    organism_id: data.organism_id ?? '',
     membres: data.membres || [],
-    created_at: data.created_at,
-    updated_at: data.updated_at,
+    created_at: data.created_at ?? '',
+    updated_at: data.updated_at ?? '',
   };
 }
 
 /**
  * Utilitaire : transforme la réponse utilisateur
  */
-function transformerReponseUtilisateur(data: any): User {
+function transformerReponseUtilisateur(
+  data: DocumentApi & { email?: string; prenom?: string; nom?: string; organism_id?: string; roles?: string[] }
+): User {
   return {
-    id: data._id || data.id,
-    email: data.email,
+    id: data._id || data.id || '',
+    email: data.email ?? '',
     firstName: data.prenom || '',
     lastName: data.nom || '',
-    organism_id: data.organism_id,
+    organism_id: data.organism_id ?? '',
     roles: data.roles || [],
   };
 }

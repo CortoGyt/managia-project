@@ -37,6 +37,6 @@ export default function avecAuthentification<P extends WithAuthProps>(WrappedCom
   return WithAuthComponent;
 };
 
-function obtenirNomAffiche(WrappedComponent: ComponentType<any>) {
+function obtenirNomAffiche<P extends object>(WrappedComponent: ComponentType<P>) {
   return WrappedComponent.displayName || WrappedComponent.name || 'Component';
 }

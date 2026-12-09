@@ -35,6 +35,19 @@ export interface ReponsePrompt {
   modelused?: string;
 }
 
+// Élément d'historique de /prompts/list_prompt_user, /prompts/list_comparisons_user et /prompts/list_prompts_page
+// (created_at peut arriver au format étendu de MongoDB { $date: ... })
+export interface ElementHistorique {
+  id?: string;
+  type?: string;
+  user_prompt: string;
+  generated_response?: string;
+  modelused?: string;
+  image?: string;
+  created_at?: string | { $date: string };
+  responses?: { model_id: string; generated_response: string }[];
+}
+
 // Réponse de /prompts/compare
 export interface ReponseComparaison {
   id?: string;
