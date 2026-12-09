@@ -13,6 +13,7 @@ from app.models.token import Token
 from app.models.users_model import UserDisplay
 from app.services.auth_service import AuthService
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -38,7 +39,8 @@ async def login(request: Request, response: Response, form_data: OAuth2PasswordR
     ip_address = request.client.host if request.client else "unknown"
 
     try:
-        user = auth_service.authentifier(form_data.username, form_data.password)
+        # bcrypt prend environ 365 ms : dans le pool de threads, il ne fige plus les autres requêtes
+        user = await run_in_threadpool(auth_service.authentifier, form_data.username, form_data.password)
     except AuthenticationException as e:
         audit_msg = construire_trace_audit(
             action=AuditAction.USER_LOGIN_FAILED,

@@ -297,6 +297,12 @@ class MongoAccess:
             (self.consommation_collection, [("organism_id", 1), ("created_at", -1)], {}),
             (self.consommation_collection, [("user_email", 1), ("created_at", -1)], {}),
             (self.consommation_collection, [("created_at", -1)], {}),
+            # Contrôle de budget (à chaque génération) : statut dans l'index pour ne lire que les lignes utiles,
+            # montant en dernière clé pour faire la somme sans lire les documents (test de charge du 09/12/2026)
+            (self.consommation_collection, [("organism_id", 1), ("statut", 1), ("finalisee_at", -1), ("cost_usd_micros", 1)], {}),
+            (self.consommation_collection, [("organism_id", 1), ("statut", 1), ("created_at", -1), ("reserved_usd_micros", 1)], {}),
+            (self.consommation_collection, [("user_email", 1), ("statut", 1), ("finalisee_at", -1), ("cost_usd_micros", 1)], {}),
+            (self.consommation_collection, [("user_email", 1), ("statut", 1), ("created_at", -1), ("reserved_usd_micros", 1)], {}),
             (self.image_collection, [("user_email", 1), ("created_at", -1)], {}),
             (self.video_collection, [("user_email", 1), ("created_at", -1)], {}),
             (self.sessions_collection, [("start_time", 1), ("end_time", 1)], {}),
