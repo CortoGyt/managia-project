@@ -1,6 +1,7 @@
 "use client";
 
 import { Heading } from "@/components/format/heading";
+import { ModeleActif } from "@/lib/types-api";
 import { Camera } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
@@ -46,7 +47,7 @@ const ImageGeneratorPage = () => {
     const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
     // États pour la gestion dynamique des modèles
-    const [availableModels, setAvailableModels] = useState<any[]>([]);
+    const [availableModels, setAvailableModels] = useState<ModeleActif[]>([]);
     const [selectedModel, setSelectedModel] = useState<string>("");
 
     const form = useForm({
@@ -59,11 +60,11 @@ const ImageGeneratorPage = () => {
     useEffect(() => {
         const chargerModeles = async () => {
             try {
-                let models: any[] = [];
+                let models: ModeleActif[] = [];
 
                 if (isAdminOrSuper) {
                     // Admin/SuperAdmin : récupère tous les modèles d'image actifs (sans filtrage par session)
-                    const result = await authFetch<any[]>(
+                    const result = await authFetch<ModeleActif[]>(
                         `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/image`,
                         { method: 'GET' }
                     );
@@ -72,7 +73,7 @@ const ImageGeneratorPage = () => {
 
                         // SuperAdmin voit TOUS les modèles, Admin ne voit que les modèles autorisés pour son organisme
                         if (!isSuperAdmin && orgId && allowedModels.length > 0) {
-                            models = models.filter((m: any) =>
+                            models = models.filter((m) =>
                                 allowedModels.includes(m.model_id)
                             );
                         }
@@ -84,7 +85,7 @@ const ImageGeneratorPage = () => {
 
                         // Applique quand même le filtre des préférences de l'organisme si disponible
                         if (orgId && allowedModels.length > 0) {
-                            models = models.filter((m: any) =>
+                            models = models.filter((m) =>
                                 allowedModels.includes(m.model_id)
                             );
                         }
@@ -113,7 +114,7 @@ const ImageGeneratorPage = () => {
                 headers['X-Organism-ID'] = currentUser.organism_id;
             }
 
-            const result = await authFetch<any>(
+            const result = await authFetch<{ image_url?: string }>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/images/generate-image/`,
                 {
                     method: "POST",
@@ -138,7 +139,7 @@ const ImageGeneratorPage = () => {
         }
     };
 
-    const handleSubmit = async (values: any) => {
+    const handleSubmit = async (values: { prompt: string }) => {
         if (!selectedModel) {
             setStatus("Veuillez sélectionner un modèle");
             return;

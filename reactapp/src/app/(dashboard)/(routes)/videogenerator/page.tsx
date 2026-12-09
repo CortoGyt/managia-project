@@ -1,6 +1,7 @@
 "use client";
 
 import { Heading } from "@/components/format/heading";
+import { ModeleActif } from "@/lib/types-api";
 import { Clapperboard } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
@@ -46,7 +47,7 @@ const VideoGeneratorPage = () => {
     const { availableModels: sessionModels, hasFetched: sessionHasFetched } = useAvailableModels();
 
     // États pour les modèles vidéo dynamiques
-    const [availableModels, setAvailableModels] = useState<any[]>([]);
+    const [availableModels, setAvailableModels] = useState<ModeleActif[]>([]);
     const [selectedModel, setSelectedModel] = useState<string>("");
 
     const form = useForm({
@@ -59,11 +60,11 @@ const VideoGeneratorPage = () => {
     useEffect(() => {
         const recupererModeles = async () => {
             try {
-                let models: any[] = [];
+                let models: ModeleActif[] = [];
 
                 if (isAdminOrSuper) {
                     // Admin/SuperAdmin : récupère tous les modèles de vidéo actifs (sans filtrage par session)
-                    const result = await authFetch<any[]>(
+                    const result = await authFetch<ModeleActif[]>(
                         `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/video`,
                         { method: 'GET' }
                     );
@@ -72,7 +73,7 @@ const VideoGeneratorPage = () => {
 
                         // SuperAdmin voit TOUS les modèles, Admin ne voit que les modèles autorisés pour son organisme
                         if (!isSuperAdmin && orgId && allowedModels.length > 0) {
-                            models = models.filter((m: any) =>
+                            models = models.filter((m) =>
                                 allowedModels.includes(m.model_id)
                             );
                         }
@@ -86,7 +87,7 @@ const VideoGeneratorPage = () => {
 
                         // Applique quand même le filtre des préférences de l'organisme si disponible
                         if (orgId && allowedModels.length > 0) {
-                            models = models.filter((m: any) =>
+                            models = models.filter((m) =>
                                 allowedModels.includes(m.model_id)
                             );
                         }
@@ -116,7 +117,7 @@ const VideoGeneratorPage = () => {
             }
 
             // Utilise le hook useAuthFetch - le token est envoyé via un cookie HttpOnly
-            const result = await authFetch<any>(
+            const result = await authFetch<{ video_url?: string; public_id?: string }>(
                 `${process.env.NEXT_PUBLIC_API_BASE_URL}/videos/generate-video/`,
                 {
                     method: "POST",
@@ -134,6 +135,9 @@ const VideoGeneratorPage = () => {
             }
 
             const data = result.data;
+            if (!data) {
+                throw new Error("Échec de la génération de la vidéo");
+            }
             return { videoUrl: data.video_url || data.public_id, headers: result.headers };
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Une erreur est survenue lors de la génération de la vidéo.';
@@ -142,7 +146,7 @@ const VideoGeneratorPage = () => {
         }
     };
 
-    const handleSubmit = async (values: any) => {
+    const handleSubmit = async (values: { prompt: string }) => {
         if (!selectedModel) return;
 
         setIsLoading(true);

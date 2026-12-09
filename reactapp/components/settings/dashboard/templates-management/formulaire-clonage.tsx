@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { FormateurApi } from "@/lib/types-api";
 import { SessionTemplate } from '@/types';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useGroups } from '@/hooks/useGroups';
@@ -33,7 +34,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
   const defaultScopedOrgId = isSuperAdmin ? (template.organization_id || fallbackOrgId || undefined) : userOrganismId;
   const [effectiveOrgId, setEffectiveOrgId] = useState<string | undefined>(defaultScopedOrgId);
   const { groups, isLoading: groupsLoading } = useGroups(effectiveOrgId);
-  const [formateurs, setFormateurs] = useState<any[]>([]);
+  const [formateurs, setFormateurs] = useState<FormateurApi[]>([]);
   const [formateursLoading, setFormateursLoading] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [selectedFormateurId, setSelectedFormateurId] = useState(lockedFormateur?.id ?? '');
@@ -56,7 +57,7 @@ const CloneTemplateForm: React.FC<CloneTemplateFormProps> = ({
 
         const query = params.toString();
         const url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs${query ? `?${query}` : ''}`;
-        const result = await authFetch<any[]>(url, { method: 'GET' });
+        const result = await authFetch<FormateurApi[]>(url, { method: 'GET' });
 
         if (result.success && result.data) {
           setFormateurs(result.data);

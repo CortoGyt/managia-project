@@ -1,6 +1,7 @@
 "use client";
 
 import '@/lib/configurerZod';
+import { ModeleActif, ReponseComparaison } from "@/lib/types-api";
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
@@ -21,7 +22,7 @@ const formSchema = z.object({
 type FormSchemaType = z.infer<typeof formSchema>;
 
 interface ComparisonFormProps {
-  onComparisonReceived: (userMessage: Message, responses: any) => void;
+  onComparisonReceived: (userMessage: Message, responses: ReponseComparaison) => void;
   pageName: string;
 }
 
@@ -38,7 +39,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
   const [model1, setModel1] = useState<string | null>(null);
   const [model2, setModel2] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
-  const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const [availableModels, setAvailableModels] = useState<ModeleActif[]>([]);
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
@@ -65,7 +66,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         if (isAdminOrSuper) {
           // Admin/SuperAdmin : tous les modèles de texte actifs, sans filtrage par session
           // (même bypass que côté backend dans validate_model_rights).
-          const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+          const result = await authFetch<ModeleActif[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
             method: 'GET',
           });
           if (result.success && Array.isArray(result.data)) {
@@ -104,7 +105,7 @@ const ComparisonForm: React.FC<ComparisonFormProps> = ({ onComparisonReceived, p
         headers['X-Organism-ID'] = currentUser.organism_id;
       }
 
-      const result = await authFetch<any>(apiUrl, {
+      const result = await authFetch<ReponseComparaison>(apiUrl, {
         method: 'POST',
         body: formData,
         headers: headers,

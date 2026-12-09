@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
+import { ModeleActif } from "@/lib/types-api";
 import { usePathname } from 'next/navigation';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useUser } from "@/components/user/UserContext";
@@ -12,9 +13,9 @@ import { useUser } from "@/components/user/UserContext";
  * Clé absente = aucun accès à ce type
  */
 interface AvailableModels {
-  text?: any[];
-  image?: any[];
-  video?: any[];
+  text?: ModeleActif[];
+  image?: ModeleActif[];
+  video?: ModeleActif[];
 }
 
 interface AvailableModelsContextType {

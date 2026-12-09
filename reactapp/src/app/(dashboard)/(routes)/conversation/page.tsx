@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
+import { ModeleActif, ReponseComparaison } from "@/lib/types-api";
 import { Heading } from '@/components/format/heading';
 import { MessageSquare, Columns2 } from 'lucide-react';
 import Navbar from '@/components/navbar/navbar';
@@ -26,7 +27,7 @@ const ConversationPage = () => {
   const [comparisonMessages, setComparisonMessages] = useState<ComparisonEntry[]>([]);
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [hasFetchedComparisons, setHasFetchedComparisons] = useState(false);
-  const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const [availableModels, setAvailableModels] = useState<ModeleActif[]>([]);
 
   // 1. Initialisation à null pour voir "Choisir un modèle"
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
@@ -50,11 +51,11 @@ const ConversationPage = () => {
   useEffect(() => {
     const recupererModelesDisponibles = async () => {
       try {
-        let models: any[] = [];
+        let models: ModeleActif[] = [];
 
         if (isAdminOrSuper) {
           // Admin/SuperAdmin : récupère tous les modèles de texte actifs (sans filtrage par session)
-          const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
+          const result = await authFetch<ModeleActif[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active/text`, {
             method: 'GET',
           });
           if (result.success && Array.isArray(result.data)) {
@@ -126,11 +127,11 @@ const ConversationPage = () => {
     setMessages((prev) => [...prev, userMessage, apiResponseMessage]);
   };
 
-  const gererComparaisonRecue = (userMessage: Message, data: any) => {
+  const gererComparaisonRecue = (userMessage: Message, data: ReponseComparaison) => {
     setComparisonMessages((prev) => [...prev, {
       id: data.id,
       userPrompt: userMessage.content,
-      responses: data.responses,
+      responses: data.responses ?? [],
     }]);
   };
 

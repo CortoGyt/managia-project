@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { FormateurApi, ModeleActif, OrganismeApi } from "@/lib/types-api";
 import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ const SessionsManagement: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
-  const [formaturs, setFormaturs] = useState<any[]>([]);
+  const [formaturs, setFormaturs] = useState<FormateurApi[]>([]);
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
   const [selectedModelsForCreate, setSelectedModelsForCreate] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,14 +77,14 @@ const SessionsManagement: React.FC = () => {
   useEffect(() => {
     const recupererModeles = async () => {
       try {
-        const result = await authFetch<any[]>(
+        const result = await authFetch<ModeleActif[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          const models = result.data.map((m: any) => ({
+          const models = result.data.map((m) => ({
             id: m.model_id,
-            name: m.display_name || m.name,
+            name: m.display_name || m.name || '',
           }));
           setAvailableModels(models);
         }
@@ -101,12 +102,12 @@ const SessionsManagement: React.FC = () => {
 
     const recupererOrganismes = async () => {
       try {
-        const result = await authFetch<any[]>(
+        const result = await authFetch<OrganismeApi[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`,
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          const orgs = result.data.map((org: any) => ({
+          const orgs = result.data.map((org) => ({
             _id: org._id,
             name: org.nom || org.name || 'Sans nom',
           }));
@@ -140,7 +141,7 @@ const SessionsManagement: React.FC = () => {
     const recupererFormateurs = async () => {
       try {
         const params = new URLSearchParams({ organism_id: orgId });
-        const result = await authFetch<any[]>(
+        const result = await authFetch<FormateurApi[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/formaturs?${params.toString()}`,
           { method: 'GET' }
         );
@@ -226,7 +227,7 @@ const SessionsManagement: React.FC = () => {
         model_allocation: selectedModelsForCreate,
       };
 
-      const result = await authFetch<any>(
+      const result = await authFetch<unknown>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/create_session`,
         {
           method: 'POST',
@@ -294,7 +295,7 @@ const SessionsManagement: React.FC = () => {
         status: editForm.status,
       };
 
-      const result = await authFetch<any>(
+      const result = await authFetch<unknown>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/update/${editingSession._id}`,
         {
           method: 'PUT',
@@ -323,7 +324,7 @@ const SessionsManagement: React.FC = () => {
     }
 
     try {
-      const result = await authFetch<any>(
+      const result = await authFetch<unknown>(
         `${process.env.NEXT_PUBLIC_API_BASE_URL}/sessions/delete/${sessionId}`,
         { method: 'DELETE' }
       );

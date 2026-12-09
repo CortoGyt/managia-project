@@ -5,11 +5,20 @@ import { SessionTemplate } from '@/types';
 import { libelleTypeTemplate } from "@/lib/templates";
 import { ModelOption } from "./types";
 
+// Données envoyées par le formulaire : le nom et le type seulement à la création (immuables ensuite)
+export interface DonneesTemplate {
+  name?: string;
+  template_type?: 'video_course' | 'text_course' | 'image_course';
+  description?: string;
+  default_duration: number;
+  model_allocation: string[];
+}
+
 interface TemplateFormProps {
   template?: SessionTemplate;
   availableModels: ModelOption[];
   orgAllowedModels: string[];
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit: (data: DonneesTemplate) => Promise<void>;
   onClose: () => void;
 }
 
@@ -45,7 +54,7 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
     if (!valider()) return;
 
     try {
-      const payload: any = {
+      const payload: DonneesTemplate = {
         description: description.trim() || undefined,
         default_duration: defaultDuration,
         model_allocation: selectedModels,

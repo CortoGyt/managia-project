@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { OrganismeApi } from "@/lib/types-api";
 import { Session } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
@@ -29,11 +30,11 @@ const ActiveSessions: React.FC = () => {
     const recupererUtilisateurCourant = async () => {
       try {
         //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-        const result = await authFetch<any>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
+        const result = await authFetch<{ id?: string; roles?: string[]; organism_id?: string; group_ids?: string[] }>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/users/me`, {
           method: 'GET',
         });
         if (result.success && result.data) {
-          setCurrentUserId(result.data.id);
+          setCurrentUserId(result.data.id ?? null);
           setCurrentUserRoles(result.data.roles || []);
           setCurrentUserOrgId(result.data.organism_id || null);
           setCurrentUserGroupIds(result.data.group_ids || []);
@@ -49,12 +50,12 @@ const ActiveSessions: React.FC = () => {
     const recupererOrganismes = async () => {
       try {
         //  Utilise le hook useAuthFetch : le jeton est envoyé via un cookie HttpOnly
-        const result = await authFetch<any[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
+        const result = await authFetch<OrganismeApi[]>(`${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`, {
           method: 'GET',
         });
         if (result.success && result.data) {
-          const orgs = result.data.map((org: any) => ({
-            id: org._id || org.id,
+          const orgs = result.data.map((org) => ({
+            id: org._id || org.id || '',
             name: org.nom || 'Sans nom'
           }));
           setOrganizations(orgs);

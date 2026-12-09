@@ -1,6 +1,7 @@
 "use client";
 
 import '@/lib/configurerZod';
+import { ModeleActif, ReponsePrompt } from "@/lib/types-api";
 import React, { useEffect, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import * as z from 'zod';
@@ -24,7 +25,7 @@ interface PromptFormProps {
   selectedModel: string | null;
   onModelChange: (model: string | null) => void;
   pageName: string;
-  availableModels: any[];
+  availableModels: ModeleActif[];
 }
 
 const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedModel, onModelChange, pageName, availableModels: availableModelsFromParent }) => {
@@ -38,7 +39,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
   const [error, setError] = useState<string | null>(null);
   const [budgetWarning, setBudgetWarning] = useState<string | null>(null);
   const isLoading = form.formState.isSubmitting;
-  const [availableModels, setAvailableModels] = useState<any[]>(availableModelsFromParent);
+  const [availableModels, setAvailableModels] = useState<ModeleActif[]>(availableModelsFromParent);
   const authFetch = useAuthFetch();
   const { user: currentUser } = useUser();
 
@@ -68,7 +69,7 @@ const PromptForm: React.FC<PromptFormProps> = ({ onMessageReceived, selectedMode
         headers['X-Organism-ID'] = currentUser.organism_id;
       }
 
-      const result = await authFetch<any>(apiUrl, {
+      const result = await authFetch<ReponsePrompt>(apiUrl, {
         method: 'POST',
         body: formData,
         headers: headers,

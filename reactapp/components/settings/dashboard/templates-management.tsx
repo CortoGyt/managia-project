@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { ModeleActif } from "@/lib/types-api";
 import { SessionTemplate } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { libelleTypeTemplate } from "@/lib/templates";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ModelOption, Organization } from "./templates-management/types";
-import TemplateForm from "./templates-management/formulaire-template";
+import TemplateForm, { DonneesTemplate } from "./templates-management/formulaire-template";
 import CloneTemplateForm from "./templates-management/formulaire-clonage";
 
 const TemplatesManagement: React.FC = () => {
@@ -50,7 +51,7 @@ const TemplatesManagement: React.FC = () => {
         );
         if (result.success && result.data) {
           // Convertit nom → name
-          const mappedOrgs = result.data.map((org: any) => ({
+          const mappedOrgs = result.data.map((org) => ({
             ...org,
             name: org.nom || org.name || 'Sans nom'
           }));
@@ -72,14 +73,14 @@ const TemplatesManagement: React.FC = () => {
   useEffect(() => {
     const recupererModeles = async () => {
       try {
-        const result = await authFetch<any[]>(
+        const result = await authFetch<ModeleActif[]>(
           `${process.env.NEXT_PUBLIC_API_BASE_URL}/models/active`,
           { method: 'GET' }
         );
         if (result.success && result.data) {
-          const models = result.data.map((m: any) => ({
+          const models = result.data.map((m) => ({
             id: m.model_id,
-            name: m.display_name || m.name
+            name: m.display_name || m.name || ''
           }));
           setAvailableModels(models);
         }
@@ -129,10 +130,13 @@ const TemplatesManagement: React.FC = () => {
     setTemplates(updatedTemplates);
   };
 
-  const gererCreationTemplate = async (formData: any) => {
+  const gererCreationTemplate = async (formData: DonneesTemplate) => {
     try {
+      // Le formulaire de création renseigne toujours le nom et le type ; les valeurs par défaut ne servent qu'au typage
       const payload = {
         ...formData,
+        name: formData.name ?? '',
+        template_type: formData.template_type ?? 'video_course',
         organization_id: isSuperAdmin ? selectedOrgId : user?.organism_id,
       };
 
@@ -149,7 +153,7 @@ const TemplatesManagement: React.FC = () => {
     }
   };
 
-  const gererMiseAJourTemplate = async (templateId: string, formData: any) => {
+  const gererMiseAJourTemplate = async (templateId: string, formData: DonneesTemplate) => {
     try {
       await sessionTemplateService.updateTemplate(templateId, formData);
       setEditingTemplate(null);
