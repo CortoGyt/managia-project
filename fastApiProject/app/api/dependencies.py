@@ -12,6 +12,7 @@ from app.models.users_model import UserDisplay
 from app.services.budget_service import BudgetService, micro_euros_vers_euros
 from app.services.model_rights_resolver import resoudre_droits_modeles
 from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import ValidationError
 
@@ -82,7 +83,8 @@ def extraire_token_de_la_requete(
     )
 
 
-async def obtenir_utilisateur_courant(
+# Synchrone : FastAPI l'exécute dans son pool de threads, la lecture MongoDB ne fige plus la boucle (test de charge du 09/12/2026)
+def obtenir_utilisateur_courant(
     request: Request,
     token_from_header: str | None = Depends(oauth2_scheme)
 ):
@@ -366,7 +368,9 @@ async def valider_droits_modele(
 
     try:
         # Résout les droits à l'instant présent
-        model_rights = resoudre_droits_modeles(
+        # Lectures MongoDB (sessions, groupes) dans le pool de threads, hors de la boucle
+        model_rights = await run_in_threadpool(
+            resoudre_droits_modeles,
             user_id=str(current_user.id),
             timestamp=datetime.now(timezone.utc),
             db_client=db_client,
@@ -407,7 +411,8 @@ async def valider_droits_modele(
 # DÉPENDANCE D'APPLICATION DU BUDGET
 # ============================================================================
 
-async def verifier_budget(
+# Synchrone : FastAPI l'exécute dans son pool de threads, la lecture MongoDB ne fige plus la boucle (test de charge du 09/12/2026)
+def verifier_budget(
     response: Response,
     current_user: UserDisplay = Depends(obtenir_utilisateur_courant),
 ) -> UserDisplay:

@@ -46,7 +46,7 @@ def serialiser_reponse_utilisateur(user):
 
 
 @router.get("/management/accessible")
-async def obtenir_utilisateurs_accessibles(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
+def obtenir_utilisateurs_accessibles(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
     """Récupère les utilisateurs accessibles à l'utilisateur courant, avec des détails enrichis (organisme et groupes)."""
     users = user_service.obtenir_utilisateurs_accessibles_enrichis(current_user.email)
     return JSONResponse(content=serialiser_reponse_utilisateur(users))

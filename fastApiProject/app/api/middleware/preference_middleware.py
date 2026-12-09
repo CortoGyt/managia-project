@@ -9,6 +9,7 @@ from app.crud.organismes_crud import OrganismeCRUD
 from app.crud.preferences_crud import preferences_crud
 from app.crud.users_crud import UserCRUD
 from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -72,7 +73,8 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             # Vérifie D'ABORD si l'utilisateur est SuperAdmin (le SuperAdmin contourne l'exigence d'organisme)
             email = self._extraire_email_utilisateur_du_jwt(request)
             if email:
-                roles = obtenir_roles_utilisateur_par_email(email)
+                # Lectures MongoDB dans le pool de threads : le middleware ne fige plus la boucle
+                roles = await run_in_threadpool(obtenir_roles_utilisateur_par_email, email)
                 logger.debug(f"[AUTH] Email utilisateur : {email}, rôles : {roles}")
 
                 if "SuperAdmin" in roles:
@@ -98,7 +100,7 @@ class PreferenceMiddleware(BaseHTTPMiddleware):
             try:
                 # 3. Vérifie que l'organisme existe
                 organisms_crud = OrganismeCRUD()
-                org = organisms_crud.obtenir_organisme(org_id)
+                org = await run_in_threadpool(organisms_crud.obtenir_organisme, org_id)
                 if not org:
                     logger.error(f"[ERREUR] Organisme introuvable : {org_id}")
                     return JSONResponse(

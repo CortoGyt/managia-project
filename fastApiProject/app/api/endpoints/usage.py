@@ -12,7 +12,7 @@ usage_crud = UsageCRUD()
 FORMAT_MOIS = r"^20\d{2}-(0[1-9]|1[0-2])$"
 
 @router.get("/hierarchy", response_model=dict)
-async def obtenir_usage_par_hierarchie(
+def obtenir_usage_par_hierarchie(
     filter_type: str | None = None,
     filter_id: str | None = None,
     mois: str | None = Query(None, pattern=FORMAT_MOIS),

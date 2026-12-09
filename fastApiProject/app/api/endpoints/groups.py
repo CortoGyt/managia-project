@@ -52,7 +52,7 @@ async def creer_groupe(
 
 
 @router.get("/all", response_model=list[GroupDisplay])
-async def lister_groupes(
+def lister_groupes(
     organism_id: str | None = None,
     current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
 ):
@@ -181,7 +181,7 @@ async def obtenir_membres(
 
 
 @router.get("/{group_id}/members/details", response_model=list)
-async def lister_membres_avec_details(
+def lister_membres_avec_details(
     group_id: str,
     current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
 ):

@@ -120,7 +120,7 @@ async def creer_session(
 
 
 @router.get("/all_session/", response_model=list[SessionDisplay])
-async def lire_toutes_les_sessions(
+def lire_toutes_les_sessions(
     group_id: str | None = None,
     status: str | None = None,
     current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur", "Formé"))
@@ -237,7 +237,7 @@ async def marquer_session_terminee(
 
 
 @router.get("/available-models", tags=["model-rights"])
-async def obtenir_modeles_disponibles(
+def obtenir_modeles_disponibles(
     timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),
     current_user=Security(obtenir_utilisateur_courant)
 ) -> dict[str, list[dict[str, Any]]]:

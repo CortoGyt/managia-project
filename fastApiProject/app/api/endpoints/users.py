@@ -32,7 +32,7 @@ def serialiser_reponse_utilisateur(user):
 
 
 @router.get("/users/me")
-async def lire_mon_profil(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
+def lire_mon_profil(current_user: UserDisplay = Security(obtenir_utilisateur_courant)):
     """
     Retourne les informations de l'utilisateur connecté, enrichies avec le nom de son
     organisation et les groupes dont il est membre.
