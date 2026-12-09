@@ -5,7 +5,8 @@ Ce module fournit une configuration de limitation de débit utilisable dans tout
 l'application pour prévenir les abus et garantir un usage équitable de l'API.
 
 Paliers de limitation :
-- STRICT : 20 requêtes/minute (Auth, Login, réinitialisation du mot de passe - protection contre le brute force)
+- AUTH : 300 requêtes/minute par adresse IP (connexion, activation) ; la protection par compte contre l'essai de
+  mots de passe en série est le délai après 5 échecs (users_crud.authentifier_utilisateur)
 - MODÉRÉ : 30 requêtes/minute (opérations sur les données, imports CSV, génération de PDF)
 - STANDARD : 100 requêtes/minute (endpoints généraux de l'API)
 
@@ -19,7 +20,10 @@ from fastapi import Request
 from slowapi.util import get_remote_address
 
 # Constantes de limitation de débit
-RATE_LIMIT_AUTH = "60/minute"  # Limite par IP pour la connexion et l'activation : assez large pour une classe derrière une seule adresse
+# Limite par IP pour la connexion et l'activation. 60 refusait déjà une salle derrière une seule box (test de charge
+# du 09/12/2026) ; 300 laisse passer plusieurs salles et freine encore un robot. Chaque compte est protégé à part
+# par le délai après 5 échecs (users_crud.authentifier_utilisateur).
+RATE_LIMIT_AUTH = "300/minute"
 RATE_LIMIT_DATA_OPS = "30/minute"  # Limite modérée pour les opérations intensives sur les données
 RATE_LIMIT_STANDARD = "100/minute"  # Limite standard pour la plupart des endpoints
 
