@@ -148,7 +148,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
           )}
         </div>
         {members && members.length > 0 ? (
-          <div className="border dark:border-gray-700 rounded overflow-hidden">
+          <div className="border dark:border-gray-700 rounded overflow-x-auto">
             <table className="w-full text-sm dark:bg-gray-900">
               <thead className="bg-gray-100 dark:bg-gray-800 border-b dark:border-gray-700">
                 <tr>
@@ -268,7 +268,7 @@ export const GroupMembers: React.FC<GroupMembersProps> = ({ groupId, organismId 
                       }
                     }}
                     disabled={isAdding}
-                    className="flex-1 px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
+                    className="flex-1 min-w-0 w-full px-3 py-2 border dark:border-gray-600 rounded text-sm dark:bg-gray-700 dark:text-white"
                     defaultValue=""
                   >
                     <option value="">Sélectionnez un utilisateur à ajouter...</option>
