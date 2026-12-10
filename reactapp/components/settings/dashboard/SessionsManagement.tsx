@@ -386,8 +386,9 @@ const SessionsManagement: React.FC = () => {
           </SheetHeader>
           <form onSubmit={gererSoumissionCreation} className="space-y-4 mt-6">
             <div>
-              <label className="block font-semibold mb-2">Nom de la Session *</label>
+              <label htmlFor="session-nom" className="block font-semibold mb-2">Nom de la Session *</label>
               <input
+                id="session-nom"
                 type="text"
                 value={createForm.session_name}
                 onChange={(e) => setCreateForm({ ...createForm, session_name: e.target.value })}
@@ -397,8 +398,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Description (optionnel)</label>
+              <label htmlFor="session-description" className="block font-semibold mb-2">Description (optionnel)</label>
               <textarea
+                id="session-description"
                 value={createForm.description}
                 onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
@@ -407,8 +409,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Formateur *</label>
+              <label htmlFor="session-formateur" className="block font-semibold mb-2">Formateur *</label>
               <select
+                id="session-formateur"
                 value={createForm.formateur_id}
                 onChange={(e) => setCreateForm({ ...createForm, formateur_id: e.target.value })}
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
@@ -424,8 +427,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Groupe *</label>
+              <label htmlFor="session-groupe" className="block font-semibold mb-2">Groupe *</label>
               <select
+                id="session-groupe"
                 value={createForm.group_id}
                 onChange={(e) => setCreateForm({ ...createForm, group_id: e.target.value })}
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
@@ -441,8 +445,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Date et heure de début *</label>
+              <label htmlFor="session-debut" className="block font-semibold mb-2">Date et heure de début *</label>
               <input
+                id="session-debut"
                 type="datetime-local"
                 value={createForm.start_time}
                 onChange={(e) => setCreateForm({ ...createForm, start_time: e.target.value })}
@@ -452,8 +457,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Date et heure de fin *</label>
+              <label htmlFor="session-fin" className="block font-semibold mb-2">Date et heure de fin *</label>
               <input
+                id="session-fin"
                 type="datetime-local"
                 value={createForm.end_time}
                 onChange={(e) => setCreateForm({ ...createForm, end_time: e.target.value })}
@@ -561,8 +567,9 @@ const SessionsManagement: React.FC = () => {
           </SheetHeader>
           <form onSubmit={gererSoumissionEdition} className="space-y-4 mt-6">
             <div>
-              <label className="block font-semibold mb-2">Description</label>
+              <label htmlFor="edition-description" className="block font-semibold mb-2">Description</label>
               <textarea
+                id="edition-description"
                 value={editForm.description}
                 onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
@@ -571,8 +578,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Date et heure de début *</label>
+              <label htmlFor="edition-debut" className="block font-semibold mb-2">Date et heure de début *</label>
               <input
+                id="edition-debut"
                 type="datetime-local"
                 value={editForm.start_time}
                 onChange={(e) => setEditForm({ ...editForm, start_time: e.target.value })}
@@ -582,8 +590,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Date et heure de fin *</label>
+              <label htmlFor="edition-fin" className="block font-semibold mb-2">Date et heure de fin *</label>
               <input
+                id="edition-fin"
                 type="datetime-local"
                 value={editForm.end_time}
                 onChange={(e) => setEditForm({ ...editForm, end_time: e.target.value })}
@@ -593,8 +602,9 @@ const SessionsManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-semibold mb-2">Statut</label>
+              <label htmlFor="edition-statut" className="block font-semibold mb-2">Statut</label>
               <select
+                id="edition-statut"
                 value={editForm.status}
                 onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                 className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
