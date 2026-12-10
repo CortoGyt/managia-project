@@ -342,15 +342,15 @@ const SessionsManagement: React.FC = () => {
 
   if (!isSuperAdmin && !isAdmin) {
     return (
-      <Card className="p-4 m-4 border text-black dark:bg-white shadow-md">
+      <Card className="p-4 m-4 border shadow-md">
         <p className="text-red-600">Accès réservé aux Administrateurs</p>
       </Card>
     );
   }
 
   return (
-    <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
-      <h2 className="text-2xl mb-4 p-2 border-b-2 border-black">
+    <Card className="p-4 m-4 border font-semibold shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
+      <h2 className="text-2xl mb-4 p-2 border-b-2 border-black dark:border-gray-500">
         {isSuperAdmin ? 'Gestion des Sessions' : 'Gestion des Sessions (Votre Organisme)'}
       </h2>
 
@@ -363,7 +363,7 @@ const SessionsManagement: React.FC = () => {
             id="org-select"
             value={selectedOrgId}
             onChange={(e) => setSelectedOrgId(e.target.value)}
-            className="border border-gray-300 rounded px-3 py-2 bg-white text-black"
+            className="border border-gray-300 rounded px-3 py-2 bg-white text-black dark:bg-gray-700 dark:text-white dark:border-gray-600"
           >
             {organizations.map((org) => (
               <option key={org._id} value={org._id}>
@@ -508,15 +508,15 @@ const SessionsManagement: React.FC = () => {
       {loading ? (
         <p>Chargement des sessions...</p>
       ) : sessions.length === 0 ? (
-        <p className="text-gray-600">Aucune session trouvée.</p>
+        <p className="text-gray-600 dark:text-gray-400">Aucune session trouvée.</p>
       ) : (
         <div className="space-y-4">
           {sessions.map((session) => (
-            <div key={session._id} className="border rounded p-4 bg-gray-50 dark:bg-gray-100">
+            <div key={session._id} className="border rounded p-4 bg-gray-50 dark:bg-gray-800 dark:border-gray-700">
               <div className="flex justify-between items-start mb-2">
                 <div>
                   <h3 className="font-bold text-lg">{session.session_name}</h3>
-                  <p className="text-sm text-gray-600">{session.description}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{session.description}</p>
                 </div>
                 <span className={`px-3 py-1 rounded text-white text-sm font-semibold ${
                   estSessionReellementTerminee(session) ? 'bg-gray-500' : 'bg-green-500'

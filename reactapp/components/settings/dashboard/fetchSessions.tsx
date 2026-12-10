@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Send } from 'lucide-react';
 import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { formaterDateHeure, estSessionReellementTerminee } from "@/lib/utils";
+import { trierSessions } from "@/lib/sessions";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
 
 const ActiveSessions: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [filteredSessions, setFilteredSessions] = useState<Session[]>([]);
+  const [filteredSessions, setSessionsAffichees] = useState<Session[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
   const [currentUserOrgId, setCurrentUserOrgId] = useState<string | null>(null);
@@ -21,6 +22,8 @@ const ActiveSessions: React.FC = () => {
   const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [membres, setMembres] = useState<Record<string, { id: string; email: string; roles: string[] }[]>>({});
+  // Groupes dont les membres n'ont pas pu être chargés : la session l'indique au lieu d'une liste vide
+  const [groupesEnErreur, setGroupesEnErreur] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
@@ -89,10 +92,11 @@ const ActiveSessions: React.FC = () => {
               // Seuls les Formateurs et les Formés sont listés comme participants
               const participants = (membresResult.success && membresResult.data ? membresResult.data : [])
                 .filter((m) => m.roles?.some((role) => role === 'Formateur' || role === 'Formé'));
-              return [groupId, participants] as const;
+              return [groupId, participants, membresResult.success] as const;
             })
           );
-          setMembres(Object.fromEntries(entries));
+          setMembres(Object.fromEntries(entries.map(([groupId, participants]) => [groupId, participants])));
+          setGroupesEnErreur(new Set(entries.filter(([, , reussi]) => !reussi).map(([groupId]) => groupId)));
         } else {
           throw new Error("La réponse du réseau n'est pas valide");
         }
@@ -112,7 +116,9 @@ const ActiveSessions: React.FC = () => {
     });
   }, [authFetch]);
 
+  // Sessions en cours d'abord, puis terminées (voir trierSessions)
   useEffect(() => {
+    const setFilteredSessions = (liste: Session[]) => setSessionsAffichees(trierSessions(liste));
     if (currentUserRoles.includes('SuperAdmin')) {
       // SuperAdmin : filtre selon l'organisme sélectionné
       if (selectedOrgId) {
@@ -161,7 +167,7 @@ const ActiveSessions: React.FC = () => {
           alert(`Invitation renvoyée à : ${email}`);
         }
       } else {
-        alert(`Échec du renvoi de l'invitation : ${result.error}`);
+        alert(`Échec du renvoi de l'invitation : ${result.error || "réessayez plus tard"}`);
       }
     } catch (error) {
       alert("Échec du renvoi de l'invitation. Veuillez réessayer.");
@@ -176,8 +182,8 @@ const ActiveSessions: React.FC = () => {
   }
 
   return (
-    <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
-      <h2 className=" items-center text-2xl mb-4 p-2 border-b-2 border-black">Sessions Actives</h2>
+    <Card className="p-4 m-4 border font-semibold shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
+      <h2 className="items-center text-2xl mb-4 p-2 border-b-2 border-black dark:border-gray-500">Suivi des sessions</h2>
 
       {activationLink && (
         <ActivationLinkBox
@@ -194,7 +200,7 @@ const ActiveSessions: React.FC = () => {
             id="org-select"
             value={selectedOrgId || ''}
             onChange={(e) => setSelectedOrgId(e.target.value)}
-            className="border border-gray-300 rounded px-3 py-2 bg-white text-black"
+            className="border border-gray-300 rounded px-3 py-2 bg-white text-black dark:bg-gray-700 dark:text-white dark:border-gray-600"
           >
             {organizations.map((org) => (
               <option key={org.id} value={org.id}>
@@ -206,7 +212,7 @@ const ActiveSessions: React.FC = () => {
       )}
 
       {filteredSessions.length === 0 && (
-        <p className="font-normal text-gray-600">Aucune session à afficher.</p>
+        <p className="font-normal text-gray-600 dark:text-gray-400">Aucune session à afficher.</p>
       )}
 
       <Accordion type="single" collapsible>
@@ -223,13 +229,21 @@ const ActiveSessions: React.FC = () => {
               </div>
             </AccordionTrigger>
             <AccordionContent>
-              <h1 className="text-lg font-normal mb-4">
-                {formaterDateHeure(session.start_time)}
-              </h1>
+              <p className="text-lg font-normal mb-4">
+                Du {formaterDateHeure(session.start_time)} au {formaterDateHeure(session.end_time)}
+              </p>
               <div className="flex flex-col mt-4">
                 <h3 className="text-lg flex-col-1 font-bold mb-2">Participants</h3>
                 {/* B6 : suppression retirée d'ici, redondante avec « Gestion des Sessions » (voir audit) */}
               </div>
+
+              {!session.group_id ? (
+                <p className="font-normal text-gray-600 dark:text-gray-400">Cette session n&apos;est rattachée à aucun groupe.</p>
+              ) : groupesEnErreur.has(session.group_id) ? (
+                <p className="font-normal text-red-600 dark:text-red-400">Impossible de charger les participants de cette session.</p>
+              ) : (membres[session.group_id] || []).length === 0 ? (
+                <p className="font-normal text-gray-600 dark:text-gray-400">Aucun participant dans le groupe de cette session.</p>
+              ) : null}
 
               <ul className="grid-cols-1 mt-4">
               {(membres[session.group_id || ''] || []).map((membre) => (
@@ -245,6 +259,8 @@ const ActiveSessions: React.FC = () => {
                       <div className="flex">
                         {peutGererParticipants(session) && (
                           <Button className="text-white ml-2 dark:bg-[#111827]"
+                                  aria-label={`Renvoyer l'invitation à ${membre.email}`}
+                                  title={`Renvoyer l'invitation à ${membre.email}`}
                                   onClick={() => gererRenvoiMail(membre.email)}>
                             <Send/>
                           </Button>

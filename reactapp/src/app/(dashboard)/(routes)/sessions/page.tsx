@@ -33,7 +33,7 @@ const SessionsPageContent = () => {
     <div className="space-y-6">
       {/* Boutons d'onglets */}
       <div className="flex gap-2 border-b flex-wrap">
-        {/* Toujours visible : Sessions Actives */}
+        {/* Toujours visible : Suivi des sessions */}
         <button
           onClick={() => setActiveTab("active")}
           className={`px-4 py-2 font-semibold transition-colors ${
@@ -42,7 +42,7 @@ const SessionsPageContent = () => {
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          Sessions Actives
+          Suivi des sessions
         </button>
 
         {/* SuperAdmin ou Admin uniquement : Gestion des Sessions */}

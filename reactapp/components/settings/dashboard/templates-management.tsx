@@ -207,8 +207,8 @@ const TemplatesManagement: React.FC = () => {
   }
 
   return (
-    <Card className="p-4 m-4 border font-semibold text-black dark:bg-white shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
-      <div className="flex justify-between items-center mb-4 pb-4 border-b-2 border-black">
+    <Card className="p-4 m-4 border font-semibold shadow-gray-700 shadow-md dark:shadow-md dark:shadow-slate-400">
+      <div className="flex justify-between items-center mb-4 pb-4 border-b-2 border-black dark:border-gray-500">
         <h2 className="text-2xl">Gestion des Templates de Session</h2>
         {canManage && (
           <Sheet open={isCreateSheetOpen} onOpenChange={setIsCreateSheetOpen}>
@@ -237,7 +237,7 @@ const TemplatesManagement: React.FC = () => {
             id="org-select"
             value={selectedOrgId || ''}
             onChange={(e) => setSelectedOrgId(e.target.value)}
-            className="border border-gray-300 rounded px-3 py-2 bg-white text-black"
+            className="border border-gray-300 rounded px-3 py-2 bg-white text-black dark:bg-gray-700 dark:text-white dark:border-gray-600"
           >
             {organizations.map((org) => (
               <option key={org._id} value={org._id}>
@@ -251,20 +251,20 @@ const TemplatesManagement: React.FC = () => {
       {error && <p className="text-red-500 mb-4">{error}</p>}
 
       {visibleTemplates.length === 0 ? (
-        <p className="text-gray-500 italic">Aucun template disponible pour cet organisme.</p>
+        <p className="text-gray-500 dark:text-gray-400 italic">Aucun template disponible pour cet organisme.</p>
       ) : (
         <div className="space-y-2">
           {visibleTemplates.map((template) => (
             <div
               key={template._id}
-              className="flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-gray-100"
+              className="flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 dark:border-gray-700"
             >
               <div className="flex-1">
                 <h3 className="font-bold text-lg">{template.name}</h3>
                 {template.description && (
-                  <p className="text-sm text-gray-600">{template.description}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{template.description}</p>
                 )}
-                <div className="text-sm text-gray-500 mt-1">
+                <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                   <span className="mr-3">Type : {libelleTypeTemplate(template.template_type)}</span>
                   <span>Durée: {template.default_duration} min</span>
                 </div>
