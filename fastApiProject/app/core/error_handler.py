@@ -11,7 +11,7 @@ Ce module fournit une gestion des erreurs cohérente sur tous les endpoints, gar
 from typing import Any
 
 from app.core.exceptions import AppException
-from app.core.logger import get_logger
+from app.core.logger import get_logger, request_id_var
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -65,7 +65,8 @@ async def gestionnaire_exception_application(request: Request, exc: AppException
     Journalise les informations d'erreur détaillées en interne tout en renvoyant
     un message sûr et convivial au client.
     """
-    request_id = request.headers.get("X-Request-ID", "unknown")
+    # Identifiant posé par le middleware de main.py (repris de X-Request-ID ou créé) : le même que dans le journal
+    request_id = request_id_var.get()
 
     # Journalise tous les détails en interne pour le débogage
     logger.error(
@@ -97,7 +98,7 @@ async def gestionnaire_exception_validation(
     Extrait les informations de validation pertinentes sans exposer
     la structure interne ni de données sensibles.
     """
-    request_id = request.headers.get("X-Request-ID", "unknown")
+    request_id = request_id_var.get()
 
     # Journalise les erreurs de validation détaillées
     logger.error(

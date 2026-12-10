@@ -104,7 +104,21 @@ jobs:
           ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.EC2_HOST }} << 'VERIFY'
             set -e
             cd ~/managia-project
-            sleep 10
+            # Attend que l'API réponde : après down puis up, MongoDB peut mettre du temps à repartir (2 minutes au plus)
+            pret=0
+            for essai in $(seq 1 24); do
+              if curl -fsS -o /dev/null http://localhost/api/health; then
+                pret=1
+                echo "API prête après environ $(( (essai - 1) * 5 )) s"
+                break
+              fi
+              sleep 5
+            done
+            if [ "$pret" -ne 1 ]; then
+              echo "L'API ne répond pas après 2 minutes : voir docker logs api sur le serveur"
+              docker compose ps
+              exit 1
+            fi
             docker compose ps
             docker network inspect backend-network | grep -A10 'Containers' || true
             curl -fsS http://localhost/api/health
