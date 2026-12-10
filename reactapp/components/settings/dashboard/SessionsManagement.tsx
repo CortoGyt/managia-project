@@ -9,7 +9,7 @@ import { useAuthFetch } from "@/hooks/useAuthFetch";
 import { useOrgPreferences } from "@/hooks/useOrgPreferences";
 import { useUser } from "@/components/user/UserContext";
 import { useGroups } from "@/hooks/useGroups";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   formaterDateHeure,
   chaineIsoVersValeurDatetimeLocale,
@@ -383,6 +383,7 @@ const SessionsManagement: React.FC = () => {
         <SheetContent side="left" className="w-full sm:w-[600px] overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Créer une nouvelle Session</SheetTitle>
+            <SheetDescription className="sr-only">Nom, formateur, groupe, dates et modèles IA de la session.</SheetDescription>
           </SheetHeader>
           <form onSubmit={gererSoumissionCreation} className="space-y-4 mt-6">
             <div>
@@ -564,6 +565,7 @@ const SessionsManagement: React.FC = () => {
         <SheetContent side="left" className="w-full sm:w-[600px] overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Modifier la Session: {editingSession?.session_name}</SheetTitle>
+            <SheetDescription className="sr-only">Seuls la description, les dates et le statut sont modifiables.</SheetDescription>
           </SheetHeader>
           <form onSubmit={gererSoumissionEdition} className="space-y-4 mt-6">
             <div>

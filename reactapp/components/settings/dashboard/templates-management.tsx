@@ -10,7 +10,7 @@ import { useOrgPreferences } from '@/hooks/useOrgPreferences';
 import { useUser } from "@/components/user/UserContext";
 import { libelleTypeTemplate } from "@/lib/templates";
 import { CloneSessionTemplateRequest, sessionTemplateService } from "@/services/sessionTemplateService";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ModelOption, Organization } from "./templates-management/types";
 import TemplateForm, { DonneesTemplate } from "./templates-management/formulaire-template";
 import CloneTemplateForm from "./templates-management/formulaire-clonage";
@@ -218,6 +218,7 @@ const TemplatesManagement: React.FC = () => {
             <SheetContent className="flex h-full flex-col overflow-hidden">
               <SheetHeader>
                 <SheetTitle>Créer un nouveau template</SheetTitle>
+                <SheetDescription className="sr-only">Nom, type, durée par défaut et modèles IA du template.</SheetDescription>
               </SheetHeader>
               <TemplateForm
                 availableModels={availableModels}
@@ -284,6 +285,7 @@ const TemplatesManagement: React.FC = () => {
                   <SheetContent className="flex h-full flex-col overflow-hidden">
                     <SheetHeader>
                       <SheetTitle>Créer une session depuis un template</SheetTitle>
+                      <SheetDescription className="sr-only">Organisme, groupe, formateur et dates de la session créée à partir de ce template.</SheetDescription>
                     </SheetHeader>
                     {cloningTemplate && (
                       <CloneTemplateForm
@@ -317,6 +319,7 @@ const TemplatesManagement: React.FC = () => {
                       <SheetContent className="flex h-full flex-col overflow-hidden">
                         <SheetHeader>
                           <SheetTitle>Éditer template</SheetTitle>
+                          <SheetDescription className="sr-only">Seuls la description, la durée par défaut et les modèles IA sont modifiables.</SheetDescription>
                         </SheetHeader>
                         {editingTemplate && (
                           <TemplateForm

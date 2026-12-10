@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { GroupList } from './GroupList';
 import { GroupForm } from './GroupForm';
 import { GroupMembers } from './GroupMembers';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUser } from '@/components/user/UserContext';
 import { Group } from '@/types/group';
 
@@ -108,6 +108,7 @@ export const GroupsContent: React.FC<GroupsContentProps> = ({ organismId }) => {
         <SheetContent side="right" className="w-full max-w-xl overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Gérer le groupe</SheetTitle>
+            <SheetDescription className="sr-only">Modifier le groupe et gérer ses membres.</SheetDescription>
           </SheetHeader>
           {selectedGroupId && (
             <div className="flex flex-col gap-6 mt-6">
