@@ -1,8 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { useAuthFetch } from "@/hooks/useAuthFetch";
-import { invaliderUtilisateurs } from "@/lib/invaliderUtilisateurs";
+import React, { useState, useEffect } from "react";
 import { useUser } from "@/components/user/UserContext";
 import { Users, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -10,26 +8,34 @@ import { Button } from "@/components/ui/button";
 import { User } from "@/types";
 import UserImportCSV from "@/components/settings/dashboard/user_import_csv";
 import ActivationLinkBox from "@/components/settings/dashboard/ActivationLinkBox";
-import { groupService } from "@/services/groupService";
-import { messageErreur } from "@/lib/erreurs";
-import { Group, Organisme, formulaireVide } from "./users-management/types";
+import { formulaireVide } from "./users-management/types";
 import FormulaireCreation from "./users-management/formulaire-creation";
 import AideActions from "./users-management/aide-actions";
 import TableauUtilisateurs from "./users-management/tableau-utilisateurs";
+import { useGestionUtilisateurs } from "./users-management/use-gestion-utilisateurs";
 
 const UsersManagementContent: React.FC = () => {
   const { user: currentUser } = useUser();
-  const authFetch = useAuthFetch();
 
   // L'import CSV est réservé aux rôles que le back autorise sur /users/import
   const peutImporterCsv = currentUser?.roles?.some((r: string) => ["SuperAdmin", "Admin"].includes(r)) ?? false;
 
-  const [users, setUsers] = useState<User[]>([]);
-  const [organismes, setOrganismes] = useState<Organisme[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingOrganismes, setIsLoadingOrganismes] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Listes et appels à l'API : voir use-gestion-utilisateurs.ts
+  const {
+    users,
+    organismes,
+    groups,
+    isLoading,
+    isLoadingOrganismes,
+    error,
+    recupererUtilisateurs,
+    recupererGroupes,
+    creerUtilisateur,
+    mettreAJourUtilisateur,
+    envoyerReinitialisation,
+    supprimerUtilisateur,
+  } = useGestionUtilisateurs({ estSuperAdmin: currentUser?.roles?.includes("SuperAdmin") ?? false });
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
@@ -40,79 +46,6 @@ const UsersManagementContent: React.FC = () => {
   const [activationLink, setActivationLink] = useState<{ email: string; path: string } | null>(null);
 
   const [formData, setFormData] = useState(formulaireVide);
-
-  const recupererUtilisateurs = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const result = await authFetch<User[]>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/accessible`
-      );
-
-      if (result.success && result.data) {
-        setUsers(result.data);
-        setError(null);
-      } else {
-        setError(result.error || "Échec du chargement des utilisateurs");
-      }
-    } catch (err: unknown) {
-      setError(messageErreur(err, "Erreur lors du chargement des utilisateurs"));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [authFetch]);
-
-  const recupererOrganismes = useCallback(async () => {
-    try {
-      setIsLoadingOrganismes(true);
-      const result = await authFetch<Organisme[]>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/organismes/`
-      );
-
-      if (result.success && result.data) {
-        setOrganismes(result.data);
-      } else {
-        setOrganismes([]);
-      }
-    } catch {
-      setOrganismes([]);
-    } finally {
-      setIsLoadingOrganismes(false);
-    }
-  }, [authFetch]);
-
-  const recupererGroupes = useCallback(async (organizeId?: string) => {
-    try {
-      const endpoint = organizeId
-        ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all?organism_id=${organizeId}`
-        : `${process.env.NEXT_PUBLIC_API_BASE_URL}/groups/all`;
-
-      // Groupe tel que renvoyé par /groups/all (id ou _id selon l'ancienneté du document)
-      const result = await authFetch<{ id?: string; _id?: string; name?: string; organism_id?: string }[]>(endpoint);
-
-      if (result.success && result.data) {
-        const groupList: Group[] = result.data.map((g) => ({
-          id: g.id || g._id || "",
-          name: g.name || g.id || "",
-          organism_id: g.organism_id,
-        }));
-        setGroups(groupList);
-      } else {
-        setGroups([]);
-      }
-    } catch {
-      setGroups([]);
-    }
-  }, [authFetch]);
-
-  useEffect(() => {
-    recupererUtilisateurs();
-  }, [recupererUtilisateurs]);
-
-  useEffect(() => {
-    if (currentUser?.roles?.includes("SuperAdmin")) {
-      recupererOrganismes();
-    }
-  }, [currentUser, recupererOrganismes]);
 
   useEffect(() => {
     // Charge les groupes quand l'organisme change ou lors d'une création
@@ -133,8 +66,7 @@ const UsersManagementContent: React.FC = () => {
   }, [isCreating, currentUser]);
 
   const gererCreationUtilisateur = async () => {
-    const selectedRole = formData.roles[0];
-    const isSuperAdminCreation = selectedRole === "SuperAdmin";
+    const isSuperAdminCreation = formData.roles[0] === "SuperAdmin";
 
     if (!formData.email) {
       alert("L'email est obligatoire");
@@ -156,151 +88,49 @@ const UsersManagementContent: React.FC = () => {
       return;
     }
 
-    try {
-      const createUrl = isSuperAdminCreation
-        ? `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/register`
-        : `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/create`;
-
-      const result = await authFetch<User & { activation_path?: string }>(
-        createUrl,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            email: formData.email,
-            nom: formData.nom.trim(),
-            prenom: formData.prenom.trim(),
-            roles: formData.roles,
-            is_active: formData.is_active,
-            organism_id: isSuperAdminCreation ? null : formData.organism_id,
-          }),
-        }
-      );
-
-      if (result.success && result.data) {
-        const activationPath = result.data.activation_path;
-        setUsers([...users, result.data]);
-        await ajouterAuGroupe(result.data.id, formData.group_id);
-        await recupererUtilisateurs();
-        invaliderUtilisateurs();
-        reinitialiserFormulaire();
-        if (activationPath) {
-          setActivationLink({ email: formData.email, path: activationPath });
-        }
-      } else {
-        alert(result.error || "Échec de la création de l'utilisateur");
-      }
-    } catch (err: unknown) {
-      alert(messageErreur(err, "Erreur lors de la création de l'utilisateur"));
+    const resultat = await creerUtilisateur(formData);
+    if (!resultat.ok) {
+      alert(resultat.message);
+      return;
     }
-  };
-
-  // L'appartenance à un groupe est portée par le groupe : l'utilisateur y est ajouté après son enregistrement
-  const ajouterAuGroupe = async (userId?: string, groupId?: string) => {
-    if (!userId || !groupId) return;
-    try {
-      await groupService.addMember(groupId, userId);
-    } catch (err: unknown) {
-      alert(messageErreur(err, "L'utilisateur est enregistré, mais son ajout au groupe a échoué"));
+    const email = formData.email;
+    reinitialiserFormulaire();
+    if (resultat.donnees.activationPath) {
+      setActivationLink({ email, path: resultat.donnees.activationPath });
     }
-  };
-
-  // Applique en une fois l'ajout à un nouveau groupe et les retraits des groupes décochés,
-  // puis ne recharge la liste qu'une seule fois (évite un recupererUtilisateurs par appel de groupe).
-  const appliquerChangementsDeGroupe = async (
-    userId?: string,
-    nouveauGroupId?: string,
-    groupesARetirerIds?: Set<string>
-  ) => {
-    if (!userId) return;
-    const retraits = Array.from(groupesARetirerIds || []);
-    if (!nouveauGroupId && retraits.length === 0) return;
-
-    if (nouveauGroupId) {
-      await ajouterAuGroupe(userId, nouveauGroupId);
-    }
-    for (const groupId of retraits) {
-      try {
-        await groupService.removeMember(groupId, userId);
-      } catch (err: unknown) {
-        alert(messageErreur(err, "Le retrait d'un groupe a échoué"));
-      }
-    }
-    await recupererUtilisateurs();
   };
 
   const gererMiseAJourUtilisateur = async (email: string) => {
-    const user = users.find((u) => u.email === email);
-    if (!user) return;
+    if (!users.some((u) => u.email === email)) return;
 
-    try {
-      const result = await authFetch<User>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/update/${email}`,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            roles: formData.roles,
-            is_active: formData.is_active,
-          }),
-        }
-      );
-
-      if (result.success && result.data) {
-        const updatedUser = result.data;
-        setUsers(users.map((u) => (u.email === email ? updatedUser : u)));
-        await appliquerChangementsDeGroupe(updatedUser.id, formData.group_id, groupesARetirer);
-        invaliderUtilisateurs();
-        setEditingId(null);
-        reinitialiserFormulaire();
-      } else {
-        alert(result.error || "Échec de la mise à jour de l'utilisateur");
-      }
-    } catch (err: unknown) {
-      alert(messageErreur(err, "Erreur lors de la mise à jour de l'utilisateur"));
+    const resultat = await mettreAJourUtilisateur(email, formData, groupesARetirer);
+    if (!resultat.ok) {
+      alert(resultat.message);
+      return;
     }
+    setEditingId(null);
+    reinitialiserFormulaire();
   };
 
   const gererEnvoiReinitialisationMotDePasse = async (email: string) => {
     if (!confirm(`Envoyer un lien de réinitialisation de mot de passe à ${email} ?`)) return;
 
-    try {
-      const result = await authFetch<{ message?: string; activation_path?: string }>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/send-password-reset/${encodeURIComponent(email)}`,
-        { method: "POST" }
-      );
-
-      if (result.success && result.data) {
-        if (result.data.activation_path) {
-          // Envoi de mail désactivé : l'admin transmet lui-même le lien
-          setActivationLink({ email, path: result.data.activation_path });
-        } else {
-          alert(result.data.message || "Email de réinitialisation envoyé");
-        }
-      } else {
-        alert(result.error || "Échec de l'envoi de la réinitialisation");
-      }
-    } catch (err: unknown) {
-      alert(messageErreur(err, "Erreur lors de l'envoi de la réinitialisation"));
+    const resultat = await envoyerReinitialisation(email);
+    if (!resultat.ok) {
+      alert(resultat.message);
+    } else if (resultat.donnees.activationPath) {
+      // Envoi de mail désactivé : l'admin transmet lui-même le lien
+      setActivationLink({ email, path: resultat.donnees.activationPath });
+    } else {
+      alert(resultat.donnees.message || "Email de réinitialisation envoyé");
     }
   };
 
   const gererSuppressionUtilisateur = async (email: string) => {
     if (!confirm(`Êtes-vous sûr de vouloir supprimer ${email} ?`)) return;
 
-    try {
-      const result = await authFetch<{ success: boolean }>(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL}/users/management/delete/${email}`,
-        { method: "DELETE" }
-      );
-
-      if (result.success) {
-        setUsers(users.filter((u) => u.email !== email));
-        invaliderUtilisateurs();
-      } else {
-        alert(result.error || "Échec de la suppression de l'utilisateur");
-      }
-    } catch (err: unknown) {
-      alert(messageErreur(err, "Erreur lors de la suppression de l'utilisateur"));
-    }
+    const resultat = await supprimerUtilisateur(email);
+    if (!resultat.ok) alert(resultat.message);
   };
 
   // Le texte de la recherche de groupe vit dans RechercheGroupe : il repart à vide quand le formulaire
