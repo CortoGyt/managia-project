@@ -4,7 +4,6 @@ import {LucideIcon} from "lucide-react";
 // Interface pour les propriétés de mise en page (layout)
 export interface LayoutProps {
   children?: ReactNode; // Contenu enfant à afficher dans le layout
-  params?: Record<string, any>; // Paramètres optionnels passés au layout
 }
 
 // Interface pour les propriétés des composants avec authentification
@@ -123,18 +122,6 @@ export interface PromptDownloadModalProps {
   onRequestClose: () => void;
 }
 
-declare module 'pdfmake/build/pdfmake' {
-  const pdfMake: any;
-  // @ts-ignore
-    export default pdfMake;
-}
-
-declare module 'pdfmake/build/vfs_fonts' {
-    const pdfFonts: any;
-    // @ts-ignore
-    export default pdfFonts;
-}
-
 export interface CommentFormData  {
   titre: string;
   rating: number;
@@ -160,8 +147,8 @@ export interface ImageResponse {
 export interface VideoResponse {
     video_url: string;
     prompt: string;
-    created_at?: any;
-    _id: any;
+    created_at?: string;
+    _id: string;
     status?: string;
     user_email?: string;
 }
