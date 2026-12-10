@@ -77,8 +77,9 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
     <form onSubmit={handleSubmit} className="mt-4 flex flex-1 min-h-0 flex-col">
       <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1">
       <div>
-        <label className="block text-sm font-semibold mb-1">Nom du template</label>
+        <label htmlFor="template-nom" className="block text-sm font-semibold mb-1">Nom du template</label>
         <input
+          id="template-nom"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -91,8 +92,9 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold mb-1">Description</label>
+        <label htmlFor="template-description" className="block text-sm font-semibold mb-1">Description</label>
         <textarea
+          id="template-description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
@@ -102,8 +104,9 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold mb-1">Type de template</label>
+        <label htmlFor="template-type" className="block text-sm font-semibold mb-1">Type de template</label>
         <select
+          id="template-type"
           value={templateType}
           onChange={(e) => setTemplateType(e.target.value as 'video_course' | 'text_course' | 'image_course')}
           className="w-full border rounded px-3 py-2 dark:bg-white dark:text-black"
@@ -117,8 +120,9 @@ const TemplateForm: React.FC<TemplateFormProps> = ({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold mb-1">Durée par défaut (minutes)</label>
+        <label htmlFor="template-duree" className="block text-sm font-semibold mb-1">Durée par défaut (minutes)</label>
         <input
+          id="template-duree"
           type="number"
           value={defaultDuration}
           onChange={(e) => setDefaultDuration(Math.max(1, parseInt(e.target.value) || 1))}
