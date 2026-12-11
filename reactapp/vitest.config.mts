@@ -11,6 +11,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Un environnement jsdom par processus au lieu d'un par fichier : la suite passe d'environ 40 s à 20 s.
+    // Chaque fichier garde son propre contexte (mocks et modules ne se mélangent pas).
+    pool: "vmThreads",
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", ".next/**"],
