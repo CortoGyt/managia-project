@@ -389,14 +389,14 @@ const ModelAllocationSettings: React.FC = () => {
       {currentUser?.roles?.includes("SuperAdmin") &&
         !selectedOrgId &&
         organisations.length > 0 && (
-          <Card className="p-4 border-amber-200 bg-amber-50">
+          <Card className="p-4 border-amber-200 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-900">
             <div className="flex items-start gap-3">
               <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
               <div>
-                <p className="font-semibold text-amber-900">
+                <p className="font-semibold text-amber-900 dark:text-amber-200">
                   Sélectionnez un organisme
                 </p>
-                <p className="text-sm text-amber-800">
+                <p className="text-sm text-amber-800 dark:text-amber-300">
                   Vous êtes super administrateur. Sélectionnez un organisme dans la liste
                   ci-dessus pour lui allouer des modèles IA.
                 </p>
@@ -407,12 +407,12 @@ const ModelAllocationSettings: React.FC = () => {
 
       {/* Message d'erreur */}
       {error && (
-        <Card className="p-4 border-red-200 bg-red-50">
+        <Card className="p-4 border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-900">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-red-900">Erreur</p>
-              <p className="text-sm text-red-800">{error}</p>
+              <p className="font-semibold text-red-900 dark:text-red-200">Erreur</p>
+              <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
             </div>
           </div>
         </Card>
@@ -420,12 +420,12 @@ const ModelAllocationSettings: React.FC = () => {
 
       {/* Message de succès */}
       {successMessage && (
-        <Card className="p-4 border-green-200 bg-green-50">
+        <Card className="p-4 border-green-200 bg-green-50 dark:bg-green-950/40 dark:border-green-900">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-green-900">Succès</p>
-              <p className="text-sm text-green-800">{successMessage}</p>
+              <p className="font-semibold text-green-900 dark:text-green-200">Succès</p>
+              <p className="text-sm text-green-800 dark:text-green-300">{successMessage}</p>
             </div>
           </div>
         </Card>
@@ -433,14 +433,14 @@ const ModelAllocationSettings: React.FC = () => {
 
       {/* Bandeau d'avertissement sur l'arrêt de modèles */}
       {disableWarningVisible && (
-        <Card className="p-4 border-amber-200 bg-amber-50">
+        <Card className="p-4 border-amber-200 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-900">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
             <div className="flex-1">
-              <p className="font-semibold text-amber-900">
+              <p className="font-semibold text-amber-900 dark:text-amber-200">
                 Mises à jour des modèles EdenAI
               </p>
-              <p className="text-sm text-amber-800 mt-1">
+              <p className="text-sm text-amber-800 dark:text-amber-300 mt-1">
                 Certains modèles IA peuvent devenir indisponibles en raison de changements chez le fournisseur EdenAI. Contactez votre administrateur si l&apos;allocation d&apos;un modèle échoue à l&apos;exécution. Les modèles désactivés ne peuvent pas être alloués à de nouvelles sessions.
               </p>
             </div>
@@ -495,11 +495,11 @@ const ModelAllocationSettings: React.FC = () => {
                 const obtenirCouleurType = (type?: string) => {
                   switch(type) {
                     case 'text':
-                      return 'bg-gray-500/15 text-gray-700 border-gray-500/30';
+                      return 'bg-gray-500/15 text-gray-700 border-gray-500/30 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600';
                     case 'image':
-                      return 'bg-blue-500/15 text-blue-700 border-blue-500/30';
+                      return 'bg-blue-500/15 text-blue-700 border-blue-500/30 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-800';
                     case 'video':
-                      return 'bg-purple-500/15 text-purple-700 border-purple-500/30';
+                      return 'bg-purple-500/15 text-purple-700 border-purple-500/30 dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-800';
                     default:
                       return 'bg-primary/15 text-primary border-primary/30';
                   }
@@ -542,19 +542,19 @@ const ModelAllocationSettings: React.FC = () => {
                 const obtenirStylesType = (type?: string) => {
                   switch(type) {
                     case 'text':
-                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
+                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600';
                     case 'image':
-                      return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
+                      return 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-800';
                     case 'video':
-                      return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
+                      return 'bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-800';
                     default:
-                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20';
+                      return 'bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600';
                   }
                 };
                 return (
                   <div
                     key={model.model_id}
-                    className="flex items-start gap-3 p-3 border rounded-lg hover:bg-gray-50 transition-colors"
+                    className="flex items-start gap-3 p-3 border rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700 transition-colors"
                   >
                     <input
                       type="checkbox"
@@ -583,7 +583,7 @@ const ModelAllocationSettings: React.FC = () => {
                         </p>
                       )}
                       {model.provider && (
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                           Fournisseur : {model.provider}
                         </p>
                       )}

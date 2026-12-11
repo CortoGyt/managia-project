@@ -186,24 +186,24 @@ const ModelsConfig = () => {
       </div>
 
       {error && (
-        <Card className="p-4 border-red-200 bg-red-50">
+        <Card className="p-4 border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-900">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-red-900">Erreur</p>
-              <p className="text-sm text-red-800">{error}</p>
+              <p className="font-semibold text-red-900 dark:text-red-200">Erreur</p>
+              <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
             </div>
           </div>
         </Card>
       )}
 
       {successMessage && (
-        <Card className="p-4 border-green-200 bg-green-50">
+        <Card className="p-4 border-green-200 bg-green-50 dark:bg-green-950/40 dark:border-green-900">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-green-900">Succès</p>
-              <p className="text-sm text-green-800">{successMessage}</p>
+              <p className="font-semibold text-green-900 dark:text-green-200">Succès</p>
+              <p className="text-sm text-green-800 dark:text-green-300">{successMessage}</p>
             </div>
           </div>
         </Card>
@@ -220,12 +220,12 @@ const ModelsConfig = () => {
             {activeModels.map((model) => (
               <div
                 key={model.model_id}
-                className="flex items-center justify-between p-4 border rounded-lg bg-green-50/30 border-green-200/50 hover:bg-green-50/50 transition-colors"
+                className="flex items-center justify-between p-4 border rounded-lg bg-green-50/30 border-green-200/50 hover:bg-green-50/50 dark:bg-gray-800 dark:border-green-900 dark:hover:bg-gray-700 transition-colors"
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold">{model.display_name}</p>
-                    <span className="text-xs bg-green-600/10 text-green-700 px-2 py-1 rounded-full border border-green-200">
+                    <span className="text-xs bg-green-600/10 text-green-700 px-2 py-1 rounded-full border border-green-200 dark:bg-green-900/40 dark:text-green-300 dark:border-green-800">
                       {libelleTypeModele(model.type)}
                     </span>
                   </div>
@@ -236,7 +236,7 @@ const ModelsConfig = () => {
                 <Button
                   onClick={() => gererBasculeModele(model)}
                   variant="outline"
-                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                 >
                   Désactiver
                 </Button>
@@ -258,20 +258,20 @@ const ModelsConfig = () => {
             {inactiveModels.map((model) => (
               <div
                 key={model.model_id}
-                className="flex items-center justify-between p-4 border rounded-lg bg-red-50/30 border-red-200/50 hover:bg-red-50/50 transition-colors"
+                className="flex items-center justify-between p-4 border rounded-lg bg-red-50/30 border-red-200/50 hover:bg-red-50/50 dark:bg-gray-800 dark:border-red-900 dark:hover:bg-gray-700 transition-colors"
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="font-semibold text-gray-600">{model.display_name}</p>
-                    <span className="text-xs bg-red-600/10 text-red-700 px-2 py-1 rounded-full border border-red-200">
+                    <p className="font-semibold text-gray-600 dark:text-gray-300">{model.display_name}</p>
+                    <span className="text-xs bg-red-600/10 text-red-700 px-2 py-1 rounded-full border border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800">
                       {libelleTypeModele(model.type)}
                     </span>
-                    <span className="text-xs bg-gray-600/10 text-gray-600 px-2 py-1 rounded-full">
+                    <span className="text-xs bg-gray-600/10 text-gray-600 px-2 py-1 rounded-full dark:bg-gray-700 dark:text-gray-300">
                       Désactivé
                     </span>
                   </div>
                   {model.disabled_reason && (
-                    <p className="text-sm text-red-700 mt-2">
+                    <p className="text-sm text-red-700 dark:text-red-400 mt-2">
                       <strong>Motif :</strong> {model.disabled_reason}
                     </p>
                   )}
