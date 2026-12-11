@@ -42,6 +42,9 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
 }) => {
   const [orgCodeManuallyEdited, setOrgCodeManuallyEdited] = useState(false);
 
+  // Comme le bloc « Ajouter un administrateur » : le serveur refuse un compte déjà rattaché à un autre organisme
+  const adminsLibres = eligibleAdmins.filter((admin) => !admin.organism_id);
+
   return (
     <Card className="p-8 shadow-lg">
       <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-6">
@@ -192,14 +195,14 @@ const OrganisationFormCard: React.FC<OrganisationFormCardProps> = ({
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Sélectionner un administrateur *</label>
                 {loadingAdmins ? (
                   <p className="text-sm text-slate-600 dark:text-slate-400">Chargement des administrateurs...</p>
-                ) : eligibleAdmins.length > 0 ? (
+                ) : adminsLibres.length > 0 ? (
                   <select
                     value={adminAssignment.admin_user_id || ""}
                     onChange={(e) => setAdminAssignment({ ...adminAssignment, admin_user_id: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-input rounded-md bg-background text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">-- Sélectionner un administrateur --</option>
-                    {eligibleAdmins.map((admin) => (
+                    {adminsLibres.map((admin) => (
                       <option key={admin._id} value={admin._id}>
                         {admin.prenom} {admin.nom} ({admin.email})
                       </option>

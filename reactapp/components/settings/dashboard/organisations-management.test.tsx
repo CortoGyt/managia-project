@@ -221,6 +221,28 @@ describe("Organismes : création", () => {
     expect(appels("POST", /\/organismes\/$/)).toHaveLength(0);
   });
 
+  it("en mode « lier », ne propose que les administrateurs sans organisme et envoie le choix", async () => {
+    const user = userEvent.setup();
+    render(<OrganisationsManagement />);
+    await screen.findByText("anne@fplus.fr");
+
+    await user.click(screen.getByRole("button", { name: /Ajouter un organisme/ }));
+    await remplirChampsGeneraux(user);
+    await user.click(screen.getByRole("radio", { name: "Lier un administrateur existant" }));
+
+    const liste = screen.getByRole("option", { name: "-- Sélectionner un administrateur --" }).parentElement as HTMLElement;
+    expect(within(liste).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "-- Sélectionner un administrateur --",
+      "Léa Libre (libre@test.fr)",
+    ]);
+
+    await user.selectOptions(liste, "c1");
+    await user.click(screen.getByRole("button", { name: /Créer/ }));
+
+    expect(await screen.findByText("Organisme créé avec succès. Administrateur affecté.")).toBeInTheDocument();
+    expect(corps("POST", /\/organismes\/$/).admin_assignment).toEqual({ mode: "link_existing", admin_user_id: "c1" });
+  });
+
   it("crée un nouvel administrateur et affiche son lien d'activation", async () => {
     repondre({
       "POST /organismes/": () => ({ success: true, data: { _id: "org3", activation_path: "/register?token=abc" } }),
