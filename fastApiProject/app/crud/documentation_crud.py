@@ -13,9 +13,3 @@ class DocumentationCRUD(BaseCRUD):
         for doc in self.db.find():
             result.append(DocDisplay(**doc))
         return result
-
-    def obtenir_document_par_categorie(self, categorie: str) -> list[DocDisplay]:
-        result = []
-        for doc in self.db.find({"categorie": categorie}):
-            result.append(DocDisplay(**doc))
-        return result

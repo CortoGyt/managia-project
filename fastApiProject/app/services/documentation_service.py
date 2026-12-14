@@ -11,6 +11,3 @@ class DocumentationService(ServiceBase):
 
     def obtenir_tous_les_documents(self) -> list[DocDisplay]:
         return self.crud.obtenir_tous_les_documents()
-
-    def obtenir_document_par_categorie(self, categorie: str) -> list[DocDisplay]:
-        return self.crud.obtenir_document_par_categorie(categorie)
