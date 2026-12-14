@@ -24,7 +24,6 @@ from fastapi import (
     BackgroundTasks,
     Body,
     HTTPException,
-    Query,
     Request,
     Response,
     Security,
@@ -46,41 +45,6 @@ video_service = VideoService(edenai_client)
 # Initialisation Factory
 config_repo = MongoModelConfigRepository()
 factory = AIModelFactory(config_repo)
-
-@router.get("/", response_model=list[VideoResponse])
-async def obtenir_videos(
-    user_email: str | None = Query(None),
-    sort: str | None = Query("created_at"),
-    current_user = Security(obtenir_utilisateur_courant)
-):
-    """
-    Récupère la liste des vidéos avec filtrage optionnel.
-
-    Args:
-        user_email (str, optional): Filtrer les vidéos par email utilisateur.
-        sort (str, optional): Sens du tri, 'asc' ou 'desc' (par défaut : 'desc'). Trie toujours par created_at.
-        current_user: L'utilisateur authentifié.
-
-    Returns:
-        List[VideoResponse]: Liste des vidéos correspondant aux critères.
-    """
-    # Interprète le paramètre sort : 'asc'/'desc' ou toute autre valeur revient à 'desc'
-    # Le paramètre sort servait auparavant de nom de champ, il indique désormais la direction
-    sort_field = "created_at"  # Trie toujours par created_at
-    sort_direction = "desc"  # Décroissant par défaut (les plus récentes en premier)
-
-    if sort and sort.lower() == "asc":
-        sort_direction = "asc"
-
-    videos = await video_service.obtenir_toutes_les_videos(
-        user_email=user_email,
-        sort_by=sort_field,
-        sort_direction=sort_direction,
-        current_user=current_user
-    )
-    for v in videos:
-        v["id"] = str(v.get("_id"))
-    return videos
 
 @router.post("/generate-video/", response_model=VideoResponse)
 @limiter.limit(RATE_LIMIT_DATA_OPS)

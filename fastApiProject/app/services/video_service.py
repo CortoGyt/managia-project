@@ -4,14 +4,12 @@ from typing import Any
 
 import tiktoken
 from app.connector.eden_client import EdenAIClient
-from app.core.exceptions import ExternalServiceException, ResourceNotFoundException
+from app.core.exceptions import ExternalServiceException
 from app.core.logger import get_logger
-from app.crud.users_crud import UserCRUD
 from app.crud.video_crud import VideoCRUD
 from app.services.base import ServiceBase
 from app.services.consommation_service import ConsommationService
 from bson import ObjectId
-from fastapi import HTTPException
 from pymongo.errors import PyMongoError
 
 logger = get_logger(__name__)
@@ -179,76 +177,6 @@ class VideoService(ServiceBase):
 
 	async def obtenir_videos_par_utilisateur(self, user_email: str) -> list[dict[str, Any]]:
 		return await self.crud.obtenir_videos_par_utilisateur(user_email)
-
-	async def obtenir_toutes_les_videos(self, user_email: str | None = None, sort_by: str = "created_at", sort_direction: str = "desc", current_user=None) -> list[dict[str, Any]]:
-		"""
-		Récupère les vidéos avec application des droits de propriété et de portée.
-
-		Contrôle d'accès :
-		- SuperAdmin : peut demander n'importe quel user_email ou None (récupère toutes les vidéos de tous les utilisateurs)
-		- Admin : si user_email fourni, doit appartenir à la même organisation ; si None, récupère toutes les vidéos de sa propre organisation
-		- Formateur/Formé : le paramètre user_email est ignoré, forcé à current_user.email
-
-		Arguments :
-			user_email : Filtre d'email optionnel
-			sort_by : Champ par lequel trier (par défaut : created_at)
-			sort_direction : Direction du tri - 'asc' ou 'desc' (par défaut : 'desc')
-			current_user : Utilisateur authentifié actuel (requis pour le contrôle d'accès)
-
-		Retourne :
-			Liste des documents vidéo
-
-		Exceptions levées :
-			HTTPException(403) : Si l'utilisateur n'a pas la permission de voir les vidéos demandées
-			HTTPException(404) : Si l'utilisateur demandé est introuvable (cas Admin)
-		"""
-		if not current_user:
-			raise HTTPException(status_code=403, detail="Authentification requise")
-
-		roles = current_user.roles or []
-
-		# ========== SUPERADMIN: Pas de restrictions ==========
-		if "SuperAdmin" in roles:
-			logger.info(f"[obtenir_toutes_les_videos] SuperAdmin {current_user.email} accès, user_email filter: {user_email}")
-			return await self.crud.obtenir_toutes_les_videos(user_email, sort_by, sort_direction)
-
-		# ========== ADMIN: Limité à l'organisation ==========
-		if "Admin" in roles:
-			if user_email:
-				# Admin demandant les vidéos d'un utilisateur spécifique : vérifier la même organisation
-				try:
-					target_user = UserCRUD().obtenir_utilisateur_par_email(user_email)
-				except ResourceNotFoundException:
-					raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-
-				target_org = target_user.get("organism_id")
-				admin_org = current_user.organism_id
-				if str(target_org) != str(admin_org):
-					logger.warning(f"[obtenir_toutes_les_videos] Admin {current_user.email} (organisme {admin_org}) a tenté d'accéder aux vidéos de l'utilisateur {user_email} (organisme {target_org})")
-					raise HTTPException(status_code=403, detail="Non autorisé à voir les vidéos de cet utilisateur")
-
-				logger.info(f"[obtenir_toutes_les_videos] Admin {current_user.email} accède aux vidéos de {user_email} (même organisme)")
-				return await self.crud.obtenir_toutes_les_videos(user_email, sort_by, sort_direction)
-			else:
-				# Admin sans user_email : récupérer toutes les vidéos de sa propre organisation
-				logger.info(f"[obtenir_toutes_les_videos] Admin {current_user.email} demande toutes les vidéos de l'organisme, récupération des utilisateurs de l'organisme {current_user.organism_id}")
-
-				users_in_org = UserCRUD().obtenir_utilisateurs_par_organisme(current_user.organism_id)
-				user_emails_in_org = []
-				for utilisateur in users_in_org:
-					if utilisateur.get("email"):
-						user_emails_in_org.append(utilisateur.get("email"))
-
-				if not user_emails_in_org:
-					logger.debug(f"[obtenir_toutes_les_videos] Admin {current_user.email} : l'organisme {current_user.organism_id} n'a aucun utilisateur")
-					return []
-
-				logger.info(f"[obtenir_toutes_les_videos] Admin {current_user.email}: requête des vidéos pour {len(user_emails_in_org)} utilisateurs dans l'organisation")
-				return await self.crud.obtenir_toutes_les_videos_pour_emails(user_emails_in_org, sort_by, sort_direction)
-
-		# ========== FORMATEUR / FORMÉ: Propriétaire uniquement ==========
-		logger.info(f"[obtenir_toutes_les_videos] Formateur/Formé {current_user.email} accès (ignore user_email={user_email})")
-		return await self.crud.obtenir_toutes_les_videos(current_user.email, sort_by, sort_direction)
 
 	async def supprimer_video_par_id(self, video_id: str, current_user) -> dict[str, str]:
 		video = self.crud.obtenir_video_par_id(video_id)

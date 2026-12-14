@@ -84,28 +84,6 @@ class TestParcoursDesVideos:
         assert video_id is not None
         suivi_documents.suivre_document("video", video_id)
 
-    def test_videos_filtrees_par_email_et_triees_par_date_de_creation(self, client, tokens_de_connexion, formateur_credentials):
-        """Vérifie le filtrage par email et la logique de tri par created_at."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
-        user_email = formateur_credentials["email"].lower()
-
-        # Test avec des paramètres de requête
-        response = client.get(f"/videos?user_email={user_email}&sort=desc", headers=headers)
-
-        assert response.status_code == 200
-        videos = response.json()
-        assert isinstance(videos, list)
-
-        if len(videos) > 1:
-            for i in range(len(videos) - 1):
-                # Vérifie le filtre par utilisateur
-                assert videos[i].get("user_email") == user_email
-                # Vérifie l'ordre de tri (du plus récent au plus ancien)
-                v1 = videos[i].get("created_at")
-                v2 = videos[i+1].get("created_at")
-                if v1 and v2:
-                    assert v1 >= v2
-
     def test_suppression_d_une_video(self, client, tokens_de_connexion, mongo_access, formateur_credentials, suivi_documents):
         """Insère manuellement un document vidéo et teste sa suppression."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
@@ -130,8 +108,3 @@ class TestParcoursDesVideos:
 
         response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
         assert response.status_code in [200, 204]
-
-    def test_videos_refusees_sans_connexion(self, client):
-        """Garantit que les endpoints sont protégés contre les utilisateurs non authentifiés."""
-        response = client.get("/videos")
-        assert response.status_code in [401, 403]
