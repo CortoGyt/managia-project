@@ -205,23 +205,9 @@ class PromptService(ServiceBase):
         prompts = self.crud.obtenir_prompts_par_utilisateur_modele_page(email, model_id, page)
         return self._trier_elements(prompts)
 
-    async def obtenir_prompt_par_id(self, id: str, current_user) -> dict[str, Any] | None:
-        prompt = self.crud.obtenir_prompt_par_id(id)
-        if not prompt:
-            return None
-        self.verifier_acces_ressource(prompt, current_user, "access")
-        return prompt
-
     async def lister_prompts_utilisateur(self, user_email: str) -> list[dict[str, Any]]:
         prompts = self.crud.obtenir_prompts_par_utilisateur(user_email)
         return self._trier_elements(prompts)
-
-    async def mettre_a_jour_prompt_par_id(self, id: str, update_data: Any, current_user) -> dict[str, Any] | None:
-        prompt = self.crud.obtenir_prompt_par_id(id)
-        if not prompt:
-            return None
-        self.verifier_acces_ressource(prompt, current_user, "update")
-        return self.crud.mettre_a_jour_prompt_par_id(id, update_data)
 
     async def supprimer_prompt_par_id(self, id: str, current_user):
         prompt = self.crud.obtenir_prompt_par_id(id)

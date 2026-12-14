@@ -14,7 +14,7 @@ from app.factory.domain.factory.ai_model_factory import AIModelFactory
 from app.factory.infrastructure.mongo_config_repository import (
     MongoModelConfigRepository,
 )
-from app.models.prompt_model import ComparisonDisplay, PromptDisplay, PromptUpdate
+from app.models.prompt_model import ComparisonDisplay, PromptDisplay
 from app.services.prompt_service import PromptService
 from fastapi import (
     APIRouter,
@@ -136,20 +136,6 @@ async def creer_prompt_endpoint(
     return new_prompt
 
 # --- 3. ROUTES PAR ID DYNAMIQUE ---
-
-@router.get("/get/{id}", response_model=PromptDisplay)
-async def obtenir_prompt(id: str, current_user = Security(exiger_roles(*ALLOWED_ROLES))):
-    prompt = await prompt_service.obtenir_prompt_par_id(id, current_user)
-    if not prompt:
-        raise HTTPException(status_code=404, detail="Prompt non trouvé")
-    return prompt
-
-@router.put("/update/{id}", response_model=PromptDisplay)
-async def mettre_a_jour_prompt(id: str, prompt_update: PromptUpdate, current_user = Security(exiger_roles(*ALLOWED_ROLES))):
-    updated = await prompt_service.mettre_a_jour_prompt_par_id(id, prompt_update, current_user)
-    if not updated:
-        raise HTTPException(status_code=404, detail="Prompt non trouvé")
-    return updated
 
 @router.delete("/delete/{id}")
 async def supprimer_prompt(id: str, current_user = Security(exiger_roles(*ALLOWED_ROLES))):

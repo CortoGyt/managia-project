@@ -1,7 +1,6 @@
 import bson
 from app.core.logger import get_logger
 from app.crud.base_crud import BaseCRUD
-from app.models.prompt_model import PromptUpdate
 from bson.errors import InvalidId
 
 logger = get_logger(__name__)
@@ -37,19 +36,6 @@ class PromptCRUD(BaseCRUD):
             # Repli : essaie avec l'ID sous forme de chaîne
             prompt = self.db.find_one({"_id": prompt_id})
         return self._serialiser(prompt)
-
-    def mettre_a_jour_prompt_par_id(self, prompt_id: str, update_data: PromptUpdate):
-        data = {}
-        for k, v in update_data.model_dump().items():
-            if v is not None:
-                data[k] = v
-        if data:
-            try:
-                self.db.update_one({"_id": bson.ObjectId(prompt_id)}, {"$set": data})
-            except (InvalidId, ValueError, TypeError):
-                # Repli : essaie avec l'ID sous forme de chaîne
-                self.db.update_one({"_id": prompt_id}, {"$set": data})
-        return self.obtenir_prompt_par_id(prompt_id)
 
     def supprimer_prompt_par_id(self, prompt_id: str):
         try:

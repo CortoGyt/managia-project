@@ -44,15 +44,6 @@ class PromptDisplay(PromptBase):
         from_attributes=True,
     )
 
-class PromptUpdate(BaseModel):
-    """Modèle pour les mises à jour partielles de prompt."""
-    model_config = ConfigDict(extra='forbid')
-
-    user_prompt: str | None = None
-    generated_response: str | None = None
-    # REMARQUE : champs immuables (absents de ce modèle) : id, user_email, modelused, page, type, image_name, cost, tokens_*, created_at
-
-
 class ComparisonResponse(BaseModel):
     """Réponse d'un seul modèle dans le cadre d'une comparaison."""
     model_id: str
