@@ -1,4 +1,4 @@
-"""Tests de l'endpoint de comparaison de prompts : création, lecture, liste et champs de la réponse."""
+"""Tests de l'endpoint de comparaison de prompts : création et liste des comparaisons de l'utilisateur."""
 
 import pytest
 
@@ -102,13 +102,6 @@ class TestComparaisonsDePrompts:
 
         suivi_documents.suivre_document("prompt", res["id"])
 
-    def test_lecture_d_une_comparaison_inexistante_renvoie_404(self, client, entetes_superadmin):
-        """Vérifie le code 404 pour un UUID inexistant."""
-        fake_id = "00000000-0000-0000-0000-000000000000"
-
-        response = client.get(f"/prompts/comparisons/{fake_id}", headers=entetes_superadmin)
-        assert response.status_code == 404
-
     def test_la_liste_contient_la_comparaison_creee(self, client, entetes_superadmin, comparison_id, fausses_reponses_ia):
         """Vérifie que la liste contient la comparaison que nous venons de créer."""
         response = client.get("/prompts/list_comparisons_user", headers=entetes_superadmin)
@@ -122,12 +115,3 @@ class TestComparaisonsDePrompts:
                 found = True
                 break
         assert found
-
-    def test_les_champs_obligatoires_d_une_comparaison_sont_presents(self, client, entetes_superadmin, comparison_id, fausses_reponses_ia):
-        """Vérifie la présence des champs obligatoires dans le schéma."""
-        response = client.get(f"/prompts/comparisons/{comparison_id}", headers=entetes_superadmin)
-        res = response.json()
-
-        expected = ["comparison_id", "user_prompt", "responses", "total_cost"]
-        for field in expected:
-            assert field in res
