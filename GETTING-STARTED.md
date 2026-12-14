@@ -18,7 +18,7 @@ Durée : environ 30 minutes, dont 15 à 20 minutes de construction des images au
 
 **Sous Windows**, utilisez WSL (Ubuntu) avec Docker Desktop, et travaillez dans le système de fichiers Linux de WSL (`~/…`), pas dans `/mnt/c/…` : c'est beaucoup plus rapide et cela évite des problèmes de droits.
 
-Node.js n'est pas nécessaire : le front est construit dans Docker.
+Node.js n'est pas nécessaire pour faire tourner l'application : le front est construit dans Docker. Il ne sert qu'à lancer les tests du front sur votre poste (Node 22, la version de la CI et des images Docker ; voir l'étape 7).
 
 **Ports utilisés** sur votre poste : `3000` (front), `8002` (API), `27017` (MongoDB) et `6379` (Redis). Ils doivent être libres : un MongoDB ou un Redis déjà installé sur la machine (ou dans un autre projet Docker) bloque le démarrage. Voir « En cas de problème ».
 
@@ -154,6 +154,35 @@ pytest fastApiProject/app/tests/ -q
 Les tests utilisent une base séparée, terminée par `_test`, qu'ils vident : vos données locales ne sont pas touchées.
 
 Résultat attendu : tous les tests passent (`passed`), sans avertissement, en 2 à 4 minutes selon la machine.
+
+Pour lancer un seul fichier pendant le travail :
+
+```bash
+pytest fastApiProject/app/tests/test_integration/test_sessions_cloture.py -v
+```
+
+### Tests du front
+
+Ils tournent sur votre poste avec Node 22 (sans Docker ni base) :
+
+```bash
+cd reactapp
+npm ci            # la première fois, et après chaque changement de package-lock.json
+npm test          # toute la suite (vitest), environ 25 secondes
+npx vitest run components/prompt/PromptForm.test.tsx   # un seul fichier
+npx tsc --noEmit && npm run lint                        # types et lint, comme la CI
+```
+
+### Mesurer la couverture du back
+
+`pytest-cov` n'est pas dans `requirements-dev.txt` : installez-le dans l'environnement virtuel le jour où vous en avez besoin.
+
+```bash
+pip install pytest-cov
+pytest fastApiProject/app/tests/ -q --cov=fastApiProject/app --cov-report=term-missing:skip-covered
+```
+
+Le fichier `.coverage` créé à la racine est ignoré par git.
 
 Pour la suite (contrôles avant commit, conventions, branches), voir [CONTRIBUTING.md](./md_ressources/CONTRIBUTING.md) et le [README des tests](./fastApiProject/app/tests/README.md).
 

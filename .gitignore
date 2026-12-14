@@ -68,3 +68,7 @@ fastApiProject/.env.*
 
 # Environnement virtuel créé par GETTING-STARTED.md
 .venv/
+
+# Mesure de couverture des tests du back (pytest-cov)
+.coverage
+couverture.json
