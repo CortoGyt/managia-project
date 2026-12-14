@@ -1,4 +1,4 @@
-"""Tests des endpoints d'images : génération, liste, suppression, accès sans connexion."""
+"""Tests des endpoints d'images : génération, liste, suppression."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -24,8 +24,10 @@ class TestParcoursDesImages:
             faux_appel
         )
 
-    def test_un_forme_genere_une_image(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Test de génération/envoi d'une image via l'endpoint."""
+    def test_un_forme_genere_une_image_puis_la_retrouve_dans_sa_liste(
+        self, client, tokens_de_connexion, mongo_access, suivi_documents
+    ):
+        """L'image générée est renvoyée avec l'URL du fournisseur, puis apparaît dans la liste du Formé."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['student']}"}
 
         # Préparation : récupère l'ID et l'organisme de l'utilisateur élève depuis la base pour créer la session
@@ -65,33 +67,23 @@ class TestParcoursDesImages:
         }
         response = client.post("/images/generate-image/", json=payload, headers=headers)
 
-        assert response.status_code in [200, 201]
+        assert response.status_code == 200, response.text
         data = response.json()
-
-        # Extraction de l'ID pour le suivi du nettoyage
-        image_id = data.get("id") or data.get("_id")
-        assert image_id is not None
+        image_id = data["_id"]
         suivi_documents.suivre_document("image", image_id)
+        assert data["image_url"] == "https://example.com/mock_image.png"
+        assert data["user_email"] == "test.forme@test.com"
 
-    def test_un_utilisateur_lit_la_liste_de_ses_images(self, client, tokens_de_connexion):
-        """Vérifie que l'utilisateur peut récupérer la liste de ses images générées."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
-
+        # L'image apparaît dans la liste du Formé
         response = client.get("/images/user-images/", headers=headers)
-
         assert response.status_code == 200
-        images = response.json()
-        assert isinstance(images, list)
-
-        if len(images) > 0:
-            sample = images[0]
-            # Vérifie qu'au moins une forme de chemin/URL est présente
-            has_path_field = False
-            for k in ["url", "image_url", "path"]:
-                if k in sample:
-                    has_path_field = True
-                    break
-            assert has_path_field
+        image_trouvee = None
+        for image in response.json():
+            if image["_id"] == image_id:
+                image_trouvee = image
+                break
+        assert image_trouvee is not None
+        assert image_trouvee["image_url"] == "https://example.com/mock_image.png"
 
     def test_suppression_d_une_image_inexistante_renvoie_404(self, client, tokens_de_connexion):
         """Supprimer une image qui n'existe pas renvoie 404."""
@@ -104,8 +96,3 @@ class TestParcoursDesImages:
 
         # L'image n'existe pas : 404 (200 ou 204 seraient anormaux ; 401/403 signaleraient un échec d'authentification)
         assert response.status_code == 404
-
-    def test_galerie_d_images_refusee_sans_connexion(self, client):
-        """Vérifie que les invités ne peuvent pas accéder à la galerie d'images."""
-        response = client.get("/images/user-images/")
-        assert response.status_code == 401

@@ -10,6 +10,26 @@ from bson import ObjectId
 MOT_DE_PASSE_FORMATEUR2 = "MotDePasseTest123!"  # pragma: allowlist secret
 
 
+def _entetes(jeton):
+    return {"Authorization": f"Bearer {jeton}"}
+
+
+def _id_du_formateur_de_test(mongo_access):
+    return str(mongo_access.users_db.find_one({"email": "test.formateur@test.com"})["_id"])
+
+
+def _corps_de_session(formateur_id, nom, organization_id=str(ID_ORG_TEST)):
+    start = datetime.now(timezone.utc)
+    return {
+        "session_name": nom,
+        "start_time": start.isoformat(),
+        "end_time": (start + timedelta(hours=2)).isoformat(),
+        "formateur_id": formateur_id,
+        "organization_id": organization_id,
+        "group_id": str(ID_GROUPE_TEST)
+    }
+
+
 def _entetes_second_formateur(client, fabrique_utilisateur_en_base):
     """Crée un second formateur, non assigné aux sessions du test, et renvoie ses en-têtes."""
     formateur2 = fabrique_utilisateur_en_base(roles=["Formateur"], password=MOT_DE_PASSE_FORMATEUR2)
@@ -18,272 +38,124 @@ def _entetes_second_formateur(client, fabrique_utilisateur_en_base):
         data={"username": formateur2["email"], "password": MOT_DE_PASSE_FORMATEUR2},
     )
     assert connexion.status_code == 200, connexion.text
-    return {"Authorization": f"Bearer {connexion.json()['access_token']}"}
+    return _entetes(connexion.json()["access_token"])
+
+
+def _inserer_session_autre_organisme(mongo_access, suivi_documents):
+    """Insère directement en base une session d'un autre organisme et renvoie son identifiant.
+
+    Insertion directe : l'API refuse (400) une session dont le groupe ou le formateur n'appartient
+    pas à l'organisme demandé, même pour le SuperAdmin."""
+    start = datetime.now(timezone.utc)
+    inserted = mongo_access.sessions_collection.insert_one({
+        "session_name": "Cross-Org Test",
+        "start_time": start,
+        "end_time": start + timedelta(hours=2),
+        "formateur_id": _id_du_formateur_de_test(mongo_access),
+        "formateur_name": "Formateur Test",
+        "organization_id": str(ObjectId()),
+        "group_id": str(ID_GROUPE_TEST),
+        "model_allocation": [],
+        "status": "En cours",
+        "created_at": start,
+        "updated_at": start,
+    })
+    suivi_documents.suivre_document("sessions", inserted.inserted_id)
+    return str(inserted.inserted_id)
+
+
+def _creer_session_du_formateur(client, tokens_de_connexion, mongo_access, suivi_documents):
+    """Crée par l'API (en SuperAdmin) une session assignée au formateur de test et renvoie son identifiant."""
+    response = client.post(
+        "/sessions/create_session",
+        json=_corps_de_session(_id_du_formateur_de_test(mongo_access), "Formateur A Session"),
+        headers=_entetes(tokens_de_connexion["superadmin"]),
+    )
+    assert response.status_code == 201, response.text
+    session_id = response.json()["_id"]
+    suivi_documents.suivre_document("sessions", session_id)
+    return session_id
+
+
+def _existe(mongo_access, session_id):
+    return mongo_access.sessions_collection.find_one({"_id": ObjectId(session_id)}) is not None
 
 
 @pytest.mark.sessions
 class TestRespectDesDroitsSurLesSessions:
-    """Tests de l'application du RBAC sur les opérations CRUD de sessions (cas 403 Forbidden)."""
+    """Tests de l'application du RBAC sur les opérations CRUD de sessions."""
 
     def test_formateur_ne_peut_pas_creer_de_session_directement(self, client, tokens_de_connexion, mongo_access):
-        """Vérifie que le Formateur est rejeté s'il tente de créer une session directement (doit utiliser le clonage de modèle)."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['formateur']}"}
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
+        """Le Formateur est refusé s'il crée une session directement : il doit cloner un modèle."""
+        response = client.post(
+            "/sessions/create_session",
+            json=_corps_de_session(_id_du_formateur_de_test(mongo_access), "Direct Create Attempt"),
+            headers=_entetes(tokens_de_connexion["formateur"]),
+        )
 
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        payload = {
-            "session_name": "Direct Create Attempt",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),
-            "group_id": str(ID_GROUPE_TEST)
-        }
-
-        response = client.post("/sessions/create_session", json=payload, headers=headers)
-
-        # ATTENDU : 403 Forbidden (le Formateur doit utiliser le clonage de modèle)
         assert response.status_code == 403
         assert "cloner" in response.json()["detail"].lower()
 
     def test_admin_cree_ses_sessions_uniquement_dans_son_organisme(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Vérifie que l'Admin est contraint de créer des sessions uniquement dans son propre organisme."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
+        """L'organisme demandé par l'Admin est remplacé par le sien."""
         utilisateur_admin = mongo_access.users_db.find_one({"email": "test.admin@test.com"})
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
+        corps = _corps_de_session(
+            _id_du_formateur_de_test(mongo_access), "Admin Create Test", organization_id=str(ObjectId())
+        )
 
-        admin_org_id = str(utilisateur_admin["organism_id"]) if utilisateur_admin else str(ID_ORG_TEST)
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
+        response = client.post("/sessions/create_session", json=corps, headers=_entetes(tokens_de_connexion["admin"]))
 
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
+        assert response.status_code == 201, response.text
+        suivi_documents.suivre_document("sessions", response.json()["_id"])
+        assert response.json()["organization_id"] == str(utilisateur_admin["organism_id"])
 
-        payload = {
-            "session_name": "Admin Create Test",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),  # Le client envoie l'ID de l'organisme
-            "group_id": str(ID_GROUPE_TEST)
-        }
+    def test_admin_ne_touche_pas_a_une_session_d_un_autre_organisme(
+        self, client, tokens_de_connexion, mongo_access, suivi_documents
+    ):
+        """Modification et suppression refusées (403) ; la session reste en base."""
+        session_id = _inserer_session_autre_organisme(mongo_access, suivi_documents)
+        entetes_admin = _entetes(tokens_de_connexion["admin"])
 
-        response = client.post("/sessions/create_session", json=payload, headers=headers)
-
-        # ATTENDU : 201 Created (succès, mais contraint à l'organisme de l'admin)
-        assert response.status_code == 201
-        data = response.json()
-        session_id = data.get("id") or data.get("_id")
-        suivi_documents.suivre_document("sessions", session_id)
-
-        # VÉRIFICATION : la session a été créée dans l'organisme de l'admin (pas celui demandé)
-        assert data["organization_id"] == admin_org_id
-
-    def test_admin_ne_peut_pas_modifier_une_session_d_un_autre_organisme(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Vérifie que l'Admin ne peut pas mettre à jour des sessions d'un autre organisme."""
-        # Préparation : création d'une session dans un organisme DIFFÉRENT via le SuperAdmin
-        # Utilise un faux ID d'organisme qui n'est pas celui de l'admin
-        fake_other_org_id = str(ObjectId())
-
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
-
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        # Insertion directe en base : depuis le contrôle de cohérence d'organisme, l'API refuse (400) une
-        # session dont le groupe/formateur n'appartient pas à l'organisme demandé, même pour le SuperAdmin.
-        # Ce test ne vérifie que l'accès de l'Admin à une session d'un AUTRE organisme : on prépare donc
-        # la donnée directement.
-        inserted = mongo_access.sessions_collection.insert_one({
-            "session_name": "Cross-Org Test",
-            "start_time": start,
-            "end_time": end,
-            "formateur_id": formateur_id,
-            "formateur_name": "Formateur Test",
-            "organization_id": fake_other_org_id,
-            "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": [],
-            "status": "En cours",
-            "created_at": start,
-            "updated_at": start,
-        })
-        session_id = str(inserted.inserted_id)
-        suivi_documents.suivre_document("sessions", session_id)
-
-        # Tentative de mise à jour en tant qu'admin d'un autre organisme
-        entetes_admin = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
-        update_response = client.put(f"/sessions/update/{session_id}", json={
-            "description": "Hacked"
-        }, headers=entetes_admin)
-
-        # ATTENDU : 403 Forbidden (l'Admin ne peut pas accéder aux sessions d'autres organismes)
+        update_response = client.put(
+            f"/sessions/update/{session_id}", json={"description": "Hacked"}, headers=entetes_admin
+        )
         assert update_response.status_code == 403
         assert "propre organisme" in update_response.json()["detail"]
 
-    def test_admin_ne_peut_pas_supprimer_une_session_d_un_autre_organisme(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Vérifie que l'Admin ne peut pas supprimer des sessions d'un autre organisme."""
-        # Préparation : création d'une session dans un organisme DIFFÉRENT via le SuperAdmin
-        # Utilise un faux ID d'organisme qui n'est pas celui de l'admin
-        fake_other_org_id = str(ObjectId())
-
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
-
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        # Insertion directe en base : depuis le contrôle de cohérence d'organisme, l'API refuse (400) une
-        # session dont le groupe/formateur n'appartient pas à l'organisme demandé, même pour le SuperAdmin.
-        # Ce test ne vérifie que l'accès de l'Admin à une session d'un AUTRE organisme : on prépare donc
-        # la donnée directement.
-        inserted = mongo_access.sessions_collection.insert_one({
-            "session_name": "Delete Cross-Org Test",
-            "start_time": start,
-            "end_time": end,
-            "formateur_id": formateur_id,
-            "formateur_name": "Formateur Test",
-            "organization_id": fake_other_org_id,
-            "group_id": str(ID_GROUPE_TEST),
-            "model_allocation": [],
-            "status": "En cours",
-            "created_at": start,
-            "updated_at": start,
-        })
-        session_id = str(inserted.inserted_id)
-        suivi_documents.suivre_document("sessions", session_id)
-
-        # Tentative de suppression en tant qu'admin d'un autre organisme
-        entetes_admin = {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
         delete_response = client.delete(f"/sessions/delete/{session_id}", headers=entetes_admin)
-
-        # ATTENDU : 403 Forbidden
         assert delete_response.status_code == 403
         assert "propre organisme" in delete_response.json()["detail"]
+        assert _existe(mongo_access, session_id)
 
-    def test_formateur_ne_peut_pas_modifier_la_session_d_un_autre_formateur(
+    def test_formateur_ne_touche_pas_a_la_session_d_un_autre_formateur(
         self, client, tokens_de_connexion, mongo_access, suivi_documents, fabrique_utilisateur_en_base
     ):
-        """Vérifie que le Formateur ne peut pas mettre à jour les sessions assignées à un autre formateur."""
-        # Préparation : création d'une session en tant que superadmin, assignée au formateur A
-        entetes_superadmin = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
-
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        create_response = client.post("/sessions/create_session", json={
-            "session_name": "Formateur A Session",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),
-            "group_id": str(ID_GROUPE_TEST)
-        }, headers=entetes_superadmin)
-
-        assert create_response.status_code == 201
-        session_id = create_response.json().get("id") or create_response.json().get("_id")
-        suivi_documents.suivre_document("sessions", session_id)
-
-        # Tentative de mise à jour par un second formateur, non assigné à cette session
+        """Un formateur non assigné : modification et suppression refusées (403) ; la session reste en base."""
+        session_id = _creer_session_du_formateur(client, tokens_de_connexion, mongo_access, suivi_documents)
         formateur2_headers = _entetes_second_formateur(client, fabrique_utilisateur_en_base)
-        update_response = client.put(f"/sessions/update/{session_id}", json={
-            "description": "Hacked by formateur2"
-        }, headers=formateur2_headers)
 
-        # ATTENDU : 403 Forbidden
+        update_response = client.put(
+            f"/sessions/update/{session_id}", json={"description": "Hacked by formateur2"}, headers=formateur2_headers
+        )
         assert update_response.status_code == 403, update_response.text
         assert "propres sessions" in update_response.json()["detail"]
 
-    def test_formateur_ne_peut_pas_supprimer_la_session_d_un_autre_formateur(
-        self, client, tokens_de_connexion, mongo_access, suivi_documents, fabrique_utilisateur_en_base
-    ):
-        """Vérifie que le Formateur ne peut pas supprimer les sessions assignées à un autre formateur."""
-        # Préparation : création d'une session en tant que superadmin, assignée au formateur A
-        entetes_superadmin = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
-
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        create_response = client.post("/sessions/create_session", json={
-            "session_name": "Delete Formateur Session",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),
-            "group_id": str(ID_GROUPE_TEST)
-        }, headers=entetes_superadmin)
-
-        assert create_response.status_code == 201
-        session_id = create_response.json().get("id") or create_response.json().get("_id")
-        suivi_documents.suivre_document("sessions", session_id)
-
-        # Tentative de suppression par un second formateur, non assigné à cette session
-        formateur2_headers = _entetes_second_formateur(client, fabrique_utilisateur_en_base)
         delete_response = client.delete(f"/sessions/delete/{session_id}", headers=formateur2_headers)
-
-        # ATTENDU : 403 Forbidden
         assert delete_response.status_code == 403, delete_response.text
         assert "propres sessions" in delete_response.json()["detail"]
+        assert _existe(mongo_access, session_id)
 
-    def test_superadmin_cree_une_session_dans_n_importe_quel_organisme(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Vérifie que le SuperAdmin peut créer des sessions dans n'importe quel organisme, sans restriction."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
+    def test_superadmin_modifie_une_session_de_n_importe_quel_organisme(
+        self, client, tokens_de_connexion, mongo_access, suivi_documents
+    ):
+        """Le SuperAdmin modifie une session d'un autre organisme, sans restriction de cloisonnement."""
+        session_id = _inserer_session_autre_organisme(mongo_access, suivi_documents)
 
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
+        update_response = client.put(
+            f"/sessions/update/{session_id}",
+            json={"description": "Updated by SuperAdmin"},
+            headers=_entetes(tokens_de_connexion["superadmin"]),
+        )
 
-        payload = {
-            "session_name": "SuperAdmin Create",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),
-            "group_id": str(ID_GROUPE_TEST)
-        }
-
-        response = client.post("/sessions/create_session", json=payload, headers=headers)
-
-        # ATTENDU : 201 Created (aucune restriction de cloisonnement par organisme)
-        assert response.status_code == 201
-        session_id = response.json().get("id") or response.json().get("_id")
-        suivi_documents.suivre_document("sessions", session_id)
-        assert response.json()["organization_id"] == str(ID_ORG_TEST)
-
-    def test_superadmin_modifie_une_session_de_n_importe_quel_organisme(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Vérifie que le SuperAdmin peut mettre à jour les sessions de n'importe quel organisme, sans restriction."""
-        # Préparation : création d'une session en tant que superadmin
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        utilisateur_formateur = mongo_access.users_db.find_one({"email": "test.formateur@test.com"})
-        formateur_id = str(utilisateur_formateur["_id"]) if utilisateur_formateur else "test-formateur-id"
-
-        start = datetime.now(timezone.utc)
-        end = start + timedelta(hours=2)
-
-        create_response = client.post("/sessions/create_session", json={
-            "session_name": "SuperAdmin Update Test",
-            "start_time": start.isoformat(),
-            "end_time": end.isoformat(),
-            "formateur_id": formateur_id,
-            "organization_id": str(ID_ORG_TEST),
-            "group_id": str(ID_GROUPE_TEST)
-        }, headers=headers)
-
-        assert create_response.status_code == 201
-        session_id = create_response.json().get("id") or create_response.json().get("_id")
-        suivi_documents.suivre_document("sessions", session_id)
-
-        # Mise à jour en tant que superadmin (doit réussir sans restriction de cloisonnement)
-        update_response = client.put(f"/sessions/update/{session_id}", json={
-            "description": "Updated by SuperAdmin"
-        }, headers=headers)
-
-        assert update_response.status_code == 200
+        assert update_response.status_code == 200, update_response.text
         assert update_response.json()["description"] == "Updated by SuperAdmin"

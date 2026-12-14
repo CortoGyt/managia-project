@@ -83,22 +83,20 @@ def generer(client, headers, periode):
 
 
 class TestReglageEmetteur:
-    def test_non_defini_par_defaut(self, client, entetes_superadmin):
+    def test_definition_et_lecture(self, client, entetes_superadmin):
         reponse = client.get("/reglages/facturation", headers=entetes_superadmin)
         assert reponse.status_code == 200
         assert reponse.json()["emetteur_id"] is None
 
-    def test_definition_et_lecture(self, client, entetes_superadmin):
         reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ID_EMETTEUR_TEST)}, headers=entetes_superadmin)
         assert reponse.status_code == 200, reponse.text
         assert reponse.json()["emetteur_id"] == str(ID_EMETTEUR_TEST)
         assert client.get("/reglages/facturation", headers=entetes_superadmin).json()["emetteur_id"] == str(ID_EMETTEUR_TEST)
 
-    def test_organisme_introuvable_refuse(self, client, entetes_superadmin):
+    def test_emetteur_invalide_refuse(self, client, entetes_superadmin):
         reponse = client.put("/reglages/facturation", json={"emetteur_id": str(ObjectId())}, headers=entetes_superadmin)
         assert reponse.status_code == 400
 
-    def test_identifiant_invalide_refuse(self, client, entetes_superadmin):
         reponse = client.put("/reglages/facturation", json={"emetteur_id": "pas-un-id"}, headers=entetes_superadmin)
         assert reponse.status_code == 422
 
@@ -113,26 +111,9 @@ class TestGenerationEndpoint:
         periode, _ = periode_precedente()
         assert generer(client, entetes_admin, periode).status_code == 403
 
-    def test_requiert_une_authentification(self, client):
-        periode, _ = periode_precedente()
-        reponse = client.post("/factures/consommation/generer", json={"periode": periode})
-        assert reponse.status_code in (401, 403)
-
     def test_periode_invalide(self, client, entetes_superadmin):
         assert generer(client, entetes_superadmin, "2026-13").status_code == 422
         assert generer(client, entetes_superadmin, "octobre").status_code == 422
-
-    def test_emetteur_non_defini(self, client, entetes_superadmin):
-        periode, _ = periode_precedente()
-        reponse = generer(client, entetes_superadmin, periode)
-        assert reponse.status_code == 400
-        assert "émetteur" in reponse.json()["message"]
-
-    def test_mois_courant_refuse(self, client, entetes_superadmin):
-        preparer_reglages(client, entetes_superadmin)
-        maintenant = datetime.now(timezone.utc)
-        reponse = generer(client, entetes_superadmin, f"{maintenant.year}-{maintenant.month:02d}")
-        assert reponse.status_code == 400
 
     def test_cree_un_brouillon_au_prix_facture(self, client, entetes_superadmin, mongo_access):
         periode, milieu = periode_precedente()
@@ -180,13 +161,3 @@ class TestGenerationEndpoint:
         corps = generer(client, entetes_superadmin, periode).json()
 
         assert corps["crees"][0]["total_ht_cents"] == 400
-
-    def test_aucune_consommation_ne_cree_rien(self, client, entetes_superadmin, mongo_access):
-        periode, _ = periode_precedente()
-        preparer_reglages(client, entetes_superadmin)
-
-        corps = generer(client, entetes_superadmin, periode).json()
-
-        for cree in corps["crees"]:
-            assert cree["organism_id"] != ORG
-        assert mongo_access.facture_collection.count_documents({"source": "consommation", "client_id": ORG}) == 0

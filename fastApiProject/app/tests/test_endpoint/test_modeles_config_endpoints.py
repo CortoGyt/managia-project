@@ -42,36 +42,6 @@ def client():
     return TestClient(app)
 
 
-@pytest.fixture
-def utilisateur_superadmin():
-    """Utilisateur SuperAdmin simulé"""
-    return UserDisplay(
-        _id="test_id",
-        email="admin@test.com",
-        prenom="Super",
-        nom="Admin",
-        matricule="TEST-SUPER-001",
-        roles=["SuperAdmin"],
-        is_active=True,
-        is_configured=True
-    )
-
-
-@pytest.fixture
-def utilisateur_admin():
-    """Utilisateur Admin simulé"""
-    return UserDisplay(
-        _id="test_id",
-        email="admin@test.com",
-        prenom="Admin",
-        nom="User",
-        matricule="TEST-ADMIN-002",
-        roles=["Admin"],
-        is_active=True,
-        is_configured=True
-    )
-
-
 class TestLectureDeLaConfigurationDesModeles:
     """Tests de GET /admin/models-config"""
 
@@ -108,15 +78,7 @@ class TestLectureDeLaConfigurationDesModeles:
         try:
             response = client.get("/admin/models-config")
             assert response.status_code == 200
-            data = response.json()
-            assert len(data) >= 1
-            for m in data:
-                assert "model_id" in m
-            # Vérifie qu'au moins les modèles attendus sont présents
-            model_ids = []
-            for m in data:
-                model_ids.append(m["model_id"])
-            assert "gpt-4o-mini" in model_ids or "dall-e-3" in model_ids or len(model_ids) > 0
+            assert response.json() == faux_modeles
         finally:
             client.app.dependency_overrides.clear()
 
@@ -196,17 +158,18 @@ class TestActivationDesModeles:
             data = response.json()
             assert data["model_id"] == "gpt-4o-mini"
             assert data["is_active"] is False
+            mock_service.basculer_modele.assert_called_once_with(
+                model_id="gpt-4o-mini",
+                is_active=False,
+                user_email="admin@test.com",
+                disabled_reason=None,
+            )
         finally:
             client.app.dependency_overrides.clear()
 
     def test_activation_refusee_si_des_champs_obligatoires_manquent(self, client, dependance_superadmin):
-        """Test avec des champs obligatoires manquants.
-
-        Le corps de la requête est validé par le modèle Pydantic
-        ModelToggleRequest (model_id et is_active obligatoires) au lieu d'un
-        contrôle manuel sur un payload: dict. FastAPI répond donc 422, avec le
-        détail standard de Pydantic, plutôt que le 400 "message français" d'avant.
-        """
+        """Le corps est validé par le modèle Pydantic ModelToggleRequest (model_id et is_active
+        obligatoires) : un champ manquant donne 422, avec le champ en cause dans le détail."""
         client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: dependance_superadmin
 
         try:
@@ -215,7 +178,9 @@ class TestActivationDesModeles:
             response = client.post("/admin/models-config/toggle", json=payload)
 
             assert response.status_code == 422
-            detail = response.json()["detail"]
-            assert any(error["loc"][-1] == "is_active" for error in detail)
+            champs_en_erreur = []
+            for erreur in response.json()["detail"]:
+                champs_en_erreur.append(erreur["loc"][-1])
+            assert "is_active" in champs_en_erreur
         finally:
             client.app.dependency_overrides.clear()

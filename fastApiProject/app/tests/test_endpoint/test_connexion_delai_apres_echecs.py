@@ -3,8 +3,8 @@ Test : après 5 mots de passe faux, le compte est mis en attente, même avec le 
 
 C'est la protection par compte contre l'essai de mots de passe en série (users_crud.authentifier_utilisateur :
 5 échecs, puis un délai de 30 s qui double à chaque nouvel échec, jusqu'à 15 min). La limite par adresse IP
-de la connexion a été relevée à 300 par minute (test de charge du 09/12/2026 : une salle derrière une seule
-box se faisait refuser à 60) ; ce test garde la protection par compte, sur laquelle elle s'appuie.
+de la connexion a été relevée à 300 par minute (une salle derrière une seule box se faisait refuser à 60) ;
+ce test garde la protection par compte, sur laquelle elle s'appuie.
 """
 
 import pytest

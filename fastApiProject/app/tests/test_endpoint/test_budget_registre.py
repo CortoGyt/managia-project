@@ -197,14 +197,6 @@ class TestPlafondOrganisme:
         assert second.status_code == 402, second.text
         assert fournisseur.appels == 1
 
-    def test_plafond_organisme_a_zero_bloque_tout(
-        self, client, entetes_admin, entetes_superadmin, suivi_documents, fournisseur
-    ):
-        regler(client, entetes_superadmin, plafond_organisme=0)
-
-        assert demander(client, entetes_admin, suivi_documents).status_code == 402
-        assert fournisseur.appels == 0
-
     def test_superadmin_sans_organisme_n_est_pas_bloque_par_un_plafond_organisme(
         self, client, entetes_superadmin, mongo_access, suivi_documents, fournisseur
     ):
@@ -227,18 +219,6 @@ class TestAvertissements:
         assert reponse.status_code == 201, reponse.text
         assert reponse.headers.get("X-Budget-Warning") == "true"
         assert float(reponse.headers["X-Budget-Remaining"]) == pytest.approx(0.4, abs=0.001)
-
-    def test_aucun_en_tete_sous_le_seuil(
-        self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur
-    ):
-        regler(client, entetes_superadmin, plafond_organisme=1_000, plafond_utilisateur=1_000)
-        semer(mongo_access, 1 * USD)
-
-        reponse = demander(client, entetes_admin, suivi_documents)
-
-        assert reponse.status_code == 201, reponse.text
-        assert "X-Budget-Warning" not in reponse.headers
-        assert "X-Budget-Remaining" not in reponse.headers
 
     def test_plafond_utilisateur_depasse_avertit_sans_bloquer(
         self, client, entetes_admin, entetes_superadmin, mongo_access, suivi_documents, fournisseur

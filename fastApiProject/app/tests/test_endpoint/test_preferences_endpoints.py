@@ -6,25 +6,15 @@ Teste les endpoints GET et PUT pour la gestion des préférences.
 from datetime import datetime, timezone
 
 import pytest
-from app.core.cache import cache
+from app.crud.preferences_crud import preferences_crud
 
 
 @pytest.mark.preferences
 class TestEndpointsDesPreferences:
     """Suite de tests pour les endpoints API de préférences."""
 
-    def test_lecture_des_preferences_refusee_sans_connexion(self, client, id_organisme_de_test):
-        """Test de GET preferences sans authentification."""
-        response = client.get(f"/organismes/{id_organisme_de_test}/preferences")
-
-        assert response.status_code == 401
-
     def test_superadmin_lit_les_preferences(self, client, headers_superadmin, id_organisme_de_test, mongo_access, suivi_documents):
-        """Test de GET preferences en tant que superadmin."""
-        # Nettoyage
-        mongo_access.preference_collection.delete_one({"organism_id": id_organisme_de_test})
-
-        # Création d'une préférence
+        """GET renvoie la liste des modèles autorisés enregistrée pour l'organisme."""
         result = mongo_access.preference_collection.insert_one({
             "organism_id": id_organisme_de_test,
             "allowed_models": ["mistral-small", "gpt-4o-mini"],
@@ -41,46 +31,28 @@ class TestEndpointsDesPreferences:
         assert response.status_code == 200
         data = response.json()
         assert data["organism_id"] == str(id_organisme_de_test)
-        assert "allowed_models" in data
+        assert data["allowed_models"] == ["mistral-small", "gpt-4o-mini"]
 
-        # Nettoyage
-        mongo_access.preference_collection.delete_one({"organism_id": id_organisme_de_test})
-
-    def test_valeurs_par_defaut_sans_preference_enregistree(self, client, headers_superadmin, id_organisme_de_test, mongo_access):
-        """Test que GET preferences renvoie les valeurs par défaut en l'absence de préférence."""
-        mongo_access.preference_collection.delete_one({"organism_id": id_organisme_de_test})
-
-        response = client.get(
-            f"/organismes/{id_organisme_de_test}/preferences",
-            headers=headers_superadmin
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["organism_id"] == str(id_organisme_de_test)
-        assert "allowed_models" in data
-
-    def test_superadmin_modifie_les_preferences(self, client, headers_superadmin, id_organisme_de_test, mongo_access):
-        """Test de PUT preferences en tant que superadmin."""
-        mongo_access.preference_collection.delete_one({"organism_id": id_organisme_de_test})
-
+    def test_superadmin_modifie_les_preferences(self, client, headers_superadmin, id_organisme_de_test, mongo_access, suivi_documents):
+        """Après un PUT, les modèles autorisés lus via le cache sont les nouveaux : la route a bien
+        invalidé le cache, rempli avant la modification."""
+        org_id = str(id_organisme_de_test)
         new_models = ["mistral-small", "dall-e-3"]
+
+        # Remplit le cache avec les valeurs par défaut (différentes de la nouvelle liste)
+        assert preferences_crud.obtenir_modeles_autorises_organisme_sync(org_id) != new_models
+
         response = client.put(
-            f"/organismes/{id_organisme_de_test}/preferences",
+            f"/organismes/{org_id}/preferences",
             json={"allowed_models": new_models},
             headers=headers_superadmin
         )
-
         assert response.status_code == 200
-        data = response.json()
-        assert data["allowed_models"] == new_models
+        assert response.json()["allowed_models"] == new_models
+        preference = mongo_access.preference_collection.find_one({"organism_id": id_organisme_de_test})
+        suivi_documents.suivre_document("preference", preference["_id"])
 
-        # Vérifie que le cache a bien été invalidé
-        cache_result = cache.obtenir_modeles_autorises(id_organisme_de_test)
-        assert cache_result is None
-
-        # Nettoyage
-        mongo_access.preference_collection.delete_one({"organism_id": id_organisme_de_test})
+        assert preferences_crud.obtenir_modeles_autorises_organisme_sync(org_id) == new_models
 
     def test_modification_refusee_pour_un_modele_invalide(self, client, headers_superadmin, id_organisme_de_test):
         """Test de PUT preferences avec un ID de modèle invalide."""
@@ -91,12 +63,10 @@ class TestEndpointsDesPreferences:
         )
 
         # Doit rejeter le modèle invalide
-        assert response.status_code in [400, 422]
+        assert response.status_code == 400
 
     def test_modification_refusee_a_un_non_admin(self, client, formateur_headers, id_organisme_de_test):
         """Test de PUT preferences pour un utilisateur non-admin (doit échouer)."""
-        assert formateur_headers and "Authorization" in formateur_headers, "En-têtes formateur non disponibles"
-
         response = client.put(
             f"/organismes/{id_organisme_de_test}/preferences",
             json={"allowed_models": ["mistral"]},

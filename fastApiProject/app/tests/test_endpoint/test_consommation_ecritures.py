@@ -126,9 +126,7 @@ class TestEcrituresTexte:
             "/prompts/create_prompt/gpt-4o-mini?page=test_registre",
             data={"user_prompt": "En erreur"}, headers=entetes_admin,
         )
-        prompt_id = reponse.json().get("id") or reponse.json().get("_id")
-        if prompt_id:
-            suivi_documents.suivre_document("prompt", prompt_id)
+        assert reponse.status_code == 503, reponse.text
 
         apres = mongo_access.consommation_collection.count_documents({"user_email": "test.admin@test.com"})
         assert apres == avant
@@ -201,7 +199,7 @@ class TestEcrituresImage:
             "/images/generate-image/",
             json={"prompt": "Un paysage", "model_id": "dall-e-3"}, headers=entetes_admin,
         )
-        assert reponse.status_code in [200, 201], reponse.text
+        assert reponse.status_code == 200, reponse.text
         image_id = reponse.json().get("id") or reponse.json().get("_id")
         suivi_documents.suivre_document("image", image_id)
 

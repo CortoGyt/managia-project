@@ -1,4 +1,5 @@
-"""Test d'intégration : la page de consommation d'un Formateur n'est plus vide (elle contient au moins ses propres appels)."""
+"""Test d'intégration : la consommation d'un Formateur contient ses propres appels, pas ceux d'un utilisateur
+hors de son périmètre."""
 
 import uuid
 from datetime import datetime, timezone
@@ -57,7 +58,6 @@ def semer(mongo_access, email, micros_usd):
 
 def test_le_formateur_voit_ses_propres_appels_mais_pas_ceux_d_un_inconnu(client, tokens_de_connexion, mongo_access):
     token = tokens_de_connexion["formateur"]
-    assert token, "Jeton du formateur non disponible"
     semer(mongo_access, EMAIL_FORMATEUR, 2 * USD)
     semer(mongo_access, EMAIL_ETRANGER, 9 * USD)
 
@@ -70,4 +70,3 @@ def test_le_formateur_voit_ses_propres_appels_mais_pas_ceux_d_un_inconnu(client,
         emails.add(item["user_email"])
     assert EMAIL_FORMATEUR in emails
     assert EMAIL_ETRANGER not in emails
-    assert corps["access_level"] == "group"

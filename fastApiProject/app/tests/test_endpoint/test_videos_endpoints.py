@@ -1,13 +1,14 @@
-"""Tests des endpoints de vidéos : envoi, liste filtrée et triée, suppression, accès sans connexion."""
+"""Tests des endpoints de vidéos : génération par un Formateur dans sa session, suppression."""
 
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from bson import ObjectId
 
 
 @pytest.mark.videos
 class TestParcoursDesVideos:
-    """Tests d'envoi de vidéo, de tri et des mocks de traitement asynchrone."""
+    """Tests de génération et de suppression de vidéo, avec le fournisseur simulé."""
 
     @pytest.fixture(autouse=True)
     def faux_services_video(self, monkeypatch):
@@ -78,11 +79,15 @@ class TestParcoursDesVideos:
         }
         response = client.post("/videos/generate-video/", json=payload, headers=headers)
 
-        assert response.status_code in [200, 201]
+        assert response.status_code == 200, response.text
         data = response.json()
         video_id = data.get("id") or data.get("_id")
-        assert video_id is not None
         suivi_documents.suivre_document("video", video_id)
+
+        video = mongo_access.video_collection.find_one({"_id": ObjectId(video_id)})
+        assert video is not None
+        assert video["user_email"] == "test.formateur@test.com"
+        assert video["prompt"] == "A test video prompt"
 
     def test_suppression_d_une_video(self, client, tokens_de_connexion, mongo_access, formateur_credentials, suivi_documents):
         """Insère manuellement un document vidéo et teste sa suppression."""
@@ -107,4 +112,5 @@ class TestParcoursDesVideos:
         suivi_documents.suivre_document("video", result.inserted_id)
 
         response = client.delete(f"/videos/delete-video/{video_id}", headers=headers)
-        assert response.status_code in [200, 204]
+        assert response.status_code == 200, response.text
+        assert mongo_access.video_collection.find_one({"_id": result.inserted_id}) is None

@@ -1,4 +1,4 @@
-"""POST /prompts/compare : deux modèles identiques sont refusés (400), sans appel au fournisseur."""
+"""POST /prompts/compare : deux modèles identiques sont refusés (400), avec le message affiché par le front."""
 
 
 def test_compare_refuse_deux_modeles_identiques(client, entetes_superadmin):
@@ -9,3 +9,4 @@ def test_compare_refuse_deux_modeles_identiques(client, entetes_superadmin):
         headers=entetes_superadmin,
     )
     assert reponse.status_code == 400, reponse.text
+    assert reponse.json()["detail"] == "Choisissez deux modèles différents pour comparer"

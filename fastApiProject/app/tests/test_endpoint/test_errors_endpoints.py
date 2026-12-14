@@ -1,5 +1,5 @@
 """Tests de sécurité et de robustesse : validation des entrées, absence de fuite d'information,
-jetons altérés."""
+jeton à la signature modifiée."""
 
 import pytest
 
@@ -9,44 +9,58 @@ class TestSecuriteEtValidation:
     """Tests de la bonne gestion des erreurs et de la prévention des fuites d'informations."""
 
     def test_inscription_refusee_pour_un_email_mal_forme_ou_un_mot_de_passe_faible(self, client, tokens_de_connexion):
-        """Vérifie le code 422 pour les emails mal formés et les mots de passe faibles."""
+        """Un email mal formé, puis un mot de passe faible, donnent 422 sur le champ en cause."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Cas de test 1 : email invalide
         res = client.post("/users/register", headers=headers, json={
-            "email": "not-an-email", "password": "ValidPass123!", "role": "student"
+            "email": "not-an-email", "password": "ValidPass123!", "nom": "Test", "prenom": "User"
         })
         assert res.status_code == 422
+        champs = []
+        for erreur in res.json()["errors"]:
+            champs.append(erreur["field"])
+        assert champs == ["body → email"]
 
         # Cas de test 2 : mot de passe faible
         res = client.post("/users/register", headers=headers, json={
-            "email": "valid@test.com", "password": "123", "role": "student"
+            "email": "valid@test.com", "password": "123", "nom": "Test", "prenom": "User"
         })
         assert res.status_code == 422
+        champs = []
+        for erreur in res.json()["errors"]:
+            champs.append(erreur["field"])
+        assert champs == ["body → password"]
 
     def test_aucune_fuite_d_information_sensible_apres_un_echec(self, client):
-        """Garantit que les messages d'erreur ne divulguent ni chemins internes ni existence d'utilisateur."""
-        # 1. Tentative de connexion avec un faux utilisateur
+        """Un compte inconnu reçoit le même message générique qu'un mauvais mot de passe :
+        on ne peut pas savoir si le compte existe."""
         response = client.post("/auth/token", data={
             "username": "ghost@example.com", "password": "password"
         })
-        assert response.status_code in [401, 403]
-        # Vérifie que le message d'erreur est générique
-        detail = str(response.json().get("detail", "")).lower()
-        assert "ghost@example.com" not in detail
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Email ou mot de passe invalide"
 
 
 @pytest.mark.errors
 class TestCasLimitesDAuthentification:
-    """Tests de falsification et d'expiration des jetons."""
+    """Tests de falsification des jetons."""
 
-    def test_jeton_a_la_signature_modifiee_refuse(self, client):
-        """Vérifie que la modification de la signature d'un JWT entraîne un code 401."""
-        headers = {"Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake.signature"}
-        response = client.get("/users/users/me", headers=headers)
-        assert response.status_code == 401
+    def test_jeton_a_la_signature_modifiee_refuse(self, client, tokens_de_connexion):
+        """Un vrai jeton de connexion dont la signature est modifiée est refusé (401)."""
+        jeton = tokens_de_connexion["superadmin"]
 
-    def test_route_restreinte_refusee_sans_en_tete_d_authentification(self, client):
-        """Vérifie la protection d'une route restreinte."""
-        response = client.get("/users/users/me")
+        # Témoin : le jeton intact est accepté
+        response = client.get("/users/users/me", headers={"Authorization": f"Bearer {jeton}"})
+        assert response.status_code == 200
+
+        # Le premier caractère de la signature est remplacé par un autre
+        entete, contenu, signature = jeton.split(".")
+        if signature[0] == "A":
+            nouveau_caractere = "B"
+        else:
+            nouveau_caractere = "A"
+        jeton_modifie = f"{entete}.{contenu}.{nouveau_caractere}{signature[1:]}"
+
+        response = client.get("/users/users/me", headers={"Authorization": f"Bearer {jeton_modifie}"})
         assert response.status_code == 401

@@ -1,8 +1,8 @@
 """
 Test : la connexion et l'activation d'un compte vérifient ou hachent le mot de passe hors de la boucle d'événements.
 
-bcrypt (coût 12) prend environ 365 ms par appel (mesuré au test de charge du 09/12/2026). Appelé directement
-dans une route async, il figeait toute l'API : aucune autre requête n'était traitée pendant ce temps.
+bcrypt (coût 12) prend environ 365 ms par appel. Appelé directement dans une route async,
+il figeait toute l'API : aucune autre requête n'était traitée pendant ce temps.
 Les deux routes passent maintenant par run_in_threadpool : dans un thread du pool, aucune boucle ne tourne.
 """
 

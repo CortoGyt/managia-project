@@ -1,4 +1,4 @@
-"""Ajout de membres à un groupe : cloisonnement par organisme (nécessite la base de test)."""
+"""Membres d'un groupe : ajout et remplacement, cloisonnés par organisme (nécessite la base de test)."""
 
 from bson import ObjectId
 
@@ -10,19 +10,19 @@ def _preparer(fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str)
     return str(groupe["_id"]), str(collegue["_id"]), str(etranger["_id"])
 
 
-def test_ajout_de_membre_du_meme_organisme(
+def test_ajout_de_membre_cloisonne_par_organisme(
     client_authentifie, fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str
 ):
-    groupe_id, collegue_id, _ = _preparer(fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str)
+    groupe_id, collegue_id, etranger_id = _preparer(
+        fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str
+    )
+
+    # Un collègue du même organisme est ajouté
     reponse = client_authentifie.post(f"/groups/{groupe_id}/members/{collegue_id}")
     assert reponse.status_code == 200, reponse.text
     assert collegue_id in reponse.json()["membres"]
 
-
-def test_ajout_de_membre_d_un_autre_organisme_refuse(
-    client_authentifie, fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str
-):
-    groupe_id, _, etranger_id = _preparer(fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str)
+    # Un utilisateur d'un autre organisme est refusé
     reponse = client_authentifie.post(f"/groups/{groupe_id}/members/{etranger_id}")
     assert reponse.status_code == 404, reponse.text
     groupe = client_authentifie.get(f"/groups/{groupe_id}").json()
@@ -64,12 +64,16 @@ def test_put_membres_identifiant_invalide(
     assert reponse.status_code == 400, reponse.text
 
 
-def test_put_nom_seul_inchange(
+def test_put_du_nom_seul_garde_les_membres(
     client_authentifie, fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str
 ):
-    groupe_id, _, _ = _preparer(fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str)
+    groupe_id, collegue_id, _ = _preparer(fabrique_utilisateur_en_base, fabrique_groupe_en_base, org_id_str)
+    ajout = client_authentifie.post(f"/groups/{groupe_id}/members/{collegue_id}")
+    assert ajout.status_code == 200, ajout.text
+
     reponse = client_authentifie.put(
         f"/groups/{groupe_id}", json={"name": "Nouveau nom"}
     )
     assert reponse.status_code == 200, reponse.text
     assert reponse.json()["name"] == "Nouveau nom"
+    assert reponse.json()["membres"] == [collegue_id]

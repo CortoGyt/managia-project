@@ -1,5 +1,4 @@
-"""Tests des endpoints d'import CSV : envoi et aperçu, erreurs de validation, normalisation,
-confirmation et taille maximale."""
+"""Tests des endpoints d'import CSV : refus d'un fichier invalide et normalisation de l'aperçu."""
 
 from io import BytesIO
 
@@ -8,16 +7,10 @@ import pytest
 
 @pytest.mark.csv
 class TestEndpointsImportCsv:
-    """Tests consolidés du traitement et de la confirmation des imports CSV."""
-
-    # --- DONNÉES UTILITAIRES ---
-    VALID_CSV = (
-        "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
-        "Test Org,Group A,DUPONT,Jean,jean@test.com,MARTIN,Marie,marie@test.com"
-    ).encode()
+    """Tests de la route d'aperçu de l'import CSV."""
 
     def test_envoi_refuse_avec_400_pour_un_fichier_invalide(self, client, tokens_de_connexion):
-        """Test de différents cas d'échec lors de l'envoi de fichiers CSV."""
+        """Un fichier aux colonnes manquantes, puis un fichier vide, sont refusés en 400."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # 1. Colonnes manquantes
@@ -32,7 +25,8 @@ class TestEndpointsImportCsv:
         assert res.status_code == 400
 
     def test_les_espaces_et_la_casse_sont_normalises(self, client, tokens_de_connexion, mongo_access, suivi_documents):
-        """Vérifie que l'API nettoie les données désordonnées (espaces et casse)."""
+        """L'aperçu renvoie des valeurs nettoyées : sans espaces autour, noms en majuscules,
+        prénoms avec une majuscule initiale, e-mails en minuscules."""
         headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
 
         # Création d'un formateur pour satisfaire la validation
@@ -49,7 +43,7 @@ class TestEndpointsImportCsv:
 
         messy_csv = (
             "Organisme,Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
-            " Test Org , Group A , dupont , Jean , JEAN@TEST.COM , martin , marie , MARIE@TEST.COM "
+            " Test Org , Group A , dupont , jean , JEAN@TEST.COM , martin , marie , MARIE@TEST.COM "
         ).encode()
 
         files = {"file": ("messy.csv", BytesIO(messy_csv), "text/csv")}
@@ -57,29 +51,22 @@ class TestEndpointsImportCsv:
 
         assert response.status_code == 200
         data = response.json()
-        assert data.get("success") is True  # Doit réussir maintenant que le formateur existe
-        data_str = str(data).lower()
-        # Vérifie que l'email a été mis en minuscules et que le nom a été traité
-        assert "jean@test.com" in data_str
-        assert "dupont" in data_str
+        assert data["success"] is True
 
-    def test_confirmation_refusee_sans_jeton(self, client):
-        """Vérifie la protection de l'endpoint. Corps vide (mais valide) : un 401 ici
-        concerne donc sans ambiguïté l'authentification, et non la validation de la
-        forme du corps de la requête."""
-        response = client.post("/users/import/confirm", json=[])
-        assert response.status_code == 401
+        ligne_formateur = None
+        ligne_eleve = None
+        for ligne in data["preview"]:
+            if ligne["type"] == "formateur":
+                ligne_formateur = ligne
+            elif ligne["type"] == "eleve":
+                ligne_eleve = ligne
 
-    @pytest.mark.performance
-    def test_envoi_trop_volumineux_refuse_par_413_ou_400(self, client, tokens_de_connexion):
-        """Vérifie la gestion de la limite de taille sans faire planter l'exécuteur de tests."""
-        headers = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
+        assert ligne_formateur["Groupe"] == "Group A"
+        assert ligne_formateur["Formateur_NOM"] == "DUPONT"
+        assert ligne_formateur["Formateur_Prénom"] == "Jean"
+        assert ligne_formateur["Formateur_mail"] == "jean@test.com"
 
-        # Création d'un fichier de 11 Mo (en supposant une limite de 10 Mo)
-        # Bien plus rapide qu'une boucle de 200 000 lignes
-        large_content = b"a" * (11 * 1024 * 1024)
-        files = {"file": ("too_large.csv", BytesIO(large_content), "text/csv")}
-
-        response = client.post("/users/import/process", files=files, headers=headers)
-        # Attendu : 413 (Payload Too Large) ou 400
-        assert response.status_code in [413, 400]
+        assert ligne_eleve["Groupe"] == "Group A"
+        assert ligne_eleve["Eleve_NOM"] == "MARTIN"
+        assert ligne_eleve["Eleve_Prenom"] == "Marie"
+        assert ligne_eleve["Eleve_Mail"] == "marie@test.com"

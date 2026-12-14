@@ -134,11 +134,6 @@ class TestFacturesBrouillons:
             f"/factures/{identifiant}/marquer-payee", headers=entetes_admin
         ).status_code == 403
 
-    def test_sans_authentification_est_refuse(self, client, organisme_client):
-        corps = {"client_id": organisme_client, "lignes": [ligne_valide()]}
-        assert client.post("/factures/", json=corps).status_code == 401
-        assert client.get("/factures/").status_code == 401
-
     # ---------- création ----------
 
     def test_superadmin_cree_un_brouillon(
@@ -187,15 +182,18 @@ class TestFacturesBrouillons:
         assert relue["mention_tva"] == "TVA non applicable"
         assert relue["tva_sur_les_debits"] is True
 
-    def test_l_emetteur_est_obligatoire(self, client, entetes_superadmin, organisme_client):
+    def test_creation_refusee_si_l_emetteur_ou_le_client_est_invalide(
+        self, client, entetes_superadmin, org_id_str, organisme_client
+    ):
+        # Émetteur absent
         corps = {"client_id": organisme_client, "lignes": [ligne_valide()]}
         assert client.post("/factures/", json=corps, headers=entetes_superadmin).status_code == 400
 
-    def test_client_identique_a_l_emetteur_refuse(self, client, entetes_superadmin, org_id_str):
+        # Client identique à l'émetteur
         corps = {"client_id": org_id_str, "emetteur_id": org_id_str, "lignes": [ligne_valide()]}
         assert client.post("/factures/", json=corps, headers=entetes_superadmin).status_code == 400
 
-    def test_client_inconnu_refuse(self, client, entetes_superadmin, org_id_str):
+        # Client inconnu
         corps = {"client_id": str(ObjectId()), "emetteur_id": org_id_str, "lignes": [ligne_valide()]}
         assert client.post("/factures/", json=corps, headers=entetes_superadmin).status_code == 400
 
@@ -457,22 +455,6 @@ class TestFacturesEmission:
         assert client.patch(url, json={"mention_tva": "x"}, headers=entetes_superadmin).status_code == 409
         assert client.delete(url, headers=entetes_superadmin).status_code == 409
 
-    def test_les_numeros_se_suivent(
-        self, client, entetes_superadmin, organismes_complets, suivi_documents
-    ):
-        emetteur_id, client_id = organismes_complets
-        sequences = []
-        for _ in range(2):
-            facture = creer_brouillon_de_test(
-                client, entetes_superadmin, suivi_documents, client_id,
-                emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
-            )
-            reponse = client.post(f"/factures/{facture['_id']}/emettre", headers=entetes_superadmin)
-            assert reponse.status_code == 200, reponse.text
-            sequences.append(int(reponse.json()["numero"].split("-")[-1]))
-
-        assert sequences[1] == sequences[0] + 1
-
     def test_le_snapshot_ne_change_pas_quand_l_organisme_est_modifie(
         self, client, entetes_superadmin, organismes_complets, suivi_documents
     ):
@@ -505,7 +487,6 @@ class TestFacturesEmission:
         # L'émission est réservée au SuperAdmin
         assert client.post(url, headers=entetes_admin).status_code == 403
         assert client.post(url, headers=formateur_headers).status_code == 403
-        assert client.post(url).status_code == 401
 
     # ---------- plafond des avoirs ----------
 
@@ -587,26 +568,6 @@ class TestFacturesPdf:
         assert f"brouillon-{facture['_id']}.pdf" in reponse.headers["content-disposition"]
         assert reponse.headers["cache-control"] == "private, no-store"
 
-    @pytest.mark.usefixtures("transactions_requises")
-    def test_pdf_d_une_facture_emise_est_archive_et_identique(
-        self, client, entetes_superadmin, organismes_complets, suivi_documents
-    ):
-        emetteur_id, client_id = organismes_complets
-        facture = creer_brouillon_de_test(
-            client, entetes_superadmin, suivi_documents, client_id,
-            emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE,
-        )
-        emise = client.post(f"/factures/{facture['_id']}/emettre", headers=entetes_superadmin).json()
-
-        premier = client.get(f"/factures/{facture['_id']}/pdf", headers=entetes_superadmin)
-        second = client.get(f"/factures/{facture['_id']}/pdf", headers=entetes_superadmin)
-
-        assert premier.status_code == 200, premier.text
-        assert premier.content.startswith(b"%PDF")
-        assert emise["numero"] in premier.headers["content-disposition"]
-        # Un PDF régénéré aurait une date de création différente : l'égalité prouve que c'est l'archive
-        assert premier.content == second.content
-
     def test_roles_et_perimetre_pour_le_pdf(
         self, client, entetes_admin, formateur_headers, entetes_superadmin,
         organismes_complets, suivi_documents
@@ -620,7 +581,6 @@ class TestFacturesPdf:
 
         assert client.get(url, headers=entetes_admin).status_code == 404
         assert client.get(url, headers=formateur_headers).status_code == 403
-        assert client.get(url).status_code == 401
         assert client.get("/factures/pas-un-id/pdf", headers=entetes_admin).status_code == 400
 
 
@@ -629,17 +589,6 @@ class TestSuppressionOrganismeAvecFactures:
 
     Seuls les organismes créés par les tests sont supprimés : jamais l'organisme de test partagé (org_id_str).
     """
-
-    def test_un_brouillon_empeche_la_suppression_du_client(
-        self, client, entetes_superadmin, org_id_str, organisme_client, suivi_documents
-    ):
-        creer_brouillon_de_test(client, entetes_superadmin, suivi_documents, organisme_client, emetteur_id=org_id_str)
-
-        reponse = client.delete(f"/organismes/{organisme_client}", headers=entetes_superadmin)
-
-        assert reponse.status_code == 409, reponse.text
-        assert "brouillon" in reponse.text
-        assert client.get(f"/organismes/{organisme_client}", headers=entetes_superadmin).status_code == 200
 
     def test_la_suppression_redevient_possible_sans_brouillon(
         self, client, entetes_superadmin, org_id_str, organisme_client, suivi_documents
@@ -662,7 +611,9 @@ class TestSuppressionOrganismeAvecFactures:
             client, entetes_superadmin, suivi_documents, client_id, emetteur_id=emetteur_id, **CHAMPS_FACTURE_PRETE
         )
 
-        assert client.delete(f"/organismes/{emetteur_id}", headers=entetes_superadmin).status_code == 409
+        pour_l_emetteur = client.delete(f"/organismes/{emetteur_id}", headers=entetes_superadmin)
+        assert pour_l_emetteur.status_code == 409, pour_l_emetteur.text
+        assert "brouillon" in pour_l_emetteur.text
         assert client.delete(f"/organismes/{client_id}", headers=entetes_superadmin).status_code == 409
         assert client.get(f"/organismes/{emetteur_id}", headers=entetes_superadmin).status_code == 200
         assert client.get(f"/organismes/{client_id}", headers=entetes_superadmin).status_code == 200

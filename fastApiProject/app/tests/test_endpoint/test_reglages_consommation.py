@@ -125,13 +125,7 @@ class TestConsommationOrganisme:
 
         assert corps["depasse"] is True
         assert corps["plafond_centimes"] == 300
-
-    def test_les_surcharges_sont_renvoyees(self, client, entetes_superadmin):
-        regler(client, entetes_superadmin, plafond_organisme=750)
-
-        corps = lire(client, entetes_superadmin).json()
-
-        assert corps["surcharges"] == {"plafond_organisme_centimes": 750}
+        assert corps["surcharges"] == {"plafond_organisme_centimes": 300}
 
     def test_un_autre_organisme_et_le_mois_precedent_ne_comptent_pas(
         self, client, entetes_superadmin, mongo_access
@@ -148,13 +142,14 @@ class TestConsommationOrganisme:
 
         assert corps["consomme_centimes"] == 0
 
-    def test_admin_lit_son_organisme(self, client, entetes_admin, mongo_access):
+    def test_admin_lit_son_organisme(self, client, entetes_admin, entetes_superadmin, mongo_access):
+        regler(client, entetes_superadmin)
         semer(mongo_access, 1 * USD)
 
         reponse = lire(client, entetes_admin)
 
         assert reponse.status_code == 200, reponse.text
-        assert reponse.json()["engage_centimes"] > 0
+        assert reponse.json()["engage_centimes"] == 100
 
     def test_admin_ne_lit_pas_un_autre_organisme(self, client, entetes_admin):
         assert (
@@ -184,7 +179,10 @@ class TestApercuDesOrganismes:
         reponse = client.get("/reglages/consommation", headers=entetes_superadmin)
 
         assert reponse.status_code == 200, reponse.text
-        lignes = [ligne for ligne in reponse.json() if ligne["organism_id"] == ORG]
+        lignes = []
+        for ligne in reponse.json():
+            if ligne["organism_id"] == ORG:
+                lignes.append(ligne)
         assert len(lignes) == 1
         ligne = lignes[0]
         assert ligne["nom"]

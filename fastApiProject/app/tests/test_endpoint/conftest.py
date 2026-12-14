@@ -1,7 +1,4 @@
-"""
-Fixtures pytest pour les tests d'endpoint.
-Fournit des fixtures de requête/réponse, des clients authentifiés, des usines et des données de test CSV.
-"""
+"""Fixtures propres aux tests d'endpoint : données d'exemple d'un commentaire et activation de la limitation de débit."""
 
 import pytest
 from app.api.endpoints.login import limiter
@@ -19,7 +16,7 @@ def donnees_commentaire_exemple():
 
 
 # ============================================================================
-# RATE-LIMITING TEST FIXTURE
+# LIMITATION DE DÉBIT
 # ============================================================================
 
 @pytest.fixture
