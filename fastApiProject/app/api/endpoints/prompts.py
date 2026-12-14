@@ -165,10 +165,3 @@ async def lister_comparaisons_utilisateur(current_user = Security(exiger_roles(*
 @router.get("/list_comparisons_page", response_model=list[ComparisonDisplay])
 async def lister_comparaisons_page(page: str = Query(...), current_user = Security(exiger_roles(*ALLOWED_ROLES))):
     return await prompt_service.lister_comparaisons_par_page(current_user.email, page)
-
-@router.get("/comparisons/{id}", response_model=ComparisonDisplay)
-async def obtenir_comparaison(id: str, current_user = Security(exiger_roles(*ALLOWED_ROLES))):
-    comparison = await prompt_service.obtenir_comparaison_par_id(id, current_user)
-    if not comparison:
-        raise HTTPException(status_code=404, detail="Comparaison introuvable")
-    return comparison

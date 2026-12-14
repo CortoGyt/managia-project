@@ -65,7 +65,3 @@ class PromptCRUD(BaseCRUD):
     def obtenir_comparaisons_par_utilisateur(self, user_email: str):
         cursor = self.db.find({"user_email": user_email, "type": "comparison"}).sort("created_at", -1)
         return self._serialiser_liste(list(cursor))
-
-    def obtenir_comparaison_par_id(self, comparison_id: str):
-        comparison = self.db.find_one({"comparison_id": comparison_id})
-        return self._serialiser(comparison)

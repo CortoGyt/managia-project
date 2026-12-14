@@ -239,13 +239,6 @@ class PromptService(ServiceBase):
         comparisons = self.crud.obtenir_comparaisons_par_page(user_email, page)
         return self._trier_elements(comparisons)
 
-    async def obtenir_comparaison_par_id(self, id: str, current_user) -> dict[str, Any] | None:
-        comparison = self.crud.obtenir_comparaison_par_id(id)
-        if not comparison:
-            return None
-        self.verifier_acces_ressource(comparison, current_user, "access")
-        return comparison
-
     def _trier_elements(self, items: list[dict]) -> list[dict]:
         if not items:
             return []
