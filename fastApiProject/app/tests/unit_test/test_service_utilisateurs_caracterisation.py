@@ -103,7 +103,7 @@ class TestUtilisateursEnrichis:
         assert par_id[str(u2)].group_names == ["Groupe 1"]
         assert par_id[str(u2)].group_ids == [str(g1)]
 
-        assert par_id[str(u3)].organism_name == "Unknown"
+        assert par_id[str(u3)].organism_name == "Inconnu"
         assert par_id[str(u3)].group_names == []
         assert par_id[str(u3)].group_ids == []
 

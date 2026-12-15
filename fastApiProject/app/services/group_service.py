@@ -692,7 +692,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
             result.append({
                 "id": str(u["_id"]),
                 "email": u.get("email"),
-                "name": f"{(u.get('prenom') or '')} {(u.get('nom') or '')}".strip() or u.get("email", "Unknown"),
+                "name": f"{(u.get('prenom') or '')} {(u.get('nom') or '')}".strip() or u.get("email", "Inconnu"),
                 "roles": u.get("roles", [])
             })
         return result

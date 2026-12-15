@@ -258,13 +258,13 @@ class UserService(ServiceBase):
                 ids_organismes.append(vers_object_id(oid))
             orgs = organismes_col.find({"_id": {"$in": ids_organismes}})
             for org in orgs:
-                org_map[str(org["_id"])] = org.get("nom", "Unknown")
+                org_map[str(org["_id"])] = org.get("nom", "Inconnu")
 
         # Construit les tables : user_id → group_names, user_id → group_ids
         user_groups_map = {}  # user_id (chaîne) → [group_names]
         user_group_ids_map = {}  # user_id (chaîne) → [group_ids]
         for group in group_col.find({}):
-            group_name = group.get("name", "Unknown")
+            group_name = group.get("name", "Inconnu")
             group_id = str(group.get("_id", ""))
             for member_id in group.get("membres", []):
                 member_id = str(member_id)
@@ -343,7 +343,7 @@ class UserService(ServiceBase):
         group_ids = []
         user_id_str = str(user_display.id)
         for group in group_col.find({"membres": user_id_str}):
-            group_name = group.get("name", "Unknown")
+            group_name = group.get("name", "Inconnu")
             group_names.append(group_name)
             group_ids.append(str(group.get("_id", "")))
 

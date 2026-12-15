@@ -413,7 +413,7 @@ class UsageCRUD(BaseCRUD):
                 orgs_list.append({
                     "id": str(org["_id"]),
                     "type": "organization",
-                    "name": org.get("nom", "Unknown")
+                    "name": org.get("nom", "Inconnu")
                 })
             options["available_filters"].extend(orgs_list)
 
@@ -424,7 +424,7 @@ class UsageCRUD(BaseCRUD):
                 groups_list.append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": group.get("name", "Unknown"),
+                    "name": group.get("name", "Inconnu"),
                     "organism_id": str(group.get("organism_id", ""))
                 })
             options["available_filters"].extend(groups_list)
@@ -447,7 +447,7 @@ class UsageCRUD(BaseCRUD):
                 users_list.append({
                     "id": user["email"],
                     "type": "user",
-                    "name": user.get("email", "Unknown"),
+                    "name": user.get("email", "Inconnu"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
                     "group_ids": user_id_to_groups.get(str(user.get("_id")), [])
@@ -466,7 +466,7 @@ class UsageCRUD(BaseCRUD):
                 options["available_filters"].append({
                     "id": str(org["_id"]),
                     "type": "organization",
-                    "name": org.get("nom", "Unknown")
+                    "name": org.get("nom", "Inconnu")
                 })
 
             # Récupère tous les groupes de son organisme
@@ -476,7 +476,7 @@ class UsageCRUD(BaseCRUD):
                 groups_list.append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": group.get("name", "Unknown")
+                    "name": group.get("name", "Inconnu")
                 })
             options["available_filters"].extend(groups_list)
 
@@ -498,7 +498,7 @@ class UsageCRUD(BaseCRUD):
                 users_list.append({
                     "id": user["email"],
                     "type": "user",
-                    "name": user.get("email", "Unknown"),
+                    "name": user.get("email", "Inconnu"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
                     "group_ids": user_id_to_groups.get(str(user.get("_id")), [])
@@ -512,7 +512,7 @@ class UsageCRUD(BaseCRUD):
                 options["available_filters"].append({
                     "id": str(group["_id"]),
                     "type": "group",
-                    "name": group.get("name", "Unknown")
+                    "name": group.get("name", "Inconnu")
                 })
 
             # Lui-même et les utilisateurs de ses groupes
@@ -522,7 +522,7 @@ class UsageCRUD(BaseCRUD):
                 users_list.append({
                     "id": user["email"],
                     "type": "user",
-                    "name": user.get("email", "Unknown"),
+                    "name": user.get("email", "Inconnu"),
                     "roles": user.get("roles", []),
                     "organism_id": str(user.get("organism_id", "")),
                     "group_ids": perimetre["groupes_par_email"].get(user["email"], [])
@@ -535,7 +535,7 @@ class UsageCRUD(BaseCRUD):
                 options["available_filters"].append({
                     "id": user["email"],
                     "type": "user",
-                    "name": user.get("email", "Unknown"),
+                    "name": user.get("email", "Inconnu"),
                     "roles": user.get("roles", [])
                 })
 
