@@ -609,7 +609,7 @@ class SessionService(ServiceBase):
                 raise HTTPException(status_code=404, detail="Session introuvable")
 
             logger.info(f"Session supprimée : {session_id}")
-            return {"message": f"Session {session_id} deleted successfully"}
+            return {"message": f"Session {session_id} supprimée avec succès"}
 
         try:
             with self.client.start_session() as session_obj, session_obj.start_transaction():

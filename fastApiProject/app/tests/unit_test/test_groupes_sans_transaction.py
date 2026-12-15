@@ -64,7 +64,7 @@ def test_retrait_de_membre_groupe_introuvable_404():
 def test_suppression_du_groupe():
     svc = _service()
     svc.groups_col.delete_one.return_value = SimpleNamespace(deleted_count=1)
-    assert "deleted" in svc.supprimer_groupe(GROUPE_ID)["message"]
+    assert svc.supprimer_groupe(GROUPE_ID)["message"] == f"Groupe {GROUPE_ID} supprimé avec succès"
 
 
 def test_suppression_du_groupe_introuvable_404():

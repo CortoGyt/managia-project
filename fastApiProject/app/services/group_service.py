@@ -484,7 +484,7 @@ Cela évite toute fuite d'information (pas de distinction 403 / 404).
             raise HTTPException(status_code=404, detail="Groupe introuvable")
 
         logger.info(f"Groupe supprimé : {group_id}")
-        return {"message": f"Group {group_id} deleted successfully"}
+        return {"message": f"Groupe {group_id} supprimé avec succès"}
 
     # GESTION DES MEMBRES
 
