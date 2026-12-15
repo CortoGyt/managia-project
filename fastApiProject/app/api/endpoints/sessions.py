@@ -221,21 +221,6 @@ async def supprimer_session(
     return resultat
 
 
-@router.post("/mark_complete/{session_id}", response_model=SessionDisplay)
-async def marquer_session_terminee(
-    session_id: str,
-    current_user=Security(exiger_roles("SuperAdmin", "Admin", "Formateur"))
-):
-    """Marque une session comme terminée (status = 'Terminé')"""
-    try:
-        session = session_service.marquer_session_terminee(session_id, current_user)
-    except Exception as e:
-        _tracer(AuditAction.SESSION_COMPLETE, current_user, session_id, erreur=e)
-        raise
-    _tracer(AuditAction.SESSION_COMPLETE, current_user, cible_avec_nom(session.session_name, session_id), session.organization_id)
-    return session
-
-
 @router.get("/available-models", tags=["model-rights"])
 def obtenir_modeles_disponibles(
     timestamp: str = Query(None, description="Query timestamp (ISO format). Defaults to current time."),

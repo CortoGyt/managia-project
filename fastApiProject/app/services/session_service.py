@@ -33,8 +33,6 @@ class SessionService(ServiceBase):
         - Dans une transaction, si une étape échoue, toute l'opération est annulée
         - Création, modification et suppression : si MongoDB refuse la transaction (pas de replica set),
           l'opération est rejouée sans transaction, donc sans annulation
-        - Clôture (marquer_session_terminee) : transaction sans repli, le mode Replica Set est requis
-          (--replSet rs0 dans docker-compose)
     """
     def __init__(self):
         super().__init__()
@@ -628,51 +626,3 @@ class SessionService(ServiceBase):
                 logger.exception(f"Erreur lors de la suppression de la session {session_id}")
                 raise HTTPException(status_code=500, detail="Échec de la suppression de la session")
             raise
-
-    def marquer_session_terminee(self, session_id: str, current_user) -> SessionDisplay:
-        """
-        Marque une session comme terminée (status = "Terminé").
-
-        Portée : SuperAdmin toutes les sessions, Admin celles de son organisme,
-        Formateur les siennes. Hors portée : 404.
-
-        Idempotence : si déjà terminée, renvoie la même session.
-
-        Transaction : exécutée dans une transaction, sans repli (le mode Replica Set est requis)
-
-        Args:
-            session_id: ID MongoDB de la session
-            current_user: UserDisplay de l'appelant
-
-        Returns:
-            SessionDisplay mise à jour
-        """
-        logger.info(f"Clôture de la session : {session_id}")
-
-        obj_id = self._analyser_id(session_id, "session_id")
-
-        try:
-            with self.client.start_session() as session_obj, session_obj.start_transaction():
-                result = self.sessions_col.find_one_and_update(
-                    {"_id": obj_id, **self._obtenir_requete_sessions_visibles(current_user)},
-                    {
-                        "$set": {
-                            "status": "Terminé",
-                            "updated_at": datetime.now(timezone.utc),
-                        }
-                    },
-                    return_document=True,
-                    session=session_obj
-                )
-
-                if not result:
-                    raise HTTPException(status_code=404, detail="Session introuvable")
-
-                logger.info(f"Session clôturée : {session_id}")
-                return SessionDisplay(**self._serialiser_document(result, extra_id_fields=["group_id", "organization_id", "formateur_id"]))
-
-        except HTTPException:
-            raise
-        except PyMongoError:
-            logger.exception(f"Erreur lors de la clôture de la session {session_id}")
-            raise HTTPException(status_code=500, detail="Échec de la clôture de la session")
