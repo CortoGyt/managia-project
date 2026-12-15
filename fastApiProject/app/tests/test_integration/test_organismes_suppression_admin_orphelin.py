@@ -1,10 +1,6 @@
 """
-Tests d'intégration : suppression d'un administrateur dont l'organisme n'existe plus.
-
-Avant le correctif, supprimer l'organisme laissait son administrateur en base avec un organism_id
-orphelin, et la suppression de cet utilisateur échouait toujours avec un 409 « Organisme introuvable »
-(la synchronisation de admin_ids avant suppression ne trouvait plus l'organisme).
-La protection du dernier administrateur d'un organisme existant doit en revanche rester active.
+Tests d'intégration : un administrateur dont l'organisme n'existe plus peut être supprimé ;
+la protection du dernier administrateur d'un organisme existant reste active.
 """
 
 

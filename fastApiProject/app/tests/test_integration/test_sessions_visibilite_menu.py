@@ -1,113 +1,41 @@
 """
-Tests QA : visibilité du menu de session via le résolveur de droits sur les modèles
+Visibilité du menu de session via le résolveur de droits sur les modèles (GET /sessions/available-models).
 
-Teste que l'endpoint GET /sessions/available-models filtre et groupe correctement
-les modèles selon les états d'allocation de session (zéro/partiel/complet/expiré)
-pour les rôles Admin et Formateur.
-
-Ne teste PAS le rendu front : uniquement la sortie du résolveur de modèles côté backend.
-Vérifie que les sessions expirées sont totalement exclues de la sortie du résolveur.
-
-Isolation par fenêtre temporelle :
-- Chaque état (zéro/partiel/complet/expiré) a une fenêtre temporelle non chevauchante
-- Les tests interrogent l'horodatage approprié pour chaque état
-- L'état expiré interroge l'heure actuelle (après la fin de la session), confirmant l'exclusion
+Pour l'Admin et le Formateur, les types de modèles renvoyés suivent l'état d'allocation de la session :
+aucun modèle, allocation partielle, complète, et session expirée (totalement exclue). Chaque état a sa propre
+fenêtre horaire dans la fixture donnees_visibilite_qa_session, et le test interroge à l'horaire de chaque état.
+Le rendu du front n'est pas testé ici.
 """
 
-
 import pytest
+
+TYPES_ATTENDUS_PAR_ETAT = {
+    "zero": [],
+    "partial": ["text"],
+    "full": ["image", "text", "video"],
+    "expired": [],
+}
 
 
 @pytest.mark.sessions
 class TestVisibiliteDuMenuSelonLEtatDAllocation:
-    """Teste GET /sessions/available-models sur les combinaisons rôle × état."""
 
-    @pytest.mark.parametrize("role_key,expected_visible_by_state", [
-        (
-            "admin",
-            {
-                "zero": {},  # Aucun modèle
-                "partial": ["text"],  # Seule la clé text est présente
-                "full": ["text", "image", "video"],  # Les trois clés sont présentes
-                "expired": {},  # Session expirée totalement exclue
-            }
-        ),
-        (
-            "formateur",
-            {
-                "zero": {},
-                "partial": ["text"],
-                "full": ["text", "image", "video"],
-                "expired": {},
-            }
-        ),
-    ])
+    @pytest.mark.parametrize("role_key", ["admin", "formateur"])
     def test_modeles_disponibles_selon_l_etat_d_allocation(
-        self,
-        client,
-        tokens_de_connexion,
-        donnees_visibilite_qa_session,
-        role_key: str,
-        expected_visible_by_state: dict[str, list[str]],
+        self, client, tokens_de_connexion, donnees_visibilite_qa_session, role_key
     ):
-        """
-        Vérifie que GET /sessions/available-models renvoie les bons types de modèles pour chaque état d'allocation.
+        headers = {"Authorization": f"Bearer {tokens_de_connexion[role_key]}"}
+        horaires = donnees_visibilite_qa_session["query_timestamps"]
 
-        Pour chaque état (zéro/partiel/complet/expiré) :
-        - Interroge avec l'horodatage propre à l'état (fenêtres non chevauchantes)
-        - Vérifie que la réponse contient exactement les clés de type de modèle attendues
-        - Vérifie que les objets modèle contiennent model_id et display_name
-        - Pour l'état expiré : vérification explicite que la session est exclue par le contrôle temporel
-        """
-        # Récupère le jeton et les modèles pour ce rôle
-        token = tokens_de_connexion[role_key]
-        headers = {"Authorization": f"Bearer {token}"}
-        query_timestamps = donnees_visibilite_qa_session["query_timestamps"]
-
-        # Teste chaque état d'allocation
-        for state_name, expected_types in expected_visible_by_state.items():
-            # Utilise l'horodatage propre à l'état de la fixture (fenêtres non chevauchantes)
-            timestamp = query_timestamps[state_name]
-
-            # Appel de l'endpoint
+        for state_name, types_attendus in TYPES_ATTENDUS_PAR_ETAT.items():
             response = client.get(
-                "/sessions/available-models",
-                params={"timestamp": timestamp},
-                headers=headers
+                "/sessions/available-models", params={"timestamp": horaires[state_name]}, headers=headers
             )
 
-            # Vérifie que la réponse est 200
-            assert response.status_code == 200, \
-                f"Attendu 200, obtenu {response.status_code} pour {role_key}/{state_name}. Réponse : {response.json()}"
-
+            assert response.status_code == 200, f"{role_key}/{state_name} : {response.text}"
             data = response.json()
-
-            # Vérifie que la réponse est un dictionnaire
-            assert isinstance(data, dict), \
-                f"Réponse en dictionnaire attendue, obtenu {type(data).__name__} pour {role_key}/{state_name}"
-
-            # Vérifie que les clés de type attendues sont exactement présentes
-            actual_types = sorted(data.keys())
-            expected_sorted = sorted(expected_types)
-            assert actual_types == expected_sorted, \
-                f"Types attendus {expected_sorted}, obtenu {actual_types} pour {role_key}/{state_name}. Réponse : {data}"
-
-            # Pour chaque type attendu, vérifie la structure et le décompte
-            for type_key in expected_types:
-                models_list = data[type_key]
-                assert isinstance(models_list, list), \
-                    f"{type_key} devrait être une liste, obtenu {type(models_list).__name__} pour {role_key}/{state_name}"
-
-                # Chaque modèle de la liste devrait avoir model_id et display_name
-                for model_obj in models_list:
-                    assert isinstance(model_obj, dict), \
-                        f"L'objet modèle devrait être un dictionnaire, obtenu {type(model_obj).__name__} dans {type_key} pour {role_key}/{state_name}"
-                    assert "model_id" in model_obj, \
-                        f"'model_id' manquant dans le modèle {type_key} pour {role_key}/{state_name}"
-                    assert "display_name" in model_obj, \
-                        f"'display_name' manquant dans le modèle {type_key} pour {role_key}/{state_name}"
-
-            # Validation de la session expirée : vérification explicite
-            if state_name == "expired":
-                assert len(data) == 0, \
-                    f"Session expirée correctement exclue (basé sur le temps, PAS sur une révocation) : dictionnaire vide attendu, obtenu {data} pour {role_key}"
+            assert sorted(data.keys()) == types_attendus, f"{role_key}/{state_name} : {data}"
+            for type_key in types_attendus:
+                for modele in data[type_key]:
+                    assert "model_id" in modele, f"{role_key}/{state_name} : {modele}"
+                    assert "display_name" in modele, f"{role_key}/{state_name} : {modele}"

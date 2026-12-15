@@ -83,8 +83,6 @@ class TestAuditDesPreferencesDeModeles:
         assert f"Organisme : {identifiant}" in ligne
         assert "allowed_models=mistral-small" in ligne
         assert "Résultat : SUCCESS" in ligne
-        # Les anciennes lignes libres n'existent plus
-        assert "Préférences mises à jour" not in journal_audit.text
 
     def test_un_modele_invalide_est_trace_comme_echec(
         self, client, entetes_superadmin, organisme_audit, journal_audit

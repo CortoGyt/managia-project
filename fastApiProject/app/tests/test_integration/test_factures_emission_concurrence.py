@@ -22,6 +22,7 @@ from app.crud.counter_crud import CounterCRUD
 from app.models.facture_model import FactureCreate
 from app.services import facture_service as module_facture_service
 from app.services.facture_service import FactureService
+from app.utils.facture.facture_html import GABARIT_VERSION
 from app.utils.facture.numerotation import analyser_numero, cle_compteur
 from app.utils.timezone_utils import heure_actuelle_paris
 from bson import ObjectId
@@ -146,7 +147,7 @@ class TestEmissionIntegration:
     def test_la_premiere_emission_d_une_annee_fonctionne_quand_le_compteur_n_existe_pas(
         self, decor, monkeypatch
     ):
-        """Non-régression : le compteur est créé AVANT la transaction. Créé pendant qu'elle est
+        """Le compteur est créé AVANT la transaction. Créé pendant qu'elle est
         ouverte, il serait invisible dans son instantané ('Compteur introuvable').
 
         On travaille sur une année fictive (2998) dont le compteur n'existe pas, et on le
@@ -273,32 +274,6 @@ class TestIndexUniqueSurLeNumero:
 
 
 @pytest.mark.integration
-class TestPreparationDesCompteurs:
-
-    def test_ensure_exists_cree_le_compteur_a_zero(self, mongo_access):
-        compteur = CounterCRUD()
-        cle = f"test-compteur-{uuid.uuid4().hex}"
-        try:
-            assert compteur.db.find_one({"_id": cle}) is None
-            compteur.assurer_existence(cle)
-            assert compteur.db.find_one({"_id": cle})["seq"] == 0
-            assert compteur.obtenir_valeur_suivante(cle) == 1
-        finally:
-            compteur.db.delete_one({"_id": cle})
-
-    def test_ensure_exists_ne_remet_jamais_un_compteur_a_zero(self, mongo_access):
-        compteur = CounterCRUD()
-        cle = f"test-compteur-{uuid.uuid4().hex}"
-        try:
-            compteur.obtenir_valeur_suivante(cle)
-            compteur.obtenir_valeur_suivante(cle)
-            compteur.assurer_existence(cle)
-            assert compteur.obtenir_valeur(cle) == 2
-        finally:
-            compteur.db.delete_one({"_id": cle})
-
-
-@pytest.mark.integration
 class TestArchivagePdfIntegration:
     """Archivage des PDF dans GridFS sur un vrai MongoDB. Ignorés si WeasyPrint est indisponible."""
 
@@ -317,7 +292,7 @@ class TestArchivagePdfIntegration:
         assert octets.startswith(b"%PDF")
         assert document["pdf_sha256"] == hashlib.sha256(octets).hexdigest()
         assert document["pdf_taille"] == len(octets)
-        assert document["pdf_gabarit_version"] >= 1
+        assert document["pdf_gabarit_version"] == GABARIT_VERSION
 
         fichier = decor.pdf_crud.fs.get(document["pdf_file_id"])
         assert fichier.metadata["facture_id"] == identifiant

@@ -33,9 +33,10 @@ class TestSuppressionOrganismeDependances:
         reponse = client.delete(f"/organismes/{org['_id']}", headers=headers_superadmin)
 
         assert reponse.status_code == 200, reponse.text
+        assert mongo_access.organismes_collection.find_one({"_id": org["_id"]}) is None
 
     def test_organisme_avec_un_groupe_est_refuse(
-        self, client, mongo_access, db_organisme_factory, fabrique_groupe_en_base, headers_superadmin
+        self, client, db_organisme_factory, fabrique_groupe_en_base, headers_superadmin
     ):
         org = db_organisme_factory(org_code="DELDEP3")
         fabrique_groupe_en_base(organism_id=str(org["_id"]))

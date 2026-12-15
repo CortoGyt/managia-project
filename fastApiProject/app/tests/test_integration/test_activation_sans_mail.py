@@ -46,16 +46,16 @@ class TestLienDActivationSansMail:
             headers=_en_tetes(admin["email"]),
         )
 
-        assert response.status_code in (200, 201), response.text
-        created_id = response.json().get("id") or response.json().get("_id")
-        if created_id:
-            suivi_documents.suivre_document("utilisateurs", created_id)
+        assert response.status_code == 201, response.text
+        suivi_documents.suivre_document("utilisateurs", response.json().get("id") or response.json().get("_id"))
         assert response.json()["activation_path"].startswith(PREFIXE_LIEN)
 
     def test_creation_d_utilisateur_sans_lien_d_activation_si_mail_active(
         self, client, monkeypatch, fabrique_utilisateur_en_base, db_organisme_factory, suivi_documents
     ):
         monkeypatch.setenv("MAIL_ENABLED", "true")
+        # Évite toute écriture disque (logs/mail_dry_run) : seul le contrat de réponse est testé.
+        monkeypatch.setattr(DryRunMailer, "send_email", lambda self, **kwargs: None)
         org = db_organisme_factory(org_code="ACTLINK2")
         admin = fabrique_utilisateur_en_base(roles=["Admin"], organism_id=org["_id"])
         new_email = f"activation_{org['_id']}@test.com"
@@ -72,10 +72,8 @@ class TestLienDActivationSansMail:
             headers=_en_tetes(admin["email"]),
         )
 
-        assert response.status_code in (200, 201), response.text
-        created_id = response.json().get("id") or response.json().get("_id")
-        if created_id:
-            suivi_documents.suivre_document("utilisateurs", created_id)
+        assert response.status_code == 201, response.text
+        suivi_documents.suivre_document("utilisateurs", response.json().get("id") or response.json().get("_id"))
         assert "activation_path" not in response.json()
 
     def test_reinitialisation_renvoie_le_lien_d_activation_si_mail_desactive(

@@ -2,9 +2,6 @@
 Test d'intégration : une session clôturée (status « Terminé »)
 ne donne plus de droits sur les modèles, même avant sa date de fin prévue.
 
-Avant le correctif, resoudre_droits_modeles ne lisait que start_time et end_time : une session
-clôturée à 14 h pour une fin prévue à 18 h gardait ses modèles ouverts jusqu'à 18 h.
-
 Le résolveur est appelé directement sur la vraie base : les tests unitaires simulent find()
 et n'appliquent donc pas la requête.
 """

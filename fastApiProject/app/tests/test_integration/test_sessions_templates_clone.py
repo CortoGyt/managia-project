@@ -1,7 +1,6 @@
 """
-Tests d'intégration pour la fonctionnalité de clonage de SessionTemplate en Session.
-Teste le clonage de modèles en instances de Session réelles, avec cloisonnement
-par organisme et validation.
+Tests d'intégration du clonage d'un template de session en session (SessionTemplateService) :
+champs repris du template ou de la requête, visibilité par organisme, refus et rôle requis.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -23,495 +22,260 @@ from fastapi import HTTPException
 from pydantic_core import ValidationError
 
 
+def _utilisateur(roles, org_id, suivi_documents):
+    """Insère un compte dans l'organisme donné et renvoie son UserDisplay."""
+    donnees = {
+        "email": f"template.clone.{ObjectId()}@test.com",
+        "prenom": "Test",
+        "nom": "Clone",
+        "is_active": True,
+        "roles": roles,
+        "organism_id": org_id,
+        "matricule": f"TEST-{ObjectId()}",
+        "created_at": datetime.now(timezone.utc),
+    }
+    resultat = MongoAccess().users_db.insert_one(donnees)
+    suivi_documents.suivre_document("utilisateurs", resultat.inserted_id)
+    donnees["_id"] = str(resultat.inserted_id)
+    return UserDisplay(**donnees)
+
+
 @pytest.fixture
 def template_service():
-    """Initialise le service pour le test"""
     return SessionTemplateService()
 
 
 @pytest.fixture
-def group_service():
-    """Initialise le service de groupe pour le test"""
-    return GroupService()
+def org_id(db_organisme_factory):
+    return str(db_organisme_factory(org_code="TESTORG1")["_id"])
 
 
 @pytest.fixture
-def org_id(suivi_documents):
-    """Crée un ID d'organisme pour le test"""
-    mongo = MongoAccess()
-    org_data = {
-        "name": f"Test Org {ObjectId()}",
-        "slug": f"test-org-{ObjectId()}",
-        "type": "university",
-        "org_code": "TESTORG1",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.organismes_db.insert_one(org_data)
-    suivi_documents.suivre_document("organismes", result.inserted_id)
-    return str(result.inserted_id)
-
-
-@pytest.fixture
-def other_org_id(suivi_documents):
-    """Crée un ID d'organisme différent"""
-    mongo = MongoAccess()
-    org_data = {
-        "name": f"Other Org {ObjectId()}",
-        "slug": f"other-org-{ObjectId()}",
-        "type": "university",
-        "org_code": "TESTORG2",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.organismes_db.insert_one(org_data)
-    suivi_documents.suivre_document("organismes", result.inserted_id)
-    return str(result.inserted_id)
+def other_org_id(db_organisme_factory):
+    return str(db_organisme_factory(org_code="TESTORG2")["_id"])
 
 
 @pytest.fixture
 def utilisateur_superadmin(org_id, suivi_documents):
-    """Crée un utilisateur SuperAdmin en base"""
-    mongo = MongoAccess()
-    user_data = {
-        "email": f"superadmin_{ObjectId()}@test.com",
-        "prenom": "Super",
-        "nom": "Admin",
-        "is_active": True,
-        "roles": ["SuperAdmin"],
-        "organism_id": org_id,
-        "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.users_db.insert_one(user_data)
-    user_data["_id"] = str(result.inserted_id)
-    suivi_documents.suivre_document("utilisateurs", result.inserted_id)
-    return UserDisplay(**user_data)
+    return _utilisateur(["SuperAdmin"], org_id, suivi_documents)
 
 
 @pytest.fixture
 def utilisateur_admin(org_id, suivi_documents):
-    """Crée un utilisateur Admin dans l'organisme"""
-    mongo = MongoAccess()
-    user_data = {
-        "email": f"admin_{ObjectId()}@test.com",
-        "prenom": "Admin",
-        "nom": "User",
-        "is_active": True,
-        "roles": ["Admin"],
-        "organism_id": org_id,
-        "matricule": "TEST-XX-002",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.users_db.insert_one(user_data)
-    user_data["_id"] = str(result.inserted_id)
-    suivi_documents.suivre_document("utilisateurs", result.inserted_id)
-    return UserDisplay(**user_data)
+    return _utilisateur(["Admin"], org_id, suivi_documents)
 
 
 @pytest.fixture
 def utilisateur_formateur(org_id, suivi_documents):
-    """Crée un utilisateur Formateur"""
-    mongo = MongoAccess()
-    user_data = {
-        "email": f"formateur_{ObjectId()}@test.com",
-        "prenom": "Formateur",
-        "nom": "Test",
-        "is_active": True,
-        "roles": ["Formateur"],
-        "organism_id": org_id,
-        "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.users_db.insert_one(user_data)
-    user_data["_id"] = str(result.inserted_id)
-    suivi_documents.suivre_document("utilisateurs", result.inserted_id)
-    return UserDisplay(**user_data)
+    return _utilisateur(["Formateur"], org_id, suivi_documents)
 
 
 @pytest.fixture
 def formateur_other_org(other_org_id, suivi_documents):
-    """Crée un Formateur dans un organisme différent"""
-    mongo = MongoAccess()
-    user_data = {
-        "email": f"formateur_other_{ObjectId()}@test.com",
-        "prenom": "Formateur",
-        "nom": "Other",
-        "is_active": True,
-        "roles": ["Formateur"],
-        "organism_id": other_org_id,
-        "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.users_db.insert_one(user_data)
-    user_data["_id"] = str(result.inserted_id)
-    suivi_documents.suivre_document("utilisateurs", result.inserted_id)
-    return UserDisplay(**user_data)
+    return _utilisateur(["Formateur"], other_org_id, suivi_documents)
 
 
 @pytest.fixture
 def utilisateur_forme(org_id, suivi_documents):
-    """Crée un utilisateur Formé (élève) - ne devrait PAS avoir accès au clonage/à la création de session"""
-    mongo = MongoAccess()
-    user_data = {
-        "email": f"forme_{ObjectId()}@test.com",
-        "prenom": "Formé",
-        "nom": "Student",
-        "is_active": True,
-        "roles": ["Formé"],
-        "organism_id": org_id,
-        "matricule": f"TEST-{ObjectId()}",
-        "created_at": datetime.now(timezone.utc),
-    }
-    result = mongo.users_db.insert_one(user_data)
-    user_data["_id"] = str(result.inserted_id)
-    suivi_documents.suivre_document("utilisateurs", result.inserted_id)
-    return UserDisplay(**user_data)
+    return _utilisateur(["Formé"], org_id, suivi_documents)
 
 
 @pytest.fixture
 def template_avec_duree(template_service, org_id, utilisateur_superadmin, suivi_documents):
-    """Crée un modèle avec default_duration=60 minutes"""
-    template_data = SessionTemplateCreate(
-        name="60-minute Video Template",
-        description="Video content for 1 hour",
-        template_type=TemplateType.VIDEO_COURSE,
-        model_allocation=["mistral-small", "dall-e-3"],
-        default_duration=60,
-        organization_id=org_id,
+    """Template de l'organisme, d'une durée par défaut de 60 minutes."""
+    template = template_service.creer_template(
+        SessionTemplateCreate(
+            name="60-minute Video Template",
+            description="Video content for 1 hour",
+            template_type=TemplateType.VIDEO_COURSE,
+            model_allocation=["mistral-small", "dall-e-3"],
+            default_duration=60,
+            organization_id=org_id,
+        ),
+        utilisateur_superadmin,
     )
-    template = template_service.creer_template(template_data, utilisateur_superadmin)
     suivi_documents.suivre_document("session_templates", template.id)
     return template
 
 
 @pytest.fixture
 def template_global(template_service, utilisateur_superadmin, suivi_documents):
-    """Crée un modèle global (organization_id=None)"""
-    template_data = SessionTemplateCreate(
-        name="Global 30-minute Template",
-        description="Global template for all orgs",
-        template_type=TemplateType.TEXT_COURSE,
-        model_allocation=["mistral-small"],
-        default_duration=30,
-        organization_id=None,
+    """Template global (organization_id=None)."""
+    template = template_service.creer_template(
+        SessionTemplateCreate(
+            name="Global 30-minute Template",
+            description="Global template for all orgs",
+            template_type=TemplateType.TEXT_COURSE,
+            model_allocation=["mistral-small"],
+            default_duration=30,
+            organization_id=None,
+        ),
+        utilisateur_superadmin,
     )
-    template = template_service.creer_template(template_data, utilisateur_superadmin)
     suivi_documents.suivre_document("session_templates", template.id)
     return template
 
 
 @pytest.fixture
-def groupe_avec_formateur(group_service, org_id, utilisateur_formateur, utilisateur_admin, suivi_documents):
-    """Crée un groupe avec le formateur comme membre"""
-    group_data = GroupCreate(
-        name="Test Group for Clone",
-        description="Group for clone tests",
-        organism_id=org_id,
+def groupe_avec_formateur(org_id, utilisateur_formateur, utilisateur_admin, suivi_documents):
+    """Groupe de l'organisme dont le formateur est membre."""
+    group_service = GroupService()
+    groupe = group_service.creer_groupe(
+        GroupCreate(name="Test Group for Clone", description="Group for clone tests", organism_id=org_id)
     )
-    group = group_service.creer_groupe(group_data)
-    suivi_documents.suivre_document("groupe", group.id)
-    group_service.ajouter_membre(str(group.id), str(utilisateur_formateur.id), utilisateur_admin)
-    return group
+    suivi_documents.suivre_document("groupe", groupe.id)
+    group_service.ajouter_membre(str(groupe.id), str(utilisateur_formateur.id), utilisateur_admin)
+    return groupe
+
+
+def _requete(groupe, formateur, **champs):
+    return CloneSessionTemplateRequest(
+        group_id=str(groupe.id),
+        formateur_id=str(formateur.id),
+        start_time=champs.pop("start_time", datetime.now(timezone.utc) + timedelta(hours=1)),
+        **champs,
+    )
 
 
 class TestClonageDeTemplateEnSession:
-    """Teste le clonage de SessionTemplates en Sessions"""
 
     def test_clonage_reussi_reprend_les_champs_du_template_et_de_la_requete(
         self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur, suivi_documents
     ):
-        """Test de clonage réussi : crée une session avec les champs du modèle + les champs de la requête"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-        )
+        debut = datetime.now(timezone.utc) + timedelta(hours=1)
 
         result = template_service.cloner_template_dans_session(
-            str(template_avec_duree.id), clone_request, utilisateur_formateur
+            str(template_avec_duree.id),
+            _requete(groupe_avec_formateur, utilisateur_formateur, start_time=debut),
+            utilisateur_formateur,
         )
+        suivi_documents.suivre_document("sessions", result.id)
 
-        # Vérifie que le résultat est une véritable Session
-        assert result is not None
         assert isinstance(result, SessionDisplay)
-        assert result.id is not None
-
-        # Vérifie que les champs du modèle sont copiés vers la session
-        assert result.model_allocation == template_avec_duree.model_allocation
+        assert result.model_allocation == ["mistral-small", "dall-e-3"]
         assert result.source_template_id == str(template_avec_duree.id)
-
-        # Vérifie les champs de la requête dans la session
+        assert result.session_name == template_avec_duree.name
         assert result.group_id == str(groupe_avec_formateur.id)
         assert result.formateur_id == str(utilisateur_formateur.id)
-        assert result.start_time == start_time
-
-        # Vérifie que end_time est dérivé de default_duration (60 min)
-        expected_end_time = start_time + timedelta(minutes=60)
-        assert result.end_time == expected_end_time
-
-        # Vérifie que le nom de session est par défaut celui du modèle
-        assert result.session_name == template_avec_duree.name
-
-        # Suivi pour le nettoyage
-        suivi_documents.suivre_document("sessions", result.id)
+        assert result.start_time == debut
+        assert result.end_time == debut + timedelta(minutes=60)
 
     def test_heure_de_fin_explicite_prevaut_sur_la_duree_par_defaut(
         self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur, suivi_documents
     ):
-        """Test que le clonage avec un end_time explicite prévaut sur default_duration"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        explicit_end_time = start_time + timedelta(minutes=120)  # 2 heures, pas 60
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-            end_time=explicit_end_time,
-        )
+        debut = datetime.now(timezone.utc) + timedelta(hours=1)
+        fin = debut + timedelta(minutes=120)
 
         result = template_service.cloner_template_dans_session(
-            str(template_avec_duree.id), clone_request, utilisateur_formateur
+            str(template_avec_duree.id),
+            _requete(groupe_avec_formateur, utilisateur_formateur, start_time=debut, end_time=fin),
+            utilisateur_formateur,
         )
-
-        # Vérifie que le end_time explicite est utilisé, et non dérivé
-        assert result.end_time == explicit_end_time
-        assert result.end_time != (start_time + timedelta(minutes=60))
-
         suivi_documents.suivre_document("sessions", result.id)
 
-    def test_nom_personnalise_prevaut_sur_celui_du_template(
+        assert result.end_time == fin
+
+    def test_nom_et_description_personnalises_prevalent_sur_ceux_du_template(
         self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur, suivi_documents
     ):
-        """Test que le clonage avec un session_name personnalisé prévaut sur le nom du modèle"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        custom_name = "Custom Session Name"
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-            session_name=custom_name,
-        )
-
         result = template_service.cloner_template_dans_session(
-            str(template_avec_duree.id), clone_request, utilisateur_formateur
+            str(template_avec_duree.id),
+            _requete(
+                groupe_avec_formateur,
+                utilisateur_formateur,
+                session_name="Custom Session Name",
+                description="Custom description for this session",
+            ),
+            utilisateur_formateur,
         )
-
-        # Vérifie que le nom personnalisé est utilisé
-        assert result.session_name == custom_name
-        assert result.session_name != template_avec_duree.name
-
         suivi_documents.suivre_document("sessions", result.id)
 
-    def test_description_personnalisee_prevaut_sur_celle_du_template(
-        self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur, suivi_documents
-    ):
-        """Test que le clonage avec une description personnalisée prévaut sur celle du modèle"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        custom_desc = "Custom description for this session"
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-            description=custom_desc,
-        )
-
-        result = template_service.cloner_template_dans_session(
-            str(template_avec_duree.id), clone_request, utilisateur_formateur
-        )
-
-        # Vérifie que la description personnalisée est utilisée
-        assert result.description == custom_desc
-        assert result.description != template_avec_duree.description
-
-        suivi_documents.suivre_document("sessions", result.id)
+        assert result.session_name == "Custom Session Name"
+        assert result.description == "Custom description for this session"
 
     def test_clonage_refuse_si_le_template_est_introuvable(
         self, template_service, utilisateur_formateur, groupe_avec_formateur
     ):
-        """Test que le clonage échoue si le modèle est introuvable"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        fake_template_id = str(ObjectId())
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-        )
-
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(HTTPException) as erreur:
             template_service.cloner_template_dans_session(
-                fake_template_id, clone_request, utilisateur_formateur
+                str(ObjectId()), _requete(groupe_avec_formateur, utilisateur_formateur), utilisateur_formateur
             )
 
-        assert exc_info.value.status_code == 404
+        assert erreur.value.status_code == 404
 
     def test_clonage_refuse_si_le_template_n_est_pas_visible(
-        self, template_service, template_avec_duree, org_id, formateur_other_org, groupe_avec_formateur
+        self, template_service, template_avec_duree, formateur_other_org, groupe_avec_formateur
     ):
-        """Test que le clonage échoue si le modèle n'est pas visible (organisme différent, non global)"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(formateur_other_org.id),
-            start_time=start_time,
-        )
-
-        # formateur_other_org est dans un organisme différent, le modèle est dans l'organisme d'origine (pas global)
-        with pytest.raises(HTTPException) as exc_info:
+        """Template privé d'un autre organisme : il n'existe pas pour l'appelant."""
+        with pytest.raises(HTTPException) as erreur:
             template_service.cloner_template_dans_session(
-                str(template_avec_duree.id), clone_request, formateur_other_org
+                str(template_avec_duree.id),
+                _requete(groupe_avec_formateur, formateur_other_org),
+                formateur_other_org,
             )
 
-        assert exc_info.value.status_code == 404
+        assert erreur.value.status_code == 404
 
     def test_clonage_d_un_template_global_reussit_depuis_tout_organisme(
         self, template_service, template_global, utilisateur_formateur, groupe_avec_formateur, suivi_documents
     ):
-        """Test que le clonage réussit lors du clonage d'un modèle global depuis n'importe quel organisme"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-        )
-
         result = template_service.cloner_template_dans_session(
-            str(template_global.id), clone_request, utilisateur_formateur
+            str(template_global.id), _requete(groupe_avec_formateur, utilisateur_formateur), utilisateur_formateur
         )
-
-        # Vérifie que le modèle global a été cloné avec succès
-        assert result.source_template_id == str(template_global.id)
-        assert result.model_allocation == template_global.model_allocation
-
         suivi_documents.suivre_document("sessions", result.id)
 
-    def test_clonage_refuse_si_le_groupe_n_existe_pas(
-        self, template_service, template_avec_duree, utilisateur_formateur, suivi_documents
-    ):
-        """Test que le clonage échoue si group_id n'existe pas (délégué à creer_session)"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        fake_group_id = str(ObjectId())
+        assert result.source_template_id == str(template_global.id)
+        assert result.model_allocation == ["mistral-small"]
 
-        clone_request = CloneSessionTemplateRequest(
-            group_id=fake_group_id,
+    def test_clonage_refuse_si_le_groupe_n_existe_pas(
+        self, template_service, template_avec_duree, utilisateur_formateur
+    ):
+        requete = CloneSessionTemplateRequest(
+            group_id=str(ObjectId()),
             formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
+            start_time=datetime.now(timezone.utc) + timedelta(hours=1),
         )
 
-        with pytest.raises(HTTPException) as exc_info:
-            template_service.cloner_template_dans_session(
-                str(template_avec_duree.id), clone_request, utilisateur_formateur
-            )
+        with pytest.raises(HTTPException) as erreur:
+            template_service.cloner_template_dans_session(str(template_avec_duree.id), requete, utilisateur_formateur)
 
-        # Devrait lever un 404 depuis creer_session (groupe introuvable)
-        assert exc_info.value.status_code == 404
+        assert erreur.value.status_code == 404
 
     def test_clonage_refuse_si_le_formateur_n_existe_pas(
-        self, template_service, template_avec_duree, groupe_avec_formateur, utilisateur_admin, suivi_documents
+        self, template_service, template_avec_duree, groupe_avec_formateur, utilisateur_admin
     ):
-        """Test que le clonage échoue si formateur_id n'existe pas (délégué à creer_session)"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        fake_formateur_id = str(ObjectId())
-
-        clone_request = CloneSessionTemplateRequest(
+        requete = CloneSessionTemplateRequest(
             group_id=str(groupe_avec_formateur.id),
-            formateur_id=fake_formateur_id,
-            start_time=start_time,
+            formateur_id=str(ObjectId()),
+            start_time=datetime.now(timezone.utc) + timedelta(hours=1),
         )
 
-        with pytest.raises(HTTPException) as exc_info:
-            template_service.cloner_template_dans_session(
-                str(template_avec_duree.id), clone_request, utilisateur_admin
-            )
+        with pytest.raises(HTTPException) as erreur:
+            template_service.cloner_template_dans_session(str(template_avec_duree.id), requete, utilisateur_admin)
 
-        # Devrait lever un 404 depuis creer_session (utilisateur introuvable)
-        assert exc_info.value.status_code == 404
+        assert erreur.value.status_code == 404
 
     def test_clonage_refuse_si_la_fin_n_est_pas_apres_le_debut(
         self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur
     ):
-        """Test que le clonage échoue si end_time <= start_time (intercepté au niveau de la validation Pydantic)"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-        invalid_end_time = start_time - timedelta(minutes=10)  # Avant le début
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-            end_time=invalid_end_time,
-        )
+        debut = datetime.now(timezone.utc) + timedelta(hours=1)
 
         with pytest.raises(ValidationError):
             template_service.cloner_template_dans_session(
-                str(template_avec_duree.id), clone_request, utilisateur_formateur
+                str(template_avec_duree.id),
+                _requete(
+                    groupe_avec_formateur, utilisateur_formateur, start_time=debut, end_time=debut - timedelta(minutes=10)
+                ),
+                utilisateur_formateur,
             )
-
-    def test_identifiant_du_template_source_est_renseigne(
-        self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur, suivi_documents
-    ):
-        """Test que source_template_id est défini à la création et ne peut pas être None"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-        )
-
-        result = template_service.cloner_template_dans_session(
-            str(template_avec_duree.id), clone_request, utilisateur_formateur
-        )
-
-        # Vérifie que source_template_id est défini et correct
-        assert result.source_template_id is not None
-        assert result.source_template_id == str(template_avec_duree.id)
-
-        suivi_documents.suivre_document("sessions", result.id)
-
-    def test_session_clonee_reprend_l_allocation_de_modeles_du_template(
-        self, template_service, template_avec_duree, utilisateur_formateur, groupe_avec_formateur, suivi_documents
-    ):
-        """Test que la session clonée possède le model_allocation du modèle"""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-        )
-
-        result = template_service.cloner_template_dans_session(
-            str(template_avec_duree.id), clone_request, utilisateur_formateur
-        )
-
-        # Vérifie que model_allocation correspond à celui du modèle
-        assert result.model_allocation == template_avec_duree.model_allocation
-        assert "mistral-small" in result.model_allocation
-        assert "dall-e-3" in result.model_allocation
-
-        suivi_documents.suivre_document("sessions", result.id)
 
     def test_clonage_interdit_a_un_forme(
         self, template_service, template_avec_duree, utilisateur_forme, utilisateur_formateur, groupe_avec_formateur
     ):
-        """Test que le clonage est interdit pour un utilisateur Formé (aucun accès au clonage/à la création de session)."""
-        start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-
-        clone_request = CloneSessionTemplateRequest(
-            group_id=str(groupe_avec_formateur.id),
-            formateur_id=str(utilisateur_formateur.id),
-            start_time=start_time,
-        )
-
-        # utilisateur_forme est l'appelant : un Formé ne devrait jamais pouvoir cloner un modèle,
-        # même en assignant la session à un formateur valide
-        with pytest.raises(HTTPException) as exc_info:
+        """Même en assignant la session à un formateur valide, un Formé ne peut pas cloner."""
+        with pytest.raises(HTTPException) as erreur:
             template_service.cloner_template_dans_session(
-                str(template_avec_duree.id), clone_request, utilisateur_forme
+                str(template_avec_duree.id), _requete(groupe_avec_formateur, utilisateur_formateur), utilisateur_forme
             )
 
-        assert exc_info.value.status_code == 403
+        assert erreur.value.status_code == 403

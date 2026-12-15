@@ -1,7 +1,7 @@
 """
-Tests d'intégration des limites corrigées le 07/12/2026 : /users/register passe par les contrôles de la création
-gérée, promotion en Admin sans organisme existant refusée avant tout changement, lecture d'un compte par un Admin
-sans organisme, templates comptés à la suppression d'un organisme.
+Tests d'intégration de cas limites sur les comptes et les organismes : /users/register passe par les
+contrôles de la création gérée, promotion en Admin sans organisme existant refusée avant tout changement,
+lecture d'un compte par un Admin sans organisme, templates comptés à la suppression d'un organisme.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -30,7 +30,7 @@ class TestInscriptionParLeSuperAdmin:
         )
         suivre_utilisateurs_par_email(mongo_access, suivi_documents, [email])
 
-        assert reponse.status_code in (200, 201), reponse.text
+        assert reponse.status_code == 200, reponse.text
         compte = mongo_access.utilisateurs_collection.find_one({"email": email})
         organisme = mongo_access.organismes_collection.find_one({"_id": org["_id"]})
         assert str(compte["_id"]) in organisme.get("admin_ids", [])

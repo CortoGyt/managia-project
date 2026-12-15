@@ -1,9 +1,6 @@
 """
-Test d'intégration : un jeton dont le compte n'existe plus
-répond 401, pour que le front redirige vers /sign-in.
-
-Avant le correctif, obtenir_utilisateur_par_email levait ResourceNotFoundException : la réponse était un 404
-« User not found », que le front traite comme une erreur ordinaire (aucune redirection).
+Test d'intégration : un jeton dont le compte n'existe plus répond 401 (et non 404),
+pour que le front redirige vers /sign-in.
 Deux cas : compte supprimé, et e-mail modifié depuis la connexion (le jeton porte l'ancien e-mail).
 """
 

@@ -1,17 +1,9 @@
 """
 Test d'intégration : `can_manage` sur /users/management/accessible.
 
-AVANT CE FIX : un Formateur animant une session liée à un groupe dont il n'est pas
-membre direct voyait les élèves de ce groupe dans /users/management/accessible
-(règle large de filtre_groupes_du_formateur : membre OU session), mais toute action
-d'écriture sur ces élèves (modifier, désactiver, supprimer, réinitialiser le mot de
-passe) échouait en 403 via _verifier_permission_gestion/_partage_un_groupe_avec (règle
-stricte : membre direct des deux côtés). Le front n'avait aucun moyen de distinguer
-les deux cas et affichait des boutons qui échouaient systématiquement.
-
-Ce test vérifie que le champ `can_manage` de la réponse enrichie reflète bien, par
-utilisateur, s'il est réellement gérable (pas seulement visible) par le Formateur
-courant, pour que le front puisse masquer les actions refusées.
+Un Formateur voit aussi les élèves des groupes dont il anime une session, mais ne peut
+les gérer que s'il est membre direct du groupe : `can_manage` le dit, par utilisateur,
+pour que le front masque les actions qui seraient refusées.
 """
 
 from datetime import timedelta
@@ -44,7 +36,9 @@ class TestIndicateurPeutGererDuFormateur:
         response = client.get("/users/management/accessible", headers=headers)
         assert response.status_code == 200, response.text
 
-        entries = {u["email"]: u for u in response.json()}
+        entries = {}
+        for u in response.json():
+            entries[u["email"]] = u
         assert formé["email"] in entries, "l'élève doit rester visible (règle large)"
         assert entries[formé["email"]]["can_manage"] is False, (
             "can_manage doit être faux : le formateur n'est pas membre direct du groupe"
@@ -73,5 +67,7 @@ class TestIndicateurPeutGererDuFormateur:
         response = client.get("/users/management/accessible", headers=headers)
         assert response.status_code == 200, response.text
 
-        entries = {u["email"]: u for u in response.json()}
+        entries = {}
+        for u in response.json():
+            entries[u["email"]] = u
         assert entries[formé["email"]]["can_manage"] is True

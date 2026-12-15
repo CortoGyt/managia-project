@@ -26,7 +26,6 @@ def test_le_superadmin_cree_au_demarrage_peut_se_connecter(client, mongo_access,
     assert compte["prenom"] == settings.SUPERADMIN_PRENOM
     assert compte["nom"] == settings.SUPERADMIN_NOM
 
-    # Avant le correctif, la connexion plantait en 500 (prenom, nom et matricule manquants)
     reponse = client.post("/auth/token", data={"username": EMAIL, "password": MOT_DE_PASSE})
     assert reponse.status_code == 200, reponse.text
 
@@ -44,7 +43,6 @@ def test_un_mot_de_passe_hors_regle_ne_cree_aucun_compte(mongo_access, monkeypat
 
     mongo_access.creer_superadmin()
 
-    # Avant le correctif, le compte était créé avec un mot de passe que la connexion refusait
     assert mongo_access.utilisateurs_collection.find_one({"email": EMAIL}) is None
     assert len(erreurs) == 1
     assert "SUPERADMIN_PASSWORD refusé" in erreurs[0]

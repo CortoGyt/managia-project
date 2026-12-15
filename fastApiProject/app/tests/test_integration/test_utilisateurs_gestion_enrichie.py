@@ -1,75 +1,24 @@
 """
-Test de l'endpoint enrichi de gestion des utilisateurs avec les détails d'organisme et de groupe.
+Test de GET /users/management/accessible : chaque utilisateur est enrichi du nom de son organisme
+et des noms de ses groupes.
 """
 
-import json
+from app.tests.conftest import ID_ORG_TEST
 
 
-def test_l_endpoint_enrichi_renvoie_les_champs_organisme_et_groupe(
-    client_authentifie, mongo_access, suivi_documents
+def test_la_liste_donne_le_nom_de_l_organisme_et_des_groupes(
+    client_authentifie, fabrique_utilisateur_en_base, fabrique_groupe_en_base
 ):
-    """
-    Vérifie que /management/accessible renvoie tous les utilisateurs avec :
-    - organism_name : le nom de l'organisme depuis la collection organismes
-    - group_names : la liste des noms de groupe depuis la collection group_db
+    forme = fabrique_utilisateur_en_base(roles=["Formé"], organism_id=ID_ORG_TEST)
+    fabrique_groupe_en_base(name="Groupe enrichi", organism_id=str(ID_ORG_TEST), membres=[str(forme["_id"])])
 
-    Ce test vérifie que la structure de la réponse correspond au modèle enrichi.
-    """
-    # Appel de l'endpoint enrichi - devrait renvoyer les utilisateurs de test existants
     response = client_authentifie.get("/users/management/accessible")
 
-    assert response.status_code == 200, f"Attendu 200, obtenu {response.status_code} : {response.text}"
-
-    resp_json = response.json()
-    print("\n=== RÉPONSE ENRICHIE DE GESTION DES UTILISATEURS ===")
-    print(json.dumps(resp_json, indent=2, default=str))
-
-    # Devrait renvoyer une liste
-    assert isinstance(resp_json, list), "La réponse devrait être une liste d'utilisateurs"
-    assert len(resp_json) > 0, "Devrait renvoyer des utilisateurs accessibles"
-
-    # Vérifie que tous les utilisateurs ont les champs enrichis
-    for user in resp_json:
-        assert "email" in user, "Devrait avoir le champ email"
-        assert "roles" in user, "Devrait avoir le champ roles"
-        assert "organism_name" in user, "Devrait avoir le champ organism_name"
-        assert "group_names" in user, "Devrait avoir le champ group_names"
-        assert isinstance(user["group_names"], list), "group_names devrait être une liste"
-
-    print("\n[OK] Tous les utilisateurs ont les champs enrichis :")
-    print("   - organism_name : présent chez tous les utilisateurs")
-    print("   - group_names : présent chez tous les utilisateurs (en liste)")
-
-    # Journalise les détails du premier utilisateur
-    if resp_json:
-        first_user = resp_json[0]
-        print("\nDétails du premier utilisateur :")
-        print(f"   Email : {first_user['email']}")
-        print(f"   Rôles : {first_user['roles']}")
-        print(f"   Organisme : {first_user['organism_name']}")
-        print(f"   Groupes : {first_user['group_names']}")
-
-
-def test_l_endpoint_enrichi_gere_un_nom_d_organisme_nul(
-    client_authentifie, mongo_access, suivi_documents
-):
-    """
-    Vérifie que les utilisateurs avec un organism_id nul ou un ID d'organisme
-    inexistant affichent correctement organism_name à None.
-    """
-    response = client_authentifie.get("/users/management/accessible")
-
-    assert response.status_code == 200
-    resp_json = response.json()
-
-    # Vérifie que toutes les réponses ont les champs enrichis (même si None/vides)
-    for user in resp_json:
-        # organism_name peut être None ou une chaîne
-        assert "organism_name" in user, "Devrait avoir le champ organism_name"
-        assert (user["organism_name"] is None or isinstance(user["organism_name"], str)), \
-            "organism_name devrait être None ou une chaîne"
-
-        # group_names devrait toujours être une liste
-        assert isinstance(user.get("group_names", []), list), "group_names devrait être une liste ou absent"
-
-    print("[SUCCÈS] Les noms d'organisme nuls sont correctement gérés")
+    assert response.status_code == 200, response.text
+    entree = None
+    for utilisateur in response.json():
+        if utilisateur["email"] == forme["email"]:
+            entree = utilisateur
+    assert entree is not None, response.json()
+    assert entree["organism_name"] == "Test Organization"
+    assert entree["group_names"] == ["Groupe enrichi"]

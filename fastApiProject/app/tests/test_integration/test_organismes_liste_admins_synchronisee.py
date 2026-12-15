@@ -48,7 +48,7 @@ class TestListeDesAdminsSynchronisee:
         )
 
         assert reponse.status_code == 200, reponse.text
-        assert str(formateur["_id"]) in _liste_des_admins(mongo_access, org["_id"])
+        assert _liste_des_admins(mongo_access, org["_id"]) == [str(formateur["_id"])]
 
     def test_retrograder_un_admin_le_retire_de_la_liste_sans_effacer_son_organisme(
         self, client, mongo_access, db_organisme_factory, fabrique_utilisateur_en_base, headers_superadmin

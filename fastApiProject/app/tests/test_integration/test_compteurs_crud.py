@@ -32,9 +32,6 @@ def _sauter_si_transactions_indisponibles():
 @pytest.mark.integration
 class TestCrudDesCompteurs:
 
-    def test_premiere_valeur_est_un(self, counter_crud, cle_test):
-        assert counter_crud.obtenir_valeur_suivante(cle_test) == 1
-
     def test_valeurs_consecutives_sans_trou(self, counter_crud, cle_test):
         valeurs = []
         for _ in range(5):
@@ -60,20 +57,32 @@ class TestCrudDesCompteurs:
         assert counter_crud.obtenir_valeur(cle_test) == 1
         assert counter_crud.obtenir_valeur_suivante(cle_test) == 2
 
-    def test_align_ne_diminue_jamais(self, counter_crud, cle_test):
+    def test_alignement_ne_diminue_jamais(self, counter_crud, cle_test):
         for _ in range(3):
             counter_crud.obtenir_valeur_suivante(cle_test)
         assert counter_crud.aligner_sur_minimum(cle_test, 2) == 3
         assert counter_crud.aligner_sur_minimum(cle_test, 10) == 10
         assert counter_crud.obtenir_valeur_suivante(cle_test) == 11
 
-    def test_align_sur_compteur_inexistant(self, counter_crud, cle_test):
+    def test_alignement_sur_compteur_inexistant(self, counter_crud, cle_test):
         assert counter_crud.aligner_sur_minimum(cle_test, 5) == 5
         assert counter_crud.obtenir_valeur_suivante(cle_test) == 6
 
-    def test_align_refuse_valeur_negative(self, counter_crud, cle_test):
+    def test_alignement_refuse_valeur_negative(self, counter_crud, cle_test):
         with pytest.raises(ValueError):
             counter_crud.aligner_sur_minimum(cle_test, -1)
+
+    def test_assurer_existence_cree_le_compteur_a_zero(self, counter_crud, cle_test):
+        assert counter_crud.db.find_one({"_id": cle_test}) is None
+        counter_crud.assurer_existence(cle_test)
+        assert counter_crud.db.find_one({"_id": cle_test})["seq"] == 0
+        assert counter_crud.obtenir_valeur_suivante(cle_test) == 1
+
+    def test_assurer_existence_ne_remet_jamais_un_compteur_a_zero(self, counter_crud, cle_test):
+        counter_crud.obtenir_valeur_suivante(cle_test)
+        counter_crud.obtenir_valeur_suivante(cle_test)
+        counter_crud.assurer_existence(cle_test)
+        assert counter_crud.obtenir_valeur(cle_test) == 2
 
     def test_concurrence_sans_doublon_ni_trou(self, counter_crud, cle_test):
         """30 appels simultanés sur un compteur qui n'existe pas encore :

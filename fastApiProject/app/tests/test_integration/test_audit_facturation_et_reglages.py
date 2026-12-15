@@ -101,9 +101,8 @@ class TestAuditDesFactures:
         # Ni montant ni contenu de ligne dans la trace
         assert "1999" not in ligne
         assert "Formation audit" not in ligne
-        # L'ancienne ligne libre du service n'existe plus
+        # Une seule trace par création
         assert journal_audit.text.count("[AUDIT] FACTURE_CREATE") == 1
-        assert "Brouillon de facture créé" not in journal_audit.text
 
     def test_la_modification_d_un_brouillon_est_tracee(
         self, client, entetes_superadmin, org_id_str, organisme_client, suivi_documents, journal_audit
@@ -176,7 +175,7 @@ class TestAuditDesFactures:
         inconnue = str(ObjectId())
 
         reponse = client.post(f"/factures/{inconnue}/emettre", headers=entetes_superadmin)
-        assert reponse.status_code >= 400, reponse.text
+        assert reponse.status_code == 404, reponse.text
 
         ligne = _ligne(journal_audit, "FACTURE_ISSUE", inconnue)
         assert "Résultat : FAILURE" in ligne
@@ -231,7 +230,7 @@ class TestAuditDesReglages:
         inconnu = str(ObjectId())
 
         reponse = client.put("/reglages/facturation", json={"emetteur_id": inconnu}, headers=entetes_superadmin)
-        assert reponse.status_code >= 400, reponse.text
+        assert reponse.status_code == 400, reponse.text
 
         ligne = _ligne(journal_audit, "SETTINGS_BILLING_UPDATE")
         assert "Résultat : FAILURE" in ligne

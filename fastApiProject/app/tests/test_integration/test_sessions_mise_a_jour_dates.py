@@ -2,8 +2,7 @@
 Test d'intégration : la mise à jour d'une session refuse une fin qui n'est
 pas strictement après le début, que les deux dates soient envoyées ou une seule.
 
-Avant le correctif, SessionUpdate ne contrôlait rien et mettre_a_jour_session n'utilisait pas la date restée en base :
-la réponse SessionDisplay échouait en 500 après l'écriture. Désormais : 400 avant toute écriture.
+Une date incohérente est refusée en 400 avant toute écriture.
 
 La session est insérée directement en base (début 10 h, fin 12 h UTC) ; la mise à jour passe par la vraie route.
 """
@@ -104,13 +103,6 @@ class TestDatesAcceptees:
         debut, fin = _dates_en_base(mongo_access, session)
         assert debut == datetime(2026, 6, 2, 8, 0, tzinfo=timezone.utc)
         assert fin == datetime(2026, 6, 2, 9, 0, tzinfo=timezone.utc)
-
-    def test_la_description_seule_n_est_pas_controlee(self, client, tokens_de_connexion, fabrique_session_en_base):
-        session = _creer_session(fabrique_session_en_base)
-
-        reponse = _modifier(client, tokens_de_connexion, session, {"description": "Nouvelle description"})
-
-        assert reponse.status_code == 200, reponse.text
 
     def test_une_session_sans_fin_en_base_accepte_une_nouvelle_date_de_debut(
         self, client, tokens_de_connexion, fabrique_session_en_base, mongo_access

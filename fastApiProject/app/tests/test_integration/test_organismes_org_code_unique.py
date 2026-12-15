@@ -2,10 +2,6 @@
 Tests d'intégration : un org_code déjà pris par un autre organisme est refusé
 en 409, à la création comme à la modification, avec ou sans l'index unique_org_code.
 
-Avant le correctif :
-- la modification vers un code pris répondait 500 « Erreur de base de données » (DuplicateKeyError attrapée
-  comme une erreur MongoDB quelconque) ;
-- sans l'index, la création et la modification laissaient passer le doublon.
 Les organismes sont insérés directement en base : le test ne dépend pas de la création des préférences.
 """
 

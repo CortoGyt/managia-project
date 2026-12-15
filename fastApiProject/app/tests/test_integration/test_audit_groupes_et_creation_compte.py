@@ -1,13 +1,12 @@
 """
-Journal d'audit : les groupes, la création d'un compte par /users/inscrire_utilisateur et la route de suppression
-en double qui n'existe plus (nécessite la base de test).
+Journal d'audit : les groupes et la création d'un compte par /users/register (nécessite la base de test).
 
 Le logger de l'application ne propage pas vers la racine : la fixture branche la capture de pytest
 directement sur les loggers des deux modules.
 """
 
 import logging
-from datetime import datetime
+import uuid
 
 import pytest
 from app.tests.conftest import suivre_utilisateurs_par_email
@@ -94,7 +93,7 @@ class TestAuditCreationDeCompte:
         self, client, tokens_de_connexion, mongo_access, suivi_documents, journal_audit
     ):
         entetes = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-        adresse = f"superadmin_audit_{int(datetime.now().timestamp())}@example.com"
+        adresse = f"superadmin_audit_{uuid.uuid4().hex[:12]}@example.com"
 
         reponse = client.post(
             "/users/register",
@@ -102,21 +101,13 @@ class TestAuditCreationDeCompte:
                 "email": adresse,
                 "nom": "Test",
                 "prenom": "Audit",
-                "hashed_password": "SecurePassword123!",  # pragma: allowlist secret
                 "roles": ["SuperAdmin"],
             },
             headers=entetes,
         )
-        assert reponse.status_code in [200, 201], reponse.text
+        assert reponse.status_code == 200, reponse.text
         suivre_utilisateurs_par_email(mongo_access, suivi_documents, [adresse])
 
         assert "[AUDIT] USER_CREATE" in journal_audit.text
         assert f"Cible : {adresse}" in journal_audit.text
         assert "roles=SuperAdmin" in journal_audit.text
-
-    def test_la_route_de_suppression_en_double_n_existe_plus(self, client, tokens_de_connexion, objectid_valide_mais_absent):
-        entetes = {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-
-        reponse = client.delete(f"/users/delete/{objectid_valide_mais_absent}", headers=entetes)
-
-        assert reponse.status_code in (404, 405), reponse.text

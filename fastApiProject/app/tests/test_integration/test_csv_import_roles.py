@@ -1,9 +1,6 @@
 """
-Test d'intégration : l'aperçu de l'import CSV (POST /users/import/process)
-est réservé à SuperAdmin et Admin, comme la confirmation.
-
-Avant le correctif, tout utilisateur connecté pouvait téléverser un CSV et lire le rapport
-formateurs_validation, donc savoir quels e-mails de formateurs existent dans son organisme.
+Test d'intégration : l'aperçu de l'import CSV (POST /users/import/process) est refusé
+aux Formés et aux Formateurs, comme la confirmation.
 """
 
 from io import BytesIO
@@ -37,11 +34,3 @@ class TestApercuImportCsvRoles:
 
         reponse = _apercu(client)
         assert reponse.status_code == 403, reponse.text
-
-    def test_un_admin_obtient_l_apercu(self, client_authentifie):
-        reponse = _apercu(client_authentifie)
-        assert reponse.status_code == 200, reponse.text
-
-    def test_sans_connexion_repond_401(self, client):
-        reponse = _apercu(client)
-        assert reponse.status_code == 401, reponse.text

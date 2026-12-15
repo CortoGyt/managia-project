@@ -3,10 +3,6 @@ Tests d'intégration pour /auth/finalize-signup couvrant les DEUX usages du lien
 '/sign-up?session_token=...' :
 - première activation d'un compte encore PENDING (créé par invitation/import CSV)
 - réinitialisation du mot de passe d'un compte déjà configuré
-
-Avant le fix, le second cas renvoyait toujours une 400 "Ce compte a déjà été
-configuré" et ne modifiait jamais le mot de passe en base : aucune
-réinitialisation de mot de passe ne fonctionnait pour un compte actif.
 """
 
 from datetime import timedelta
@@ -16,7 +12,7 @@ from app.core.security import verifier_mot_de_passe
 
 
 class TestActivationEtReinitialisationParFinalisation:
-    def test_la_finalisation_active_un_compte_en_attente(self, client, fabrique_utilisateur_en_base):
+    def test_la_finalisation_active_un_compte_en_attente(self, client, fabrique_utilisateur_en_base, mongo_access):
         """Un compte encore PENDING doit être activé (is_configured/is_active=True) par finalize-signup."""
         user = fabrique_utilisateur_en_base(
             hashed_password="PENDING",  # pragma: allowlist secret
@@ -36,16 +32,18 @@ class TestActivationEtReinitialisationParFinalisation:
 
         assert response.status_code == 200, response.text
         assert response.json()["message"] == "Compte configuré avec succès."
+        compte = mongo_access.utilisateurs_collection.find_one({"email": user["email"]})
+        assert compte["is_active"] is True
+        assert compte["is_configured"] is True
+        assert verifier_mot_de_passe("NewStrongPass123", compte["hashed_password"])  # pragma: allowlist secret
 
     def test_la_finalisation_reinitialise_le_mot_de_passe_d_un_compte_deja_actif(self, client, fabrique_utilisateur_en_base):
         """
-        Régression : un compte déjà configuré doit pouvoir changer son mot de passe
+        Un compte déjà configuré doit pouvoir changer son mot de passe
         via le même lien (ex: envoyé par 'Envoyer une réinitialisation de mot de passe'),
         sans se faire bloquer par l'erreur 'Ce compte a déjà été configuré'.
         """
         user = fabrique_utilisateur_en_base(password="OldPassword123")  # pragma: allowlist secret
-        assert user["is_active"] is True
-        assert user["is_configured"] is True
 
         token = creer_token_session(
             email=user["email"],
@@ -61,7 +59,7 @@ class TestActivationEtReinitialisationParFinalisation:
         assert response.status_code == 200, response.text
         assert response.json()["message"] == "Mot de passe mis à jour avec succès."
 
-        # Le login avec l'ANCIEN mot de passe doit désormais échouer...
+        # Le login avec l'ANCIEN mot de passe doit échouer...
         old_login = client.post(
             "/auth/token",
             data={"username": user["email"], "password": "OldPassword123"},  # pragma: allowlist secret

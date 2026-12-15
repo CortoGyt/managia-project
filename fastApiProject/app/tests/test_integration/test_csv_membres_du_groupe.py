@@ -122,10 +122,9 @@ class TestMembresDuGroupeImporte:
         messages = []
         for erreur in resultat["errors"]:
             messages.append(erreur["error_message"])
-        assert "Le formé appartient à un autre organisme" in messages
+        assert messages == ["Le formé appartient à un autre organisme"]
 
         groupe = _groupe(mongo_access, suivi_documents, "MBR-AUTRE-ORG", org_formateur)
-        assert str(autre_id) not in groupe["membres"]
         assert sorted(groupe["membres"]) == sorted([str(formateur_id), str(nouveau["_id"])])
 
         # Le compte de l'autre organisme n'est pas modifié

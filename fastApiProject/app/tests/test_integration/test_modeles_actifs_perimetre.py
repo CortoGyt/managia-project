@@ -1,20 +1,9 @@
 """
-Test d'intégration : scoping par organisme de /models/active et /models/active/{type}.
+Test d'intégration : périmètre de /models/active et /models/active/{type}.
 
-AVANT CE FIX : ces deux routes exigeaient
-seulement une authentification (obtenir_utilisateur_courant) et renvoyaient TOUS les modèles
-actifs de la plateforme, tous organismes confondus, à n'importe quel rôle. Un Formé ou
-un Formateur pouvait ainsi lire le catalogue complet de modèles (y compris ceux non
-alloués à son organisme), hors du périmètre que /sessions/available-models leur impose
-normalement.
-
-Correctif : pour un rôle autre que SuperAdmin/Admin, les deux routes filtrent
-maintenant le résultat sur les model_id listés dans les préférences de l'organisme de
-l'appelant (app.crud.preferences_crud.obtenir_modeles_autorises_organisme_sync), au lieu de
-renvoyer le catalogue complet ou de refuser l'accès (refuser aurait cassé
-reactapp/src/hooks/fetchModelHistory.tsx, appelé par tous les rôles). Admin/SuperAdmin
-continuent de voir le catalogue complet (nécessaire pour l'allocation de modèles aux
-organismes/sessions).
+Un Formé ou un Formateur ne voit que les modèles autorisés dans les préférences de son organisme.
+Admin et SuperAdmin voient le catalogue complet, nécessaire pour allouer les modèles aux
+organismes et aux sessions.
 """
 
 from datetime import timedelta
@@ -33,6 +22,13 @@ def _en_tetes(email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _model_ids(reponse):
+    ids = set()
+    for modele in reponse.json():
+        ids.add(modele["model_id"])
+    return ids
+
+
 class TestPerimetreDesModelesActifs:
     def test_formateur_ne_voit_que_les_modeles_autorises_pour_son_organisme(
         self, client, fabrique_utilisateur_en_base, db_organisme_factory
@@ -45,14 +41,14 @@ class TestPerimetreDesModelesActifs:
 
             response = client.get("/models/active", headers=headers)
             assert response.status_code == 200, response.text
-            model_ids = {m["model_id"] for m in response.json()}
+            model_ids = _model_ids(response)
             assert model_ids == {MODELE_TEXTE_AUTORISE}, (
                 "le Formateur ne doit voir que les modèles autorisés pour son organisme"
             )
 
             response_type = client.get("/models/active/text", headers=headers)
             assert response_type.status_code == 200, response_type.text
-            model_ids_type = {m["model_id"] for m in response_type.json()}
+            model_ids_type = _model_ids(response_type)
             assert model_ids_type == {MODELE_TEXTE_AUTORISE}
 
             response_image = client.get("/models/active/image", headers=headers)
@@ -74,7 +70,7 @@ class TestPerimetreDesModelesActifs:
 
             response = client.get("/models/active", headers=headers)
             assert response.status_code == 200, response.text
-            model_ids = {m["model_id"] for m in response.json()}
+            model_ids = _model_ids(response)
             assert MODELE_TEXTE_NON_AUTORISE in model_ids, (
                 "un SuperAdmin doit voir le catalogue complet, pas seulement les modèles "
                 "autorisés pour son propre organisme"

@@ -3,10 +3,7 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from app.core.security import hacher_mot_de_passe
-from app.crud.users_crud import UserCRUD
 from app.models.organismes_model import OrganismeCreate
-from app.models.users_model import UserCreate
 from app.services.organisme_service import organisme_service
 from app.services.preferences_service import preferences_service
 from fastapi import HTTPException
@@ -19,22 +16,9 @@ class TestAnnulationCreationOrganisme:
     """Vérifie qu'un échec après la création de l'organisme ne laisse rien derrière lui."""
 
     @pytest.fixture
-    def admin_existant(self, suivi_documents):
+    def admin_existant(self, fabrique_utilisateur_en_base):
         """Crée un administrateur existant à lier au nouvel organisme."""
-        cree = UserCRUD().creer_utilisateur(
-            UserCreate(
-                email="test.annulation.creation@test.com",
-                password="TestTest123",  # pragma: allowlist secret
-                roles=["Admin"],
-                hashed_password=hacher_mot_de_passe("TestTest123"),  # pragma: allowlist secret
-                is_active=True,
-                nom="Test",
-                prenom="Annulation",
-            )
-        )
-        admin_id = str(cree["_id"])
-        suivi_documents.suivre_document("utilisateurs", admin_id)
-        return admin_id
+        return str(fabrique_utilisateur_en_base(roles=["Admin"])["_id"])
 
     @pytest.mark.asyncio
     async def test_echec_de_l_affectation_annule_l_organisme_et_ses_preferences(

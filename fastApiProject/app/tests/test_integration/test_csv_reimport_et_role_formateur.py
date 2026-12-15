@@ -121,7 +121,10 @@ class TestRoleDuFormateur:
         assert apercu["success"] is False
         assert apercu["preview"] == []
         refuses = apercu["formateurs_validation"]["missing_formateurs"]
-        assert [(r["formateur_email"], r["reason"]) for r in refuses] == [(faux_formateur, "not_formateur")]
+        refus = []
+        for r in refuses:
+            refus.append((r["formateur_email"], r["reason"]))
+        assert refus == [(faux_formateur, "not_formateur")]
 
     def test_la_confirmation_refuse_un_compte_qui_n_est_pas_formateur(
         self, mongo_access, suivi_documents
@@ -139,7 +142,10 @@ class TestRoleDuFormateur:
         resultat = CsvService().confirmer_import(lignes)
 
         assert resultat.success is False
-        assert [e.error_message for e in resultat.errors] == ["Ce compte n'a pas le rôle Formateur"]
+        messages = []
+        for e in resultat.errors:
+            messages.append(e.error_message)
+        assert messages == ["Ce compte n'a pas le rôle Formateur"]
         assert mongo_access.group_db.find_one({"name": "ROLE-CONFIRM"}) is None
         assert mongo_access.utilisateurs_collection.find_one({"email": eleve_email}) is None
 
@@ -181,4 +187,7 @@ class TestFormeDejaCree:
         )
 
         assert identifiant is None
-        assert [e.error_message for e in summary["errors"]] == ["Le formé appartient à un autre organisme"]
+        messages = []
+        for e in summary["errors"]:
+            messages.append(e.error_message)
+        assert messages == ["Le formé appartient à un autre organisme"]

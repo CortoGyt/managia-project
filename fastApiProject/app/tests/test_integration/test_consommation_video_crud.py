@@ -54,13 +54,11 @@ def ajouter(crud, suivi_documents):
 
 class TestFinaliser:
 
-
     def test_le_reglement_ne_s_applique_qu_une_fois(self, crud, ajouter):
         ligne = ajouter(reservation(identifiant()))
         assert crud.finaliser(ligne["request_id"], 420_000, StatutCout.FOURNI) is True
         assert crud.finaliser(ligne["request_id"], 999_000, StatutCout.FOURNI) is False
         assert crud.obtenir_par_request_id(ligne["request_id"])["cost_usd_micros"] == 420_000
-
 
     def test_ligne_inconnue_renvoie_false(self, crud):
         assert crud.finaliser("video:inexistante", 1, StatutCout.FOURNI) is False
@@ -114,7 +112,9 @@ class TestReservationsOuvertes:
         crud.finaliser(reglee["request_id"], 1, StatutCout.FOURNI)
 
         limite = datetime(2026, 10, 10, tzinfo=timezone.utc)
-        trouvees = {ligne["request_id"] for ligne in crud.reservations_ouvertes_avant(limite)}
+        trouvees = set()
+        for ligne in crud.reservations_ouvertes_avant(limite):
+            trouvees.add(ligne["request_id"])
 
         assert vieille["request_id"] in trouvees
         assert recente["request_id"] not in trouvees
@@ -124,6 +124,8 @@ class TestReservationsOuvertes:
         a = ajouter(reservation(identifiant(), created_at=datetime(2026, 9, 3, tzinfo=timezone.utc)))
         b = ajouter(reservation(identifiant(), created_at=datetime(2026, 9, 1, tzinfo=timezone.utc)))
         limite = datetime(2026, 9, 10, tzinfo=timezone.utc)
-        ordre = [ligne["request_id"] for ligne in crud.reservations_ouvertes_avant(limite)
-                 if ligne["request_id"] in (a["request_id"], b["request_id"])]
+        ordre = []
+        for ligne in crud.reservations_ouvertes_avant(limite):
+            if ligne["request_id"] in (a["request_id"], b["request_id"]):
+                ordre.append(ligne["request_id"])
         assert ordre == [b["request_id"], a["request_id"]]

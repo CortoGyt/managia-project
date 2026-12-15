@@ -29,16 +29,6 @@ def journal_audit(caplog):
 
 
 @pytest.fixture
-def entetes_admin(tokens_de_connexion):
-    return {"Authorization": f"Bearer {tokens_de_connexion['admin']}"}
-
-
-@pytest.fixture
-def entetes_superadmin(tokens_de_connexion):
-    return {"Authorization": f"Bearer {tokens_de_connexion['superadmin']}"}
-
-
-@pytest.fixture
 def formateur_id(preparer_utilisateurs_de_test):
     return str(preparer_utilisateurs_de_test["formateur"]["_id"])
 
@@ -71,8 +61,7 @@ def _creer_session(client, entetes, formateur_id, suivi_documents, nom):
         headers=entetes,
     )
     assert reponse.status_code == 201, reponse.text
-    session = reponse.json()
-    session_id = session.get("id") or session.get("_id")
+    session_id = reponse.json()["_id"]
     suivi_documents.suivre_document("sessions", session_id)
     return session_id
 
@@ -105,7 +94,7 @@ class TestAuditDesSessions:
         assert reponse.status_code == 200, reponse.text
         ligne = _ligne(journal_audit, "SESSION_UPDATE", session_id)
         assert "end_time=2030-01-20T12:00:00+00:00" in ligne
-        assert "description" in ligne
+        assert "fields_changed=description,end_time" in ligne
         assert "Nouvelle description confidentielle" not in ligne
 
     def test_la_suppression_d_une_session_trace_son_nom_et_son_organisme(
@@ -145,7 +134,7 @@ class TestAuditDesTemplatesGroupesEtCommentaires:
             headers=entetes_admin,
         )
         assert reponse.status_code == 201, reponse.text
-        template_id = reponse.json().get("id") or reponse.json().get("_id")
+        template_id = reponse.json()["_id"]
         suivi_documents.suivre_document("session_templates", template_id)
         assert "Template audit clonage" in _ligne(journal_audit, "SESSION_TEMPLATE_CREATE", template_id)
 
@@ -161,7 +150,7 @@ class TestAuditDesTemplatesGroupesEtCommentaires:
         )
 
         assert reponse.status_code == 201, reponse.text
-        session_id = reponse.json().get("id") or reponse.json().get("_id")
+        session_id = reponse.json()["_id"]
         suivi_documents.suivre_document("sessions", session_id)
         ligne = _ligne(journal_audit, "SESSION_TEMPLATE_CLONE", template_id)
         assert f"session_id={session_id}" in ligne
@@ -176,7 +165,7 @@ class TestAuditDesTemplatesGroupesEtCommentaires:
             headers=entetes_superadmin,
         )
         assert reponse.status_code == 201, reponse.text
-        groupe_id = reponse.json().get("id") or reponse.json().get("_id")
+        groupe_id = reponse.json()["_id"]
         suivi_documents.suivre_document("groupe", groupe_id)
 
         reponse = client.delete(f"/groups/{groupe_id}", headers=entetes_superadmin)

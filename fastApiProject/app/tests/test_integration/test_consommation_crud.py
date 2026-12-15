@@ -53,13 +53,6 @@ def ajouter(crud, suivi_documents):
 
 class TestAjouter:
 
-    def test_une_ligne_est_ecrite(self, crud, ajouter):
-        organism_id = identifiant()
-        enregistree, cree = ajouter(ligne(organism_id))
-
-        assert cree is True
-        assert crud.obtenir_par_request_id(enregistree["request_id"])["organism_id"] == organism_id
-
     def test_meme_request_id_ne_cree_pas_de_doublon(self, crud, ajouter, mongo_access):
         organism_id = identifiant()
         premiere, cree_1 = ajouter(ligne(organism_id, request_id="meme-cle-" + organism_id))
@@ -70,14 +63,10 @@ class TestAjouter:
         assert seconde["_id"] == premiere["_id"]
         assert seconde["cost_usd_micros"] == 1000
         assert mongo_access.consommation_collection.count_documents({"organism_id": organism_id}) == 1
+        assert crud.obtenir_par_request_id("meme-cle-" + organism_id)["_id"] == premiere["_id"]
 
 
 class TestTotauxOrganisme:
-
-    def test_organisme_sans_ligne_vaut_zero(self, crud):
-        assert crud.totaux_organisme(identifiant(), DEBUT, FIN) == {
-            "finalise_micros": 0, "reserve_micros": 0, "lignes_sans_cout": 0,
-        }
 
     def test_somme_des_lignes_finalisees(self, crud, ajouter):
         organism_id = identifiant()

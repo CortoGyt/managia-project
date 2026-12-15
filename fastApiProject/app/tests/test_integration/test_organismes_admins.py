@@ -1,9 +1,7 @@
 """
-Test d'intégration : gestion des administrateurs d'un organisme (routes réservées au SuperAdmin).
-
-Bilan de couverture du 11/12/2026 : le corps des routes d'ajout, de retrait et de transfert du rôle principal
-n'était jamais exécuté, ni la protection du dernier administrateur. Le front s'en sert dans le bloc
-« Administrateurs » de la gestion des organismes.
+Test d'intégration : gestion des administrateurs d'un organisme (routes réservées au SuperAdmin) :
+ajout, retrait, transfert du rôle principal et protection du dernier administrateur. Le front s'en sert
+dans le bloc « Administrateurs » de la gestion des organismes.
 
 Les vérifications portent sur l'état en base (organisme et compte), pas sur la forme exacte des réponses.
 """
@@ -55,7 +53,7 @@ class TestAjoutAdministrateur:
     def test_ajout_d_un_admin_libre_le_rattache_et_le_rend_principal(
         self, client, entetes_superadmin, mongo_access, organisme, fabrique_admin
     ):
-        admin = fabrique_admin()
+        admin = fabrique_admin(prenom="Jean", nom="Dupont")
 
         reponse = _ajouter(client, entetes_superadmin, organisme, admin)
 
@@ -67,8 +65,15 @@ class TestAjoutAdministrateur:
 
         liste = client.get(f"/organismes/{organisme}/admins", headers=entetes_superadmin)
         assert liste.status_code == 200, liste.text
-        assert [a["is_primary"] for a in liste.json()] == [True]
-        assert all("hashed_password" not in a for a in liste.json())
+        principaux = []
+        for admin_liste in liste.json():
+            principaux.append(admin_liste["is_primary"])
+            assert "hashed_password" not in admin_liste
+        assert principaux == [True]
+        compte = mongo_access.utilisateurs_collection.find_one({"_id": ObjectId(admin)})
+        assert liste.json()[0]["prenom"] == "Jean"
+        assert liste.json()[0]["nom"] == "Dupont"
+        assert liste.json()[0]["email"] == compte["email"]
 
     def test_refuse_un_admin_deja_rattache_a_un_autre_organisme(
         self, client, entetes_superadmin, mongo_access, organisme, fabrique_admin
