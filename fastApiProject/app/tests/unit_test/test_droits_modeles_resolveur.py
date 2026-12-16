@@ -1,18 +1,14 @@
 """
-Tests unitaires du résolveur de droits sur les modèles
+Résolveur de droits sur les modèles et regroupement des modèles par type, sans base de données.
 
-Couverture des tests :
-- Logique de chevauchement pure (aucun appel à la base)
-- Résolution des droits avec une base simulée
-- Cas limites : aucun chevauchement, chevauchement partiel, inclusion totale, sessions adjacentes, sessions instantanées
+- Chevauchement pur : une session couvre un horodatage sur [début, fin).
+- Résolution avec des collections simulées : appartenance au groupe, formateur de la session, allocations vides.
+- grouper_modeles_par_type : regroupement des modèles par type pour l'affichage.
 """
 
-from datetime import datetime
-from unittest.mock import MagicMock, Mock
+from datetime import datetime, timedelta
 
 import pytest
-
-# Import des fonctions du résolveur
 from app.api.endpoints.sessions import grouper_modeles_par_type
 from app.services.model_rights_resolver import (
     resoudre_droits_modeles,
@@ -20,7 +16,7 @@ from app.services.model_rights_resolver import (
 )
 from bson import ObjectId
 
-# Marque tous les tests comme des tests unitaires (aucune base requise)
+# Ignore les avertissements de dépréciation levés par les bibliothèques
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
 
@@ -189,172 +185,91 @@ class TestChevauchementDeSessionsFonctionPure:
         assert overlapping[0]["_id"] == "session_complete"
 
 
+class FausseCollection:
+    """Collection simulée : find renvoie tout, find_one cherche par _id."""
+
+    def __init__(self, docs):
+        self.docs = docs
+
+    def find(self, *_args, **_kwargs):
+        return list(self.docs)
+
+    def find_one(self, requete, *_args, **_kwargs):
+        for document in self.docs:
+            if document["_id"] == requete["_id"]:
+                return document
+        return None
+
+
+HORODATAGE = datetime(2026, 7, 15, 12, 0, 0)
+GROUPE = ObjectId()
+FORMATEUR = str(ObjectId())
+
+
+def _base(membres, model_allocation, groupe_existe=True, formateur_id=None):
+    """Une session en cours sur GROUPE (10 h - 14 h), avec le groupe s'il existe."""
+    session = {
+        "_id": ObjectId(),
+        "group_id": str(GROUPE),
+        "start_time": HORODATAGE - timedelta(hours=2),
+        "end_time": HORODATAGE + timedelta(hours=2),
+        "model_allocation": model_allocation,
+    }
+    if formateur_id is not None:
+        session["formateur_id"] = formateur_id
+    groupes = []
+    if groupe_existe:
+        groupes.append({"_id": GROUPE, "membres": membres})
+    return {"sessions_db": FausseCollection([session]), "group_db": FausseCollection(groupes)}
+
+
 class TestResolutionDesDroitsSurLesModeles:
-    """Teste la résolution des droits avec une base simulée"""
+    """resoudre_droits_modeles avec des collections simulées."""
 
-    @pytest.fixture
-    def faux_client_base(self):
-        """Crée un client MongoDB simulé prenant en charge __getitem__"""
-        return MagicMock()
+    def test_utilisateur_hors_du_groupe_donne_un_ensemble_vide(self):
+        base = _base(membres=["user2", "user3"], model_allocation=["model1", "model2"])
+        assert resoudre_droits_modeles("user1", HORODATAGE, base) == set()
 
-    @pytest.fixture
-    def faux_collection_groupes(self):
-        """Crée une collection groups simulée"""
-        col = Mock()
-        return col
+    def test_allocation_vide_donne_un_ensemble_vide(self):
+        base = _base(membres=["user1"], model_allocation=[])
+        assert resoudre_droits_modeles("user1", HORODATAGE, base) == set()
 
-    @pytest.fixture
-    def faux_collection_sessions(self):
-        """Crée une collection sessions simulée"""
-        col = Mock()
-        return col
+    def test_session_d_un_groupe_inexistant_ignoree(self):
+        base = _base(membres=["user1"], model_allocation=["model1"], groupe_existe=False)
+        assert resoudre_droits_modeles("user1", HORODATAGE, base) == set()
 
-    def test_utilisateur_hors_du_groupe_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Utilisateur dans une session chevauchante mais pas dans le groupe => résout vers un ensemble vide"""
-        user_id = "user1"
-        group_id = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
+    def test_allocation_a_none_donne_un_ensemble_vide(self):
+        base = _base(membres=["user1"], model_allocation=None)
+        assert resoudre_droits_modeles("user1", HORODATAGE, base) == set()
 
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": ["model1", "model2"]
-            }
-        ]
+    def test_formateur_de_la_session_non_membre_recoit_les_modeles(self):
+        base = _base(membres=[], model_allocation=["m1", "m2"], formateur_id=FORMATEUR)
+        assert resoudre_droits_modeles(FORMATEUR, HORODATAGE, base, user_roles=["Formateur"]) == {"m1", "m2"}
 
-        # Le groupe existe mais l'utilisateur n'en est pas membre
-        group_doc = {
-            "_id": group_id,
-            "membres": ["user2", "user3"]  # user1 absent
-        }
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.return_value = group_doc
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == set()
-
-    def test_allocation_vide_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Session chevauchante mais avec une liste model_allocation vide"""
-        user_id = "user1"
-        group_id = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": []  # Vide
-            }
-        ]
-
-        group_doc = {"_id": group_id, "membres": ["user1"]}
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.return_value = group_doc
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == set()
-
-    def test_session_d_un_groupe_inexistant_ignoree(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Une session référençant un groupe inexistant => cette session est ignorée"""
-        user_id = "user1"
-        group_id = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": ["model1"]
-            }
-        ]
-
-        # Le groupe n'existe pas
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.return_value = None
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == set()
-
-    def test_allocation_a_none_donne_un_ensemble_vide(self, faux_client_base, faux_collection_sessions, faux_collection_groupes):
-        """Session avec model_allocation=None (programmation défensive)"""
-        user_id = "user1"
-        group_id = ObjectId()
-        timestamp = datetime(2026, 7, 15, 12, 0, 0)
-
-        all_sessions = [
-            {
-                "_id": ObjectId(),
-                "group_id": str(group_id),
-                "start_time": datetime(2026, 7, 15, 10, 0, 0),
-                "end_time": datetime(2026, 7, 15, 14, 0, 0),
-                "model_allocation": None
-            }
-        ]
-
-        group_doc = {"_id": group_id, "membres": ["user1"]}
-
-        faux_collection_sessions.find.return_value = all_sessions
-        faux_collection_groupes.find_one.return_value = group_doc
-        faux_client_base.__getitem__.side_effect = lambda x: faux_collection_sessions if x == "sessions_db" else faux_collection_groupes
-
-        result = resoudre_droits_modeles(user_id, timestamp, faux_client_base)
-        assert result == set()
+    def test_autre_utilisateur_non_membre_ne_recoit_rien(self):
+        base = _base(membres=[], model_allocation=["m1", "m2"], formateur_id=FORMATEUR)
+        assert resoudre_droits_modeles(str(ObjectId()), HORODATAGE, base, user_roles=["Formateur"]) == set()
 
 
 @pytest.mark.unit
 class TestGroupementDesModelesParType:
-    """Tests unitaires de la fonction pure grouper_modeles_par_type() (aucun appel à la base, aucune fixture)"""
+    """grouper_modeles_par_type(), fonction pure de l'endpoint des sessions."""
 
     def test_groupement_de_modeles_de_types_differents(self):
-        """Test du groupement avec des modèles de types différents."""
-        enriched_models = [
-            {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
-            {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"},
-            {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"},
-            {"model_id": "amazon-nova-reel-1-0", "type": "video", "display_name": "Amazon Nova Reel 1.0"}
-        ]
-
-        result = grouper_modeles_par_type(enriched_models)
-
-        assert "text" in result
-        assert "image" in result
-        assert "video" in result
-        assert len(result["text"]) == 2
-        assert len(result["image"]) == 1
-        assert len(result["video"]) == 1
-        assert result["text"][0]["model_id"] == "gpt-4o-mini"
-        assert result["image"][0]["model_id"] == "dall-e-3"
+        gpt = {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"}
+        mistral = {"model_id": "mistral-small", "type": "text", "display_name": "Mistral Small"}
+        dalle = {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"}
+        nova = {"model_id": "amazon-nova-reel-1-0", "type": "video", "display_name": "Amazon Nova Reel 1.0"}
+        assert grouper_modeles_par_type([gpt, mistral, dalle, nova]) == {
+            "text": [gpt, mistral],
+            "image": [dalle],
+            "video": [nova],
+        }
 
     def test_entree_vide_renvoie_un_dictionnaire_vide(self):
-        """Test qu'une entrée vide renvoie un dictionnaire vide."""
-        result = grouper_modeles_par_type([])
-
-        assert result == {}
-        assert isinstance(result, dict)
+        assert grouper_modeles_par_type([]) == {}
 
     def test_types_sans_modele_omis(self):
-        """Test que les types sans modèle sont omis du résultat."""
-        enriched_models = [
-            {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"},
-            {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"}
-        ]
-
-        result = grouper_modeles_par_type(enriched_models)
-
-        # Le résultat devrait avoir text et image, mais PAS video
-        assert "text" in result
-        assert "image" in result
-        assert "video" not in result
-        assert len(result) == 2
+        gpt = {"model_id": "gpt-4o-mini", "type": "text", "display_name": "GPT-4o Mini"}
+        dalle = {"model_id": "dall-e-3", "type": "image", "display_name": "DALL-E 3"}
+        assert grouper_modeles_par_type([gpt, dalle]) == {"text": [gpt], "image": [dalle]}

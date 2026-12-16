@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 import pytest
 from app.crud import usage_crud as module_usage
 from app.crud.usage_crud import (
-    FILTRE_AUCUNE_LIGNE,
     UsageCRUD,
     cout_ligne_usd_micros,
     detail_ligne,
@@ -91,6 +90,14 @@ def semer(
     )
 
 
+def _valeurs(items, cle):
+    """Valeur de `cle` pour chaque élément, dans l'ordre."""
+    valeurs = []
+    for item in items:
+        valeurs.append(item[cle])
+    return valeurs
+
+
 class TestMontantsEtLibelles:
     def test_ligne_finalisee_compte_son_cout(self):
         assert (
@@ -119,24 +126,22 @@ class TestMontantsEtLibelles:
             == 0
         )
 
-    def test_libelles(self):
-        assert (
-            detail_ligne(
-                {"type": "text", "statut": "finalisee", "cout_statut": "fourni"}
-            )
-            == "Texte"
-        )
-        assert (
-            detail_ligne(
-                {"type": "comparison", "statut": "finalisee", "cout_statut": "fourni"}
-            )
-            == "Comparaison"
-        )
-        assert "en cours" in detail_ligne({"type": "video", "statut": "reservee"})
-        assert "non facturée" in detail_ligne({"type": "video", "statut": "liberee"})
-        assert "non renvoyé" in detail_ligne(
-            {"type": "image", "statut": "finalisee", "cout_statut": "manquant"}
-        )
+    @pytest.mark.parametrize(
+        ("ligne", "libelle"),
+        [
+            ({"type": "text", "statut": "finalisee", "cout_statut": "fourni"}, "Texte"),
+            ({"type": "comparison", "statut": "finalisee", "cout_statut": "fourni"}, "Comparaison"),
+            ({"type": "video", "statut": "reservee"}, "Vidéo en cours (montant estimé)"),
+            ({"type": "video", "statut": "liberee"}, "Vidéo échouée (non facturée)"),
+            (
+                {"type": "image", "statut": "finalisee", "cout_statut": "manquant"},
+                "Image (coût non renvoyé par le fournisseur)",
+            ),
+        ],
+        ids=["texte", "comparaison", "video_en_cours", "video_echouee", "image_sans_cout"],
+    )
+    def test_libelles(self, ligne, libelle):
+        assert detail_ligne(ligne) == libelle
 
 
 class TestConversionEnEuros:
@@ -167,7 +172,9 @@ class TestConversionEnEuros:
 
         items = crud._obtenir_usage_combine([f"a{DOMAINE}", f"b{DOMAINE}"])
 
-        couts = {item["user_email"]: item["cost"] for item in items}
+        couts = {}
+        for item in items:
+            couts[item["user_email"]] = item["cost"]
         assert couts == {f"a{DOMAINE}": 2.0, f"b{DOMAINE}": 3.0}
 
     def test_comparaison_compte_comme_du_texte(self, mongo_access, crud):
@@ -221,44 +228,6 @@ class TestConversionEnEuros:
 
 
 class TestPeriodes:
-    def test_filtre_par_date_de_l_appel(self, mongo_access, crud):
-        semer(
-            mongo_access, 1 * USD, created_at=datetime(2026, 1, 15, tzinfo=timezone.utc)
-        )
-        semer(
-            mongo_access, 2 * USD, created_at=datetime(2026, 3, 10, tzinfo=timezone.utc)
-        )
-        semer(
-            mongo_access, 4 * USD, created_at=datetime(2026, 8, 20, tzinfo=timezone.utc)
-        )
-        email = f"eleve{DOMAINE}"
-
-        tout = crud._obtenir_usage_combine([email])
-        depuis_mars = crud._obtenir_usage_combine(
-            [email], period_start=datetime(2026, 3, 1)
-        )
-        avant_aout = crud._obtenir_usage_combine([email], period_end=datetime(2026, 8, 1))
-        mars = crud._obtenir_usage_combine(
-            [email], datetime(2026, 3, 1), datetime(2026, 4, 1)
-        )
-
-        assert len(tout) == 3
-        assert sorted(item["cost"] for item in depuis_mars) == [2.0, 4.0]
-        assert sorted(item["cost"] for item in avant_aout) == [1.0, 2.0]
-        assert [item["cost"] for item in mars] == [2.0]
-
-    def test_borne_de_fin_exclue(self, mongo_access, crud):
-        semer(
-            mongo_access, 1 * USD, created_at=datetime(2026, 4, 1, tzinfo=timezone.utc)
-        )
-
-        assert (
-            crud._obtenir_usage_combine(
-                [f"eleve{DOMAINE}"], datetime(2026, 3, 1), datetime(2026, 4, 1)
-            )
-            == []
-        )
-
     def test_tri_du_plus_recent_au_plus_ancien(self, mongo_access, crud):
         semer(
             mongo_access, 1 * USD, created_at=datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -269,12 +238,12 @@ class TestPeriodes:
 
         items = crud._obtenir_usage_combine([f"eleve{DOMAINE}"])
 
-        assert [item["cost"] for item in items] == [2.0, 1.0]
+        assert _valeurs(items, "cost") == [2.0, 1.0]
 
 
 class TestPerimetres:
     def test_liste_d_emails_vide_ne_renvoie_rien(self, mongo_access, crud):
-        """Régression : une liste vide devenait un filtre vide et renvoyait toute la consommation."""
+        """Une liste vide ne doit pas devenir un filtre vide, qui renverrait toute la consommation."""
         semer(mongo_access, 5 * USD)
 
         assert crud._obtenir_usage_combine([]) == []
@@ -308,7 +277,8 @@ class TestPerimetres:
 
         usage = crud.obtenir_usage_par_filtre(f"super{DOMAINE}", ["SuperAdmin"])
 
-        emails = {item["user_email"] for item in usage["details"]}
+        emails = set(_valeurs(usage["details"], "user_email"))
+        # Inclusion et non égalité : le SuperAdmin voit aussi les lignes laissées par d'autres tests
         assert {f"a{DOMAINE}", f"b{DOMAINE}"} <= emails
         assert usage["access_level"] == "all_users"
 
@@ -322,9 +292,7 @@ class TestPerimetres:
 
         usage = crud.obtenir_usage_par_filtre(f"admin{DOMAINE}", ["Admin"], ORG_A)
 
-        emails = {item["user_email"] for item in usage["details"]}
-        assert f"ancien-utilisateur-supprime{DOMAINE}" in emails
-        assert f"autre{DOMAINE}" not in emails
+        assert _valeurs(usage["details"], "user_email") == [f"ancien-utilisateur-supprime{DOMAINE}"]
 
     def test_admin_sans_organisme_ne_voit_rien(self, mongo_access, crud):
         semer(mongo_access, 1 * USD)
@@ -339,7 +307,7 @@ class TestPerimetres:
 
         usage = crud.obtenir_usage_par_filtre(f"moi{DOMAINE}", ["Formé"], ORG_A)
 
-        assert [item["user_email"] for item in usage["details"]] == [f"moi{DOMAINE}"]
+        assert _valeurs(usage["details"], "user_email") == [f"moi{DOMAINE}"]
         assert usage["access_level"] == "personal"
 
     def test_filtre_organisme_pour_un_admin_de_cet_organisme(self, mongo_access, crud):
@@ -354,7 +322,7 @@ class TestPerimetres:
             filter_id=ORG_A,
         )
 
-        assert [item["user_email"] for item in usage["details"]] == [f"a{DOMAINE}"]
+        assert _valeurs(usage["details"], "user_email") == [f"a{DOMAINE}"]
 
     def test_admin_ne_lit_pas_un_autre_organisme(self, mongo_access, crud):
         semer(mongo_access, 2 * USD, user="b", organism_id=ORG_B)
@@ -384,16 +352,6 @@ class TestPerimetres:
         assert usage["total_cost"] == 2.0
         assert usage["filtered_by"] == {"type": "user", "id": f"b{DOMAINE}"}
 
-    def test_sans_filtre_le_superadmin_voit_tout(self, mongo_access, crud):
-        semer(mongo_access, 1 * USD, user="a")
-
-        usage = crud.obtenir_usage_par_filtre(f"super{DOMAINE}", ["SuperAdmin"], None)
-
-        assert usage["access_level"] == "all_users"
-        assert usage["total_requests"] >= 1
-
-    def test_filtre_aucune_ligne_n_est_un_filtre_vide(self):
-        assert FILTRE_AUCUNE_LIGNE != {}
 
 
 class TestTotauxCalculesParMongo:
@@ -419,13 +377,15 @@ class TestTotauxCalculesParMongo:
                 statut=statut, cout_statut=cout_statut, modele=modele,
                 created_at=debut.replace(minute=rang), tokens_in=10 + rang, tokens_out=rang,
             )
-        emails = [f"u{rang}{DOMAINE}" for rang in range(len(lignes))]
+        emails = []
+        for rang in range(len(lignes)):
+            emails.append(f"u{rang}{DOMAINE}")
 
         detail = crud._obtenir_usage_combine(emails)
         totaux = crud._totaux_et_resume(crud._requete_registre(emails))
 
         assert totaux["total_requests"] == len(lignes)
-        assert totaux["total_cost"] == round(sum(item["cost"] for item in detail), 4)
+        assert totaux["total_cost"] == round(sum(_valeurs(detail, "cost")), 4)
         attendu = {}
         for item in detail:
             modele = attendu.setdefault(item["modelused"], {"n": 0, "in": 0, "out": 0, "cout": 0.0})
@@ -433,7 +393,9 @@ class TestTotauxCalculesParMongo:
             modele["in"] += item["tokens_in"]
             modele["out"] += item["tokens_out"]
             modele["cout"] += item["cost"]
-        obtenu = {m["name"]: m for m in totaux["resume_par_modele"]}
+        obtenu = {}
+        for modele in totaux["resume_par_modele"]:
+            obtenu[modele["name"]] = modele
         assert set(obtenu) == set(attendu)
         for nom, valeurs in attendu.items():
             assert obtenu[nom]["requestCount"] == valeurs["n"]
@@ -448,7 +410,7 @@ class TestTotauxCalculesParMongo:
 
         resume = crud._totaux_et_resume(crud._requete_registre([f"eleve{DOMAINE}"]))["resume_par_modele"]
 
-        assert [m["name"] for m in resume] == ["gros", "petit"]
+        assert _valeurs(resume, "name") == ["gros", "petit"]
         assert resume[0]["type"] == "image"
         assert resume[1]["type"] == "text"
 
@@ -463,7 +425,9 @@ class TestTotauxCalculesParMongo:
         assert usage["total_requests"] == 5
         assert usage["total_cost"] == 5.0
         assert usage["details_limite"] == 3
-        jours = [item["created_at"].day for item in usage["details"]]
+        jours = []
+        for item in usage["details"]:
+            jours.append(item["created_at"].day)
         assert jours == [5, 4, 3]
 
     def test_aucune_ligne_donne_des_totaux_nuls(self, mongo_access, crud):

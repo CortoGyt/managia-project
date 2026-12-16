@@ -11,7 +11,11 @@ class FausseCollectionSessions:
         self.sessions = sessions
 
     def find(self, filtre, projection=None):
-        return [s for s in self.sessions if s["formateur_id"] == filtre["formateur_id"]]
+        trouvees = []
+        for session in self.sessions:
+            if session["formateur_id"] == filtre["formateur_id"]:
+                trouvees.append(session)
+        return trouvees
 
 
 def test_membre_ou_groupe_de_ses_sessions():

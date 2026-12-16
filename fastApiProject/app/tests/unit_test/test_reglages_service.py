@@ -55,7 +55,6 @@ def service(crud):
 
 class TestGlobaux:
 
-
     def test_modification_vide_n_ecrit_rien(self, service, crud):
         service.mettre_a_jour_globaux(ReglagesGlobauxUpdate(), "super@example.com")
         assert crud.documents == {}
@@ -63,12 +62,10 @@ class TestGlobaux:
 
 class TestSurchargesEtEffectifs:
 
-
     def test_champ_non_envoye_ne_change_pas(self, service):
         service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(marge_bp=3_000), "s@example.com")
         service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(plafond_utilisateur_centimes=100), "s@example.com")
         assert service.obtenir_surcharges("org-1") == {"marge_bp": 3_000, "plafond_utilisateur_centimes": 100}
-
 
     def test_sans_organisme_les_valeurs_globales_s_appliquent(self, service):
         assert service.obtenir_effectifs(None).plafond_organisme_centimes == PLAFOND_ORGANISME_CENTIMES_DEFAUT
@@ -76,11 +73,11 @@ class TestSurchargesEtEffectifs:
     def test_les_surcharges_d_un_organisme_ne_touchent_pas_un_autre(self, service, crud):
         crud.organismes.add("org-2")
         service.mettre_a_jour_surcharges("org-1", ReglagesOrganismeUpdate(marge_bp=3_000), "s@example.com")
+        assert service.obtenir_effectifs("org-1").marge_bp == 3_000
         assert service.obtenir_effectifs("org-2").marge_bp == MARGE_BP_DEFAUT
 
 
 class TestValidation:
-
 
     def test_marge_negative_refusee(self):
         with pytest.raises(ValidationError):

@@ -1,6 +1,8 @@
 """
-Tests de la couche de cache pour la fonctionnalité des préférences.
-Teste la mise en cache Redis des modèles autorisés.
+Tests du cache Redis des modèles autorisés par organisme (core/cache.py).
+
+Le client Redis est remplacé par un MagicMock : on vérifie les appels réellement faits à Redis
+(clé, valeur JSON, durée de vie) et la relecture de ce qu'il renvoie.
 """
 
 from unittest.mock import MagicMock, patch
@@ -9,60 +11,39 @@ import pytest
 from app.core.cache import cache
 
 
+@pytest.fixture
+def faux_redis():
+    with patch.object(cache, "redis_client", MagicMock()) as client:
+        yield client
+
+
 @pytest.mark.preferences
 class TestCacheDesPreferences:
-    """Suite de tests pour les opérations de cache des préférences."""
 
-    def test_ecriture_puis_lecture_du_cache(self, id_organisme_de_test):
-        """Test d'écriture et de lecture du cache."""
-        models = ["mistral-small", "gpt-4o-mini", "dall-e-3"]
+    def test_ecriture_avec_cle_json_et_duree_de_vie(self, faux_redis, id_organisme_de_test):
+        cache.definir_modeles_autorises(id_organisme_de_test, ["mistral-small", "gpt-4o-mini"])
 
-        # Simule Redis pour qu'il fonctionne réellement
-        with patch.object(cache, 'redis_client') as mock_redis:
-            mock_redis.setex = MagicMock()
-            mock_redis.get = MagicMock(return_value=b'["mistral-small", "gpt-4o-mini", "dall-e-3"]')
+        faux_redis.set.assert_called_once_with(
+            f"prefs:{id_organisme_de_test}", '["mistral-small", "gpt-4o-mini"]', ex=600
+        )
 
-            cache.definir_modeles_autorises(id_organisme_de_test, models)
-            result = cache.obtenir_modeles_autorises(id_organisme_de_test)
+    def test_lecture_relit_la_liste_en_cache(self, faux_redis, id_organisme_de_test):
+        faux_redis.get.return_value = '["mistral-small", "gpt-4o-mini"]'
 
-            assert result == models
+        assert cache.obtenir_modeles_autorises(id_organisme_de_test) == ["mistral-small", "gpt-4o-mini"]
+        faux_redis.get.assert_called_once_with(f"prefs:{id_organisme_de_test}")
 
-    def test_absence_en_cache_renvoie_none(self, id_organisme_de_test):
-        """Test qu'une absence en cache renvoie None."""
-        with patch.object(cache, 'redis_client') as mock_redis:
-            mock_redis.get = MagicMock(return_value=None)
-            cache.invalider(id_organisme_de_test)
-            result = cache.obtenir_modeles_autorises(id_organisme_de_test)
+    def test_absence_en_cache_renvoie_none(self, faux_redis, id_organisme_de_test):
+        faux_redis.get.return_value = None
 
-            assert result is None
+        assert cache.obtenir_modeles_autorises(id_organisme_de_test) is None
 
-    def test_invalidation_du_cache(self, id_organisme_de_test):
-        """Test de l'invalidation du cache."""
-        models = ["mistral-small", "gpt-4o-mini"]
+    def test_invalidation_supprime_la_cle(self, faux_redis, id_organisme_de_test):
+        cache.invalider(id_organisme_de_test)
 
-        with patch.object(cache, 'redis_client') as mock_redis:
-            mock_redis.setex = MagicMock()
-            mock_redis.get = MagicMock(return_value=b'["mistral-small", "gpt-4o-mini"]')
-            mock_redis.delete = MagicMock()
+        faux_redis.delete.assert_called_once_with(f"prefs:{id_organisme_de_test}")
 
-            cache.definir_modeles_autorises(id_organisme_de_test, models)
+    def test_une_liste_vide_en_cache_n_est_pas_une_absence(self, faux_redis, id_organisme_de_test):
+        faux_redis.get.return_value = "[]"
 
-            # Vérifie que c'est bien en cache
-            assert cache.obtenir_modeles_autorises(id_organisme_de_test) == models
-
-            # Invalidation
-            mock_redis.get = MagicMock(return_value=None)
-            cache.invalider(id_organisme_de_test)
-            assert cache.obtenir_modeles_autorises(id_organisme_de_test) is None
-
-    def test_cache_avec_une_liste_de_modeles_vide(self, id_organisme_de_test):
-        """Test du cache avec une liste de modèles vide."""
-        models = []
-
-        with patch.object(cache, 'redis_client') as mock_redis:
-            mock_redis.setex = MagicMock()
-            mock_redis.get = MagicMock(return_value=b'[]')
-            cache.definir_modeles_autorises(id_organisme_de_test, models)
-            result = cache.obtenir_modeles_autorises(id_organisme_de_test)
-
-            assert result == []
+        assert cache.obtenir_modeles_autorises(id_organisme_de_test) == []

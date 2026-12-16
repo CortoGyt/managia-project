@@ -32,11 +32,11 @@ class FauxCrud:
 
 
 def _service(collections, registre):
-    svc = UserService.__new__(UserService)
-    svc.crud = FauxCrud()
-    svc.obtenir_collection = lambda nom: collections.setdefault(nom, FausseCollection())
-    svc.mongo = SimpleNamespace(consommation_collection=registre)
-    return svc
+    service = UserService.__new__(UserService)
+    service.crud = FauxCrud()
+    service.obtenir_collection = lambda nom: collections.setdefault(nom, FausseCollection())
+    service.mongo = SimpleNamespace(consommation_collection=registre)
+    return service
 
 
 def test_la_suppression_efface_les_donnees_et_pseudonymise_le_registre():

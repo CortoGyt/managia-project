@@ -1,9 +1,9 @@
 """
-Test : les réponses d'erreur et leurs lignes de journal portent l'identifiant de la requête.
+Les réponses d'erreur et leurs lignes de journal portent l'identifiant de la requête.
 
-Le middleware de main.py crée un identifiant par requête (ou reprend l'en-tête X-Request-ID), le range dans
-request_id_var et le renvoie dans l'en-tête X-Request-ID. Les gestionnaires d'erreurs lisaient seulement
-l'en-tête envoyé par le client, absent côté front : ils écrivaient « unknown » (vu en prod le 10/12/2026).
+Le middleware de main.py crée un identifiant par requête (ou reprend l'en-tête X-Request-ID envoyé par le
+client), le range dans request_id_var et le renvoie dans l'en-tête X-Request-ID. Les gestionnaires d'erreurs
+lisent request_id_var : le corps de l'erreur et le journal portent donc le même identifiant que l'en-tête.
 """
 
 import asyncio
@@ -31,6 +31,7 @@ def test_erreur_de_validation_renvoie_l_identifiant_cree_par_le_middleware(clien
 def test_erreur_de_validation_reprend_l_identifiant_envoye_par_le_client(client):
     reponse = client.post("/auth/token", data={}, headers={"X-Request-ID": "trace-123"})
 
+    assert reponse.headers["X-Request-ID"] == "trace-123"
     assert reponse.json()["request_id"] == "trace-123"
 
 

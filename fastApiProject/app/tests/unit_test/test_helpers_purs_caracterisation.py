@@ -1,6 +1,5 @@
 """
-Tests de caractérisation : comportement de cinq helpers purs, avant et après la suppression
-de leurs compréhensions (préférence de style : boucles for explicites).
+Tests de caractérisation de cinq helpers purs, sans base de données :
 
 - construire_trace_audit (core/audit.py) : mise en forme des détails ;
 - BaseCRUD._serialiser (crud/base_crud.py) : admin_ids ObjectId -> str ;
@@ -38,24 +37,29 @@ class TestJournalAudit:
     def test_sans_details_la_partie_details_est_absente(self):
         message = construire_trace_audit(action=AuditAction.USER_CREATE, actor_email="admin@org.com")
 
-        assert "Détails" not in message
+        assert message == "[AUDIT] USER_CREATE | Acteur : admin@org.com | Résultat : SUCCESS"
 
 
 class TestSerialisationDesIdentifiants:
     def test_base_crud_convertit_les_admin_ids_et_laisse_les_chaines(self):
         premier = ObjectId()
+        identifiant = ObjectId()
         crud = BaseCRUD.__new__(BaseCRUD)
-        document = {"_id": ObjectId(), "admin_ids": [premier, "deja-une-chaine"]}
+        document = {"_id": identifiant, "admin_ids": [premier, "deja-une-chaine"]}
 
         resultat = crud._serialiser(document)
 
         assert resultat["admin_ids"] == [str(premier), "deja-une-chaine"]
-        assert isinstance(resultat["_id"], str)
+        assert resultat["_id"] == str(identifiant)
 
-    def test_base_crud_laisse_une_liste_vide_et_accepte_none(self):
+    def test_base_crud_laisse_une_liste_vide(self):
         crud = BaseCRUD.__new__(BaseCRUD)
 
         assert crud._serialiser({"admin_ids": []}) == {"admin_ids": []}
+
+    def test_base_crud_accepte_none(self):
+        crud = BaseCRUD.__new__(BaseCRUD)
+
         assert crud._serialiser(None) is None
 
     def test_service_base_convertit_les_tableaux_d_identifiants(self):
@@ -66,9 +70,7 @@ class TestSerialisationDesIdentifiants:
 
         resultat = service._serialiser_document(document)
 
-        assert resultat["membres"] == [str(membre), "autre"]
-        assert resultat["admin_ids"] == [str(admin)]
-        assert resultat["nom"] == "groupe"
+        assert resultat == {"membres": [str(membre), "autre"], "admin_ids": [str(admin)], "nom": "groupe"}
 
 
 class TestBornesDuMois:

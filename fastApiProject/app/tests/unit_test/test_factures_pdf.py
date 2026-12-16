@@ -2,6 +2,7 @@
 système, ou si pypdf, qui sert à relire le texte du PDF, n'est pas installé."""
 
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 
 import pytest
 from app.utils.facture.facture_calculs import calculer_facture
@@ -14,8 +15,6 @@ except (ImportError, OSError):
     refuser_les_ressources = None
 
 try:
-    from io import BytesIO
-
     from pypdf import PdfReader
 except ImportError:
     PdfReader = None
@@ -106,9 +105,6 @@ def pages_du_pdf(octets):
     return pages
 
 
-# ---------- le fichier ----------
-
-
 # ---------- contenu ----------
 
 @necessite_pypdf
@@ -119,8 +115,7 @@ def test_le_texte_du_pdf_contient_les_informations_essentielles():
     assert "École Émettrice" in texte
     assert "Centre Client" in texte
     assert "443 061 841" in texte
-    assert "TotalTTC" in sans_espaces(texte)
-    assert "€" in texte
+    assert "TotalTTC2451,66€" in sans_espaces(texte)
     assert "Datelimitedepaiement:31/10/2026" in sans_espaces(texte)
     assert "Pas d'escompte pour paiement anticipé" in texte
     assert "FR7630006000011234567890189" in texte
@@ -129,8 +124,18 @@ def test_le_texte_du_pdf_contient_les_informations_essentielles():
 @necessite_pypdf
 def test_accents_et_symbole_euro_sont_rendus():
     texte = " ".join(pages_du_pdf(pdf_de(facture())))
-    for attendu in ("École", "Émettrice", "avancée", "règlement", "pénalités", "d'échéance", "€"):
-        assert attendu in texte or attendu.lower() in texte.lower()
+    # Les titres de section sont en majuscules dans le PDF : « RÈGLEMENT », « D'ÉCHÉANCE »
+    for attendu in (
+        "École",
+        "Émettrice",
+        "avancée",
+        "pénalités",
+        "RÈGLEMENT",
+        "D'ÉCHÉANCE",
+        "Règlement par virement",
+        "€",
+    ):
+        assert attendu in texte
 
 
 @necessite_pypdf
@@ -183,8 +188,7 @@ def test_une_description_longue_n_est_pas_tronquee():
     longue = "Accompagnement pédagogique personnalisé " * 5
     document = facture(1, description=longue.strip())
     texte = " ".join(pages_du_pdf(pdf_de(document)))
-    assert "Accompagnement pédagogique personnalisé" in texte
-    assert texte.count("Accompagnement pédagogique personnalisé") >= 5
+    assert texte.count("Accompagnement pédagogique personnalisé") == 5
 
 
 # ---------- sécurité ----------
@@ -198,11 +202,11 @@ def test_le_html_dans_les_donnees_s_affiche_tel_quel():
     assert "<b>gras</b>" in texte
 
 
-def test_les_ressources_externes_sont_refusees():
-    with pytest.raises(ValueError):
-        refuser_les_ressources("http://exemple.test/image.png")
-    with pytest.raises(ValueError):
-        refuser_les_ressources("file:///etc/passwd")
+@pytest.mark.parametrize("url", ["http://exemple.test/image.png", "file:///etc/passwd"])
+def test_les_ressources_externes_sont_refusees(url):
+    with pytest.raises(ValueError) as erreur:
+        refuser_les_ressources(url)
+    assert str(erreur.value) == f"Ressource externe interdite dans une facture : {url}"
 
 
 def test_une_ressource_externe_dans_le_html_ne_bloque_pas_la_generation():

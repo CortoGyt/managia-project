@@ -44,13 +44,15 @@ def test_diviser_arrondi(numerateur, diviseur, attendu):
 
 
 def test_diviser_arrondi_refuse_numerateur_negatif():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as erreur:
         diviser_arrondi(-1, 10)
+    assert str(erreur.value) == "Le numérateur ne peut pas être négatif"
 
 
 def test_diviser_arrondi_refuse_diviseur_nul():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as erreur:
         diviser_arrondi(10, 0)
+    assert str(erreur.value) == "Le diviseur doit être strictement positif"
 
 
 # ---------- quantite_vers_centiemes ----------
@@ -69,13 +71,15 @@ def test_quantite_vers_centiemes(quantite, attendu):
 
 
 def test_quantite_vers_centiemes_refuse_trois_decimales():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as erreur:
         quantite_vers_centiemes(Decimal("1.005"))
+    assert str(erreur.value) == "La quantité ne peut pas avoir plus de 2 décimales"
 
 
 def test_quantite_vers_centiemes_refuse_un_float():
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as erreur:
         quantite_vers_centiemes(0.5)
+    assert str(erreur.value) == "La quantité doit être un Decimal"
 
 
 # ---------- calculer_ligne ----------
@@ -109,20 +113,22 @@ def test_ligne_ne_modifie_pas_l_entree():
 
 
 def test_ligne_refuse_prix_negatif():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as erreur:
         calculer_ligne(creer_ligne(-1, 100))
+    assert str(erreur.value) == "Le prix unitaire ne peut pas être négatif"
 
 
 def test_ligne_refuse_quantite_nulle():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as erreur:
         calculer_ligne(creer_ligne(100, 0))
+    assert str(erreur.value) == "La quantité doit être strictement positive"
 
 
-def test_ligne_refuse_taux_hors_bornes():
-    with pytest.raises(ValueError):
-        calculer_ligne(creer_ligne(100, 100, taux_bp=10001))
-    with pytest.raises(ValueError):
-        calculer_ligne(creer_ligne(100, 100, taux_bp=-1))
+@pytest.mark.parametrize("taux_bp", [10001, -1])
+def test_ligne_refuse_taux_hors_bornes(taux_bp):
+    with pytest.raises(ValueError) as erreur:
+        calculer_ligne(creer_ligne(100, 100, taux_bp=taux_bp))
+    assert str(erreur.value) == "Le taux de TVA doit être compris entre 0 et 10000 points de base"
 
 
 # ---------- calculer_totaux / calculer_facture ----------
@@ -147,10 +153,11 @@ def test_totaux_plusieurs_taux():
     # 1000 x 20 % = 200 ; 1000 x 5,5 % = 55 ; 500 x 0 % = 0
     assert resultat["total_tva_cents"] == 255
     assert resultat["total_ttc_cents"] == 2755
-    taux_presents = []
-    for detail in resultat["detail_tva"]:
-        taux_presents.append(detail["taux_bp"])
-    assert taux_presents == [0, 550, 2000]
+    assert resultat["detail_tva"] == [
+        {"taux_bp": 0, "base_ht_cents": 500, "montant_tva_cents": 0},
+        {"taux_bp": 550, "base_ht_cents": 1000, "montant_tva_cents": 55},
+        {"taux_bp": 2000, "base_ht_cents": 1000, "montant_tva_cents": 200},
+    ]
 
 
 def test_tva_arrondie_par_taux_et_non_par_ligne():
@@ -161,18 +168,6 @@ def test_tva_arrondie_par_taux_et_non_par_ligne():
     resultat = calculer_facture(lignes)
     assert resultat["total_ht_cents"] == 999
     assert resultat["total_tva_cents"] == 200
-
-
-def test_somme_des_taux_egale_total_tva():
-    resultat = calculer_facture([
-        creer_ligne(1234, 175, taux_bp=2000),
-        creer_ligne(999, 300, taux_bp=550),
-    ])
-    somme = 0
-    for detail in resultat["detail_tva"]:
-        somme += detail["montant_tva_cents"]
-    assert somme == resultat["total_tva_cents"]
-    assert resultat["total_ttc_cents"] == resultat["total_ht_cents"] + somme
 
 
 def test_totaux_liste_vide():
@@ -213,8 +208,9 @@ def test_formater_euros(cents, attendu):
 
 
 def test_formater_euros_refuse_negatif():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as erreur:
         formater_euros(-1)
+    assert str(erreur.value) == "Montant négatif non supporté à l'affichage"
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,7 @@
 """Tests du rendu HTML des factures : numéro et filigrane, titre, échappement, formats français,
 mentions légales, identités de l'émetteur et du client."""
 
+import pytest
 from app.utils.facture.facture_calculs import calculer_facture
 from app.utils.facture.facture_html import (
     ESPACE_INSECABLE,
@@ -89,7 +90,7 @@ def insecable(texte):
 def test_facture_emise_affiche_son_numero_et_pas_de_filigrane():
     document = html()
     assert "N° F-2026-014" in document
-    assert "Facture" in document
+    assert '<div class="type">Facture</div>' in document
     assert 'class="filigrane"' not in document
     assert "Non numéroté" not in document
 
@@ -139,9 +140,15 @@ def test_aucune_ressource_externe_n_est_referencee():
 # ---------- montants et formats ----------
 
 def test_montants_avec_espaces_insecables():
+    # 3 x 19,99 EUR = 59,97 EUR HT ; TVA 20 % = 11,99 EUR ; TTC = 71,96 EUR
     document = html()
-    assert insecable("7 196,00 €") in document or insecable("71,96 €") in document
-    assert insecable("59,97 €") in document
+    assert f'<tr><td>Total HT</td><td class="droite">{insecable("59,97 €")}</td></tr>' in document
+    assert (
+        f'<tr><td>TVA {insecable("20 %")} sur {insecable("59,97 €")}</td>'
+        f'<td class="droite">{insecable("11,99 €")}</td></tr>'
+    ) in document
+    assert f'<tr><td>Total TVA</td><td class="droite">{insecable("11,99 €")}</td></tr>' in document
+    assert f'<tr class="ttc"><td>Total TTC</td><td class="droite">{insecable("71,96 €")}</td></tr>' in document
 
 
 def test_grand_montant_avec_separateur_de_milliers_insecable():
@@ -181,7 +188,8 @@ def test_une_ligne_de_tva_par_taux():
     document = html(facture_complete(**calcul))
     assert f"TVA {insecable('20 %')} sur {insecable('100,00 €')}" in document
     assert f"TVA {insecable('0 %')} sur {insecable('50,00 €')}" in document
-    assert "Total TTC" in document
+    # 100 EUR à 20 % + 50 EUR à 0 % = 170 EUR TTC
+    assert f'<tr class="ttc"><td>Total TTC</td><td class="droite">{insecable("170,00 €")}</td></tr>' in document
 
 
 # ---------- mentions légales ----------
@@ -198,10 +206,17 @@ def test_mentions_de_paiement_obligatoires():
     assert "Pas d'escompte pour paiement anticipé." in document
 
 
-def test_nature_de_l_operation():
-    assert "Prestation de services" in html()
-    assert "Livraison de biens et prestation de services" in html(facture_complete(categorie_operation="mixte"))
-    assert "Livraison de biens" in html(facture_complete(categorie_operation="livraison_biens"))
+@pytest.mark.parametrize(
+    "categorie, libelle",
+    [
+        ("prestation_services", "Prestation de services"),
+        ("mixte", "Livraison de biens et prestation de services"),
+        ("livraison_biens", "Livraison de biens"),
+    ],
+)
+def test_nature_de_l_operation(categorie, libelle):
+    document = html(facture_complete(categorie_operation=categorie))
+    assert f"Nature de l'opération</span>{libelle}</td>" in document
 
 
 def test_mention_de_tva_et_option_sur_les_debits_seulement_si_renseignees():

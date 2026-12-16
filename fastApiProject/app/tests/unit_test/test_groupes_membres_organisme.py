@@ -22,7 +22,11 @@ class FausseCollectionUtilisateurs:
 
     def find(self, filtre, projection=None):
         voulus = filtre["_id"]["$in"]
-        return [doc for ident, doc in self.documents.items() if ident in voulus]
+        trouves = []
+        for identifiant, document in self.documents.items():
+            if identifiant in voulus:
+                trouves.append(document)
+        return trouves
 
 
 @pytest.fixture
@@ -36,16 +40,30 @@ def _utilisateur(service, organism_id):
     return service.users_col.ajouter(organism_id)
 
 
-def test_meme_organisme_compare_en_chaine():
-    assert GroupService._meme_organisme({"organism_id": ObjectId(ORG_A)}, ORG_A)
-    assert GroupService._meme_organisme({"organism_id": ORG_A}, ObjectId(ORG_A))
+@pytest.mark.parametrize(
+    "utilisateur, organisme_du_groupe",
+    [
+        ({"organism_id": ObjectId(ORG_A)}, ORG_A),
+        ({"organism_id": ORG_A}, ObjectId(ORG_A)),
+    ],
+    ids=["utilisateur_en_objectid", "groupe_en_objectid"],
+)
+def test_meme_organisme_compare_en_chaine(utilisateur, organisme_du_groupe):
+    assert GroupService._meme_organisme(utilisateur, organisme_du_groupe)
 
 
-def test_meme_organisme_refuse_organisme_absent():
-    assert not GroupService._meme_organisme({}, ORG_A)
-    assert not GroupService._meme_organisme({"organism_id": None}, ORG_A)
-    assert not GroupService._meme_organisme({"organism_id": ORG_A}, None)
-    assert not GroupService._meme_organisme({"organism_id": ORG_B}, ORG_A)
+@pytest.mark.parametrize(
+    "utilisateur, organisme_du_groupe",
+    [
+        ({}, ORG_A),
+        ({"organism_id": None}, ORG_A),
+        ({"organism_id": ORG_A}, None),
+        ({"organism_id": ORG_B}, ORG_A),
+    ],
+    ids=["champ_absent", "utilisateur_sans_organisme", "groupe_sans_organisme", "autre_organisme"],
+)
+def test_meme_organisme_refuse(utilisateur, organisme_du_groupe):
+    assert not GroupService._meme_organisme(utilisateur, organisme_du_groupe)
 
 
 def test_membres_de_l_organisme_acceptes(service):
@@ -68,8 +86,7 @@ def test_utilisateur_d_un_autre_organisme_refuse(service):
     with pytest.raises(HTTPException) as exc:
         service._valider_membres(ORG_A, [u1, etranger])
     assert exc.value.status_code == 404
-    assert etranger in exc.value.detail
-    assert u1 not in exc.value.detail
+    assert exc.value.detail == f"Utilisateur(s) introuvable(s) dans l'organisme du groupe : {etranger}"
 
 
 def test_utilisateur_sans_organisme_refuse(service):
@@ -77,15 +94,29 @@ def test_utilisateur_sans_organisme_refuse(service):
     with pytest.raises(HTTPException) as exc:
         service._valider_membres(ORG_A, [sans_organisme])
     assert exc.value.status_code == 404
+    assert exc.value.detail == f"Utilisateur(s) introuvable(s) dans l'organisme du groupe : {sans_organisme}"
 
 
 def test_utilisateur_inexistant_refuse(service):
+    inconnu = str(ObjectId())
     with pytest.raises(HTTPException) as exc:
-        service._valider_membres(ORG_A, [str(ObjectId())])
+        service._valider_membres(ORG_A, [inconnu])
     assert exc.value.status_code == 404
+    assert exc.value.detail == f"Utilisateur(s) introuvable(s) dans l'organisme du groupe : {inconnu}"
+
+
+def test_les_refuses_sont_listes_dans_l_ordre_de_la_demande(service):
+    membre = _utilisateur(service, ORG_A)
+    etranger = _utilisateur(service, ORG_B)
+    inconnu = str(ObjectId())
+    with pytest.raises(HTTPException) as exc:
+        service._valider_membres(ORG_A, [membre, etranger, inconnu])
+    assert exc.value.status_code == 404
+    assert exc.value.detail == f"Utilisateur(s) introuvable(s) dans l'organisme du groupe : {etranger}, {inconnu}"
 
 
 def test_identifiant_invalide_refuse_en_400(service):
     with pytest.raises(HTTPException) as exc:
         service._valider_membres(ORG_A, ["pas-un-objectid"])
     assert exc.value.status_code == 400
+    assert exc.value.detail == "Identifiant d'utilisateur invalide : pas-un-objectid"

@@ -39,13 +39,13 @@ MongoDB doit tourner dans tous les cas, même pour `unit_test/` : des fixtures d
 |---|---|
 | `test_sessions_*` | Sessions et templates : création, clonage, droits (RBAC), visibilité, fin de session, allocation de modèles, cohérence avec l'organisme |
 | `test_organismes_*` | Organismes : CRUD, assignation d'un admin, suppression (avec dépendances, factures), informations légales |
-| `test_groupes_*`, `test_group_service_*` | Groupes : création, membres (validation des membres), nom unique, suppression, RBAC, filtres du formateur |
+| `test_groupes_*` | Groupes : création, membres (validation des membres), nom unique, suppression, RBAC, filtres du formateur |
 | `test_contrats_*` | Réponses d'erreur des groupes et des sessions : identifiant mal formé (400), ressource absente (404), champ interdit (422) |
 | `test_utilisateurs_*` | Utilisateurs : endpoints, gestion enrichie, matricule, suppression (retrait des groupes), jeux de données de QA |
 | `test_csv_*` | Import CSV : validation, formateurs (existence, organisme, rôle), doublons, liens d'activation, reprise après création du formateur, réimport sans retrait de membres |
 | `test_factures_*` et `test_facturation_*` | Factures : modèle, calcul, HTML, PDF, service, émission (validation puis concurrence sur vraie base), endpoints ; facturation mensuelle depuis le registre de consommation |
 | `test_consommation_*`, `test_budget_*`, `test_usage_*`, `test_reglages_*`, `test_videos_registre`, `test_videos_service_registre` | Registre de consommation, budget et plafonds par organisme, rapports d'usage, réglages (taux, marge, plafonds) |
-| `test_droits_modeles_*`, `test_modeles_*`, `test_modele_*`, `test_models_config_*`, `test_factory_*`, `test_validate_model_*`, `test_preferences_*` | Quels modèles voit chaque utilisateur (résolveur, application, régression), configuration et amorçage des modèles, fabrique de modèles, modèle mal configuré, préférences d'organisme |
+| `test_droits_modeles_*`, `test_modeles_*`, `test_modele_*`, `test_models_config_*`, `test_factory_*`, `test_validate_model_*`, `test_preferences_*` | Quels modèles voit chaque utilisateur (résolveur, application), configuration et amorçage des modèles, fabrique de modèles, modèle mal configuré, préférences d'organisme |
 | `test_prompts_*`, `test_images_*`, `test_videos_*`, `test_comparaisons_*`, `test_erreur_fournisseur_*` | Générations et leur historique (y compris l'erreur renvoyée par le fournisseur) ; `…_controle_acces` = qui peut supprimer quoi |
 | `test_auth_*`, `test_activation_*`, `test_finalisation_*`, `test_mots_de_passe_*`, `test_limitation_de_debit_*`, `test_rate_limit_*` | Connexion, activation par lien, finalisation d'inscription, mots de passe, limitation de débit (clé par utilisateur, drapeau `DISABLE_RATE_LIMIT`) |
 | `test_comments_*`, `test_documentation_*`, `test_errors_*` | Commentaires, documentation de l'API, format des erreurs |

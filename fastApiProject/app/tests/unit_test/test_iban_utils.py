@@ -28,15 +28,12 @@ def test_iban_valides(iban):
         "1234567890123456",              # ne commence pas par un code pays
         "FR76 3000 6000 0112 3456 789é 189",
         "",
+        None,                            # pas du texte
+        123,                             # pas du texte
     ],
 )
 def test_iban_invalides(iban):
     assert iban_valide(iban) is False
-
-
-def test_iban_refuse_un_non_texte():
-    assert iban_valide(None) is False
-    assert iban_valide(123) is False
 
 
 def test_normaliser_iban():

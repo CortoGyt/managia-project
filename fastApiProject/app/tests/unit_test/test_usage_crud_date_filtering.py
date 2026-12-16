@@ -141,7 +141,3 @@ class TestFiltrageParDateDeLaConsommation:
         combined = crud._obtenir_usage_combine([email], datetime(2026, 8, 1), datetime(2026, 9, 1))
 
         assert combined == []
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

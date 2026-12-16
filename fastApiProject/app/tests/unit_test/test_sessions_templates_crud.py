@@ -1,5 +1,5 @@
 """
-Tests unitaires pour les opérations CRUD de SessionTemplate.
+Tests unitaires pour les opérations CRUD de SessionTemplate (sur la base de test).
 Teste la couche CRUD pure, sans logique de service ni contrôle d'accès.
 """
 
@@ -17,16 +17,13 @@ from bson import ObjectId
 
 
 class TestCrudDesTemplatesDeSession:
-    """Teste les opérations de SessionTemplateCRUD"""
 
     @pytest.fixture
     def crud(self):
-        """Initialise le CRUD pour le test"""
         return SessionTemplateCRUD()
 
     @pytest.fixture
     def template_exemple(self):
-        """Crée des données de modèle d'exemple"""
         return SessionTemplateCreate(
             name="Python 101 Video Template",
             description="Intro to Python with video content",
@@ -37,177 +34,122 @@ class TestCrudDesTemplatesDeSession:
         )
 
     def test_creation_stocke_tous_les_champs(self, crud, template_exemple, suivi_documents):
-        """Test que la création d'un modèle stocke correctement tous les champs"""
-        result = crud.creer_template(template_exemple)
+        cree = crud.creer_template(template_exemple)
+        suivi_documents.suivre_document("session_templates", cree["_id"])
 
-        assert result is not None
-        assert "_id" in result
-        assert result["name"] == template_exemple.name
-        assert result["description"] == template_exemple.description
-        assert result["template_type"] == template_exemple.template_type
-        assert result["model_allocation"] == template_exemple.model_allocation
-        assert result["default_duration"] == template_exemple.default_duration
-        assert result["organization_id"] == template_exemple.organization_id
-        assert "created_at" in result
-        assert "updated_at" in result
-
-        # Suivi pour le nettoyage
-        suivi_documents.suivre_document("session_templates", result["_id"])
+        assert "_id" in cree
+        assert cree["name"] == template_exemple.name
+        assert cree["description"] == template_exemple.description
+        assert cree["template_type"] == template_exemple.template_type
+        assert cree["model_allocation"] == template_exemple.model_allocation
+        assert cree["default_duration"] == template_exemple.default_duration
+        assert cree["organization_id"] == template_exemple.organization_id
+        assert "created_at" in cree
+        assert "updated_at" in cree
 
     def test_lecture_par_id(self, crud, template_exemple, suivi_documents):
-        """Test de récupération d'un modèle par ID"""
-        created = crud.creer_template(template_exemple)
-        suivi_documents.suivre_document("session_templates", created["_id"])
+        cree = crud.creer_template(template_exemple)
+        suivi_documents.suivre_document("session_templates", cree["_id"])
 
-        retrieved = crud.obtenir_template(str(created["_id"]))
+        relu = crud.obtenir_template(str(cree["_id"]))
 
-        assert retrieved is not None
-        assert retrieved["_id"] == created["_id"]
-        assert retrieved["name"] == template_exemple.name
+        assert relu["_id"] == cree["_id"]
+        assert relu["name"] == template_exemple.name
 
     def test_lecture_d_un_id_inexistant_renvoie_none(self, crud):
-        """Test que get renvoie None pour un ID inexistant"""
-        fake_id = str(ObjectId())
-        result = crud.obtenir_template(fake_id)
-        assert result is None
+        assert crud.obtenir_template(str(ObjectId())) is None
 
     def test_liste_filtree_par_organisme(self, crud, template_exemple, suivi_documents):
-        """Test du listing des modèles filtrés par organisme"""
-        org_id = template_exemple.organization_id
-
-        # Création de plusieurs modèles
-        t1 = template_exemple.model_copy(update={"name": "Template 1"})
-        t2 = template_exemple.model_copy(update={"name": "Template 2"})
-        created1 = crud.creer_template(t1)
-        created2 = crud.creer_template(t2)
-        suivi_documents.suivre_document("session_templates", created1["_id"])
-        suivi_documents.suivre_document("session_templates", created2["_id"])
-
-        # Création d'un modèle dans un organisme différent (ne devrait pas être renvoyé)
-        other_org = template_exemple.model_copy(
-            update={
-                "name": "Other Org Template",
-                "organization_id": str(ObjectId()),
-            }
+        organisme = template_exemple.organization_id
+        premier = crud.creer_template(template_exemple.model_copy(update={"name": "Template 1"}))
+        second = crud.creer_template(template_exemple.model_copy(update={"name": "Template 2"}))
+        # Un template d'un autre organisme : il ne doit pas être renvoyé
+        autre = crud.creer_template(
+            template_exemple.model_copy(update={"name": "Other Org Template", "organization_id": str(ObjectId())})
         )
-        created_other = crud.creer_template(other_org)
-        suivi_documents.suivre_document("session_templates", created_other["_id"])
+        for document in (premier, second, autre):
+            suivi_documents.suivre_document("session_templates", document["_id"])
 
-        # Requête par organisme
-        results = crud.obtenir_tous_les_templates({"organization_id": org_id})
+        resultats = crud.obtenir_tous_les_templates({"organization_id": organisme})
 
-        assert len(results) == 2
-        all_match_org = True
-        for t in results:
-            if t["organization_id"] != org_id:
-                all_match_org = False
-                break
-        assert all_match_org
-        result_names = set()
-        for t in results:
-            result_names.add(t["name"])
-        assert result_names == {"Template 1", "Template 2"}
+        trouves = set()
+        for template in resultats:
+            trouves.add((template["name"], template["organization_id"]))
+        assert len(resultats) == 2
+        assert trouves == {("Template 1", organisme), ("Template 2", organisme)}
 
     def test_liste_triee_du_plus_recent_au_plus_ancien(self, crud, template_exemple, suivi_documents):
-        """Test que les modèles sont triés par created_at décroissant (les plus récents en premier)"""
-        org_id = template_exemple.organization_id
-        t1 = template_exemple.model_copy(update={"name": "First"})
-        created1 = crud.creer_template(t1)
-        suivi_documents.suivre_document("session_templates", created1["_id"])
-
+        organisme = template_exemple.organization_id
+        ancien = crud.creer_template(template_exemple.model_copy(update={"name": "First"}))
+        suivi_documents.suivre_document("session_templates", ancien["_id"])
         time.sleep(0.1)  # Garantit des horodatages différents
+        recent = crud.creer_template(template_exemple.model_copy(update={"name": "Second"}))
+        suivi_documents.suivre_document("session_templates", recent["_id"])
 
-        t2 = template_exemple.model_copy(update={"name": "Second"})
-        created2 = crud.creer_template(t2)
-        suivi_documents.suivre_document("session_templates", created2["_id"])
+        resultats = crud.obtenir_tous_les_templates({"organization_id": organisme})
 
-        results = crud.obtenir_tous_les_templates({"organization_id": org_id})
-
-        # Devrait être trié avec les plus récents en premier
-        assert results[0]["name"] == "Second"
-        assert results[1]["name"] == "First"
+        assert resultats[0]["name"] == "Second"
+        assert resultats[1]["name"] == "First"
 
     def test_modification_des_champs(self, crud, template_exemple, suivi_documents):
-        """Test de mise à jour des champs d'un modèle"""
-        created = crud.creer_template(template_exemple)
-        suivi_documents.suivre_document("session_templates", created["_id"])
-
-        update_data = SessionTemplateUpdate(
+        cree = crud.creer_template(template_exemple)
+        suivi_documents.suivre_document("session_templates", cree["_id"])
+        modification = SessionTemplateUpdate(
             description="Updated description",
             default_duration=180,
             model_allocation=["gpt-4-turbo"],
         )
 
-        updated = crud.mettre_a_jour_template(str(created["_id"]), update_data)
+        modifie = crud.mettre_a_jour_template(str(cree["_id"]), modification)
 
-        assert updated is not None
-        assert updated["description"] == "Updated description"
-        assert updated["default_duration"] == 180
-        assert updated["model_allocation"] == ["gpt-4-turbo"]
-        # Les champs immuables restent inchangés
-        assert updated["name"] == template_exemple.name
-        assert updated["template_type"] == template_exemple.template_type
+        assert modifie["description"] == "Updated description"
+        assert modifie["default_duration"] == 180
+        assert modifie["model_allocation"] == ["gpt-4-turbo"]
+        # Les champs non envoyés restent inchangés
+        assert modifie["name"] == template_exemple.name
+        assert modifie["template_type"] == template_exemple.template_type
 
     def test_modification_partielle(self, crud, template_exemple, suivi_documents):
-        """Test de mise à jour partielle (certains champs seulement)"""
-        created = crud.creer_template(template_exemple)
-        suivi_documents.suivre_document("session_templates", created["_id"])
+        cree = crud.creer_template(template_exemple)
+        suivi_documents.suivre_document("session_templates", cree["_id"])
 
-        # Mise à jour de la description uniquement
-        update_data = SessionTemplateUpdate(description="Just description")
-        updated = crud.mettre_a_jour_template(str(created["_id"]), update_data)
+        modifie = crud.mettre_a_jour_template(str(cree["_id"]), SessionTemplateUpdate(description="Just description"))
 
-        assert updated["description"] == "Just description"
-        assert updated["default_duration"] == template_exemple.default_duration  # Inchangé
+        assert modifie["description"] == "Just description"
+        assert modifie["default_duration"] == template_exemple.default_duration
 
     def test_modification_d_un_id_inexistant_renvoie_none(self, crud):
-        """Test que la mise à jour d'un modèle inexistant renvoie None"""
-        fake_id = str(ObjectId())
-        update_data = SessionTemplateUpdate(description="New desc")
-        result = crud.mettre_a_jour_template(fake_id, update_data)
-        assert result is None
+        modification = SessionTemplateUpdate(description="New desc")
+        assert crud.mettre_a_jour_template(str(ObjectId()), modification) is None
 
     def test_suppression(self, crud, template_exemple, suivi_documents):
-        """Test de suppression d'un modèle"""
-        created = crud.creer_template(template_exemple)
-        template_id = str(created["_id"])
+        cree = crud.creer_template(template_exemple)
+        # Suivi même si le test supprime le template : il reste nettoyé si le test échoue avant
+        suivi_documents.suivre_document("session_templates", cree["_id"])
+        identifiant = str(cree["_id"])
 
-        success = crud.supprimer_template(template_id)
-
-        assert success is True
-        # Vérifie qu'il a bien disparu
-        retrieved = crud.obtenir_template(template_id)
-        assert retrieved is None
-
-        # Pas besoin de suivi puisqu'il a été supprimé
+        assert crud.supprimer_template(identifiant) is True
+        assert crud.obtenir_template(identifiant) is None
 
     def test_suppression_d_un_id_inexistant_renvoie_false(self, crud):
-        """Test que la suppression renvoie False pour un modèle inexistant"""
-        fake_id = str(ObjectId())
-        result = crud.supprimer_template(fake_id)
-        assert result is False
+        assert crud.supprimer_template(str(ObjectId())) is False
 
     def test_date_de_modification_change_apres_modification(self, crud, template_exemple, suivi_documents):
-        """Test que updated_at change lors d'une mise à jour"""
+        cree = crud.creer_template(template_exemple)
+        suivi_documents.suivre_document("session_templates", cree["_id"])
 
-        created = crud.creer_template(template_exemple)
-        suivi_documents.suivre_document("session_templates", created["_id"])
-
-        original_updated_at = created["updated_at"]
-        # Normalisation défensive de la conscience du fuseau horaire
-        if original_updated_at.tzinfo is None:
-            original_updated_at = original_updated_at.replace(tzinfo=timezone.utc)
+        date_initiale = cree["updated_at"]
+        if date_initiale.tzinfo is None:
+            date_initiale = date_initiale.replace(tzinfo=timezone.utc)
 
         time.sleep(0.1)  # Garantit une différence d'horodatage
 
-        update_data = SessionTemplateUpdate(description="New desc")
-        updated = crud.mettre_a_jour_template(str(created["_id"]), update_data)
+        modifie = crud.mettre_a_jour_template(str(cree["_id"]), SessionTemplateUpdate(description="New desc"))
 
-        # Normalisation défensive de la conscience du fuseau horaire
-        updated_at = updated["updated_at"]
-        if updated_at.tzinfo is None:
-            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        date_modifiee = modifie["updated_at"]
+        if date_modifiee.tzinfo is None:
+            date_modifiee = date_modifiee.replace(tzinfo=timezone.utc)
         # On vérifie que la date a été réécrite, pas qu'elle a augmenté : sous WSL2,
         # l'horloge peut reculer pendant le test. MongoDB arrondit à la milliseconde.
-        original_en_base = original_updated_at.replace(microsecond=original_updated_at.microsecond // 1000 * 1000)
-        assert updated_at != original_en_base
+        date_initiale_en_base = date_initiale.replace(microsecond=date_initiale.microsecond // 1000 * 1000)
+        assert date_modifiee != date_initiale_en_base

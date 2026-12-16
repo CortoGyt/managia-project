@@ -18,6 +18,15 @@ def _tableau(service, lignes):
     return service._nettoyer_dataframe(pd.DataFrame(lignes, columns=COLONNES))
 
 
+def _lignes_de_type(lignes, type_de_ligne):
+    """Garde les lignes de l'aperçu du type demandé (« formateur » ou « eleve »)."""
+    retenues = []
+    for ligne in lignes:
+        if ligne["type"] == type_de_ligne:
+            retenues.append(ligne)
+    return retenues
+
+
 def test_deux_formateurs_differents_dans_un_groupe_sont_refuses(service):
     df = _tableau(service, [
         ["G1", "DUPONT", "Anne", "anne@test.fr", "MARTIN", "Luc", "luc@test.fr"],
@@ -44,9 +53,14 @@ def test_le_formateur_est_lu_meme_s_il_n_est_pas_sur_la_premiere_ligne_du_groupe
         ["G1", "DUPONT", "Anne", "anne@test.fr", "PETIT", "Zoe", "zoe@test.fr"],
     ])
     lignes = service._grouper_lignes(df)
-    formateurs = [ligne for ligne in lignes if ligne["type"] == "formateur"]
-    assert [(f["Groupe"], f["Formateur_mail"]) for f in formateurs] == [("G1", "anne@test.fr")]
-    assert sorted(ligne["Eleve_Mail"] for ligne in lignes if ligne["type"] == "eleve") == ["luc@test.fr", "zoe@test.fr"]
+    paires_formateurs = []
+    for formateur in _lignes_de_type(lignes, "formateur"):
+        paires_formateurs.append((formateur["Groupe"], formateur["Formateur_mail"]))
+    assert paires_formateurs == [("G1", "anne@test.fr")]
+    mails_eleves = []
+    for eleve in _lignes_de_type(lignes, "eleve"):
+        mails_eleves.append(eleve["Eleve_Mail"])
+    assert sorted(mails_eleves) == ["luc@test.fr", "zoe@test.fr"]
 
 
 def test_un_seul_formateur_par_groupe_dans_l_apercu(service):
@@ -55,4 +69,4 @@ def test_un_seul_formateur_par_groupe_dans_l_apercu(service):
         ["G1", "DUPONT", "Anne", "anne@test.fr", "PETIT", "Zoe", "zoe@test.fr"],
     ])
     lignes = service._grouper_lignes(df)
-    assert sum(1 for ligne in lignes if ligne["type"] == "formateur") == 1
+    assert len(_lignes_de_type(lignes, "formateur")) == 1

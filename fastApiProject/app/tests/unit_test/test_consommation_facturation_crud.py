@@ -1,4 +1,4 @@
-"""Tests des agrégations du registre utilisées par la facturation mensuelle (avec une base simulée)."""
+"""Tests des agrégations du registre utilisées par la facturation mensuelle (sur la base de test)."""
 
 import uuid
 from datetime import datetime, timezone

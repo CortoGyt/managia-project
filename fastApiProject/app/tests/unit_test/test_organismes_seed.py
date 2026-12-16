@@ -25,5 +25,7 @@ def test_chaque_organisme_du_seed_est_un_organisme_valide():
 
 
 def test_les_org_code_du_seed_sont_uniques():
-    codes = [document["org_code"] for document in _charger_seed()]
+    codes = []
+    for document in _charger_seed():
+        codes.append(document["org_code"])
     assert len(codes) == len(set(codes))

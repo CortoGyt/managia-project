@@ -100,11 +100,11 @@ def test_comparaison_dont_un_modele_est_en_erreur_echoue_sans_historique():
     assert "mistral-small" in info.value.log_details
     assert service.crud.db.insertions == []
     # le modèle qui a répondu a été facturé : il reste inscrit au registre
-    assert [
-        a["modelused"]
-        for a in service.consommation.appels
-        if a["resultat_fournisseur"] is REPONSE_OK
-    ] == ["gpt-4o-mini"]
+    modeles_factures = []
+    for appel in service.consommation.appels:
+        if appel["resultat_fournisseur"] is REPONSE_OK:
+            modeles_factures.append(appel["modelused"])
+    assert modeles_factures == ["gpt-4o-mini"]
 
 
 def test_comparaison_normale_est_enregistree():

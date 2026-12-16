@@ -6,7 +6,6 @@ from datetime import date
 import pytest
 from app.models.facture_model import SnapshotOrganisme
 from app.utils.facture.emission_facture import (
-    INDEMNITE_MINIMALE_CENTS,
     construire_snapshot,
     verifier_pret_pour_emission,
 )
@@ -110,8 +109,10 @@ def test_champ_obligatoire_manquant_chez_l_emetteur(champ, libelle):
 
 def test_une_chaine_vide_ou_blanche_compte_comme_manquante():
     resultat = verifier(emetteur=emetteur_complet(siren="", ville="   "))
-    assert "Organisme émetteur : SIREN manquant" in resultat["organismes"]
-    assert "Organisme émetteur : ville manquant" in resultat["organismes"]
+    assert resultat["organismes"] == [
+        "Organisme émetteur : ville manquant",
+        "Organisme émetteur : SIREN manquant",
+    ]
 
 
 def test_l_iban_et_le_capital_ne_sont_pas_exiges():
@@ -134,14 +135,11 @@ def test_champ_obligatoire_manquant_chez_le_client(champ, libelle):
     assert verifier(client=client)["organismes"] == [f"Client : {libelle} manquant"]
 
 
-def test_siren_du_client_obligatoire_en_france():
-    client = client_complet()
+@pytest.mark.parametrize("surcharges", [{}, {"pays": "FR"}], ids=["pays_absent", "pays_fr"])
+def test_siren_du_client_obligatoire_en_france(surcharges):
+    client = client_complet(**surcharges)
     del client["siren"]
     assert verifier(client=client)["organismes"] == ["Client : SIREN manquant"]
-
-    client_france_explicite = client_complet(pays="FR")
-    del client_france_explicite["siren"]
-    assert verifier(client=client_france_explicite)["organismes"] == ["Client : SIREN manquant"]
 
 
 def test_siren_du_client_non_exige_a_l_etranger():
@@ -152,14 +150,20 @@ def test_siren_du_client_non_exige_a_l_etranger():
 
 # ---------- facture : dates ----------
 
-def test_date_de_prestation_manquante_ou_invalide():
-    assert verifier(facture_complete(date_prestation=None))["facture"] == ["date de prestation manquante"]
-    assert verifier(facture_complete(date_prestation="15/09/2026"))["facture"] == ["date de prestation invalide"]
+@pytest.mark.parametrize(
+    "valeur, attendu",
+    [(None, "date de prestation manquante"), ("15/09/2026", "date de prestation invalide")],
+)
+def test_date_de_prestation_manquante_ou_invalide(valeur, attendu):
+    assert verifier(facture_complete(date_prestation=valeur))["facture"] == [attendu]
 
 
-def test_date_d_echeance_manquante_ou_invalide():
-    assert verifier(facture_complete(date_echeance=None))["facture"] == ["date d'échéance manquante"]
-    assert verifier(facture_complete(date_echeance="pas une date"))["facture"] == ["date d'échéance invalide"]
+@pytest.mark.parametrize(
+    "valeur, attendu",
+    [(None, "date d'échéance manquante"), ("pas une date", "date d'échéance invalide")],
+)
+def test_date_d_echeance_manquante_ou_invalide(valeur, attendu):
+    assert verifier(facture_complete(date_echeance=valeur))["facture"] == [attendu]
 
 
 def test_echeance_ne_peut_pas_preceder_l_emission():
@@ -175,9 +179,9 @@ def test_echeance_le_jour_de_l_emission_est_acceptee():
 
 # ---------- facture : paiement ----------
 
-def test_conditions_de_paiement_manquantes():
-    assert verifier(facture_complete(conditions_paiement=None))["facture"] == ["conditions de paiement manquantes"]
-    assert verifier(facture_complete(conditions_paiement="  "))["facture"] == ["conditions de paiement manquantes"]
+@pytest.mark.parametrize("valeur", [None, "  "], ids=["absentes", "blanches"])
+def test_conditions_de_paiement_manquantes(valeur):
+    assert verifier(facture_complete(conditions_paiement=valeur))["facture"] == ["conditions de paiement manquantes"]
 
 
 def test_taux_des_penalites_manquant():
@@ -186,28 +190,32 @@ def test_taux_des_penalites_manquant():
     ]
 
 
-def test_indemnite_de_recouvrement_minimale():
-    assert INDEMNITE_MINIMALE_CENTS == 4000
-    assert verifier(facture_complete(indemnite_recouvrement_cents=4000))["facture"] == []
-    assert verifier(facture_complete(indemnite_recouvrement_cents=5000))["facture"] == []
+@pytest.mark.parametrize("valeur", [4000, 5000])
+def test_indemnite_de_recouvrement_au_moins_egale_au_minimum_acceptee(valeur):
+    assert verifier(facture_complete(indemnite_recouvrement_cents=valeur))["facture"] == []
 
-    for valeur in (3999, 0, None):
-        resultat = verifier(facture_complete(indemnite_recouvrement_cents=valeur))
-        assert resultat["facture"] == [
-            "indemnité forfaitaire de recouvrement inférieure au minimum légal de 40,00 €"
-        ]
+
+@pytest.mark.parametrize("valeur", [3999, 0, None])
+def test_indemnite_de_recouvrement_sous_le_minimum_refusee(valeur):
+    resultat = verifier(facture_complete(indemnite_recouvrement_cents=valeur))
+    assert resultat["facture"] == [
+        "indemnité forfaitaire de recouvrement inférieure au minimum légal de 40,00 €"
+    ]
 
 
 # ---------- facture : lignes et total ----------
 
 def test_total_ht_nul_refuse():
     resultat = verifier(facture_complete(total_ht_cents=0))
-    assert "le total HT doit être supérieur à 0" in resultat["facture"]
+    assert resultat["facture"] == ["le total HT doit être supérieur à 0"]
 
 
 def test_facture_sans_ligne_refusee():
     resultat = verifier(facture_complete(lignes=[], total_ht_cents=0))
-    assert "le document ne comporte aucune ligne" in resultat["facture"]
+    assert resultat["facture"] == [
+        "le document ne comporte aucune ligne",
+        "le total HT doit être supérieur à 0",
+    ]
 
 
 # ---------- facture : TVA ----------
@@ -244,52 +252,47 @@ def test_cas_mixte_exige_les_deux():
     del emetteur["tva_intracom"]
 
     resultat = verifier(facture_complete(lignes=lignes, total_ht_cents=15000), emetteur=emetteur)
-    assert len(resultat["facture"]) == 2
-
-
-# ---------- agrégation ----------
+    assert resultat["facture"] == [
+        "numéro de TVA intracommunautaire de l'émetteur manquant (requis car la facture comporte de la TVA)",
+        "mention d'exonération de TVA manquante (requise car la facture comporte des lignes à 0 %)",
+    ]
 
 
 # ---------- snapshots ----------
 
-def test_snapshot_de_l_emetteur_contient_les_coordonnees_bancaires():
-    snapshot = construire_snapshot(emetteur_complet(), est_emetteur=True)
-
-    assert snapshot["organism_id"] == "aaaaaaaaaaaaaaaaaaaaaaaa"
-    assert snapshot["nom"] == "Ecole Emettrice"
-    assert snapshot["siren"] == "443061841"
-    assert snapshot["iban"] == "FR7630006000011234567890189"
-    assert snapshot["bic"] == "AGRIFRPP"
-    assert snapshot["numero_declaration_activite"] == "11750000000"
-
-
-def test_snapshot_du_client_n_a_ni_iban_ni_bic():
-    snapshot = construire_snapshot(client_complet(), est_emetteur=False)
-
-    assert snapshot["nom"] == "Centre Client"
-    assert snapshot["siren"] == "552032534"
-    assert "iban" not in snapshot
-    assert "bic" not in snapshot
-    assert "numero_declaration_activite" not in snapshot
-
-
-def test_snapshot_ne_copie_aucune_donnee_interne():
-    snapshot = construire_snapshot(emetteur_complet(), est_emetteur=True)
-
-    for interdit in ("_id", "admin_ids", "primary_admin_id", "created_at"):
-        assert interdit not in snapshot
+def test_snapshot_de_l_emetteur_par_liste_blanche():
+    """Coordonnées bancaires incluses, pays FR par défaut, aucune donnée interne (_id, admin_ids, created_at)."""
+    assert construire_snapshot(emetteur_complet(), est_emetteur=True) == {
+        "organism_id": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "nom": "Ecole Emettrice",
+        "adresse": "1 rue des Ecoles",
+        "code_postal": "35000",
+        "ville": "Rennes",
+        "contact": "contact@ecole.test",
+        "org_code": "ECOLE",
+        "siren": "443061841",
+        "siret": "44306184100047",
+        "tva_intracom": "FR00443061841",
+        "forme_juridique": "SAS",
+        "pays": "FR",
+        "iban": "FR7630006000011234567890189",
+        "bic": "AGRIFRPP",
+        "numero_declaration_activite": "11750000000",
+    }
 
 
-def test_pays_par_defaut_dans_le_snapshot():
-    assert construire_snapshot(emetteur_complet(), est_emetteur=True)["pays"] == "FR"
-    assert construire_snapshot(client_complet(pays="BE"), est_emetteur=False)["pays"] == "BE"
-
-
-def test_les_champs_absents_ne_sont_pas_inventes():
-    snapshot = construire_snapshot(client_complet(), est_emetteur=False)
-    assert "capital_social_cents" not in snapshot
-    assert "ville_rcs" not in snapshot
-    assert "tva_intracom" not in snapshot
+def test_snapshot_du_client_par_liste_blanche():
+    """Ni IBAN ni BIC chez le client, pays conservé, aucun champ absent inventé."""
+    assert construire_snapshot(client_complet(pays="BE"), est_emetteur=False) == {
+        "organism_id": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "nom": "Centre Client",
+        "adresse": "2 avenue du Centre",
+        "code_postal": "44000",
+        "ville": "Nantes",
+        "contact": "contact@centre.test",
+        "siren": "552032534",
+        "pays": "BE",
+    }
 
 
 def test_l_identifiant_est_converti_en_chaine():

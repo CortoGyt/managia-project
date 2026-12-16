@@ -30,18 +30,26 @@ def _image(**champs):
     return document
 
 
+def _champ(modeles, nom):
+    """Valeur du champ `nom` de chaque modèle, dans l'ordre."""
+    valeurs = []
+    for modele in modeles:
+        valeurs.append(getattr(modele, nom))
+    return valeurs
+
+
 def test_les_images_completes_sont_toutes_gardees_dans_l_ordre():
     documents = [_image(prompt="premier"), _image(prompt="second")]
     resultat = garder_documents_valides(documents, ImageResponse, "Image")
-    assert [image.prompt for image in resultat] == ["premier", "second"]
-    assert all(isinstance(image.id, str) for image in resultat)
+    assert _champ(resultat, "prompt") == ["premier", "second"]
+    assert _champ(resultat, "id") == [str(documents[0]["_id"]), str(documents[1]["_id"])]
 
 
 def test_une_image_incomplete_est_ecartee_et_journalisee_sans_bloquer_les_autres(journal):
     incomplete = _image()
     del incomplete["image_url"]
     resultat = garder_documents_valides([_image(prompt="bonne"), incomplete], ImageResponse, "Image")
-    assert [image.prompt for image in resultat] == ["bonne"]
+    assert _champ(resultat, "prompt") == ["bonne"]
     assert str(incomplete["_id"]) in journal.text
     assert "image_url" in journal.text
 
@@ -60,9 +68,10 @@ def test_une_video_sans_date_est_ecartee():
     bonne = {"_id": ObjectId(), "prompt": "une vague", "user_email": "forme@test.fr", "created_at": MAINTENANT}
     sans_date = {"_id": ObjectId(), "prompt": "un nuage", "user_email": "forme@test.fr"}
     resultat = garder_documents_valides([bonne, sans_date], VideoResponse, "Vidéo")
-    assert [video.prompt for video in resultat] == ["une vague"]
+    assert _champ(resultat, "prompt") == ["une vague"]
 
 
 def test_la_reponse_garde_la_cle__id_attendue_par_le_front():
-    resultat = garder_documents_valides([_image()], ImageResponse, "Image")
-    assert "_id" in resultat[0].model_dump(by_alias=True)
+    image = _image()
+    resultat = garder_documents_valides([image], ImageResponse, "Image")
+    assert resultat[0].model_dump(by_alias=True)["_id"] == str(image["_id"])

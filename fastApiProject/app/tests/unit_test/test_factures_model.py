@@ -56,8 +56,11 @@ def test_quantite_invalide_refusee(quantite):
         LigneFactureCreate(**ligne_valide(quantite_centiemes=quantite))
 
 
-def test_prix_zero_autorise_mais_pas_negatif():
+def test_prix_zero_autorise():
     assert LigneFactureCreate(**ligne_valide(prix_unitaire_ht_cents=0)).prix_unitaire_ht_cents == 0
+
+
+def test_prix_negatif_refuse():
     with pytest.raises(ValidationError):
         LigneFactureCreate(**ligne_valide(prix_unitaire_ht_cents=-1))
 
@@ -118,13 +121,13 @@ def test_emetteur_id_invalide_refuse():
         FactureCreate(**facture_valide(emetteur_id="pas-un-id"))
 
 
-def test_champ_inconnu_refuse_a_la_creation():
+@pytest.mark.parametrize(
+    "champ, valeur",
+    [("total_ttc_cents", 100), ("statut", "emise"), ("numero", "F-2026-001")],
+)
+def test_champ_inconnu_refuse_a_la_creation(champ, valeur):
     with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(total_ttc_cents=100))
-    with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(statut="emise"))
-    with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(numero="F-2026-001"))
+        FactureCreate(**facture_valide(**{champ: valeur}))
 
 
 def test_dates_lues_depuis_des_chaines_iso():
@@ -138,20 +141,27 @@ def test_date_invalide_refusee():
         FactureCreate(**facture_valide(date_echeance="31/10/2026"))
 
 
-def test_categorie_operation_valide_et_invalide():
+def test_categorie_operation_valide_acceptee():
     facture = FactureCreate(**facture_valide(categorie_operation="mixte"))
     assert facture.categorie_operation == CategorieOperation.MIXTE
+
+
+def test_categorie_operation_inconnue_refusee():
     with pytest.raises(ValidationError):
         FactureCreate(**facture_valide(categorie_operation="autre"))
 
 
-def test_indemnite_et_penalites_bornees():
+@pytest.mark.parametrize(
+    "champ, valeur",
+    [
+        ("indemnite_recouvrement_cents", -1),
+        ("indemnite_recouvrement_cents", 100_001),
+        ("taux_penalites_retard_bp", 10001),
+    ],
+)
+def test_indemnite_et_penalites_bornees(champ, valeur):
     with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(indemnite_recouvrement_cents=-1))
-    with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(indemnite_recouvrement_cents=100_001))
-    with pytest.raises(ValidationError):
-        FactureCreate(**facture_valide(taux_penalites_retard_bp=10001))
+        FactureCreate(**facture_valide(**{champ: valeur}))
 
 
 # ---------- FactureUpdate ----------
@@ -165,25 +175,14 @@ def test_modification_partielle_acceptee():
 
 # ---------- statuts ----------
 
-def test_transitions_autorisees():
-    assert TRANSITIONS_STATUT[StatutFacture.BROUILLON] == (StatutFacture.EMISE,)
-    assert StatutFacture.PAYEE in TRANSITIONS_STATUT[StatutFacture.EMISE]
-    assert StatutFacture.ANNULEE in TRANSITIONS_STATUT[StatutFacture.EMISE]
-
-
-def test_statuts_terminaux():
-    assert TRANSITIONS_STATUT[StatutFacture.PAYEE] == ()
-    assert TRANSITIONS_STATUT[StatutFacture.ANNULEE] == ()
-
-
-def test_tous_les_statuts_ont_une_entree_de_transition():
-    for statut in StatutFacture:
-        assert statut in TRANSITIONS_STATUT
-
-
-def test_on_ne_peut_pas_revenir_a_brouillon():
-    for statut in StatutFacture:
-        assert StatutFacture.BROUILLON not in TRANSITIONS_STATUT[statut]
+def test_table_des_transitions_de_statut():
+    """Chaque statut a son entrée, payée et annulée sont terminaux, et rien ne revient à brouillon."""
+    assert TRANSITIONS_STATUT == {
+        StatutFacture.BROUILLON: (StatutFacture.EMISE,),
+        StatutFacture.EMISE: (StatutFacture.PAYEE, StatutFacture.ANNULEE),
+        StatutFacture.PAYEE: (),
+        StatutFacture.ANNULEE: (),
+    }
 
 
 # ---------- FactureDisplay ----------

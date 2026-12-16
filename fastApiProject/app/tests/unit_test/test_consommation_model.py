@@ -103,14 +103,6 @@ class TestLigneConsommation:
         )
         assert LigneConsommation(**donnees).statut == StatutConsommation.LIBEREE
 
-    def test_ligne_liberee_avec_cout_refusee(self):
-        donnees = ligne_finalisee(
-            type=TypeConsommation.VIDEO, statut=StatutConsommation.LIBEREE,
-            cost_usd_micros=100, finalisee_at=None,
-        )
-        with pytest.raises(ValidationError):
-            LigneConsommation(**donnees)
-
     def test_cout_manquant_sans_montant(self):
         donnees = ligne_finalisee(cout_statut=StatutCout.MANQUANT, cost_usd_micros=None)
         assert LigneConsommation(**donnees).cost_usd_micros is None

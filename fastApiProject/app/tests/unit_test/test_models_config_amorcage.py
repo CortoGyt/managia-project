@@ -60,31 +60,21 @@ def test_endpoint_de_chaque_modele_actif_correspond_a_son_type():
     assert en_erreur == [], "Endpoints incohérents : " + " ; ".join(en_erreur)
 
 
-def test_les_modeles_par_defaut_existent_dans_le_fichier():
+def test_les_modeles_par_defaut_existent_et_sont_actifs():
     donnees = _charger()
-    identifiants = []
+    presents = []
     for modele in donnees["models"]:
-        identifiants.append(modele["model_id"])
-
-    manquants = []
-    for type_modele, par_defaut in donnees["defaults"].items():
-        for identifiant in par_defaut:
-            if identifiant not in identifiants:
-                manquants.append(f"{type_modele} : {identifiant}")
-
-    assert manquants == [], "Modèles par défaut absents du fichier : " + " ; ".join(manquants)
-
-
-def test_les_modeles_par_defaut_sont_actifs():
-    donnees = _charger()
+        presents.append(modele["model_id"])
     actifs = []
     for modele in _modeles_actifs(donnees):
         actifs.append(modele["model_id"])
 
-    inactifs = []
+    problemes = []
     for type_modele, par_defaut in donnees["defaults"].items():
         for identifiant in par_defaut:
-            if identifiant not in actifs:
-                inactifs.append(f"{type_modele} : {identifiant}")
+            if identifiant not in presents:
+                problemes.append(f"{type_modele} : {identifiant} absent du fichier")
+            elif identifiant not in actifs:
+                problemes.append(f"{type_modele} : {identifiant} inactif")
 
-    assert inactifs == [], "Modèles par défaut inactifs dans le fichier : " + " ; ".join(inactifs)
+    assert problemes == [], "Modèles par défaut inutilisables : " + " ; ".join(problemes)

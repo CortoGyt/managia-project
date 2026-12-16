@@ -1,169 +1,124 @@
 """
-Tests pour ModelsConfigService.
+Tests de ModelsConfigService, sans base de données : lecture de tous les modèles, activation et
+désactivation d'un modèle, mise en forme pour l'API.
 
-Couverture :
-- obtenir_tous_les_modeles()
-- basculer_modele()
+Le service est construit sans son __init__ (qui ouvrirait MongoDB) ; le CRUD des modèles et la recherche
+des sessions qui utilisent un modèle sont remplacés par des doublures.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from app.core.exceptions import AppException, ValidationException
 from app.services.models_config_service import ModelsConfigService
 
+GPT = {
+    "_id": "id1",
+    "model_id": "gpt-4o-mini",
+    "display_name": "GPT-4o Mini",
+    "description": "Fast text model",
+    "type": "text",
+    "provider": "openai",
+    "is_active": True,
+    "endpoint": "https://api.openai.com",
+}
+DALLE = {
+    "_id": "id2",
+    "model_id": "dall-e-3",
+    "display_name": "DALL-E 3",
+    "description": "Image generation",
+    "type": "image",
+    "provider": "openai",
+    "is_active": False,
+    "endpoint": "https://api.openai.com",
+}
+
+
+def _mis_en_forme(modele):
+    """Ce que _formater_modele renvoie pour un modèle complet, sans champs de désactivation."""
+    return {
+        "model_id": modele["model_id"],
+        "display_name": modele["display_name"],
+        "description": modele["description"],
+        "type": modele["type"],
+        "provider": modele["provider"],
+        "is_active": modele["is_active"],
+        "endpoint": modele["endpoint"],
+        "disabled_reason": None,
+        "disabled_by": None,
+        "disabled_at": None,
+    }
+
 
 @pytest.fixture
 def service():
-    """Crée une instance du service."""
-    return ModelsConfigService()
-
-
-@pytest.fixture
-def faux_modeles():
-    """Modèles simulés issus de la base de données."""
-    return [
-        {
-            "_id": "id1",
-            "model_id": "gpt-4o-mini",
-            "display_name": "GPT-4o Mini",
-            "description": "Fast text model",
-            "type": "text",
-            "provider": "openai",
-            "is_active": True,
-            "endpoint": "https://api.openai.com",
-        },
-        {
-            "_id": "id2",
-            "model_id": "dall-e-3",
-            "display_name": "DALL-E 3",
-            "description": "Image generation",
-            "type": "image",
-            "provider": "openai",
-            "is_active": False,
-            "endpoint": "https://api.openai.com",
-        },
-    ]
+    """Service sans base : faux CRUD, et aucune session n'utilise le modèle."""
+    instance = ModelsConfigService.__new__(ModelsConfigService)
+    instance.crud = MagicMock()
+    instance._trouver_sessions_utilisant_modele = lambda model_id: []
+    return instance
 
 
 class TestLectureDeTousLesModeles:
-    """Tests de obtenir_tous_les_modeles()."""
+    def test_lecture_reussie_de_tous_les_modeles(self, service):
+        service.crud.lister_tous_les_modeles.return_value = [GPT, DALLE]
 
-    @patch("app.services.models_config_service.ModelCRUD")
-    def test_lecture_reussie_de_tous_les_modeles(self, mock_crud_class, service, faux_modeles):
-        """Test de récupération réussie de tous les modèles."""
-        mock_crud = MagicMock()
-        mock_crud.lister_tous_les_modeles.return_value = faux_modeles
-        mock_crud_class.return_value = mock_crud
-        service.crud = mock_crud
+        assert service.obtenir_tous_les_modeles() == [_mis_en_forme(GPT), _mis_en_forme(DALLE)]
 
-        result = service.obtenir_tous_les_modeles()
+    def test_erreur_du_crud_a_la_lecture_geree(self, service):
+        service.crud.lister_tous_les_modeles.side_effect = Exception("DB connection error")
 
-        assert len(result) == 2
-        assert result[0]["model_id"] == "gpt-4o-mini"
-        assert result[1]["model_id"] == "dall-e-3"
-        assert result[0]["is_active"] is True
-        assert result[1]["is_active"] is False
-
-
-    @patch("app.services.models_config_service.ModelCRUD")
-    def test_erreur_du_crud_a_la_lecture_geree(self, mock_crud_class, service):
-        """Test de la gestion d'erreur quand le CRUD échoue."""
-        mock_crud = MagicMock()
-        mock_crud.lister_tous_les_modeles.side_effect = Exception("DB connection error")
-        mock_crud_class.return_value = mock_crud
-        service.crud = mock_crud
-
-        with pytest.raises(AppException) as exc_info:
+        with pytest.raises(AppException) as erreur:
             service.obtenir_tous_les_modeles()
 
-        assert "Échec de la récupération des modèles" in exc_info.value.message
+        assert erreur.value.message == "Échec de la récupération des modèles"
 
 
 class TestActivationDUnModele:
-    """Tests de basculer_modele()."""
+    def test_activation_ou_desactivation_reussie(self, service):
+        desactive = {**GPT, "is_active": False}
+        service.crud.obtenir_modele_par_id.side_effect = [GPT, desactive]
+        service.crud.mettre_a_jour_etat_actif_modele.return_value = True
 
-    @patch("app.services.models_config_service.ModelCRUD")
-    def test_activation_ou_desactivation_reussie(self, mock_crud_class, service):
-        """Test d'activation/désactivation réussie d'un modèle."""
-        mock_model = {"_id": "id1", "model_id": "gpt-4o-mini", "is_active": True}
-        updated_model = {**mock_model, "is_active": False}
+        resultat = service.basculer_modele("gpt-4o-mini", False)
 
-        mock_crud = MagicMock()
-        mock_crud.obtenir_modele_par_id.return_value = mock_model
-        mock_crud.mettre_a_jour_etat_actif_modele.return_value = True
-        mock_crud.obtenir_modele_par_id.side_effect = [mock_model, updated_model]
-        mock_crud_class.return_value = mock_crud
-        service.crud = mock_crud
+        assert resultat == _mis_en_forme(desactive)
+        service.crud.mettre_a_jour_etat_actif_modele.assert_called_once()
 
-        result = service.basculer_modele("gpt-4o-mini", False)
+    def test_activation_d_un_modele_inexistant(self, service):
+        service.crud.obtenir_modele_par_id.return_value = None
 
-        assert result["model_id"] == "gpt-4o-mini"
-        assert result["is_active"] is False
-        mock_crud.mettre_a_jour_etat_actif_modele.assert_called_once()
-
-    @patch("app.services.models_config_service.ModelCRUD")
-    def test_activation_d_un_modele_inexistant(self, mock_crud_class, service):
-        """Test d'activation/désactivation d'un modèle inexistant."""
-        mock_crud = MagicMock()
-        mock_crud.obtenir_modele_par_id.return_value = None
-        mock_crud_class.return_value = mock_crud
-        service.crud = mock_crud
-
-        with pytest.raises(ValidationException) as exc_info:
+        with pytest.raises(ValidationException) as erreur:
             service.basculer_modele("invalid-id", True)
 
-        assert "introuvable" in exc_info.value.message
+        assert erreur.value.message == "Modèle 'invalid-id' introuvable"
 
-    @patch("app.services.models_config_service.ModelCRUD")
-    def test_echec_de_la_mise_a_jour_en_base(self, mock_crud_class, service):
-        """Test lorsque la mise à jour en base échoue."""
-        mock_model = {"model_id": "gpt-4o-mini", "_id": "id1"}
+    def test_echec_de_la_mise_a_jour_en_base(self, service):
+        service.crud.obtenir_modele_par_id.return_value = GPT
+        service.crud.mettre_a_jour_etat_actif_modele.return_value = False
 
-        mock_crud = MagicMock()
-        mock_crud.obtenir_modele_par_id.return_value = mock_model
-        mock_crud.mettre_a_jour_etat_actif_modele.return_value = False
-        mock_crud_class.return_value = mock_crud
-        service.crud = mock_crud
-
-        with pytest.raises(AppException) as exc_info:
+        with pytest.raises(AppException) as erreur:
             service.basculer_modele("gpt-4o-mini", False)
 
-        assert "échec" in exc_info.value.message.lower()
+        assert erreur.value.message == "Échec de la mise à jour de l’état du modèle dans la base de données"
 
 
 class TestMiseEnFormeDUnModele:
-    """Tests de _formater_modele()."""
-
     def test_mise_en_forme_avec_tous_les_champs(self, service):
-        """Test de mise en forme avec tous les champs."""
-        raw_model = {
-            "model_id": "gpt-4o-mini",
-            "display_name": "GPT-4o Mini",
-            "description": "Fast model",
-            "type": "text",
-            "provider": "openai",
-            "is_active": True,
-            "endpoint": "https://api.openai.com",
-        }
-
-        result = service._formater_modele(raw_model)
-
-        assert result["model_id"] == "gpt-4o-mini"
-        assert result["display_name"] == "GPT-4o Mini"
-        assert result["is_active"] is True
+        assert service._formater_modele(GPT) == _mis_en_forme(GPT)
 
     def test_mise_en_forme_sans_les_champs_optionnels(self, service):
-        """Test de mise en forme avec des champs optionnels manquants."""
-        raw_model = {
+        resultat = service._formater_modele({"model_id": "gpt-4o-mini", "type": "text", "is_active": True})
+
+        assert resultat == {
             "model_id": "gpt-4o-mini",
+            "display_name": "gpt-4o-mini",
+            "description": "",
             "type": "text",
+            "provider": "",
             "is_active": True,
+            "endpoint": "",
+            "disabled_reason": None,
+            "disabled_by": None,
+            "disabled_at": None,
         }
-
-        result = service._formater_modele(raw_model)
-
-        assert result["model_id"] == "gpt-4o-mini"
-        assert result["display_name"] == "gpt-4o-mini"
-        assert result["description"] == ""
-        assert result["provider"] == ""

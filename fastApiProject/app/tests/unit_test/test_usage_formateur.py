@@ -64,12 +64,15 @@ def creer_utilisateur_de_test(mongo_access, nom, roles, organisme=ORG):
 
 def creer_groupe_de_test(mongo_access, nom, membres, organisme=ORG):
     identifiant = ObjectId()
+    identifiants_membres = []
+    for membre in membres:
+        identifiants_membres.append(str(membre))
     mongo_access.groupe_collection.insert_one(
         {
             "_id": identifiant,
             "name": f"{PREFIXE_GROUPE}{nom}",
             "organism_id": organisme,
-            "membres": [str(membre) for membre in membres],
+            "membres": identifiants_membres,
         }
     )
     return identifiant
@@ -117,27 +120,25 @@ def decor(mongo_access):
     groupe_b = creer_groupe_de_test(mongo_access, "b", [eleve3])
     for nom in ("formateur", "eleve1", "eleve2", "eleve3"):
         semer(mongo_access, nom)
-    return {"formateur": formateur, "groupe_a": groupe_a, "groupe_b": groupe_b}
+    return {"formateur": formateur, "eleve3": eleve3, "groupe_a": groupe_a, "groupe_b": groupe_b}
+
+
+GROUPE_A = {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
 
 
 class TestPerimetre:
     def test_voit_lui_meme_et_les_membres_de_son_groupe(self, crud, decor):
         usage = vue_formateur(crud)
 
-        assert emails_vus(usage) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
+        assert emails_vus(usage) == GROUPE_A
         assert usage["access_level"] == "group"
 
-    def test_ne_voit_pas_un_groupe_dont_il_n_est_pas_membre(self, crud, decor):
-        usage = vue_formateur(crud)
-
-        assert adresse("eleve3") not in emails_vus(usage)
-
     def test_union_de_plusieurs_groupes(self, mongo_access, crud, decor):
-        creer_groupe_de_test(mongo_access, "c", [decor["formateur"], mongo_access.utilisateurs_collection.find_one({"email": adresse("eleve3")})["_id"]])
+        creer_groupe_de_test(mongo_access, "c", [decor["formateur"], decor["eleve3"]])
 
         usage = vue_formateur(crud)
 
-        assert adresse("eleve3") in emails_vus(usage)
+        assert emails_vus(usage) == GROUPE_A | {adresse("eleve3")}
 
     def test_ecarte_un_admin_membre_du_groupe(self, mongo_access, crud, decor):
         admin = creer_utilisateur_de_test(mongo_access, "admin", ["Admin"])
@@ -146,7 +147,7 @@ class TestPerimetre:
 
         usage = vue_formateur(crud)
 
-        assert adresse("admin") not in emails_vus(usage)
+        assert emails_vus(usage) == GROUPE_A
 
     def test_ecarte_un_membre_d_un_autre_organisme(self, mongo_access, crud, decor):
         etranger = creer_utilisateur_de_test(mongo_access, "etranger", ["Formé"], organisme=AUTRE_ORG)
@@ -155,14 +156,14 @@ class TestPerimetre:
 
         usage = vue_formateur(crud)
 
-        assert adresse("etranger") not in emails_vus(usage)
+        assert emails_vus(usage) == GROUPE_A
 
     def test_ignore_un_groupe_d_un_autre_organisme(self, mongo_access, crud, decor):
         creer_groupe_de_test(mongo_access, "etranger", [decor["formateur"]], organisme=AUTRE_ORG)
 
         usage = vue_formateur(crud)
 
-        assert emails_vus(usage) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
+        assert emails_vus(usage) == GROUPE_A
 
     def test_sans_groupe_ne_voit_que_lui(self, mongo_access, crud):
         creer_utilisateur_de_test(mongo_access, "seul", ["Formateur"])
@@ -198,7 +199,7 @@ class TestFiltres:
             adresse("formateur"), ["Formateur"], str(ORG), filter_type="group", filter_id=str(decor["groupe_a"])
         )
 
-        assert emails_vus(usage) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
+        assert emails_vus(usage) == GROUPE_A
 
     def test_filtre_sur_un_groupe_qui_n_est_pas_le_sien(self, crud, decor):
         usage = crud.obtenir_usage_par_filtre(
@@ -228,11 +229,6 @@ class TestFiltres:
 
         assert emails_vus(usage) == {adresse("formateur")}
 
-    def test_sans_filtre_meme_perimetre_que_la_hierarchie(self, crud, decor):
-        usage = crud.obtenir_usage_par_filtre(adresse("formateur"), ["Formateur"], str(ORG))
-
-        assert emails_vus(usage) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
-
     def test_filtre_organisme_refuse(self, crud, decor):
         usage = crud.obtenir_usage_par_filtre(
             adresse("formateur"), ["Formateur"], str(ORG), filter_type="organization", filter_id=str(ORG)
@@ -254,7 +250,7 @@ class TestOptions:
                 utilisateurs[filtre["id"]] = filtre
         assert options["level"] == "group"
         assert groupes == {str(decor["groupe_a"]): f"{PREFIXE_GROUPE}a"}
-        assert set(utilisateurs.keys()) == {adresse("formateur"), adresse("eleve1"), adresse("eleve2")}
+        assert set(utilisateurs.keys()) == GROUPE_A
         assert utilisateurs[adresse("eleve1")]["group_ids"] == [str(decor["groupe_a"])]
 
 
@@ -262,4 +258,4 @@ class TestOutils:
     def test_les_membres_d_un_groupe_se_trouvent_par_son_objectid(self, crud, decor):
         emails = crud._obtenir_utilisateurs_par_groupe(str(decor["groupe_a"]))
 
-        assert sorted(emails) == sorted([adresse("formateur"), adresse("eleve1"), adresse("eleve2")])
+        assert sorted(emails) == sorted(GROUPE_A)

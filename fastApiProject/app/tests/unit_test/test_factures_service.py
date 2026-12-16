@@ -219,6 +219,19 @@ def donnees(client_id, **surcharges):
     return FactureCreate(**contenu)
 
 
+def inserer_facture_emise(decor, emetteur_id, client_id=None):
+    oid = ObjectId()
+    decor.crud.docs[oid] = {
+        "_id": oid,
+        "statut": "emise",
+        "numero": "F-2026-001",
+        "emetteur_id": emetteur_id,
+        "client_id": client_id,
+        "created_at": datetime.now(timezone.utc),
+    }
+    return str(oid)
+
+
 @pytest.fixture
 def decor(monkeypatch):
     monkeypatch.setattr(ServiceBase, "__init__", lambda self: None)
@@ -305,15 +318,17 @@ def test_les_valeurs_de_la_requete_priment_sur_les_defauts_de_l_emetteur(decor):
 
 
 def test_emetteur_introuvable_refuse(decor):
-    with pytest.raises(ValidationException):
+    with pytest.raises(ValidationException) as erreur:
         decor.service.creer_brouillon(
             donnees(decor.org_b, emetteur_id=str(ObjectId())), decor.super_admin
         )
+    assert erreur.value.message == "Organisme émetteur introuvable"
 
 
 def test_rien_n_est_enregistre_quand_la_creation_est_refusee(decor):
-    with pytest.raises(ValidationException):
+    with pytest.raises(ValidationException) as erreur:
         decor.service.creer_brouillon(donnees(decor.org_a), decor.super_admin)
+    assert erreur.value.message == "L'émetteur et le client ne peuvent pas être identiques"
     assert decor.crud.docs == {}
 
 
@@ -415,26 +430,34 @@ def test_changement_de_client(decor):
 
 def test_changement_de_client_vers_l_emetteur_refuse(decor):
     cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-    with pytest.raises(ValidationException):
+    with pytest.raises(ValidationException) as erreur:
         decor.service.mettre_a_jour_brouillon(
             cree["_id"], FactureUpdate(client_id=decor.org_a), decor.super_admin
         )
+    assert erreur.value.message == "L'émetteur et le client ne peuvent pas être identiques"
 
 
 def test_changement_de_client_vers_un_inconnu_refuse(decor):
     cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-    with pytest.raises(ValidationException):
+    with pytest.raises(ValidationException) as erreur:
         decor.service.mettre_a_jour_brouillon(
             cree["_id"], FactureUpdate(client_id=str(ObjectId())), decor.super_admin
         )
+    assert erreur.value.message == "Client introuvable"
 
 
-def test_client_et_lignes_ne_peuvent_pas_etre_vides(decor):
+@pytest.mark.parametrize(
+    "champ, message",
+    [
+        ("client_id", "Le client ne peut pas être vide"),
+        ("lignes", "Les lignes ne peuvent pas être vides"),
+    ],
+)
+def test_client_et_lignes_ne_peuvent_pas_etre_vides(decor, champ, message):
     cree = decor.service.creer_brouillon(donnees(decor.org_b), decor.super_admin)
-    with pytest.raises(ValidationException):
-        decor.service.mettre_a_jour_brouillon(cree["_id"], FactureUpdate(client_id=None), decor.super_admin)
-    with pytest.raises(ValidationException):
-        decor.service.mettre_a_jour_brouillon(cree["_id"], FactureUpdate(lignes=None), decor.super_admin)
+    with pytest.raises(ValidationException) as erreur:
+        decor.service.mettre_a_jour_brouillon(cree["_id"], FactureUpdate(**{champ: None}), decor.super_admin)
+    assert erreur.value.message == message
 
 
 def test_un_admin_ne_modifie_pas_un_brouillon_adresse_a_son_organisme(decor):
@@ -444,19 +467,6 @@ def test_un_admin_ne_modifie_pas_un_brouillon_adresse_a_son_organisme(decor):
             cree["_id"], FactureUpdate(date_echeance="2026-11-15"), decor.admin_b
         )
     assert erreur.value.status_code == 404
-
-
-def inserer_facture_emise(decor, emetteur_id, client_id=None):
-    oid = ObjectId()
-    decor.crud.docs[oid] = {
-        "_id": oid,
-        "statut": "emise",
-        "numero": "F-2026-001",
-        "emetteur_id": emetteur_id,
-        "client_id": client_id,
-        "created_at": datetime.now(timezone.utc),
-    }
-    return str(oid)
 
 
 def test_conflit_si_le_statut_change_pendant_la_modification(decor):
@@ -593,12 +603,11 @@ def test_champs_manquants_listes_en_une_seule_erreur_sans_rien_consommer(emissio
     with pytest.raises(ValidationException) as erreur:
         emission.service.emettre(incomplet["_id"], emission.super_admin)
 
-    message = erreur.value.message
-    assert "Organisme émetteur : SIREN manquant" in message
-    assert "Client : ville manquant" in message
-    assert "date d'échéance manquante" in message
-    assert "conditions de paiement manquantes" in message
-    assert "SuperAdmin" in message
+    assert erreur.value.message == (
+        "Émission impossible : Organisme émetteur : SIREN manquant ; Client : ville manquant ; "
+        "date d'échéance manquante ; conditions de paiement manquantes. "
+        "Les informations d'un organisme se complètent auprès d'un SuperAdmin."
+    )
 
     assert emission.compteur.valeurs == {}
     assert emission.crud.docs[ObjectId(incomplet["_id"])]["statut"] == "brouillon"
@@ -614,8 +623,7 @@ def test_le_message_ne_renvoie_au_superadmin_que_pour_un_probleme_d_organisme(em
     with pytest.raises(ValidationException) as erreur:
         emission.service.emettre(incomplet["_id"], emission.super_admin)
 
-    assert "conditions de paiement manquantes" in erreur.value.message
-    assert "SuperAdmin" not in erreur.value.message
+    assert erreur.value.message == "Émission impossible : conditions de paiement manquantes."
 
 
 def test_un_admin_n_emet_pas_un_brouillon_adresse_a_son_organisme(emission):
@@ -628,31 +636,40 @@ def test_un_admin_n_emet_pas_un_brouillon_adresse_a_son_organisme(emission):
     assert emission.compteur.valeurs == {}
 
 
-def test_facture_inexistante_ou_identifiant_mal_forme(emission):
-    with pytest.raises(AppException) as erreur:
-        emission.service.emettre(str(ObjectId()), emission.super_admin)
-    assert erreur.value.status_code == 404
-
-    with pytest.raises(HTTPException) as erreur_id:
-        emission.service.emettre("pas-un-id", emission.super_admin)
-    assert erreur_id.value.status_code == 400
+IDENTIFIANTS_INVALIDES = [
+    (str(ObjectId()), AppException, 404),
+    ("pas-un-id", HTTPException, 400),
+]
 
 
-def test_sans_transactions_l_emission_echoue_au_lieu_de_continuer(emission):
+@pytest.mark.parametrize(
+    "facture_id, classe, code", IDENTIFIANTS_INVALIDES, ids=["inexistante", "mal_formee"]
+)
+def test_facture_inexistante_ou_identifiant_mal_forme(emission, facture_id, classe, code):
+    with pytest.raises(classe) as erreur:
+        emission.service.emettre(facture_id, emission.super_admin)
+    assert erreur.value.status_code == code
+
+
+@pytest.mark.parametrize(
+    "erreur_mongo",
+    [
+        OperationFailure("Transaction numbers are only allowed on a replica set member or mongos", code=20),
+        ConfigurationError("sessions non supportées"),
+    ],
+    ids=["hors_replica_set", "sessions_non_supportees"],
+)
+def test_sans_transactions_l_emission_echoue_au_lieu_de_continuer(emission, erreur_mongo):
     brouillon = creer_brouillon_pret(emission)
+    emission.client_mongo.erreur_a_la_transaction = erreur_mongo
 
-    emission.client_mongo.erreur_a_la_transaction = OperationFailure(
-        "Transaction numbers are only allowed on a replica set member or mongos", code=20
-    )
     with pytest.raises(AppException) as erreur:
         emission.service.emettre(brouillon["_id"], emission.super_admin)
+
     assert erreur.value.status_code == 503
-
-    emission.client_mongo.erreur_a_la_transaction = ConfigurationError("sessions non supportées")
-    with pytest.raises(AppException) as erreur_config:
-        emission.service.emettre(brouillon["_id"], emission.super_admin)
-    assert erreur_config.value.status_code == 503
-
+    assert erreur.value.message == (
+        "L'émission d'une facture nécessite une base de données avec transactions : service indisponible"
+    )
     assert emission.crud.docs[ObjectId(brouillon["_id"])]["statut"] == "brouillon"
 
 
@@ -724,7 +741,7 @@ def test_un_pdf_archive_introuvable_est_signale(emission):
         emission.service.obtenir_pdf(emise["_id"], emission.super_admin)
 
     assert erreur.value.status_code == 500
-    assert "introuvable" in erreur.value.message
+    assert erreur.value.message == "Le PDF archivé de cette facture est introuvable"
 
 
 def test_le_pdf_d_un_brouillon_utilise_les_organismes_actuels(emission):
@@ -773,20 +790,15 @@ def test_telechargement_sans_weasyprint_renvoie_503(emission, monkeypatch):
     assert erreur.value.status_code == 503
 
 
-def test_facture_inexistante_ou_identifiant_mal_forme_pour_le_pdf(emission):
-    with pytest.raises(AppException) as erreur:
-        emission.service.obtenir_pdf(str(ObjectId()), emission.super_admin)
-    assert erreur.value.status_code == 404
-
-    with pytest.raises(HTTPException) as erreur_id:
-        emission.service.obtenir_pdf("pas-un-id", emission.super_admin)
-    assert erreur_id.value.status_code == 400
+@pytest.mark.parametrize(
+    "facture_id, classe, code", IDENTIFIANTS_INVALIDES, ids=["inexistante", "mal_formee"]
+)
+def test_facture_inexistante_ou_identifiant_mal_forme_pour_le_pdf(emission, facture_id, classe, code):
+    with pytest.raises(classe) as erreur:
+        emission.service.obtenir_pdf(facture_id, emission.super_admin)
+    assert erreur.value.status_code == code
 
 
 def test_nom_de_fichier_sans_caracteres_dangereux(decor):
     nom = decor.service._nom_de_fichier("facture", '../../etc/passwd" ; rm -rf')
-    assert "/" not in nom
-    assert '"' not in nom
-    assert " " not in nom
-    assert nom.endswith(".pdf")
     assert nom == "facture-______etc_passwd____rm_-rf.pdf"

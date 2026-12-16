@@ -12,7 +12,11 @@ class FausseCollectionSessions:
 
     def count_documents(self, filtre):
         voulus = filtre["group_id"]["$in"]
-        return sum(1 for s in self.sessions if s["group_id"] in voulus)
+        nombre = 0
+        for session in self.sessions:
+            if session["group_id"] in voulus:
+                nombre += 1
+        return nombre
 
 
 class FausseBase:
@@ -40,7 +44,9 @@ def test_groupe_utilise_par_des_sessions_refuse():
     with pytest.raises(HTTPException) as exc:
         _service(sessions)._verifier_groupe_sans_session(groupe)
     assert exc.value.status_code == 409
-    assert "2 session(s)" in exc.value.detail
+    assert exc.value.detail == (
+        "Suppression impossible : ce groupe est utilisé par 2 session(s). Supprimez-les d'abord."
+    )
 
 
 def test_session_avec_group_id_en_objectid_comptee():

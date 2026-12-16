@@ -1,9 +1,14 @@
 """Contrôles du fichier CSV avant import : extension, fichier vide, messages en français."""
 
+import asyncio
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
+from app.api.endpoints import csv_import
 from app.core.exceptions import InvalidFileException, ValidationException
 from app.services.csv_service import CsvService
+from fastapi import HTTPException
 
 ENTETE = "Groupe,Formateur_NOM,Formateur_Prénom,Formateur_mail,Eleve_NOM,Eleve_Prenom,Eleve_Mail\n"
 
@@ -21,7 +26,7 @@ def test_l_extension_est_acceptee_quelle_que_soit_la_casse(service):
 def test_un_fichier_qui_n_est_pas_un_csv_est_refuse_en_francais(service):
     with pytest.raises(InvalidFileException) as erreur:
         service._verifier_format_fichier("import.xlsx")
-    assert "format CSV" in erreur.value.message
+    assert erreur.value.message == "Le fichier doit être au format CSV (.csv)"
 
 
 @pytest.mark.parametrize("contenu", [b"", b"   \n", b"\xef\xbb\xbf"])
@@ -59,12 +64,6 @@ class _FauxFichierXlsx:
 
 def test_l_endpoint_renvoie_le_message_en_francais_et_pas_le_texte_de_journal():
     """Le détail HTTP 400 de /process est le message utilisateur, pas log_details (en anglais)."""
-    import asyncio
-    from types import SimpleNamespace
-
-    from app.api.endpoints import csv_import
-    from fastapi import HTTPException
-
     fonction = csv_import.traiter_csv_pour_apercu.__wrapped__
     with pytest.raises(HTTPException) as erreur:
         asyncio.run(fonction(None, _FauxFichierXlsx(), SimpleNamespace(email="admin@test.fr")))

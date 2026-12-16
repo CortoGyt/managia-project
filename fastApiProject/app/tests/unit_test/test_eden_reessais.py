@@ -1,8 +1,7 @@
 """
 Tests unitaires : nouvelles tentatives vers EdenAI (envoyer_edenai_avec_reessai).
 
-Bilan de couverture du 11/12/2026 : cette fonction n'était jamais exécutée par les tests (les autres tests
-la remplacent entièrement). C'est pourtant le chemin pris en prod quand EdenAI refuse la clé (401).
+C'est le chemin pris en prod quand EdenAI refuse la clé (401) ou tombe en panne.
 Le client HTTP est remplacé par une doublure : aucun appel réseau, aucune attente réelle.
 """
 import httpx
@@ -103,13 +102,14 @@ async def test_erreur_temporaire_reessayee_puis_succes(scenario, statut):
 
 @pytest.mark.asyncio
 async def test_erreur_reseau_reessayee(scenario):
-    reponses, appels, _ = scenario
+    reponses, appels, attentes = scenario
     reponses.extend([httpx.ConnectError("connexion refusée"), _reponse(200, "{}")])
 
     resultat = await _envoyer()
 
     assert resultat.status_code == 200
     assert len(appels) == 2
+    assert attentes == [1]
 
 
 @pytest.mark.asyncio

@@ -6,9 +6,7 @@ Le CRUD est remplacé par un faux qui reproduit la règle clé : un règlement n
 import logging
 
 import pytest
-from app.models.consommation_model import (
-    StatutConsommation,
-)
+from app.models.consommation_model import StatutConsommation
 from app.services.base import ServiceBase
 from app.services.consommation_service import ConsommationService
 from pymongo.errors import PyMongoError
@@ -90,7 +88,6 @@ def reserver(service, **surcharges):
 
 class TestReservation:
 
-
     def test_superadmin_sans_organisme(self, service):
         assert reserver(service, organism_id=None)["organism_id"] is None
 
@@ -109,7 +106,6 @@ class TestReservation:
 
 
 class TestFinalisation:
-
 
     def test_sans_reservation_mais_avec_contexte_ecrit_la_ligne_finalisee(
         self, service, crud
@@ -140,7 +136,6 @@ class TestFinalisation:
         assert crud.lignes == {}
         assert "à écrire à la main" in caplog.text
 
-
     def test_ne_leve_jamais_d_exception(self, service, crud, monkeypatch, caplog):
         def en_panne(*args, **kwargs):
             raise PyMongoError("base indisponible")
@@ -155,7 +150,6 @@ class TestFinalisation:
 
 class TestLiberation:
 
-
     def test_cout_signale_sur_un_echec_est_journalise_pour_le_rapprochement(
         self, service, caplog
     ):
@@ -163,7 +157,6 @@ class TestLiberation:
         with caplog.at_level(logging.WARNING):
             service.liberer_video(public_id="pub-1", cout_signale_usd=0.25)
         assert "rapprochement" in caplog.text
-
 
     def test_ne_leve_jamais_d_exception(self, service, crud, monkeypatch):
         def en_panne(*args, **kwargs):

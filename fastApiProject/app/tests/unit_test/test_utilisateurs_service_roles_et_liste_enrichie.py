@@ -1,6 +1,5 @@
 """
-Tests de caractérisation : comportement de UserService avant et après la suppression de ses
-compréhensions (préférence de style : boucles for explicites).
+Tests de UserService, sans base de données :
 
 - _formater_utilisateur : normalisation des rôles ;
 - obtenir_utilisateurs_accessibles_enrichis : nom d'organisme, noms et identifiants de groupes, can_manage.
@@ -36,7 +35,11 @@ class FausseCollectionOrganismes:
 
     def find(self, filtre):
         voulus = filtre["_id"]["$in"]
-        return [o for o in self.organismes if o["_id"] in voulus]
+        trouves = []
+        for organisme in self.organismes:
+            if organisme["_id"] in voulus:
+                trouves.append(organisme)
+        return trouves
 
 
 class FausseCollectionGroupes:
@@ -94,8 +97,12 @@ class TestUtilisateursEnrichis:
 
         resultat = service.obtenir_utilisateurs_accessibles_enrichis("admin@test.fr")
 
-        par_id = {u.id: u for u in resultat}
-        assert [u.id for u in resultat] == [str(u1), str(u2), str(u3), str(u4)]
+        par_id = {}
+        identifiants = []
+        for utilisateur in resultat:
+            par_id[utilisateur.id] = utilisateur
+            identifiants.append(utilisateur.id)
+        assert identifiants == [str(u1), str(u2), str(u3), str(u4)]
 
         assert par_id[str(u1)].organism_name == "Organisme A"
         assert par_id[str(u1)].group_names == ["Groupe 1", "Groupe 2"]
@@ -108,4 +115,5 @@ class TestUtilisateursEnrichis:
         assert par_id[str(u3)].group_ids == []
 
         assert par_id[str(u4)].organism_name is None
-        assert all(u.can_manage is True for u in resultat)
+        for utilisateur in resultat:
+            assert utilisateur.can_manage is True, utilisateur.id

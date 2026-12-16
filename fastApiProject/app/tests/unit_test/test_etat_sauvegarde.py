@@ -97,16 +97,18 @@ def test_historique_du_plus_recent_au_plus_ancien(monkeypatch):
 
     etat = _service(None, monkeypatch, historique=historique).obtenir_etat_sauvegarde(MAINTENANT)
 
-    assert [ligne["resultat"] for ligne in etat["historique"]] == ["echec", "reussite", "reussite"]
+    resultats = []
+    for ligne in etat["historique"]:
+        resultats.append(ligne["resultat"])
+    assert resultats == ["echec", "reussite", "reussite"]
     assert etat["historique"][0]["date"] == "2026-12-03T02:00:00+00:00"
     assert etat["historique"][1]["taille_octets"] == 71000
 
 
 def test_historique_limite(monkeypatch):
-    historique = [
-        {"date": MAINTENANT - timedelta(days=jour), "resultat": "reussite", "taille_octets": 1}
-        for jour in range(120)
-    ]
+    historique = []
+    for jour in range(120):
+        historique.append({"date": MAINTENANT - timedelta(days=jour), "resultat": "reussite", "taille_octets": 1})
 
     etat = _service(None, monkeypatch, historique=historique).obtenir_etat_sauvegarde(MAINTENANT)
 
@@ -127,31 +129,31 @@ def _utilisateur(role):
 
 
 @pytest.fixture
-def client():
+def client_admin():
     app = FastAPI()
     app.include_router(router)
     return TestClient(app)
 
 
-def test_route_renvoie_l_etat_au_superadmin(client):
+def test_route_renvoie_l_etat_au_superadmin(client_admin):
     service = MagicMock()
     service.obtenir_etat_sauvegarde.return_value = {"surveillee": True, "en_alerte": False}
-    client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: _utilisateur("SuperAdmin")
-    client.app.dependency_overrides[obtenir_service_admin] = lambda: service
+    client_admin.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: _utilisateur("SuperAdmin")
+    client_admin.app.dependency_overrides[obtenir_service_admin] = lambda: service
 
-    reponse = client.get("/admin/sauvegarde")
+    reponse = client_admin.get("/admin/sauvegarde")
 
     assert reponse.status_code == 200
     assert reponse.json() == {"surveillee": True, "en_alerte": False}
 
 
 @pytest.mark.parametrize("role", ["Admin", "Formateur", "Formé"])
-def test_route_refusee_aux_autres_roles(client, role):
+def test_route_refusee_aux_autres_roles(client_admin, role):
     service = MagicMock()
-    client.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: _utilisateur(role)
-    client.app.dependency_overrides[obtenir_service_admin] = lambda: service
+    client_admin.app.dependency_overrides[obtenir_utilisateur_courant] = lambda: _utilisateur(role)
+    client_admin.app.dependency_overrides[obtenir_service_admin] = lambda: service
 
-    reponse = client.get("/admin/sauvegarde")
+    reponse = client_admin.get("/admin/sauvegarde")
 
     assert reponse.status_code == 403
     service.obtenir_etat_sauvegarde.assert_not_called()

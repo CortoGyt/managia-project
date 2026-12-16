@@ -15,7 +15,7 @@ from bson import ObjectId
 
 
 @pytest.fixture
-def caplog(caplog):
+def journal(caplog):
     """Le logger de l'application ne propage pas vers la racine : on y branche la capture de pytest."""
     journal = logging.getLogger("app.services.video_service")
     journal.addHandler(caplog.handler)
@@ -129,14 +129,14 @@ async def creer(service, **surcharges):
 
 class TestSoumission:
 
-
     @pytest.mark.asyncio
     async def test_sans_public_id_aucune_reservation(
         self, service, fournisseur, registre
     ):
         fournisseur.soumission = {"cost": 0.1}
-        with pytest.raises(ExternalServiceException):
+        with pytest.raises(ExternalServiceException) as erreur:
             await creer(service)
+        assert erreur.value.log_details == "EdenAI a échoué : aucun public_id reçu à la soumission de la vidéo"
         assert registre.reservations == []
 
 
@@ -184,7 +184,7 @@ class TestRattrapage:
         videos.documents[str(video["_id"])].pop("provider")
         registre.ouvertes = [reservation_ouverte(video["_id"])]
         bilan = await service.rattraper_reservations()
-        assert bilan["ouvertes"] == 1
+        assert bilan == {"finalisees": 0, "liberees": 0, "ouvertes": 1}
 
     @pytest.mark.asyncio
     async def test_video_supprimee_laisse_la_reservation_ouverte(
@@ -192,16 +192,17 @@ class TestRattrapage:
     ):
         registre.ouvertes = [reservation_ouverte(ObjectId())]
         bilan = await service.rattraper_reservations()
-        assert bilan["ouvertes"] == 1
-
+        assert bilan == {"finalisees": 0, "liberees": 0, "ouvertes": 1}
 
     @pytest.mark.asyncio
     async def test_reservation_tres_ancienne_encore_en_cours_est_signalee(
-        self, service, fournisseur, registre, caplog
+        self, service, fournisseur, registre, journal
     ):
         video = await creer(service)
         registre.ouvertes = [reservation_ouverte(video["_id"], age=timedelta(hours=7))]
         fournisseur.suivi = ("en_cours", None, 0.0)
-        with caplog.at_level("CRITICAL"):
+        with journal.at_level("CRITICAL"):
             await service.rattraper_reservations()
-        assert "à contrôler" in caplog.text
+        assert (
+            "[RATTRAPAGE] Vidéo pub-1 réservée depuis plus de 6 h, état « en_cours » : à contrôler" in journal.text
+        )

@@ -21,13 +21,16 @@ def _requete(en_tetes=None):
     return Request({"type": "http", "method": "POST", "path": "/", "client": (IP, 5000), "headers": en_tetes or []})
 
 
-def test_l_utilisateur_connecte_a_sa_propre_cle_par_cookie_ou_en_tete():
+@pytest.mark.parametrize(
+    "nom_en_tete, gabarit",
+    [(b"cookie", "access_token={}"), (b"authorization", "Bearer {}")],
+    ids=["cookie", "en_tete"],
+)
+def test_l_utilisateur_connecte_a_sa_propre_cle_par_cookie_ou_en_tete(nom_en_tete, gabarit):
     jeton = _jeton({"sub": EMAIL})
-    par_cookie = _requete([(b"cookie", f"access_token={jeton}".encode())])
-    par_en_tete = _requete([(b"authorization", f"Bearer {jeton}".encode())])
+    requete = _requete([(nom_en_tete, gabarit.format(jeton).encode())])
 
-    assert cle_utilisateur_ou_ip(par_cookie) == f"utilisateur:{EMAIL}"
-    assert cle_utilisateur_ou_ip(par_en_tete) == f"utilisateur:{EMAIL}"
+    assert cle_utilisateur_ou_ip(requete) == f"utilisateur:{EMAIL}"
 
 
 def test_un_jeton_d_activation_ne_donne_pas_de_cle_utilisateur():

@@ -21,19 +21,19 @@ ORG_B = str(ObjectId())
 
 
 def _service(group_org, formateur_org):
-    svc = SessionService.__new__(SessionService)
-    svc.client = MagicMock()
-    svc.sessions_col = MagicMock()
-    svc.groups_col = MagicMock()
-    svc.users_col = MagicMock()
-    svc.sessions_col.find_one.return_value = None
-    svc.sessions_col.insert_one.return_value = SimpleNamespace(inserted_id=ObjectId())
-    svc.users_col.find_one.return_value = {
+    service = SessionService.__new__(SessionService)
+    service.client = MagicMock()
+    service.sessions_col = MagicMock()
+    service.groups_col = MagicMock()
+    service.users_col = MagicMock()
+    service.sessions_col.find_one.return_value = None
+    service.sessions_col.insert_one.return_value = SimpleNamespace(inserted_id=ObjectId())
+    service.users_col.find_one.return_value = {
         "_id": ObjectId(), "roles": ["Formateur"], "prenom": "Fo", "nom": "Rmateur",
         "email": "f@test.fr", "organism_id": formateur_org,
     }
-    svc.groups_col.find_one.return_value = {"_id": ObjectId(), "organism_id": group_org}
-    return svc
+    service.groups_col.find_one.return_value = {"_id": ObjectId(), "organism_id": group_org}
+    return service
 
 
 def _payload(org=ORG_A):
@@ -49,47 +49,48 @@ def _payload(org=ORG_A):
 
 
 def test_creation_refusee_si_le_groupe_est_d_un_autre_organisme():
-    svc = _service(group_org=ORG_B, formateur_org=ORG_A)
-    with pytest.raises(HTTPException) as exc:
-        svc.creer_session(_payload(ORG_A))
-    assert exc.value.status_code == 400
-    assert "groupe" in exc.value.detail.lower()
-    svc.sessions_col.insert_one.assert_not_called()
+    service = _service(group_org=ORG_B, formateur_org=ORG_A)
+    with pytest.raises(HTTPException) as erreur:
+        service.creer_session(_payload(ORG_A))
+    assert erreur.value.status_code == 400
+    assert erreur.value.detail == "Le groupe n'appartient pas à l'organisme de la session"
+    service.sessions_col.insert_one.assert_not_called()
 
 
 def test_creation_refusee_si_le_formateur_est_d_un_autre_organisme():
-    svc = _service(group_org=ORG_A, formateur_org=ORG_B)
-    with pytest.raises(HTTPException) as exc:
-        svc.creer_session(_payload(ORG_A))
-    assert exc.value.status_code == 400
-    assert "formateur" in exc.value.detail.lower()
-    svc.sessions_col.insert_one.assert_not_called()
+    service = _service(group_org=ORG_A, formateur_org=ORG_B)
+    with pytest.raises(HTTPException) as erreur:
+        service.creer_session(_payload(ORG_A))
+    assert erreur.value.status_code == 400
+    assert erreur.value.detail == "Le formateur n'appartient pas à l'organisme de la session"
+    service.sessions_col.insert_one.assert_not_called()
 
 
 def test_creation_refusee_si_le_formateur_n_a_pas_d_organisme():
-    svc = _service(group_org=ORG_A, formateur_org=None)
-    with pytest.raises(HTTPException) as exc:
-        svc.creer_session(_payload(ORG_A))
-    assert exc.value.status_code == 400
-    svc.sessions_col.insert_one.assert_not_called()
+    service = _service(group_org=ORG_A, formateur_org=None)
+    with pytest.raises(HTTPException) as erreur:
+        service.creer_session(_payload(ORG_A))
+    assert erreur.value.status_code == 400
+    assert erreur.value.detail == "Le formateur n'appartient pas à l'organisme de la session"
+    service.sessions_col.insert_one.assert_not_called()
 
 
 def test_creation_reussie_si_meme_organisme():
-    svc = _service(group_org=ORG_A, formateur_org=ORG_A)
-    svc.creer_session(_payload(ORG_A))
-    svc.sessions_col.insert_one.assert_called_once()
+    service = _service(group_org=ORG_A, formateur_org=ORG_A)
+    service.creer_session(_payload(ORG_A))
+    service.sessions_col.insert_one.assert_called_once()
 
 
 def _template_service(template_org):
-    tsvc = SessionTemplateService.__new__(SessionTemplateService)
-    tsvc.session_service = MagicMock()
-    tsvc.session_service.groups_col.find_one.return_value = {"_id": ObjectId(), "organism_id": ORG_B}
-    tsvc.session_service._analyser_id.side_effect = lambda raw, label="ID": ObjectId(raw)
-    tsvc.obtenir_template = MagicMock(return_value=SimpleNamespace(
+    service_templates = SessionTemplateService.__new__(SessionTemplateService)
+    service_templates.session_service = MagicMock()
+    service_templates.session_service.groups_col.find_one.return_value = {"_id": ObjectId(), "organism_id": ORG_B}
+    service_templates.session_service._analyser_id.side_effect = lambda raw, label="ID": ObjectId(raw)
+    service_templates.obtenir_template = MagicMock(return_value=SimpleNamespace(
         id=ObjectId(), name="T", description=None, default_duration=60,
         model_allocation=[], organization_id=template_org,
     ))
-    return tsvc
+    return service_templates
 
 
 def _clone_request():
@@ -102,33 +103,34 @@ def _clone_request():
 
 def test_clonage_du_superadmin_utilise_l_organisme_du_groupe():
     """SuperAdmin rattaché à l'organisme A qui clone dans un groupe de B : la session est dans B."""
-    tsvc = _template_service(template_org=None)
-    user = SimpleNamespace(roles=["SuperAdmin"], organism_id=ORG_A, email="sa@test.fr", id=ObjectId())
-    tsvc.cloner_template_dans_session("tpl", _clone_request(), user)
-    created = tsvc.session_service.creer_session.call_args.args[0]
-    assert created.organization_id == ORG_B
+    service_templates = _template_service(template_org=None)
+    utilisateur = SimpleNamespace(roles=["SuperAdmin"], organism_id=ORG_A, email="sa@test.fr", id=ObjectId())
+    service_templates.cloner_template_dans_session("tpl", _clone_request(), utilisateur)
+    creee = service_templates.session_service.creer_session.call_args.args[0]
+    assert creee.organization_id == ORG_B
 
 
 def test_clonage_du_superadmin_sans_organisme_reussit():
-    tsvc = _template_service(template_org=None)
-    user = SimpleNamespace(roles=["SuperAdmin"], organism_id=None, email="sa@test.fr", id=ObjectId())
-    tsvc.cloner_template_dans_session("tpl", _clone_request(), user)
-    created = tsvc.session_service.creer_session.call_args.args[0]
-    assert created.organization_id == ORG_B
+    service_templates = _template_service(template_org=None)
+    utilisateur = SimpleNamespace(roles=["SuperAdmin"], organism_id=None, email="sa@test.fr", id=ObjectId())
+    service_templates.cloner_template_dans_session("tpl", _clone_request(), utilisateur)
+    creee = service_templates.session_service.creer_session.call_args.args[0]
+    assert creee.organization_id == ORG_B
 
 
 def test_clonage_refuse_pour_un_template_prive_d_un_autre_organisme():
-    tsvc = _template_service(template_org=ORG_A)  # template privé de A, groupe de B
-    user = SimpleNamespace(roles=["SuperAdmin"], organism_id=None, email="sa@test.fr", id=ObjectId())
-    with pytest.raises(HTTPException) as exc:
-        tsvc.cloner_template_dans_session("tpl", _clone_request(), user)
-    assert exc.value.status_code == 400
-    tsvc.session_service.creer_session.assert_not_called()
+    service_templates = _template_service(template_org=ORG_A)  # template privé de A, groupe de B
+    utilisateur = SimpleNamespace(roles=["SuperAdmin"], organism_id=None, email="sa@test.fr", id=ObjectId())
+    with pytest.raises(HTTPException) as erreur:
+        service_templates.cloner_template_dans_session("tpl", _clone_request(), utilisateur)
+    assert erreur.value.status_code == 400
+    assert erreur.value.detail == "Ce template appartient à un autre organisme que celui de la session"
+    service_templates.session_service.creer_session.assert_not_called()
 
 
 def test_clonage_de_l_admin_utilise_son_organisme():
-    tsvc = _template_service(template_org=None)
-    user = SimpleNamespace(roles=["Admin"], organism_id=ORG_A, email="ad@test.fr", id=ObjectId())
-    tsvc.cloner_template_dans_session("tpl", _clone_request(), user)
-    created = tsvc.session_service.creer_session.call_args.args[0]
-    assert created.organization_id == ORG_A
+    service_templates = _template_service(template_org=None)
+    utilisateur = SimpleNamespace(roles=["Admin"], organism_id=ORG_A, email="ad@test.fr", id=ObjectId())
+    service_templates.cloner_template_dans_session("tpl", _clone_request(), utilisateur)
+    creee = service_templates.session_service.creer_session.call_args.args[0]
+    assert creee.organization_id == ORG_A

@@ -1,4 +1,4 @@
-"""POST /csv/process : la lecture du fichier est bornée, un fichier trop gros est refusé en 400."""
+"""POST /users/import/process : la lecture du fichier est bornée, un fichier trop gros est refusé en 400."""
 
 import asyncio
 from types import SimpleNamespace

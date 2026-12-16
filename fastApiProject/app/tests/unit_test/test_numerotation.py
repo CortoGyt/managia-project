@@ -11,9 +11,12 @@ from app.utils.facture.numerotation import (
 
 # ---------- cle_compteur ----------
 
-def test_cle_compteur():
-    assert cle_compteur("facture", 2026) == "facture-2026"
-    assert cle_compteur("avoir", 2027) == "avoir-2027"
+@pytest.mark.parametrize(
+    "type_document, annee, attendu",
+    [("facture", 2026, "facture-2026"), ("avoir", 2027, "avoir-2027")],
+)
+def test_cle_compteur(type_document, annee, attendu):
+    assert cle_compteur(type_document, annee) == attendu
 
 
 def test_cle_compteur_type_inconnu_refuse():
@@ -56,15 +59,17 @@ def test_formater_numero_sequence_invalide_refusee(sequence):
         formater_numero("facture", 2026, sequence)
 
 
-def test_formater_numero_type_ou_annee_invalide_refuse():
+@pytest.mark.parametrize(
+    "type_document, annee",
+    [("devis", 2026), ("facture", 1999)],
+    ids=["type_inconnu", "annee_hors_bornes"],
+)
+def test_formater_numero_type_ou_annee_invalide_refuse(type_document, annee):
     with pytest.raises(ValueError):
-        formater_numero("devis", 2026, 1)
-    with pytest.raises(ValueError):
-        formater_numero("facture", 1999, 1)
+        formater_numero(type_document, annee, 1)
 
 
 # ---------- analyser_numero ----------
-
 
 def test_aller_retour_formater_puis_analyser():
     for type_document in ("facture", "avoir"):

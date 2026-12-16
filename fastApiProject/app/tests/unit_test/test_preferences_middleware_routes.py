@@ -2,9 +2,8 @@
 Test : chaque entrée de SKIP_ROUTES et de PROTECTED_ROUTES du
 PreferenceMiddleware correspond au préfixe d'au moins une route réelle de l'application.
 
-Avant le correctif, SKIP_ROUTES contenait /images/fetch_images_user et /videos/fetch_videos_user, qui n'existent
-pas (les vraies routes sont /images/user-images/ et /videos/user-videos/). Le test protège aussi contre une dérive
-future : une route renommée sans mise à jour de la liste fait échouer le test.
+Une route renommée sans mise à jour de ces listes fait échouer le test : l'entrée ne protégerait plus rien
+(ou n'exempterait plus rien) sans que personne ne s'en aperçoive.
 
 /docs, /openapi.json et /redoc sont fournis par FastAPI (désactivés en prod pour les deux premiers) : ils ne sont
 pas vérifiés ici.
@@ -19,15 +18,26 @@ ROUTES_FASTAPI_INTEGREES = {"/docs", "/openapi.json", "/redoc"}
 @pytest.fixture
 def chemins_des_routes(client):
     """Chemins de toutes les routes de l'application (préfixes des routeurs inclus)."""
-    return [route.path for route in client.app.routes if hasattr(route, "path")]
+    chemins = []
+    for route in client.app.routes:
+        if hasattr(route, "path"):
+            chemins.append(route.path)
+    return chemins
 
 
 def _entrees_sans_route(entrees, chemins):
-    return [
-        entree
-        for entree in entrees
-        if entree not in ROUTES_FASTAPI_INTEGREES and not any(chemin.startswith(entree) for chemin in chemins)
-    ]
+    sans_route = []
+    for entree in entrees:
+        if entree in ROUTES_FASTAPI_INTEGREES:
+            continue
+        trouvee = False
+        for chemin in chemins:
+            if chemin.startswith(entree):
+                trouvee = True
+                break
+        if not trouvee:
+            sans_route.append(entree)
+    return sans_route
 
 
 class TestRoutesDuMiddlewarePreferences:

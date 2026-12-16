@@ -28,10 +28,7 @@ def test_siren_avec_espaces_est_normalise():
 
 def test_chaine_vide_devient_none():
     infos = InfosLegalesOrganisme(siren="", iban="  ", forme_juridique="   ", pays="")
-    assert infos.siren is None
-    assert infos.iban is None
-    assert infos.forme_juridique is None
-    assert infos.pays is None
+    assert infos.model_dump(exclude_none=True) == {}
 
 
 def test_siren_invalide_refuse():
@@ -64,9 +61,12 @@ def test_tva_intracom_normalisee_en_majuscules_sans_espaces():
     assert infos.tva_intracom == "FR00552032534"
 
 
-def test_tva_francaise_doit_se_terminer_par_le_siren():
+def test_tva_francaise_qui_se_termine_par_le_siren_acceptee():
     infos = InfosLegalesOrganisme(siren=SIREN_OK, tva_intracom="FR00552032534")
     assert infos.tva_intracom == "FR00552032534"
+
+
+def test_tva_francaise_qui_ne_se_termine_pas_par_le_siren_refusee():
     with pytest.raises(ValidationError):
         InfosLegalesOrganisme(siren=SIREN_OK, tva_intracom="FR00123456789")
 
@@ -91,9 +91,13 @@ def test_iban_invalide_refuse():
         InfosLegalesOrganisme(iban="FR7630006000011234567890188")
 
 
-def test_bic_valide_en_8_et_11_caracteres():
-    assert InfosLegalesOrganisme(bic="agrifrpp").bic == "AGRIFRPP"
-    assert InfosLegalesOrganisme(bic="AGRIFRPP839").bic == "AGRIFRPP839"
+@pytest.mark.parametrize(
+    "bic, attendu",
+    [("agrifrpp", "AGRIFRPP"), ("AGRIFRPP839", "AGRIFRPP839")],
+    ids=["8_caracteres", "11_caracteres"],
+)
+def test_bic_valide_en_8_et_11_caracteres(bic, attendu):
+    assert InfosLegalesOrganisme(bic=bic).bic == attendu
 
 
 def test_bic_invalide_refuse():

@@ -6,7 +6,7 @@ propre, code HTTP adapté, message sans détail interne), et une configuration c
 
 import asyncio
 
-from app.core.exceptions import AppException
+import pytest
 from app.factory.domain.exceptions import (
     ModelConfigurationError,
     ModelNotFoundError,
@@ -23,6 +23,7 @@ CONFIG_COMPLETE = {
     "endpoint": "https://api.edenai.run/v2/text/generation/",
     "is_active": True,
 }
+MESSAGE_CONFIGURATION_INVALIDE = "Ce modèle est indisponible : configuration invalide"
 
 
 class DepotSimule:
@@ -44,14 +45,6 @@ def _creer(config, model_id="gpt-4o-mini"):
     return asyncio.run(AIModelFactory(DepotSimule(config)).create(model_id))
 
 
-def _attraper(config, classe_attendue, model_id="gpt-4o-mini"):
-    try:
-        _creer(config, model_id)
-    except classe_attendue as erreur:
-        return erreur
-    raise AssertionError(f"{classe_attendue.__name__} attendue, aucune erreur levée")
-
-
 def test_configuration_complete_donne_une_instance():
     instance = _creer(CONFIG_COMPLETE)
 
@@ -63,30 +56,30 @@ def test_champ_endpoint_manquant_leve_une_erreur_applicative_503():
     config = dict(CONFIG_COMPLETE)
     del config["endpoint"]
 
-    erreur = _attraper(config, ModelConfigurationError)
+    with pytest.raises(ModelConfigurationError) as erreur:
+        _creer(config)
 
-    assert isinstance(erreur, AppException)
-    assert erreur.status_code == 503
-    assert "endpoint" in erreur.log_details
-    assert "gpt-4o-mini" in erreur.log_details
-    assert "endpoint" not in erreur.message
+    assert erreur.value.status_code == 503
+    assert erreur.value.message == MESSAGE_CONFIGURATION_INVALIDE
+    assert erreur.value.log_details == "Configuration incomplète du modèle 'gpt-4o-mini' : champ manquant 'endpoint'."
 
 
 def test_modele_introuvable_leve_une_erreur_applicative_404():
-    erreur = _attraper(None, ModelNotFoundError, model_id="modele-inconnu")
+    with pytest.raises(ModelNotFoundError) as erreur:
+        _creer(None, model_id="modele-inconnu")
 
-    assert isinstance(erreur, AppException)
-    assert erreur.status_code == 404
-    assert "modele-inconnu" in erreur.log_details
-    assert "modele-inconnu" not in erreur.message
+    assert erreur.value.status_code == 404
+    assert erreur.value.message == "Modèle introuvable ou désactivé"
+    assert erreur.value.log_details == "Aucune configuration trouvée pour le modèle : modele-inconnu"
 
 
 def test_type_non_pris_en_charge_leve_une_erreur_applicative_503():
     config = dict(CONFIG_COMPLETE)
     config["type"] = "audio"
 
-    erreur = _attraper(config, UnsupportedModelTypeError)
+    with pytest.raises(UnsupportedModelTypeError) as erreur:
+        _creer(config)
 
-    assert isinstance(erreur, AppException)
-    assert erreur.status_code == 503
-    assert erreur.log_details == "Le type de modèle 'audio' n'est pas supporté par la Factory."
+    assert erreur.value.status_code == 503
+    assert erreur.value.message == MESSAGE_CONFIGURATION_INVALIDE
+    assert erreur.value.log_details == "Le type de modèle 'audio' n'est pas supporté par la Factory."

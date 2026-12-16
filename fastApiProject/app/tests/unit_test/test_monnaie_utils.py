@@ -1,5 +1,6 @@
 """Tests unitaires des conversions monétaires en entiers."""
 
+import pytest
 from app.utils.monnaie_utils import (
     centimes_vers_micro_euros,
     micro_euros_vers_centimes,
@@ -25,7 +26,9 @@ class TestPrixEnMicroEuros:
 
     def test_la_somme_des_prix_est_exacte_pour_des_couts_entiers(self):
         couts = [500, 20_000, 1_234_567]
-        somme_des_prix = sum(prix_en_micro_euros(cout, 1_000_000, 0) for cout in couts)
+        somme_des_prix = 0
+        for cout in couts:
+            somme_des_prix += prix_en_micro_euros(cout, 1_000_000, 0)
         assert somme_des_prix == sum(couts)
 
 
@@ -34,10 +37,9 @@ class TestCentimes:
     def test_centimes_vers_micro_euros(self):
         assert centimes_vers_micro_euros(2_000) == 20_000_000
 
-    def test_arrondi_au_centime_le_plus_proche(self):
-        assert micro_euros_vers_centimes(14_999) == 1
-        assert micro_euros_vers_centimes(15_000) == 2
-        assert micro_euros_vers_centimes(0) == 0
+    @pytest.mark.parametrize("micro_euros, centimes", [(14_999, 1), (15_000, 2), (0, 0)])
+    def test_arrondi_au_centime_le_plus_proche(self, micro_euros, centimes):
+        assert micro_euros_vers_centimes(micro_euros) == centimes
 
     def test_aller_retour_exact_sur_les_centimes(self):
         assert micro_euros_vers_centimes(centimes_vers_micro_euros(1_234)) == 1_234

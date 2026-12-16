@@ -1,9 +1,8 @@
 """
 Tests unitaires : envoi d'e-mails par Amazon SES (SESMailer).
 
-Bilan de couverture du 11/12/2026 : l'envoi réel n'était jamais exécuté (les tests utilisent le mode « dry run »).
-C'est pourtant par là que partent en prod les liens d'activation et de réinitialisation.
-Le client boto3 est remplacé par une doublure : aucun appel à AWS.
+C'est par là que partent en prod les liens d'activation et de réinitialisation ; les autres tests passent
+par le mode « dry run ». Le client boto3 est remplacé par une doublure : aucun appel à AWS.
 """
 from unittest.mock import MagicMock
 
@@ -50,7 +49,9 @@ def test_expediteur_et_region_lus_dans_l_environnement_et_expediteur_force(faux_
     mailer.send_email("anne@test.fr", "Sujet", "<p>Corps</p>", from_addr="factures@managia.test")
 
     creation.assert_called_once_with("ses", region_name="eu-west-1")
-    expediteurs = [appel.kwargs["Source"] for appel in client.send_email.call_args_list]
+    expediteurs = []
+    for appel in client.send_email.call_args_list:
+        expediteurs.append(appel.kwargs["Source"])
     assert expediteurs == ["contact@managia.test", "factures@managia.test"]
 
 

@@ -1,8 +1,7 @@
 """Réponses EdenAI réalistes (format v2) passées dans le vrai client.
 
 Seul l'envoi HTTP (envoyer_edenai_avec_reessai) est remplacé : la lecture de la réponse est
-celle de l'application. Les autres tests remplacent le client entier et n'auraient pas vu
-la perte de la branche vidéo (commit c1d7366, public_id rangé sous « data »).
+celle de l'application, y compris le public_id d'une vidéo, attendu au premier niveau.
 """
 
 import asyncio
@@ -125,5 +124,6 @@ def test_soumission_video_complete_cree_la_fiche_en_attente(reponse_http, monkey
 
     assert fiche["public_id"] == "abc-123"
     assert fiche["video_url"] == "PENDING"
-    assert [r["public_id"] for r in registre.reservations] == ["abc-123"]
+    assert len(registre.reservations) == 1
+    assert registre.reservations[0]["public_id"] == "abc-123"
     assert len(videos.documents) == 1

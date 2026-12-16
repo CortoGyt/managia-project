@@ -1,14 +1,10 @@
 """
-Test unitaire : valider_modele_autorise() quand allowed_models n'est pas présent dans
-request.state.
+Test unitaire : valider_modele_autorise() quand allowed_models n'est pas présent dans request.state.
 
-AVANT CE FIX : si une route de génération n'était pas ajoutée à
-PreferenceMiddleware.PROTECTED_ROUTES, le middleware ne posait ni org_id ni
-allowed_models sur request.state. valider_modele_autorise() se rabattait alors sur un
-repli improvisé (modèles par défaut de la config, ou tous les modèles actifs en base),
-sans aucune notion d'organisme — la préférence réelle de l'organisme était ignorée en
-silence. Le fallback échoue maintenant bruyamment (500) pour que l'oubli soit détecté
-immédiatement plutôt qu'en production.
+Le middleware ne pose org_id et allowed_models que pour les routes de PreferenceMiddleware.PROTECTED_ROUTES.
+Une route de génération oubliée dans cette liste ne doit pas se rabattre sur des modèles par défaut (la
+préférence de l'organisme serait ignorée en silence) : la validation échoue en 500, pour que l'oubli se
+voie tout de suite.
 """
 
 from types import SimpleNamespace
@@ -33,10 +29,8 @@ class FausseRequete:
 
 class TestValidationDuModeleAutoriseSansMiddleware:
     def test_leve_une_erreur_500_explicite_si_allowed_models_absent(self):
-        request = FausseRequete()
+        with pytest.raises(HTTPException) as erreur:
+            valider_modele_autorise(FausseRequete(), "gpt-4o-mini")
 
-        with pytest.raises(HTTPException) as exc_info:
-            valider_modele_autorise(request, "gpt-4o-mini")
-
-        assert exc_info.value.status_code == 500
-        assert "PROTECTED_ROUTES" in exc_info.value.detail
+        assert erreur.value.status_code == 500
+        assert erreur.value.detail == "Validation des modèles indisponible : route non enregistrée dans PROTECTED_ROUTES"

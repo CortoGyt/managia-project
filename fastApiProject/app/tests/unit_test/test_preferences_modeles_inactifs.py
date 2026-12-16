@@ -18,7 +18,10 @@ def modeles(mongo_access):
     """Deux modèles actifs dans la base de test, supprimés après le test."""
     suffixe = uuid.uuid4().hex[:8]
     ids = [f"modele-a-{suffixe}", f"modele-b-{suffixe}"]
-    mongo_access.modeles_config_collection.insert_many([{"model_id": i, "is_active": True} for i in ids])
+    documents = []
+    for identifiant in ids:
+        documents.append({"model_id": identifiant, "is_active": True})
+    mongo_access.modeles_config_collection.insert_many(documents)
     yield ids
     mongo_access.modeles_config_collection.delete_many({"model_id": {"$in": ids}})
 
@@ -33,17 +36,16 @@ class TestPreferencesModelesDesactives:
 
     def test_ajout_d_un_modele_desactive_refuse(self, mongo_access, id_organisme_de_test, modeles):
         org_id = str(id_organisme_de_test)
-        mongo_access.preference_collection.delete_one({"organism_id": org_id})
         _desactiver(mongo_access, modeles[1])
 
-        with pytest.raises(ValueError, match="désactivés"):
+        with pytest.raises(ValueError) as erreur:
             asyncio.run(service.mettre_a_jour_preferences_organisme(org_id, modeles))
 
+        assert str(erreur.value) == f"Modèles désactivés : {{'{modeles[1]}'}}"
         assert mongo_access.preference_collection.find_one({"organism_id": org_id}) is None
 
     def test_modele_deja_autorise_puis_desactive_reste_accepte(self, mongo_access, id_organisme_de_test, modeles):
         org_id = str(id_organisme_de_test)
-        mongo_access.preference_collection.delete_one({"organism_id": org_id})
         try:
             asyncio.run(service.mettre_a_jour_preferences_organisme(org_id, modeles))
 

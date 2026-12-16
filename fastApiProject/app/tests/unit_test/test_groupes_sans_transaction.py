@@ -40,12 +40,14 @@ def test_ajout_de_membre_groupe_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         _service(groupe=False).ajouter_membre(GROUPE_ID, USER_ID)
     assert exc.value.status_code == 404
+    assert exc.value.detail == "Groupe introuvable"
 
 
 def test_ajout_de_membre_utilisateur_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         _service(utilisateur=False).ajouter_membre(GROUPE_ID, USER_ID)
     assert exc.value.status_code == 404
+    assert exc.value.detail == f"Utilisateur '{USER_ID}' introuvable"
 
 
 def test_retrait_de_membre_utilise_pull():
@@ -59,6 +61,7 @@ def test_retrait_de_membre_groupe_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         _service(groupe=False).retirer_membre(GROUPE_ID, USER_ID)
     assert exc.value.status_code == 404
+    assert exc.value.detail == "Groupe introuvable"
 
 
 def test_suppression_du_groupe():
@@ -72,3 +75,4 @@ def test_suppression_du_groupe_introuvable_404():
     with pytest.raises(HTTPException) as exc:
         svc.supprimer_groupe(GROUPE_ID)
     assert exc.value.status_code == 404
+    assert exc.value.detail == "Groupe introuvable"

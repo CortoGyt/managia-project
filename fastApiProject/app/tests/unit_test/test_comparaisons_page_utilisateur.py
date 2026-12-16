@@ -16,11 +16,22 @@ class FausseCollection:
         self.documents = documents
 
     def find(self, filtre):
-        return FauxCurseur(
-            d
-            for d in self.documents
-            if all(d.get(cle) == valeur for cle, valeur in filtre.items())
-        )
+        trouves = FauxCurseur()
+        for document in self.documents:
+            correspond = True
+            for cle, valeur in filtre.items():
+                if document.get(cle) != valeur:
+                    correspond = False
+            if correspond:
+                trouves.append(document)
+        return trouves
+
+
+def _ids(documents):
+    ids = []
+    for document in documents:
+        ids.append(document["_id"])
+    return ids
 
 
 def _crud_avec(documents):
@@ -56,7 +67,7 @@ def test_crud_ne_renvoie_que_les_comparaisons_de_l_utilisateur():
     resultat = _crud_avec(DOCUMENTS).obtenir_comparaisons_par_page(
         "alice@test.com", "conversation"
     )
-    assert [d["_id"] for d in resultat] == ["1"]
+    assert _ids(resultat) == ["1"]
 
 
 def test_crud_utilisateur_sans_comparaison():
@@ -72,4 +83,4 @@ def test_service_transmet_l_email_de_l_utilisateur():
     resultat = asyncio.run(
         service.lister_comparaisons_par_page("bob@test.com", "conversation")
     )
-    assert [d["_id"] for d in resultat] == ["2"]
+    assert _ids(resultat) == ["2"]

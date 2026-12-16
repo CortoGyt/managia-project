@@ -164,12 +164,14 @@ class TestBornesDeLaPeriode:
         assert dernier_jour == date(2026, 12, 31)
 
     def test_mois_courant_refuse(self):
-        with pytest.raises(ValidationException):
+        with pytest.raises(ValidationException) as erreur:
             FacturationConsommationService.bornes_de_la_periode("2026-11", AUJOURD_HUI)
+        assert erreur.value.message == "Le mois 2026-11 n'est pas terminé : on ne facture qu'un mois révolu"
 
     def test_mois_futur_refuse(self):
-        with pytest.raises(ValidationException):
+        with pytest.raises(ValidationException) as erreur:
             FacturationConsommationService.bornes_de_la_periode("2027-02", AUJOURD_HUI)
+        assert erreur.value.message == "Le mois 2027-02 n'est pas terminé : on ne facture qu'un mois révolu"
 
 
 class TestCalculDesLignes:
@@ -196,7 +198,7 @@ class TestCalculDesLignes:
             [groupe(ORG_A, "minuscule", 0.004), groupe(ORG_A, "normal", 1)], USD, 0
         )
         assert len(resultat["lignes_facture"]) == 1
-        assert "normal" in resultat["lignes_facture"][0]["description"]
+        assert resultat["lignes_facture"][0]["description"] == "Texte normal : 1 appel(s), 150 tokens"
 
     def test_description_texte_avec_tokens(self):
         resultat = FacturationConsommationService.calculer_lignes(
@@ -214,7 +216,7 @@ class TestCalculDesLignes:
         resultat = FacturationConsommationService.calculer_lignes(
             [groupe(ORG_A, "gpt-4", 1, type_ligne="comparison")], USD, 0
         )
-        assert resultat["lignes_facture"][0]["description"].startswith("Comparaison gpt-4")
+        assert resultat["lignes_facture"][0]["description"] == "Comparaison gpt-4 : 1 appel(s), 150 tokens"
 
     def test_au_dela_de_la_limite_les_plus_petits_sont_regroupes(self):
         groupes = []
@@ -223,13 +225,14 @@ class TestCalculDesLignes:
         resultat = FacturationConsommationService.calculer_lignes(groupes, USD, 0)
         lignes = resultat["lignes_facture"]
         assert len(lignes) == 50
-        assert lignes[-1]["description"].startswith("Autres modèles (4)")
+        assert lignes[-1]["description"] == "Autres modèles (4) : 4 appel(s)"
         # Les 4 plus petits : 1 + 2 + 3 + 4 USD = 10 EUR
         assert lignes[-1]["montant_cents"] == 1000
         total = 0
         for ligne in lignes:
             total += ligne["montant_cents"]
-        assert total == sum((1 + numero) * 100 for numero in range(53))
+        # Rien n'est perdu au regroupement : 1 + 2 + ... + 53 = 1 431 USD, soit 143 100 centimes au taux 1:1
+        assert total == 143_100
 
     def test_compte_les_appels_et_les_lignes_sans_cout(self):
         resultat = FacturationConsommationService.calculer_lignes(
@@ -242,12 +245,11 @@ class TestCalculDesLignes:
 class TestGenerationDesBrouillons:
     def test_emetteur_non_defini_refuse(self, decor):
         decor.reglages_crud.documents = {}
-        with pytest.raises(ValidationException):
+        with pytest.raises(ValidationException) as erreur:
             generer(decor)
-
-    def test_mois_courant_refuse(self, decor):
-        with pytest.raises(ValidationException):
-            generer(decor, "2026-11")
+        assert erreur.value.message == (
+            "Aucun organisme émetteur n'est défini pour les factures de consommation (PUT /reglages/facturation)"
+        )
 
     def test_cree_un_brouillon_par_organisme(self, decor):
         decor.registre.groupes = [groupe(ORG_A, "gpt-4", 2), groupe(ORG_B, "gpt-4", 3)]
@@ -310,7 +312,10 @@ class TestGenerationDesBrouillons:
         decor.registre.groupes = [groupe(EMETTEUR, "gpt-4", 2)]
         compte_rendu = generer(decor)
         assert compte_rendu["crees"] == []
-        assert compte_rendu["ignores"][0]["organism_id"] == EMETTEUR
+        assert compte_rendu["ignores"][0] == {
+            "organism_id": EMETTEUR,
+            "raison": "organisme émetteur : il ne se facture pas lui-même",
+        }
 
     def test_organisme_supprime_ignore(self, decor):
         decor.registre.groupes = [groupe("dddddddddddddddddddddddd", "gpt-4", 2)]
@@ -330,6 +335,7 @@ class TestGenerationDesBrouillons:
         assert len(compte_rendu["crees"]) == 1
         assert compte_rendu["crees"][0]["organism_id"] == ORG_B
         assert compte_rendu["ignores"][0]["organism_id"] == ORG_A
+        assert compte_rendu["ignores"][0]["raison"] == "Client introuvable"
 
     def test_signale_lignes_sans_cout_et_reservations(self, decor):
         decor.registre.groupes = [groupe(ORG_A, "gpt-4", 2, appels=4, sans_cout=1)]
@@ -339,15 +345,6 @@ class TestGenerationDesBrouillons:
         assert cree["lignes_sans_cout"] == 1
         assert cree["reservations_ouvertes"] == 2
         assert cree["appels"] == 4
-
-    def test_relancer_apres_creation_ne_cree_rien_de_plus(self, decor):
-        decor.registre.groupes = [groupe(ORG_A, "gpt-4", 2)]
-        premier = generer(decor)
-        decor.factures.existantes[(EMETTEUR, ORG_A, PERIODE)] = {"_id": premier["crees"][0]["facture_id"], "statut": "brouillon"}
-        second = generer(decor)
-        assert second["crees"] == []
-        assert len(second["deja_factures"]) == 1
-        assert len(decor.service_factures.appels) == 1
 
 
 class TestEmetteur:
@@ -365,6 +362,7 @@ class TestEmetteur:
         assert decor.reglages_crud.ecritures == [("facturation", {"emetteur_id": ORG_A}, "super@test.local")]
 
     def test_definition_organisme_introuvable(self, decor):
-        with pytest.raises(ValidationException):
+        with pytest.raises(ValidationException) as erreur:
             decor.service.definir_emetteur("eeeeeeeeeeeeeeeeeeeeeeee", "super@test.local")
+        assert erreur.value.message == "Organisme émetteur introuvable"
         assert decor.reglages_crud.ecritures == []

@@ -17,15 +17,12 @@ def test_siren_valides(siren):
         "5520325340",  # trop long
         "55203253A",   # caractère non numérique
         "",
+        552032534,     # pas du texte
+        None,          # pas du texte
     ],
 )
 def test_siren_invalides(siren):
     assert siren_valide(siren) is False
-
-
-def test_siren_refuse_un_non_texte():
-    assert siren_valide(552032534) is False
-    assert siren_valide(None) is False
 
 
 def test_siret_valide():
@@ -39,12 +36,12 @@ def test_siret_valide():
         "4430618410004",    # trop court
         "443061841000470",  # trop long
         "4430618410004A",   # caractère non numérique
+        "3560000000004",    # La Poste, trop court
     ],
 )
 def test_siret_invalides(siret):
     assert siret_valide(siret) is False
 
 
-def test_siret_la_poste_controle_le_format_seulement():
+def test_siret_la_poste_accepte_sans_controle_de_cle():
     assert siret_valide("35600000000048") is True
-    assert siret_valide("3560000000004") is False
